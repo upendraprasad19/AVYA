@@ -21,6 +21,7 @@
 
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/constants/food_types.dart';
 import 'package:icanbefitter/shared/repositories/food_repository.dart';
@@ -231,6 +232,13 @@ class DietPlanGenerator {
     // founder's own diet charts put soya chunks in the snack slot
     'Soya Chunks (Nutrela, dry)',
   };
+
+  /// The two exact-name lists of [passesDiet], for the parity fixture the
+  /// coach's port is pinned by (OI-599): never read for behaviour.
+  @visibleForTesting
+  static Set<String> get nonVegNamesForTest => _nonVegNames;
+  @visibleForTesting
+  static Set<String> get dairyOrEggNamesForTest => _dairyOrEggNames;
 
   // Foods that are not vegetarian (filtered out for veg/vegan)
   static const _nonVegNames = {

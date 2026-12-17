@@ -115,6 +115,8 @@ const List<String> childEnvStrippedNames = <String>[
   'WRITE_REST_BY_TYPE_REPORT',
   // Unit 2B: the day-floor kill-switch fixture's recorder (test/plan_generator/day_floor_kill_switch_test.dart).
   'RECORD_DAY_FLOOR_HASHES',
+  // OI-599: the food-type parity fixture's writer (test/contracts/server_diet_filter_parity_test.dart).
+  'RECORD_DIET_FILTER_FIXTURE',
   // Generator step 1A: the plan audit's output directory (a child would write 4,608 plans there).
   'PLAN_AUDIT_OUT',
   // t108: the plan audit's physique focus (a child would audit focus plans under a no-focus label).

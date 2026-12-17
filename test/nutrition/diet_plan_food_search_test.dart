@@ -150,7 +150,9 @@ void main() {
       expect(searchFamilyOf(row('Chicken Egg Roll')), isNull);
       expect(searchFamilyOf(row('Rohu Curry'))!.name, 'fish');
       expect(searchFamilyOf(row('Veal Cutlet')), isNull);
-      expect(searchFamilyOf(row('Fish and Egg Curry')), isNull);
+      // OI-599: egg and fish in one name is fish (for a pescatarian, not an
+      // eggetarian), the rule the coach's meal suggestions already used.
+      expect(searchFamilyOf(row('Fish and Egg Curry'))!.name, 'fish');
       expect(searchFamilyOf(row('Standard Mandarin Pasanda')), isNull);
     });
   });

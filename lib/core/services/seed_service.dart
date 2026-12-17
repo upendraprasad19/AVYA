@@ -270,7 +270,13 @@ class SeedService {
   /// F1354) gain `weight_unit: "ml"`, so the Grams view reads ml for them.
   /// `standard_serving_g` and every nutrient value are unchanged. Without the
   /// bump an installed food box never gains the field.
-  static const int _foodLibraryVersion = 11;
+  ///
+  /// v12 (2026-12-18 the coach and the app judge a food's type by one rule,
+  /// OI-599): five rows tagged vegan hold dairy or honey (Vada Pav F0055,
+  /// Pav Bhaji F0056, Cold Coffee F0068, Honey Chilli Potato F0262, Honey
+  /// F0723) and become `is_vegan: false`; `is_veg` stays true. Without the
+  /// bump an installed food box keeps offering them to a vegan.
+  static const int _foodLibraryVersion = 12;
   static const String _foodVersionKey = 'food_library_version';
 
   final HiveService _hive = HiveService.instance;

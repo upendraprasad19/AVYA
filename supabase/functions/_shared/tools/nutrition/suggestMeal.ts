@@ -3,6 +3,7 @@ import type { ToolContext, ToolDefinition } from "../types.ts";
 import { foodTypeLabel, type FoodTypeKey, normalizeFoodType } from "../../food_types.ts";
 import { type DietStrategyKey, normalizeDietStrategy } from "../../diet_strategies.ts";
 import { servingUnitOf } from "../../serving_unit.ts";
+import { itemCarbCapFor, passesFoodType } from "../../diet_filter.ts";
 import {
   loadSavedFoodRows,
   matchKey,
@@ -196,6 +197,9 @@ type FoodRow = {
   standard_serving_g: number | null;
   weight_unit: string | null;
   is_indian: boolean | null;
+  // Selected on the OI-599 path only (the app's food-type rule reads both tags).
+  is_veg?: boolean | null;
+  is_vegan?: boolean | null;
 };
 
 // ── Diet plan Unit 3b-2 (2026-11-14, docs/plans/diet-strategy-3b.md §5) ──
@@ -226,6 +230,29 @@ export function carbsStdCapFor(strategy: DietStrategyKey, foodType: FoodTypeKey)
   if (strategy === "low_carb") return LOW_CARB_CARBS_STD_CAP;
   return null;
 }
+
+// ── OI-599 (2026-12-18, docs/plans/coach-one-rule-batch5.md PR 3; CLAUDE.md rule 25) ──
+// A library row suits the caller's food type by the APP's rule, and a food's carbs are capped as the
+// app caps them, both through the port `_shared/diet_filter.ts` (`passesFoodType`, `itemCarbCapFor`;
+// one fixture with the app). So: every row of every food type goes through `passesFoodType` (the
+// column filters above stay as the query's pre-filter); only a planned Keto day caps carbs (6 g per
+// standard serving, protein powders left out); Low carb and a vegan on Keto get NO per-food cap and
+// one note instead (the app plans Low carb by the day's carbs target).
+// Kept beside the port, the coach's own (docs/architecture/coach-one-rule.md rows):
+//   - a capsule is never a meal suggestion for an eggetarian or a pescatarian (CAPSULE_RE on their
+//     is_veg = false rows, where it ran before);
+//   - `veganRowAllowed` still runs for a vegan after the port, until the cloud table's five wrong
+//     vegan tags are corrected (it rejects nothing the corrected tags pass);
+//   - the user's saved foods carry no tags: `ownNameAllowed` judges them by name with EGG_RE /
+//     FISH_RE / MEAT_RE above, which therefore stay in this file.
+// Kill switch: DISABLE_SUGGESTMEAL_APP_DIET_FILTER exactly "true" (read per call) = the filter and
+// caps before OI-599 (`animalRowAllowed`, `carbsStdCapFor`), answers byte-identical to the golden
+// testdata/suggest_meal_pre_oi599.json; the two tag columns are selected on the new path only.
+export function suggestMealAppDietFilterOff(): boolean {
+  return Deno.env.get("DISABLE_SUGGESTMEAL_APP_DIET_FILTER") === "true";
+}
+export const LOW_CARB_PLAN_NOTE =
+  "Diet strategy: Low carb. The app plans Low carb by the day's carbs target, not per food: picks are not filtered by carbs, so prefer the lower-carb ones and say the carbs.";
 
 /**
  * The caller's stored food type and strategy; null when the read failed.
@@ -292,7 +319,7 @@ const INVISIBLE_FILLERS_RE = /[\u115F\u1160\u3164\uFFA0\uFE00-\uFE0F]/g;
  * and `veganRowAllowed`. eggetarian / pescatarian: no animal word at all, or the library's own
  * `animalRowAllowed` (a bare `animalRowAllowed` is false for a plain name such as "Moong Dal").
  * Stated limit: a name with no animal word always passes, a few vegetarian names with a meat or egg
- * word ("Meatless Burger", "Hara Bhara Kabab") are held back; the same class as OI-599.
+ * word ("Meatless Burger", "Hara Bhara Kabab") are held back. A saved food has no tags, so these lists are the coach's own (registry `own:` row).
  */
 export function ownNameAllowed(rawName: string, type: FoodTypeKey): boolean {
   if (type === "non_veg") return true;
@@ -388,8 +415,11 @@ async function defaultHandler(
 ): Promise<SuggestMealResponse> {
   const { sb } = ctx;
   const minProtein = args.remainingProteinG ?? 0;
-  const cols =
+  // OI-599: the app's food-type rule and carbs cap (off = the rules before it).
+  const appFilter = !suggestMealAppDietFilterOff();
+  const baseCols =
     "id, name, category, calories_std, protein_std, carbs_std, fat_std, standard_serving_desc, standard_serving_g, weight_unit, is_indian";
+  const cols = appFilter ? `${baseCols}, is_veg, is_vegan` : baseCols;
   const buffer = 1.1;
   // Each query is bounded by a LITERAL limit in the statement that names
   // the table (the unbounded-read gate, L1b B8); filters chain after it.
@@ -402,7 +432,9 @@ async function defaultHandler(
   const profile = await readStoredProfile(ctx, usesStrategy);
   const stored = profile?.foodType ?? null;
   const strategy: DietStrategyKey = profile !== null && usesStrategy ? profile.strategy : "balanced";
-  const carbCap = carbsStdCapFor(strategy, stored ?? "vegan");
+  const carbCap = appFilter
+    ? itemCarbCapFor(strategy, stored ?? "vegan")
+    : carbsStdCapFor(strategy, stored ?? "vegan");
   if (carbCap !== null) {
     // Pushed before any early return, so an empty answer names the cap too
     // (B-pass seat A finding 1). A vegan keto caller gets the low carb cap
@@ -411,6 +443,11 @@ async function defaultHandler(
       `Filtered for diet strategy: ${carbCap === KETO_CARBS_STD_CAP ? "Keto" : "Low carb"} ` +
         `(at most ${carbCap} g carbs per serving; protein powders left out).`,
     );
+  } else if (appFilter && (strategy === "low_carb" || strategy === "keto")) {
+    // OI-599: no per-food cap for Low carb, or for a vegan on Keto (planned as Low carb). Pushed
+    // where the old filter line was, so an empty answer carries it. `strategy` is already
+    // "balanced" for a non-PRO caller, a failed profile read and the strategy switch.
+    notes.push(LOW_CARB_PLAN_NOTE);
   }
 
   const foodQuery = (main: boolean) => {
@@ -446,11 +483,14 @@ async function defaultHandler(
     if (a.error) throw new Error(`food_database query failed: ${a.error.message}`);
     const animal = b.error
       ? []
-      : ((b.data ?? []) as FoodRow[]).filter((r) => animalRowAllowed(r.name, type));
+      : ((b.data ?? []) as FoodRow[]).filter((r) =>
+        appFilter ? !CAPSULE_RE.test(r.name) && passesFoodType(r, type) : animalRowAllowed(r.name, type)
+      );
     if (b.error) {
       notes.push(`Egg${type === "pescatarian" ? " and fish" : ""} options could not be read; veg options only.`);
     }
-    rows = [...((a.data ?? []) as FoodRow[]), ...animal];
+    const vegRows = (a.data ?? []) as FoodRow[];
+    rows = [...(appFilter ? vegRows.filter((r) => passesFoodType(r, type)) : vegRows), ...animal];
   } else {
     let q = foodQuery(true);
     if (type === "vegan") q = q.eq("is_vegan", true);
@@ -458,6 +498,7 @@ async function defaultHandler(
     const { data, error } = await q.lte("calories_std", args.remainingKcal * buffer);
     if (error) throw new Error(`food_database query failed: ${error.message}`);
     rows = (data ?? []) as FoodRow[];
+    if (appFilter) rows = rows.filter((r) => passesFoodType(r, type));
     if (type === "vegan") rows = rows.filter((r) => veganRowAllowed(r.name));
   }
 

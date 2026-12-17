@@ -368,7 +368,14 @@ Deno.test("Unit 2b B-pass 2: on the bundled asset the stricter vegan rule keeps 
   // both rules keep the same rows, so the stricter rule loses no real plant row.
   assert(vegan.length >= 600, `precondition: the asset's vegan rows (${vegan.length})`);
   assertEquals(kept, oldKept);
-  assert(dropped.includes("Honey") && dropped.includes("Pav Bhaji"), "positive control: the tagged dairy/honey rows drop");
+  // OI-599: the asset's five wrong vegan tags are corrected (Vada Pav, Pav Bhaji, Cold Coffee, Honey
+  // Chilli Potato, Honey), so the name check now rejects NOTHING the tags pass: it stays in the
+  // handler only for the cloud table's old tags.
+  assertEquals(dropped, []);
+  for (const n of ["Honey", "Pav Bhaji", "Vada Pav", "Cold Coffee", "Honey Chilli Potato"]) {
+    assert(!veganRowAllowed(n), `positive control: the name check still drops ${n}`);
+    assert(!vegan.includes(n), `${n} is no longer tagged vegan in the asset`);
+  }
 });
 
 Deno.test("Unit 2b B-pass 3: a profile read error shows vegan options (they suit every food type)", async () => {
@@ -521,6 +528,7 @@ import {
   carbsStdCapFor,
   KETO_CARBS_STD_CAP,
   LOW_CARB_CARBS_STD_CAP,
+  LOW_CARB_PLAN_NOTE,
 } from "../nutrition/suggestMeal.ts";
 
 function carbFood(name: string, carbs: number, isVeg = true, isVegan = true, category = "x", protein = 15) {
@@ -594,29 +602,80 @@ Deno.test("Unit 3b-2: PRO keto caps at 6 g on the query (a row AT 6 g kept, 6.1 
   assert(res.notes.includes(KETO_NOTE));
 });
 
-Deno.test("Unit 3b-2: PRO low carb caps at 25 g (a row AT 25 g kept, 26 g not); vegan keto gets the low carb cap and is told so", async () => {
-  {
-    const { res, calls } = await strategyRun({ diet_preference: "veg", diet_strategy: "low_carb" }, {
-      args: { remainingProteinG: 0 },
-    });
-    for (const c of foodCalls(calls)) assert(hasFilter(c, "lte", "carbs_std", 25));
-    const rows = (await strategyRun({ diet_preference: "veg", diet_strategy: "low_carb" })).calls;
-    assert(foodCalls(rows).length === 1);
-    for (const c of pickedCarbs(res)) assert(c <= 25, String(c));
-    assert(res.notes.includes(LOW_CARB_NOTE));
+Deno.test("OI-599: PRO low carb and a vegan on keto have NO per-food cap; one note says how the app plans Low carb", async () => {
+  for (const profile of [
+    { diet_preference: "veg", diet_strategy: "low_carb" },
+    { diet_preference: "vegan", diet_strategy: "keto" },
+    { diet_preference: "vegan", diet_strategy: "low_carb" },
+    { diet_preference: "eggetarian", diet_strategy: "low_carb" },
+  ]) {
+    const { res, calls } = await strategyRun(profile, { args: { remainingProteinG: 0 } });
+    assert(foodCalls(calls).length > 0, "precondition: the food query ran");
+    for (const c of foodCalls(calls)) {
+      assert(!c.filters.some((f) => f[1] === "carbs_std"), JSON.stringify(profile));
+      assert(!c.filters.some((f) => f[1] === "category"), JSON.stringify(profile));
+    }
+    assertEquals(res.notes.filter((n: string) => n === LOW_CARB_PLAN_NOTE).length, 1, JSON.stringify(profile));
+    assertEquals(res.notes[0], LOW_CARB_PLAN_NOTE, "pushed where the old filter line was: first");
+    assert(!res.notes.some((n: string) => n.startsWith("Filtered for diet strategy")));
+    // protein powders are offered again (they rank first on protein per kcal)
+    assert(names(res).includes("Soy Protein Isolate"), JSON.stringify(names(res)));
   }
-  {
-    // The boundary on the rows the query returns, not only the picks: the
-    // fake applies the filters, so read what reached the ranking.
-    const { res } = await strategyRun({ diet_preference: "veg", diet_strategy: "low_carb" });
-    assertEquals(res.total_candidates_searched, CARB_FOODS.filter((f) => f.is_veg && f.carbs_std <= 25 && f.category !== "supplements").length);
+  // every veg row reaches the ranking, whatever its carbs
+  const { res } = await strategyRun({ diet_preference: "veg", diet_strategy: "low_carb" });
+  assertEquals(res.total_candidates_searched, CARB_FOODS.filter((f) => f.is_veg).length);
+  // an empty answer carries the note too
+  const empty = await strategyRun({ diet_preference: "veg", diet_strategy: "low_carb" }, { args: { remainingKcal: 1 } });
+  assertEquals(empty.res.top_picks.length, 0, "precondition");
+  assert(empty.res.notes.includes(LOW_CARB_PLAN_NOTE));
+});
+
+Deno.test("OI-599: the Low carb note needs a strategy that was READ: not Balanced, Keto with a cap, a free caller, the strategy switch or a failed read", async () => {
+  const noNote = async (profile: Record<string, unknown>, isPro = true) => {
+    const { res } = await strategyRun(profile, { isPro });
+    assert(!res.notes.includes(LOW_CARB_PLAN_NOTE), JSON.stringify(profile));
+  };
+  await noNote({ diet_preference: "veg", diet_strategy: "balanced" });
+  await noNote({ diet_preference: "veg", diet_strategy: "keto" });
+  await noNote({ diet_preference: "veg" });
+  await noNote({ diet_preference: "veg", diet_strategy: "low_carb" }, false);
+  await noNote({ diet_preference: "vegan", diet_strategy: "keto" }, false);
+  Deno.env.set("DISABLE_SUGGESTMEAL_DIET_STRATEGY", "true");
+  try {
+    await noNote({ diet_preference: "veg", diet_strategy: "low_carb" });
+  } finally {
+    Deno.env.delete("DISABLE_SUGGESTMEAL_DIET_STRATEGY");
   }
-  {
-    const { res, calls } = await strategyRun({ diet_preference: "vegan", diet_strategy: "keto" });
-    for (const c of foodCalls(calls)) assert(hasFilter(c, "lte", "carbs_std", 25));
-    for (const c of pickedCarbs(res)) assert(c <= 25, String(c));
-    assert(pickedCarbs(res).some((c) => c > 6), "the low carb cap, not keto's");
-    assert(res.notes.includes(LOW_CARB_NOTE));
+});
+
+Deno.test("OI-599 switch on (Unit 3b-2's rule): PRO low carb caps at 25 g (a row AT 25 g kept, 26 g not); vegan keto gets the low carb cap and is told so", async () => {
+  Deno.env.set("DISABLE_SUGGESTMEAL_APP_DIET_FILTER", "true");
+  try {
+    {
+      const { res, calls } = await strategyRun({ diet_preference: "veg", diet_strategy: "low_carb" }, {
+        args: { remainingProteinG: 0 },
+      });
+      for (const c of foodCalls(calls)) assert(hasFilter(c, "lte", "carbs_std", 25));
+      const rows = (await strategyRun({ diet_preference: "veg", diet_strategy: "low_carb" })).calls;
+      assert(foodCalls(rows).length === 1);
+      for (const c of pickedCarbs(res)) assert(c <= 25, String(c));
+      assert(res.notes.includes(LOW_CARB_NOTE));
+    }
+    {
+      // The boundary on the rows the query returns, not only the picks: the
+      // fake applies the filters, so read what reached the ranking.
+      const { res } = await strategyRun({ diet_preference: "veg", diet_strategy: "low_carb" });
+      assertEquals(res.total_candidates_searched, CARB_FOODS.filter((f) => f.is_veg && f.carbs_std <= 25 && f.category !== "supplements").length);
+    }
+    {
+      const { res, calls } = await strategyRun({ diet_preference: "vegan", diet_strategy: "keto" });
+      for (const c of foodCalls(calls)) assert(hasFilter(c, "lte", "carbs_std", 25));
+      for (const c of pickedCarbs(res)) assert(c <= 25, String(c));
+      assert(pickedCarbs(res).some((c) => c > 6), "the low carb cap, not keto's");
+      assert(res.notes.includes(LOW_CARB_NOTE));
+    }
+  } finally {
+    Deno.env.delete("DISABLE_SUGGESTMEAL_APP_DIET_FILTER");
   }
 });
 

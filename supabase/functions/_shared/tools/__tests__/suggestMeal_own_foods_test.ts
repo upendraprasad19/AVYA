@@ -381,9 +381,11 @@ const strong5 = () => [1, 2, 3, 4, 5].map((i) => lib(`Strong ${i}`, 60 + i));
 const count = (xs: string[], x: string) => xs.filter((y) => y === x).length;
 
 Deno.test("OI-650 A: cuisine indian offers an own food; one note says it has no cuisine tag, first among the own notes", async () => {
-  const { res } = await run([lib("Dal", 20)], [own("Amul Shake"), own("Mystery Mix", { carbs_per_100g: null })], {
+  // Keto: the one strategy with a per-food carbs cap since OI-599 (Low carb has none), so the
+  // carbs-unknown note still appears; the shake's 4 g per serving is under the 6 g cap.
+  const { res } = await run([lib("Dal", 20)], [own("Amul Shake", { carbs_per_100g: 2 }), own("Mystery Mix", { carbs_per_100g: null })], {
     args: { cuisine: "indian" },
-    strategy: "low_carb",
+    strategy: "keto",
   });
   assert(names(res).includes("Amul Shake"), JSON.stringify(names(res)));
   assertEquals(count(res.notes, OWN_ANY_CUISINE_NOTE), 1);
@@ -477,12 +479,21 @@ Deno.test("OI-650 switch on: every recorded request answers as it did before the
   assert(gold.cases.length >= 27);
   let differsWhenOn = 0;
   for (const c of gold.cases) {
-    const off = await run(gold.foods, c.saved, { diet: c.diet, strategy: c.strategy, args: c.args, env: REACH_OFF });
+    // The golden predates OI-599 too (it holds Low carb answers with the 25 g cap), so the recorded
+    // answer needs BOTH switches.
+    const off = await run(gold.foods, c.saved, {
+      diet: c.diet,
+      strategy: c.strategy,
+      args: c.args,
+      env: { ...REACH_OFF, DISABLE_SUGGESTMEAL_APP_DIET_FILTER: "true" },
+    });
     assertEquals(off.res, c.answer, c.name);
     const on = await run(gold.foods, c.saved, { diet: c.diet, strategy: c.strategy, args: c.args });
     if (JSON.stringify(on.res) !== JSON.stringify(c.answer)) differsWhenOn++;
-    // without a saved food the new rule changes nothing
-    if (c.saved.length === 0) assertEquals(on.res, c.answer, `${c.name} (default)`);
+    // without a saved food the OI-650 rule changes nothing; OI-599 changes only a Low carb request
+    // and a vegan on Keto (no per-food cap any more)
+    const capChanged = c.strategy === "low_carb" || (c.strategy === "keto" && c.diet === "vegan");
+    if (c.saved.length === 0 && !capChanged) assertEquals(on.res, c.answer, `${c.name} (default)`);
   }
   // the golden is not vacuous: the default path differs from it on several requests
   assert(differsWhenOn >= 5, `only ${differsWhenOn} recorded requests differ under the new rule`);

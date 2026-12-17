@@ -561,3 +561,328 @@ from the body; 30 `forcedApplied` always true; 31 ai-proxy passes the switch neg
 ### After the B-pass (docs/reviews/74024becc-review.md)
 
 5 findings (2 P2, 3 P3), all terminal. Fixed: a forced attempt that comes back with no reply (an empty candidate, `MALFORMED_FUNCTION_CALL`; not a deterministic content block) is re-sent once unforced on the same model, the isolate flag untouched; the unforced re-send after a signature retry is pinned to carry the dummy-signed history; `remainingKcalOf` rows for a missing calorie target; negative fixture rows for other verbs; two loop tests in which the forced round really calls `suggestMeal` (invalid args, a throwing handler). Stated: the isolate flag is set from one request (tracked in OI-698); meal asks with "before my workout", "again" or "veg" are forced on purpose. 7 more mutants, all red.
+
+## PR 3. OI-599: the coach's meal suggestions judge a food's type and carbs by the app's rule
+
+Plan v5 (after four review rounds; each re-measured the table below independently and confirmed it). WHERE THE TEXT BELOW AND THE "After round 3" / "After round 4" SUBSECTIONS AT THE END DIFFER, THE LATEST SUBSECTION WINS. Branch `coach-one-rule-b5c`. Tier L (Edge Function code, the food asset, a data migration file).
+Execution mode: inline. OI-651 (the Keto / Low carb account) is a separate defect and gets its own PR after
+this one. Bundle to deploy: `ai-proxy` (the only bundle that holds `suggestMeal.ts`).
+
+### Measured before planning (2026-12-18, `main` at `062328e46`)
+
+The app's rule for "does this food suit this food type" over ANY food row is the food search's
+(`lib/features/nutrition/services/diet_plan_food_search.dart:207-222`): a row whose tag is missing is hidden
+from everyone but a non-vegetarian, then `DietPlanGenerator.passesDiet(row, pref, family: searchFamilyOf(row))`
+(`diet_plan_generator.dart:1339`; `searchFamilyOf` at `diet_plan_food_search.dart:71`: the catalog family of
+the id, else egg / fish from four word lists). The coach's rule is `suggestMeal.ts`'s own: column filters plus
+the regexes `EGG_RE` / `FISH_RE` / `MEAT_RE` / `VEGAN_ABSOLUTE_RE` (`animalRowAllowed`, `veganRowAllowed`).
+
+A scratch Dart test wrote the app's verdict for each of the 1,444 rows of `assets/data/food_database.json`
+and a script ran the coach's rule over the same rows:
+
+| food type | app passes | coach passes | differ |
+|---|---|---|---|
+| vegan | 643 | 638 | 5: Vada Pav F0055, Pav Bhaji F0056, Cold Coffee F0068, Honey Chilli Potato F0262, Honey F0723 (all tagged `is_vegan: true`; the coach's word list drops them, the app offers them) |
+| veg | 1248 | 1248 | 0 |
+| eggetarian | 1283 | 1283 | 0 |
+| pescatarian | 1340 | 1339 | 1: Fish Oil Capsule (1g) F0846 (the app's search lists it; the coach never suggests a capsule) |
+
+No row has a missing tag (0 of 1,444). None of the six rows is in the diet plan catalog (no id match in
+`lib/features/nutrition/services/`), so the generated plans and their goldens do not read them. The catalog
+family is not needed to reproduce the app's verdicts: the four word lists alone give the same answer on every
+row (0 differences; the one family that differs, Paneer Bhurji "paneer" vs "egg" by name, is `is_veg: true`
+and passes either way).
+
+Carbs: the coach caps `carbs_std` per standard serving at 6 g for keto, 25 g for low carb and for a vegan on
+keto (`suggestMeal.ts:213-228`), and leaves protein powders out under a cap. The app caps only keto, at
+`kKetoItemCarbCap = 6` (`curated_diet_plan_generator.dart:147`, on `carbs_std` times the entry's smallest
+portion), has NO per-food cap for low carb (it plans to the day's carbs target), and plans a vegan on keto as
+low carb (`diet_strategies.dart:88-90`).
+
+So the two rules are already equal on the data except for five wrong tags, and the real differences are the
+low-carb cap and the fact that nothing holds them equal: two hand-written copies with no shared fixture.
+
+### Fix (founder choices 1a and 1b of 2026-12-17, built as recommended, changeable)
+
+**1. One rule in the app, one function.** `diet_plan_food_search.dart` gains
+`bool searchPassesFoodType(Map<String, dynamic> row, String dietPreference)`: the WHOLE predicate the search
+applies today at lines 207-222 (a missing `is_veg`, or for a vegan a missing `is_vegan`, is hidden unless
+non-veg; then `passesDiet(row, pref, family: searchFamilyOf(row))`), moved verbatim; `searchDietPlanFoods`
+calls it. This is the registry's App symbol, so the parity test pins what the search runs, not a hand-made
+composition.
+
+**1b. ONE name rule for the egg and fish exception, the better of the two, written once.** Rounds 1 and 2
+both found the same thing from opposite sides: the app's lists and the coach's lists each know names the other
+does not, and patching one list toward the other (v2) left holes ("Egg Hotdog", "Egg and Meat Pie" would have
+reached an eggetarian; "Tuna Egg Salad" would have left a pescatarian, reversing a decision the coach's tests
+pin). So v3 does not patch: `searchFamilyOf`'s name part is rewritten once as the UNION rule, and the port is
+the same three pattern strings.
+- Three exported pattern strings in `diet_plan_food_search.dart`, each the whole regex source, matched on the
+  lower-cased name:
+  - `kSearchEggPattern` = `\b(?:egg|eggs|omelette|omelet|bhurji|anda)\b` (the app's, unchanged);
+  - `kSearchFishPattern` = the app's alternation (substring matching kept: "Fishcake" is fish) plus `basa`,
+    `seafood`, `sushi`, `sashimi`, `bangda`, `\bbass\b`, and `sea bass` removed (covered by `\bbass\b`);
+  - `kSearchMeatPattern` = the app's alternation plus `murgh`, `gosht`, `kheema`, `kabab`, `seekh`, `tangdi`,
+    `nihari`, `haleem`, `rogan`, `ribs`, `jerky`, `hot ?dog`, `frankfurter`, `mcmuffin`, `meat`.
+- Before the meat test two phrases are rewritten: other-bird eggs to `egg` (today's `_otherBirdEgg`) and
+  `\bcrab\s*meat\b` to `crab` (so "Crab Meat (canned)" stays fish with `meat` in the list; measured: the only
+  asset names holding `meat` are that row and "Goat Meat (cooked)").
+- Family: a meat word = none. Else an egg word and a fish word TOGETHER = fish (today: none). Else egg, fish,
+  or none. So "Tuna Egg Salad" reaches a pescatarian and not an eggetarian, as the coach does today.
+- Against today's coach on an `is_veg: false` row the new rule blocks every name the coach blocks (its meat
+  list is a superset, its fish list a superset for the eggetarian test) and allows every name the coach allows
+  for a pescatarian or eggetarian, plus `bhurji` names and substring fish names ("Fishcake"); against today's
+  app it changes: egg-and-fish names (now fish), names with the added fish words (now fish), names with the
+  added meat words beside an egg or fish word (now none). The coach's whole existing name corpus
+  (`suggestMeal_test.ts:245-258` and `:318-331`) goes into the fixture's hand rows with the verdicts those
+  tests expect.
+- Measured gate: the generator must show NO asset row changing verdict (round 2 measured: none; one family
+  changes, F0775 "Sushi Roll (Veg)", `is_veg: true`, verdict unchanged). A changed verdict stops the build.
+- `searchFamilyOf` is called only by the search (the generator, the provider and the swap pass the catalog
+  family), so nothing else moves.
+
+**2. The port.** New `supabase/functions/_shared/diet_filter.ts`:
+- `SEARCH_EGG_PATTERN` / `SEARCH_FISH_PATTERN` / `SEARCH_MEAT_PATTERN`: the same three strings.
+  `searchFamilyOf(name)`: the same rewrites and order. The catalog family is not ported: on the asset the name
+  rule alone gives every verdict (measured by the author and by both review rounds); the fixture reddens the
+  day that stops being true.
+- `passesFoodType(row: { name; is_veg; is_vegan }, type: FoodTypeKey): boolean`: the port of
+  `searchPassesFoodType`, the two exact-name lists included.
+- `KETO_ITEM_CARB_CAP = 6`; `itemCarbCapFor(strategy, type)`: 6 when the PLANNED strategy is keto (keto and
+  not vegan), else null. The app side is `planStrategyFor(strategy, foodType) == keto ? kKetoItemCarbCap :
+  null`: the fixture pins the strategy-to-cap table (all 3 x 5 cells) and the number, not the basis.
+- Fixture `_shared/testdata/diet_filter_fixture.json`: `{ keto_item_carb_cap, caps: [...15 cells], patterns:
+  { egg, fish, meat }, exact_names: { non_veg: [...], dairy_or_egg: [...] }, rows: [{id, name, is_veg,
+  is_vegan, pass}] }`, `pass` four characters (vegan, veg, eggetarian, pescatarian). Because the pattern
+  strings and the two exact-name lists are IN the fixture, a word added or removed on one side only is red on
+  that side (the Dart test: the file differs; the Deno test: the port's exported strings and lists must equal
+  the fixture's), so no per-word probe rows are needed. Rows: EVERY asset row, and hand rows for behaviour:
+  the coach's name corpus above; a missing `is_veg`; a missing `is_vegan`; `is_vegan: true` with `is_veg:
+  false`; `is_vegan: true` with `is_veg` missing; each exact-name-list name with the opposite tag; duck / quail
+  / goose egg; "Egg Duck Bowl"; egg and fish in one name; "Crab Meat Salad"; "Basa Fillet, Grilled"; "Egg
+  Hotdog"; "Fishcake"; "Mushroom Bhurji" (`is_veg: false`); upper case.
+  It is WRITTEN by the Dart test `test/contracts/server_diet_filter_parity_test.dart` from
+  `searchPassesFoodType`, the three pattern constants, the two name lists (exposed for the test),
+  `planStrategyFor` and `kKetoItemCarbCap`; it fails when the file differs and rewrites it under
+  `RECORD_DIET_FILTER_FIXTURE=1` (a Dart-written fixture is new here: the app is the source), and a second test proves the
+  comparison is live (a one-character change of the expected text is reported as a difference).
+  `_shared/diet_filter_test.ts` runs the port over every row and the cap table, asserts the exported patterns
+  and lists equal the fixture's, and checks each asset-derived row against the asset's id, name and tags.
+
+**3. `suggestMeal` uses it.** In `defaultHandler` the select gains `is_veg, is_vegan`, and EVERY library row
+of EVERY food type is kept only when `passesFoodType(row, type)` (the column filters stay as the query's
+pre-filter). `animalRowAllowed` leaves the library path. Kept beside the port, each an `own:` or OI row:
+- a capsule is never suggested to an eggetarian or a pescatarian (`CAPSULE_RE` on their `is_veg = false` rows,
+  exactly where it runs today; a non-vegetarian's rows are not name-filtered today and stay so, pinned by a
+  test): the app's search may list a fish-oil capsule so it can be logged; a meal suggestion does not offer one;
+- for a vegan, `veganRowAllowed` runs after the port until the cloud's five tags are corrected (item 5). On the
+  corrected asset it rejects no row the tags pass (pinned, see Tests), and with the cloud's old tags it keeps
+  hiding the five, so no combination of old or new app, old or new cloud tags is worse than today;
+- the user's saved foods are judged by name (`ownNameAllowed`, unchanged: no tags) with the coach's own
+  `EGG_RE` / `FISH_RE` / `MEAT_RE`, which therefore stay in `suggestMeal.ts` beside the port's patterns (the
+  app's search does not filter a saved food by diet at all): an `own:` row says so.
+Carbs: `itemCarbCapFor`. Keto (not vegan): 6 g per standard serving and protein powders left out, as today.
+Low carb, and a vegan on keto: NO per-food cap and powders are offered again (they rank high on protein per
+kcal: a stated consequence of choice 1b); one note replaces the old filter line: "Diet strategy: Low carb. The
+app plans Low carb by the day's carbs target, not per food: picks are not filtered by carbs, so prefer the
+lower-carb ones and say the carbs."
+The note is pushed where the old filter line is pushed (before any early return, so an empty answer carries it
+and the note order of the goldens holds), only when the strategy READ is low carb, or keto with a vegan stored
+type; the strategy is already "balanced" for a non-PRO caller, a failed profile read or the strategy switch,
+so none of those gets it. With no cap, a low-carb caller's saved foods are no longer left out for unknown
+carbs (`ownPicksFor` receives a null cap): stated.
+The app's SEARCH applies no carbs cap at all, even for keto (`diet_plan_food_search.dart:4-6`); its generator
+and swap do. The coach keeps the keto cap as the generator's rule on a single serving: an `own:` row says so.
+
+Switch `DISABLE_SUGGESTMEAL_APP_DIET_FILTER` (exactly `"true"`, read per call): the old filter and caps,
+verbatim (`animalRowAllowed`, `carbsStdCapFor`, `LOW_CARB_CARBS_STD_CAP`, the old note and its label test stay
+in the file, still exported, for it); the two tag columns are selected on the new path only. The promise is a
+byte-identical ANSWER. Golden `suggest_meal_pre_oi599.json` recorded before the first edit. The pre-2b switch still runs the
+legacy handler.
+
+**4. The asset's five tags.** `assets/data/food_database.json`: `is_vegan: false` on F0055, F0056, F0068, F0262,
+F0723 (`is_veg` stays true). `SeedService._foodLibraryVersion` 11 to 12 (the twelfth routine bump: `putAll` by
+id; custom foods live in another box). The app's vegan count becomes 638, the coach's number.
+
+**5. The cloud table's five tags: a DRAFT, not a migration file.** `supabase/migrations/CLAUDE.md` forbids an
+unapplied file there (Gate 14 and the ledger pairing). So this PR ships `test/sql/coach_vegan_tags_draft.sql`
+(the four-tag header and the shape of migrations 205 / 210: `SET LOCAL lock_timeout`, one guarded
+`UPDATE food_database SET is_vegan = false WHERE id = '<uuid>' AND is_vegan = true` per row, `GET DIAGNOSTICS`
+with an exception unless exactly one row changed, the inline rollback), a local docker rehearsal
+`test/sql/coach_vegan_tags_local.sh` (copied from `food_database_weight_unit_fats_oils_local.sh`), and a pin
+test (copied from `test/contracts/food_database_weight_unit_migration_pin_test.dart`) that derives the five
+cloud ids from the asset ids (uuid v5, namespace `5a1f0b0c-9dad-11d1-80b4-00c04fd430c8`, name
+`food_database|<asset id>`) and fails if the draft names other ids. No number is minted now. On the founder's
+go (the draft goes through this PR's plan reviews and B-pass): a read-only SELECT of the five ids first (only F0068 is recorded in the repo as a cloud row; the count
+guard aborts everything if one is absent), then mint, copy the draft (`cmp` identical), rehearse, apply, and commit the file
+with its ledger entry and hash, deleting the draft in that commit.
+
+### Stated
+
+- The model's `isVeg: true` narrowing and "a failed profile read shows vegan options" are the coach's own.
+- Low carb: a user can now be offered a higher-carb food or a protein powder; the note tells the model.
+- A pescatarian or eggetarian of the COACH keeps every row they get today and gains `bhurji` and substring fish
+  names. In the APP's search three things change for an `is_veg: false` row: an egg-and-fish name is now shown
+  to a pescatarian; a name with one of the added fish words is now shown to a pescatarian; a name with an egg
+  or fish word AND one of the added meat words is no longer shown to an eggetarian or pescatarian. No asset
+  row changes; a community or custom-library row can.
+- The two-query path reads the 250 most protein-rich `is_veg = false` rows and filters by name after the limit,
+  as today (196 such rows exist; the limit does not cut).
+
+### Registry, board, docs
+
+- `docs/architecture/coach-one-rule.md` row 70 is replaced by: one `pinned` row for the food type (App
+  `searchPassesFoodType`, Port `passesFoodType`, the fixture, both tests; `suggestMeal.ts` imports the port and
+  `lib/` uses the App symbol twice or more, as checks T3 / T3b / T3c need), one `pinned` row for the cap table
+  (App `kKetoItemCarbCap`, Port `itemCarbCapFor`), `own:` rows (the capsule; the keto cap on one serving and
+  powders, with the search's no-cap fact), and one `OI-<new>` row for the vegan name check.
+- OI-599 closed. ONE new OI, blocked on the founder's go: apply the data change, then remove `veganRowAllowed`
+  from the library path, and remove the new switch.
+- Re-pointed docs: `supabase/functions/CLAUDE.md` rows `diet_preference_vocabulary` and `diet_strategy_targets`
+  (the 25 g sentence), `lib/features/nutrition/CLAUDE.md:74` (seed version), `docs/naming_conventions.md`, SoT
+  cites remapped plus one concept `coach_food_type_filter`, the diagnose doc, the context budget check.
+
+### Tests
+
+- The parity pair (every asset row, every list word, the hand rows, the cap table), both sides.
+- Existing tests that MUST be re-pointed (found by review round 1):
+  - `suggestMeal_test.ts:355-372` reads the asset's vegan rows and expects "Honey" and "Pav Bhaji" among the
+    dropped: becomes `assertEquals(dropped, [])` on the corrected asset (the proof that `veganRowAllowed`
+    rejects nothing the tags pass), with a positive control on literal names;
+  - `suggestMeal_test.ts:568-720`, the cap tests: low carb and vegan keto have no `lte` on `carbs_std`, no
+    supplements filter and the new note; keto unchanged; each old expectation kept under the new switch;
+  - `suggestMeal_own_foods_test.ts` "OI-650 switch on…": its golden holds low-carb answers with the 25 g note,
+    so it runs with BOTH switches on; the default-path comparison for an empty saved list is limited to the
+    cases the new rule does not touch;
+  - `test/contracts/food_library_v4_upgrade_behavioral_test.dart:161,199` and its test names (version 11 to 12);
+  - fake rows without `is_veg` in `suggestMeal_serving_unit_test.ts` and the own-foods helpers get both tags
+    (an untagged row is hidden by the app's rule).
+- The legacy diet-plan generator reads every row through `passesDiet`: `food_database_tagged_test.dart`
+  (vegan archetype, lines 166-190 and 249-281) is run and, if its seeded output moves with the five tags, its
+  expectation is re-recorded and the move stated in the diagnose doc.
+- New handler tests: a cloud row "Honey" tagged `is_vegan: true` is not offered to a vegan (the name check,
+  old cloud tags) and is with the check's removal mutant; rows the query's pre-filter ADMITS and the port
+  rejects (a vegan row with `is_vegan: true` and `is_veg` missing; a veg-tagged row named exactly "Chicken
+  Curry") are not offered; the Fish Oil Capsule is not offered to a pescatarian and is to a non-vegetarian;
+  a failed profile read gives vegan options, no cap and no strategy note; a non-PRO or switched-off caller
+  gets no low-carb note; a low-carb caller's saved food with unknown carbs is offered;
+  "Basa Fillet, Grilled" reaches a pescatarian and not an eggetarian; the golden under the new switch.
+- Dart: a test that the five ids are `is_vegan: false`; the diet plan suites, `test/nutrition`,
+  `test/features/nutrition` and the contracts folder green on the corrected asset.
+- SQL: the docker rehearsal (five rows change, a second run aborts on the guard, the rollback restores).
+- Mutants: the missing-tag rule dropped (port; app); the port's vegan branch ignoring `is_vegan === false`;
+  each exact-name list emptied; the bird-egg rewrite dropped; the crab-meat rewrite dropped; the egg-and-fish
+  rule returning none; one word removed from each pattern, on each side (red by the pattern equality); the
+  cap table's balanced, low-carb and vegan-keto cells set to 6; the low-carb note shown on a failed read; the
+  capsule rule applied to a non-vegetarian; the search not calling `searchPassesFoodType` (red only through
+  the registry's use count: stated as registry-gated, not behavioural); eggetarian given
+  fish; `itemCarbCapFor` returning 25 for low carb, 6 for vegan keto; the handler calling the port only on
+  `is_veg = false` rows; the vegan name check removed; the capsule rule removed; the new switch inverted; the
+  fixture generator comparing nothing; the seed version left at 11; one draft id changed.
+
+### After round 3 (v4: these points override the text above where they differ)
+
+Round 3 built the 1b rule and ran it against the app's rule and the coach's rule over the 196 `is_veg: false`
+asset rows (0 differences), both sides' existing name corpora (1 difference, below) and about 300 further
+names. The mechanism held; the findings are list content and one missed test.
+
+- **Every ADDED word is whole-word unless it is a stem on purpose.** `basa` unanchored matched "Basanti
+  Pulao" (offered to a pescatarian; denied to an eggetarian as "Egg Basanti Pulao"). The added fish entries are
+  `\bbasa\b`, `seafood`, `sushi`, `sashimi`, `\bbangda\b`, `\bbass\b`. The app's existing fish alternation
+  keeps its substring matching as it is today ("Fishcake", "Crabmeat"; its known false positives such as
+  "Selfish Bar" exist today and are stated, not changed).
+- **The claim about the coach is corrected:** for an eggetarian or pescatarian the new rule blocks every name
+  the coach blocks, and allows every name the coach allows EXCEPT that a name holding a fish word only as a
+  substring is now fish (so "Egg Fishcake" leaves an eggetarian); it also allows `bhurji` names.
+- **The meat pattern gains** (round 3 found each of these passing all three rules today beside an egg word):
+  `hamburger`, `\bspam\b`, `chorizo`, `prosciutto`, `pastrami`, `mortadella`, `wurst`, `venison`, `rabbit`,
+  `kabob`, `shawarma`, `\bgyros?\b`, `\bdoner\b`, `biltong`, `bresaola`; and `hot[ -]*dog` instead of
+  `hot ?dog`.
+- **The fish pattern gains** (legitimate fish denied to a pescatarian by all three rules today): `\beels?\b`,
+  `unagi`, `octopus`, `calamari`, `\bclams?\b`, `karimeen`, `\bkatla\b`, `bhetki`, `\bilish\b`, `chingri`,
+  `kolambi`, `\brawas\b`, `bombil`.
+- **Rewrites before the meat test, all global** (`replaceAll` in Dart, a `g` regex in the port's `replace`):
+  other-bird eggs to `egg`; `\bcrab[\s-]*meat\b` to `crab`; `\bbombay duck\b` to `bombil` (a fish).
+- A word list is a list: a meat or fish name outside it behaves as today (an unknown `is_veg: false` name
+  with an egg word is an egg dish). Stated in the diagnose doc; the fixture makes any later word a one-line
+  change on both sides.
+- **Hand rows added**, with the verdict each must have: "Basanti Pulao" and "Egg Basanti Pulao"; "Egg
+  Hot-dog"; "Egg Hamburger"; "Egg Chorizo Burrito"; "Egg Shawarma Wrap"; "Eel Fry"; "Clam Chowder"; "Bombay
+  Duck Fry"; "Crab-meat Salad"; "Goat Meat (cooked)"; a row `is_veg: true` named exactly as a non-veg list
+  entry (the veg branch's name check).
+- **One more existing test to re-point:** `test/nutrition/diet_plan_food_search_test.dart:153`
+  (`searchFamilyOf('Fish and Egg Curry')` is `isNull` today, `fish` after). The version-11 pins are at
+  `food_library_v4_upgrade_behavioral_test.dart:161, 199, 219, 239, 258, 277`, `docs/sot_registry.yaml:2515`
+  and `lib/features/nutrition/CLAUDE.md:74`.
+- **Registry mechanics:** the Dart parity test imports BOTH app files (`diet_plan_food_search.dart` for
+  `searchPassesFoodType`, `curated_diet_plan_generator.dart` for `kKetoItemCarbCap`) and names both symbols and
+  the fixture; the Deno test imports `passesFoodType` and `itemCarbCapFor`; `suggestMeal.ts` imports both. The
+  new OI's Surfaces line lists `tool:suggestMeal` and it stays OPEN. `animalRowAllowed` leaves the library
+  path only: `ownNameAllowed` keeps calling it. Row 71's prose "the same class as OI-599" is reworded.
+- **Mutants added:** `\bbasa\b` to `basa` (the "Basanti Pulao" row); the crab-meat rewrite without the hyphen;
+  the bombay-duck rewrite dropped; a non-global rewrite in the port (a name with the phrase twice); `meat`
+  removed from the pattern on both sides at once (the "Goat Meat" and "Egg and Meat Pie" rows).
+- Cite correction: the caps are at `suggestMeal.ts:216-227`.
+
+### After round 4 (v5: overrides everything above where it differs)
+
+Round 4 built the final rule: 0 verdict changes on the 196 `is_veg: false` asset rows, one family change in
+1,444 rows (F0775, verdict unchanged), every name of both sides' existing tests as those tests expect, and no
+unsafe error the new rule introduces relative to both of today's rules. One P1 (wording), the rest P2 / P3.
+
+- **The exact algorithm** (`searchFamilyOf`'s name part, and the port):
+  1. `n` = the lower-cased name.
+  2. `r` = `n` after THREE global rewrites, in this order: `\bbombay duck\b` to `bombil`;
+     `\b(?:duck|quail|goose)\s+eggs?\b` to `egg`; `\b(?:crab|lobster|prawn|shrimp|fish)[\s-]*meat\b` to the
+     captured animal word (`crab meat` to `crab`, `lobster meat` to `lobster`, and so on; the group is
+     capturing in the real pattern).
+  3. ALL THREE tests run on `r` (today's code tests egg and fish on the original name; that would leave
+     "Bombay Duck Fry" with no family): meat on `r` = none; else egg and fish on `r` together = fish; else
+     egg; else fish; else none.
+- **Constants and fixture.** The Dart constants are the source: `kSearchEggPattern`, `kSearchFishPattern`,
+  `kSearchMeatPattern` (whole regex source strings) and `kSearchNameRewrites` (an ordered list of
+  `(pattern, replacement)`; the replacement for the third uses the first group). The fixture holds them as
+  `patterns: {egg, fish, meat}` and `rewrites: [{pattern, replacement}]` (order kept), written from the
+  constants; the port's exported constants are those strings copied verbatim and the Deno test asserts they
+  equal the fixture's, so the alternation order is whatever the Dart source has. In the port, a rewrite is
+  applied with a global regex built for `replace` only; the three tests use non-global regexes (a global regex
+  reused for `test` keeps `lastIndex`).
+- **Hand rows carry their verdicts** (eggetarian, pescatarian) for an `is_veg: false` row: Basanti Pulao (no,
+  no); Egg Basanti Pulao (yes, yes); Egg Hot-dog, Egg Hamburger, Egg Chorizo Burrito, Egg Shawarma Wrap (no,
+  no); Eel Fry, Clam Chowder, Fishcake, Basa Fillet Grilled (no, yes); Crab-meat Salad, Crabmeat Salad, Crab
+  Meat Salad, Lobster Meat Roll (no, yes); Bombay Duck Fry (no, yes); Bombay Duck Egg Curry (no, yes); Egg
+  Fishcake, Tuna Egg Salad (no, yes); Goat Meat (cooked), Egg and Meat Pie, Egg Duck Bowl, Duck Egg and Duck
+  Curry (no, no); Duck Egg and Quail Egg Salad (yes, yes: the phrase twice, the proof of the global rewrite);
+  Mushroom Bhurji (yes, yes). The generator computes them from the app's code; the test ALSO holds this small
+  table as literals and fails when the generated verdict of a hand row differs from it, so a wrong
+  implementation cannot pin itself.
+- "Egg Shawarma Wrap" (and any egg dish named with an added meat word) is now denied to an eggetarian and a
+  pescatarian in the app's search and by the coach; both allow it today. Deliberate (a shawarma is meat by
+  default); stated in the diagnose doc with the `bhurji` gain and "a list is a list".
+- The proof row for "`meat` removed from the pattern" is "Egg and Meat Pie" (not "Goat Meat", which also
+  holds `goat`).
+- Version 11: EVERY `11` in `food_library_v4_upgrade_behavioral_test.dart` (the test name at 159, the pins at
+  161, 199, 219, 239, 258, 277, and 304, 338, 389, 397) is read and re-pointed where it means "the current
+  seed version"; a `_markSeeded(hive, 11)` that means "a device seeded at 11" stays 11 and gains the upgrade
+  to 12 as its expectation.
+- Mutants added: the egg / fish tests on the original name; the rewrite order swapped (the "Bombay Duck Egg
+  Curry" row); the third rewrite without `lobster`.
+
+### After round 5 (CONVERGED: no P0 / P1; it rebuilt v5 and got 24 of 24 hand-row verdicts, 0 asset changes)
+
+Build notes taken from its P2 / P3: the Dart side applies a rewrite with `replaceAllMapped` and substitutes
+the stored `$1` itself (`String.replaceAll` does not expand it); the port lower-cases the name and builds its
+regexes with NO `i` flag; the literal hand-row table also pins the vegan and veg characters (both "no" for an
+`is_veg: false` row); the fixture spells the row "Basa Fillet, Grilled".
+
+### As built (2026-12-18)
+
+- The fixture also carries `pass_order` (the four food types the `pass` characters stand for) and an `asset`
+  flag per row; 1,444 library rows and 107 hand rows (81 with a literal verdict in the Dart test, 26 exact-name
+  list entries with opposite tags).
+- Measured gate: 0 of 1,444 library rows changed verdict against the verdicts recorded from `main` before the
+  first edit; then the five tags were corrected (vegan 643 to 638).
+- The draft updates each of the five rows on its own in a `FOREACH` loop and names the id in the exception.
+- Live, read-only, 2026-12-18: `food_database` holds 1,431 rows, none with a missing tag, 196 with
+  `is_veg = false`; the five rows exist under the derived ids with `is_vegan = true`.
+- The new OI is OI-699.
