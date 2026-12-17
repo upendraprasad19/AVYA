@@ -26,7 +26,13 @@ extension _ChatArea on _AiCoachScreenState {
         .where((a) => !a.isDismissed)
         .toList();
     // Workout draft (multi-turn workout confirmation)
-    final hasWorkoutDraft = hasWorkoutDraftSlot(ref.watch(workoutDraftProvider));
+    final workoutDraft = ref.watch(workoutDraftProvider);
+    final hasWorkoutDraft = hasWorkoutDraftSlot(workoutDraft);
+    // OI-664: the facts a "Queued. Tap CONFIRM ..." sentence is worded from.
+    // The UNFILTERED card list (a dismissed card is closed, not absent).
+    final allLogActions = ref.watch(pendingLogActionsProvider);
+    final tagExpected = ref.watch(coachTagExpectedProvider);
+    final tagCovered = ref.watch(coachTagCoveredProvider);
 
     // Phase A.11 — typed tool intents (pending + recently-settled, kept by prune)
     // C-6: secondary filter on the Hive `intent_<id>_dispatched_at` marker.
@@ -109,6 +115,17 @@ extension _ChatArea on _AiCoachScreenState {
                       refs: message.toolIntents,
                       liveIntents: allIntents,
                       repliedAt: message.timestamp,
+                      turnAt: message.turnAt,
+                      tagLive: coachTagLiveFor(
+                        replyKey: message.replyKey,
+                        expected: tagExpected,
+                        covered: tagCovered,
+                        actions: allLogActions,
+                        draft: workoutDraft,
+                        typedLive: () => anyLinkedIntentLive(
+                            message.toolIntents, allIntents),
+                        now: nowWall(),
+                      ),
                     ),
               isUser: message.isUser,
               isLoading: message.isLoading,

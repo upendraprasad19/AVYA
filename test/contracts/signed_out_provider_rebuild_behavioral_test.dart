@@ -136,7 +136,7 @@ const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 const _kTokenWatchSites = <String, int>{
   'lib/core/services/service_providers.dart': 1,
   'lib/features/admin/providers/admin_dashboard_provider.dart': 1,
-  'lib/features/ai_coach/providers/ai_coach_provider.dart': 7,
+  'lib/features/ai_coach/providers/ai_coach_provider.dart': 8,
   'lib/features/ai_coach/providers/pending_tool_intents_provider.dart': 1,
   'lib/features/auth/providers/auth_invalidation_provider.dart': 1,
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
@@ -692,6 +692,9 @@ List<_Case> _cases() => <_Case>[
   _Case('notificationsInboxProvider', notificationsInboxProvider),
   _Case('predictionProvider', predictionProvider),
   _Case('pendingLogActionsProvider', pendingLogActionsProvider),
+  // OI-664: two in-memory key sets (one notifier class); they read no box.
+  _Case('coachTagExpectedProvider', coachTagExpectedProvider),
+  _Case('coachTagCoveredProvider', coachTagCoveredProvider),
   _Case('pendingToolIntentsProvider', pendingToolIntentsProvider),
   _Case('selectedWeekProvider', selectedWeekProvider),
   // train-history-sheet-style: the picked past week's rows. Its build reads schedule_<date> rows through

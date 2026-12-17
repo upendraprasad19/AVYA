@@ -1364,7 +1364,7 @@ concepts:
           _compactContext before serialising. Pre-compaction sites
           would 400 on the 10K server limit for historical queries.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 437-754
+        line_range: 455-834
         method: SendMessageNotifier._sendMessage retry path + media path
         semantic: pass-through
         fields_read: [<full context map>]
@@ -8550,7 +8550,7 @@ concepts:
         line_range: 174-179
         method: recentHistoryExchanges (shim forwarder)
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 931-1330
+        line_range: 1016-1425
         method: |
           SendMessageNotifier.send — assembles history ONCE (kill-switched) and
           threads it into BOTH chat() call sites (primary :948 + auth-retry :1028),
@@ -8659,7 +8659,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 187-381
+        line_range: 203-399
         method: build
         semantic: filter
         fields_read: [created_at, kind]
@@ -8733,7 +8733,7 @@ concepts:
           Forwarder retained for back-compat with existing callers
           in main.dart / ai_coach_provider.dart / sync_service.dart.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 931-1330
+        line_range: 1016-1425
         method: "`send` (SendMessageNotifier)"
         notes: |
           R3 (2026-07-07): was mislabeled `_sendMessage` (476-500, a method
@@ -8753,7 +8753,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 187-381
+        line_range: 203-399
         method: ChatHistoryNotifier.build (chat scroll buffer)
         semantic: historical-series
         fields_read: [created_at, user_message, ai_response, model_used, channel, tool_calls, media_url, media_type, media_storage_path, media_save_state]
@@ -8925,7 +8925,7 @@ concepts:
           (returns success WITHOUT rewriting when already 'completed') + stamps
           completed_via on the schedule + wlog rows.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 412-441
+        line_range: 430-459
         method: completeWorkoutFromPrompt
         notes: |
           Since 1b a thin call to CoachDayCompletion.completeOnTap (door
@@ -8944,7 +8944,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 185-381
+        line_range: 201-399
         method: build
         semantic: flag-check
         fields_read: [kind, resolved_at, date, planned_count, logged_count, created_at]
@@ -8963,7 +8963,7 @@ concepts:
           (entries.sort), so the prompt row's stamp must be UTC with Z
           (diagnose f3d704; ordering test runs under two host zones).
       - file: lib/features/ai_coach/screens/ai_coach/chat_area.dart
-        line_range: 45-60
+        line_range: 51-66
         method: _buildChatArea completion-prompt branch
         semantic: display-only
         fields_read: [kind, planned, logged]
@@ -9402,13 +9402,13 @@ concepts:
         notes: Partitions auto-run intents out of state (queued cards are added first) and dispatches each once.
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 185-381
+        line_range: 201-399
         method: build
         semantic: display-only
         fields_read: [kind, resolved_at, date, planned_count, logged_count, created_at]
         notes: ChatHistoryNotifier.build renders the re-shown tile; its fresh UTC created_at sorts it under the reply that asked for it.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 88-129
+        line_range: 90-131
         method: filterVisibleIntents
         semantic: flag-check
         fields_read: [type]
@@ -10944,7 +10944,7 @@ concepts:
           within 60s of an existing entry UPDATEs instead of inserting.
           Companion to the server-side placeholder dedup.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 180-346
+        line_range: 196-362
         method: ChatHistoryNotifier (display surface)
         semantic: historical-series
         fields_read: [failed, error_text, pending, ai_response, created_at]
@@ -18754,23 +18754,23 @@ concepts:
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 758
+        line_range: 838
         method: "SendMessageNotifier.sendWithMedia"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1098
+        line_range: 1185
         method: "SendMessageNotifier.send (primary)"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1194
+        line_range: 1286
         method: "SendMessageNotifier.send (auth-retry)"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 351
+        line_range: 367
         method: "ChatHistoryNotifier.build (success render)"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 319
+        line_range: 335
         method: "ChatHistoryNotifier.build (isFailed fallback render)"
         semantic: display-only
     forbidden_legacy_patterns:
@@ -18811,7 +18811,7 @@ concepts:
         notes: pulls ALL ai_coach_interactions rows for the user, no channel filter of its own — the filter lives entirely on the render side.
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 263-278
+        line_range: 279-294
         method: "ChatHistoryNotifier.build"
         semantic: flag-check
     hive:
@@ -21945,7 +21945,7 @@ concepts:
         method: logMeasurement + logMeasurements
         notes: Writer tier. Both validate the ROUNDED value and emit tier=writer. logMeasurements (L2b Landing B) is the sheet's batch writer - all-or-nothing, one put, one fan-out, one event per call.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1869-1901
+        line_range: 1985-2017
         method: PendingLogActionsNotifier._parse (case log_measurement)
         notes: Chat parse tier. Type tests, never casts; checks the RAW value; emits tier=chat (a wrong-typed value of a registered site emits side=wrongtype).
       - file: lib/core/services/sync/sync_health.dart
@@ -22606,7 +22606,7 @@ concepts:
         method: body (MeasurementsCardFrame(child: _buildBody()))
         notes: L2b Landing C, E3. One line; the frame owns the flag and the height cap, so a flag-OFF screen returns its own body instance.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 382-388
+        line_range: 384-390
         method: MeasurementChipSlot (the mount line in build)
         notes: L2b Landing C, E4. Between the quick prompts and the input bar, with no condition of its own; the slot owns its flag, prompt, focus and sending checks and is given no send callback; onShown scrolls a chat that was at its bottom back to its bottom (keepBottomAfterChip).
     readers:
@@ -24452,7 +24452,15 @@ concepts:
     behavioral_test_path: test/contracts/coach_tool_intents_link_behavioral_test.dart
     behavioral_test_path_settle: test/ai_coach/queued_line_text_test.dart
     behavioral_test_path_log: test/contracts/coach_queued_line_log_fallback_test.dart
+    behavioral_test_path_families: test/ai_coach/coach_tag_tile_lines_behavioral_test.dart
     description: |
+      OI-664 (diagnose c3e664, plan docs/plans/coach-one-rule-batch3.md Unit E): three sentence FAMILIES, each worded
+      from its own fact. apply = the six sentences, the lead-ins and the day-swap sentence served with the write-claim
+      rule off (applyExtraLines); tag = the CONFIRM and SKIP lines of the legacy tag cards (tagLines), kept while
+      coachTagLiveFor is true (the bubble's ChatMessage.replyKey against the cards' replyKey, the draft's replyKey and
+      heldReplyKey, coachTagExpectedProvider and coachTagCoveredProvider; in memory only); tile = the completion-tile
+      lines (tileLines), kept while tileLiveOf is true over coachBox completion_prompt_<IST day> (created_at at or after
+      the turn time, unresolved, dated today; no row yet = 2 minutes). Pure rules: queued_line_families_rules_test.dart.
       OI-654 (plan docs/plan-reviews/oi654-655-coach-queued-line-caption.md, diagnose 5e8b3a).
       A coach reply that says "Queued. Tap APPLY to log it." is the MODEL's own text
       (prescribed by write_claim_prompt.ts, stored as is). After APPLY or DISMISS the sentence
@@ -24482,6 +24490,14 @@ concepts:
         line_range: 1-9999
         method: "the three reply sites (media, send, auth re-send): _registerQueuedIntents before replaceLastMessage, toolIntents on the bubble and on the stored row"
         semantic: hive-write
+      - file: lib/features/ai_coach/providers/ai_coach_provider.dart
+        line_range: 1-9999
+        method: "OI-664 (in memory): ChatMessage.replyKey / turnAt, _expectTagCards and _tagCardsSettled (the finally of both send methods), PendingLogActionsNotifier.addActions(replyKey:), WorkoutDraftNotifier.setDraft(replyKey:) and _emit (heldReplyKey)"
+        semantic: pass-through
+      - file: lib/core/services/completion_prompt_store.dart
+        line_range: 1-9999
+        method: "CompletionPromptStore.write / resolve -- the tile row's created_at (UTC, restamped by reshow) and resolved_at"
+        semantic: hive-write
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
         line_range: 1-9999
         method: "ToolDispatcher._stampDispatched -- the intent_<id>_dispatched_at marker, only after a success"
@@ -24499,12 +24515,16 @@ concepts:
         fields_read: [tool_intents]
       - file: lib/features/ai_coach/services/queued_line_settlement.dart
         line_range: 1-9999
-        method: "settledReplyText / settleQueuedLines / intentFactOf / findQueuedSpans"
+        method: "settledReplyText / settleQueuedLines / intentFactOf / findQueuedSpans / tileLiveOf / anyLinkedIntentLive"
         semantic: derived
-        fields_read: [tool_intents, intent_<id>_dispatched_at, intent_<id>_dismissed_at, recent_coach_actions]
+        fields_read: [tool_intents, intent_<id>_dispatched_at, intent_<id>_dismissed_at, recent_coach_actions, completion_prompt_]
+      - file: lib/features/ai_coach/services/coach_tag_live.dart
+        line_range: 1-9999
+        method: "coachTagLiveFor -- whether a legacy tag card of one reply is still open (OI-664)"
+        semantic: derived
       - file: lib/features/ai_coach/screens/ai_coach/chat_area.dart
         line_range: 1-9999
-        method: "_buildChatArea -- ChatBubble(text: settledReplyText(...)), the full pending intent list already watched"
+        method: "_buildChatArea -- ChatBubble(text: settledReplyText(..., tagLive: coachTagLiveFor(...), turnAt:)), the full intent, tag-card, draft and key-set state watched"
         semantic: pass-through
       - file: lib/features/ai_coach/services/chat_row_layout.dart
         line_range: 1-9999
