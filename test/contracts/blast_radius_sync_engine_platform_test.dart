@@ -141,6 +141,8 @@ const _engine = <String>[
   'lib/features/nutrition/services/diet_strategy_flags.dart',
   // Diet plan Unit 4a: the diet_supplements push rule and its kill switch.
   'lib/core/utils/diet_supplements_rule.dart',
+  // OI-692: the one age rule, moved out of diet_supplements_rule.dart.
+  'lib/core/utils/age_years.dart',
   'lib/features/nutrition/services/diet_supplements_flags.dart',
   // OI-348 Landing 2 B9 (e9a6c1): the unit-preference push rule and its kill switch.
   'lib/core/utils/unit_prefs_rule.dart',

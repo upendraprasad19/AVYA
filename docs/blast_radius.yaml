@@ -551,6 +551,7 @@ paths:
   # dietSupplementsPushEntry (whether the `diet_supplements` key is sent, a stored bool incl. false), and
   # DietSupplementsFlags gates it. Declared ABOVE the lib/features/nutrition/** feature rule (first match wins).
   - { glob: "lib/core/utils/diet_supplements_rule.dart", tier: platform }   # dietSupplementsPushEntry: the diet_supplements push rule (and the one active rule)
+  - { glob: "lib/core/utils/age_years.dart", tier: platform }   # OI-692: ageYearsOn, the one age rule; the diet_supplements push rule above and the stat snapshot read it
   - { glob: "lib/features/nutrition/services/diet_supplements_flags.dart", tier: platform }   # DietSupplementsFlags (kill switch, gates the push key)
 
   # OI-348 Landing 2 B9 (2026-11-23, diagnose e9a6c1): the same shape for the two unit preferences. sync_profile.dart
