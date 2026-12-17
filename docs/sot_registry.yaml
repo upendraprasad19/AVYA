@@ -1145,7 +1145,7 @@ concepts:
         method: applySavedFoods
         notes: Coach door; recomputes the four meal totals from the final items when something resolved.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 590-600
+        line_range: 591-601
         method: food_text_analysis branch (the resolver call, behind its own try)
         notes: Never reaches the outer catch (it would stamp failed_parse and burn a unit).
     reader_manifest_complete: true
@@ -1157,7 +1157,7 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: The one client reader; accepts quantity_g and unknown only with a non-empty saved_food_id.
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 258-546
+        line_range: 258-573
         method: ownNameAllowed + ownPicksFor + defaultHandler (OI-623, plan docs/plans/coach-suggest-own-foods.md)
         semantic: derived
         fields_read: [name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, standard_serving_g]
@@ -2192,7 +2192,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference]
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 201-546
+        line_range: 201-573
         method: readStoredProfile + handler (stored food type filters food_database by is_veg / is_vegan; egg/fish name rules for the is_veg = false rows; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE; the same row read carries diet_strategy since Unit 3b-2)
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
@@ -2311,7 +2311,7 @@ concepts:
         semantic: pass-through
         fields_read: [strategy_index]
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 201-546
+        line_range: 201-573
         method: "carbsStdCapFor + readStoredProfile + handler (Unit 3b-2: user_profile.diet_strategy through normalizeDietStrategy; only when the read succeeded, ctx.isPro and DISABLE_SUGGESTMEAL_DIET_STRATEGY is not exactly 'true'; keto caps carbs_std at 6 g, a vegan keto caller and low carb at 25 g, inside foodQuery before its literal limit, protein powders (category supplements) left out under a cap; the note is pushed before any early return; with the switch on or a free caller the read selects diet_preference alone; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE routes to legacyHandler, which keeps the pre-2b filters and applies no cap, and carries serving_unit and the ml note like the default handler)"
         semantic: filtered
         fields_read: [diet_strategy, carbs_std, category]
@@ -10873,11 +10873,11 @@ concepts:
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 444-540
+        line_range: 445-541
         method: insertFood
         notes: food lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 766-815
+        line_range: 767-816
         method: insertVision
         notes: scan and cart lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/_shared/request_replay_db.ts
@@ -18749,7 +18749,7 @@ concepts:
       key — NOT reused directly for chat to avoid corrupting that key).
     writers:
       - file: supabase/functions/_shared/tool-loop.ts
-        line_range: 306
+        line_range: 313
         method: runToolLoop
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
@@ -22992,6 +22992,50 @@ concepts:
         semantic: log-only
         notes: Labels a reply; never changes it; never logs reply text or the user id.
     regression_test: test/contracts/coach_write_claim_wiring_test.dart
+
+  - concept: coach_meal_ask_forced_tool
+    domain: ai_coach
+    behavioral_test_path: supabase/functions/_shared/tool-loop_forced_first_tool_test.ts
+    behavioral_test_path_gemini: supabase/functions/_shared/gemini_forced_function_test.ts
+    behavioral_test_path_meal_ask: supabase/functions/_shared/meal_ask_test.ts
+    description: |
+      OI-650 (coach one-rule Batch 5 PR 2, diagnose b5b650). A chat message
+      that is nothing but a meal ask makes the FIRST tool round call
+      suggestMeal, so the stored food type, the diet strategy and the user's
+      saved foods always apply (the model used to answer some asks from
+      memory). The decision is taken once per request by forcedFirstToolFor
+      (_shared/meal_ask.ts): a PRO caller, isClearMealAsk (one grammar anchored
+      at both ends, no deny list; fixture testdata/meal_ask_fixture.json) and a
+      remaining budget of 50 to 3000 kcal read from the snapshot. runToolLoop
+      passes it to Gemini on round 0 only and only for a tool the request
+      offers (functionCallingConfig mode ANY with the one name); every other
+      request is AUTO. A forced attempt answered with a plain HTTP 400 is
+      re-sent once unforced; only an unforced success turns forcing off for the
+      isolate. Kill switch DISABLE_SUGGEST_MEAL_FORCE (exactly "true"), removal
+      OI-698. The server's own rule (the app has no suggestion list): registry
+      row tool:suggestMeal, own.
+    writers:
+      - file: supabase/functions/_shared/meal_ask.ts
+        line_range: 1-9999
+        method: forcedFirstToolFor / isClearMealAsk / remainingKcalOf / isSuggestMealForceDisabled
+        notes: Pure. The one place that decides a forced first tool.
+    readers:
+      - file: supabase/functions/ai-proxy/index.ts
+        line_range: 1-9999
+        method: the chat handler (const forceFirst, the runToolLoop call, the size log line)
+        semantic: pass-through
+        notes: Decided once per request, before the loop; suggest_meal_forced says what was asked.
+      - file: supabase/functions/_shared/tool-loop.ts
+        line_range: 1-9999
+        method: runToolLoop (forceFirstTool; round 0 only; the visible-list check)
+        semantic: pass-through
+        notes: Logs forced_first_tool=applied|not_applied (what was sent).
+      - file: supabase/functions/_shared/gemini.ts
+        line_range: 1-9999
+        method: geminiChatWithTools / _callOnceWithTools (forcedFunction, forcedFunctionRefused, forcedApplied)
+        semantic: request-shape
+        notes: mode ANY with allowedFunctionNames; the 400 fail-safe sits after the thought-signature retry.
+    regression_test: test/contracts/coach_meal_ask_wiring_test.dart
 
   - concept: coach_keyed_retry_replay
     domain: ai_coach

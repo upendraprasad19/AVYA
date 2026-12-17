@@ -101,6 +101,7 @@ import {
   recentActionsAddendumFor,
   writeClaimSuffix,
 } from "../_shared/write_claim_prompt.ts";
+import { forcedFirstToolFor, isSuggestMealForceDisabled } from "../_shared/meal_ask.ts";
 import {
   logWriteClaimDetection,
   replayCtxOf,
@@ -1047,6 +1048,15 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // (DISABLE_COACH_CHAT_SUFFIX exactly "true" disables; OFF = the bytes
     // before 3d-v).
     const chatSuffixOff = isChatSuffixDisabled();
+    // OI-650: a message that is nothing but a meal ask makes the first tool round
+    // call suggestMeal (PRO, a known budget). Read ONCE per request
+    // (DISABLE_SUGGEST_MEAL_FORCE exactly "true" disables; OFF = every round AUTO).
+    const forceFirst = forcedFirstToolFor({
+      message,
+      snapshot: snapshot_json,
+      isPro: isProUser,
+      off: isSuggestMealForceDisabled(),
+    });
     // ── OI-505 fix 4: a Retry of a finished turn reuses it ──
     // Only with `client_retry === true` and a valid `client_key`: the row of the
     // SAME turn is replayed (no reservation, no unit), or a still-working first
@@ -1416,7 +1426,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     systemPrompt += recentActions.text;
 
     // Smoke-test log: confirms CAPTAIN_MANUAL is wired in every chat turn.
-    console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn} chat_suffix=${!chatSuffixOff}`);
+    console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn} chat_suffix=${!chatSuffixOff} suggest_meal_forced=${forceFirst !== null}`);
 
     // ── Multi-round tool-calling loop (Phase A, 2026-04-19) ────────
     // Replaces the previous single-shot geminiChat() with a 3-round
@@ -1465,6 +1475,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         writeClaimRule: ruleOn,
         mealItemsRule: mealOn,
         parityTextRules: parityTextOn,
+        forceFirstTool: forceFirst,
       });
     } catch (loopErr) {
       console.error(

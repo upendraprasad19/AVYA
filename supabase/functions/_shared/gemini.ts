@@ -744,6 +744,22 @@ export interface GeminiToolsOptions {
   thinking?: GeminiThinking;
   /** Optional correlation ID — surfaced in log lines for cross-referencing. */
   requestId?: string;
+  /**
+   * OI-650: the ONE function this call must produce (functionCallingConfig mode
+   * ANY, restricted to this name). Absent = AUTO, today's request. Fail-safe: a
+   * forced attempt that answers HTTP 400 is re-sent once unforced (see
+   * `forcedFunctionRefused`).
+   */
+  forcedFunction?: string;
+}
+
+// OI-650 fail-safe: set once an unforced re-send SUCCEEDED right after a forced
+// attempt answered 400, i.e. the 400 was caused by forcing. From then on this
+// isolate sends AUTO. Never set by a 400 the unforced re-send repeats.
+let forcedFunctionRefused = false;
+/** Test hook: clear the isolate's "forcing refused" flag. */
+export function _resetForcedFunctionRefusedForTest(): void {
+  forcedFunctionRefused = false;
 }
 
 export interface GeminiToolsResult {
@@ -771,6 +787,8 @@ export interface GeminiToolsResult {
   tokensUsed: number;
   /** True iff this response came from the fallback model. */
   usedFallback: boolean;
+  /** OI-650: true iff the request that produced this response was sent with a forced function (mode ANY). */
+  forcedApplied: boolean;
 }
 
 // ── Backoff-retry tuning for the tool-calling path (diagnose d4f1c2) ──
@@ -823,7 +841,10 @@ export async function geminiChatWithTools(
     fallbackToLite = true,
     thinking = "off",
     requestId,
+    forcedFunction,
   } = opts;
+  // OI-650: the function still being forced in this call; only ever goes from a name to undefined.
+  let forced: string | undefined = forcedFunctionRefused || tools.length === 0 ? undefined : forcedFunction;
 
   if (!GEMINI_API_KEY) {
     console.error(
@@ -869,6 +890,7 @@ export async function geminiChatWithTools(
         timeoutMs,
         thinking,
         requestId,
+        forcedFunction: forced,
       };
       let result = await _callOnceWithTools(callArgs);
 
@@ -889,6 +911,45 @@ export async function geminiChatWithTools(
         }
       }
 
+      // OI-650 fail-safe, AFTER the signature retry and on its final result: a forced
+      // attempt that answers a plain 400 is re-sent once unforced, and forcing stays
+      // off for the rest of this call. Only an unforced SUCCESS proves the 400 came
+      // from forcing and turns it off for the isolate.
+      if (!result.ok && result.status === 400 && !result.signatureMissing && forced !== undefined) {
+        forced = undefined;
+        result = await _callOnceWithTools({
+          ...callArgs,
+          messages: dummyHistory ?? messages,
+          forcedFunction: undefined,
+        });
+        if (result.ok) {
+          forcedFunctionRefused = true;
+          console.warn(
+            `[geminiChatWithTools] forced function refused (400), unforced ok: forcing off for this isolate model=${attemptModel} request_id=${requestId ?? "n/a"}`,
+          );
+        } else {
+          console.warn(
+            `[geminiChatWithTools] forced attempt 400 not caused by forcing (unforced re-send failed too) model=${attemptModel} request_id=${requestId ?? "n/a"}`,
+          );
+        }
+      }
+
+      // OI-650 B-pass finding 1: a forced attempt that comes back with NO reply (an empty
+      // candidate, MALFORMED_FUNCTION_CALL) is re-sent once unforced too, so forcing can never
+      // turn an answerable message into an apology. Not for a deterministic content block (it would repeat),
+      // and the isolate flag is left alone: one empty reply proves nothing about mode ANY.
+      if (!result.ok && result.noReply === true && result.deterministic !== true && forced !== undefined) {
+        forced = undefined;
+        console.warn(
+          `[geminiChatWithTools] forced attempt got no reply (${redactSecrets(result.reason)}): re-sending unforced model=${attemptModel} request_id=${requestId ?? "n/a"}`,
+        );
+        result = await _callOnceWithTools({
+          ...callArgs,
+          messages: dummyHistory ?? messages,
+          forcedFunction: undefined,
+        });
+      }
+
       if (result.ok) {
         const usedFallback = attemptModel !== model;
         if (usedFallback) {
@@ -901,7 +962,7 @@ export async function geminiChatWithTools(
             `[geminiChatWithTools] recovered on retry pass=${pass} model=${attemptModel} request_id=${requestId ?? "n/a"}`,
           );
         }
-        return { ...result.value, usedFallback };
+        return { ...result.value, usedFallback, forcedApplied: forced !== undefined };
       }
 
       lastError = result.error;
@@ -976,10 +1037,11 @@ interface CallOnceWithToolsArgs {
   timeoutMs: number;
   thinking: GeminiThinking;
   requestId?: string;
+  forcedFunction?: string;
 }
 
 type CallOnceResult =
-  | { ok: true; value: Omit<GeminiToolsResult, "usedFallback"> }
+  | { ok: true; value: Omit<GeminiToolsResult, "usedFallback" | "forcedApplied"> }
   | {
     ok: false;
     reason: string;
@@ -997,6 +1059,9 @@ type CallOnceResult =
     // True when the failure is a deterministic content block (SAFETY etc.):
     // carried onto the thrown exhaustion error for refundableFailure().
     deterministic?: boolean;
+    // OI-650: true when HTTP 200 came back with no usable reply (no candidate, no
+    // parts, neither text nor a function call): the forced-function fail-safe reads it.
+    noReply?: boolean;
     // True for a content block OR a user-caused no-reply (see classifyNoReply): never refund.
     blocked?: boolean;
   };
@@ -1036,8 +1101,11 @@ async function _callOnceWithTools(
       body.tools = [{ functionDeclarations: opts.tools }];
       // AUTO = model decides whether to call a tool or answer directly.
       // (ANY would force a tool call every turn — wrong for our coach UX.)
+      // OI-650: ONE named function is forced only when the caller asks (first round of a clear meal ask).
       body.toolConfig = {
-        functionCallingConfig: { mode: "AUTO" },
+        functionCallingConfig: opts.forcedFunction
+          ? { mode: "ANY", allowedFunctionNames: [opts.forcedFunction] }
+          : { mode: "AUTO" },
       };
     }
 
@@ -1088,6 +1156,7 @@ async function _callOnceWithTools(
         retriable: !cls.deterministic,
         deterministic: cls.deterministic,
         blocked: cls.blocked,
+        noReply: true,
       };
     }
 
@@ -1147,6 +1216,7 @@ async function _callOnceWithTools(
         retriable: !cls.deterministic,
         deterministic: cls.deterministic,
         blocked: cls.blocked,
+        noReply: true,
       };
     }
     // Judge the JOINED, trimmed text: Gemini 3 can send an empty-text part that
@@ -1160,6 +1230,7 @@ async function _callOnceWithTools(
         retriable: !cls.deterministic,
         deterministic: cls.deterministic,
         blocked: cls.blocked,
+        noReply: true,
       };
     }
 
