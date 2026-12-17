@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/constants/water_sizes.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -119,16 +120,19 @@ class _HydrationCardState extends ConsumerState<HydrationCard> {
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(child: _quickAddButton('+ 250ML', 250)),
+            // OI-591: the GLASS and BOTTLE amounts of the one size table.
+            Expanded(child: _quickAddButton(waterQuickSize('glass'))),
             const SizedBox(width: 8),
-            Expanded(child: _quickAddButton('+ 500ML', 500)),
+            Expanded(child: _quickAddButton(waterQuickSize('bottle'))),
           ],
         ),
       ],
     );
   }
 
-  Widget _quickAddButton(String label, int amount) {
+  Widget _quickAddButton(WaterQuickSize size) {
+    final label = '+ ${size.ml}ML';
+    final amount = size.ml;
     return GestureDetector(
       onTap: () =>
           ref.read(waterIntakeProvider.notifier).addWater(amount),

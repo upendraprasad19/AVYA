@@ -51,6 +51,8 @@ void main() {
               '      isChatChannel,\n'
               '      writeClaimRule: ruleOn,\n'
               '      mealItems: mealOn,\n'
+              // OI-591: the app's water sizes follow the parity switch.
+              '      parityTextRules: parityTextOn,\n'
               '    });'),
           1);
       expect(count(proxy, 'writeClaimSuffix(ruleOn, { mealItems: mealOn })'), 1);
@@ -128,7 +130,9 @@ void main() {
       expect(count(media, 'const mealOn = !isCoachMealItemsRuleDisabled()'), 1);
       final authored = media.indexOf('asAuthoredPrompt(');
       final tail = media.indexOf(
-          'mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !mediaSuffixOff }) +\n      writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn })');
+          // OI-591: + waterSizes (the app's water sizes follow the parity switch).
+          'mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !mediaSuffixOff, waterSizes: mediaParityTextOn }) +\n      writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn })');
+      expect(count(media, 'const mediaParityTextOn = !isParityTextRulesDisabled();'), 1);
       final fence = media.indexOf('if (snapshot_json)');
       expect(authored, isNot(-1));
       expect(tail, greaterThan(authored));

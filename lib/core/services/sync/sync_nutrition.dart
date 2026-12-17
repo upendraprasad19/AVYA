@@ -536,7 +536,10 @@ extension SyncServiceNutrition on SyncService {
         'total_ml': raw,
         // audit-fixwave 2026-07-02 / F18 — populate `glasses` (derived from
         // total_ml at the 250 ml glass size) so the column is not a
-        // misleading stale 0. total_ml stays the hydration SoT.
+        // misleading stale 0. total_ml stays the hydration SoT. The 250 is
+        // the app's glass (kWaterQuickSizes, OI-591), held equal by
+        // test/contracts/water_sizes_parity_test.dart: this part file keeps
+        // the number so the sync engine does not import a UI constants file.
         'glasses': (raw / 250).round(),
         'updated_at': DateTime.now().toIso8601String(),
       };

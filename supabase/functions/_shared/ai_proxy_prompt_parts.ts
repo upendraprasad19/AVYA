@@ -38,10 +38,16 @@ export function chatLeadParts(o: {
   isChatChannel: boolean;
   writeClaimRule: boolean;
   mealItems: boolean;
+  /** OI-591: the parity text rules switch; true = the app's water sizes in the ICBF block. */
+  parityTextRules?: boolean;
 }): string[] {
   return [
     chatPromptHead(o.chatSuffixOff || !o.isChatChannel),
-    icbfLogInstructions(o.writeClaimRule, { mealItems: o.mealItems, workoutAsk: !o.chatSuffixOff }),
+    icbfLogInstructions(o.writeClaimRule, {
+      mealItems: o.mealItems,
+      workoutAsk: !o.chatSuffixOff,
+      waterSizes: o.parityTextRules === true,
+    }),
   ];
 }
 

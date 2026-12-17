@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/core/constants/water_sizes.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart' show customFoodLocked;
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -425,11 +426,12 @@ class WaterIntakeNotifier extends Notifier<int> {
     );
   }
 
-  Future<void> increment() async => addWater(250);
+  // OI-591: one GLASS of the app's size table (kWaterQuickSizes).
+  Future<void> increment() async => addWater(waterQuickSize('glass').ml);
 
   Future<void> decrement() async {
     if (state <= 0) return;
-    state = (state - 250).clamp(0, 5000);
+    state = (state - waterQuickSize('glass').ml).clamp(0, 5000);
     await HealthWriteService.instance.setWaterMl(
       date: DateTime.now(),
       totalMl: state,

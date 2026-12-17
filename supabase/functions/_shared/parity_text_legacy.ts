@@ -13,7 +13,7 @@
 // SECTION 4 / address / routing / CEREMONIAL-example entries (4b-ii-b) are
 // unchanged since 3d-iii, proven by the same golden.
 
-import { PRO_CHAT_DAILY_CAP, FREE_CHAT_DAILY_CAP } from "./ai_limits.ts";
+import { PRO_CHAT_DAILY_CAP, FREE_CHAT_DAILY_CAP, FREE_VISION_DAILY_CAP, PRO_VISION_DAILY_CAP } from "./ai_limits.ts";
 
 /** The ONE reader of the switch: exactly "true" turns the parity texts off. */
 export function isParityTextRulesDisabled(): boolean {
@@ -24,7 +24,7 @@ export function isParityTextRulesDisabled(): boolean {
 export const PARITY_MANUAL_OLD = {
   price:
     `- PRO: ₹349/month or ₹2,999/year — dedicated coaching and higher limits (${PRO_CHAT_DAILY_CAP} messages/day). PRO is NOT unlimited: never say "unlimited".\n`,
-  voice: "combined\n- Voice notes to coach\n- Morning brief",
+  voice: `Scan-meal and Cart Auditor share ONE daily budget: free ${FREE_VISION_DAILY_CAP}/day combined, PRO ${PRO_VISION_DAILY_CAP}/day combined\n- Voice notes to coach\n- Morning brief`,
   usage: "- Surface features they would actually use based on snapshot.usage stats\n",
   makeTheCall: `- Phrase: "Make the call when you're ready. I'm not selling."\n`,
   capNote:
@@ -126,6 +126,8 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
     "Returns each session's best weight, total reps across all sets and set count, PR flags, best weight, weight change (total_volume_kg = best weight × total reps).",
   "getPromotionStatus.scenarioCadence":
     "Optional. Hypothetical workouts/week to project against (e.g. 5 for 'what if I train 5 days?'). If omitted, returns both at actual 4-week cadence and at plan cadence.",
+  "logMealByText.suggestMeal":
+    "(that's suggestMeal, coming later in Phase C)",
 };
 
 // ── OI-538 Landing 3d-v: the chat suffix and the media reply lead ──

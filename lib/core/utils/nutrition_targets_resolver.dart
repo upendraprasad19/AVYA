@@ -5,6 +5,7 @@
 //
 // Pure: no Hive, no Riverpod, core imports only.
 
+import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
 import 'package:icanbefitter/core/utils/effective_macro_targets.dart';
@@ -76,19 +77,10 @@ Map<String, double>? resolveBaseMacroTargets(
       final goal = profile['primary_goal'] as String? ?? 'general_fitness';
       final activityLevel = profile['activity_level'] as String? ?? 'moderate';
       final dob = profile['date_of_birth'] as String?;
+      // OI-692: the app's one age rule; no usable age keeps the fallback 25.
       int age = 25;
-      if (dob != null) {
-        final birthDate = DateTime.tryParse(dob);
-        if (birthDate != null) {
-          final today = now ?? DateTime.now();
-          age = today.year - birthDate.year;
-          if (today.month < birthDate.month ||
-              (today.month == birthDate.month && today.day < birthDate.day)) {
-            age--;
-          }
-          if (age <= 0) age = 25;
-        }
-      }
+      final ruleAge = ageYearsOn(dob, now ?? DateTime.now());
+      if (ruleAge != null && ruleAge > 0) age = ruleAge;
       final bodyFat = (profile['body_fat_percent'] as num?)?.toDouble();
       final targets = BmrCalculator.calculateTargets(
         weightKg: weightKg,

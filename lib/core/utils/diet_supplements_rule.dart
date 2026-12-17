@@ -21,35 +21,14 @@
 // counted on the device's calendar day, not IST's: a one-day edge.
 library;
 
+import 'age_years.dart';
+
+// OI-692: the age rule lives in age_years.dart (the app's ONE age
+// computation); re-exported so this file's importers keep working.
+export 'age_years.dart' show ageYearsOn, kImplausibleAgeYears;
+
 /// The age from which Supplements are offered.
 const int kSupplementsMinAgeYears = 18;
-
-/// An age at or above this is treated as unreadable, not as a very old user.
-const int kImplausibleAgeYears = 120;
-
-final RegExp _dobPrefix = RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])');
-
-/// Whole years of age on [now], or null when [dob] is missing, blank, not a
-/// string, not a real calendar date, in the future, or older than
-/// [kImplausibleAgeYears]. Null is NOT adult (fail safe for a minor). The
-/// birthday comparison is by month and day, so a 29 February birthday counts
-/// as 1 March in a year without one (the conservative choice for "under
-/// 18"). A time part after the date is ignored (the app stores both
-/// `YYYY-MM-DD` and `toIso8601String()`); no time zone conversion.
-int? ageYearsOn(Object? dob, DateTime now) {
-  if (dob is! String) return null;
-  final m = _dobPrefix.firstMatch(dob.trim());
-  if (m == null) return null;
-  final y = int.parse(m.group(1)!);
-  final mo = int.parse(m.group(2)!);
-  final d = int.parse(m.group(3)!);
-  final real = DateTime(y, mo, d);
-  if (real.year != y || real.month != mo || real.day != d) return null;
-  var age = now.year - y;
-  if (now.month < mo || (now.month == mo && now.day < d)) age--;
-  if (age < 0 || age >= kImplausibleAgeYears) return null;
-  return age;
-}
 
 /// True when the Supplements section may be SHOWN: the flag is on and the
 /// user is an adult with a readable date of birth. No PRO, no toggle.

@@ -4,7 +4,10 @@
 // Source: Captain Manual §4 + APK Test #4 Plan C / C2.
 //
 // NOTE: rank codes match rank_engine.ts (SD2, SD1, LS, PO, CPO, MCPO,
-// SubLt, Lt, LtCdr, Cdr, Capt). Update both files in lockstep.
+// SubLt, Lt, LtCdr, Cdr, Capt). The display names are rank_engine.ts's own
+// (rankDisplayName, OI-615); only the forms of address live here.
+
+import { rankDisplayName } from "./rank_engine.ts";
 
 export interface CeremonyInput {
   oldRankAddress: string; // e.g., "Recruit", "Sailor", "Petty Officer"
@@ -30,26 +33,12 @@ const RANK_ADDRESS: Record<string, string> = {
   Capt:  "Captain",
 };
 
-const RANK_DISPLAY: Record<string, string> = {
-  SD2:   "Seaman 2nd Class",
-  SD1:   "Seaman 1st Class",
-  LS:    "Leading Seaman",
-  PO:    "Petty Officer",
-  CPO:   "Chief Petty Officer",
-  MCPO:  "Master Chief Petty Officer",
-  SubLt: "Sub Lieutenant",
-  Lt:    "Lieutenant",
-  LtCdr: "Lieutenant Commander",
-  Cdr:   "Commander",
-  Capt:  "Captain",
-};
-
 export function rankAddressFor(code: string): string {
   return RANK_ADDRESS[code] ?? "Sailor";
 }
 
 export function rankDisplayFor(code: string): string {
-  return RANK_DISPLAY[code] ?? code;
+  return rankDisplayName(code);
 }
 
 export function formatPromotionCeremony(input: CeremonyInput): string {

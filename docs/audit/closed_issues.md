@@ -8486,6 +8486,61 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 - **Evidence** (4f inventory, verified by reading both sides): App `lib/features/profile/screens/edit_profile_screen.dart:1922-1928` sends `age = DateTime.now().year - dob.year` (no birthday check) and invents `70.0` kg, `170.0` cm, `'male'` and age `25` when the profile lacks them; the app's own age rule is birthday-aware (`lib/core/utils/diet_supplements_rule.dart:39-52` `ageYearsOn`). Server `supabase/functions/assess-body-composition/index.ts:127-128,146` prompts the estimate with those values (its `_num` already renders an absent field as unknown). A user whose birthday is later this year is prompted one year older; an empty profile is prompted with a stranger's stats.
 - **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b2` (Unit E, diagnose `c2e614`): the app sends only the stats the profile holds, the age by `ageYearsOn` (`bodyCompositionStatsOf`); the function prints what was sent and defaults nothing (`bodyStatsLine`, `_shared/body_stats_line.ts`). Merged PR #546 (93bb4a4ed); the server half is live in `assess-body-composition` v28 since 2026-12-17 12:43 IST, the app half ships with the next app build; an older build's invented values are an `own:` row in `docs/architecture/coach-one-rule.md`.
 
+## OI-591 — Coach water table says a bottle is 750 ml; the app's BOTTLE button logs 500 ml (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-17 — fixture `water_sizes_fixture.json` read by `_shared/water_sizes_test.ts` and `test/contracts/water_sizes_parity_test.dart`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:ai-proxy`, `fn:ai-media-proxy`
+
+- **Evidence** (4f inventory, verified by reading both sides): Server `supabase/functions/_shared/write_claim_prompt.ts:133` and `:177` ("1 bottle=750ml"); app `lib/features/home/widgets/water_quick_sheet.dart:192-195` (BOTTLE = 500 ml; 750 ml is LARGE, `:199`). Input: "I drank a bottle" -> the coach logs 750 ml, the app's BOTTLE logs 500 ml. Ruling (c): one rule.
+- **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b3` (Unit A, diagnose `c3e591`): the app's named water sizes live in one table (`kWaterQuickSizes`), the server's prompt line is built from its port (`WATER_QUICK_SIZES`, `waterSizesLine`), and a bottle is 500 ml in both. Served by default; `DISABLE_COACH_PARITY_TEXT_RULES=true` restores the old line. Registry rows `test:`.
+
+## OI-593 — Coach quotes scan+cart as one combined budget (free 4 / PRO 20); the app shows a split (3+1 / 10+10): one wording (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-17 — `test/contracts/ai_message_limit_parity_test.dart` (the four TS constants equal the app's; each tier sums to the vision cap) and `_shared/captain_manual_limits_test.ts`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:ai-proxy`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/captain_manual.ts:325` (`free ${FREE_VISION_DAILY_CAP}/day combined`; the caps are the live trigger, migration 153) against `lib/core/constants/app_constants.dart:93-104` (the app shows 3 scans + 1 cart free, 10 + 10 PRO). The totals are already tied: `test/contracts/ai_message_limit_parity_test.dart:101-125` requires the server cap to be >= the sum of the app's per-feature allowances (migration 114). What differs is the wording: the coach tells a free user "4 a day, combined", the app lets them spend 3 scans + 1 cart. Decide one wording (quote the app's split, or state the combined budget with the split as its parts) and make the manual and the app say it.
+- **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b3` (Unit B, diagnose `c3e593`): the manual states the app's split (free 3 meal scans + 1 cart check a day, PRO 10 + 10) from four constants in `_shared/ai_limits.ts` equal to `AppConstants`; the server's combined counter (4 / 20) is unchanged and is their sum. Wording choice asked of the founder in chat 2026-12-17 and built as recommended. Registry row `test:`.
+
+## OI-601 — logMealByText description promises a 5-second auto-confirm card (removed in the app) and says suggestMeal is coming later (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-17 — `_shared/parity_text_rules_test.ts` (the sweep over every served tool text, and the once-only parity row)
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:logMealByText`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/nutrition/logMealByText.ts:40` ("5-second auto-confirm card", "suggestMeal, coming later in Phase C"); app `lib/features/ai_coach/widgets/tool_confirm_card.dart:41-44` (timer removed, B-4: APPLY is required). The model is told the meal saves itself.
+- **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b3` (Unit C, diagnose `c3e601`): the description says the suggestMeal tool answers meal suggestions when it is offered (a parity pair; the switch off serves the frozen text), and no served tool text describes a timer card or a tool that is coming later. The old card sentence is served only with both the write-claim and the meal-items rule switched off (the emergency-off record). Registry row `test:`.
+
+## OI-615 — proactive-coach-promotion keeps its own copy of the rank display names (congrats.ts RANK_LABELS); the app's names are rank_ladder_data.dart (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-17 — fixture `rank_ladder_fixture.json` (`display_name`) read by `_shared/rank_rules_test.ts`, `_shared/ceremony_text_test.ts` and `test/contracts/server_rank_rules_parity_test.dart`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:proactive-coach-promotion`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/proactive-coach-promotion/congrats.ts:6-18` `RANK_LABELS` repeats the eleven display names of `lib/core/services/rank_ladder_data.dart:79-180` (`displayName`); the names agree today, but it is a second copy (rule 25) the rank ladder port `_shared/rank_engine.ts` `LADDER` could supply.
+- **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b3` (Unit D, diagnose `c3e615`): one server reader of a rank's name, `rankDisplayName` in `_shared/rank_engine.ts`; the hand copies in `congrats.ts` (`RANK_LABELS`) and `ceremony_text.ts` (`RANK_DISPLAY`) are deleted. Registry row `pinned`.
+
+## OI-692 — App computes age three ways: ageYearsOn vs the coach snapshot's _calculateAge and stat snapshot's _ageFromDob (one rule)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-17 — `test/contracts/age_years_one_rule_test.dart` (the source scan, the built snapshot, the two pure target functions)
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b2`
+- **Surfaces**: `fn:ai-proxy`
+
+- **Evidence** (coach one-rule Batch 2, plan review #2, read on both sides): the app's age rule is `ageYearsOn` (`lib/core/utils/diet_supplements_rule.dart:39-52`: birthday-aware, null for an unreadable or implausible date of birth). Two other app functions compute an age of their own: `_calculateAge` (`lib/features/ai_coach/services/ai_snapshot_builder.dart:818`, the age the coach snapshot sends; 0 when no date of birth is stored, no plausibility check) and `_ageFromDob` (`lib/core/services/stat_snapshot_service.dart:413`, no plausibility check). A user with no date of birth is sent to the coach as age 0. Fix: both call `ageYearsOn`; the snapshot omits the age when it is null.
+- **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b3` (Unit G, diagnose `c3e692`): `ageYearsOn` lives in `lib/core/utils/age_years.dart` and is the only age computation under `lib/`: the coach snapshot (`profile.age`, absent when unreadable, counted on the IST day), the stat snapshot and six target sites call it, each keeping its own answer to "no usable age". Registry row `test:`.
+
 ## OI-664 — Other coach reply texts keep the same stale shape after their card is dealt with: the legacy tag-card lines, "Confirm below and it's done." and "Tap Complete workout on the tile below"
 
 - **Status**: CLOSED

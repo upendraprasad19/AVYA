@@ -21,6 +21,7 @@
 // Source-grep with comment-stripping per
 // `feedback_source_grep_strip_comments_first.md`.
 
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -231,21 +232,30 @@ void main() {
       );
     });
 
-    test('RANK_LABELS (congrats.ts) uses canonical ladder codes (matches '
-        'rank_ladder_data.dart)', () {
-      // Canonical codes per kRankLadder: SD2,SD1,LS,PO,CPO,MCPO,SubLt,Lt,
-      // LtCdr,Cdr,Capt. The buggy map used PO2/PO1/ENS/LTJG/LCDR/CDR/CAPT.
-      // cron-ai-removal batch (2026-09-16): RANK_LABELS moved from index.ts
-      // to congrats.ts (f4d771d2) — repointed at congratsSrc, not src.
-      //
-      // Match the FULL `code: "Label",` declaration, not a bare `code:`
-      // fragment: a bare 'LS:' is a substring of 'RANK_LABELS:' (the
-      // declaration's own type annotation) and a bare 'PO:' is a substring
-      // of 'MCPO:' — both nest inside unrelated text, so either check would
-      // stay green even if that rank's own entry were deleted. Found via
-      // this batch's own mutate-it-and-run-it pass (CLAUDE.md rule 21):
-      // renaming LS's key alone left the old bare-substring version of this
-      // test green.
+    test('congrats.ts reads rank names from the one ladder (OI-615), no local '
+        'map', () {
+      // Was a source check of five `code: "Label"` pairs in a RANK_LABELS map
+      // inside congrats.ts (audit EF-1). OI-615 removed that hand copy: the
+      // names come from rank_engine.ts rankDisplayName, and the fixture below
+      // (also read by rank_rules_test.ts and server_rank_rules_parity_test.dart
+      // against kRankLadder) carries the same five pairs the old test named.
+      expect(congratsSrc.contains('RANK_LABELS'), isFalse,
+          reason: 'a local map of rank names is a second copy (OI-615).');
+      expect(
+        RegExp(r'import \{ rankDisplayName \} from "\.\./_shared/rank_engine\.ts";')
+            .hasMatch(congratsSrc),
+        isTrue,
+      );
+      expect(
+        RegExp(r'const rankLabel = rankDisplayName\(rankCode\);')
+            .hasMatch(congratsSrc),
+        isTrue,
+      );
+      final ladder = jsonDecode(File(
+        'supabase/functions/_shared/testdata/rank_ladder_fixture.json',
+      ).readAsStringSync()) as Map<String, dynamic>;
+      final rungs = (ladder['rungs'] as List).cast<Map<String, dynamic>>();
+      final byCode = {for (final r in rungs) r['code']: r['display_name']};
       final labelPairs = {
         'LS': 'Leading Seaman',
         'PO': 'Petty Officer',
@@ -254,12 +264,12 @@ void main() {
         'LtCdr': 'Lieutenant Commander',
       };
       labelPairs.forEach((code, label) {
-        expect(congratsSrc.contains('$code: "$label"'), isTrue,
-            reason: 'RANK_LABELS missing canonical code $code (audit EF-1).');
+        expect(byCode[code], label, reason: 'canonical code $code (audit EF-1).');
       });
-      for (final ghost in ['PO2:', 'PO1:', 'ENS:', 'LTJG:']) {
-        expect(congratsSrc.contains(ghost), isFalse,
-            reason: 'RANK_LABELS uses nonexistent code $ghost (audit EF-1).');
+      for (final ghost in ['PO2', 'PO1', 'ENS', 'LTJG']) {
+        expect(byCode.containsKey(ghost), isFalse,
+            reason: 'nonexistent code $ghost (audit EF-1).');
+        expect(congratsSrc.contains('$ghost:'), isFalse);
       }
     });
 

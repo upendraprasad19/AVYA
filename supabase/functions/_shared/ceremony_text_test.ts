@@ -175,3 +175,13 @@ Deno.test("formatPromotionCeremony — Lt → LtCdr opens with Lieutenant, not S
     "Address change: Lieutenant Commander. Carry on.",
   );
 });
+
+// OI-615: evaluate-rank-promotions prints a rank through rankDisplayFor. It reads the one ladder
+// (rank_engine.ts), and this fixture is the one test/contracts/server_rank_rules_parity_test.dart
+// reads against the app's kRankLadder displayName.
+Deno.test("rankDisplayFor: every rung of rank_ladder_fixture.json; an unknown code reads as itself", async () => {
+  const ladder = JSON.parse(await Deno.readTextFile(new URL("./testdata/rank_ladder_fixture.json", import.meta.url)));
+  assertEquals(ladder.rungs.length, 11);
+  for (const r of ladder.rungs) assertEquals(rankDisplayFor(r.code), r.display_name, r.code);
+  assertEquals(rankDisplayFor("ZZZ"), "ZZZ");
+});
