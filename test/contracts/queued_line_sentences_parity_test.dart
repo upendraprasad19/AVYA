@@ -3,9 +3,14 @@
 // leave a stale "Tap APPLY" line in the chat, so this reads the `.ts` sources
 // and fails when they diverge.
 //
-//   * `write_claim_detector.ts` QUEUED_LINES: the `apply_*` and `fc2` entries
-//     (the legacy `confirm` / `skip` tag-card lines are NOT covered, stated);
-//   * `day_swap_routing.ts` `PRO_CAPABLE_BLOCK_WRITE_CLAIM` replacement text;
+//   * `write_claim_detector.ts` QUEUED_LINES, partitioned BY ENTRY NAME:
+//     `apply_*` and `fc2` are `queuedApplyLines`; `confirm` and `skip` are
+//     `tagLines` (OI-664); an entry of any other name fails the test;
+//   * `day_swap_routing.ts`: the `PRO_CAPABLE_BLOCK_WRITE_CLAIM` replacement
+//     text is in `queuedApplyLines`, and the sentence it replaces (served with
+//     the write-claim rule off) is `applyExtraLines` (OI-664);
+//   * `completion_tile_routing.ts`: `COMPLETION_TILE_REPLY_LINE` and
+//     `COMPLETION_TILE_FC2_AUTO_TEXT` are `tileLines` (OI-664);
 //   * `tool-loop.ts` fallback: "Copy that, Recruit - " + the `fc2` sentence
 //     (a substring match, so it needs no entry of its own).
 //
@@ -60,5 +65,85 @@ void main() {
     for (final s in detectorSentences()) {
       expect(findQueuedSpans('Done. $s'), isNotEmpty, reason: s);
     }
+  });
+
+  // ── OI-664: the tag, day-swap and tile families ──────────────────────────
+  Map<String, String> allDetectorEntries() {
+    final block = RegExp(r'QUEUED_LINES[^=]*=\s*\[(.*?)\n\];', dotAll: true)
+        .firstMatch(detector)!
+        .group(1)!;
+    return {
+      for (final m
+          in RegExp(r'\[\s*"([a-z0-9_]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\]')
+              .allMatches(block))
+        m.group(1)!: m.group(2)!.replaceAll(r"\'", "'"),
+    };
+  }
+
+  test('every detector entry belongs to exactly one Dart list, by its name',
+      () {
+    final entries = allDetectorEntries();
+    expect(entries.length, greaterThanOrEqualTo(8));
+    final apply = <String>[];
+    final tag = <String>[];
+    for (final e in entries.entries) {
+      if (e.key.startsWith('apply_') || e.key == 'fc2') {
+        apply.add(e.value);
+      } else if (e.key == 'confirm' || e.key == 'skip') {
+        tag.add(e.value);
+      } else {
+        fail('QUEUED_LINES entry "${e.key}" has no Dart list: add it to a '
+            'family in queued_line_settlement.dart');
+      }
+    }
+    expect(queuedApplyLines.toSet(), apply.toSet());
+    expect(tagLines.toSet(), tag.toSet());
+    expect(tagLines.length, tag.length);
+  });
+
+  test('the day-swap sentence the replacement removes is applyExtraLines', () {
+    final src =
+        File('supabase/functions/_shared/day_swap_routing.ts').readAsStringSync();
+    // Anchored on `.replace(`: the same words also sit in the prompt block.
+    final m = RegExp(r'\.replace\(\s*"([^"]+)",\s*"([^"]+)"').firstMatch(src);
+    expect(m, isNotNull, reason: 'the write-claim replacement call moved');
+    expect(applyExtraLines, [m!.group(1)]);
+    expect(queuedApplyLines, contains(m.group(2)));
+  });
+
+  test('both completion-tile constants are tileLines', () {
+    final src = File('supabase/functions/_shared/completion_tile_routing.ts')
+        .readAsStringSync();
+    String constant(String name) {
+      final m = RegExp('export const $name\\s*=\\s*"([^"]*)"').firstMatch(src);
+      expect(m, isNotNull, reason: '$name is no longer a plain string literal');
+      return m!.group(1)!;
+    }
+
+    expect(tileLines, [
+      constant('COMPLETION_TILE_REPLY_LINE'),
+      constant('COMPLETION_TILE_FC2_AUTO_TEXT'),
+    ]);
+  });
+
+  test('a model reply holding each sentence of every family is matched', () {
+    for (final s in [
+      ...allDetectorEntries().values,
+      ...applyExtraLines,
+      ...tileLines,
+    ]) {
+      expect(findQueuedSpans('Done. $s'), isNotEmpty, reason: s);
+      expect(findQueuedSpans('**Done.** ${s.toUpperCase()}'), isNotEmpty,
+          reason: 'upper case: $s');
+    }
+  });
+
+  test('the tile tool\'s own note still ends with the reply line (no second '
+      'copy on the server)', () {
+    final src = File('supabase/functions/_shared/completion_tile_routing.ts')
+        .readAsStringSync();
+    expect(
+        src.contains(r'Say: ${COMPLETION_TILE_REPLY_LINE}`;'), isTrue,
+        reason: 'COMPLETION_TILE_QUEUED_NOTE no longer embeds the constant');
   });
 }

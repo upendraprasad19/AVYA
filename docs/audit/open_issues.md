@@ -7553,16 +7553,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: flag protocol (root CLAUDE.md section 4.6): the old paths (the library's ten-ask retry and no default limit) stay reachable behind two debug-set configBox switches until the new rule is seen working. Each switch is read in exactly one place.
 - **Done when**: both switches, their getters and the library-default branch are deleted in the same batch that records the device check, with the tests that exercise the switch removed or repointed.
 
-## OI-664 — Other coach reply texts keep the same stale shape after their card is dealt with: the legacy tag-card lines, "Confirm below and it's done." and "Tap Complete workout on the tile below"
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-07 · filed via mint_oi.sh from branch `oi654-655-coach-queued-line-caption`
-- **Surfaces**: `supabase/functions/_shared/write_claim_detector.ts` (the `confirm` and `skip` lines), `supabase/functions/_shared/day_swap_routing.ts` (:51, :58), `supabase/functions/_shared/completion_tile_routing.ts` (:44), `lib/features/ai_coach/services/queued_line_settlement.dart`
-- **What**: found by the OI-654 plan review (2026-12-07). OI-654 settles the six prescribed "Tap APPLY" sentences. These texts have the same stale-bubble shape and are NOT covered: "Queued. Tap CONFIRM to log it." and "Queued. It logs in 5 seconds unless you tap SKIP." (the legacy tag cards, `pendingLogActionsProvider`), "Confirm below and it's done." (used when the write-claim rule is off) and "Tap Complete workout on the tile below..." (the completion tile). A paraphrase the model invents is also not covered (the prompt only asks for the prescribed words).
-- **Done when**: each text is either settled by the same render-time rule (its card's state linked and worded) or stated as not needing it with the reason; the parity test lists every prescribed sentence the client settles.
-
 ## OI-662 — The local-time created_at class of OI-652 remains in other writers, nothing gates it, and rows stored before the OI-652 fix stay future-dated in the cloud
 
 - **Status**: OPEN

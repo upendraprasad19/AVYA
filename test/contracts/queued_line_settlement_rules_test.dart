@@ -83,8 +83,9 @@ void main() {
         '',
         'Logged your set.',
         'Not in my data yet. If its card is still up, tap APPLY or CONFIRM on it.',
-        'Queued. Tap CONFIRM to log it.',
-        'Queued. It logs in 5 seconds unless you tap SKIP.',
+        // OI-664: the CONFIRM / SKIP sentences are the tag family now; their
+        // cases live in queued_line_families_rules_test.dart.
+        'Skip the confirm step and retile the floor.',
       ]) {
         expect(settleQueuedLines(t, state: _s([IntentFact.applied])), t,
             reason: t);

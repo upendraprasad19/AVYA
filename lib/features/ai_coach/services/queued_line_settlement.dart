@@ -21,12 +21,26 @@
 //     facts (live provider state + the coach box markers) only for a reply that
 //     holds a queued sentence.
 //
+// OI-664: three sentence FAMILIES, each settled from its own fact.
+//   * apply: the six prescribed "tap APPLY" sentences, the self-worded
+//     lead-ins, and the day-swap sentence the server serves only with its
+//     write-claim rule switched off (`applyExtraLines`). Fact: the reply's
+//     linked typed cards.
+//   * tag: the two legacy tag-card sentences (`tagLines`: CONFIRM, SKIP). The
+//     tag cards are in memory and unlinked, so the fact is a bool the chat
+//     computes from the card providers (`tagLive`); every end state reads the
+//     neutral word.
+//   * tile: the two completion-tile sentences (`tileLines`). Fact:
+//     `tileLiveOf` over `coachBox['completion_prompt_<IST day>']`.
+//
 // Kill switch `configBox['disable_queued_line_settle']` (read silently,
 // unreadable = ON, cleared with the box at sign-out like every `disable_*`).
 library;
 
 import '../../../core/services/coach_card_outcome_outbox.dart';
+import '../../../core/services/completion_prompt_store.dart';
 import '../../../core/services/hive_service.dart';
+import '../../../core/utils/ist_date.dart';
 import '../models/tool_intent.dart';
 import '../models/tool_intent_ref.dart';
 import 'coach_action_log.dart';
@@ -34,8 +48,8 @@ import 'coach_action_log.dart';
 /// The prescribed "tap APPLY" sentences, exactly the server's:
 /// `write_claim_detector.ts` `QUEUED_LINES` (apply_log, apply_confirm,
 /// apply_each, apply_save, apply_swap, fc2). The legacy tag-card lines
-/// ("... tap CONFIRM", "... unless you tap SKIP") answer a different card and
-/// are NOT covered.
+/// ("... tap CONFIRM", "... unless you tap SKIP") answer a different card:
+/// they are [tagLines].
 const List<String> queuedApplyLines = [
   'Queued. Tap APPLY to log it.',
   'Queued. Tap APPLY to confirm.',
@@ -43,6 +57,26 @@ const List<String> queuedApplyLines = [
   'Queued. Tap APPLY to save it.',
   'Tap APPLY below to swap them.',
   "I've queued that below. Review the details and tap APPLY to confirm.",
+];
+
+/// OI-664: the day-swap sentence `day_swap_routing.ts` prescribes when the
+/// server's write-claim rule is switched OFF (with it on, the default, the
+/// server serves "Tap APPLY below to swap them.", one of the six). Matched as
+/// an apply-family sentence: its card is a typed, linked intent.
+const List<String> applyExtraLines = ["Confirm below and it's done."];
+
+/// OI-664: the legacy tag-card sentences (`QUEUED_LINES` `confirm`, `skip`),
+/// still prescribed by `write_claim_prompt.ts`.
+const List<String> tagLines = [
+  'Queued. Tap CONFIRM to log it.',
+  'Queued. It logs in 5 seconds unless you tap SKIP.',
+];
+
+/// OI-664: the completion-tile sentences (`completion_tile_routing.ts`
+/// `COMPLETION_TILE_REPLY_LINE`, `COMPLETION_TILE_FC2_AUTO_TEXT`).
+const List<String> tileLines = [
+  'Tap Complete workout on the tile below to finish today.',
+  "Copy that. If today's workout is part way through, tap Complete workout on the tile below.",
 ];
 
 /// The lead-ins of a queued sentence the model worded ITSELF instead of using a
@@ -82,6 +116,15 @@ const String kQueuedSettledNoCard = 'That card is no longer open.';
 const String kQueuedSettledUnbacked =
     "I couldn't queue that. Please say it again.";
 
+/// OI-664: a completion-tile sentence whose tile is not open (completed,
+/// resolved, or never shown; the row does not record how it ended).
+const String kQueuedSettledNoTile = 'That tile is no longer open.';
+
+/// OI-664: how long a tile sentence stays as written while no tile row of its
+/// own exists yet (the row is written after the bubble is built). NOT the
+/// card TTL.
+const Duration kTileSentenceGrace = Duration(minutes: 2);
+
 const String kDisableQueuedLineSettleKey = 'disable_queued_line_settle';
 
 /// True unless `configBox['disable_queued_line_settle']` is `true`.
@@ -119,11 +162,15 @@ class QueuedLineState {
       QueuedLineState(linked: false, unbacked: true);
 }
 
+/// OI-664: which card a matched sentence points at.
+enum QueuedFamily { apply, tag, tile }
+
 /// One matched sentence: `[start, end)` in the ORIGINAL text.
 class QueuedSpan {
   final int start;
   final int end;
-  const QueuedSpan(this.start, this.end);
+  final QueuedFamily family;
+  const QueuedSpan(this.start, this.end, [this.family = QueuedFamily.apply]);
 }
 
 final RegExp _ws = RegExp(r'\s');
@@ -177,16 +224,24 @@ List<QueuedSpan> findQueuedSpans(String text) {
   final n = norm.toString();
   final found = <QueuedSpan>[];
   final prescribed = <QueuedSpan>{};
-  for (final line in queuedApplyLines) {
-    final needle = line.toLowerCase();
-    var at = n.indexOf(needle);
-    while (at >= 0) {
-      final span = QueuedSpan(startOf[at], endOf[at + needle.length - 1] + 1);
-      found.add(span);
-      prescribed.add(span);
-      at = n.indexOf(needle, at + needle.length);
+  void exact(List<String> lines, QueuedFamily family) {
+    for (final line in lines) {
+      final needle = line.toLowerCase();
+      var at = n.indexOf(needle);
+      while (at >= 0) {
+        final span = QueuedSpan(
+            startOf[at], endOf[at + needle.length - 1] + 1, family);
+        found.add(span);
+        prescribed.add(span);
+        at = n.indexOf(needle, at + needle.length);
+      }
     }
   }
+
+  exact(queuedApplyLines, QueuedFamily.apply);
+  exact(applyExtraLines, QueuedFamily.apply);
+  exact(tagLines, QueuedFamily.tag);
+  exact(tileLines, QueuedFamily.tile);
   for (final leadIn in queuedApplyLeadIns) {
     var at = n.indexOf(leadIn);
     while (at >= 0) {
@@ -209,8 +264,11 @@ List<QueuedSpan> findQueuedSpans(String text) {
       // A PRESCRIBED sentence that starts inside the span before it is part of
       // the same stale stretch: its tail must not stay behind. A self-worded
       // span never widens the one before it.
-      if (prescribed.contains(s) && s.end > out.last.end) {
-        out[out.length - 1] = QueuedSpan(out.last.start, s.end);
+      // OI-664: only within ONE family (each family has its own fact).
+      if (prescribed.contains(s) &&
+          s.family == out.last.family &&
+          s.end > out.last.end) {
+        out[out.length - 1] = QueuedSpan(out.last.start, s.end, s.family);
       }
       continue;
     }
@@ -258,7 +316,7 @@ QueuedSpan _overUnpairedToken(
       end += tok.length;
     }
   }
-  return QueuedSpan(start, end);
+  return QueuedSpan(start, end, s.family);
 }
 
 const String _sentenceEnders = '.!?\u2026\u3002\u0964';
@@ -434,23 +492,71 @@ String? _settledWord(QueuedLineState state) {
   return kQueuedSettledNotApplied;
 }
 
-/// Pure. [text] with every prescribed "tap APPLY" sentence replaced by the
-/// word [state] calls for; byte for byte [text] when it holds no such sentence
-/// or while a linked card is still live.
-String settleQueuedLines(String text, {required QueuedLineState state}) {
+/// Pure. [text] with every prescribed sentence replaced by the word its OWN
+/// family's fact calls for (OI-664): an apply sentence by [state] (the linked
+/// typed cards, including the unbacked and unlinked states, which are the
+/// apply family's alone), a tag sentence by [tagLive], a tile sentence by
+/// [tileLive]. Byte for byte [text] when it holds no such sentence, and a
+/// sentence whose card is still live is kept as written.
+String settleQueuedLines(
+  String text, {
+  required QueuedLineState state,
+  bool tagLive = false,
+  bool tileLive = false,
+}) {
   final spans = findQueuedSpans(text);
   if (spans.isEmpty) return text;
-  final word = _settledWord(state);
-  if (word == null) return text;
+  final applyWord = _settledWord(state);
+  String? wordOf(QueuedFamily f) {
+    switch (f) {
+      case QueuedFamily.apply:
+        return applyWord;
+      case QueuedFamily.tag:
+        return tagLive ? null : kQueuedSettledNoCard;
+      case QueuedFamily.tile:
+        return tileLive ? null : kQueuedSettledNoTile;
+    }
+  }
+
   final b = StringBuffer();
   var at = 0;
   for (final s in spans) {
+    final word = wordOf(s.family);
+    if (word == null) continue;
     b.write(text.substring(at, s.start));
     b.write(word);
     at = s.end;
   }
   b.write(text.substring(at));
   return b.toString();
+}
+
+/// OI-664. Pure: true while the completion tile a reply asked for is open.
+///
+/// [rows] are the candidate `completion_prompt_<day>` rows (the reply's IST
+/// day and the next: a reply at 23:59 whose tile is written after midnight).
+/// The reply's OWN tile is a row stamped at or after [replyAt] (`created_at`
+/// is UTC, `reshow` restamps it; an older resolved row of the same day fails
+/// this and cannot flash "no longer open" before the reshow write). Live: such
+/// a row, unresolved, dated [todayIst] (the chat does not draw an unresolved
+/// tile of a past day). No such row yet: live for [kTileSentenceGrace] after
+/// [replyAt] (the row is written after the bubble is built), then not.
+bool tileLiveOf({
+  required Iterable<Map<dynamic, dynamic>> rows,
+  required DateTime replyAt,
+  required DateTime now,
+  required String todayIst,
+}) {
+  var own = false;
+  for (final row in rows) {
+    final created = DateTime.tryParse('${row['created_at'] ?? ''}');
+    if (created == null || created.isBefore(replyAt)) continue;
+    own = true;
+    if (row['resolved_at'] == null && row['date'] == todayIst) return true;
+  }
+  if (own) return false;
+  final age = now.difference(replyAt);
+  return !age.isNegative && age < kTileSentenceGrace;
 }
 
 /// The fact for one linked intent. Markers first (they outlive the provider
@@ -527,29 +633,81 @@ IntentFact intentFactOf({
 }
 
 /// The text a reply bubble shows. Cheap for an ordinary reply: a pre-filter
-/// (`_mayHoldQueuedLine`: the word "apply" must be there), then ONE scan of the
-/// text. The Hive reads (the kill switch, the markers, the action log) happen
-/// only when a prescribed sentence is found.
+/// (`_mayHoldQueuedLine`), then ONE scan of the text. The Hive reads (the kill
+/// switch, the markers, the action log, the tile rows) happen only when a
+/// prescribed sentence is found, and only for the families the text holds.
+///
+/// [tagLive] (OI-664): whether a legacy tag card of THIS reply is still open;
+/// the chat computes it from the card providers (`coachTagLiveFor`). [turnAt]
+/// is the turn's own time for the tile rule (a rebuilt bubble's [repliedAt]
+/// carries a +1 s sort offset); it falls back to [repliedAt].
 String settledReplyText({
   required String text,
   required List<ToolIntentRef> refs,
   required List<ToolIntent> liveIntents,
   DateTime? repliedAt,
   DateTime Function()? clock,
+  bool tagLive = false,
+  DateTime? turnAt,
 }) {
   if (!_mayHoldQueuedLine(text)) return text;
-  if (findQueuedSpans(text).isEmpty) return text;
+  final spans = findQueuedSpans(text);
+  if (spans.isEmpty) return text;
   if (!queuedLineSettleEnabled) return text;
-  if (refs.isEmpty) {
-    // Diagnose a4d6f1: a reply younger than a card can live that links no card
-    // never had one ("Queued" with no card made); an older one is a stale row.
-    final age = repliedAt == null
-        ? null
-        : (clock ?? DateTime.now)().difference(repliedAt);
-    final fresh = age != null && !age.isNegative && age < kToolIntentTtl;
-    return settleQueuedLines(text,
-        state: fresh ? QueuedLineState.unbackedFresh : QueuedLineState.unlinked);
+  bool has(QueuedFamily f) => spans.any((s) => s.family == f);
+  final now = (clock ?? DateTime.now)();
+
+  var tileLive = false;
+  if (has(QueuedFamily.tile)) {
+    final replyAt = turnAt ?? repliedAt;
+    if (replyAt != null) {
+      final rows = <Map<dynamic, dynamic>>[];
+      try {
+        final box = HiveService.instance.coachBox;
+        for (final day in [
+          istDateStr(replyAt),
+          istDateStr(replyAt.add(const Duration(days: 1))),
+        ]) {
+          final raw = box.get(CompletionPromptStore.keyFor(day));
+          if (raw is Map) rows.add(raw);
+        }
+      } catch (_) {
+        // An unreadable box is no row: the grace decides.
+      }
+      tileLive = tileLiveOf(
+          rows: rows, replyAt: replyAt, now: now, todayIst: istDateStr(now));
+    }
   }
+
+  var state = QueuedLineState.unlinked;
+  if (has(QueuedFamily.apply)) {
+    if (refs.isEmpty) {
+      // Diagnose a4d6f1: a reply younger than a card can live that links no
+      // card never had one ("Queued" with no card made); an older one is a
+      // stale row. The APPLY family only (OI-664): a tag or tile reply links
+      // no typed card by design.
+      final age = repliedAt == null ? null : now.difference(repliedAt);
+      final fresh = age != null && !age.isNegative && age < kToolIntentTtl;
+      state =
+          fresh ? QueuedLineState.unbackedFresh : QueuedLineState.unlinked;
+    } else {
+      state = QueuedLineState(
+          linked: true, facts: _factsOf(refs, liveIntents));
+    }
+  }
+  return settleQueuedLines(text,
+      state: state, tagLive: tagLive, tileLive: tileLive);
+}
+
+/// OI-664: whether a typed card linked by [refs] is still live (the same facts
+/// the apply sentence is worded from). Read by `coachTagLiveFor`.
+bool anyLinkedIntentLive(
+        List<ToolIntentRef> refs, List<ToolIntent> liveIntents) =>
+    refs.isNotEmpty &&
+    _factsOf(refs, liveIntents).contains(IntentFact.live);
+
+List<IntentFact> _factsOf(
+    List<ToolIntentRef> refs, List<ToolIntent> liveIntents) {
   final facts = <IntentFact>[];
   for (final ref in refs) {
     ToolIntent? live;
@@ -578,18 +736,22 @@ String settledReplyText({
       loggedResult: needsLog ? CoachActionLog.storedResultOf(ref.id) : null,
     ));
   }
-  return settleQueuedLines(text,
-      state: QueuedLineState(linked: true, facts: facts));
+  return facts;
 }
 
-/// Every prescribed sentence holds the word "apply". A text with none of the
-/// characters the matcher strips (`*`, `_`, backtick) that does not contain it
-/// (any case) cannot hold one, so it is skipped without a scan. A text with such
-/// a character is scanned (markdown inside the word is absurd but handled).
+/// Every prescribed sentence holds one of the words "apply", "confirm", "skip"
+/// or "tile" (OI-664: the tag and tile families). A text with none of the
+/// characters the matcher strips (`*`, `_`, backtick) that contains none of
+/// them (any case) cannot hold one, so it is skipped without a scan. A text
+/// with such a character is scanned (markdown inside the word is absurd but
+/// handled).
+const List<String> _prefilterWords = ['apply', 'confirm', 'skip', 'tile'];
+
 bool _mayHoldQueuedLine(String text) {
   if (text.length < 'tap apply'.length) return false;
   if (text.contains('*') || text.contains('_') || text.contains('`')) {
     return true;
   }
-  return text.toLowerCase().contains('apply');
+  final lower = text.toLowerCase();
+  return _prefilterWords.any(lower.contains);
 }

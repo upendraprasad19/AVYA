@@ -116,6 +116,18 @@ class ChatMessage {
   /// queued nothing and for a row written before the link existed.
   final List<ToolIntentRef> toolIntents;
 
+  /// OI-664: the turn's coach Hive key on an AI REPLY bubble (live and
+  /// rebuilt), so the legacy tag cards made for that reply can be found
+  /// (`coachTagLiveFor`). NOT [coachKey]: that one marks an error bubble and
+  /// drives the photo-saving spinner.
+  final String? replyKey;
+
+  /// OI-664: the turn's own time on a REBUILT reply (the row's `created_at`,
+  /// without the +1 s sort offset [timestamp] carries). Null on a live reply,
+  /// whose [timestamp] is the reply time. The completion-tile rule compares a
+  /// tile's `created_at` against it.
+  final DateTime? turnAt;
+
   const ChatMessage({
     required this.text,
     required this.isUser,
@@ -134,6 +146,8 @@ class ChatMessage {
     this.mediaAnalysisComplete = false,
     this.mediaSaveState,
     this.toolIntents = const [],
+    this.replyKey,
+    this.turnAt,
   });
 
   /// Unit 8 — returns a copy with media-consent fields overridden. Used by
@@ -163,6 +177,8 @@ class ChatMessage {
       mediaAnalysisComplete: mediaAnalysisComplete ?? this.mediaAnalysisComplete,
       mediaSaveState: mediaSaveState ?? this.mediaSaveState,
       toolIntents: toolIntents,
+      replyKey: replyKey,
+      turnAt: turnAt,
     );
   }
 }
@@ -364,6 +380,8 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
           timestamp: createdAt.add(const Duration(seconds: 1)),
           mode: mode,
           toolIntents: ToolIntentRef.parseList(interaction['tool_intents']),
+          replyKey: entry.key,
+          turnAt: createdAt,
         ));
       }
     }
@@ -541,6 +559,68 @@ List<String> _registerQueuedIntents(Ref ref, List<ToolIntent> intents) {
   if (queued.isEmpty) return const [];
   ref.read(pendingToolIntentsProvider.notifier).addIntents(queued);
   return [for (final i in queued) i.id];
+}
+
+/// OI-664: a small set of coach reply keys, cleared on an auth change. Two
+/// instances: [coachTagExpectedProvider] and [coachTagCoveredProvider]. Every
+/// change emits a NEW set (the chat watches it); at most [maxKeys] are kept.
+class CoachTagKeysNotifier extends Notifier<Set<String>> {
+  static const int maxKeys = 50;
+
+  @override
+  Set<String> build() {
+    ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
+    return const <String>{};
+  }
+
+  void add(String key) {
+    if (state.contains(key)) return;
+    final next = <String>{...state, key};
+    while (next.length > maxKeys) {
+      next.remove(next.first);
+    }
+    state = next;
+  }
+
+  void remove(String key) {
+    if (!state.contains(key)) return;
+    state = <String>{...state}..remove(key);
+  }
+}
+
+/// OI-664: the replies whose legacy tag cards are about to be created. A
+/// reply's key is added before its bubble is built and removed once
+/// `addActions` has run (or the turn failed), so the bubble's "Queued. Tap
+/// CONFIRM ..." sentence is not worded as closed in the frames between the
+/// bubble and its card. No time grace: the removal is in a `finally`.
+final coachTagExpectedProvider =
+    NotifierProvider<CoachTagKeysNotifier, Set<String>>(
+        CoachTagKeysNotifier.new);
+
+/// OI-664: the replies for which `addActions` dropped a tag action because a
+/// typed card of the same response covers it. Only for those does a live
+/// typed card keep the tag sentence as written.
+final coachTagCoveredProvider =
+    NotifierProvider<CoachTagKeysNotifier, Set<String>>(
+        CoachTagKeysNotifier.new);
+
+/// OI-664: marks [key] as expecting tag cards when the reply carries tag
+/// actions. Called right after `_registerQueuedIntents`, before the bubble.
+void _expectTagCards(Ref ref, String key, List<Map<String, dynamic>> actions) {
+  if (actions.isEmpty) return;
+  ref.read(coachTagExpectedProvider.notifier).add(key);
+}
+
+/// OI-664: the reply's tag cards exist now (or never will). Called ONLY from
+/// the `finally` of the two send methods, so every exit runs it: the success
+/// path (no await sits between `addActions` and the `finally`), a throw after
+/// the bubble, and the auth re-send inside the `catch`. Safe after a dispose.
+void _tagCardsSettled(Ref ref, String key) {
+  try {
+    ref.read(coachTagExpectedProvider.notifier).remove(key);
+  } catch (_) {
+    // A disposed container has no set to clear.
+  }
 }
 
 final chatHistoryProvider =
@@ -786,6 +866,9 @@ class SendMessageNotifier extends Notifier<bool> {
       // OI-654: the queued cards are in provider state BEFORE the bubble that
       // points at them is built (see _registerQueuedIntents).
       registeredQueued = _registerQueuedIntents(ref, aiResponse.toolIntents);
+      // OI-664: the tag cards come after two awaits; until then the reply's
+      // key is "expected" so its CONFIRM / SKIP sentence is not worded closed.
+      _expectTagCards(ref, coachKey, aiResponse.actions);
       chatNotifier.replaceLastMessage(ChatMessage(
         text: detectAndStripJsonShapedReply(aiResponse.reply,
                 allowYamlHeuristic: false) ??
@@ -793,6 +876,7 @@ class SendMessageNotifier extends Notifier<bool> {
         isUser: false,
         timestamp: DateTime.now(),
         toolIntents: ToolIntentRef.queuedOf(aiResponse.toolIntents),
+        replyKey: coachKey,
       ));
 
       // Bug #19 — TWO-WRITE PATTERN, step 2: update the same pending row.
@@ -831,6 +915,7 @@ class SendMessageNotifier extends Notifier<bool> {
               // F1 — suppress a legacy log card covered by a typed intent.
               coverage:
                   typedLogCoverage(aiResponse.toolIntents),
+              replyKey: coachKey,
             );
       }
 
@@ -931,6 +1016,8 @@ class SendMessageNotifier extends Notifier<bool> {
       // Bug #19 — Persist the failed state.
       await repo.updateInteractionWithError(coachKey, errorText: errorMsg);
     } finally {
+      // OI-664: every exit (a throw after the bubble, a failed re-send).
+      _tagCardsSettled(ref, coachKey);
       state = false;
     }
   }
@@ -1136,6 +1223,9 @@ class SendMessageNotifier extends Notifier<bool> {
       // OI-654: the queued cards are in provider state BEFORE the bubble that
       // points at them is built (see _registerQueuedIntents).
       registeredQueued = _registerQueuedIntents(ref, aiResponse.toolIntents);
+      // OI-664: the tag cards come after two awaits; until then the reply's
+      // key is "expected" so its CONFIRM / SKIP sentence is not worded closed.
+      _expectTagCards(ref, coachKey, aiResponse.actions);
       chatNotifier.replaceLastMessage(ChatMessage(
         text: detectAndStripJsonShapedReply(aiResponse.reply,
                 allowYamlHeuristic: false) ??
@@ -1143,6 +1233,7 @@ class SendMessageNotifier extends Notifier<bool> {
         isUser: false,
         timestamp: DateTime.now(),
         toolIntents: ToolIntentRef.queuedOf(aiResponse.toolIntents),
+        replyKey: coachKey,
       ));
 
       // Bug #19 — TWO-WRITE PATTERN, step 2: update the same pending entry
@@ -1175,6 +1266,7 @@ class SendMessageNotifier extends Notifier<bool> {
               // its typed tool intent (one confirm affordance, not two).
               coverage:
                   typedLogCoverage(aiResponse.toolIntents),
+              replyKey: coachKey,
             );
       }
 
@@ -1240,6 +1332,7 @@ class SendMessageNotifier extends Notifier<bool> {
           // the one untouched site that reintroduces this bug.
           // OI-654: queued cards first, then the bubble that points at them.
           retryRegistered = _registerQueuedIntents(ref, retryResponse.toolIntents);
+          _expectTagCards(ref, coachKey, retryResponse.actions); // OI-664
           chatNotifier.replaceLastMessage(ChatMessage(
             text: detectAndStripJsonShapedReply(retryResponse.reply,
                     allowYamlHeuristic: false) ??
@@ -1247,6 +1340,7 @@ class SendMessageNotifier extends Notifier<bool> {
             isUser: false,
             timestamp: DateTime.now(),
             toolIntents: ToolIntentRef.queuedOf(retryResponse.toolIntents),
+            replyKey: coachKey,
           ));
           // Bug #19 — update the SAME pending coachBox row, don't insert a new one.
           await repo.updateInteractionWithResponse(
@@ -1268,6 +1362,7 @@ class SendMessageNotifier extends Notifier<bool> {
                   // F1 — suppress a legacy log card covered by a typed intent.
                   coverage:
                       typedLogCoverage(retryResponse.toolIntents),
+                  replyKey: coachKey,
                 );
           }
           // NEW: typed tool intents dispatch (Phase A — runs alongside legacy actions[])
@@ -1343,6 +1438,8 @@ class SendMessageNotifier extends Notifier<bool> {
       // restart and the Retry button knows which row to re-use.
       await repo.updateInteractionWithError(coachKey, errorText: errorMsg);
     } finally {
+      // OI-664: every exit (a throw after the bubble, a failed re-send).
+      _tagCardsSettled(ref, coachKey);
       state = false;
     }
   }
@@ -1677,6 +1774,10 @@ class PendingLogAction {
   /// countdown before OI-348 Landing 3b; now a tap within the hour).
   final DateTime createdAt;
 
+  /// OI-664: the coach reply (its Hive key) this card was made for, set by
+  /// `addActions`. Null for a card made with no reply key.
+  String? replyKey;
+
   /// OI-348 Landing 3b: how long a food card waits for CONFIRM, the coach
   /// tool's own intent TTL (`pending_tool_intents_provider.dart`).
   static const Duration foodCardTtl = Duration(hours: 1);
@@ -1740,7 +1841,15 @@ class PendingLogActionsNotifier extends Notifier<List<PendingLogAction>> {
     List<Map<String, dynamic>> rawActions,
     Ref ref, {
     TypedLogCoverage coverage = TypedLogCoverage.empty,
+    String? replyKey,
   }) {
+    // OI-664: a tag action dropped because a typed card covers it is noted
+    // per reply, so only then does a live typed card keep the tag sentence.
+    void noteCovered() {
+      if (replyKey == null) return;
+      ref.read(coachTagCoveredProvider.notifier).add(replyKey);
+    }
+
     var dedupOff = false;
     try {
       dedupOff =
@@ -1764,17 +1873,24 @@ class PendingLogActionsNotifier extends Notifier<List<PendingLogAction>> {
           // intent; else KEEP the draft (no exercise is lost).
           final fullyCovered = draftNames.isNotEmpty &&
               draftNames.every(cov.workoutExerciseNames.contains);
-          if (fullyCovered) continue;
-          ref.read(workoutDraftProvider.notifier).setDraft(data);
+          if (fullyCovered) {
+            noteCovered();
+            continue;
+          }
+          ref
+              .read(workoutDraftProvider.notifier)
+              .setDraft(data, replyKey: replyKey);
         }
         continue;
       }
       // Typed `log_meal_by_text` intent covers this food log — skip the legacy action.
       if (raw['action'] == 'log_food' && cov.foodCovered) {
+        noteCovered();
         continue;
       }
       final action = _parse(raw);
       if (action != null) {
+        action.replyKey = replyKey;
         state = [...state, action];
       }
     }
@@ -2083,6 +2199,12 @@ class WorkoutDraft {
   final bool hasHeldDraft;
   final bool appliedFromHold;
 
+  /// OI-664: the coach reply (its Hive key) this draft was made for, and the
+  /// reply of the card HELD behind it (derived by `_emit`, like
+  /// [hasHeldDraft]). Both are state so the chat can read them.
+  final String? replyKey;
+  final String? heldReplyKey;
+
   /// What the coach-day rule did with the day (1b), and the counts the
   /// awaiting line shows.
   final DraftDayState dayState;
@@ -2111,6 +2233,8 @@ class WorkoutDraft {
     this.dayState = DraftDayState.none,
     this.dayPlannedCount = 0,
     this.dayLoggedCount = 0,
+    this.replyKey,
+    this.heldReplyKey,
   });
 
   static const Object _keep = Object();
@@ -2129,6 +2253,7 @@ class WorkoutDraft {
     DraftDayState? dayState,
     int? dayPlannedCount,
     int? dayLoggedCount,
+    Object? heldReplyKey = _keep,
   }) =>
       WorkoutDraft(
         id: id,
@@ -2146,6 +2271,10 @@ class WorkoutDraft {
         dayState: dayState ?? this.dayState,
         dayPlannedCount: dayPlannedCount ?? this.dayPlannedCount,
         dayLoggedCount: dayLoggedCount ?? this.dayLoggedCount,
+        replyKey: replyKey,
+        heldReplyKey: identical(heldReplyKey, _keep)
+            ? this.heldReplyKey
+            : heldReplyKey as String?,
       );
 }
 
@@ -2163,6 +2292,9 @@ class WorkoutDraftNotifier extends Notifier<WorkoutDraft?> {
 
   /// A coach card that arrived while this one was saving or had failed.
   Map<String, dynamic>? _heldDraftData;
+
+  /// OI-664: the reply key of [_heldDraftData]; set, replaced and cleared with it.
+  String? _heldReplyKey;
   Timer? _holdTimer;
 
   @override
@@ -2172,6 +2304,7 @@ class WorkoutDraftNotifier extends Notifier<WorkoutDraft?> {
     // state is reset here: a held card never crosses accounts. The hold
     // timer is cancelled by the dispose hook, which a rebuild runs first.
     _heldDraftData = null;
+    _heldReplyKey = null;
     ref.onDispose(_cancelTimer);
     return null;
   }
@@ -2187,10 +2320,12 @@ class WorkoutDraftNotifier extends Notifier<WorkoutDraft?> {
   /// Every state write: the held-card flag is derived, so no transition can
   /// drop the notice.
   void _emit(WorkoutDraft? d) {
-    state = d?.copyWith(hasHeldDraft: _heldDraftData != null);
+    state = d?.copyWith(
+        hasHeldDraft: _heldDraftData != null,
+        heldReplyKey: _heldDraftData == null ? null : _heldReplyKey);
   }
 
-  WorkoutDraft? _parseDraft(Map<String, dynamic> data) {
+  WorkoutDraft? _parseDraft(Map<String, dynamic> data, {String? replyKey}) {
     final rawExercises = data['exercises'] as List? ?? [];
     final exercises =
         rawExercises.map(_parseExercise).whereType<DraftExercise>().toList();
@@ -2201,13 +2336,14 @@ class WorkoutDraftNotifier extends Notifier<WorkoutDraft?> {
       id: 'wdraft_${now.millisecondsSinceEpoch}_${_idSeq++}',
       exercises: exercises,
       date: now,
+      replyKey: replyKey,
     );
   }
 
   /// A new coach card. It replaces the current one only while that one is
   /// untouched (pending, never tried); otherwise it is HELD until the current
   /// card resolves (a later arrival replaces an earlier held one).
-  void setDraft(Map<String, dynamic> data) {
+  void setDraft(Map<String, dynamic> data, {String? replyKey}) {
     final cur = state;
     final untouched = cur == null ||
         (cur.status == DraftCardStatus.pending &&
@@ -2217,10 +2353,11 @@ class WorkoutDraftNotifier extends Notifier<WorkoutDraft?> {
     if (!untouched) {
       if (_parseDraft(data) == null) return;
       _heldDraftData = data;
+      _heldReplyKey = replyKey;
       _emit(cur);
       return;
     }
-    final d = _parseDraft(data);
+    final d = _parseDraft(data, replyKey: replyKey);
     if (d == null) return;
     _emit(d);
   }
@@ -2322,8 +2459,11 @@ class WorkoutDraftNotifier extends Notifier<WorkoutDraft?> {
 
   void _applyHeldOrClear() {
     final held = _heldDraftData;
+    final heldKey = _heldReplyKey;
     _heldDraftData = null;
-    final next = held == null ? null : _parseDraft(held);
+    _heldReplyKey = null;
+    final next =
+        held == null ? null : _parseDraft(held, replyKey: heldKey);
     _emit(next?.copyWith(appliedFromHold: true));
   }
 

@@ -47,7 +47,7 @@ import '../../widgets/coach_patterns_card.dart';
 import '../../widgets/coach_deep_analysis_card.dart';
 import '../../providers/pending_tool_intents_provider.dart';
 import '../../models/tool_intent.dart';
-import '../../services/queued_line_settlement.dart';
+import '../../services/coach_tag_live.dart';
 import '../../widgets/tool_confirm_card.dart';
 import '../../widgets/tool_confirm_sheet.dart';
 import '../../widgets/diff_preview/swap_exercise_diff.dart';

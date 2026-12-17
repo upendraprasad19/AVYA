@@ -207,7 +207,14 @@ void main() {
       ]) {
         expect(RegExp('row is $k').allMatches(src).length, 1, reason: k);
       }
-      expect(src.contains('repliedAt: message.timestamp'), isTrue);
+      // The stamp reaches the settle through the one bubble-text function
+      // (B-pass d4bdf2a91: chat_area.dart only calls it).
+      expect(src.contains('text: coachBubbleText('), isTrue);
+      expect(
+          File('lib/features/ai_coach/services/coach_tag_live.dart')
+              .readAsStringSync()
+              .contains('repliedAt: message.timestamp'),
+          isTrue);
       // The row index reaches the right list, with no offset (an off-by-one
       // here would draw the wrong message or card).
       expect(src.contains('messages[row.index]'), isTrue);
