@@ -1,5 +1,7 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolDefinition } from "../types.ts";
+import { customNameError } from "../../custom_name_rules.ts";
+import { dartTrim } from "../../exercise_cues.ts";
 
 const exerciseSchema = z.object({
   exerciseId: z.string().min(1).describe(
@@ -32,7 +34,11 @@ const daySchema = z.object({
 });
 
 const schema = z.object({
-  name: z.string().min(3).max(60).describe(
+  name: z.string().superRefine((v, ctx) => {
+    // OI-604: the app's one name rule (_shared/custom_name_rules.ts), the only bound on a name.
+    const e = customNameError(v, "Template");
+    if (e) ctx.addIssue({ code: z.ZodIssueCode.custom, message: e });
+  }).describe(
     "Name of the split. Each day is saved under it with the day name added, e.g. 'Hypertrophy Split - Push Day' (a one-day request is saved under this name alone). A name already in the user's library is refused.",
   ),
   description: z.string().max(200).optional().describe(
@@ -51,12 +57,13 @@ const schema = z.object({
       // lib/core/utils/exercise_name_identity.dart). Delta seat finding 1.
       const seen = new Set<string>();
       list.forEach((d, i) => {
-        const shown = d.dayName.trim() || `Day ${i + 1}`;
-        const key = shown
-          .replace(/[‘’ʼ]/g, "'")
-          .replace(/\s+/g, " ")
-          .toLowerCase()
-          .trim();
+        const shown = dartTrim(d.dayName) || `Day ${i + 1}`;
+        const key = dartTrim(
+          shown
+            .replace(/[‘’ʼ]/g, "'")
+            .replace(/\s+/g, " ")
+            .toLowerCase(),
+        );
         if (seen.has(key)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,

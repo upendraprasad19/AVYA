@@ -1,0 +1,88 @@
+{
+  "_note": "OI-604: one name rule for a new custom exercise or template. Read by supabase/functions/_shared/custom_name_rules_test.ts and test/contracts/custom_name_parity_test.dart. ASCII-only file: non-ASCII characters are JSON escapes.",
+  "max": 60,
+  "messages": {
+    "Exercise": {
+      "empty": "Exercise name cannot be empty.",
+      "long": "Exercise name must be 60 characters or less."
+    },
+    "Template": {
+      "empty": "Template name cannot be empty.",
+      "long": "Template name must be 60 characters or less."
+    }
+  },
+  "cases": [
+    {
+      "id": "one_char",
+      "raw": "A",
+      "ok": true
+    },
+    {
+      "id": "two_chars",
+      "raw": "Ab",
+      "ok": true
+    },
+    {
+      "id": "sixty",
+      "raw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "ok": true
+    },
+    {
+      "id": "sixty_one",
+      "raw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "ok": false,
+      "reason": "long"
+    },
+    {
+      "id": "sixty_with_spaces_around",
+      "raw": "  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx   ",
+      "ok": true
+    },
+    {
+      "id": "sixty_one_with_spaces_around",
+      "raw": " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx ",
+      "ok": false,
+      "reason": "long"
+    },
+    {
+      "id": "blank",
+      "raw": "",
+      "ok": false,
+      "reason": "empty"
+    },
+    {
+      "id": "spaces_only",
+      "raw": "    ",
+      "ok": false,
+      "reason": "empty"
+    },
+    {
+      "id": "nel_only",
+      "raw": "\u0085\u0085",
+      "ok": false,
+      "reason": "empty"
+    },
+    {
+      "id": "nel_around_sixty",
+      "raw": "\u0085xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u0085",
+      "ok": true
+    },
+    {
+      "id": "nel_inside_counts",
+      "raw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u0085xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "ok": false,
+      "reason": "long"
+    },
+    {
+      "id": "emoji_thirty_is_sixty_units",
+      "raw": "\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa",
+      "ok": true
+    },
+    {
+      "id": "emoji_thirty_one_is_sixty_two_units",
+      "raw": "\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa\ud83d\udcaa",
+      "ok": false,
+      "reason": "long"
+    }
+  ]
+}

@@ -4,7 +4,8 @@
     "repsMin": 1,
     "repsMax": 60,
     "weightMaxKg": 500,
-    "setsMax": 20
+    "setsMax": 20,
+    "setsMin": 1
   },
   "cases": [
     {
@@ -214,6 +215,38 @@
       "sets": null,
       "loggingType": "Weight_Reps",
       "error": null
+    },
+    {
+      "name": "null type, 0 sets",
+      "weightKg": 80,
+      "reps": 10,
+      "sets": 0,
+      "loggingType": null,
+      "error": "A log needs at least 1 set."
+    },
+    {
+      "name": "null type, 1 set",
+      "weightKg": 80,
+      "reps": 10,
+      "sets": 1,
+      "loggingType": null,
+      "error": null
+    },
+    {
+      "name": "sets only, 0",
+      "weightKg": null,
+      "reps": null,
+      "sets": 0,
+      "loggingType": null,
+      "error": "A log needs at least 1 set."
+    },
+    {
+      "name": "timed type, 0 sets (the count is checked for every type)",
+      "weightKg": null,
+      "reps": null,
+      "sets": 0,
+      "loggingType": "timed",
+      "error": "A log needs at least 1 set."
     }
   ]
 }

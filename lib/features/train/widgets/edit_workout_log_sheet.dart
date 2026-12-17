@@ -1298,7 +1298,7 @@ class EditLogExerciseRow {
       weightHigh = true;
     }
     if (row.setsCtrl.text != init.sets &&
-        logSetBoundsError(sets: sets) != null) {
+        logSetBoundsError(sets: sets) == kSetsTooManyMessage) {
       setsHigh = true;
     }
     final duration =

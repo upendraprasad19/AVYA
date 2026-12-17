@@ -378,6 +378,14 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
     final name = isEdit
         ? (widget.existing!['name'] as String? ?? '')
         : _nameCtrl.text.trim();
+    if (!isEdit) {
+      // OI-604: the one name rule, shown here before the writer refuses it.
+      final nameError = customNameError(_nameCtrl.text, what: 'Exercise');
+      if (nameError != null) {
+        _showError(nameError);
+        return;
+      }
+    }
     if (name.isEmpty) return;
 
     if (isEdit) {
@@ -558,7 +566,7 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
               readOnly: isEdit,
               // Matches createCustomExercise's cap, so the field can't hold a
               // name the writer will reject.
-              maxLength: 60,
+              maxLength: kCustomNameMax,
             ),
             const SizedBox(height: 12),
 

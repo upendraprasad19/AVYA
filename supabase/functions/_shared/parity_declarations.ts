@@ -87,6 +87,9 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
   // applyWriteClaimDescriptions never touch the same span of the description (parity_text_rules_test.ts).
   { id: "logMealByText.suggestMeal", tool: "logMealByText", path: "description", new:
     "(the suggestMeal tool answers that, when it is offered)" },
+  // OI-604: a name is 1 to 60 characters, the app's rule (_shared/custom_name_rules.ts).
+  { id: "createCustomExercise.name", tool: "createCustomExercise", path: "name", new:
+    "Display name for the new exercise. 1-60 chars." },
 ];
 
 /** The schema node a dotted property path names (null when absent). */

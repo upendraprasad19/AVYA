@@ -40,13 +40,12 @@ Deno.test("createCustomExercise — defaultReps tops out at 60 (OI-689)", () => 
   assertEquals(createCustomExerciseTool.schema.safeParse({ ...base, defaultReps: 61 }).success, false);
 });
 
-Deno.test("createCustomExercise — schema rejects name < 3 chars", () => {
-  const result = createCustomExerciseTool.schema.safeParse({
-    name: "Hi",
-    category: "pull",
-    equipment: "bodyweight",
-    loggingType: "weight_reps",
-  });
+Deno.test("createCustomExercise — schema rejects a blank name and accepts 1 and 2 characters (OI-604, the app's rule)", () => {
+  const rest = { category: "pull", equipment: "bodyweight", loggingType: "weight_reps" };
+  assertEquals(createCustomExerciseTool.schema.safeParse({ name: "H", ...rest }).success, true);
+  assertEquals(createCustomExerciseTool.schema.safeParse({ name: "Hi", ...rest }).success, true);
+  assertEquals(createCustomExerciseTool.schema.safeParse({ name: "", ...rest }).success, false);
+  const result = createCustomExerciseTool.schema.safeParse({ name: "   ", ...rest });
   assertEquals(result.success, false);
 });
 

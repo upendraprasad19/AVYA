@@ -57,9 +57,12 @@ Deno.test("createCustomTemplate — schema accepts optional restSeconds and dura
   assertEquals(result.success, true);
 });
 
-Deno.test("createCustomTemplate — schema rejects name < 3 chars", () => {
+Deno.test("createCustomTemplate — schema rejects a blank name and accepts 1 and 2 characters (OI-604, the app's rule)", () => {
+  assertEquals(createCustomTemplateTool.schema.safeParse({ name: "A", days: [validDay] }).success, true);
+  assertEquals(createCustomTemplateTool.schema.safeParse({ name: "AB", days: [validDay] }).success, true);
+  assertEquals(createCustomTemplateTool.schema.safeParse({ name: "", days: [validDay] }).success, false);
   const result = createCustomTemplateTool.schema.safeParse({
-    name: "AB",
+    name: "   ",
     days: [validDay],
   });
   assertEquals(result.success, false);

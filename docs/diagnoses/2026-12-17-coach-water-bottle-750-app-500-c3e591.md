@@ -13,7 +13,7 @@ writers:
   - { file: lib/core/constants/water_sizes.dart, method: "kWaterQuickSizes (new): the app's ONE table of named sizes (small glass 150, glass 250, bottle 500, large 750)", line: 31 }
   - { file: supabase/functions/_shared/water_sizes.ts, method: "WATER_QUICK_SIZES (the port) and waterSizesLine() (the prompt line built from it)", line: 18 }
 readers:
-  - { file: supabase/functions/_shared/write_claim_prompt.ts, method_or_widget: "icbfLogInstructions / mediaIcbfLogInstructions: with opts.waterSizes the old typed line is replaced by waterSizesLine()", line: 125 }
+  - { file: supabase/functions/_shared/write_claim_prompt.ts, method_or_widget: "icbfLogInstructions / mediaIcbfLogInstructions: with opts.waterSizes the old typed line is replaced by waterSizesLine()", line: 142 }
   - { file: lib/features/home/widgets/water_quick_sheet.dart, method_or_widget: "the four quick-add buttons, built from kWaterQuickSizes (were four typed literals)", line: 188 }
   - { file: lib/features/nutrition/widgets/hydration_card.dart, method_or_widget: "the +250 / +500 buttons read the glass and bottle entries", line: 124 }
 hive_key_prefix: water_

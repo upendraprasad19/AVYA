@@ -7,12 +7,14 @@ export const LOG_REPS_MIN = 1;
 export const LOG_REPS_MAX = 60;
 export const LOG_WEIGHT_MAX_KG = 500;
 export const LOG_SETS_MAX = 20;
+export const LOG_SETS_MIN = 1;
 
 export const WEIGHT_TOO_HIGH_MESSAGE = "Weight must be \u2264 500 kg per set. Typo?";
 export const WEIGHT_NEGATIVE_MESSAGE = "Weight cannot be negative.";
 export const REPS_TOO_HIGH_MESSAGE = `Reps must be \u2264 ${LOG_REPS_MAX} per set. Typo?`;
 export const REPS_TOO_LOW_MESSAGE = `Reps must be at least ${LOG_REPS_MIN} per set.`;
 export const SETS_TOO_MANY_MESSAGE = `A log holds at most ${LOG_SETS_MAX} sets.`;
+export const SETS_TOO_FEW_MESSAGE = `A log needs at least ${LOG_SETS_MIN} set.`;
 
 const WEIGHT_BOUND_TYPES = new Set(["weight_reps", "weighted_bodyweight"]);
 const REPS_BOUND_TYPES = new Set(["weight_reps", "bodyweight_reps", "weighted_bodyweight"]);
@@ -41,6 +43,9 @@ export function logSetBoundsError(input: LogSetBoundsInput): string | null {
     if (r > LOG_REPS_MAX) return REPS_TOO_HIGH_MESSAGE;
   }
   const s = input.sets;
-  if (s != null && s > LOG_SETS_MAX) return SETS_TOO_MANY_MESSAGE;
+  if (s != null) {
+    if (s < LOG_SETS_MIN) return SETS_TOO_FEW_MESSAGE;
+    if (s > LOG_SETS_MAX) return SETS_TOO_MANY_MESSAGE;
+  }
   return null;
 }

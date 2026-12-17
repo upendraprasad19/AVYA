@@ -1356,17 +1356,10 @@ class WorkoutRepository {
     bool submittedToLibrary = false,
   }) async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty) {
-      throw const CreateCustomExerciseException(
-        'invalid_input',
-        'Exercise name cannot be empty.',
-      );
-    }
-    if (trimmed.length > 60) {
-      throw const CreateCustomExerciseException(
-        'invalid_input',
-        'Exercise name must be 60 characters or less.',
-      );
+    // OI-604: the one name rule (the sheet and the coach tool run it too).
+    final nameError = customNameError(name, what: 'Exercise');
+    if (nameError != null) {
+      throw CreateCustomExerciseException('invalid_input', nameError);
     }
     // number-field 3c-2d (9b4f2e): the coach tool's bounds, for both doors
     // (the sheet checks the same rule first and shows it inline).
@@ -1711,17 +1704,11 @@ class WorkoutRepository {
     List<int>? assignedDays,
   }) async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty) {
-      throw const CreateTemplateException(
-        'invalid_input',
-        'Template name cannot be empty.',
-      );
-    }
-    if (trimmed.length > 60) {
-      throw const CreateTemplateException(
-        'invalid_input',
-        'Template name must be 60 characters or less.',
-      );
+    // OI-604: the one name rule, on the stem (the builder and the coach tool
+    // run it too).
+    final nameError = customNameError(name, what: 'Template');
+    if (nameError != null) {
+      throw CreateTemplateException('invalid_input', nameError);
     }
     if (days.isEmpty) {
       throw const CreateTemplateException(

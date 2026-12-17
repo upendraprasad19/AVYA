@@ -26,6 +26,7 @@ void main() {
       'repsMax': kLogRepsMax,
       'weightMaxKg': kLogWeightMaxKg,
       'setsMax': kLogSetsMax,
+      'setsMin': kLogSetsMin,
     });
   });
 

@@ -1,9 +1,14 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolDefinition } from "../types.ts";
+import { customNameError } from "../../custom_name_rules.ts";
 
 const schema = z.object({
-  name: z.string().min(3).max(60).describe(
-    "Display name for the new exercise. 3-60 chars. Will be shown in the user's library and on workout cards.",
+  name: z.string().superRefine((v, ctx) => {
+    // OI-604: the app's one name rule (_shared/custom_name_rules.ts), the only bound on a name.
+    const e = customNameError(v, "Exercise");
+    if (e) ctx.addIssue({ code: z.ZodIssueCode.custom, message: e });
+  }).describe(
+    "Display name for the new exercise. 1-60 chars. Will be shown in the user's library and on workout cards.",
   ),
   category: z.enum([
     "push",

@@ -41,6 +41,7 @@ import '../../train/providers/day_swap_provider.dart'
     show daySwapWeekProvider, daySwapAllowanceProvider, inProgressDateOf;
 import '../../train/providers/workout_surface_invalidation.dart';
 import '../../train/services/coach_day_completion.dart';
+import '../../train/services/log_exercise_logic.dart' show logSetBoundsError;
 import '../../train/services/workout_completion_bookkeeping.dart';
 import '../../train/repositories/workout_repository.dart';
 import '../providers/ai_coach_provider.dart'
@@ -389,6 +390,12 @@ class ToolDispatcher {
         sets == null) {
       return const ToolExecutionResult.failure('Invalid log_set intent payload.');
     }
+    // OI-604: the app's one logging rule, with a NULL type (the dispatcher has
+    // only a name; the coach sheet runs the same call, so it never confirms
+    // what this refuses). Nothing is written on a refusal.
+    final boundsError = logSetBoundsError(
+        weightKg: weightKg, reps: reps, sets: sets, loggingType: null);
+    if (boundsError != null) return ToolExecutionResult.failure(boundsError);
 
     // Resolve exercise name from local library (Hive exerciseBox or customBox).
     // W3.3 (Batch 11-A): only a RESOLVABLE id is a real library id; a name-as-id

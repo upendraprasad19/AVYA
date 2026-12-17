@@ -192,4 +192,50 @@ void main() {
     expect(guard, greaterThan(save));
     expect(saving, greaterThan(guard));
   });
+
+  group('the Builder: the one name rule (OI-604)', () {
+    testWidgets('a NEW 61-character name is refused with the rule\'s message, '
+        'nothing written; a blank name too', (tester) async {
+      await ensureHive(tester);
+      await tester.runAsync(() => HiveService.instance.workoutBox.clear());
+      await _pump(tester, name: 'x' * 61);
+      await tapWithRealIo(tester, find.text('SAVE'));
+      await tester.pump();
+      expect(find.text('Template name must be 60 characters or less.'),
+          findsOneWidget);
+      expect(_library(), isEmpty);
+      expect(_saveEnabled(tester), isTrue);
+
+      await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
+      await _pump(tester, name: '   ');
+      await tapWithRealIo(tester, find.text('SAVE'));
+      await tester.pump();
+      expect(find.text('Template name cannot be empty.'), findsOneWidget);
+      expect(_library(), isEmpty);
+    });
+
+    testWidgets('an EDIT of a stored 70-character name saves unchanged, and '
+        'its field has no limit that would cut it', (tester) async {
+      await ensureHive(tester);
+      await tester.runAsync(() => HiveService.instance.workoutBox.clear());
+      final long70 = 'Hypertrophy Split - ${'x' * 50}';
+      await _seedTemplate(tester, 'tmpl_long', long70);
+      await _pump(tester, editingId: 'tmpl_long', name: long70);
+      expect(tester.widget<TextField>(find.byType(TextField).first).maxLength,
+          isNull);
+      await tapWithRealIo(tester, find.text('SAVE'));
+      await tester.pump();
+      expect(find.text('Template name must be 60 characters or less.'),
+          findsNothing);
+      expect((HiveService.instance.workoutBox.get('tmpl_long') as Map)['name'],
+          long70);
+    });
+
+    testWidgets('a new template\'s name field stops at 60', (tester) async {
+      await ensureHive(tester);
+      await _pump(tester, name: 'Push');
+      expect(tester.widget<TextField>(find.byType(TextField).first).maxLength,
+          60);
+    });
+  });
 }

@@ -247,6 +247,109 @@ void main() {
     });
   });
 
+  group('LogWorkoutSheet — the logging rule (OI-604)', () {
+    const line = Key('log_workout_sheet_bounds_error');
+    bool enabled(WidgetTester tester) =>
+        tester.widget<WardButton>(find.byType(WardButton)).onPressed != null;
+    Future<void> open(WidgetTester tester, {String reps = '10'}) async {
+      await _seed(tester, {
+        'type': 'workout',
+        'status': 'planned',
+        'exercises': [
+          _planned('Bench Press', '8-12', weight: 62.25),
+          _planned('Squat', reps, sets: 3, weight: 80),
+        ],
+      });
+      await _pumpSheet(tester);
+    }
+
+    testWidgets(
+        'reps 61, weight 501 and 21 sets each disable LOG WORKOUT and show '
+        'the rule\'s message with the exercise\'s name; 60 / 500 / 20 do not',
+        (tester) async {
+      await open(tester);
+      expect(find.byKey(line), findsNothing);
+      expect(enabled(tester), isTrue);
+      // Row 2 (Squat): boxes 3 (SETS), 4 (REPS), 5 (KG).
+      final sets = find.byType(TextField).at(3);
+      final reps = find.byType(TextField).at(4);
+      final kg = find.byType(TextField).at(5);
+
+      await tester.enterText(reps, '61');
+      await tester.pump();
+      expect(tester.widget<Text>(find.byKey(line)).data,
+          'Squat: Reps must be ≤ 60 per set. Typo?');
+      expect(enabled(tester), isFalse);
+      await tester.enterText(reps, '60');
+      await tester.pump();
+      expect(find.byKey(line), findsNothing);
+      expect(enabled(tester), isTrue);
+
+      await tester.enterText(reps, '0');
+      await tester.pump();
+      expect(tester.widget<Text>(find.byKey(line)).data,
+          'Squat: Reps must be at least 1 per set.');
+      expect(enabled(tester), isFalse);
+      await tester.enterText(reps, '8');
+      await tester.pump();
+
+      await tester.enterText(kg, '501');
+      await tester.pump();
+      expect(tester.widget<Text>(find.byKey(line)).data,
+          'Squat: Weight must be ≤ 500 kg per set. Typo?');
+      expect(enabled(tester), isFalse);
+      await tester.enterText(kg, '500');
+      await tester.pump();
+      expect(find.byKey(line), findsNothing);
+      expect(enabled(tester), isTrue);
+
+      await tester.enterText(sets, '21');
+      await tester.pump();
+      expect(tester.widget<Text>(find.byKey(line)).data,
+          'Squat: A log holds at most 20 sets.');
+      expect(enabled(tester), isFalse);
+      await tester.enterText(sets, '20');
+      await tester.pump();
+      expect(find.byKey(line), findsNothing);
+      expect(enabled(tester), isTrue);
+
+      // B-pass dd7ec5413 finding 1: 0 sets was confirmed here and refused by
+      // the writer.
+      for (final zero in ['0', '00']) {
+        await tester.enterText(sets, zero);
+        await tester.pump();
+        expect(tester.widget<Text>(find.byKey(line)).data,
+            'Squat: A log needs at least 1 set.');
+        expect(enabled(tester), isFalse);
+      }
+      await tester.enterText(sets, '1');
+      await tester.pump();
+      expect(find.byKey(line), findsNothing);
+      expect(enabled(tester), isTrue);
+    });
+
+    testWidgets('an empty box is incomplete, not out of range: no line',
+        (tester) async {
+      await open(tester);
+      await tester.enterText(find.byType(TextField).at(4), '');
+      await tester.pump();
+      expect(find.byKey(line), findsNothing);
+      expect(enabled(tester), isFalse);
+    });
+
+    testWidgets(
+        'a plan prefill already past the rule ("60-90" prefills 75) shows '
+        'the line on open', (tester) async {
+      await open(tester, reps: '60-90');
+      expect(
+          tester.widget<TextField>(find.byType(TextField).at(4)).controller!.text,
+          '75');
+      expect(tester.widget<Text>(find.byKey(line)).data,
+          'Squat: Reps must be ≤ 60 per set. Typo?');
+      expect(enabled(tester), isFalse);
+    });
+  });
+
   group('plan prefill readers (pure)', () {
     test('reps: number or text, never a throw', () {
       expect(planRepsText('8-12'), '10');

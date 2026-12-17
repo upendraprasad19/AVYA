@@ -26,6 +26,26 @@ String shownCustomExerciseId(String key, Map row) {
 /// it is not deleted. Server-owned flag, read only through this function.
 bool customExerciseLocked(Map row) => row['approved_for_library'] == true;
 
+/// The longest name of a custom exercise or a template, counted after
+/// `trim()` in UTF-16 units (OI-604).
+const int kCustomNameMax = 60;
+
+/// OI-604: the one name rule of a NEW custom exercise or template, or null
+/// when the name is fine: not blank after `trim()`, at most [kCustomNameMax]
+/// units after it. [what] is `Exercise` or `Template`. Coach and app use one
+/// rule (rule 25): the server port is
+/// `supabase/functions/_shared/custom_name_rules.ts` `customNameError`, and
+/// both read `_shared/testdata/custom_name_fixture.json`
+/// (`test/contracts/custom_name_parity_test.dart`).
+String? customNameError(String raw, {required String what}) {
+  final t = raw.trim();
+  if (t.isEmpty) return '$what name cannot be empty.';
+  if (t.length > kCustomNameMax) {
+    return '$what name must be $kCustomNameMax characters or less.';
+  }
+  return null;
+}
+
 /// The bounds of a custom exercise's defaults (number-field 3c-2d, 9b4f2e).
 /// Here, pure, beside the other custom-exercise rules: the create writer
 /// (`WorkoutRepository.createCustomExercise`) and the sheet both read it.
