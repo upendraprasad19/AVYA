@@ -26,7 +26,13 @@ extension _ChatArea on _AiCoachScreenState {
         .where((a) => !a.isDismissed)
         .toList();
     // Workout draft (multi-turn workout confirmation)
-    final hasWorkoutDraft = hasWorkoutDraftSlot(ref.watch(workoutDraftProvider));
+    final workoutDraft = ref.watch(workoutDraftProvider);
+    final hasWorkoutDraft = hasWorkoutDraftSlot(workoutDraft);
+    // OI-664: the facts a "Queued. Tap CONFIRM ..." sentence is worded from.
+    // The UNFILTERED card list (a dismissed card is closed, not absent).
+    final allLogActions = ref.watch(pendingLogActionsProvider);
+    final tagExpected = ref.watch(coachTagExpectedProvider);
+    final tagCovered = ref.watch(coachTagCoveredProvider);
 
     // Phase A.11 — typed tool intents (pending + recently-settled, kept by prune)
     // C-6: secondary filter on the Hive `intent_<id>_dispatched_at` marker.
@@ -102,14 +108,14 @@ extension _ChatArea on _AiCoachScreenState {
               // OI-654: a "Queued. Tap APPLY ..." sentence is worded from the
               // state of the cards it points at (watched above, so a settle
               // rebuilds this bubble). Any other text is returned unchanged.
-              text: message.isUser
-                  ? message.text
-                  : settledReplyText(
-                      text: message.text,
-                      refs: message.toolIntents,
-                      liveIntents: allIntents,
-                      repliedAt: message.timestamp,
-                    ),
+              text: coachBubbleText(
+                message: message,
+                intents: allIntents,
+                expected: tagExpected,
+                covered: tagCovered,
+                actions: allLogActions,
+                draft: workoutDraft,
+              ),
               isUser: message.isUser,
               isLoading: message.isLoading,
               isError: message.isError,
