@@ -44,7 +44,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no column or table changes; the cloud columns already hold Train's cardio rows." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no data is migrated or rewritten." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "ai-proxy, ai-media-proxy and every bundle that holds a changed _shared file: bytes change; deployed from the merge commit after the merge, the live version read first as the rollback (plan docs/plans/coach-one-rule-batch5.md)." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "ai-proxy, ai-media-proxy, weekly-report (the three bundles that hold a changed _shared file, found by emitting every payload): deployed 2026-12-18 01:28 IST from merge 384a06a14 as ai-proxy v146, ai-media-proxy v49 and weekly-report v61; live bytes read back equal to that commit (ai-media-proxy 13 of 13, weekly-report 37 of 37, ai-proxy all but the known empty tools/types.ts); an anon-bearer POST answered each module's own 401. Rollback source: main at f5b721a68, which the live bytes equalled before the deploy (archives v145_62af7eb.json, v48_6a9bab1.json, v60_62af7eb.json)." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "no cron-dispatched function's behaviour changes." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table access changes." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }
