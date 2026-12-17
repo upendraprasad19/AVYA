@@ -18,8 +18,10 @@ import 'package:icanbefitter/features/profile/providers/body_measurements_provid
 import 'package:icanbefitter/features/train/providers/workout_surface_invalidation.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/services/coach_day_completion.dart';
+import 'package:icanbefitter/core/copy/set_log_copy.dart'
+    show kSetMinutesMaxMessage, kSetSecondsMaxMessage;
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
-    show logSetBoundsError;
+    show logSetBoundsError, logSetTypeFieldError;
 import 'package:icanbefitter/features/train/services/workout_completion_bookkeeping.dart';
 import '../providers/ai_coach_provider.dart';
 import 'coach_meal_log.dart';
@@ -266,12 +268,23 @@ class ConversationalLogHandler {
 /// The sets [submitWorkoutDraft] writes for one draft exercise: only sets
 /// that carry something (weight, reps or a duration above 0), so an all-blank
 /// set is never written as a 0×0 set. Cardio is one synthetic set carrying the
-/// total duration, when it has a duration or a distance (B-pass finding 1).
+/// total duration and the distance, when it has a duration or a distance
+/// (B-pass finding 1). OI-694: the card shows the distance, so the set carries
+/// it; a duration or a distance is passed only when above 0 (a distance-only
+/// cardio draft was written as a 0-second set with no distance).
 List<ExerciseSet> draftExerciseSets(DraftExercise exercise) {
   if (exercise.loggingType == 'cardio') {
     final mins = exercise.durationMins ?? 0;
-    if (mins <= 0 && (exercise.distanceKm ?? 0) <= 0) return const [];
-    return [ExerciseSet(weightKg: 0, reps: 0, durationSec: mins * 60)];
+    final km = exercise.distanceKm ?? 0;
+    if (mins <= 0 && km <= 0) return const [];
+    return [
+      ExerciseSet(
+        weightKg: 0,
+        reps: 0,
+        durationSec: mins > 0 ? mins * 60 : null,
+        distanceKm: km > 0 ? km : null,
+      ),
+    ];
   }
   return [
     for (final s in exercise.sets)
@@ -280,18 +293,31 @@ List<ExerciseSet> draftExerciseSets(DraftExercise exercise) {
           weightKg: s.weightKg ?? 0,
           reps: s.reps ?? 0,
           durationSec: s.durationSecs,
+          distanceKm: (s.distanceKm ?? 0) > 0 ? s.distanceKm : null,
         ),
   ];
 }
 
+/// A distance alone does not make a set (OI-361: for a weight or rep exercise
+/// the writer clears it, which would leave a 0×0 set that counts as logged).
 bool _draftSetCarries(DraftSet s) =>
     (s.weightKg ?? 0) > 0 || (s.reps ?? 0) > 0 || (s.durationSecs ?? 0) > 0;
 
+/// The slot a cardio draft filled, for a name the library does not know (the
+/// writer honours a hint only then): minutes and a distance are `cardio`, a
+/// distance alone is `distance`, minutes alone give no hint (stored `timed`,
+/// as before). The dispatcher's `_executeLogSet` applies the same rule.
+String? draftLoggingTypeHint(DraftExercise exercise) {
+  if (exercise.loggingType != 'cardio') return null;
+  if ((exercise.distanceKm ?? 0) <= 0) return null;
+  return (exercise.durationMins ?? 0) > 0 ? 'cardio' : 'distance';
+}
+
 /// OI-604: the logging types the model is TOLD to send in a tag draft (both
-/// tag-instruction prompts name exactly these four; the writer itself stores
-/// whatever type the library resolves for the name). No production reader:
-/// `draft_logging_types_parity_test` reads it against the fixture the
-/// server's sentence test reads.
+/// tag-instruction prompts name exactly these four, cardio with its time and
+/// distance; the writer itself stores whatever type the library resolves for
+/// the name). No production reader: `draft_logging_types_parity_test` reads
+/// it against the fixture the server's sentence test reads.
 const Set<String> kDraftLoggingTypes = {
   'weight_reps',
   'bodyweight_reps',
@@ -300,8 +326,9 @@ const Set<String> kDraftLoggingTypes = {
 };
 
 /// What [draftBoundsError] found: [setIndex] is the row in `exercise.sets`
-/// (the rows the user sees, blanks included), or null when the exercise holds
-/// more sets than a log takes.
+/// (the rows the user sees, blanks included), or null when the issue is the
+/// exercise's as a whole: more sets than a log takes, or anything about a
+/// cardio draft (it has no rows).
 class DraftBoundsIssue {
   final int? setIndex;
   final String message;
@@ -309,32 +336,72 @@ class DraftBoundsIssue {
 }
 
 /// OI-604: the app's one logging rule ([logSetBoundsError]) over the sets
-/// [draftExerciseSets] would write, UPPER bounds only: reps and weight are
-/// each passed only when above 0 (a weight-only set is still written; a
-/// negative value stays with the writer's floors and the card's own text).
-/// The rule runs with a NULL type, as at the sheet and the dispatcher: the
-/// draft's `loggingType` is the model's word, while the writer resolves the
-/// type from the library by name, so a set the model labelled `timed` on a
-/// weight exercise is stored with its reps and weight (B-pass dd7ec5413
-/// finding 2). Stated: a set carrying reps above 60 or a weight above 500 kg
-/// is refused whatever its label. Cardio has no per-set values. Used by
-/// [submitWorkoutDraft] (a failed index, nothing written) and by the confirm
-/// card's row text and CONFIRM button.
+/// [draftExerciseSets] would write, UPPER bounds only: weight, reps, a
+/// duration and a distance are each passed only when above 0 (a negative
+/// value stays with the writer's floors and the card's own text). The rule
+/// runs with a NULL type, as at the sheet and the dispatcher: the draft's
+/// `loggingType` is the model's word, while the writer resolves the type
+/// from the library by name, so a set the model labelled `timed` on a weight
+/// exercise is stored with its reps and weight (B-pass dd7ec5413 finding 2).
+/// Stated: a set carrying reps above 60 or a weight above 500 kg is refused
+/// whatever its label.
+///
+/// OI-693 / OI-694: a cardio draft's minutes (as seconds) and distance go
+/// through the rule too, and since the card shows MINUTES it answers Train's
+/// cardio sentence ([kSetMinutesMaxMessage]) where the rule says the 6-hour
+/// one. Every written set then goes through [logSetTypeFieldError] with the
+/// LIBRARY's type for the name: a name the library knows as a rep exercise
+/// needs reps (a weight-only set, written until now as a set of 0 reps, is
+/// refused; so is a cardio-labelled draft of it), one it knows as timed
+/// needs a duration. A name the library does not know asks nothing more.
+///
+/// Used by [submitWorkoutDraft] (a failed index, nothing written) and by the
+/// confirm card's row text and CONFIRM button.
 DraftBoundsIssue? draftBoundsError(DraftExercise exercise) {
   const String? type = null;
-  if (exercise.loggingType != 'cardio') {
-    for (var i = 0; i < exercise.sets.length; i++) {
-      final s = exercise.sets[i];
-      if (!_draftSetCarries(s)) continue;
-      final w = s.weightKg ?? 0;
-      final r = s.reps ?? 0;
-      final e = logSetBoundsError(
-        weightKg: w > 0 ? w : null,
-        reps: r > 0 ? r : null,
-        loggingType: type,
-      );
-      if (e != null) return DraftBoundsIssue(i, e);
+  final libraryType = WorkoutWriteService.libraryLoggingTypeOf(exercise.name);
+  if (exercise.loggingType == 'cardio') {
+    final written = draftExerciseSets(exercise);
+    if (written.isEmpty) return null; // nothing to write: the OI-361 path
+    final set = written.single;
+    final e = logSetBoundsError(
+      durationSec: set.durationSec,
+      distanceKm: set.distanceKm,
+      loggingType: type,
+    );
+    if (e != null) {
+      return DraftBoundsIssue(
+          null, e == kSetSecondsMaxMessage ? kSetMinutesMaxMessage : e);
     }
+    final field = logSetTypeFieldError(
+      name: exercise.name,
+      type: libraryType,
+      reps: 0,
+      durationSec: set.durationSec,
+    );
+    return field == null ? null : DraftBoundsIssue(null, field);
+  }
+  for (var i = 0; i < exercise.sets.length; i++) {
+    final s = exercise.sets[i];
+    if (!_draftSetCarries(s)) continue;
+    final w = s.weightKg ?? 0;
+    final r = s.reps ?? 0;
+    final d = s.durationSecs ?? 0;
+    final km = s.distanceKm ?? 0;
+    final e = logSetBoundsError(
+          weightKg: w > 0 ? w : null,
+          reps: r > 0 ? r : null,
+          durationSec: d > 0 ? d : null,
+          distanceKm: km > 0 ? km : null,
+          loggingType: type,
+        ) ??
+        logSetTypeFieldError(
+          name: exercise.name,
+          type: libraryType,
+          reps: r,
+          durationSec: d,
+        );
+    if (e != null) return DraftBoundsIssue(i, e);
   }
   // Upper bound only: an exercise with no set to write is the OI-361 path.
   final n = draftExerciseSets(exercise).length;
@@ -493,6 +560,7 @@ Future<DraftSubmitOutcome> submitWorkoutDraft(WorkoutDraft draft, WidgetRef ref)
         date: now,
         exerciseName: exercise.name,
         sets: sets,
+        loggingTypeHint: draftLoggingTypeHint(exercise),
         source: WriteSource.aiCoach,
         // No ref: it only feeds the unwired onInvalidate hook, and this ref
         // may belong to a card disposed mid-submit; the helper below

@@ -125,7 +125,9 @@ void main() {
     final first = await tester.runAsync(() => submitWorkoutDraft(seed, ref));
     expect(first!.failedIndices, [0]);
     expect(first.savedIndices, [1, 2],
-        reason: 'a blank row plus a good set saves; a weight-only set saves');
+        reason: 'a blank row plus a good set saves; a weight-only set saves for '
+            'a name the library does not know (OI-693: a library rep '
+            'exercise needs reps)');
     expect(exlogs().map((e) => e['exercise_name']).toSet(), {'Row', 'Curl'});
 
     heavy.sets[0].weightKg = 60;
@@ -191,6 +193,70 @@ void main() {
     expect(find.text(WardroomCopy.coachDraftNoSets), findsNothing);
 
     expect(anyExlog(), isFalse);
+    await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
+  });
+
+  // ── OI-693 / OI-694 ──────────────────────────────────────────────────────
+  DraftExercise cardio(String name, {int? mins, double? km}) => DraftExercise(
+      name: name,
+      loggingType: 'cardio',
+      sets: [],
+      durationMins: mins,
+      distanceKm: km);
+
+  testWidgets('OI-693: a cardio draft past the rule says why ON THE CARD (it '
+      'has no set rows) and CONFIRM is off; the submit writes nothing',
+      (tester) async {
+    await ensureHive(tester);
+    late WidgetRef ref;
+    final seed = draft([
+      cardio('Run', mins: 361, km: 5),
+      cardio('Ride', mins: 30, km: 301),
+    ]);
+    await pumpWithDraft(tester, seed, (r) => ref = r);
+    expect(find.textContaining('Up to 360 min per set.'), findsOneWidget);
+    expect(find.textContaining('Up to 300 km per set.'), findsOneWidget);
+    expect(find.textContaining('361min'), findsNothing);
+    expect(
+        tester
+            .widget<GestureDetector>(find
+                .ancestor(
+                    of: find.text('CONFIRM \u00B7 LOG WORKOUT'),
+                    matching: find.byType(GestureDetector))
+                .first)
+            .onTap,
+        isNull);
+    final out = await tester.runAsync(() => submitWorkoutDraft(seed, ref));
+    expect(out!.failedIndices, [0, 1]);
+    expect(anyExlog(), isFalse);
+    await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
+  });
+
+  testWidgets('OI-694: the card shows 30min and 5.0km and CONFIRM saves both, '
+      'for a name in no library too (the submit passes the cardio hint); a '
+      'distance-only draft saves its km', (tester) async {
+    await ensureHive(tester);
+    late WidgetRef ref;
+    final seed = draft([
+      cardio('Evening Walk', mins: 30, km: 5),
+      cardio('Morning Walk', mins: 0, km: 2),
+    ]);
+    await pumpWithDraft(tester, seed, (r) => ref = r);
+    expect(find.textContaining('30min \u00b7 5.0km'), findsOneWidget);
+    expect(find.text('2.0km'), findsOneWidget,
+        reason: 'a 0-minute draft prints its distance only');
+    final out = await tester.runAsync(() => submitWorkoutDraft(seed, ref));
+    expect(out!.savedIndices, [0, 1]);
+    final rows = {for (final e in exlogs()) e['exercise_name']: e};
+    final both = rows['Evening Walk']!;
+    expect(both['logging_type'], 'cardio');
+    expect(((both['sets'] as List).single as Map)['duration_sec'], 1800);
+    expect(((both['sets'] as List).single as Map)['distance_km'], 5.0);
+    final far = rows['Morning Walk']!;
+    expect(far['logging_type'], 'distance');
+    expect(((far['sets'] as List).single as Map)['distance_km'], 2.0);
+    expect(((far['sets'] as List).single as Map).containsKey('duration_sec'),
+        isFalse);
     await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
   });
 }

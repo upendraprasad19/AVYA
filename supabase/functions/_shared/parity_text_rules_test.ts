@@ -36,6 +36,7 @@ const { toolToFunctionDeclaration } = await import("./tools/zodToGemini.ts");
 const { runToolLoop } = await import("./tool-loop.ts");
 import type { GeminiFunctionDeclaration, GeminiSchema } from "./tools/zodToGemini.ts";
 import { withoutDefaultFieldDescription } from "./tools/__tests__/default_description_golden.ts";
+import { withoutLogSetTimeFields } from "./tools/__tests__/log_set_time_fields_golden.ts";
 import type { ToolContext } from "./tools/types.ts";
 
 const golden = JSON.parse(
@@ -181,8 +182,10 @@ Deno.test("declarations OFF equal the pre-3d-iii golden byte for byte (both writ
   for (const [wc, mi] of STATES) {
     // Landing 4c: the converter now keeps getNutritionHistory.aggregation's text (a `.describe()` after `.default()`);
     // every other byte still equals the golden (default_description_golden.ts).
+    // OI-693: logSet's two new optional fields and its optional reps are a shape the switch does not
+    // map back; the comparison takes exactly them off (log_set_time_fields_golden.ts).
     assertEquals(
-      withoutDefaultFieldDescription(applyParityDeclarations(declsFor(wc, mi), false)),
+      withoutLogSetTimeFields(withoutDefaultFieldDescription(applyParityDeclarations(declsFor(wc, mi), false))),
       golden.declarations[`write_claim_${wc}_meal_items_${mi}`],
       `write_claim ${wc} meal_items ${mi}`,
     );
@@ -203,7 +206,7 @@ Deno.test("declarations ON are structurally identical to the golden: only descri
   for (const [wc, mi] of STATES) {
     const key = `write_claim_${wc}_meal_items_${mi}`;
     const on = applyParityDeclarations(declsFor(wc, mi), true);
-    assertEquals(shape(on), shape(golden.declarations[key]), key);
+    assertEquals(shape(withoutLogSetTimeFields(on)), shape(golden.declarations[key]), key);
     assertNotEquals(on, golden.declarations[key], key);
   }
 });
@@ -224,7 +227,7 @@ function textAt(d: GeminiFunctionDeclaration, path: string): string {
 
 Deno.test("every tool-text entry matches exactly once under ON and its old text exactly once under OFF", () => {
   // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays. Landing 4b-ii-b: + getPromotionStatus.description / .scenarioCadence. Landing 4e-ii-b: + getProgressSummary.adherence. OI-600: + modifyWorkoutForInjury.severity. OI-601: + logMealByText.suggestMeal. OI-604: + createCustomExercise.name.
-  assertEquals(PARITY_TOOL_TEXTS.length, 27);
+  assertEquals(PARITY_TOOL_TEXTS.length, 29);
   assertEquals(Object.keys(PARITY_TOOL_OLD).sort(), PARITY_TOOL_TEXTS.map((r) => r.id).sort());
   for (const [wc, mi] of STATES) {
     const on = declsFor(wc, mi);
@@ -345,7 +348,7 @@ async function sentDeclarations(
 
 Deno.test("runToolLoop: parityTextRules false sends the golden declarations; true and undefined send the ON texts", async () => {
   const golden0 = golden.declarations["write_claim_true_meal_items_false"];
-  assertEquals(withoutDefaultFieldDescription(await sentDeclarations(false)), golden0);
+  assertEquals(withoutLogSetTimeFields(withoutDefaultFieldDescription(await sentDeclarations(false))), golden0);
   const on = await sentDeclarations(true);
   assertEquals(on, declsFor(true, false));
   assertNotEquals(on, golden0);
@@ -356,13 +359,18 @@ Deno.test("runToolLoop: parityTextRules false sends the golden declarations; tru
 // coupled to the write-claim / meal-items switches, and for a free user too.
 Deno.test("runToolLoop: parityTextRules false is the golden with write-claim OFF and meal items ON, and for a free user", async () => {
   assertEquals(
-    withoutDefaultFieldDescription(await sentDeclarations(false, { writeClaimRule: false, mealItemsRule: true })),
+    withoutLogSetTimeFields(
+      withoutDefaultFieldDescription(await sentDeclarations(false, { writeClaimRule: false, mealItemsRule: true })),
+    ),
     golden.declarations["write_claim_false_meal_items_true"],
   );
   const offered = new Set<string>(golden.offered["pro_false_caps_all"]);
-  const free = withoutDefaultFieldDescription(
-    await sentDeclarations(false, { isPro: false }),
-    offered.has("getNutritionHistory") ? 1 : 0,
+  const free = withoutLogSetTimeFields(
+    withoutDefaultFieldDescription(
+      await sentDeclarations(false, { isPro: false }),
+      offered.has("getNutritionHistory") ? 1 : 0,
+    ),
+    offered.has("logSet") ? 1 : 0,
   );
   assertEquals(
     free,
@@ -423,4 +431,33 @@ Deno.test("ai-proxy reads the switch once, logs it, and passes it to both sites"
   // Two sites since OI-591: chatLeadParts (the app's water sizes in the ICBF block) and runToolLoop.
   assertEquals(count(src, "parityTextRules: parityTextOn,"), 2);
   assertEquals(count(src, "mealItems: mealOn,\n      parityTextRules: parityTextOn,\n    });"), 1);
+});
+
+// OI-693: the golden exception removes exactly logSet's two new fields and its optional reps, and
+// cannot hide anything else.
+Deno.test("withoutLogSetTimeFields throws when a field it removes is absent, when reps is not optional, and on a wrong count", () => {
+  const decls = declsFor(true, false);
+  const logSet = () => structuredClone(decls).find((d) => d.name === "logSet")!;
+  assertEquals(withoutLogSetTimeFields(decls).find((d) => d.name === "logSet")!.parameters!.required, ["exerciseId", "weightKg", "reps", "sets"]);
+  for (const f of ["durationSeconds", "distanceKm"]) {
+    const d = logSet();
+    delete d.parameters!.properties![f];
+    let threw = false;
+    try { withoutLogSetTimeFields([d]); } catch { threw = true; }
+    assertEquals(threw, true, f);
+  }
+  const fixed = logSet();
+  // deno-lint-ignore no-explicit-any
+  delete (fixed.parameters!.properties!.reps as any).nullable;
+  let threw = false;
+  try { withoutLogSetTimeFields([fixed]); } catch { threw = true; }
+  assertEquals(threw, true, "reps not optional");
+  const required = logSet();
+  required.parameters!.required!.push("reps");
+  threw = false;
+  try { withoutLogSetTimeFields([required]); } catch { threw = true; }
+  assertEquals(threw, true, "reps already required");
+  threw = false;
+  try { withoutLogSetTimeFields(decls, 0); } catch { threw = true; }
+  assertEquals(threw, true, "count");
 });

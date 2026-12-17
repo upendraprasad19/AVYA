@@ -41,7 +41,8 @@ import '../../train/providers/day_swap_provider.dart'
     show daySwapWeekProvider, daySwapAllowanceProvider, inProgressDateOf;
 import '../../train/providers/workout_surface_invalidation.dart';
 import '../../train/services/coach_day_completion.dart';
-import '../../train/services/log_exercise_logic.dart' show logSetBoundsError;
+import '../../train/services/log_exercise_logic.dart'
+    show logSetBoundsError, logSetTypeFieldError;
 import '../../train/services/workout_completion_bookkeeping.dart';
 import '../../train/repositories/workout_repository.dart';
 import '../providers/ai_coach_provider.dart'
@@ -382,19 +383,35 @@ class ToolDispatcher {
     final owner = HiveUserSession.currentOwnerFullId;
     final exerciseId = intent.payload['exerciseId'] as String?;
     final weightKg = (intent.payload['weightKg'] as num?)?.toDouble();
-    final reps = (intent.payload['reps'] as num?)?.toInt();
+    // OI-693: a log that carries a duration or a distance sends no reps, and a
+    // model fills an unused number with 0, so an absent reps reads as 0.
+    final reps = (intent.payload['reps'] as num?)?.toInt() ?? 0;
     final sets = (intent.payload['sets'] as num?)?.toInt();
-    if (exerciseId == null ||
-        weightKg == null ||
-        reps == null ||
-        sets == null) {
+    final durationRaw = (intent.payload['durationSeconds'] as num?)?.toInt();
+    final distanceRaw = (intent.payload['distanceKm'] as num?)?.toDouble();
+    if (exerciseId == null || weightKg == null || sets == null) {
       return const ToolExecutionResult.failure('Invalid log_set intent payload.');
     }
+    // "Above 0" decides the path and what is stored (never a 0 duration or
+    // distance); the RULE is handed every non-zero value, so a negative one is
+    // refused in the rule's own sentence.
+    final durationSec = (durationRaw ?? 0) > 0 ? durationRaw : null;
+    final distanceKm = (distanceRaw ?? 0) > 0 ? distanceRaw : null;
+    final timeOrDistance = durationSec != null || distanceKm != null;
     // OI-604: the app's one logging rule, with a NULL type (the dispatcher has
     // only a name; the coach sheet runs the same call, so it never confirms
-    // what this refuses). Nothing is written on a refusal.
+    // what this refuses). Nothing is written on a refusal. A log with no
+    // duration and no distance hands the rule its reps as given (0 included:
+    // the rule's floor is what refuses a log with nothing in it); one that
+    // carries either hands over reps only when not 0.
     final boundsError = logSetBoundsError(
-        weightKg: weightKg, reps: reps, sets: sets, loggingType: null);
+      weightKg: weightKg,
+      reps: (timeOrDistance && reps == 0) ? null : reps,
+      durationSec: (durationRaw ?? 0) != 0 ? durationRaw : null,
+      distanceKm: (distanceRaw ?? 0) != 0 ? distanceRaw : null,
+      sets: sets,
+      loggingType: null,
+    );
     if (boundsError != null) return ToolExecutionResult.failure(boundsError);
 
     // Resolve exercise name from local library (Hive exerciseBox or customBox).
@@ -402,6 +419,31 @@ class ToolDispatcher {
     // fallback must NOT be stored as exercise_id (else the reader spuriously matches).
     final resolvedName = _resolveExerciseName(exerciseId);
     final name = resolvedName ?? exerciseId;
+
+    // OI-693: a time or rep type must carry its own field. Reps on a Plank
+    // were stored as an EMPTY set (the writer clears them) that still counted
+    // the exercise as logged; a duration alone on Bench Press likewise.
+    final libraryType = WorkoutWriteService.libraryLoggingTypeOf(name);
+    final typeFieldError = logSetTypeFieldError(
+        name: name, type: libraryType, reps: reps, durationSec: durationSec);
+    if (typeFieldError != null) {
+      return ToolExecutionResult.failure(typeFieldError);
+    }
+    // A name the library does not know, sent with a duration and neither reps
+    // nor a distance: the writer's data-shape rule reads a duration WITH a
+    // weight as `weight_reps` and clears the duration. Weight 0 makes it
+    // `timed`, which keeps no weight anyway.
+    final storedWeightKg = (libraryType == null &&
+            durationSec != null &&
+            reps <= 0 &&
+            distanceKm == null)
+        ? 0.0
+        : weightKg;
+    // The slot the log filled, for a name the library does not know (the
+    // writer honours a hint only then): both -> cardio, a distance -> distance.
+    final String? loggingTypeHint = distanceKm == null
+        ? null
+        : (durationSec != null ? 'cardio' : 'distance');
 
     // Plan A A-11: route through WorkoutWriteService.logExercise — ONE call
     // with sets[length=N] yields ONE deterministic exlog row, replacing the
@@ -433,8 +475,10 @@ class ToolDispatcher {
     final exerciseSets = List<ExerciseSet>.generate(
       sets,
       (i) => ExerciseSet(
-        weightKg: weightKg,
-        reps: reps,
+        weightKg: storedWeightKg,
+        reps: reps < 0 ? 0 : reps,
+        durationSec: durationSec,
+        distanceKm: distanceKm,
         loggedAtMs: nowMs + i, // tiny offset prevents 60s-window self-dedup
       ),
     );
@@ -444,6 +488,7 @@ class ToolDispatcher {
       exerciseName: name,
       exerciseId: resolvedName != null ? exerciseId : null, // W3.3: only a real library id
       sets: exerciseSets,
+      loggingTypeHint: loggingTypeHint,
       source: WriteSource.aiCoach,
       // ref: null — dispatcher's outer flow handles invalidation + sync.
     );
@@ -2197,34 +2242,8 @@ class ToolDispatcher {
     }
   }
 
-  String? _resolveExerciseName(String exerciseId) {
-    final libBox = HiveService.instance.exerciseBox;
-    final customBox = HiveService.instance.customBox;
-
-    final lib = libBox.get(exerciseId);
-    if (lib is Map) {
-      final n = lib['name'];
-      if (n is String && n.isNotEmpty) return n;
-    }
-
-    final custom = customBox.get(exerciseId);
-    if (custom is Map) {
-      final n = custom['name'];
-      if (n is String && n.isNotEmpty) return n;
-    }
-
-    // Fallback: scan customBox for exercises whose nested 'id' matches
-    // (custom items are stored under different keys like
-    // 'custom_exercise_<ts>').
-    for (final key in customBox.keys) {
-      final v = customBox.get(key);
-      if (v is Map && v['id'] == exerciseId) {
-        final n = v['name'];
-        if (n is String && n.isNotEmpty) return n;
-      }
-    }
-    return null;
-  }
+  String? _resolveExerciseName(String exerciseId) =>
+      coachExerciseNameForId(exerciseId);
 
   /// One sentence for a moved AND a dropped day, for both mappers below.
   static const String _noLongerOnThatDay =
@@ -2272,4 +2291,39 @@ class ToolDispatcher {
         return e.message;
     }
   }
+}
+
+
+/// The name a coach `log_set` id stands for: a library row's, then a custom
+/// row's (by key, then by its nested `id`), else null (the id is then used as
+/// the name). Top-level so the Log workout sheet resolves a row to exactly
+/// the name the dispatcher will log under (OI-693). Reads `exerciseBox` and
+/// `customBox` unguarded: a caller outside a signed-in session guards it.
+String? coachExerciseNameForId(String exerciseId) {
+  final libBox = HiveService.instance.exerciseBox;
+  final customBox = HiveService.instance.customBox;
+
+  final lib = libBox.get(exerciseId);
+  if (lib is Map) {
+    final n = lib['name'];
+    if (n is String && n.isNotEmpty) return n;
+  }
+
+  final custom = customBox.get(exerciseId);
+  if (custom is Map) {
+    final n = custom['name'];
+    if (n is String && n.isNotEmpty) return n;
+  }
+
+  // Fallback: scan customBox for exercises whose nested 'id' matches
+  // (custom items are stored under different keys like
+  // 'custom_exercise_<ts>').
+  for (final key in customBox.keys) {
+    final v = customBox.get(key);
+    if (v is Map && v['id'] == exerciseId) {
+      final n = v['name'];
+      if (n is String && n.isNotEmpty) return n;
+    }
+  }
+  return null;
 }

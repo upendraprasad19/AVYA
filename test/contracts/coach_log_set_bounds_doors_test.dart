@@ -37,7 +37,9 @@ void main() {
     test('a set inside the rule is fine, at the edges too', () {
       expect(draftBoundsError(ex([DraftSet(weightKg: 500, reps: 60)])), isNull);
       expect(draftBoundsError(ex([DraftSet(weightKg: 40)])), isNull,
-          reason: 'a weight-only set is still written (reps 0 is not passed)');
+          reason: 'a weight-only set passes the BOUNDS (reps 0 is not passed); '
+              'for a name the library knows as a rep exercise the type-field '
+              'check then refuses it (OI-693; the library is empty here)');
       expect(draftBoundsError(ex([DraftSet(reps: 15)], type: 'bodyweight_reps')),
           isNull);
     });

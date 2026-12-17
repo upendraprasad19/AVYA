@@ -69,6 +69,8 @@ yet" — never make up a number.
 
 /** The tool texts' pre-3d-iii strings, keyed like PARITY_TOOL_TEXTS' ids. */
 export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
+  "logSet.description": "Log a completed exercise (sets × reps × weight).",
+  "logSet.reps": "Repetitions per set.",
   "logSet.exerciseId":
     "ID of the exercise being logged. From snapshot.today_workout.exercises[].id or snapshot.custom_exercises[].id.",
   "swapExercise.exerciseId":

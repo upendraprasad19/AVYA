@@ -403,6 +403,33 @@ class WorkoutWriteService {
     return canonicalExerciseSpelling(exerciseName, names) ?? exerciseName;
   }
 
+  /// The bundled library's logging type for [exerciseName], or null when the
+  /// library does not know the name (or its row carries no type, or the box
+  /// is not open): the first row whose trimmed name matches, case ignored.
+  /// The first step of [_resolveLoggingType], public so the coach's doors ask
+  /// the SAME question before a write (OI-693: `logSetTypeFieldError`). It
+  /// reads `exerciseBox` only, never the custom box.
+  static String? libraryLoggingTypeOf(String exerciseName) {
+    // Tolerate a missing / uninitialized exerciseBox: unknown, never a throw.
+    try {
+      final exb = HiveService.instance.exerciseBox;
+      final trimmed = exerciseName.trim();
+      for (final v in exb.values) {
+        if (v is! Map) continue;
+        final name = v['name'] as String?;
+        if (name == null) continue;
+        if (name.trim().toLowerCase() == trimmed.toLowerCase()) {
+          final lt = v['logging_type'] as String?;
+          if (lt != null && lt.isNotEmpty) return lt;
+          break;
+        }
+      }
+    } catch (_) {
+      // Box not open / not seeded.
+    }
+    return null;
+  }
+
   /// APK Test #12.5 / Class 1a — library-aware logging_type resolver.
   ///
   /// Consults the bundled exercise library first. For known exercises
@@ -419,24 +446,8 @@ class WorkoutWriteService {
     String? hint,
     String? storedType,
   }) {
-    // Library lookup. Tolerate missing/uninitialized exerciseBox —
-    // fall back to data inference rather than throw.
-    try {
-      final exb = HiveService.instance.exerciseBox;
-      final trimmed = exerciseName.trim();
-      for (final v in exb.values) {
-        if (v is! Map) continue;
-        final name = v['name'] as String?;
-        if (name == null) continue;
-        if (name.trim().toLowerCase() == trimmed.toLowerCase()) {
-          final lt = v['logging_type'] as String?;
-          if (lt != null && lt.isNotEmpty) return lt;
-          break;
-        }
-      }
-    } catch (_) {
-      // Box not open / not seeded — data-driven fallback.
-    }
+    final libraryType = libraryLoggingTypeOf(exerciseName);
+    if (libraryType != null) return libraryType;
 
     // OI-389 U3: the slot the user filled, then the row already stored —
     // cardio / distance only. A data-shape guess cannot tell a custom cardio

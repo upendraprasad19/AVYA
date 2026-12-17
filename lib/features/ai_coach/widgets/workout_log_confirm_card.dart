@@ -539,8 +539,13 @@ class _ExerciseRow extends ConsumerWidget {
 
   String get _summary {
     if (exercise.loggingType == 'cardio') {
+      // OI-693: a cardio draft has no set rows, so its refusal (361 minutes,
+      // 301 km, a name the library logs by reps) is shown here; CONFIRM is
+      // off for it through `draftHasConfirmableSet`.
+      final issue = draftBoundsError(exercise);
+      if (issue != null) return issue.message;
       final parts = <String>[];
-      if (exercise.durationMins != null) {
+      if ((exercise.durationMins ?? 0) > 0) {
         parts.add('${exercise.durationMins}min');
       }
       if (exercise.distanceKm != null) {

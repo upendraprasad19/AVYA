@@ -325,10 +325,7 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
     if (intent.type == 'log_set') {
       final exerciseId = intent.payload['exerciseId']?.toString() ?? '';
       final name = _resolveExerciseName(exerciseId) ?? exerciseId;
-      final w = intent.payload['weightKg'];
-      final reps = intent.payload['reps'];
-      final sets = intent.payload['sets'];
-      return '$name \u2014 ${w}kg \u00d7 $reps \u00d7 $sets sets';
+      return logSetCardSummary(name, intent.payload);
     }
     if (intent.type == 'shorten_workout') {
       final minutes = intent.payload['minutes'];
@@ -480,4 +477,31 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
         return Icons.bolt;
     }
   }
+}
+
+/// The line a `log_set` card shows, built from the PAYLOAD the dispatcher
+/// will write (OI-693: the card must show the minutes and the distance it is
+/// about to save, not "0kg x 0"). A payload with no duration and no distance
+/// above 0 prints the line it always printed, raw values and all; otherwise
+/// only the parts above 0: kg, reps, the duration (whole minutes when the
+/// seconds divide by 60, else seconds), the distance with one decimal as the
+/// Train chips print it, then the set count.
+String logSetCardSummary(String name, Map<String, dynamic> payload) {
+  final w = payload['weightKg'];
+  final reps = payload['reps'];
+  final sets = payload['sets'];
+  final durationSec = (payload['durationSeconds'] as num?)?.toInt() ?? 0;
+  final distanceKm = (payload['distanceKm'] as num?)?.toDouble() ?? 0;
+  if (durationSec <= 0 && distanceKm <= 0) {
+    return '$name \u2014 ${w}kg \u00d7 $reps \u00d7 $sets sets';
+  }
+  final parts = <String>[
+    if (w is num && w > 0) '${w}kg',
+    if (reps is num && reps > 0) '$reps reps',
+    if (durationSec > 0)
+      durationSec % 60 == 0 ? '${durationSec ~/ 60} min' : '$durationSec s',
+    if (distanceKm > 0) '${distanceKm.toStringAsFixed(1)} km',
+  ];
+  final setWord = sets == 1 ? 'set' : 'sets';
+  return '$name \u2014 ${parts.join(' \u00b7 ')} \u00d7 $sets $setWord';
 }
