@@ -7,7 +7,46 @@
 // reads the neutral word.
 library;
 
+import 'package:icanbefitter/core/utils/ist_date.dart';
+
+import '../models/tool_intent.dart';
 import '../providers/ai_coach_provider.dart';
+import 'queued_line_settlement.dart';
+
+/// The text a coach reply bubble shows (B-pass d4bdf2a91 findings 4 and 5):
+/// the ONE place that wires a message's fields into `settledReplyText`, so the
+/// chat area holds a single call and the behavioural tests run this very
+/// function. One clock for every family: [clock], else the app's `nowWall`
+/// seam (the tile row's own `date` is written from that seam too).
+String coachBubbleText({
+  required ChatMessage message,
+  required List<ToolIntent> intents,
+  required Set<String> expected,
+  required Set<String> covered,
+  required List<PendingLogAction> actions,
+  required WorkoutDraft? draft,
+  DateTime Function()? clock,
+}) {
+  if (message.isUser) return message.text;
+  final now = clock ?? nowWall;
+  return settledReplyText(
+    text: message.text,
+    refs: message.toolIntents,
+    liveIntents: intents,
+    repliedAt: message.timestamp,
+    turnAt: message.turnAt,
+    clock: now,
+    tagLive: coachTagLiveFor(
+      replyKey: message.replyKey,
+      expected: expected,
+      covered: covered,
+      actions: actions,
+      draft: draft,
+      typedLive: () => anyLinkedIntentLive(message.toolIntents, intents),
+      now: now(),
+    ),
+  );
+}
 
 /// Pure. A tag sentence of the reply [replyKey] is LIVE when:
 ///  * the reply's cards are still to be created ([expected] holds the key);

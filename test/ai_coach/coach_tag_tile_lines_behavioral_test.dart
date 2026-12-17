@@ -199,25 +199,16 @@ void main() {
       .whereType<String>()
       .singleWhere((k) => RegExp(r'^coach_[0-9]+$').hasMatch(k));
 
-  /// The bubble text exactly as `chat_area.dart` computes it.
+  /// The bubble text through the chat area's own function (`coachBubbleText`).
   String shown(ProviderContainer c, ChatMessage m, {DateTime Function()? clock}) =>
-      settledReplyText(
-        text: m.text,
-        refs: m.toolIntents,
-        liveIntents: c.read(pendingToolIntentsProvider),
-        repliedAt: m.timestamp,
-        turnAt: m.turnAt,
+      coachBubbleText(
+        message: m,
+        intents: c.read(pendingToolIntentsProvider),
+        expected: c.read(coachTagExpectedProvider),
+        covered: c.read(coachTagCoveredProvider),
+        actions: c.read(pendingLogActionsProvider),
+        draft: c.read(workoutDraftProvider),
         clock: clock,
-        tagLive: coachTagLiveFor(
-          replyKey: m.replyKey,
-          expected: c.read(coachTagExpectedProvider),
-          covered: c.read(coachTagCoveredProvider),
-          actions: c.read(pendingLogActionsProvider),
-          draft: c.read(workoutDraftProvider),
-          typedLive: () => anyLinkedIntentLive(
-              m.toolIntents, c.read(pendingToolIntentsProvider)),
-          now: nowWall(),
-        ),
       );
 
   ChatMessage reply(ProviderContainer c) =>
@@ -454,6 +445,33 @@ void main() {
           replyKey: 'coach_3');
       expect(live('coach_2'), isFalse);
       expect(live('coach_3'), isTrue);
+    });
+
+    test('a held card PROMOTED after a discard keeps its own reply key '
+        '(B-pass d4bdf2a91 finding 2)', () async {
+      final c = container();
+      final n = c.read(workoutDraftProvider.notifier);
+      n.setDraft(_draft('Bench Press')['data'] as Map<String, dynamic>,
+          replyKey: 'coach_1');
+      n.beginSubmit(c.read(workoutDraftProvider)!.id, DateTime.now());
+      n.setDraft(_draft('Squat')['data'] as Map<String, dynamic>,
+          replyKey: 'coach_2');
+      n.discard();
+      final d = c.read(workoutDraftProvider)!;
+      expect(d.exercises.single.name, 'Squat');
+      expect(d.replyKey, 'coach_2',
+          reason: 'the promoted card is the second reply\'s card');
+      expect(d.heldReplyKey, isNull);
+      bool live(String k) => coachTagLiveFor(
+          replyKey: k,
+          expected: const {},
+          covered: const {},
+          actions: const [],
+          draft: d,
+          typedLive: () => false,
+          now: nowWall());
+      expect(live('coach_2'), isTrue);
+      expect(live('coach_1'), isFalse);
     });
   });
 
@@ -711,6 +729,52 @@ void main() {
           reason: 'an open tile of this very turn must not read "no longer open"');
     });
 
+    test('a reply just before IST midnight finds its tile on the NEXT day\'s row '
+        '(B-pass d4bdf2a91 finding 1)', () async {
+      final c = container();
+      // 23:59:30 IST on a fixed day = 18:29:30 UTC; the tile is stamped and
+      // dated just after midnight, on the next IST day.
+      final turn = DateTime.utc(2026, 12, 10, 18, 29, 30);
+      final tileAt = turn.add(const Duration(seconds: 45));
+      expect(istDateStr(tileAt) == istDateStr(turn), isFalse);
+      await HiveService.instance.coachBox
+          .put(CompletionPromptStore.keyFor(istDateStr(tileAt)), {
+        'kind': 'completion_prompt',
+        'date': istDateStr(tileAt),
+        'planned_count': 5,
+        'logged_count': 2,
+        'created_at': tileAt.toIso8601String(),
+        'resolved_at': null,
+      });
+      final m = ChatMessage(
+          text: _tile, isUser: false, timestamp: turn, turnAt: turn);
+      // Ten minutes on (past the grace): the tile is open, the sentence stays.
+      expect(
+          shown(c, m, clock: () => turn.add(const Duration(minutes: 10))), _tile);
+    });
+
+    test('a USER message that quotes a prescribed sentence is never reworded', () {
+      final c = container();
+      final old = DateTime.now().subtract(const Duration(days: 2));
+      final m = ChatMessage(
+          text: '$_tile $_skip', isUser: true, timestamp: old, turnAt: old);
+      expect(shown(c, m), '$_tile $_skip');
+      final coach = ChatMessage(
+          text: '$_tile $_skip', isUser: false, timestamp: old, turnAt: old);
+      expect(shown(c, coach), '$kQueuedSettledNoTile $kQueuedSettledNoCard');
+    });
+
+    test('one clock for both families: the tile grace follows the app clock seam '
+        '(B-pass d4bdf2a91 finding 5)', () async {
+      final c = container();
+      final m = await tileReply(c);
+      expect(shown(c, m), _tile, reason: 'no row yet, inside the grace');
+      setTestClock(() => DateTime.now().add(const Duration(minutes: 5)));
+      addTearDown(resetTestClock);
+      expect(shown(c, m), kQueuedSettledNoTile,
+          reason: 'with no clock argument the function reads nowWall');
+    });
+
     test('chat_area.dart passes the tag fact, the turn time and the UNFILTERED cards '
         '(source, presence only)', () {
       final src =
@@ -720,9 +784,10 @@ void main() {
         'final allLogActions = ref.watch(pendingLogActionsProvider);',
         'final tagExpected = ref.watch(coachTagExpectedProvider);',
         'final tagCovered = ref.watch(coachTagCoveredProvider);',
-        'turnAt: message.turnAt,',
-        'tagLive: coachTagLiveFor(',
-        'replyKey: message.replyKey,',
+        'text: coachBubbleText(',
+        'intents: allIntents,',
+        'expected: tagExpected,',
+        'covered: tagCovered,',
         'actions: allLogActions,',
         'draft: workoutDraft,',
       ]) {

@@ -108,25 +108,14 @@ extension _ChatArea on _AiCoachScreenState {
               // OI-654: a "Queued. Tap APPLY ..." sentence is worded from the
               // state of the cards it points at (watched above, so a settle
               // rebuilds this bubble). Any other text is returned unchanged.
-              text: message.isUser
-                  ? message.text
-                  : settledReplyText(
-                      text: message.text,
-                      refs: message.toolIntents,
-                      liveIntents: allIntents,
-                      repliedAt: message.timestamp,
-                      turnAt: message.turnAt,
-                      tagLive: coachTagLiveFor(
-                        replyKey: message.replyKey,
-                        expected: tagExpected,
-                        covered: tagCovered,
-                        actions: allLogActions,
-                        draft: workoutDraft,
-                        typedLive: () => anyLinkedIntentLive(
-                            message.toolIntents, allIntents),
-                        now: nowWall(),
-                      ),
-                    ),
+              text: coachBubbleText(
+                message: message,
+                intents: allIntents,
+                expected: tagExpected,
+                covered: tagCovered,
+                actions: allLogActions,
+                draft: workoutDraft,
+              ),
               isUser: message.isUser,
               isLoading: message.isLoading,
               isError: message.isError,
