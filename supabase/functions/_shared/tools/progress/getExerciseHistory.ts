@@ -1,8 +1,9 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { istDatesEnding } from "../../exercise_day.ts";
-import { numOrNull, intOrNull, bestOf, loadExerciseValues, type PrBest } from "../../pr_value.ts";
-import { appPrFields, progressionNote } from "./getPRTimeline.ts";
+import { numOrNull, intOrNull, bestOf, loadExerciseValues, type PrBest, prNameKey } from "../../pr_value.ts";
+import { prJourneyNote } from "../../pr_journey.ts";
+import { appPrFields } from "./getPRTimeline.ts";
 import { volumeOfLog } from "../../set_rows.ts";
 
 // OI-538 Landing 4e-i-a (diagnose 4e1a7c): the sessions are the logs the app holds after its restore (one per workout
@@ -90,6 +91,10 @@ async function handler(
   const unavailable = values.valuesAvailable ? {} : { pr_values_unavailable: true as const };
   const unavailableNote = "The session values could not be read just now: value, unit, text and volume are left empty.";
 
+  // OI-603 (rule 25): the app's journey line, over ALL of the exercise's history (never the asked window), "now" the
+  // standing PR. Null with no PR, fewer than two days, or values that could not be read.
+  const journey = values.valuesAvailable ? prJourneyNote(values.logs, prNameKey(args.exerciseId), values.pr) : null;
+
   if (data.length === 0) {
     return {
       exercise_id: args.exerciseId,
@@ -110,6 +115,8 @@ async function handler(
         : [
           `No history for "${args.exerciseId}" in the last ${args.weeks} weeks. Check the spelling against current_plan_summary.weekly_sessions[].exercises[].name or snapshot.personal_records[].exercise.`,
           ...(values.valuesAvailable ? [] : [unavailableNote]),
+          // OI-603: the app shows the journey line whatever range is picked.
+          ...(journey ? [journey] : []),
         ],
     };
   }
@@ -152,8 +159,7 @@ async function handler(
       `Only one logged session for "${args.exerciseId}" in this window — limited progression signal.`,
     );
   }
-  const trend = progressionNote(data.map((l) => ({ date: l.day, value: l.value, text: l.text })), best?.unit ?? null);
-  if (trend) notes.push(trend);
+  if (journey) notes.push(journey);
 
   return {
     exercise_id: args.exerciseId,

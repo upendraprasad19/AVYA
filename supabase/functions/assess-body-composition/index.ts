@@ -2,9 +2,8 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { geminiChat, MODEL_FLASH_LITE } from "../_shared/gemini.ts";
 import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
-import {
-  asAuthoredPrompt, sanitizeIdentifier
-} from "../_shared/sanitize_for_prompt.ts";
+import { asAuthoredPrompt } from "../_shared/sanitize_for_prompt.ts";
+import { bodyStatsLine } from "../_shared/body_stats_line.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -18,31 +17,6 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
-/**
- * Renders a request-body measurement for the prompt.
- *
- * `Number(x) || "unknown"` conflates "invalid" with "legitimately zero" — a
- * posted `0` became "unknown" rather than "0". It also silently accepted
- * `Number(null) === 0`. Absent/blank/non-numeric is reported as unknown;
- * everything finite is reported verbatim, including 0, so the prompt never
- * states a measurement the caller did not send. (Round-1 review P2.)
- */
-function _num(v: unknown): string {
-  // Round-2 review: the first version still let three shapes through, each
-  // violating this function's own stated purpose.
-  //   "   "  -> Number(" ") === 0, and `v === ""` does not catch whitespace
-  //   true   -> Number(true) === 1, so `age: true` rendered "1 years old"
-  //   []     -> Number([]) === 0, and Number([5]) === 5
-  // Only a genuine number, or a string that is entirely a number, is a
-  // measurement the caller actually sent.
-  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "unknown";
-  if (typeof v === "string" && v.trim() !== "") {
-    const n = Number(v);
-    return Number.isFinite(n) ? String(n) : "unknown";
-  }
-  return "unknown";
-}
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -122,10 +96,6 @@ serve(async (req: Request) => {
     const {
       image_base64,
       mime_type = "image/jpeg",
-      weight_kg,
-      height_cm,
-      gender = "male",
-      age = 25,
     } = body;
 
     if (!image_base64 || typeof image_base64 !== "string") {
@@ -136,14 +106,11 @@ serve(async (req: Request) => {
     const prompt =
       `You are a clinical body composition assessment tool. Estimate the body fat percentage from this photo.
 
-User stats: ${
-        // OI-47: these four come straight off the REQUEST BODY, so the UI's
-        // enum/number widgets are not the constraint -- an authenticated caller
-        // POSTs whatever JSON it likes. `gender` is the free-text one; the
-        // three numerics are coerced with Number() so a string payload cannot
-        // smuggle prose through a field the prompt presents as a measurement.
-        sanitizeIdentifier(gender as string | null, { fallback: "unspecified" })
-      }, ${_num(age)} years old, ${_num(height_cm)} cm tall, ${_num(weight_kg)} kg.
+${
+        // OI-614 (rule 25): the stats the app sent, an absent one printed as unknown. No default: the function
+        // used to tell the model "male" and "25" when the request named neither.
+        bodyStatsLine(body)
+      }
 
 Rules:
 - Be objective and clinical. Only assess visible body composition markers (muscle definition, fat distribution).

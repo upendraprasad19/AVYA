@@ -306,55 +306,60 @@ const promotionUpserts = (fake: ReturnType<typeof makeFake>) =>
   fake.writes.filter((w) => w.table === "rank_promotions" && w.op === "upsert");
 const upsertUser = (w: any) => w.payload[0].user_id;
 
-Deno.test("rank job: double-row dates give the DISTINCT total in trigger_metadata.total_workouts (M24)", async () => {
-  const fake = makeFake(tables([
-    // user A: 5 rows on 3 distinct dates
+// OI-605 (rule 25): the promotion row and the ceremony state the STORED workout count (`user_progress.
+// total_workouts_done`, the number the app shows), never a recount of `workout_logs` dates. These replace the
+// tests of the removed per-user read (M24 distinct total, the NULL-date row, M35 one user's read throwing, M56a a
+// truncated read): with no per-user read there is no per-user read failure left to isolate.
+const withStoredTotal = (t: ReturnType<typeof tables>, user: string, stored: unknown) => {
+  // deno-lint-ignore no-explicit-any
+  (t.user_progress.find((p) => p.user_id === user) as any).total_workouts_done = stored;
+  return t;
+};
+
+Deno.test("OI-605: trigger_metadata.total_workouts is the stored count, whatever the log dates say", async () => {
+  // user A: 5 log rows on 3 distinct dates, but the stored count (what the app shows) is 7.
+  const t = withStoredTotal(tables([
     { id: 1, user_id: "A", date: "2026-10-01" },
     { id: 2, user_id: "A", date: "2026-10-01" },
     { id: 3, user_id: "A", date: "2026-10-02" },
     { id: 4, user_id: "A", date: "2026-10-02" },
     { id: 5, user_id: "A", date: "2026-10-03" },
-  ]));
+  ]), "A", 7);
+  const fake = makeFake(t);
   const { status } = await run(fake);
   assertEquals(status, 200);
   const a = promotionUpserts(fake).find((w) => upsertUser(w) === "A")!;
   assert(a, "A is promoted");
-  for (const row of a.payload) assertEquals(row.trigger_metadata.total_workouts, 3);
+  for (const row of a.payload) assertEquals(row.trigger_metadata.total_workouts, 7);
+  // the ceremony text states the same number
+  const said = ceremonies(fake, "A");
+  assertEquals(said.length, 1);
+  assert(JSON.stringify(said[0].payload).includes("7 sessions"), JSON.stringify(said[0].payload));
 });
 
-Deno.test("rank job: a NULL-date row is not a day", async () => {
-  const fake = makeFake(tables([
-    { id: 1, user_id: "A", date: null },
-    { id: 2, user_id: "A", date: "2026-10-01" },
-  ]));
+Deno.test("OI-605: a user with no stored count states 0 (as the app shows), and a fraction is truncated", async () => {
+  const t = withStoredTotal(tables([{ id: 1, user_id: "A", date: "2026-10-01" }]), "B", 12.9);
+  const fake = makeFake(t);
   await run(fake);
-  const a = promotionUpserts(fake).find((w) => upsertUser(w) === "A")!;
-  assertEquals(a.payload[0].trigger_metadata.total_workouts, 1);
+  const of = (u: string) => promotionUpserts(fake).find((w) => upsertUser(w) === u)!.payload[0].trigger_metadata.total_workouts;
+  assertEquals(of("A"), 0);
+  assertEquals(of("B"), 12);
 });
 
-Deno.test("rank job: B's workout_logs read throws -> response 200, A and C ARE promoted, B is skipped with a console.error (M35)", async () => {
+Deno.test("OI-605: the job never reads workout_logs; a workout_logs failure cannot skip a user", async () => {
   const fake = makeFake(
     tables([{ id: 1, user_id: "A", date: "2026-10-01" }]),
-    (q) => q.table === "workout_logs" && q.filters.some((f) => f[0] === "eq" && f[1] === "user_id" && f[2] === "B"),
+    (q) => q.table === "workout_logs",
   );
   const { status, body, errors } = await run(fake);
   assertEquals(status, 200);
   assertEquals(body.status, "success");
-  const promoted = promotionUpserts(fake).map(upsertUser).sort();
-  assertEquals(promoted, ["A", "C"]);
-  assert(errors.some((e) => e.includes("user=B") && e.includes("totalWorkouts err")), errors.join("|"));
-  assertEquals(body.evaluated, 2);
-});
-
-Deno.test("rank job: a read that reports truncated is a failure for that user; the others are promoted (M56a)", async () => {
-  // 20 full pages of 1000 rows is the ceiling; 20,001 rows is cut.
-  const rows: any[] = [];
-  for (let i = 1; i <= 20_001; i++) rows.push({ id: i, user_id: "B", date: "2026-10-01" });
-  const fake = makeFake(tables(rows));
-  const { status, errors } = await run(fake);
-  assertEquals(status, 200);
-  assertEquals(promotionUpserts(fake).map(upsertUser).sort(), ["A", "C"]);
-  assert(errors.some((e) => e.includes("user=B")), errors.join("|"));
+  assertEquals(promotionUpserts(fake).map(upsertUser).sort(), ["A", "B", "C"]);
+  assertEquals(fake.queries.filter((q) => q.table === "workout_logs").length, 0);
+  assertEquals(errors.filter((e) => e.includes("totalWorkouts")).length, 0);
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  assertEquals(src.includes("countDistinctDates"), false);
+  assertEquals(src.includes('.from("workout_logs")'), false);
 });
 
 Deno.test("rank job: no head-count of workout_logs rows remains (presence-only: guards the retired API shape)", async () => {

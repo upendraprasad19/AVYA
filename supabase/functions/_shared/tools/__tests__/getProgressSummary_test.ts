@@ -559,3 +559,16 @@ Deno.test("4e-ii-a2-i: a window read cut by its page budget states no change", a
   assertEquals(r.weight_change_kg, null);
   assertEquals(r.weight_change_text, "—");
 });
+
+Deno.test("OI-602: pr_count counts PRs as the app does, one per exercise per day (two exercises on one day = 2)", async () => {
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await wle(today, { id: 1, exercise_id: "bench", is_pr: true }),
+      await wle(today, { id: 2, exercise_id: "squat", is_pr: true }),
+      await wle(today, { id: 3, exercise_id: "row", is_pr: false }),
+    ],
+  });
+  const r = await getProgressSummaryTool.handler!(mkCtx(sb), { periodDays: 7 });
+  assertEquals(r.workout_days_logged, 1);
+  assertEquals(r.pr_count, 2);
+});

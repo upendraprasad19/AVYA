@@ -26,7 +26,8 @@
 //   eta_next_promotion        — {other_gates_open, days_until_eligible,
 //                               days_capped? (only true), inputs_not_ready}
 //                               or null (top); the chip's number (nextRankEta)
-//   cadence                   — {workouts_per_week_4w, plan_target}
+//   cadence                   — {workouts_per_week_4w, plan_target (null when
+//                               the profile holds no days_per_week)}
 
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -623,9 +624,11 @@ void main() {
       expect((ctx['cadence'] as Map)['plan_target'], 5);
     });
 
-    test('plan_target defaults to 4 when profile missing', () {
+    test('plan_target is null when the profile holds no days_per_week '
+        '(OI-613: it was an invented 4)', () {
       final ctx = AiCoachRepository.instance.buildAiContext();
-      expect((ctx['cadence'] as Map)['plan_target'], 4);
+      expect((ctx['cadence'] as Map).containsKey('plan_target'), isTrue);
+      expect((ctx['cadence'] as Map)['plan_target'], isNull);
     });
 
     test('workouts_per_week_4w computed from last 28 days workout count / 4',

@@ -2,8 +2,8 @@
  * evaluate-rank-promotions — nightly cron (00:00 IST / 18:30 UTC).
  *
  * Iterates every signed-up user. For each user, recomputes the rank
- * ceiling from Postgres data (workout_logs total, signup date,
- * deployments_complete from user_progress) and upserts any missing
+ * ceiling from Postgres data (signup date; the stored streak, workout count
+ * and deployments_complete from user_progress) and upserts any missing
  * rank_promotions rows + updates the denormalized
  * user_profile.current_rank_code if it lags.
  *
@@ -35,6 +35,7 @@ import {
   GATES,
   lapseGapPolicyOn,
   rankServiceWeeksOf,
+  storedTotalWorkouts,
 } from "../_shared/rank_engine.ts";
 import { completionRateOverWindow, loadCompletionInputs } from "../_shared/schedule_completion.ts";
 import { freshnessCandidate, loadStreakFreshness } from "../_shared/streak_fresh_read.ts";
@@ -48,8 +49,6 @@ import {
 import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_telemetry.ts";
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
-import { fetchPagesBounded } from "../_shared/paged_fetch_bounded.ts";
-import { countDistinctDates } from "../_shared/distinct_dates.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -263,8 +262,8 @@ export const handler = async (
 
     // OPT-E — pre-fetch reads that were previously issued once PER USER
     // (user_progress, rank_promotions, user_profile.current_rank_code) in a
-    // single .in() call each. Reduces N*3 queries/tick to 3. Read totalWorkouts
-    // (COUNT below) stays per-user (COUNT batching needs a GROUP BY RPC); the
+    // single .in() call each. Reduces N*3 queries/tick to 3. The workout count
+    // is the stored `total_workouts_done` of the same progress row (OI-605); the
     // completion reads (4b-i) are lazy per user and window, only for users the
     // walk brings to a completion rung (a year or more in).
     // Batch-read-in-a-whole-batch-cron → throw (Unit C §2.24 precedent,
@@ -275,7 +274,7 @@ export const handler = async (
       fetchInChunks(
         supabase,
         "user_progress",
-        "user_id, current_streak_days, deployments_complete, last_workout_date",
+        "user_id, current_streak_days, deployments_complete, last_workout_date, total_workouts_done",
         userIds,
         "id",
       ),
@@ -333,45 +332,17 @@ export const handler = async (
       if (weeks === null) weeksUnreadable++;
       const weeksSinceSignup = weeks ?? Number.NaN;
 
-      // Total workouts done (cloud source of truth): DISTINCT completed days
-      // (distinct `workout_logs.date`), like the client's
-      // `completedWorkoutDayCount`. A head ROW count over-counted the dates that
-      // carry two rows (coach workout parity 2, OI-492).
-      // Unit C (§2.24) — per-user reads in this whole-batch cron CAPTURE the error
-      // and SKIP just this user (console.error + continue, matching the insert-error
-      // idiom at the upsert below). Pre-fix a silent failure coerced to `?? 0` / null
-      // → a WRONG rank state (streak/workouts/deployments read as 0) → a generic or
-      // mis-graded promotion ceremony. A top-level throw would zero the WHOLE day's
-      // promotions, so skip-one-user (self-heals next daily run) is correct here.
-      let totalWorkouts: number;
-      try {
-        const res = await fetchPagesBounded<{ date: string | null }>(
-          (withCount) =>
-            supabase
-              .from("workout_logs")
-              .select("id, date", withCount ? { count: "exact" } : undefined)
-              .eq("user_id", userId),
-          {
-            orderBy: [{ column: "id" }],
-            maxPages: 20,
-            label: "evaluate-rank-promotions workout-days",
-          },
-        );
-        // A cut would UNDER-count: fail this user, never show a wrong number.
-        if (res.truncated) throw new Error("workout_logs read truncated");
-        totalWorkouts = countDistinctDates(res.rows);
-      } catch (e) {
-        // Skip this user (self-heals next night); a top-level throw would zero
-        // the whole night's promotions.
-        console.error(`[evaluate-rank-promotions] user=${userId} totalWorkouts err`, e);
-        continue;
-      }
-
       // OPT-E — progress row comes from the batch pre-fetch above (was a
       // per-user .maybeSingle() query; absent-from-map = no row for this user,
       // same as the old query's `data: null` — NOT an error, so `?? 0` below
       // still carries the same meaning it always did).
       const progressRow = progressMap.get(userId) ?? null;
+
+      // OI-605 (rule 25): the workout count is the STORED `total_workouts_done`, the number the app's rank state,
+      // Profile and the coach's getPromotionStatus state (`RankService.totalWorkoutsDone`); no row = 0, as the app
+      // shows. It was a recount of distinct `workout_logs` dates (a per-user paged read), which could differ from
+      // the stored number on the promotion row and in the ceremony text. No rank gate reads it today.
+      const totalWorkouts = storedTotalWorkouts(progressRow?.total_workouts_done);
 
       // Lazy, memoised per window: read only when the walk reaches a completion rung (R5-S3 / R6-S2).
       const rateByWindow = new Map<number, Promise<number>>();

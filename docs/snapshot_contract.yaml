@@ -519,7 +519,21 @@ keys:
     readers: []
     prompt_passthrough: true
     notes: |
-      {workouts_per_week_4w, plan_target}.
+      {workouts_per_week_4w, plan_target}. A RAW count of logged workouts per
+      week; never adherence (OI-613). plan_target is the stored days_per_week,
+      null when the profile holds none.
+
+  - key: workout_adherence_4w
+    type: map
+    writer_line: 295
+    readers: []
+    prompt_passthrough: true
+    notes: |
+      OI-613: WorkoutRepository.getWorkoutAdherence(days: 28):
+      {planned, completed, missed, rate_percent? (absent with nothing
+      planned)}. The app's own adherence, on every turn. In trimKeepKeys.
+      Omitted when the read throws. The captain manual reads adherence here
+      (and from the query-time 90-day workout_adherence), never from cadence.
 
   - key: active_workout
     type: map

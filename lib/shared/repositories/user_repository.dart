@@ -1509,10 +1509,7 @@ class UserRepository {
   static Future<Map<String, dynamic>> assessBodyComposition({
     required String imageBase64,
     required String mimeType,
-    required double weightKg,
-    required double heightCm,
-    required String gender,
-    required int age,
+    required Map<String, Object> stats,
   }) async {
     try {
       // §2.31: callFunction refreshes the JWT (+ cold-start retry) before the
@@ -1522,10 +1519,10 @@ class UserRepository {
         body: {
           'image_base64': imageBase64,
           'mime_type': mimeType,
-          'weight_kg': weightKg,
-          'height_cm': heightCm,
-          'gender': gender,
-          'age': age,
+          // OI-614: `bodyCompositionStatsOf`: weight_kg, height_cm, gender
+          // and age, each only when the profile holds it. The server prints
+          // an absent one as unknown; it invents none.
+          ...stats,
         },
         // The function records the month's one assessment before it answers,
         // so a re-send after a gateway error is refused and the result is lost.

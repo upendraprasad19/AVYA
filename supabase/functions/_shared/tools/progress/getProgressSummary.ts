@@ -18,7 +18,8 @@ import { cloudRowsOf, loadDayVetoes } from "../../schedule_vetoes.ts";
 import { withDeadline } from "../../with_deadline.ts";
 import { nutritionWindow } from "../../on_target.ts";
 import { restoredExerciseLogs, SET_COLUMNS, SUMMARY_COLUMNS, type SummaryRow as RestoreSummaryRow } from "../../plateau_scan.ts";
-import { inPool } from "../../pr_value.ts";
+import { inPool, prNameKey } from "../../pr_value.ts";
+import { countPrRows, type PrCountRow } from "../../pr_count.ts";
 import { type CloudSetRow, volumeOfLog } from "../../set_rows.ts";
 import { roundChange, weighIns, weightChangeOver, weightChangeText } from "../../weight_change.ts";
 import { workoutLogIdForDate } from "../../uuid_v5.ts";
@@ -60,7 +61,7 @@ interface ProgressSummary {
   nutrition_log_days: number; // dates with at least one admitted meal (the restore's admission)
   targets_unavailable?: true; // the target history read failed: nothing is judged
   truncated: boolean; // true when any read hit its page budget (numbers are a lower bound)
-  pr_count: number; // distinct workout days with a live is_pr summary row in the period
+  pr_count: number; // PRs in the period as the app counts them: one per exercise per day (the app's PR rule); the app's own total is over all history
 }
 
 const SET_CHUNKS_IN_FLIGHT = 4;
@@ -358,11 +359,12 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
     inWindow(r, dayMap, dates)
   );
   const workoutDates = new Set<string>();
-  const prDays = new Set<string>();
+  const prRows: PrCountRow[] = [];
   for (const r of live) {
     const day = resolveDay(r, dayMap);
     if (day) workoutDates.add(day);
-    if (r.is_pr && day) prDays.add(day);
+    // OI-602: a nameless row falls back to its id, so two nameless PR rows of one day do not collapse into one.
+    prRows.push({ isPr: r.is_pr === true, nameKey: prNameKey(r.exercise_name || r.exercise_id), day: day ?? null });
   }
   const workoutDaysLogged = workoutDates.size;
 
@@ -408,9 +410,9 @@ async function handler(ctx: ToolContext, args: Args): Promise<ProgressSummary> {
   const nutritionLogDays = win.logged.length;
   const avgDailyCalories = win.averages?.calories == null ? null : Math.round(win.averages.calories);
 
-  // 5. PR count: distinct workout DAYS with a live is_pr summary row (from
-  //    query 1's deduped rows — no separate PR query to disagree with it).
-  const prCount = prDays.size;
+  // 5. PR count (OI-602, rule 25): the app's count, one per exercise per day with a live is_pr summary row (from
+  //    query 1's deduped rows — no separate PR query to disagree with it). It was the number of PR DAYS.
+  const prCount = countPrRows(prRows);
 
   return {
     period_days: args.periodDays,

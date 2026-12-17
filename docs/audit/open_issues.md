@@ -7275,26 +7275,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/nutrition/logMealByText.ts:40` ("5-second auto-confirm card", "suggestMeal, coming later in Phase C"); app `lib/features/ai_coach/widgets/tool_confirm_card.dart:41-44` (timer removed, B-4: APPLY is required). The model is told the meal saves itself.
 
-## OI-602 — getProgressSummary pr_count counts PR days; the app counts PR rows (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `tool:getProgressSummary`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/progress/getProgressSummary.ts:411-413` counts DAYS with a live `is_pr` row; the app counts flagged rows (`lib/core/services/badge_service.dart:101`, `ai_snapshot_builder.dart:1817` `total_prs`). Two PRs on one day: 1 vs 2. `server_pr_value` class constraint 1.
-
-## OI-603 — getPRTimeline / getExerciseHistory progression note compares first vs latest in the window; the app's journey line uses the full series (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `tool:getExerciseHistory`, `tool:getPRTimeline`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/progress/getPRTimeline.ts:78-88` `progressionNote` (first vs latest valued event in the window, also used by getExerciseHistory); app `lib/features/home/widgets/pr_trend_sheet.dart:44` `prJourneyLine` (first log vs current PR over the whole series). A 4-week window after a dip says "down" where the app says the PR rose.
-
 ## OI-604 — Coach write tools refuse inputs the app accepts (logSet 500 kg / 100 reps / 20 sets, name minimum 3, extra categories and logging types, JS trim vs Dart trim) (one rule, OI-538 4f)
 
 - **Status**: OPEN
@@ -7305,16 +7285,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Also (number-field 3c-1, 2026-12-15)**: the coach Log workout sheet's REPS box is 3 digits and its confirm card's edit sheet is weight 4.2 / reps 3.0. These are field widths only, not a shared bound; the app still has no reps or weight bound on these sheets, so this OI's question stays open there too.
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/workout/logSet.ts:8-16` (weight 0-500, reps 1-100, sets 1-20; the app caps characters only, `set_input_row.dart:253-258`); `createCustomExercise.ts:5-38` and `plan/createCustomTemplate.ts:35` (name minimum 3; app 1, `workout_repository.dart:1285-1308`, `:1491-1495`); `createCustomExercise` categories `calisthenics` / `indian_traditional` and logging types `weighted_bodyweight` / `distance` the sheet never offers; `createCustomTemplate.ts:54,59` JS `.trim()` where the app's `exerciseDuplicateKey` uses Dart trim (U+0085; `_shared/exercise_cues.ts` `dartTrim` exists). Also (4f-i build readers): `plan/createCustomTemplate.ts:4-41` sets 1-10, exercises 1-15 per day, days 1-7 that the template builder does not cap; the media prompt's workout logging types (`fn:ai-media-proxy`).
-
-## OI-605 — evaluate-rank-promotions counts total_workouts as distinct workout_logs dates; the app uses stored total_workouts_done (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:evaluate-rank-promotions`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/evaluate-rank-promotions/index.ts:362` `totalWorkouts = countDistinctDates(workout_logs)`, written to the promotion row (`:428`); the app's rank state uses the stored `total_workouts_done` (`lib/core/services/rank_service.dart:365`). No gate reads it today (`rank_service.dart:22`), so it is the stated number only.
 
 ## OI-606 — Remove coach_memory.plateau_risk_score: compute-coach-signals writes NULL and the snapshot strips it (OI-538 4f)
 
@@ -7355,26 +7325,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `tool:getFormCues`
 
 - **Evidence** (4f inventory, verified by reading both sides): Same lookup (`exercise_repository.dart:62-76`): for a name shared by an approved community row and a bundled row the app's exercise sheet can show the community row's cues (none: `user_custom_exercises` has no cue columns), while `supabase/functions/_shared/tools/exercise/getFormCues.ts:11-15,97` reads the library only and states the bundled cues.
-
-## OI-613 — Coach infers adherence from snapshot.cadence (wlog_ rows / 4 over 28 device-clock days, plan_target default 4); the app's adherence is the completion rule (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:ai-proxy`
-
-- **Evidence** (4f inventory, verified by reading both sides): App `lib/features/ai_coach/services/ai_snapshot_builder.dart:281-284` sends `cadence: {workouts_per_week_4w, plan_target}` (wlog_ rows / 4 over 28 device-clock days; `plan_target` defaults to 4); the coach is told to read adherence from it (`supabase/functions/_shared/captain_manual.ts:295` "you can see it in snapshot.cadence"). The app's adherence is the completion rule (`WorkoutRepository.getWorkoutAdherence`, `_shared/adherence.ts`). Closes the carried obligation L3B-CADENCE (`docs/audit/coach-parity-l3b.closure.yaml`).
-
-## OI-614 — assess-body-composition is prompted with an age the app computes without the birthday check, and invented 70 kg / 170 cm / male / 25 fallbacks (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:assess-body-composition`
-
-- **Evidence** (4f inventory, verified by reading both sides): App `lib/features/profile/screens/edit_profile_screen.dart:1922-1928` sends `age = DateTime.now().year - dob.year` (no birthday check) and invents `70.0` kg, `170.0` cm, `'male'` and age `25` when the profile lacks them; the app's own age rule is birthday-aware (`lib/core/utils/diet_supplements_rule.dart:39-52` `ageYearsOn`). Server `supabase/functions/assess-body-composition/index.ts:127-128,146` prompts the estimate with those values (its `_num` already renders an absent field as unknown). A user whose birthday is later this year is prompted one year older; an empty profile is prompted with a stranger's stats.
 
 ## OI-615 — proactive-coach-promotion keeps its own copy of the rank display names (congrats.ts RANK_LABELS); the app's names are rank_ladder_data.dart (one rule, OI-538 4f)
 
@@ -7993,3 +7943,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-16 · filed via mint_oi.sh from branch `train-moved-mark`
 - **What's wrong**: PR 538 replaced the Train row's "⇄ MOVED" chip with a small ⇄ mark beside the name, so `DaySwapCopy.movedTag` has no reader. It was kept only because `lib/core/services/` is account tier: deleting it would have put the whole branch under the plan-review record (two reviews plus the founder's B-pass verdict).
 - **Fix shape**: delete the constant and the line `expect(DaySwapCopy.movedTag, '⇄ MOVED');` in `day_swap_copy_test.dart`, in the next change that touches `lib/core/services/day_swap/` for a real reason (it then carries its own review), and drop the comment about it in `test/contracts/train_moved_mark_beside_name_test.dart`.
+
+## OI-692 — App computes age three ways: ageYearsOn vs the coach snapshot's _calculateAge and stat snapshot's _ageFromDob (one rule)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b2`
+- **Surfaces**: `fn:ai-proxy`
+
+- **Evidence** (coach one-rule Batch 2, plan review #2, read on both sides): the app's age rule is `ageYearsOn` (`lib/core/utils/diet_supplements_rule.dart:39-52`: birthday-aware, null for an unreadable or implausible date of birth). Two other app functions compute an age of their own: `_calculateAge` (`lib/features/ai_coach/services/ai_snapshot_builder.dart:818`, the age the coach snapshot sends; 0 when no date of birth is stored, no plausibility check) and `_ageFromDob` (`lib/core/services/stat_snapshot_service.dart:413`, no plausibility check). A user with no date of birth is sent to the coach as age 0. Fix: both call `ageYearsOn`; the snapshot omits the age when it is null.

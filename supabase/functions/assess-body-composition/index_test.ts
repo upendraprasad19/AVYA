@@ -16,7 +16,7 @@
 // Run:
 //   deno test --no-check --allow-all --node-modules-dir=none supabase/functions/assess-body-composition/
 
-import { assert } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 
 const source = Deno.readTextFileSync(
   new URL("./index.ts", import.meta.url),
@@ -80,3 +80,14 @@ Deno.test(
     );
   },
 );
+
+// OI-614 (rule 25): the prompt's stats come from the shared port, with no default of the function's own. The port's
+// test cannot see a default restored HERE, so this pins the call and the absence of the two old defaults.
+Deno.test("OI-614: index.ts prompts with bodyStatsLine(body) and defaults no gender or age", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  const code = src.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+  assertEquals(code.includes("bodyStatsLine(body)"), true);
+  assertEquals(/gender\s*=\s*["']/.test(code), false);
+  assertEquals(/\bage\s*=\s*\d/.test(code), false);
+  assertEquals(/(weight_kg|height_cm)\s*=\s*\d/.test(code), false);
+});

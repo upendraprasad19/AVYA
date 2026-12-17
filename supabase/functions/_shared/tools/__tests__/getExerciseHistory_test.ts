@@ -76,6 +76,7 @@ import { istDatesEnding } from "../../exercise_day.ts";
 
 // deno-lint-ignore no-explicit-any
 const mkCtx = (sb: any) => ({ userId: "u1", isPro: true, sb, requestId: "t" });
+import { prDayLabel } from "../../pr_journey.ts";
 const W = istDatesEnding(28);
 const row = async (date: string, over: Record<string, unknown> = {}) => ({
   id: Math.floor(Math.random() * 1e9),
@@ -190,7 +191,9 @@ Deno.test("getExerciseHistory — a bodyweight session is valued in reps and the
   assertEquals(r.history.map((h) => h.text), ["15 reps", "22 reps"]);
   assertEquals([r.best_weight_kg, r.current_weight_kg, r.weight_change_kg], [null, null, null]);
   assertEquals([r.best_in_window_text, r.best_in_window_date], ["22 reps", W[27]]);
-  assertEquals(r.notes.includes(`Progression: 15 reps (${W[20]}) to 22 reps (${W[27]}), up.`), true);
+  // OI-603: the app's journey line (first log to the standing PR), not a first-vs-latest comparison of the window.
+  assertEquals(r.notes.includes(`First log ${prDayLabel(W[20])}: 15 reps · now 22 reps`), true);
+  assertEquals(r.notes.some((n) => n.startsWith("Progression:")), false);
 });
 
 Deno.test("getExerciseHistory — the best in the window counts every session; the PR is all-time", async () => {
@@ -279,4 +282,29 @@ Deno.test("getExerciseHistory — 4e-ii-a1: a cut summary read gives no volume (
   assertEquals(r.history.length > 0, true);
   assertEquals(r.history.every((h) => h.total_volume_kg === null), true);
   assertEquals(r.best_volume_kg, null);
+});
+
+Deno.test("getExerciseHistory — OI-603: the journey line covers ALL history: a first log before the window, a dip inside it", async () => {
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await row("2025-06-01", { id: 1, weight_kg: 60 }), // before the window: the first log
+      await row(W[5], { id: 2, weight_kg: 100 }), // the standing PR
+      await row(W[20], { id: 3, weight_kg: 80 }), // a lighter last day
+    ],
+  });
+  const r = await getExerciseHistoryTool.handler!(mkCtx(sb), { exerciseId: "Bench Press", weeks: 4 });
+  assertEquals(r.total_sessions, 2);
+  assertEquals(r.notes.includes("First log 1 Jun: 60 kg · now 100 kg"), true);
+});
+
+Deno.test("getExerciseHistory — OI-603: an empty window still gets the journey line", async () => {
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await row("2025-06-01", { id: 1, weight_kg: 60 }),
+      await row("2025-06-08", { id: 2, weight_kg: 70 }),
+    ],
+  });
+  const r = await getExerciseHistoryTool.handler!(mkCtx(sb), { exerciseId: "Bench Press", weeks: 4 });
+  assertEquals(r.total_sessions, 0);
+  assertEquals(r.notes.includes("First log 1 Jun: 60 kg · now 70 kg"), true);
 });

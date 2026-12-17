@@ -307,6 +307,7 @@ class AiCoachRepository {
     'next_rank': null,
     'eta_next_promotion': null,
     'cadence': null,
+    'workout_adherence_4w': null,
     'active_workout': null,
     'committed_at': null,
     'committed_to_lt_cdr': null,

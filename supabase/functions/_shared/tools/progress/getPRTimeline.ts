@@ -10,7 +10,8 @@ import { z } from "npm:zod@3.25.76";
 import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { istDateStr } from "../../ist_date.ts";
-import { bestOf, loadExerciseValues, type PrBest, type ValuedLog } from "../../pr_value.ts";
+import { bestOf, loadExerciseValues, type PrBest, prNameKey, type ValuedLog } from "../../pr_value.ts";
+import { prJourneyNote } from "../../pr_journey.ts";
 
 /** PRs returned at most; `pr_count` still counts every live PR in range. */
 const MAX_PRS = 50;
@@ -71,22 +72,6 @@ interface GetPRTimelineResponse {
   notes: string[];
 }
 
-/**
- * One note on the trend over `events` (chronological) in `unit` only: first -> latest, up / down / unchanged; none
- * with fewer than two valued events in that unit. Shared with getExerciseHistory.
- */
-export function progressionNote(events: Array<{ date: string; value: { value: number; unit: string } | null; text: string | null }>, unit: string | null): string | null {
-  if (unit === null) return null;
-  const valued = events.filter((e) => e.value !== null && e.value.unit === unit);
-  if (valued.length < 2) return null;
-  const first = valued[0];
-  const latest = valued[valued.length - 1];
-  const a = first.value!.value;
-  const b = latest.value!.value;
-  const dir = b > a ? "up" : b < a ? "down" : "unchanged";
-  return `Progression: ${first.text} (${first.date}) to ${latest.text} (${latest.date}), ${dir}.`;
-}
-
 function rangeBest(b: PrBest | null) {
   return {
     best_in_range_value: b?.value ?? null,
@@ -120,6 +105,10 @@ async function handler(
   const unavailable = values.valuesAvailable ? {} : { pr_values_unavailable: true as const };
   const unavailableNote = "The PR values could not be read just now: dates and set counts are listed without values.";
 
+  // OI-603 (rule 25): the app's journey line, over ALL of the exercise's history (never the asked range), "now" the
+  // standing PR. Null with no PR, fewer than two days, or values that could not be read.
+  const journey = values.valuesAvailable ? prJourneyNote(values.logs, prNameKey(name), values.pr) : null;
+
   if (live.length === 0) {
     return {
       exercise_id: name,
@@ -139,6 +128,8 @@ async function handler(
         : [
           `No PR records found for "${name}"${args.from || args.to ? " in the specified date range" : ""}. Check the exercise name against snapshot.personal_records[].exercise or try getExerciseHistory to see all logged sets.`,
           ...(values.valuesAvailable ? [] : [unavailableNote]),
+          // OI-603: the app shows the journey line whatever range is picked.
+          ...(journey ? [journey] : []),
         ],
     };
   }
@@ -164,13 +155,9 @@ async function handler(
     );
   }
   if (allCount === 1) {
-    notes.push(`Only one PR on record for "${name}". Not enough data for trend analysis.`);
+    notes.push(`Only one PR on record for "${name}".`);
   }
-  const trend = progressionNote(
-    [...live].reverse().map((l) => ({ date: l.day, value: l.value, text: l.text })),
-    best?.unit ?? null,
-  );
-  if (trend) notes.push(trend);
+  if (journey) notes.push(journey);
 
   return {
     exercise_id: name,

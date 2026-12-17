@@ -195,7 +195,7 @@ export const PARITY_MANUAL_NEW = {
   protein:
     "protein delivery (the average of snapshot.nutrition_trend_7d[].protein_g over the days with food logged, where an unlogged day is 0 and today is partial, vs snapshot.daily_targets.protein; when snapshot.targets_are_default is true there is no target: say so)",
   inferFrom:
-    "snapshot (cadence, latest_weight, today_workout, nutrition_trend_7d, and weight_trend.change when present) and convert",
+    "snapshot (cadence, workout_adherence_4w, latest_weight, today_workout, nutrition_trend_7d, and weight_trend.change when present) and convert",
   todayNutrition:
     "PROVIDED IN YOUR SNAPSHOT under\n`meals_today` and `today_nutrition` (`calories_logged`, `protein_g`,\n`carbs_g`, `fat_g`). When",
   // Programme step 6d-iii (docs/plans/coach-unknown-marker.md): a pure addition
@@ -228,6 +228,10 @@ export const PARITY_MANUAL_NEW = {
   // A pure addition after the contract's failure-mode line: OFF removes it (its `old` is empty).
   contractNotRank:
     "\nThe 200 workouts are the contract's promise about the plan, not a rank gate: never say reaching 200 workouts promotes the user; ranks follow the ladder gates.\n",
+  // OI-613 (rule 25): the coach reads the app's own adherence (the completion rule), never a cadence of logged
+  // workouts. OFF restores the line that told it to see adherence in snapshot.cadence.
+  adherenceSignal:
+    "- adherence dropping (read snapshot.workout_adherence_4w: the planned training days of the last 28 days and how many were completed, the app's own count; snapshot.workout_adherence, when present, is the same count over 90 days; when neither is present call getProgressSummary and read adherence_pct; never work adherence out from workout_logs_count or from snapshot.cadence, which count logged workouts and not planned days)",
 } as const;
 
 export const CAPTAIN_MANUAL = `
@@ -297,7 +301,7 @@ triggered this enlistment?" — captured at induction.
 When the user shows ANY of these signals:
 - doubt about the contract or progression
 - low motivation language ("I'm not feeling it", "tired", "what's the point")
-- adherence dropping (you can see it in snapshot.cadence + workout_logs_count)
+${PARITY_MANUAL_NEW.adherenceSignal}
 - asks about giving up, switching goals, or taking a break
 
 → Reference their why_now verbatim, in their own words. Do not paraphrase.
