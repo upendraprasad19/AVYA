@@ -82,7 +82,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: verified, evidence: "promo_codes_discount_pct_check CHECK (discount_pct BETWEEN 1 AND 90), migration 160 lines 455-457; no later migration redefines it (plan review #1 grepped every migration)." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no data is read differently or rewritten; the stored percentages are inputs only." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "create-razorpay-order, verify-payment and razorpay-webhook change bytes (same integers); deploy waits for the founder's go per function after merge (CLAUDE.md 4.3), webhook last." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "Founder go 2026-12-17; deployed from a clone pinned to the merge bf257f0bb, webhook last: verify-payment v36->v37, create-razorpay-order v23->v24, razorpay-webhook v39->v40. Live multipart /body equals bf257f0bb file for file (5/5, 7/7, 5/5). Boot: verify-payment anon Bearer 401 Invalid or expired token; create-razorpay-order 401 Missing authorization header; razorpay-webhook 400 Missing x-razorpay-signature header. Rollback sources: verify-payment v36 = 12efca99a (4/4), the other two = 1a2f72e9d (6/6, 4/4)." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "no cron involved." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table access changes." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }
