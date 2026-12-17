@@ -724,8 +724,16 @@ void main() {
           .read(chatHistoryProvider)
           .lastWhere((m) => !m.isUser && m.kind == null);
       expect(m.turnAt, isNotNull);
-      expect(
-          shown(c2, m, clock: () => turn.add(const Duration(minutes: 30))), _tile,
+      // The bubble is read later the SAME IST day (a tile closes with its
+      // day). Half an hour later, unless the suite runs in the last half hour
+      // before IST midnight: then one second later, or this test read "no
+      // longer open" every night from 23:30 (seen red on CI and locally,
+      // 2026-12-17 23:48 IST).
+      final halfHour = turn.add(const Duration(minutes: 30));
+      final later = istDateStr(halfHour) == istDateStr(turn)
+          ? halfHour
+          : turn.add(const Duration(seconds: 1));
+      expect(shown(c2, m, clock: () => later), _tile,
           reason: 'an open tile of this very turn must not read "no longer open"');
     });
 
