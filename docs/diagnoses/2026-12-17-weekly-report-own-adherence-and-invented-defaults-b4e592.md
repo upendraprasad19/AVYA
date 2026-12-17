@@ -46,7 +46,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no column or table changes." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no data is migrated or rewritten." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "weekly-report, ai-proxy (it bundles the coach tool whose loader moved): bytes change; deployed from the merge commit after the merge, the live version read first as the rollback (plan docs/plans/coach-one-rule-batch4.md)." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "weekly-report, ai-proxy (it bundles the coach tool whose loader moved): deployed 2026-12-17 21:40 IST from merge 62af7ebc1 as weekly-report v60 and ai-proxy v145; live bytes read back equal to that commit (37 of 37; ai-proxy 98 of 99, the known empty type-only file), anon-bearer POST answered each module's own 401. Rollback source: v59_6a9bab1.json and v144_6a9bab1.json." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "weekly-report is called by the app, not a cron; weekly-recap-ready does not import it." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table access changes." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }

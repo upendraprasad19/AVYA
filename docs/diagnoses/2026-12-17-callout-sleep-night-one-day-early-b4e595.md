@@ -43,7 +43,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no column or table changes." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no data is migrated or rewritten." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "i-see-you-callout: bytes change; deployed from the merge commit after the merge, the live version read first as the rollback (plan docs/plans/coach-one-rule-batch4.md)." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "i-see-you-callout: deployed 2026-12-17 21:40 IST from merge 62af7ebc1 as i-see-you-callout v24; live bytes read back equal to that commit (23 of 23 files), anon-bearer POST answered the module's own 401. Rollback source: commit e2028db (the bytes live before; archive v4_e2028db.json)." }
   - { tier: 7, name: cron_jobs, status: verified, evidence: "i-see-you-callout runs Saturday 19:30 IST (CRON_REGISTRY.md); handler and seam unchanged, its suite is green; the next run is read after the deploy." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table access changes." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }
