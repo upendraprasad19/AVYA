@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/constants/water_sizes.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
@@ -24,6 +25,13 @@ class WaterQuickSheet extends ConsumerStatefulWidget {
 
 class _WaterQuickSheetState extends ConsumerState<WaterQuickSheet> {
   String? _addedLabel;
+
+  static const Map<String, IconData> _waterSizeIcons = {
+    'small_glass': Icons.local_cafe_outlined,
+    'glass': Icons.local_drink_outlined,
+    'bottle': Icons.water_drop_outlined,
+    'large': Icons.sports_bar_outlined,
+  };
 
   void _addWater(int ml, String label) async {
     await ref.read(waterIntakeProvider.notifier).addWater(ml);
@@ -175,33 +183,20 @@ class _WaterQuickSheetState extends ConsumerState<WaterQuickSheet> {
           // Quick-add buttons row — sharp 2-px outline tiles
           Row(
             children: [
-              _WaterButton(
-                label: '150ML',
-                subtitle: 'SMALL GLASS',
-                icon: Icons.local_cafe_outlined,
-                onTap: () => _addWater(150, '150ml'),
-              ),
-              const SizedBox(width: 8),
-              _WaterButton(
-                label: '250ML',
-                subtitle: 'GLASS',
-                icon: Icons.local_drink_outlined,
-                onTap: () => _addWater(250, '250ml'),
-              ),
-              const SizedBox(width: 8),
-              _WaterButton(
-                label: '500ML',
-                subtitle: 'BOTTLE',
-                icon: Icons.water_drop_outlined,
-                onTap: () => _addWater(500, '500ml'),
-              ),
-              const SizedBox(width: 8),
-              _WaterButton(
-                label: '750ML',
-                subtitle: 'LARGE',
-                icon: Icons.sports_bar_outlined,
-                onTap: () => _addWater(750, '750ml'),
-              ),
+              // OI-591: the four named sizes come from the one table the
+              // coach's prompt line is ported from (kWaterQuickSizes).
+              for (var i = 0; i < kWaterQuickSizes.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                _WaterButton(
+                  label: '${kWaterQuickSizes[i].ml}ML',
+                  subtitle: kWaterQuickSizes[i].label,
+                  icon: _waterSizeIcons[kWaterQuickSizes[i].key]!,
+                  onTap: () => _addWater(
+                    kWaterQuickSizes[i].ml,
+                    '${kWaterQuickSizes[i].ml}ml',
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 8),

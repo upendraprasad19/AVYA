@@ -7215,16 +7215,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
   **PART 2 (blocked on the founder's go), design:** migration `food_database_weight_unit` (additive, `Destructive?: no`, rollback inline `DROP COLUMN`): `ALTER TABLE public.food_database ADD COLUMN weight_unit text CHECK (weight_unit IS NULL OR weight_unit IN ('g','ml'))`, then `UPDATE ... SET weight_unit = 'ml' WHERE id IN (<the asset's ml ids that exist live>)` generated from `assets/data/food_database.json` (145 ml rows of 1444; live has 1431 rows, so the list is intersected with live ids by SELECT before the apply); `backups/live_schema_columns.json` regenerated in the same commit. Then code: `promoteFoods` copies `weight_unit` (`'g'|'ml'|null`) and `isPromotableFood` loses its ml term (its Deno test flips); `suggestMeal` selects the column and each pick carries `serving_unit` (`'g'|'ml'`, the app's `customFoodServingUnit` rule ported with ONE fixture a Deno test and a Dart test both read), the tool description is NOT changed (the parity golden pins it; a response note says to give an ml pick in ml, corrected 2026-12-06 in `docs/plans/food-database-weight-unit.md` section 6.1 item 2), and `docs/architecture/coach-one-rule.md` gets a `pinned` row. Deploy order: migration, `promote-community-item`, `get-community-review-items` (first, for Part 1), `ai-proxy`. Part 2 is built on one branch (`ml-food-share-part2`, one PR): the apply commit of the migration first, then the code (corrected 2026-12-06: this sentence said code naming the column keeps `Supabase Integration Tests` red, so none of Part 2 could be committed; the job runs `test/supabase/` and `test/edge_functions/` against the deployed backend and no test there reads `food_database`, so only the DEPLOY of the code must follow the apply). Stated, not fixed here (B-pass 6e seat 2): every food approved before OI-620 is fixed, ml or g, is locked but never copied, and the OI-620 fix must also handle those already-approved foods (a `promoted` marker or a `food_database` presence check), since `promoteFoods` reads `approved = true` as already promoted; a reviewer on an older build prints `kcal/100g` for an ml row (`reopen_when: store launch`); OI-620 (the cron skips a trigger-approved food) and OI-621 (a re-shared food is approved on its old votes, g to ml included) apply to ml foods too.
 - **Done when**: an ml food can be shared (done, Part 1), reviewed with its unit named (done), promoted with it and read by the coach as ml (Part 2: the column is live, the code is merged with PR 442; this closes when `promote-community-item` and `ai-proxy` are deployed and the device check B4 has passed).
 
-## OI-591 — Coach water table says a bottle is 750 ml; the app's BOTTLE button logs 500 ml (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:ai-proxy`, `fn:ai-media-proxy`
-
-- **Evidence** (4f inventory, verified by reading both sides): Server `supabase/functions/_shared/write_claim_prompt.ts:133` and `:177` ("1 bottle=750ml"); app `lib/features/home/widgets/water_quick_sheet.dart:192-195` (BOTTLE = 500 ml; 750 ml is LARGE, `:199`). Input: "I drank a bottle" -> the coach logs 750 ml, the app's BOTTLE logs 500 ml. Ruling (c): one rule.
-
 ## OI-592 — weekly-report derives sessions and adherence itself, invents tdee 2000 / weight 70 defaults, says Sunday 21:00 and bounds promotions in UTC (one rule, OI-538 4f)
 
 - **Status**: OPEN
@@ -7234,16 +7224,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `fn:weekly-report`
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/weekly-report/index.ts`: sessions / `adherencePct` from a rolling 7 days over `days_per_week`, uncapped (`:350-351`), not `_shared/adherence.ts` (`server_adherence_rule`); `tdee || 2000`, `current_weight_kg || 70` and `days_per_week || 4` (`:341`, `:343`, `:350`), values the app never invents; "Sunday at 21:00 IST" (`:391`) against the 20:00 push; promotions bounded by `weekStart + "T00:00:00Z"` (`:360`), a UTC instant, not the IST Monday.
-
-## OI-593 — Coach quotes scan+cart as one combined budget (free 4 / PRO 20); the app shows a split (3+1 / 10+10): one wording (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:ai-proxy`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/captain_manual.ts:325` (`free ${FREE_VISION_DAILY_CAP}/day combined`; the caps are the live trigger, migration 153) against `lib/core/constants/app_constants.dart:93-104` (the app shows 3 scans + 1 cart free, 10 + 10 PRO). The totals are already tied: `test/contracts/ai_message_limit_parity_test.dart:101-125` requires the server cap to be >= the sum of the app's per-feature allowances (migration 114). What differs is the wording: the coach tells a free user "4 a day, combined", the app lets them spend 3 scans + 1 cart. Decide one wording (quote the app's split, or state the combined budget with the split as its parts) and make the manual and the app say it.
 
 ## OI-595 — i-see-you-callout reads the night one day too early: app stores last night under today's sleep_log key (one rule, OI-538 4f)
 
@@ -7264,16 +7244,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `tool:suggestMeal`
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/nutrition/suggestMeal.ts:118-152` (`EGG_RE` / `FISH_RE` / `MEAT_RE`, `VEGAN_ABSOLUTE_RE`; re-cited 2026-12-06 after step 6e part 2b moved them by 4 and 5 lines) and `:185-186`, `:266` (keto 6 g / low carb 25 g of `carbs_std`) against `lib/features/nutrition/services/diet_plan_generator.dart:1339` `passesDiet`, `diet_plan_food_search.dart:52-64` word lists, `curated_diet_plan_generator.dart:147,368` (keto 6 g at the smallest portion; no low-carb item cap). Inputs: `Basa Fillet, Grilled` (`is_veg:false`) offered to a pescatarian by the coach, never by the app; `Pav Bhaji` (`is_vegan:true`) offered to a vegan by the app, dropped by the coach.
-
-## OI-601 — logMealByText description promises a 5-second auto-confirm card (removed in the app) and says suggestMeal is coming later (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `tool:logMealByText`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/nutrition/logMealByText.ts:40` ("5-second auto-confirm card", "suggestMeal, coming later in Phase C"); app `lib/features/ai_coach/widgets/tool_confirm_card.dart:41-44` (timer removed, B-4: APPLY is required). The model is told the meal saves itself.
 
 ## OI-604 — Coach write tools refuse inputs the app accepts (logSet 500 kg / 100 reps / 20 sets, name minimum 3, extra categories and logging types, JS trim vs Dart trim) (one rule, OI-538 4f)
 
@@ -7326,17 +7296,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `tool:getFormCues`
 
 - **Evidence** (4f inventory, verified by reading both sides): Same lookup (`exercise_repository.dart:62-76`): for a name shared by an approved community row and a bundled row the app's exercise sheet can show the community row's cues (none: `user_custom_exercises` has no cue columns), while `supabase/functions/_shared/tools/exercise/getFormCues.ts:11-15,97` reads the library only and states the bundled cues.
-
-## OI-615 — proactive-coach-promotion keeps its own copy of the rank display names (congrats.ts RANK_LABELS); the app's names are rank_ladder_data.dart (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:proactive-coach-promotion`
-
-- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/proactive-coach-promotion/congrats.ts:6-18` `RANK_LABELS` repeats the eleven display names of `lib/core/services/rank_ladder_data.dart:79-180` (`displayName`); the names agree today, but it is a second copy (rule 25) the rank ladder port `_shared/rank_engine.ts` `LADDER` could supply.
-
 
 ## OI-617 — Remove the disable_logged_unknown_marker switch once the logged-unknown marker is verified on a device (programme step 6d-i)
 
@@ -7944,16 +7903,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-16 · filed via mint_oi.sh from branch `train-moved-mark`
 - **What's wrong**: PR 538 replaced the Train row's "⇄ MOVED" chip with a small ⇄ mark beside the name, so `DaySwapCopy.movedTag` has no reader. It was kept only because `lib/core/services/` is account tier: deleting it would have put the whole branch under the plan-review record (two reviews plus the founder's B-pass verdict).
 - **Fix shape**: delete the constant and the line `expect(DaySwapCopy.movedTag, '⇄ MOVED');` in `day_swap_copy_test.dart`, in the next change that touches `lib/core/services/day_swap/` for a real reason (it then carries its own review), and drop the comment about it in `test/contracts/train_moved_mark_beside_name_test.dart`.
-
-## OI-692 — App computes age three ways: ageYearsOn vs the coach snapshot's _calculateAge and stat snapshot's _ageFromDob (one rule)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b2`
-- **Surfaces**: `fn:ai-proxy`
-
-- **Evidence** (coach one-rule Batch 2, plan review #2, read on both sides): the app's age rule is `ageYearsOn` (`lib/core/utils/diet_supplements_rule.dart:39-52`: birthday-aware, null for an unreadable or implausible date of birth). Two other app functions compute an age of their own: `_calculateAge` (`lib/features/ai_coach/services/ai_snapshot_builder.dart:818`, the age the coach snapshot sends; 0 when no date of birth is stored, no plausibility check) and `_ageFromDob` (`lib/core/services/stat_snapshot_service.dart:413`, no plausibility check). A user with no date of birth is sent to the coach as age 0. Fix: both call `ageYearsOn`; the snapshot omits the age when it is null.
 
 ## OI-693 — Coach logSet has no duration or distance field, yet the manual routes a cardio walk to it: the time is lost, and above 60 the log is refused
 

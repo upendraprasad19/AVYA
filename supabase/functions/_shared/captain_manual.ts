@@ -5,10 +5,12 @@
 // Do not edit ad-hoc — propose changes via spec amendment first.
 
 import {
+  FREE_CART_AUDITOR_DAILY,
   FREE_CHAT_DAILY_CAP,
-  FREE_VISION_DAILY_CAP,
+  FREE_SCAN_MEAL_DAILY,
+  PRO_CART_AUDITOR_DAILY,
   PRO_CHAT_DAILY_CAP,
-  PRO_VISION_DAILY_CAP,
+  PRO_SCAN_MEAL_DAILY,
 } from "./ai_limits.ts";
 import { CHAT_SUFFIX_LINES_OLD, isParityTextRulesDisabled, PARITY_MANUAL_OLD } from "./parity_text_legacy.ts";
 import { GATES, LADDER, type RankGate, type RankLadderEntry } from "./rank_engine.ts";
@@ -186,7 +188,8 @@ export const PARITY_MANUAL_NEW = {
   price:
     `- PRO: dedicated coaching and higher limits (${PRO_CHAT_DAILY_CAP} messages/day). PRO is NOT unlimited: never say "unlimited".\n` +
     `- PRICE: read snapshot.subscription.purchase_mode. "razorpay": the price is snapshot.subscription.list_price_inr.monthly (per month) or .yearly (per year), in rupees. "play_billing": say the price is on the upgrade screen; never name a figure. "none", or no purchase_mode in your data: name no price, give no buy or upgrade instruction, and do not use the "Make the call" phrase below; you may say what PRO adds.\n`,
-  voice: "combined\n- Morning brief",
+  // OI-593: the scan and cart allowances as the app shows them (per feature), not the combined counter.
+  voice: `Meal scans: free ${FREE_SCAN_MEAL_DAILY}/day, PRO ${PRO_SCAN_MEAL_DAILY}/day. Cart Auditor checks: free ${FREE_CART_AUDITOR_DAILY}/day, PRO ${PRO_CART_AUDITOR_DAILY}/day\n- Morning brief`,
   usage: "- Surface features they would actually use, judged from what their snapshot shows they track\n",
   makeTheCall:
     `- Phrase (only when the PRICE rule above lets you name a price or the upgrade screen): "Make the call when you're ready. I'm not selling."\n`,
@@ -331,7 +334,7 @@ PRO unlocks (vs free):
 - All phases after Phase I auto-generated, with no end point (free locks at Phase I after 4 weeks)
   ⚠ NOT TRUE OF A HOLDER — see HOLD WEEKS below before you say this to anyone.
 - Photo timeline + body composition tracking
-- Scan-meal and Cart Auditor share ONE daily budget: free ${FREE_VISION_DAILY_CAP}/day combined, PRO ${PRO_VISION_DAILY_CAP}/day ${PARITY_MANUAL_NEW.voice} AI-personalized to yesterday's data (free: generic)
+- ${PARITY_MANUAL_NEW.voice} AI-personalized to yesterday's data (free: generic)
 - Weekly nutrition report ongoing (free: first one only)
 
 When user asks about PRO:

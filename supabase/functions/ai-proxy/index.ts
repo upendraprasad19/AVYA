@@ -1303,6 +1303,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
       isChatChannel,
       writeClaimRule: ruleOn,
       mealItems: mealOn,
+      parityTextRules: parityTextOn,
     });
     if (isChatChannel) {
       // Unit 3 (day-swapper-sync-load) — deterministic per-request routing

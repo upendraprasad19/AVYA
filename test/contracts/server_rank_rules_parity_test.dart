@@ -86,6 +86,9 @@ void main() {
       final code = r['code'] as String;
       final e = rankByCode(code)!;
       expect(e.ordinal, r['ordinal'], reason: code);
+      // OI-615: the name every server text prints (rank_engine.ts
+      // rankDisplayName) is the app's displayName.
+      expect(e.displayName, r['display_name'], reason: code);
       expect(e.minWeeks, r['min_weeks'], reason: code);
       expect(e.isTerminal, r['is_terminal'], reason: code);
       final g = kRankGates[code]!;

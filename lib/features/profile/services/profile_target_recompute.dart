@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
 
@@ -108,20 +109,11 @@ Map<String, dynamic>? recomputeDerivedTargets(
     return null;
   }
 
-  final birthDate = DateTime.tryParse(dob);
-  if (birthDate == null) return null;
-
-  // CALENDAR age, matching onboarding (onboarding_provider.dart:384-392).
-  // The `inDays ~/ 365` form this replaced disagrees with onboarding for
-  // ~2.1% of birthdays on any given day (232 of 10,958 DOBs swept 1980-2009 at
-  // 2026-08-30), which meant onboarding and the profile-edit recompute could
-  // store different daily_calories for the same person.
-  var age = now.year - birthDate.year;
-  if (now.month < birthDate.month ||
-      (now.month == birthDate.month && now.day < birthDate.day)) {
-    age--;
-  }
-  if (age <= 0) return null;
+  // CALENDAR age, the app's one age rule (OI-692, age_years.dart): the same
+  // number onboarding and every target site computes. No usable age (an
+  // unreadable date, under one year, implausibly old) skips the recompute.
+  final age = ageYearsOn(dob, now);
+  if (age == null || age <= 0) return null;
 
   // Prefer resolving from lifestyle + days (the current system) over the older
   // stored `activity_level` string, which the user picked directly.

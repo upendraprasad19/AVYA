@@ -123,6 +123,46 @@ void main() {
     expect(cap.pro, 20);
   });
 
+  // OI-593 (coach and app use one rule): the coach's manual states the scan
+  // and cart allowances per feature, from four constants in
+  // supabase/functions/_shared/ai_limits.ts. They ARE the app's
+  // (AppConstants, what the Profile usage rows and the scan sheet show and
+  // stop at), and each tier's pair sums to the server's combined ceiling
+  // exactly, so "3 scans and 1 cart check" never overstates what the server
+  // allows. Before OI-593 the manual said "free 4/day combined", a number the
+  // app shows nowhere.
+  test('scan and cart: ai_limits.ts per-feature allowances == the app constants; each tier sums to the vision cap', () {
+    final pairs = {
+      'FREE_SCAN_MEAL_DAILY': 'freeScanMealPerDay',
+      'PRO_SCAN_MEAL_DAILY': 'proScanMealPerDay',
+      'FREE_CART_AUDITOR_DAILY': 'freeCartAuditorPerDay',
+      'PRO_CART_AUDITOR_DAILY': 'proCartAuditorPerDay',
+    };
+    pairs.forEach((ts, dart) {
+      final client = clientIntConstant(dart);
+      expect(client, isNotNull, reason: dart);
+      expect(_tsInt(limits, ts), client, reason: '$ts must equal AppConstants.$dart');
+    });
+    expect(
+      _tsInt(limits, 'FREE_SCAN_MEAL_DAILY') + _tsInt(limits, 'FREE_CART_AUDITOR_DAILY'),
+      _tsInt(limits, 'FREE_VISION_DAILY_CAP'),
+    );
+    expect(
+      _tsInt(limits, 'PRO_SCAN_MEAL_DAILY') + _tsInt(limits, 'PRO_CART_AUDITOR_DAILY'),
+      _tsInt(limits, 'PRO_VISION_DAILY_CAP'),
+    );
+    // The manual interpolates the four constants (no typed figure) and no
+    // longer states the combined budget in its ON text.
+    final manual = File('supabase/functions/_shared/captain_manual.ts').readAsStringSync();
+    expect(
+      manual.contains(
+          r'voice: `Meal scans: free ${FREE_SCAN_MEAL_DAILY}/day, PRO ${PRO_SCAN_MEAL_DAILY}/day. '
+          r'Cart Auditor checks: free ${FREE_CART_AUDITOR_DAILY}/day, PRO ${PRO_CART_AUDITOR_DAILY}/day\n- Morning brief`,'),
+      isTrue,
+    );
+    expect(manual.contains(r'- ${PARITY_MANUAL_NEW.voice} AI-personalized'), isTrue);
+  });
+
   test('PRO media caps: ai-media-proxy literals == ai_limits.ts (10 images / 5 videos)', () {
     final media = stripDartComments(
         File('supabase/functions/ai-media-proxy/index.ts').readAsStringSync());

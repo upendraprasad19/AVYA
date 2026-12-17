@@ -308,7 +308,9 @@ void main() {
       // map with the flag off fails here, not only in a reviewer's read.
       final snap = AiSnapshotBuilder.instance.buildAiContext();
       expect((snap['profile'] as Map).keys.toSet(), {
-        'activity_level', 'age', 'bmr', 'current_weight_kg',
+        // No 'age': this fixture's profile holds no date of birth, and the
+        // snapshot then omits the key (OI-692; it used to send 0).
+        'activity_level', 'bmr', 'current_weight_kg',
         'diet_preference', 'diet_preference_label', 'equipment_access',
         'equipment_effective', 'fitness_experience', 'gender', 'height_cm',
         'injuries', 'name', 'primary_goal', 'target_weight_kg', 'tdee',
