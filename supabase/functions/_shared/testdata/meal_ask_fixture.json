@@ -496,6 +496,46 @@
   {
    "text": "what should i eat now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now!!!!",
    "ask": false
+  },
+  {
+   "text": "show me a dinner",
+   "ask": false
+  },
+  {
+   "text": "find me a snack",
+   "ask": false
+  },
+  {
+   "text": "show me dinner ideas for tonight please and thanks",
+   "ask": false
+  },
+  {
+   "text": "get me a meal",
+   "ask": false
+  },
+  {
+   "text": "order me a dinner",
+   "ask": false
+  },
+  {
+   "text": "plan a dinner",
+   "ask": false
+  },
+  {
+   "text": "make me a dinner",
+   "ask": false
+  },
+  {
+   "text": "cook a dinner",
+   "ask": false
+  },
+  {
+   "text": "log a dinner",
+   "ask": false
+  },
+  {
+   "text": "add a snack",
+   "ask": false
   }
  ]
 }

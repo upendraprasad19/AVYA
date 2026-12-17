@@ -74,3 +74,33 @@ Deno.test("forced first tool: a refused forced call is answered unforced, the us
   assertEquals(result.hadHardFailure, false);
   assertEquals(forcedLogs, ["[tool-loop] forced_first_tool=not_applied request_id=r"]);
 });
+
+// ---------- B-pass finding 4: the forced round really calls suggestMeal ----------
+
+Deno.test("forced first tool: a forced suggestMeal call with invalid args is told to the model, and the user still gets an answer", async () => {
+  const { calls, result } = await run(true, "suggestMeal", [
+    okToolCall("suggestMeal", { remainingKcal: 5 }), // below the schema's 50
+    okText("You have reached today's target."),
+  ]);
+  assertEquals(calls.map(mode), [ANY, AUTO]);
+  assertEquals(result.text, "You have reached today's target.");
+  assertEquals(result.hadHardFailure, false);
+  assertEquals(result.toolCallsLog.map((c: any) => `${c.name}:${c.status}`), ["suggestMeal:invalid_args"]);
+  // the model saw why: the function response of round 1 carries the refusal
+  const last = calls[1].body.contents[calls[1].body.contents.length - 1];
+  assertEquals(JSON.stringify(last).includes("invalid_args"), true);
+});
+
+Deno.test("forced first tool: a forced suggestMeal call whose handler throws still ends in an answer, not an apology", async () => {
+  // ctx.sb is null in this file, so the handler throws on its first read.
+  const { calls, result } = await run(true, "suggestMeal", [
+    okToolCall("suggestMeal", { remainingKcal: 600 }),
+    okText("I could not read the food list just now."),
+  ]);
+  assertEquals(calls.map(mode), [ANY, AUTO]);
+  assertEquals(result.text, "I could not read the food list just now.");
+  assertEquals(result.hadHardFailure, false);
+  assertEquals(result.toolCallsLog.length, 1);
+  assertEquals(result.toolCallsLog[0].name, "suggestMeal");
+  assertEquals(result.toolCallsLog[0].status === "ok", false);
+});

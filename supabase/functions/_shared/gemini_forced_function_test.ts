@@ -126,6 +126,50 @@ t("a thought-signature 400, then a plain 400 on the dummy retry, then ok: the th
   assertEquals(calls.map(mode), [ANY, ANY, AUTO]);
   assertEquals(result.forcedApplied, false);
   assertEquals(result.text, "answer");
+  // B-pass finding 2: the unforced re-send carries the dummy-signed history (the raw one would 400 again)
+  assertEquals(calls[2].body.contents, calls[1].body.contents);
+  assertEquals(JSON.stringify(calls[1].body.contents) === JSON.stringify(calls[0].body.contents), false);
+  assertEquals(JSON.stringify(calls[2].body.contents).includes("thoughtSignature"), true);
+});
+
+// ---------- B-pass finding 1: a forced attempt with no reply ----------
+
+const noCandidate = (finishReason?: string): FakeReply => ({
+  status: 200,
+  json: { candidates: finishReason ? [{ finishReason }] : [], usageMetadata: { totalTokenCount: 0 } },
+});
+
+for (const reason of [undefined, "MALFORMED_FUNCTION_CALL"]) {
+  t(`forced, no reply (${reason ?? "empty candidates"}), then ok: the SAME model is re-sent unforced and answers; the isolate keeps forcing`, async () => {
+    const { calls, result } = await call([noCandidate(reason), okText("answer")]);
+    assertEquals(calls.map((c) => c.model), [MODEL_FLASH, MODEL_FLASH]);
+    assertEquals(calls.map(mode), [ANY, AUTO]);
+    assertEquals(result.text, "answer");
+    assertEquals(result.forcedApplied, false);
+    assertEquals(result.usedFallback, false);
+    const next = await call([okText("x")]);
+    assertEquals(next.calls.map(mode), [ANY]);
+  });
+}
+
+t("unforced, no reply: today's path, no extra request on the same model", async () => {
+  const { calls, result } = await call([noCandidate(), okText("answer")], { forcedFunction: undefined });
+  assertEquals(calls.map((c) => c.model), [MODEL_FLASH, MODEL_FALLBACK]);
+  assertEquals(calls.map(mode), [AUTO, AUTO]);
+  assertEquals(result.usedFallback, true);
+});
+
+t("forced, a content block: NOT re-sent unforced (it would repeat)", async () => {
+  const blocked: FakeReply = { status: 200, json: { candidates: [], promptFeedback: { blockReason: "SAFETY" } } };
+  const { calls, restore } = installFakeFetch([blocked]);
+  try {
+    await assertRejects(() =>
+      geminiChatWithTools({ model: MODEL_FLASH, systemPrompt: "s", messages: USER, tools: [TOOL], forcedFunction: "suggestMeal" } as any)
+    );
+  } finally {
+    restore();
+  }
+  assertEquals(calls.every((c) => JSON.stringify(mode(c)) === JSON.stringify(ANY)), true, JSON.stringify(calls.map(mode)));
 });
 
 t("a thought-signature 400 the dummy fill cannot change is NOT re-sent unforced: the fallback model is tried, still forced", async () => {

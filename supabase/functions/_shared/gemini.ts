@@ -934,6 +934,22 @@ export async function geminiChatWithTools(
         }
       }
 
+      // OI-650 B-pass finding 1: a forced attempt that comes back with NO reply (an empty
+      // candidate, MALFORMED_FUNCTION_CALL) is re-sent once unforced too, so forcing can never
+      // turn an answerable message into an apology. Not for a deterministic content block (it would repeat),
+      // and the isolate flag is left alone: one empty reply proves nothing about mode ANY.
+      if (!result.ok && result.noReply === true && result.deterministic !== true && forced !== undefined) {
+        forced = undefined;
+        console.warn(
+          `[geminiChatWithTools] forced attempt got no reply (${redactSecrets(result.reason)}): re-sending unforced model=${attemptModel} request_id=${requestId ?? "n/a"}`,
+        );
+        result = await _callOnceWithTools({
+          ...callArgs,
+          messages: dummyHistory ?? messages,
+          forcedFunction: undefined,
+        });
+      }
+
       if (result.ok) {
         const usedFallback = attemptModel !== model;
         if (usedFallback) {
@@ -1043,6 +1059,9 @@ type CallOnceResult =
     // True when the failure is a deterministic content block (SAFETY etc.):
     // carried onto the thrown exhaustion error for refundableFailure().
     deterministic?: boolean;
+    // OI-650: true when HTTP 200 came back with no usable reply (no candidate, no
+    // parts, neither text nor a function call): the forced-function fail-safe reads it.
+    noReply?: boolean;
     // True for a content block OR a user-caused no-reply (see classifyNoReply): never refund.
     blocked?: boolean;
   };
@@ -1137,6 +1156,7 @@ async function _callOnceWithTools(
         retriable: !cls.deterministic,
         deterministic: cls.deterministic,
         blocked: cls.blocked,
+        noReply: true,
       };
     }
 
@@ -1196,6 +1216,7 @@ async function _callOnceWithTools(
         retriable: !cls.deterministic,
         deterministic: cls.deterministic,
         blocked: cls.blocked,
+        noReply: true,
       };
     }
     // Judge the JOINED, trimmed text: Gemini 3 can send an empty-text part that
@@ -1209,6 +1230,7 @@ async function _callOnceWithTools(
         retriable: !cls.deterministic,
         deterministic: cls.deterministic,
         blocked: cls.blocked,
+        noReply: true,
       };
     }
 

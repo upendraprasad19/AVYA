@@ -64,6 +64,10 @@ Deno.test("meal ask: the remaining calories are the target minus what is logged,
   assertEquals(remainingKcalOf(snap(2000, 1400, { targets_are_default: false })), 600);
   assertEquals(remainingKcalOf({ daily_targets: null, today_nutrition: { calories_logged: 100 } }), null);
   assertEquals(remainingKcalOf({ daily_targets: { calories: 2000 } }), null);
+  // B-pass finding 4: a targets object with no calories is unknown, never a default
+  assertEquals(remainingKcalOf({ daily_targets: {}, today_nutrition: { calories_logged: 100 } }), null);
+  assertEquals(remainingKcalOf({ daily_targets: { calories: null }, today_nutrition: { calories_logged: 100 } }), null);
+  assertEquals(remainingKcalOf({ daily_targets: { calories: 2000 }, today_nutrition: {} }), null);
   assertEquals(remainingKcalOf({ today_nutrition: { calories_logged: 100 } }), null);
   assertEquals(remainingKcalOf(snap("2000", 1400)), null);
   assertEquals(remainingKcalOf(snap(2000, "1400")), null);

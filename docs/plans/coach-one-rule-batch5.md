@@ -557,3 +557,7 @@ from the body; 30 `forcedApplied` always true; 31 ai-proxy passes the switch neg
   model `functionCall` part without a signature, and a 400 body containing "thought signature" (otherwise
   the dummy block never runs).
 - `dart run scripts/check_context_artifact_budget.dart` after the doc edits.
+
+### After the B-pass (docs/reviews/74024becc-review.md)
+
+5 findings (2 P2, 3 P3), all terminal. Fixed: a forced attempt that comes back with no reply (an empty candidate, `MALFORMED_FUNCTION_CALL`; not a deterministic content block) is re-sent once unforced on the same model, the isolate flag untouched; the unforced re-send after a signature retry is pinned to carry the dummy-signed history; `remainingKcalOf` rows for a missing calorie target; negative fixture rows for other verbs; two loop tests in which the forced round really calls `suggestMeal` (invalid args, a throwing handler). Stated: the isolate flag is set from one request (tracked in OI-698); meal asks with "before my workout", "again" or "veg" are forced on purpose. 7 more mutants, all red.
