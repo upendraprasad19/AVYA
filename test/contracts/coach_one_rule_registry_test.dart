@@ -960,8 +960,9 @@ void main() {
           _repo, 'fake fn row');
       _redWith(_replaceOnce(_doc, '${_soleRow('none:', prefix: 'tool:')}\n', ''), _repo, 'has no row', 'deleted sole tool: row');
       _redWith(_replaceOnce(_doc, '${_soleRow('none:', prefix: 'fn:')}\n', ''), _repo, 'has no row', 'deleted sole fn: row');
-      final oiRow = _doc.split('\n').firstWhere((l) => l.startsWith('| `fn:weekly-report`') && l.endsWith('| OI-592 |'));
-      _redWith(_replaceOnce(_doc, '$oiRow\n', ''), _repo, 'T7: OI-592 lists `fn:weekly-report`', 'deleted OI row of a multi-row surface');
+      // OI-592 closed with Batch 4 (its rows are pinned / own: now); the anchor is the surface's other open OI row.
+      final oiRow = _doc.split('\n').firstWhere((l) => l.startsWith('| `fn:weekly-report`') && l.endsWith('| OI-610 |'));
+      _redWith(_replaceOnce(_doc, '$oiRow\n', ''), _repo, 'T7: OI-610 lists `fn:weekly-report`', 'deleted OI row of a multi-row surface');
       final cuesRow = _docLine(['tool:getFormCues', 'pinned']);
       _redWith(_replaceOnce(_doc, '$cuesRow\n', ''), _repo, 'T6: two-sided fixture exercise_cues_fixture.json', 'deleted pinned row (fixture only it names)');
       final own = _docLine(['fn:future-prediction', 'own:']);

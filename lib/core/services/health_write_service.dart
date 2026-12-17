@@ -11,6 +11,15 @@ import 'hive_service.dart';
 import 'sync_service.dart';
 import 'write_result.dart';
 
+/// The IST date a night of sleep is stored under: the date of the MORNING it
+/// ended (the wall time of the entry or the sync). `sleep_log_<this date>` is
+/// "last night" for that day: the readiness check-in reads today's key, and
+/// the server's PR-after-bad-sleep callout reads the row dated the workout day
+/// (`i-see-you-callout/pr_moment.ts` `sleepRowDateOf`; rule 25, OI-595, fixture
+/// `supabase/functions/_shared/testdata/sleep_night_fixture.json`). Every
+/// writer and `HealthReadService.sleepHoursForDate` build the date here.
+String sleepRowDateFor(DateTime wall) => istDateStr(wall);
+
 /// Single canonical writer for health-domain Hive surfaces:
 /// sleep / weight / body measurements / water (water_ml total override) /
 /// urine color / hydration snapshot.
@@ -75,7 +84,7 @@ class HealthWriteService {
     if (hours <= 0 || hours > 24) {
       return WriteResult.fail('logSleep: hours must be in (0, 24]');
     }
-    final dateStr = istDateStr(date);
+    final dateStr = sleepRowDateFor(date);
     final key = 'sleep_log_$dateStr';
     final lockKey = '$dateStr::sleep';
     final c = await _acquireLock(lockKey);

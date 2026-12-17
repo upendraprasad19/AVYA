@@ -166,7 +166,12 @@ Deno.test("weekly-report builds the week line with reportWeekLineFor for today (
 
 Deno.test("weekly-report's prompt prints the built week line, not the raw current_week", () => {
   const code = stripComments(source);
-  assert(code.includes("- ${weekLine}"), "the prompt must print the built week line");
+  // Batch 4 B-pass F1: the built line goes through progressLines (week_facts.ts), which keeps it unless the
+  // stored week is missing or the read failed (behaviour: week_facts_test.ts).
+  assert(
+    code.includes('${progressLines(userProgress, progressFailed, weekLine).join("\\n")}'),
+    "the prompt must print the built week line",
+  );
   assert(
     !code.includes("- Current week: ${userProgress?.current_week ?? 1}"),
     "the raw current_week line must be gone from the prompt",

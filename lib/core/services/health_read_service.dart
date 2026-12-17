@@ -3,6 +3,7 @@ import 'package:icanbefitter/core/utils/weight_entries.dart';
 import '../constants/body_measurement_specs.dart';
 import '../utils/ist_date.dart';
 import '../utils/readiness.dart';
+import 'health_write_service.dart' show sleepRowDateFor;
 import 'hive_service.dart';
 
 /// Canonical READ service for health-domain Hive surfaces.
@@ -42,7 +43,7 @@ class HealthReadService {
   /// `sync_health.dart` list-key compat).
   double? sleepHoursForDate(DateTime date) {
     final box = HiveService.instance.healthBox;
-    final key = 'sleep_log_${istDateStr(date)}';
+    final key = 'sleep_log_${sleepRowDateFor(date)}';
     final raw = box.get(key);
     if (raw is! Map) return null;
     final map = Map<String, dynamic>.from(raw);

@@ -16,15 +16,16 @@ export const TONE_MIRROR =
 export const TONE_BRIEFING = "TONE: BRIEFING (default). Standard weekly debrief. Specific numbers, no filler.";
 
 /**
- * The report's tone, in order: CEREMONIAL (a promotion this week), MIRROR (adherence under 80 %), STRATEGIC (the app's
+ * The report's tone, in order: CEREMONIAL (a promotion this week), MIRROR (the app's adherence under 80 %), STRATEGIC (the app's
  * plateau), else BRIEFING. `plateauTone` is called only when the first two do not apply, so the scan's reads run only
  * when their answer can be used (B-pass 4d-ii seat A F3).
  */
 export async function toneInstructionFor(
-  input: { hadRankPromotion: boolean; adherencePct: number; plateauTone: () => Promise<string | null> },
+  input: { hadRankPromotion: boolean; adherencePct: number | null; plateauTone: () => Promise<string | null> },
 ): Promise<string> {
   if (input.hadRankPromotion) return TONE_CEREMONIAL;
-  if (input.adherencePct < 80) return TONE_MIRROR;
+  // OI-592: `null` (nothing planned in the window, or adherence unavailable) is never MIRROR: no count to state.
+  if (input.adherencePct !== null && input.adherencePct < 80) return TONE_MIRROR;
   try {
     return (await input.plateauTone()) ?? TONE_BRIEFING;
   } catch (e) {

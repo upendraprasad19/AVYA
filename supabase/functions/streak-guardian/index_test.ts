@@ -10,12 +10,14 @@ Deno.test("pickStreakMessage: day 7 milestone", () => {
 Deno.test("pickStreakMessage: day 14 milestone", () => {
   const r = pickStreakMessage({ streakDays: 14, weight: null, targetWeight: null });
   assertEquals(r.title, "2 weeks! You're building a habit.");
-  assertEquals(r.message, "14 days of consistency. Most people quit by now — you didn't. Keep going!");
+  // OI-607: the sentence about other people is gone; only the user's own fact is stated.
+  assertEquals(r.message, "14 days of consistency. Keep going!");
 });
 
 Deno.test("pickStreakMessage: day 30 milestone", () => {
   const r = pickStreakMessage({ streakDays: 30, weight: null, targetWeight: null });
   assertEquals(r.title, "30-day warrior!");
+  assertEquals(r.message, "A full month of training. Log today to keep it alive!");
 });
 
 Deno.test("pickStreakMessage: day 50 milestone", () => {
