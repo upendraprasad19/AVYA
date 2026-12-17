@@ -18,6 +18,12 @@ export const CLAIM_PATTERNS: RegExp[] = [
   /of people/i,
   /\btop (\d+|five|ten)\b/i,
   /\b(everyone|nobody)\b/i,
+  // B-pass of PR 553 (finding 3): shapes its mutants used. The list cannot be complete (a claim can be worded any
+  // way), which is why the golden below pins every sentence.
+  /\b\d+ (in|out of) \d+\b/i,
+  /\b(most|few|many|hardly any) (make|get|quit|stop|give|last|reach|keep)\b/i,
+  /\b(the pack|the rest|the average|the crowd)\b/i,
+  /\b(members|others|average (member|user|person))\b/i,
 ];
 
 function claimsIn(text: string): string[] {
@@ -26,7 +32,9 @@ function claimsIn(text: string): string[] {
 
 const LITERAL = /`(?:[^`\\]|\\.)*`|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g;
 
-async function literalsOf(path: string): Promise<string[]> {
+export const PUSH_COPY_FILES = ["../streak-guardian/message.ts", "../morning-alert/message.ts"];
+
+export async function literalsOf(path: string): Promise<string[]> {
   const src = await Deno.readTextFile(new URL(path, import.meta.url));
   const code = src.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
   return code.match(LITERAL) ?? [];
@@ -44,7 +52,15 @@ Deno.test("the patterns catch the four removed sentences (the test can fail)", (
     assert(claimsIn(old).length > 0, old);
   }
   // Praise with no number and no named group is not a claim about others.
-  for (const fine of ["That's elite.", "You're built different.", "Half a century of consistency.", "100-DAY STREAK!"]) {
+  for (
+    const reworded of [
+      "Only 1 in 20 keep it alive.", "Most make it no further.", "Few get this far.", "You're ahead of the pack.",
+      "You're above the rest.", "Better than 9 out of 10 members.", "You outwork the average member.",
+    ]
+  ) {
+    assert(claimsIn(reworded).length > 0, reworded);
+  }
+  for (const fine of ["That's elite.", "You're built different.", "Half a century of consistency.", "100-DAY STREAK!", "Rest day today.", "eat well, hydrate, and rest."]) {
     assertEquals(claimsIn(fine), [], fine);
   }
 });
@@ -60,6 +76,29 @@ Deno.test("(a) no literal of the two message files makes a claim about other peo
   assert(guardian.length >= 15 && morning.length >= 40, `${guardian.length} / ${morning.length}`);
   const hits = [...guardian, ...morning].flatMap(claimsIn);
   assertEquals(hits, []);
+});
+
+/** Every comment-free line that holds a quote or a backtick: all push text, the parts nested in a `${...}` too. */
+export async function copyLinesOf(path: string): Promise<string[]> {
+  const src = await Deno.readTextFile(new URL(path, import.meta.url));
+  return src.replace(/\/\*[\s\S]*?\*\//g, "").split("\n")
+    .filter((l) => !/^\s*\/\//.test(l)).map((l) => l.trim()).filter((l) => /[`"']/.test(l));
+}
+
+Deno.test("(c) golden: every line of push text in the two message files is the recorded one (a new sentence is a decision)", async () => {
+  // A pattern list cannot know every way to word a claim about other people (review finding 3: seven reworded
+  // mutants passed it). So the text itself is pinned, by whole line (the literal regex of (a) does not see text nested
+  // in a template's `${...}`): any added or changed line of text reddens this test, and whoever
+  // re-records it (`deno run --allow-read --allow-write _shared/testdata/capture_push_copy_literals.ts`) reads the
+  // new sentence against rule 25: a push states only this user's own stored fact.
+  const golden = JSON.parse(
+    await Deno.readTextFile(new URL("./testdata/push_copy_literals.json", import.meta.url)),
+  ) as { files: Record<string, string[]> };
+  for (const path of PUSH_COPY_FILES) {
+    const name = path.replace("../", "");
+    assertEquals(await copyLinesOf(path), golden.files[name], `push copy changed in ${name}: read it, then re-record`);
+  }
+  assertEquals(Object.keys(golden.files).length, PUSH_COPY_FILES.length);
 });
 
 Deno.test("(b) no message the streak push can send makes a claim about other people", () => {

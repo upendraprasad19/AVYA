@@ -6910,7 +6910,7 @@ concepts:
           7-day mean, the recomputed targets and targets_basis_weight_kg (concept
           weigh_in_target_refresh).
       - file: lib/core/services/health_sync_service.dart
-        line_range: 304-393
+        line_range: 304-394
         method: _syncToHiveLocked
         notes: |
           Health Connect import (weight portion). Unit 3a (progress-map-
@@ -7763,7 +7763,7 @@ concepts:
       conversational_log_handler). Both paths must be handled in sync/restore.
     writers:
       - file: lib/core/services/health_sync_service.dart
-        line_range: 304-393
+        line_range: 304-394
         method: _syncToHiveLocked
         notes: |
           The sleep block itself is :312-329; the range above is the enclosing
@@ -20885,7 +20885,7 @@ concepts:
         method: weeklyNutritionReadsOf / weeklyNutritionBlock
         semantic: aggregated
         fields_read: [via nutritionWindow]
-        notes: Called from weekly-report/index.ts 313 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
+        notes: Called from weekly-report/index.ts 335 through weeklyNutritionReadsOf (a failed read of either input is a failed read, never empty).
       - file: supabase/functions/_shared/tools/nutrition/getNutritionHistory.ts
         line_range: 145-220
         method: handler (nutritionWindow, summary)
@@ -21042,7 +21042,7 @@ concepts:
         fields_read: [via loadCompletionInputs; workout_logs.date; via loadDayVetoes (status, completed_at)]
         notes: The ONE loader (moved out of getProgressSummary.ts, coach one-rule Batch 4, OI-592). The coach tool starts it before its main Promise.all and awaits it on both paths; weekly-report starts it before its other reads. Inside withDeadline; null on any failure; no read starts after the deadline.
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 409-420
+        line_range: 371-382
         method: serve handler (adherence fold)
         semantic: aggregated
         fields_read: [user_profile.onboarding_completed_at]
@@ -21179,7 +21179,7 @@ concepts:
         method: toneInstructionFor / plateauToneLine
         semantic: derived
         fields_read: [via loadPlateauScan]
-        notes: Called from weekly-report/index.ts 368-378 (the scan inside the plateauTone thunk at 371-377; a throw in it gives BRIEFING). The lift name enters the prompt through sanitizeIdentifier.
+        notes: Called from weekly-report/index.ts 406-416 (the scan inside the plateauTone thunk at 409-415; a throw in it gives BRIEFING). The lift name enters the prompt through sanitizeIdentifier.
       - file: supabase/functions/plateau-alert/index.ts
         line_range: 171-380
         method: handler

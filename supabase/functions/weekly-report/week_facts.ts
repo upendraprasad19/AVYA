@@ -54,6 +54,30 @@ export function storedWordText(value: unknown, readFailed: boolean, format: (v: 
   return format(value);
 }
 
+/**
+ * The PROGRESS lines of the prompt. `weekLine` is `reportWeekLineFor`'s (a hold week for a Phase-I holder, else
+ * "Current week: N"); that helper prints week 1 for a user with no stored week, so here a failed progress read says
+ * unavailable and a missing stored week says not set (B-pass of PR 553, finding 1): never a default number.
+ */
+export function progressLines(
+  progress: Record<string, unknown> | null | undefined,
+  progressFailed: boolean,
+  weekLine: string,
+): string[] {
+  let week = weekLine;
+  if (progressFailed) {
+    week = `Current week: ${UNAVAILABLE_TEXT}`;
+  } else if (finite(progress?.current_week) === null && /^Current week: \d+$/.test(weekLine)) {
+    week = `Current week: ${NOT_SET_TEXT}`;
+  }
+  return [
+    `- Current phase: ${storedCountText(progress?.current_phase, progressFailed)}`,
+    `- ${week}`,
+    `- Streak weeks: ${storedCountText(progress?.current_streak_weeks, progressFailed)}`,
+    `- Total workouts all time: ${storedCountText(progress?.total_workouts_done, progressFailed)}`,
+  ];
+}
+
 export interface WeekWorkoutFacts {
   /** The exercise read failed or was cut by its page budget: the week's rows are not all here. */
   unavailable: boolean;

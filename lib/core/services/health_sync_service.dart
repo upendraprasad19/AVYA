@@ -379,7 +379,8 @@ class HealthSyncService {
         quality: 'auto',
         source: WriteSource.healthConnect,
       );
-      debugPrint('[HealthSync] synced sleep: ${sleepHours}h for $todayStr');
+      debugPrint(
+          '[HealthSync] synced sleep: ${sleepHours}h for ${sleepRowDateFor(sleepWall)}');
     }
 
     if (_health == null || !_permissionsGranted) {

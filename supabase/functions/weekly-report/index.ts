@@ -20,7 +20,7 @@ import { loadActiveLibrary, loadPlateauScan } from "../_shared/plateau_scan.ts";
 import { plateauToneLine, toneInstructionFor } from "./plateau_tone.ts";
 import { readWeekWeights, weeklyWeightLine } from "./weight_block.ts";
 import {
-  adherencePctForTone, NOT_SET_TEXT, storedCountText, storedNumberText, storedWordText, weekAdherenceText,
+  adherencePctForTone, NOT_SET_TEXT, progressLines, storedNumberText, storedWordText, weekAdherenceText,
   weekWorkoutLines, workoutSummaryOf,
 } from "./week_facts.ts";
 import {
@@ -433,12 +433,12 @@ RESPONSE FORMAT (plain text, no markdown headings, no bullet symbols — use em-
 1. HEADER LINE: "Sunday brief — ${briefDate}. Stand to."
 2. LAST WEEK VERDICT (3-4 lines):
    — Sessions: the Planned sessions completed line, as written. [One-word verdict: Solid / Acceptable / Below standard / Absent; when none were planned or it is unavailable, give no verdict and say so]
-   — Volume: reference total sets or weight delta vs prior week if available in user data
+   — Volume: the Total sets completed line, as written (the user data holds no earlier week to compare with)
    — Top lift: best exercise result this week (exercise name, weight, reps)
    — Nutrition: protein average vs target. Mention fiber if relevant.
 3. THIS WEEK MISSION (3-4 lines):
    — Sessions scheduled: the Plan days per week line, as written (when it says not set, say so)
-   — Risk factors: any pattern worth flagging (low sleep trend, upcoming festival, missed days cluster)
+   — Risk factors: only a pattern the user data below shows (planned sessions missed, a nutrition gap, a weight trend against the goal); none shown, say none
    — One specific focus point for the coming week
 4. CLOSING: one of — "Carry on." / "Stand to." / "Eyes on the numbers." — match to tone
 
@@ -511,10 +511,7 @@ ${weekWorkoutLines(weekFacts).join("\n")}
 - ${weightChange}
 
 **PROGRESS:**
-- Current phase: ${storedCountText(userProgress?.current_phase, progressFailed)}
-- ${weekLine}
-- Streak weeks: ${storedCountText(userProgress?.current_streak_weeks, progressFailed)}
-- Total workouts all time: ${storedCountText(userProgress?.total_workouts_done, progressFailed)}`;
+${progressLines(userProgress, progressFailed, weekLine).join("\n")}`;
 
     // ── Call MODEL_PRO with thinking ON (MODEL_FALLBACK on 5xx/429/404) ──
     // jsonMode: false — Captain Brief returns plain text, not JSON.

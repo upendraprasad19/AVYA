@@ -4,7 +4,7 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { istDateWindow } from "../_shared/exercise_day.ts";
 import {
-  adherencePctForTone, NONE_PLANNED_TEXT, NOT_SET_TEXT, storedCountText, storedNumberText, storedWordText,
+  adherencePctForTone, NONE_PLANNED_TEXT, NOT_SET_TEXT, progressLines, storedCountText, storedNumberText, storedWordText,
   UNAVAILABLE_TEXT, weekAdherenceText, weekWorkoutLines, workoutSummaryOf,
 } from "./week_facts.ts";
 
@@ -57,6 +57,27 @@ Deno.test("storedWordText: a real value is formatted; the two fixed texts never 
   assertEquals(storedWordText(7, false, shout), NOT_SET_TEXT);
   assertEquals(storedWordText("lose_fat", true, shout), UNAVAILABLE_TEXT);
   assertEquals(seen, ["lose_fat"]);
+});
+
+Deno.test("progressLines: stored values; no row is not set (the week too); a failed read is unavailable (B-pass F1)", () => {
+  assertEquals(
+    progressLines({ current_phase: 2, current_week: 3, current_streak_weeks: 5, total_workouts_done: 41 }, false, "Current week: 3"),
+    ["- Current phase: 2", "- Current week: 3", "- Streak weeks: 5", "- Total workouts all time: 41"],
+  );
+  // No progress row: reportWeekLineFor answers "Current week: 1"; the report must not print it.
+  assertEquals(
+    progressLines(null, false, "Current week: 1"),
+    ["- Current phase: not set", "- Current week: not set", "- Streak weeks: not set", "- Total workouts all time: not set"],
+  );
+  assertEquals(progressLines({ current_phase: 1 }, false, "Current week: 1")[1], "- Current week: not set");
+  // A stored week 1 is a real week 1.
+  assertEquals(progressLines({ current_phase: 1, current_week: 1 }, false, "Current week: 1")[1], "- Current week: 1");
+  // A hold line is the helper's own fact and is kept.
+  const hold = "Current week: hold week H1 (the user chose to keep training Phase I; a repeat of a Phase I week)";
+  assertEquals(progressLines({ current_phase: 1, current_week: 4 }, false, hold)[1], `- ${hold}`);
+  // A failed read: every line, the week included, whatever the helper answered.
+  for (const l of progressLines(null, true, "Current week: 1")) assert(l.endsWith(UNAVAILABLE_TEXT), l);
+  for (const l of progressLines({ current_week: 3 }, true, "Current week: 3")) assert(l.endsWith(UNAVAILABLE_TEXT), l);
 });
 
 const whole = { unavailable: false, daysTrained: 4, totalSets: 52, prNames: ["Squat", "Row"], avgRpe: "7.5" };
@@ -128,9 +149,7 @@ Deno.test("index.ts wiring: the shared loader, the app's rule, the IST bound, th
       '- TDEE: ${storedNumberText(userProfile?.tdee, "kcal", profileFailed)}',
       '- Current weight: ${storedNumberText(userProfile?.current_weight_kg, "kg", profileFailed)}',
       '- Target weight: ${storedNumberText(userProfile?.target_weight_kg, "kg", profileFailed)}',
-      "- Current phase: ${storedCountText(userProgress?.current_phase, progressFailed)}",
-      "- Streak weeks: ${storedCountText(userProgress?.current_streak_weeks, progressFailed)}",
-      "- Total workouts all time: ${storedCountText(userProgress?.total_workouts_done, progressFailed)}",
+      '${progressLines(userProgress, progressFailed, weekLine).join("\\n")}',
       '${weekWorkoutLines(weekFacts).join("\\n")}',
     ]
   ) {
@@ -139,4 +158,8 @@ Deno.test("index.ts wiring: the shared loader, the app's rule, the IST bound, th
   assert(code.includes("— Sessions: the Planned sessions completed line, as written."));
   assert(code.includes("when none were planned or it is unavailable, give no verdict and say so"));
   assert(code.includes("— Sessions scheduled: the Plan days per week line, as written (when it says not set, say so)"));
+  // B-pass F4: the format asks for nothing the user data does not hold.
+  for (const invited of ["vs prior week", "sleep trend", "festival"]) {
+    assertEquals(code.includes(invited), false, `the prompt still invites: ${invited}`);
+  }
 });
