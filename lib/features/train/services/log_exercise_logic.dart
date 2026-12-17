@@ -113,6 +113,10 @@ bool weightAboveCeiling(num kg, String? loggingType) =>
     (loggingType == null || _weightBoundTypes.contains(loggingType)) &&
     kg > kLogWeightMaxKg;
 
+/// Whether one more set row may be added to an exercise that has [numSets]
+/// (OI-604): `addSet` and both plus buttons ask this, never a number.
+bool canAddSet(int numSets) => numSets < kLogSetsMax;
+
 /// The one bounds rule of a logged set: the message of the first bound
 /// broken, or null. A null argument is not checked. Weight (negative, or above
 /// 500 kg) is checked for the weight-carrying types and a null type; reps

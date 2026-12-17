@@ -165,12 +165,14 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
               loggingType: first.type ?? 'cardio',
               raw: first.raw,
               repsTooHighMessage: kRepsTooHighMessage,
-              weightTooHighMessage: kWeightTooHighMessage)
+              weightTooHighMessage: kWeightTooHighMessage,
+              setsTooManyMessage: kSetsTooManyMessage)
           : partialSaveCopy(failedNames,
               firstCode: first.code,
               loggingType: first.type ?? 'cardio',
               repsTooHighMessage: kRepsTooHighMessage,
-              weightTooHighMessage: kWeightTooHighMessage);
+              weightTooHighMessage: kWeightTooHighMessage,
+              setsTooManyMessage: kSetsTooManyMessage);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -1095,7 +1097,9 @@ class EditLogExerciseRow {
 /// - [kRepsAboveMaxCode]: a CHANGED per-set reps box of a rep-counting type
 ///   is above [kLogRepsMax] ([repsAboveCeiling], the live path's rule);
 /// - [kWeightAboveMaxCode]: a CHANGED per-set weight box of a weight-carrying
-///   type is above [kLogWeightMaxKg] ([weightAboveCeiling], OI-604).
+///   type is above [kLogWeightMaxKg] ([weightAboveCeiling], OI-604), per
+///   set or on an aggregate row;
+/// - [kSetsAboveMaxCode]: a CHANGED aggregate Sets box is above [kLogSetsMax].
 /// An UNCHANGED box (text equal to the text it opened with) writes its stored
 /// value, so a legacy blank, a reps above 60, or a 22.679 kg shown as "22.68"
 /// never blocks or changes a save of another field.
@@ -1126,6 +1130,7 @@ class EditLogExerciseRow {
   var unreadable = false;
   var repsHigh = false;
   var weightHigh = false;
+  var setsHigh = false;
   double box(TextEditingController c, String initial, num stored) {
     if (c.text == initial) return stored.toDouble();
     final t = c.text.trim();
@@ -1284,6 +1289,18 @@ class EditLogExerciseRow {
     final sets = wholeBox(row.setsCtrl, init.sets, stored.sets);
     final reps = wholeBox(row.repsCtrl, init.reps, stored.reps);
     final weight = box(row.weightCtrl, init.weight, stored.weight);
+    // OI-604 (B-pass 337815f99 finding 1): the aggregate row's CHANGED
+    // weight and Sets boxes take the same bounds as every other door. Total
+    // Reps stays a day total (never refused), and an unchanged legacy value
+    // never blocks a save.
+    if (row.weightCtrl.text != init.weight &&
+        weightAboveCeiling(weight, row.loggingType)) {
+      weightHigh = true;
+    }
+    if (row.setsCtrl.text != init.sets &&
+        logSetBoundsError(sets: sets) != null) {
+      setsHigh = true;
+    }
     final duration =
         durationBox(row.durationCtrl, init.duration, stored.duration);
     final distance = box(row.distanceCtrl, init.distance, stored.distance);
@@ -1367,5 +1384,6 @@ class EditLogExerciseRow {
   if (unreadable) return (updates: updates, errorCode: kNumberUnreadableCode);
   if (repsHigh) return (updates: updates, errorCode: kRepsAboveMaxCode);
   if (weightHigh) return (updates: updates, errorCode: kWeightAboveMaxCode);
+  if (setsHigh) return (updates: updates, errorCode: kSetsAboveMaxCode);
   return (updates: updates, errorCode: null);
 }

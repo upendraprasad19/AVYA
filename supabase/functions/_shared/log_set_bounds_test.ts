@@ -8,8 +8,9 @@ import {
   LOG_SETS_MAX,
   LOG_WEIGHT_MAX_KG,
   logSetBoundsError,
+  REPS_TOO_HIGH_MESSAGE,
 } from "./log_set_bounds.ts";
-import { logSetTool } from "./tools/workout/logSet.ts";
+import { LOG_SET_REPS_HINT, logSetTool } from "./tools/workout/logSet.ts";
 
 interface Case {
   name: string;
@@ -58,7 +59,9 @@ for (const c of toolCases) {
       const messages = r.error.issues.map((i) => i.message);
       // A floor the schema itself keeps (reps 0, a negative weight) answers in zod's words first.
       const floor = (c.reps as number) < 1 || (c.weightKg as number) < 0;
-      if (!floor) assertEquals(messages, [c.error]);
+      // The model reads the app's sentence; a reps refusal also carries the tool's own hint.
+      const hint = c.error === REPS_TOO_HIGH_MESSAGE ? LOG_SET_REPS_HINT : "";
+      if (!floor) assertEquals(messages, [`${c.error}${hint}`]);
     }
   });
 }
@@ -66,5 +69,6 @@ for (const c of toolCases) {
 Deno.test("logSet schema: the port is the only upper bound (no field-level max)", async () => {
   const src = await Deno.readTextFile(new URL("./tools/workout/logSet.ts", import.meta.url));
   assertEquals(/\.max\(/.test(src), false);
+  assertEquals(LOG_SET_REPS_HINT.includes("duration"), true);
   assertEquals(src.includes("logSetBoundsError({ weightKg: v.weightKg, reps: v.reps, sets: v.sets })"), true);
 });

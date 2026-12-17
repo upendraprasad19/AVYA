@@ -7954,3 +7954,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Surfaces**: `fn:ai-proxy`
 
 - **Evidence** (coach one-rule Batch 2, plan review #2, read on both sides): the app's age rule is `ageYearsOn` (`lib/core/utils/diet_supplements_rule.dart:39-52`: birthday-aware, null for an unreadable or implausible date of birth). Two other app functions compute an age of their own: `_calculateAge` (`lib/features/ai_coach/services/ai_snapshot_builder.dart:818`, the age the coach snapshot sends; 0 when no date of birth is stored, no plausibility check) and `_ageFromDob` (`lib/core/services/stat_snapshot_service.dart:413`, no plausibility check). A user with no date of birth is sent to the coach as age 0. Fix: both call `ageYearsOn`; the snapshot omits the age when it is null.
+
+## OI-693 — Coach logSet has no duration or distance field, yet the manual routes a cardio walk to it: the time is lost, and above 60 the log is refused
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b3f`
+- **Surfaces**: `supabase/functions/_shared/tools/workout/logSet.ts`, `supabase/functions/_shared/captain_manual.ts` (the "long walk" example), `lib/features/ai_coach/services/tool_dispatcher.dart` (`_executeLogSet`)
+- **What's wrong**: found by the B-pass of PR 549 (`docs/reviews/337815f99-review.md`, finding 2), read on both sides. The coach's `logSet` tool takes only `weightKg`, `reps` and `sets`. The captain manual's example for "I went on a long walk instead" tells the model to emit `logSet (cardio walk)` when the user gives a duration, so the model puts the minutes in `reps`. `_executeLogSet` writes sets of weight x reps and the writer clears `reps` for a cardio or timed exercise (`fieldsClearedFor`), so the row is saved with NO duration: the walk's time is lost. That predates PR 549. Since PR 549 (OI-604 part 1: reps 1-60 for a tool that has no logging type) a value above 60 is refused instead (it was refused above 100 before); the tool now adds a note for the model that a duration does not go in reps.
+- **Fix shape**: decide where a coach-logged cardio or timed exercise goes. Either `logSet` gains optional `durationSeconds` / `distanceKm` that the dispatcher passes to `ExerciseSet` (and the app's bounds for them, `kMaxSetDurationSec`, 300 km, through the same port pattern as `log_set_bounds.ts`), or the manual routes cardio and timed logs to the workout-log tag, which already carries `duration_mins`. Then correct the manual's example (a parity manual pair).

@@ -82,6 +82,12 @@ void main() {
           isTrue);
     });
 
+    test('canAddSet: up to the ceiling, not past it', () {
+      expect(canAddSet(kLogSetsMax - 1), isTrue);
+      expect(canAddSet(kLogSetsMax), isFalse);
+      expect(canAddSet(kLogSetsMax + 1), isFalse);
+    });
+
     test('weightAboveCeiling: only weight-carrying types and a null type', () {
       expect(weightAboveCeiling(501, 'weight_reps'), isTrue);
       expect(weightAboveCeiling(501, null), isTrue);

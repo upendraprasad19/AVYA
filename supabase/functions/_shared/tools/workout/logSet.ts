@@ -1,6 +1,10 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolDefinition } from "../types.ts";
-import { logSetBoundsError } from "../../log_set_bounds.ts";
+import { logSetBoundsError, REPS_TOO_HIGH_MESSAGE } from "../../log_set_bounds.ts";
+
+/** Appended to the reps refusal the model reads; never shown by the app. */
+export const LOG_SET_REPS_HINT =
+  " (This tool records weight x reps only. A duration in seconds or minutes does not go in reps.)";
 
 // OI-604 (rule 25): the upper bounds are the app's, through the one port `logSetBoundsError` (the
 // tool has no logging type, so the null-type rule runs). A field-level maximum would be a second copy.
@@ -19,7 +23,11 @@ const schema = z.object({
   ),
 }).superRefine((v, ctx) => {
   const message = logSetBoundsError({ weightKg: v.weightKg, reps: v.reps, sets: v.sets });
-  if (message !== null) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+  if (message === null) return;
+  // The app's sentence first, then a note for the MODEL only (B-pass 337815f99 finding 2): this tool
+  // has no duration field, so minutes or seconds sent as reps are refused above the reps bound.
+  const hint = message === REPS_TOO_HIGH_MESSAGE ? LOG_SET_REPS_HINT : "";
+  ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${message}${hint}` });
 });
 
 type LogSetArgs = z.infer<typeof schema>;

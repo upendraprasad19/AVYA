@@ -137,8 +137,14 @@ void main() {
       expect(body.contains('500'), isFalse);
     });
 
-    test('both plus buttons are disabled at kLogSetsMax', () {
-      expect('>= kLogSetsMax'.allMatches(activeWorkoutSrc).length, 2);
+    test('both plus buttons ask canAddSet, never a number', () {
+      expect('onTap: reviewMode || !canAddSet(_numSets)'
+          .allMatches(activeWorkoutSrc)
+          .length, 1);
+      expect(RegExp(r'onTap: !canAddSet\(numSets\)\s*\? null')
+          .allMatches(activeWorkoutSrc)
+          .length, 1);
+      expect(activeWorkoutSrc.contains('kLogSetsMax'), isFalse);
     });
   });
 }

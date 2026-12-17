@@ -1434,8 +1434,8 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
             _StepperButton(
               icon: Icons.add,
               semanticLabel: 'Add a set',
-              // OI-604: a log holds at most kLogSetsMax sets.
-              onTap: reviewMode || _numSets >= kLogSetsMax
+              // OI-604: the set ceiling (canAddSet).
+              onTap: reviewMode || !canAddSet(_numSets)
                   ? null
                   : () => notifier.addSet(widget.exerciseIndex),
             ),
@@ -1675,7 +1675,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
                             const SizedBox(width: 6),
                             // Add set (+)
                             GestureDetector(
-                              onTap: numSets >= kLogSetsMax
+                              onTap: !canAddSet(numSets)
                                   ? null
                                   : () => ref
                                       .read(activeWorkoutProvider.notifier)
@@ -1683,18 +1683,27 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
                               child: Container(
                                 width: 28,
                                 height: 28,
+                                // OI-604: dimmed at the set ceiling, like the
+                                // remove button at its floor.
                                 decoration: BoxDecoration(
-                                  color: AppColors.accent.withValues(alpha: 0.08),
+                                  color: canAddSet(numSets)
+                                      ? AppColors.accent.withValues(alpha: 0.08)
+                                      : AppColors.input,
                                   borderRadius: BorderRadius.circular(7),
                                   border: Border.all(
-                                    color: AppColors.accent.withValues(alpha: 0.25),
+                                    color: canAddSet(numSets)
+                                        ? AppColors.accent
+                                            .withValues(alpha: 0.25)
+                                        : AppColors.border,
                                   ),
                                 ),
-                                child: const Center(
+                                child: Center(
                                   child: Icon(
                                     Icons.add,
                                     size: 14,
-                                    color: AppColors.accent,
+                                    color: canAddSet(numSets)
+                                        ? AppColors.accent
+                                        : AppColors.textDisabled,
                                   ),
                                 ),
                               ),

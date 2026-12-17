@@ -190,6 +190,30 @@
       "sets": null,
       "loggingType": null,
       "error": null
+    },
+    {
+      "name": "weighted_bodyweight, 61 reps",
+      "weightKg": 20,
+      "reps": 61,
+      "sets": null,
+      "loggingType": "weighted_bodyweight",
+      "error": "Reps must be ≤ 60 per set. Typo?"
+    },
+    {
+      "name": "distance, weight and reps unchecked",
+      "weightKg": 900,
+      "reps": 900,
+      "sets": null,
+      "loggingType": "distance",
+      "error": null
+    },
+    {
+      "name": "a type in another case is not a known type",
+      "weightKg": 900,
+      "reps": 900,
+      "sets": null,
+      "loggingType": "Weight_Reps",
+      "error": null
     }
   ]
 }
