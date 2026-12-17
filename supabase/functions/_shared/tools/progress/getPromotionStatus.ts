@@ -21,6 +21,7 @@ import {
   parseStampMs,
   type RankGate,
   rankServiceWeeksOf,
+  storedTotalWorkouts,
 } from "../../rank_engine.ts";
 import { rankAddressFor, rankDisplayFor } from "../../ceremony_text.ts";
 import { istDateStr } from "../../ist_date.ts";
@@ -205,7 +206,7 @@ async function handler(ctx: ToolContext, _args: Args): Promise<PromotionStatusRe
   const weeks = rankServiceWeeksOf(stampReadable ? stamp : null, userRow?.created_at, now.getTime()) ?? 0;
   const gap = daysSinceLastWorkoutIst(progress?.last_workout_date, todayIST);
   const deployments = finiteInt(progress?.deployments_complete);
-  const totalWorkouts = finiteInt(progress?.total_workouts_done);
+  const totalWorkouts = storedTotalWorkouts(progress?.total_workouts_done);
   const storedStreak = finiteInt(progress?.current_streak_days);
   const streakConfirmed = freshness === "fresh" ? true : freshness === "stale" ? false : null;
 

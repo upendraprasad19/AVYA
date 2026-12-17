@@ -51,6 +51,8 @@ export const PARITY_MANUAL_OLD = {
   phaseExample:
     "- CEREMONIAL (rare) — promotions, milestones. \"Phase I complete. Promotion: Leading Seaman. Carry on.\"\n",
   contractNotRank: "",
+  // OI-613: the line before the coach was pointed at the app's own adherence.
+  adherenceSignal: "- adherence dropping (you can see it in snapshot.cadence + workout_logs_count)",
 } as const;
 
 /** ai-proxy's pre-3d-iii anti-fabrication rule (Bug C), byte for byte. */

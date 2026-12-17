@@ -59,10 +59,7 @@ void main() {
   Future<Map<String, dynamic>> assess() => UserRepository.assessBodyComposition(
         imageBase64: 'AQID',
         mimeType: 'image/jpeg',
-        weightKg: 75,
-        heightCm: 175,
-        gender: 'male',
-        age: 30,
+        stats: const {'weight_kg': 75.0, 'height_cm': 175.0, 'gender': 'male', 'age': 30},
       ).timeout(const Duration(seconds: 10));
 
   test('rate_limited carries the next allowed date', () async {

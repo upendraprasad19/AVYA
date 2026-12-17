@@ -24,6 +24,7 @@ import 'package:icanbefitter/core/services/prediction_service.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/features/onboarding/widgets/target_weight_dialog.dart';
 import 'package:icanbefitter/features/profile/providers/profile_surface_invalidation.dart';
+import 'package:icanbefitter/features/profile/services/body_composition_stats.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_patch.dart';
 import 'package:icanbefitter/core/copy/target_impact_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -1922,23 +1923,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       // it without telling the provider.
       final bodyFatAtStart =
           UserRepository.instance.getProfile()?['body_fat_percent'];
-      final weightKg =
-          (profile['current_weight_kg'] as num?)?.toDouble() ?? 70.0;
-      final heightCm = (profile['height_cm'] as num?)?.toDouble() ?? 170.0;
-      final gender = (profile['gender'] as String?) ?? 'male';
-      final dobStr = profile['date_of_birth'] as String? ?? '';
-      final dob = DateTime.tryParse(dobStr);
-      final age = dob != null ? DateTime.now().year - dob.year : 25;
+      // OI-614: only the stats the profile holds, the age by the app's one
+      // age rule. Nothing is invented for a profile that lacks one.
+      final stats = bodyCompositionStatsOf(profile, DateTime.now());
 
       late final Map<String, dynamic> data;
       try {
         data = await UserRepository.assessBodyComposition(
           imageBase64: base64Image,
           mimeType: 'image/jpeg',
-          weightKg: weightKg,
-          heightCm: heightCm,
-          gender: gender,
-          age: age,
+          stats: stats,
         );
       } on BodyCompositionAssessmentException catch (ex) {
         if (!mounted) return;

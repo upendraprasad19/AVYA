@@ -280,10 +280,21 @@ class AiSnapshotBuilder {
       // walked streak.
       'next_rank': nextRankSnapshotOf(rankView),
       'eta_next_promotion': etaNextPromotionOf(rankView),
+      // `cadence` is a RAW count of logged workouts per week, never adherence
+      // (OI-613). `plan_target` is the stored days per week, null when the
+      // profile holds none (it was an invented 4).
       'cadence': {
         'workouts_per_week_4w': _computeWorkoutsPerWeekLast4Weeks(),
-        'plan_target': ((_hive.userBox.get('profile') as Map?)?['days_per_week'] as int?) ?? 4,
+        'plan_target': _storedDaysPerWeek(),
       },
+      // OI-613 (rule 25): the app's own adherence over the last 28 days
+      // (`getWorkoutAdherence`: planned training days, completed, missed,
+      // floor rate, no rate with nothing planned), on EVERY turn, so the
+      // coach never infers adherence from `cadence`. Omitted on a read
+      // failure: the chat turn then carries no figure (the manual falls back
+      // to the tool), and the pushed daily snapshot keeps the day's last good
+      // one (the server merges that push key by key).
+      'workout_adherence_4w': ?_workoutAdherence4w(),
 
       'active_workout': ActiveWorkoutPersistence.readState(),
 
@@ -401,6 +412,9 @@ class AiSnapshotBuilder {
     // that says LESS the more the user has logged, while still looking
     // present. It is ~90 chars; keeping it whole costs nothing that matters.
     'hold', 'plan_status',
+    // OI-613: the app's 28-day adherence. A non-kept MAP is halved to its
+    // first keys, which would drop `rate_percent`, the number the coach quotes.
+    'workout_adherence_4w',
     // day-swapper-sync-load (plan D7): the trimmer's largest-non-keep-field
     // loop would otherwise halve a heavy user's 7-day lookahead (a List
     // branch) before ever touching genuinely bulky fields like
@@ -1748,6 +1762,36 @@ class AiSnapshotBuilder {
           'inputs_not_ready': view.inputsNotReadyReason,
         };
     }
+  }
+
+  /// Test seam: replaces the adherence read of `workout_adherence_4w` (a test
+  /// makes it throw). Reset it in `tearDown`.
+  @visibleForTesting
+  static Map<String, int> Function()? debugWorkoutAdherence4w;
+
+  /// The window of `workout_adherence_4w`, in days.
+  static const int kSnapshotAdherenceDays = 28;
+
+  /// `WorkoutRepository.getWorkoutAdherence` over [kSnapshotAdherenceDays];
+  /// null when the read throws (the key is then omitted).
+  Map<String, int>? _workoutAdherence4w() {
+    try {
+      final seam = debugWorkoutAdherence4w;
+      if (seam != null) return seam();
+      return WorkoutRepository.instance
+          .getWorkoutAdherence(days: kSnapshotAdherenceDays);
+    } catch (e) {
+      debugPrint('[AiSnapshotBuilder] workout_adherence_4w unavailable: $e');
+      return null;
+    }
+  }
+
+  /// The profile's stored `days_per_week` (the app stores an int; the plan
+  /// summary reads it as one), null when none is stored.
+  int? _storedDaysPerWeek() {
+    final profile = _hive.userBox.get('profile');
+    final v = profile is Map ? profile['days_per_week'] : null;
+    return v is int ? v : null;
   }
 
   double _computeWorkoutsPerWeekLast4Weeks() {

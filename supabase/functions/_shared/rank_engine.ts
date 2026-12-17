@@ -111,6 +111,19 @@ export async function highestQualified(s: EvalState): Promise<RankLadderEntry> {
   return winner;
 }
 
+/**
+ * The workout count the rank rule states: the STORED `user_progress.total_workouts_done` (rule 25, OI-605). Port of
+ * the app's `RankService.totalWorkoutsDone()` (lib/core/services/rank_service.dart): a stored number of any kind
+ * truncated to an integer, anything else 0. Never a recount of log dates: the app, the coach's `getPromotionStatus`
+ * and the promotion message all state the stored number, and the weekly recalc keeps it at or above the distinct-day
+ * count (`mergeMonotonicTotal`). Fixture shared with the Dart test: `_shared/testdata/stored_total_workouts_fixture.json`.
+ */
+export function storedTotalWorkouts(v: unknown): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) return 0;
+  const t = Math.trunc(v);
+  return t === 0 ? 0 : t; // never -0
+}
+
 // The floor rung (ordinal 0) every account holds from sign-up (diagnose
 // 8b1f3d). Written to rank_promotions as history, never announced: no
 // ceremony row, no coach message, no push. Mirrors `isFloorRank` in

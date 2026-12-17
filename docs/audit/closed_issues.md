@@ -8430,3 +8430,59 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/create-razorpay-order/index.ts:291,327`, `verify-payment/index.ts:127-128` and `razorpay-webhook/index.ts:149-150,214` compute `Math.round(paise * (100 - pct) / 100)`; the paywall's `_discountedPaise` (`lib/shared/widgets/paywall_sheet.dart:317-321`) computes `(basePaise * (100 - pct) / 100).round()`. The same formula today, written twice with no shared fixture (rule 25: never a second copy). JS `Math.round` and Dart `round()` differ at a negative .5 only, so no input differs today; the defect is the second copy.
 - **Outcome**: closed 2026-12-16 on branch `coach-one-rule-b1b` (diagnose `c1e608`, plan `docs/plans/coach-one-rule-batch1b.md`). One rule: `lib/core/utils/promo_price.dart` `discountedPaise` (the paywall) and its port `supabase/functions/_shared/promo_price.ts` `discountedPaise` (create-razorpay-order x2, verify-payment x2, razorpay-webhook x3), the expression unchanged. Founder 2026-12-16: no kill switch (§4.6 waived; the integers are identical for every stored discount). Server half LIVE 2026-12-17 07:17 IST (founder go): verify-payment v37, create-razorpay-order v24, razorpay-webhook v40, each from the merge `bf257f0bb`, live files equal to it file for file (5/5, 7/7, 5/5), each module's own refusal answered the boot check. App half ships with the next APK.
+
+## OI-602 — getProgressSummary pr_count counts PR days; the app counts PR rows (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-17 — fixture `pr_count_fixture.json` read by `_shared/pr_count_test.ts` and `test/contracts/server_pr_count_parity_test.dart`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:getProgressSummary`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/progress/getProgressSummary.ts:411-413` counts DAYS with a live `is_pr` row; the app counts flagged rows (`lib/core/services/badge_service.dart:101`, `ai_snapshot_builder.dart:1817` `total_prs`). Two PRs on one day: 1 vs 2. `server_pr_value` class constraint 1.
+- **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b2` (Unit A, diagnose `c2e602`): `pr_count` is `countPrRows` (`_shared/pr_count.ts`), one per exercise name per day among the flagged rows, the app's PR rule's own count (`prFlagsOf`); it was the number of PR days. A flag pushed by an app build older than the one-rule push is an `own:` row in `docs/architecture/coach-one-rule.md`. Ships with the next `ai-proxy` deploy.
+
+## OI-603 — getPRTimeline / getExerciseHistory progression note compares first vs latest in the window; the app's journey line uses the full series (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-17 — fixture `pr_journey_fixture.json` read by `_shared/pr_journey_test.ts` and `test/contracts/server_pr_journey_parity_test.dart`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `tool:getExerciseHistory`, `tool:getPRTimeline`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/_shared/tools/progress/getPRTimeline.ts:78-88` `progressionNote` (first vs latest valued event in the window, also used by getExerciseHistory); app `lib/features/home/widgets/pr_trend_sheet.dart:44` `prJourneyLine` (first log vs current PR over the whole series). A 4-week window after a dip says "down" where the app says the PR rose.
+- **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b2` (Unit B, diagnose `c2e603`): both tools' note is the app's journey line (`prJourneyNote`, the port of `prJourneyLine`): first log to the standing PR over ALL history, in the PR's own unit, also when the asked window is empty. `progressionNote` is deleted. Ships with the next `ai-proxy` deploy.
+
+## OI-605 — evaluate-rank-promotions counts total_workouts as distinct workout_logs dates; the app uses stored total_workouts_done (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-17 — fixture `stored_total_workouts_fixture.json` read by `_shared/stored_total_workouts_test.ts` and `test/contracts/server_stored_total_workouts_parity_test.dart`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:evaluate-rank-promotions`
+
+- **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/evaluate-rank-promotions/index.ts:362` `totalWorkouts = countDistinctDates(workout_logs)`, written to the promotion row (`:428`); the app's rank state uses the stored `total_workouts_done` (`lib/core/services/rank_service.dart:365`). No gate reads it today (`rank_service.dart:22`), so it is the stated number only.
+- **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b2` (Unit C, diagnose `c2e605`): the promotion row and the ceremony state the stored `user_progress.total_workouts_done` through `storedTotalWorkouts` (`_shared/rank_engine.ts`, the port of `RankService.totalWorkoutsDone`); the per-user `workout_logs` recount is removed. A test pins that no rank gate reads the count. Ships with the next `evaluate-rank-promotions` deploy.
+
+## OI-613 — Coach infers adherence from snapshot.cadence (wlog_ rows / 4 over 28 device-clock days, plan_target default 4); the app's adherence is the completion rule (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-17 — `supabase/functions/_shared/captain_manual_adherence_test.ts` and `test/contracts/coach_snapshot_adherence_behavioral_test.dart`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:ai-proxy`
+
+- **Evidence** (4f inventory, verified by reading both sides): App `lib/features/ai_coach/services/ai_snapshot_builder.dart:281-284` sends `cadence: {workouts_per_week_4w, plan_target}` (wlog_ rows / 4 over 28 device-clock days; `plan_target` defaults to 4); the coach is told to read adherence from it (`supabase/functions/_shared/captain_manual.ts:295` "you can see it in snapshot.cadence"). The app's adherence is the completion rule (`WorkoutRepository.getWorkoutAdherence`, `_shared/adherence.ts`). Closes the carried obligation L3B-CADENCE (`docs/audit/coach-parity-l3b.closure.yaml`).
+- **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b2` (Unit D, diagnose `c2e613`): the snapshot sends the app's own 28-day adherence as `workout_adherence_4w` on every turn (never trimmed); the captain manual reads adherence there (else the 90-day key, else `getProgressSummary.adherence_pct`) and never from `snapshot.cadence` (text behind `DISABLE_COACH_PARITY_TEXT_RULES`); `cadence.plan_target` is the stored days per week or null. The manual ships with the next `ai-proxy` deploy and already covers old builds (the tool fallback); the snapshot key ships with the next app build.
+
+## OI-614 — assess-body-composition is prompted with an age the app computes without the birthday check, and invented 70 kg / 170 cm / male / 25 fallbacks (one rule, OI-538 4f)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-17 — fixture `body_composition_stats_fixture.json` read by `_shared/body_stats_line_test.ts` and `test/contracts/body_composition_stats_parity_test.dart`
+- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
+- **Surfaces**: `fn:assess-body-composition`
+
+- **Evidence** (4f inventory, verified by reading both sides): App `lib/features/profile/screens/edit_profile_screen.dart:1922-1928` sends `age = DateTime.now().year - dob.year` (no birthday check) and invents `70.0` kg, `170.0` cm, `'male'` and age `25` when the profile lacks them; the app's own age rule is birthday-aware (`lib/core/utils/diet_supplements_rule.dart:39-52` `ageYearsOn`). Server `supabase/functions/assess-body-composition/index.ts:127-128,146` prompts the estimate with those values (its `_num` already renders an absent field as unknown). A user whose birthday is later this year is prompted one year older; an empty profile is prompted with a stranger's stats.
+- **Outcome**: closed 2026-12-17 on branch `coach-one-rule-b2` (Unit E, diagnose `c2e614`): the app sends only the stats the profile holds, the age by `ageYearsOn` (`bodyCompositionStatsOf`); the function prints what was sent and defaults nothing (`bodyStatsLine`, `_shared/body_stats_line.ts`). The server half ships with the next `assess-body-composition` deploy, the app half with the next app build; an older build's invented values are an `own:` row in `docs/architecture/coach-one-rule.md`.
+

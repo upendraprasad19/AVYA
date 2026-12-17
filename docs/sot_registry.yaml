@@ -947,7 +947,7 @@ concepts:
           created_at (the split keeps the source's created_at); the MOVE chip
           shows with a row id.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 930-972
+        line_range: 944-986
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, total_calories, total_protein, items]
@@ -1072,7 +1072,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 925-972
+        line_range: 939-986
         method: _getMealsToday (the coach snapshot's meals_today rows)
         semantic: derived
         fields_read: [unknown_fields]
@@ -2126,7 +2126,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2025-2530
+        line_range: 2019-2524
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 1005-1006
@@ -2162,12 +2162,12 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1486-1520
+        line_range: 1487-1521
         method: _buildDietPreferenceChips (FoodTypeChips; no Keto)
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 90-329
+        line_range: 90-340
         method: buildAiContext (profile.diet_preference canonical + diet_preference_label)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2202,7 +2202,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: supabase/functions/_shared/captain_manual.ts
-        line_range: 612-716
+        line_range: 616-720
         method: captainManual (the prompt rule naming the five food types; DISABLE_FOOD_TYPE_MANUAL_RULES serves CAPTAIN_MANUAL_LEGACY_FOOD; the "Older values" line says keto / low_carb are old food-type spellings, the strategy is its own field)
         semantic: pass-through
         fields_read: [snapshot.profile.diet_preference]
@@ -2259,7 +2259,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2025-2530
+        line_range: 2019-2524
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -2291,7 +2291,7 @@ concepts:
         semantic: transformed
         fields_read: [via resolveNutritionTargets]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 90-329
+        line_range: 90-340
         method: buildAiContext (daily_targets carbs/fat through resolveNutritionTargets since OI-538 Landing 3b, rounded, explicit null plus targets_are_default on the fallback; profile.diet_strategy / diet_strategy_label; no new key with the flag off)
         semantic: transformed
         fields_read: [via resolveNutritionTargets]
@@ -2316,7 +2316,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_strategy, carbs_std, category]
       - file: supabase/functions/_shared/captain_manual.ts
-        line_range: 635-716
+        line_range: 639-720
         method: "DIET_STRATEGY_MANUAL_PASSAGE + captainManual (Unit 3b-2: SECTION 7 tells the model to plan to snapshot.daily_targets carbs/fat for low_carb / keto, never to change the strategy in chat, and the Keto medical note; inert without snapshot.profile.diet_strategy, which the app's buildAiContext adds with its flag on; the chat snapshot and the daily snapshot push carry it, but no prompt builder reads a stored snapshot (ai-proxy gets the live chat snapshot, weekly-report none); DISABLE_DIET_STRATEGY_MANUAL_RULES removes the passage, composed after the food-type switch)"
         semantic: pass-through
         fields_read: [snapshot.profile.diet_strategy, snapshot.daily_targets.carbs, snapshot.daily_targets.fat]
@@ -3170,7 +3170,7 @@ concepts:
           Acts on the row's own id / log_key, which every writer stamps
           with the chosen occurrence key; never recomputes a key.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 930-972
+        line_range: 944-986
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, items[], total_calories]
@@ -3440,7 +3440,7 @@ concepts:
           `is_custom`), through the GUARDED box, newest `created_at` per id.
           Test test/nutrition/diet_plan_food_search_restored_custom_test.dart.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 726-776
+        line_range: 740-790
         method: _readCustomExercises
         semantic: hive-read (coach snapshot)
         notes: |
@@ -6446,22 +6446,22 @@ concepts:
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1774-1801
+        line_range: 1818-1845
         method: _snapshotPrFlags / snapshotPrFlagsOf (the one rule read per buildAiContext; a throw = unavailable)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1227-1294
+        line_range: 1241-1308
         method: _buildWorkoutSnapshotForDate (rows' is_pr by the index entry's key via snapshotLoggedExercise isPr)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1808-1872
+        line_range: 1852-1916
         method: _prTimelineSummary / _rulePrTimelineSummary (pr_timeline_summary; unavailable or a throw = null, keys omitted)
         semantic: derived
         fields_read: [exercise_name, date, sets, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1882-1954
+        line_range: 1926-1998
         method: _ruleExerciseHistory (exercise_history, called from enrichContextForQuery)
         semantic: derived
         fields_read: [exercise_name, date, sets, weight_kg]
@@ -7505,7 +7505,7 @@ concepts:
         fields_read: [schedule_<date> presence]
         notes: feeds RankService._qualifies (MCPO, officer track).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1452-1495
+        line_range: 1466-1509
         method: _getPlanStatus
         semantic: pass-through
         notes: the coach prompt rule is a separate Edge Function change.
@@ -7721,7 +7721,7 @@ concepts:
         fields_read: [current_streak_weeks]
         notes: the 4/8/12-week streak badges.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 90-329
+        line_range: 90-340
         method: buildAiContext
         semantic: pass-through
         fields_read: [current_streak_weeks]
@@ -7903,7 +7903,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2025-2530
+        line_range: 2019-2524
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -9053,7 +9053,7 @@ concepts:
         semantic: pass-through
         fields_read: [stripWeek(getScheduleForDate, nowWall()) -> calendarDayStatusOf(row, isPast, isToday)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 842-866
+        line_range: 856-880
         method: _getThisWeekWorkouts (this_week_workouts, OI-538 Landing 3b)
         semantic: transformed
         fields_read: [stripWeek(getScheduleForDate, nowWall()) status; counts isStripTrainingDay days as planned, completed days as completed, completed_today]
@@ -9063,7 +9063,7 @@ concepts:
         semantic: pass-through
         fields_read: [calendarWeekProvider status, isToday, isSwapped; row reason for the pre-onboarding mark]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1503-1570
+        line_range: 1517-1584
         method: _getCurrentPlanSummary (weekly_sessions)
         semantic: pass-through
         fields_read: [isStripTrainingDay(calendarDayStatusOf(getScheduleForDate(date), isPast false, isToday)), workout_name via DaySwapCopy.titleOf, exercises[].exercise_name, sets, reps]
@@ -9114,7 +9114,7 @@ concepts:
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 90-329
+        line_range: 90-340
         method: buildAiContext (streak_freezes_available, streak_freezes_max)
         semantic: transformed
         fields_read: [shownStreakFreezes(progress, isPro), streakFreezeCap(isPro)]
@@ -9142,7 +9142,7 @@ concepts:
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 90-329
+        line_range: 90-340
         method: buildAiContext (today_steps)
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
@@ -9196,7 +9196,7 @@ concepts:
         semantic: pass-through
         fields_read: [HealthReadService.latestWeightKg()]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1029-1037
+        line_range: 1043-1051
         method: _getLatestWeight (latest_weight)
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()) last two entries]
@@ -9219,7 +9219,7 @@ concepts:
         fields_read: [deviceWeighIns(healthBox.toMap())]
         notes: OI-538 4e-ii-a2-ii-a; 28-day IST-day mean vs the prior 28 (was its own weight_* key scan).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 996-1024
+        line_range: 1010-1038
         method: _weightTrendBlock
         semantic: aggregated
         fields_read: [deviceWeighIns(healthBox.toMap())]
@@ -9254,7 +9254,7 @@ concepts:
         semantic: pass-through
         fields_read: [mealCardSlotOf(meal)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 930-972
+        line_range: 944-986
         method: _getMealsToday (meals_today)
         semantic: transformed
         fields_read: [NutritionReadService.loggedRowsForDate(nowWall()), mealCardSlotOf(log)]
@@ -9540,7 +9540,7 @@ concepts:
       in one write.
     writers:
       - { file: supabase/functions/daily-snapshot/index.ts, line_range: 406-574, method: mergeCoachingNotes, notes: "Read-merge-write: selects existing coaching_notes, JSON.parse, merges extracted facts (non-empty values only) + last_extracted_at, re-upserts onConflict user_id. Gated behind the a2a private_mode check (2026-09-27, diagnose c3f8e6) — never reached when the user's coach_memory.private_mode is true. Called from INSIDE extractCoachingNotes now, not the handler (B-pass finding 1, 2026-09-27, diagnose a2b1c7 — gates the watermark advance on merge success). Line range shifted twice by the a2b-1 batch's own insertions earlier in the same file (once by the watermark/metering rewrite, again by the B-pass remediation) — re-verify by grep, not by citation, per this repo's own common-pitfalls row on line-count drift." }
-      - { file: supabase/functions/assess-body-composition/index.ts, line_range: 86-224, method: "serve handler — 30-day rate-limit block", notes: "Also read-merge-write: selects existing coaching_notes, JSON.parse, sets last_bf_assessed_at, re-upserts onConflict user_id — never a blind overwrite of daily-snapshot's keys." }
+      - { file: supabase/functions/assess-body-composition/index.ts, line_range: 60-191, method: "serve handler — 30-day rate-limit block", notes: "Also read-merge-write: selects existing coaching_notes, JSON.parse, sets last_bf_assessed_at, re-upserts onConflict user_id — never a blind overwrite of daily-snapshot's keys." }
     reader_manifest_complete: false
     readers:
       - { file: lib/core/services/sync/sync_profile.dart, line_range: 1212-1303, method: _restoreUserPreferences, semantic: pass-through, notes: "Generic .select() on user_preferences pulls the whole row, incl. coaching_notes, into Hive on restore. The client never writes this key back (see class_constraints below) — reader_manifest_complete is false because nothing in lib/ currently parses this JSON's individual keys client-side; it round-trips opaquely." }
@@ -12017,7 +12017,7 @@ concepts:
           pending-celebration stamp; current_rank_code, the Hive profile and
           onStateChanged still move null -> SD2 (pinned by source).
       - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 471-484
+        line_range: 442-455
         method: cron ceremony sequencing
         notes: |
           `sortedNew` filters `isFloorRank`; the previous-rank fallback is
@@ -12051,7 +12051,7 @@ concepts:
         fields_read: [rank_code]
         notes: The one Dart floor predicate (kRankLadder.first.code); read by the stamp gate and Home.
       - file: supabase/functions/_shared/rank_engine.ts
-        line_range: 114-121
+        line_range: 127-134
         method: isFloorRank (the TS floor rule)
         semantic: rule
         fields_read: [rank_code]
@@ -12089,7 +12089,7 @@ concepts:
           qualified))`. Helper at line 61 is the canonical comparator
           and the unit under behavioral test.
       - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 521-542
+        line_range: 492-513
         method: evaluate-rank-promotions cron sync block
         notes: |
           Mirrors the client guard server-side. Reads existing
@@ -13389,7 +13389,7 @@ concepts:
         method: InjuryVocab.normalize / canonicalTokens / chipTokens / toggleChip
         notes: canonical 9-token set + read-side alias (back to lower_back, free-text to token); Ship 3 added chipTokens (single chip-UI source == none ∪ canonicalTokens) + chipLabel + pure toggleChip shared by both chip screens
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1545-1610
+        line_range: 1546-1611
         method: _buildInjuriesChips + profile reader
         notes: chips emit canonical tokens (via InjuryVocab.chipTokens/toggleChip Ship 3); reader normalizes legacy stored values
       - file: lib/features/onboarding/screens/details_screen.dart
@@ -20582,7 +20582,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2220-2235
+        line_range: 2214-2229
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
@@ -20630,7 +20630,7 @@ concepts:
         fields_read: [coach_extraction_locked_fields]
         notes: the only reader of the lock list itself
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1083-1102
+        line_range: 1097-1116
         method: _getCoachMemoryForContext
         semantic: pass-through
         fields_read: [locked_field_conflicts]
@@ -20782,7 +20782,7 @@ concepts:
         fields_read: [via loadScheduleRequests, loadDayVetoes, streakIsCurrent, lastDayIsStaleCopy]
         notes: OI-538 4b-i (diagnose 4b1e7d), moved into _shared by 4b-ii-b (diagnose 4b2b9e). current_streak_days counts only while streakIsCurrent holds; the cloud status is asked only for the last day and only when lastDayIsStaleCopy; a failed schedule read makes every asked user unknown, a failed veto read that user. Readers - the rank cron and getPromotionStatus.
       - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 149-188
+        line_range: 148-187
         method: freshStreaks (the cron's wrapper - MIN_STREAK_GATE, freshnessCandidate, loadStreakFreshness; fresh = the stored streak, stale or unknown = 0)
         semantic: flag-check
         fields_read: [current_streak_days, last_workout_date]
@@ -20893,7 +20893,7 @@ concepts:
         fields_read: [via nutritionWindow]
         notes: Per-day status; averages over complete days; on_target {days, judged}; targets_unavailable on a failed read; at most MAX_JUDGED_DAYS (3653) days read and judged, judged_from when clamped; a log read cut by its page budget judges nothing (logs_truncated + a model-facing note).
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 399-432
+        line_range: 401-434
         method: handler (nutrition part)
         semantic: aggregated
         fields_read: [via nutritionWindow]
@@ -20973,7 +20973,7 @@ concepts:
         fields_read: [via loadCompletionRates]
         notes: The completion score (0-25) is round(rate * 25); failed users keep their stored level.
       - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 378-399
+        line_range: 349-370
         method: handler (completionRateProvider, lazy per user and window)
         semantic: aggregated
         fields_read: [via loadCompletionInputs]
@@ -21036,13 +21036,13 @@ concepts:
         fields_read: [type, status, completed_at, reason]
         notes: The pure port and the overlay.
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 200-254
+        line_range: 201-255
         method: readAdherenceInputs
         semantic: aggregated
         fields_read: [via loadCompletionInputs; workout_logs.date; via loadDayVetoes (status, completed_at)]
         notes: Started before the main Promise.all, awaited on both paths, inside withDeadline; null on any failure; no read starts after the deadline.
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 375-386
+        line_range: 377-388
         method: handler (adherence fold)
         semantic: aggregated
         fields_read: [user_profile.onboarding_completed_at]
@@ -21258,12 +21258,12 @@ concepts:
         semantic: latest
         fields_read: [is_pr, logging_type, weight_kg]
       - file: supabase/functions/_shared/tools/progress/getExerciseHistory.ts
-        line_range: 79-174
+        line_range: 80-183
         method: handler (prCount)
         semantic: derived
         fields_read: [is_pr]
       - file: supabase/functions/_shared/tools/progress/getProgressSummary.ts
-        line_range: 256-439
+        line_range: 257-441
         method: handler (PR days)
         semantic: derived
         fields_read: [is_pr]
@@ -21485,7 +21485,7 @@ concepts:
         fields_read: [UserStatSnapshot weight difference -> weightChangeText, roundChange]
         notes: OI-538 4e-ii-a2-ii-a. The app's change text and colour sign; the quantity stays the snapshot-to-snapshot difference.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 996-1024
+        line_range: 1010-1038
         method: _weightTrendBlock (snapshot weight_trend)
         semantic: aggregated
         fields_read: [deviceWeighIns, weightChangeOver, weightChangeLine, roundChange]
@@ -21683,7 +21683,6 @@ concepts:
     domain: workout
     behavioral_test_path: supabase/functions/_shared/distinct_dates_test.ts
     additional_tests:
-      - supabase/functions/evaluate-rank-promotions/index_test.ts
       - supabase/functions/weekly-recalc/index_test.ts
       - supabase/functions/weekly-recalc/completed_days_test.ts
       - supabase/functions/_shared/tools/__tests__/getPromotionStatus_test.ts
@@ -21698,6 +21697,10 @@ concepts:
       (NULL / empty / malformed ignored). Every server counter reads workout_logs `date` and passes it
       through the helper; a truncated read THROWS (never an under-count). total_workouts_done stays a
       monotonic lifetime counter (mergeMonotonicTotal = max(recomputed, existing), diagnose 3a7b9f).
+      OI-605 (2026-12-17, diagnose c2e605): the rank job (evaluate-rank-promotions) no longer recounts.
+      Its promotion row and ceremony state the STORED user_progress.total_workouts_done through
+      storedTotalWorkouts (_shared/rank_engine.ts), the number the app's rank state and getPromotionStatus
+      state; it left this concept's readers.
     writers:
       - file: supabase/functions/_shared/distinct_dates.ts
         line_range: 22-33
@@ -21705,12 +21708,6 @@ concepts:
         notes: The ONE server day counter.
     reader_manifest_complete: true
     readers:
-      - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 362-362
-        method: handler (ceremony totalWorkouts)
-        semantic: aggregated
-        fields_read: [date]
-        notes: A truncated read fails that user only; the others are promoted.
       - file: supabase/functions/weekly-recalc/index.ts
         line_range: 299-299
         method: handler (completedDayCounts; floor merged by mergeMonotonicTotal at 358)
@@ -21718,7 +21715,7 @@ concepts:
         fields_read: [date]
         notes: The helper completedDayCounts is weekly-recalc/completed_days.ts:12-23, mergeMonotonicTotal 30-35.
       - file: supabase/functions/_shared/tools/progress/getPromotionStatus.ts
-        line_range: 133-137
+        line_range: 134-138
         method: getPromotionStatus (distinct_workout_days, shown as itself; no gate reads it)
         semantic: aggregated
         fields_read: [date]
@@ -21740,8 +21737,10 @@ concepts:
     sync_methods: []
     restore_methods: []
     class_constraints: |
-      1. A server "how many workouts" number counts DISTINCT completed dates through countDistinctDates,
-         never rows (head:true counts of workout_logs are banned for this purpose).
+      1. A server number that COUNTS workout days from workout_logs counts DISTINCT completed dates through
+         countDistinctDates, never rows (head:true counts of workout_logs are banned for this purpose). A
+         surface that states the user's lifetime workout count states the stored total_workouts_done
+         (storedTotalWorkouts), which the weekly recalc keeps at or above that distinct-day count.
       2. A truncated or failed read throws; it never yields a smaller number.
 
   - concept: streak_freeze_notice
@@ -25058,7 +25057,7 @@ concepts:
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
         notes: OI-538 Landing 4b-ii-a. The rank rule's gate walk; the promotion's _qualifies is _unmetGates(firstOnly true).isEmpty. rank_unmet_gates_fixture.json pins it.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1677-1751
+        line_range: 1691-1765
         method: nextRankSnapshotOf / etaNextPromotionOf
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
@@ -25076,13 +25075,13 @@ concepts:
         fields_read: [profile.onboarding_completed_at]
         notes: SERVICE DAYS.
       - file: supabase/functions/_shared/rank_engine.ts
-        line_range: 151-213
+        line_range: 164-226
         method: daysSinceLastWorkoutIst / parseStampMs / rankServiceDaysOf / rankServiceWeeksOf
         semantic: derived
         fields_read: [last_workout_date, onboarding_completed_at, created_at]
         notes: The ports; qualifies refuses a non-finite weeks value.
       - file: supabase/functions/evaluate-rank-promotions/index.ts
-        line_range: 190-597
+        line_range: 189-568
         method: handler
         semantic: derived
         fields_read: [user_profile.onboarding_completed_at, users.created_at, user_progress.last_workout_date]
@@ -25133,7 +25132,7 @@ concepts:
         fields_read: [weeksSinceSignup, streakDays, totalWorkouts, deploymentsComplete, daysSinceLastWorkout, completionRate]
         notes: The TS twin; a gate field counts as set only when != null; non-finite weeks open the weeks gate.
       - file: supabase/functions/_shared/tools/progress/getPromotionStatus.ts
-        line_range: 110-285
+        line_range: 111-286
         method: handler (the ladder's met values for rungs beyond the next)
         semantic: flag-check
         fields_read: [current_rank_code, onboarding_completed_at, created_at, current_streak_days, last_workout_date, deployments_complete, total_workouts_done]

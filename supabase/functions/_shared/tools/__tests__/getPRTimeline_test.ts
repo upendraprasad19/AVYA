@@ -165,12 +165,49 @@ Deno.test("getPRTimeline — a failed set read lists the PR dates with no value 
   assertEquals(r.notes.some((n) => n.includes("could not be read")), true);
 });
 
-Deno.test("getPRTimeline — the trend note is in the best's unit, first to latest", async () => {
+Deno.test("getPRTimeline — OI-603: the trend note is the app's journey line, first log to the standing PR", async () => {
   const { sb } = fakeSb({
     workout_log_exercises: [await row("2026-09-01", { weight_kg: 100 }), await row("2026-09-08", { weight_kg: 110 })],
   });
   const r = await getPRTimelineTool.handler!(mkCtx(sb), { exerciseId: "Deadlift" });
-  assertEquals(r.notes.includes("Progression: 100 kg (2026-09-01) to 110 kg (2026-09-08), up."), true);
+  assertEquals(r.notes.includes("First log 1 Sep: 100 kg · now 110 kg"), true);
+  assertEquals(r.notes.some((n) => n.startsWith("Progression:")), false);
+});
+
+Deno.test("getPRTimeline — OI-603: the journey line covers ALL history, never the asked range (a dip in range is not 'down')", async () => {
+  const rows = [
+    await row("2026-02-01", { weight_kg: 90 }),
+    await row("2026-03-05", { weight_kg: 120 }),
+    await row("2026-03-20", { weight_kg: 100 }),
+  ];
+  const inRange = await getPRTimelineTool.handler!(mkCtx(fakeSb({ workout_log_exercises: rows }).sb), {
+    exerciseId: "Deadlift",
+    from: "2026-03-01",
+    to: "2026-03-31",
+  });
+  assertEquals(inRange.notes.includes("First log 1 Feb: 90 kg · now 120 kg"), true);
+  // An empty range still gets the line (the app shows it whatever range is picked).
+  const empty = await getPRTimelineTool.handler!(mkCtx(fakeSb({ workout_log_exercises: rows }).sb), {
+    exerciseId: "Deadlift",
+    from: "2026-06-01",
+    to: "2026-06-30",
+  });
+  assertEquals(empty.pr_count, 0);
+  assertEquals(empty.notes.includes("First log 1 Feb: 90 kg · now 120 kg"), true);
+  // B-pass F5: with a journey the exercise has history, so no "check the exercise name" advice beside it
+  assertEquals(empty.notes.some((n) => n.includes("Check the exercise name")), false);
+  assertEquals(empty.notes.some((n) => n.includes("has logged history")), true);
+});
+
+Deno.test("getPRTimeline — OI-603: one PR on record says so without denying a trend the journey line then gives", async () => {
+  const { sb } = fakeSb({
+    workout_log_exercises: [await row("2026-09-01", { weight_kg: 100 }), await row("2026-09-08", { weight_kg: 90, is_pr: false })],
+  });
+  const r = await getPRTimelineTool.handler!(mkCtx(sb), { exerciseId: "Deadlift" });
+  assertEquals(r.pr_count, 1);
+  assertEquals(r.notes.includes('Only one PR on record for "Deadlift".'), true);
+  assertEquals(r.notes.some((n) => n.includes("Not enough data")), false);
+  assertEquals(r.notes.includes("First log 1 Sep: 100 kg · now 100 kg"), true);
 });
 
 Deno.test("getPRTimeline — `to` and `from` bound the RESOLVED day: a later PR and an earlier PR are excluded", async () => {
