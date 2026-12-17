@@ -253,7 +253,25 @@ void main() {
     expect(find.text(kCustomSetsBoundMessage), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '');
     await _save(tester);
-    expect(_error, findsNothing);
+    // OI-604 (d4f604): the early stop now says why (the one name rule); the
+    // old reason is gone, nothing is written.
+    expect(find.text(kCustomSetsBoundMessage), findsNothing);
+    expect(find.text('Exercise name cannot be empty.'), findsOneWidget);
     expect(_rows(), isEmpty);
+  });
+
+  testWidgets('OI-604: a name of only spaces is refused with the rule\'s '
+      'message; a one-character name saves', (tester) async {
+    await ensureHive(tester);
+    await _clear(tester);
+    await _pumpSheet(tester);
+    await tester.enterText(find.byType(TextField).first, '   ');
+    await _save(tester);
+    expect(find.text('Exercise name cannot be empty.'), findsOneWidget);
+    expect(_rows(), isEmpty);
+    await tester.enterText(find.byType(TextField).first, 'A');
+    await _save(tester);
+    expect(find.text('Exercise name cannot be empty.'), findsNothing);
+    expect(_rows().length, 1);
   });
 }
