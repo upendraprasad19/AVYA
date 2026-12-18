@@ -236,8 +236,11 @@ export function carbsStdCapFor(strategy: DietStrategyKey, foodType: FoodTypeKey)
 // app caps them, both through the port `_shared/diet_filter.ts` (`passesFoodType`, `itemCarbCapFor`;
 // one fixture with the app). So: every row of every food type goes through `passesFoodType` (the
 // column filters above stay as the query's pre-filter); only a planned Keto day caps carbs (6 g per
-// standard serving, protein powders left out); Low carb and a vegan on Keto get NO per-food cap and
-// one note instead (the app plans Low carb by the day's carbs target).
+// standard serving, protein powders left out); Low carb and a vegan on Keto get NO per-food cap (the
+// app plans Low carb by the day's carbs target). For them the coach's own ranking lists the picks at
+// or under LOW_CARB_PREFER_CARBS_G first and still leaves protein powders out, and one note says so
+// (B-pass finding 1: with no cap and a ranking by protein alone, the five picks were protein shakes
+// of 36 to 140 g carbs; a preference never empties the answer, a cap could).
 // Kept beside the port, the coach's own (docs/architecture/coach-one-rule.md rows):
 //   - a capsule is never a meal suggestion for an eggetarian or a pescatarian (CAPSULE_RE on their
 //     is_veg = false rows, where it ran before);
@@ -251,8 +254,10 @@ export function carbsStdCapFor(strategy: DietStrategyKey, foodType: FoodTypeKey)
 export function suggestMealAppDietFilterOff(): boolean {
   return Deno.env.get("DISABLE_SUGGESTMEAL_APP_DIET_FILTER") === "true";
 }
+/** The coach's own: a Low carb caller's picks at or under this many grams of carbs per serving rank first. */
+export const LOW_CARB_PREFER_CARBS_G = 25;
 export const LOW_CARB_PLAN_NOTE =
-  "Diet strategy: Low carb. The app plans Low carb by the day's carbs target, not per food: picks are not filtered by carbs, so prefer the lower-carb ones and say the carbs.";
+  `Diet strategy: Low carb. The app plans Low carb by the day's carbs target, not per food, so no pick is filtered out by carbs: picks at or under ${LOW_CARB_PREFER_CARBS_G} g carbs per serving are listed first and protein powders are left out. Say each pick's carbs.`;
 
 /**
  * The caller's stored food type and strategy; null when the read failed.
@@ -435,6 +440,9 @@ async function defaultHandler(
   const carbCap = appFilter
     ? itemCarbCapFor(strategy, stored ?? "vegan")
     : carbsStdCapFor(strategy, stored ?? "vegan");
+  // OI-599: no per-food cap for Low carb, or for a vegan on Keto (planned as Low carb). `strategy` is
+  // already "balanced" for a non-PRO caller, a failed profile read and the strategy switch.
+  const lowCarbPlan = appFilter && carbCap === null && (strategy === "low_carb" || strategy === "keto");
   if (carbCap !== null) {
     // Pushed before any early return, so an empty answer names the cap too
     // (B-pass seat A finding 1). A vegan keto caller gets the low carb cap
@@ -443,23 +451,26 @@ async function defaultHandler(
       `Filtered for diet strategy: ${carbCap === KETO_CARBS_STD_CAP ? "Keto" : "Low carb"} ` +
         `(at most ${carbCap} g carbs per serving; protein powders left out).`,
     );
-  } else if (appFilter && (strategy === "low_carb" || strategy === "keto")) {
-    // OI-599: no per-food cap for Low carb, or for a vegan on Keto (planned as Low carb). Pushed
-    // where the old filter line was, so an empty answer carries it. `strategy` is already
-    // "balanced" for a non-PRO caller, a failed profile read and the strategy switch.
+  } else if (lowCarbPlan) {
+    // Pushed where the old filter line was, so an empty answer carries it.
     notes.push(LOW_CARB_PLAN_NOTE);
   }
 
   const foodQuery = (main: boolean) => {
-    // B-pass finding 6: the veg tables hold more rows than the limit (1,241
-    // veg, 637 vegan in the asset), so the rows kept are the most
-    // protein-rich, not an arbitrary slice.
+    // B-pass finding 6: the veg tables hold more rows than the limit (about
+    // 1,250 veg and 640 vegan rows in the asset), so the rows kept are the
+    // most protein-rich, not an arbitrary slice.
     const q = main
       ? sb.from("food_database").select(cols).order("protein_std", { ascending: false }).limit(500)
       : sb.from("food_database").select(cols).order("protein_std", { ascending: false }).limit(250);
     // PostgREST applies every filter before the limit, so the 500 rows kept
     // are the most protein-rich rows UNDER the cap (all three query sites).
-    const capped = carbCap === null ? q : q.lte("carbs_std", carbCap).neq("category", "supplements");
+    // A Low carb plan has no cap; protein powders stay out of it, as under a cap.
+    const capped = carbCap !== null
+      ? q.lte("carbs_std", carbCap).neq("category", "supplements")
+      : lowCarbPlan
+      ? q.neq("category", "supplements")
+      : q;
     return args.cuisine === "indian" ? capped.eq("is_indian", true) : capped;
   };
 
@@ -565,7 +576,14 @@ async function defaultHandler(
   const ideal = args.remainingKcal * 0.7;
   // `null >= 0` is TRUE in JS: an unknown protein (an own food) is never a hit, whatever the target.
   const isHit = (p: AnyPick): boolean => p.protein_g !== null && p.protein_g >= minProtein;
+  // Low carb plan only: a pick KNOWN to hold at most LOW_CARB_PREFER_CARBS_G of carbs ranks before
+  // every other pick (a preference, never a filter; an unknown carbs value is not known to be low).
+  const lowCarbFirst = (p: AnyPick): number =>
+    lowCarbPlan && p.carbs_g !== null && p.carbs_g <= LOW_CARB_PREFER_CARBS_G ? 1 : 0;
   candidates.sort((a, b) => {
+    const aLow = lowCarbFirst(a);
+    const bLow = lowCarbFirst(b);
+    if (aLow !== bLow) return bLow - aLow;
     const aHits = isHit(a) ? 1 : 0;
     const bHits = isHit(b) ? 1 : 0;
     if (aHits !== bHits) return bHits - aHits;

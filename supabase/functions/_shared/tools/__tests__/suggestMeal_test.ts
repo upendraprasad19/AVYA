@@ -364,7 +364,7 @@ Deno.test("Unit 2b B-pass 2: on the bundled asset the stricter vegan rule keeps 
   const kept = vegan.filter(veganRowAllowed);
   const dropped = vegan.filter((n) => !veganRowAllowed(n));
   console.log(`[vegan scan] ${kept.length} of ${vegan.length} kept; dropped: ${dropped.join(" | ")}`);
-  // Measured 2026-11-14 (643 is_vegan rows after Unit 1's asset, 637 before):
+  // Measured 2026-11-14 (643 is_vegan rows after Unit 1's asset, 637 before; 638 since OI-599's five tags):
   // both rules keep the same rows, so the stricter rule loses no real plant row.
   assert(vegan.length >= 600, `precondition: the asset's vegan rows (${vegan.length})`);
   assertEquals(kept, oldKept);
@@ -613,17 +613,18 @@ Deno.test("OI-599: PRO low carb and a vegan on keto have NO per-food cap; one no
     assert(foodCalls(calls).length > 0, "precondition: the food query ran");
     for (const c of foodCalls(calls)) {
       assert(!c.filters.some((f) => f[1] === "carbs_std"), JSON.stringify(profile));
-      assert(!c.filters.some((f) => f[1] === "category"), JSON.stringify(profile));
     }
     assertEquals(res.notes.filter((n: string) => n === LOW_CARB_PLAN_NOTE).length, 1, JSON.stringify(profile));
     assertEquals(res.notes[0], LOW_CARB_PLAN_NOTE, "pushed where the old filter line was: first");
     assert(!res.notes.some((n: string) => n.startsWith("Filtered for diet strategy")));
-    // protein powders are offered again (they rank first on protein per kcal)
-    assert(names(res).includes("Soy Protein Isolate"), JSON.stringify(names(res)));
+    // protein powders stay out, as under a cap (they would fill the five picks), by the category alone
+    for (const c of foodCalls(calls)) assert(hasFilter(c, "neq", "category", "supplements"), JSON.stringify(profile));
+    assert(!names(res).includes("Soy Protein Isolate"), JSON.stringify(names(res)));
   }
-  // every veg row reaches the ranking, whatever its carbs
+  // every veg food reaches the ranking, whatever its carbs
   const { res } = await strategyRun({ diet_preference: "veg", diet_strategy: "low_carb" });
-  assertEquals(res.total_candidates_searched, CARB_FOODS.filter((f) => f.is_veg).length);
+  assertEquals(res.total_candidates_searched, CARB_FOODS.filter((f) => f.is_veg && f.category !== "supplements").length);
+  assert(CARB_FOODS.some((f) => f.is_veg && f.carbs_std > 25), "precondition: the fixture holds a veg row over 25 g");
   // an empty answer carries the note too
   const empty = await strategyRun({ diet_preference: "veg", diet_strategy: "low_carb" }, { args: { remainingKcal: 1 } });
   assertEquals(empty.res.top_picks.length, 0, "precondition");

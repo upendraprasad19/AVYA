@@ -13,6 +13,12 @@
 //     food's carbs; Low carb is planned to the day's carbs target, and a vegan on Keto is planned
 //     as Low carb.
 //
+// Stated limit (B-pass finding 3): both sides lower-case the name with their runtime's own
+// `toLowerCase()`, and the two tables differ outside ASCII (a capital dotted I, U+0130, and a few
+// hundred Cherokee, Georgian and Armenian letters). Every pattern word is ASCII and no library name
+// is affected (all 1,444 checked); a community row typed with such a letter inside a pattern word
+// could read differently on the two sides.
+//
 // `_shared/testdata/diet_filter_fixture.json` is WRITTEN from the app's code by
 // test/contracts/server_diet_filter_parity_test.dart and read by `diet_filter_test.ts`: the
 // pattern strings, the rewrites and the two exact-name lists below must equal the fixture's, so a

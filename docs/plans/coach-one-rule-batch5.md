@@ -886,3 +886,9 @@ regexes with NO `i` flag; the literal hand-row table also pins the vegan and veg
 - Live, read-only, 2026-12-18: `food_database` holds 1,431 rows, none with a missing tag, 196 with
   `is_veg = false`; the five rows exist under the derived ids with `is_vegan = true`.
 - The new OI is OI-699.
+- B-pass fold (review `docs/reviews/65c7ef288-review.md`, 0 P0 / P1, 1 P2, 4 P3): with no cap and a ranking by
+  protein alone a Low carb caller's five picks were protein shakes of 36 to 140 g carbs, so the "Stated"
+  consequence above ("powders are offered again", "prefer the lower-carb ones") is REPLACED: a Low carb plan
+  lists the picks known to hold at most 25 g carbs per serving first (a preference, never a filter), keeps
+  protein powders out, and the note says exactly that. A handler test now pins the `isVeg` narrowing on the
+  single-query path.

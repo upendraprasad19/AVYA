@@ -8,6 +8,7 @@ import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.t
 import { fakeSb } from "./fake_sb.ts";
 import {
   LOW_CARB_PLAN_NOTE,
+  LOW_CARB_PREFER_CARBS_G,
   ownCarbsUnknownNote,
   suggestMealAppDietFilterOff,
   suggestMealTool,
@@ -251,5 +252,62 @@ Deno.test("Keto (not vegan) keeps the 6 g cap and leaves powders out, on every q
     assert(!names(res).includes("Masala Peanuts") && !names(res).includes("Whey Isolate"), diet);
     assert(res.notes.includes("Filtered for diet strategy: Keto (at most 6 g carbs per serving; protein powders left out)."));
     assert(!res.notes.includes(LOW_CARB_PLAN_NOTE));
+  }
+});
+
+// ---------- review fold (B-pass of 65c7ef288) ----------
+
+Deno.test("B-pass 1: Low carb lists picks at or under 25 g carbs first, never drops a higher-carb food, and leaves powders out", async () => {
+  assertEquals(LOW_CARB_PREFER_CARBS_G, 25);
+  assert(LOW_CARB_PLAN_NOTE.includes("at or under 25 g carbs per serving are listed first"));
+  // five protein-dense high-carb foods outrank the low-carb ones on protein alone
+  const dense = [1, 2, 3, 4, 5].map((i) => lib(`Dense Shake ${i}`, true, true, { protein_std: 60 + i, carbs_std: 40 + i }));
+  const foods = [
+    ...dense,
+    lib("At The Line", true, true, { protein_std: 12, carbs_std: 25 }),
+    lib("Just Over", true, true, { protein_std: 59, carbs_std: 25.1 }),
+    lib("Low Tofu", true, true, { protein_std: 20, carbs_std: 4 }),
+    lib("Whey Isolate", true, false, { protein_std: 80, carbs_std: 2, category: "supplements" }),
+  ];
+  for (const profile of [{ diet: "veg", strategy: "low_carb" }, { diet: "vegan", strategy: "keto" }]) {
+    const { res } = await run(foods, profile);
+    // the two known-low picks first (by protein among themselves), then the best of the rest
+    assertEquals(names(res), ["Low Tofu", "At The Line", "Dense Shake 5", "Dense Shake 4", "Dense Shake 3"], JSON.stringify(profile));
+    assertEquals(res.total_candidates_searched, 8, "no food is dropped for its carbs; the powder is");
+    assertEquals(res.notes[0], LOW_CARB_PLAN_NOTE);
+  }
+  // a protein target does not outrank the preference: a low-carb miss still comes before a high-carb hit
+  const target = await run(foods, { diet: "veg", strategy: "low_carb", args: { remainingProteinG: 30 } });
+  assertEquals(names(target.res).slice(0, 2), ["Low Tofu", "At The Line"]);
+  // Balanced and Keto rank as before: protein first
+  const balanced = await run(foods, { diet: "veg", strategy: "balanced" });
+  assertEquals(names(balanced.res)[0], "Whey Isolate");
+  assertEquals(names(balanced.res).includes("Low Tofu"), false);
+  const free = await run(foods, { diet: "veg", strategy: "low_carb", isPro: false });
+  assertEquals(names(free.res)[0], "Whey Isolate");
+  // the switch: the old cap (nothing over 25 g at all)
+  const old = await run(foods, { diet: "veg", strategy: "low_carb", env: OFF });
+  assertEquals(names(old.res), ["Low Tofu", "At The Line"]);
+});
+
+Deno.test("B-pass 1: a saved food with unknown carbs is not known to be low: it ranks after the known-low picks", async () => {
+  const foods = [lib("Low Tofu", true, true, { protein_std: 5, carbs_std: 4 }), lib("Rice Bowl", true, true, { protein_std: 6, carbs_std: 60 })];
+  const saved = [own("Mystery Mix", { carbs_per_100g: null, protein_per_100g: 40 }), own("Known Shake", { carbs_per_100g: 2, protein_per_100g: 3 })];
+  const { res } = await run(foods, { strategy: "low_carb", saved });
+  const order = names(res);
+  assert(order.indexOf("Low Tofu") < order.indexOf("Mystery Mix"), JSON.stringify(order));
+  assert(order.indexOf("Known Shake") < order.indexOf("Mystery Mix"), JSON.stringify(order));
+  assert(order.includes("Rice Bowl") && order.includes("Mystery Mix"));
+});
+
+Deno.test("B-pass 2: the model's isVeg narrows the rule too: a row tagged vegetarian that only the egg or fish exception admits is not offered", async () => {
+  // tagged vegetarian, named exactly as a non-veg list entry: the veg rule rejects it, the eggetarian and
+  // pescatarian rules admit it through the egg family, a non-vegetarian is offered everything
+  const foods = [lib("Moong Dal", true, true), lib("Egg (Whole, boiled)", true, true)];
+  for (const diet of ["eggetarian", "pescatarian", "non_veg"]) {
+    const wide = await run(foods, { diet });
+    assertEquals(names(wide.res).sort(), ["Egg (Whole, boiled)", "Moong Dal"], diet);
+    const narrowed = await run(foods, { diet, args: { isVeg: true } });
+    assertEquals(names(narrowed.res), ["Moong Dal"], `${diet} with isVeg`);
   }
 });
