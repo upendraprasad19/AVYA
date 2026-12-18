@@ -21159,10 +21159,10 @@ concepts:
       restore and scan (server_plateau_scan_parity_test.dart). Readers: weekly-report's STRATEGIC tone (plateauToneLine:
       the first flat lift, never STRATEGIC on an unavailable scan; toneInstructionFor runs the scan only when neither
       CEREMONIAL nor MIRROR applies); plateau-alert since Landing 4d-iii (diagnose 4d3a1f; concept
-      server_plateau_notices). B-pass round: the app's exercise box also holds
-      the approved community rows (no exercise_type), so a name an approved user_custom_exercises row carries is never
-      compound on the server (equal to the app or quieter; loadActiveLibrary reads both tables, either failing is
-      unavailable); a library read with no cloud row is unavailable.
+      server_plateau_notices). OI-610 (diagnose b5f610): the compound test reads the library row alone; the app's
+      exercise box holds the bundled rows only since OI-568, so the earlier rule (a name an approved community row
+      carries is never compound) and its second table read are gone; loadActiveLibrary reads exercise_library, a failed
+      read or a library with no cloud row is unavailable.
     writers:
       - file: lib/core/services/workout_write_service.dart
         line_range: 145-364
