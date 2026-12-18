@@ -1699,5 +1699,14 @@
     "diagnose": "c4d9e1",
     "slug": "revoke_client_grants_oi184_oi78",
     "note": "OI-184 + OI-78 (founder 'approved' 2026-12-15): REVOKE ALL on usage_counters, account_deletion_log, admin_metrics_daily, cron_call_log, subscriptions, promo_code_uses and the sequences cron_call_log_id_seq, admin_metrics_daily_id_seq from PUBLIC/anon/authenticated (SELECT kept for authenticated on subscriptions and promo_code_uses); REVOKE EXECUTE from PUBLIC/anon/authenticated + GRANT service_role on get_users_with_message_count, match_memories, morning_alert_pick_quarter, cleanup_usage_counters. Self-contained BEGIN/COMMIT with SET LOCAL lock_timeout 5s. Rehearsed in local docker (test/sql/revoke_client_grants_oi184_oi78_local.sh, 31 cases + 7 mutants). Applied via MCP apply_migration (schema_migrations version 20261215065050). Live verify before: 102 violations (82 table, 12 sequence, 8 function); after: 0, authenticated keeps SELECT on subscriptions/promo_code_uses, no INSERT, anon none, RLS still on. Rollback: inline commented GRANT block at file end."
+  },
+  {
+    "migration": "212",
+    "applied_at": "2026-12-18T08:09:54+05:30",
+    "hash": "sha256:36c4436d6f6b4e6e4b20044c1e3b7f10c84228e0504f9ad382a89a05af344f8e",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "b5c599",
+    "slug": "coach_vegan_tags",
+    "note": "OI-699 step 1 (founder go in chat 2026-12-18). Data-only: is_vegan true -> false on five food_database rows that hold dairy or honey (Vada Pav, Pav Bhaji, Cold Coffee, Honey Chilli Potato, Honey), as the app asset does at seed v12; each row guarded (exactly one vegan row per id or the whole change aborts). Reviewed as the draft test/sql/coach_vegan_tags_draft.sql (PR 559), copied byte for byte (cmp identical; the file therefore keeps the draft's DRAFT header line) and rehearsed on this exact file in local docker (test/sql/coach_vegan_tags_local.sh, 10 cases, ALL PASSED) before the apply. Live read before: the five rows present, is_veg true, is_vegan true. Applied via MCP apply_migration (schema_migrations version 20261218023954). Live read after: the five rows is_veg true, is_vegan false; 1431 rows, 626 vegan, 196 not vegetarian (unchanged). The cloud table is 13 rows short of the app asset (1444 rows, 638 vegan after the same five): 5 pulses, 5 staples, 1 dairy, 1 nuts_seeds, 1 vegetables, 12 of them vegan; filed as OI-700, not caused by this migration. SET LOCAL lock_timeout takes effect because the MCP applier wraps the file in a transaction; the DO block is atomic on its own. Rollback: inline (the commented UPDATE at the file's end)."
   }
 ]
