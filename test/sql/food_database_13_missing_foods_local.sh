@@ -3,11 +3,11 @@
 # supabase/postgres container. Never touches prod. Fixture: public.food_database with the live column set and
 # check constraint, holding a row for every asset food EXCEPT the 13 (the cloud's state: 1,431 rows).
 # Usage: bash test/sql/food_database_13_missing_foods_local.sh   (exit 0 = every case passed)
-#   F=<path> overrides the file under test (default: the draft test/sql/food_database_13_missing_foods_draft.sql).
+#   F=<path> overrides the file under test (default: the applied supabase/migrations/213_food_database_13_missing_foods.sql; the draft it was copied from is deleted).
 set -u -o pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE/../.."
-F="${F:-$HERE/food_database_13_missing_foods_draft.sql}"
+F="${F:-$HERE/../../supabase/migrations/213_food_database_13_missing_foods.sql}"
 ASSET="$ROOT/assets/data/food_database.json"
 C="fd13-pgtest"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
