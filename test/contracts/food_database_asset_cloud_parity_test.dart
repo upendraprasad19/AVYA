@@ -8,8 +8,8 @@
 //   * the asset's rows, as cloud ids (uuid v5 of 'food_database|<asset id>', the rule of migrations 202 / 210 /
 //     212 / 213 / 214), equal the cloud's ids (count + sha256 of the sorted list);
 //   * each row's is_veg / is_vegan equals the cloud's (sha256 of the sorted `id|is_veg|is_vegan` lines);
-//   * the snapshot is not older than the newest migration that names food_database, so a migration that changes
-//     the table forces a fresh live read in the same commit.
+//   * the snapshot lists every migration file that names food_database, so a new one forces a fresh live read
+//     in the same commit.
 // When it fails: the asset gained, lost or re-tagged a row. Ship a reviewed migration that makes the cloud
 // equal, apply it, then run the snapshot's `query` live and record the answer (never compute the snapshot from
 // the asset: then the test compares the asset with itself).
@@ -51,8 +51,6 @@ List<String> differences(Map<String, Object> asset, Map<String, dynamic> cloud) 
         if (asset[k] != cloud[k]) '$k: asset ${asset[k]} vs cloud ${cloud[k]}',
     ];
 
-int? _migrationNumber(String name) => int.tryParse(RegExp(r'^(\d+)').firstMatch(name)?.group(1) ?? '');
-
 void main() {
   final rows = (jsonDecode(File('assets/data/food_database.json').readAsStringSync()) as List)
       .cast<Map<String, dynamic>>();
@@ -66,18 +64,21 @@ void main() {
             'from its `query` run live (OI-700).');
   });
 
-  test('the snapshot is read after the newest migration that names food_database', () {
-    final recordedAfter = int.parse(cloud['after_migration'] as String);
-    final newer = [
+  test('the snapshot is read after every migration that names food_database', () {
+    // Compared by file NAME, not by number: three migrations are date-named (20260330_...), so a numeric
+    // "newer than" would let one of them fail the test for good (review 7cef70579, F1).
+    final recorded = (cloud['migrations_naming_food_database'] as List).cast<String>();
+    final current = [
       for (final f in Directory('supabase/migrations').listSync().whereType<File>())
         if (f.path.endsWith('.sql') &&
-            (_migrationNumber(f.uri.pathSegments.last) ?? 0) > recordedAfter &&
+            !f.path.endsWith('all_migrations_combined.sql') &&
             f.readAsStringSync().contains('food_database'))
           f.uri.pathSegments.last,
-    ];
-    expect(newer, isEmpty,
-        reason: 'Migrations after ${cloud['after_migration']} name food_database: $newer. '
-            'Re-record $_snapshotPath from a live read after the apply and set after_migration.');
+    ]..sort();
+    expect(current, recorded,
+        reason: 'The migrations naming food_database changed since the live read of ${cloud['read_at']} '
+            '(recorded: $recorded). Re-record $_snapshotPath from its `query` run live after the apply '
+            'and list the new file.');
   });
 
   test('the snapshot is a live read: it carries the query and every fingerprint field', () {
