@@ -1349,3 +1349,48 @@ again (the one-read test red); the fixture's `compound: true` for Shadow Press Z
 red); the seed's exercise-box delete removed (the new test in the removal file red); [r2] in that new test the
 community key changed to sort AFTER the bundled id (its "before the delete" assertion red: proves the fixture
 really puts the community row first); the two registry-validator mutants of step 5.
+
+## OI-701. Eight doubtful vegan tags (founder decision 2026-12-18)
+
+Plan v3 (2026-12-18; round 1 CONVERGED with three P3 wording notes, folded; round 2 NOT-CONVERGED on one P2, the release order stated backwards, and three P3, folded and marked [r2]). Execution mode: inline, one worktree (`oi701-vegan-tags`), two PRs (the draft, then the apply record), the
+migration-212 pattern. Founder decision in chat: all six named items are not vegan (eight rows).
+
+### Change
+
+1. `assets/data/food_database.json`: `is_vegan` true -> false on F0591 Imarti, F0779 / F0780 / F0781 Thai Green / Red / Yellow Curry,
+   F1063 Kimchi, F1189 Worcestershire Sauce, F1222 Ferrero Rocher, F1364 Winkies Fruit Cake. `is_veg` and every other field unchanged.
+2. `lib/core/services/seed_service.dart`: `_foodLibraryVersion` 12 -> 13 with a dated comment (an installed food box re-seeds;
+   `putAll` keyed by id overwrites the rows).
+3. `supabase/functions/_shared/testdata/diet_filter_fixture.json`: re-recorded by `RECORD_DIET_FILTER_FIXTURE=1` from the app's code
+   (only the eight rows' tags change).
+4. Tests: `food_library_v4_upgrade_behavioral_test.dart` (every upgrade case ends at 13; a new v12 -> v13 case with the eight
+   rows tagged vegan first; the MIRROR case at 13), `server_diet_filter_parity_test.dart` (the asset's vegan count 638 -> 630; a
+   new test that the eight are not vegan, stay vegetarian and never pass the vegan filter).
+5. Cloud: `test/sql/doubtful_vegan_tags_draft.sql` (migration 212's body with the eight cloud ids, each row guarded; inline
+   rollback), `test/sql/doubtful_vegan_tags_local.sh` (212's rehearsal with eight rows: 10 checks),
+   `test/contracts/doubtful_vegan_tags_draft_pin_test.dart` (212's pin test: the whole text, the ids, the rollback, the asset).
+6. Docs: diagnose `d7a701`, OI-701 decision note, SoT seed-version text and the shifted `seed_service.dart` ranges, [r2] and
+   the seed-version phrase in `lib/features/nutrition/CLAUDE.md` (the curated-generator row: 12 -> 13 with OI-701).
+7. After review and merge: read the eight rows live, mint the number, `cp` + `cmp`, rehearse that file, apply (the founder's go
+   of 2026-12-18 covers it), ledger entry, delete the draft, re-point the pin test and the rehearsal; close OI-701 in that commit
+   with the stated limit (the asset's remaining 630 vegan tags were not checked row by row).
+
+### Stated
+
+- No Edge Function changes, so no deploy: `suggestMeal` reads the cloud table and follows the apply at once.
+- [r2] Order: the CLOUD moves first (the apply follows the merge), the app only when a build carrying food library v13 is
+  installed (the next APK, which the founder starts; the web app at its next deploy). From the apply until then the coach no
+  longer offers the eight to a vegan, but the app's food search and the Diet chart's Search any food still do (days or weeks,
+  not hours). The parity fixture is written from the asset and no CI job compares it with live data, so nothing reddens in
+  that window.
+- [r2] A diet plan a vegan already generated holds food ids, not tags: a stored plan that includes one of the eight keeps it
+  until it is regenerated. None of the eight is in `kDietPlanCatalog` or a swap list, so the curated generator never offered
+  them; only the legacy path or a hand search could have put one there. Saved meals and `user_custom_foods` carry no
+  `is_vegan`, so no tag copy escapes.
+- `is_veg` stays true, so a vegetarian is still offered fish-sauce curries and anchovy sauce; not asked, not changed.
+
+### Mutants
+
+Seed version left at 12 (the v12 -> v13 case red); one id, the guard, the lock timeout and a second column in the draft (pin test
+red); the guard in the rehearsal (3 FAIL lines).
+

@@ -2522,7 +2522,7 @@ concepts:
       - file: assets/data/food_database.json
         method: weight_unit ml on the audited liquid rows (guarded by test/contracts/food_weight_unit_asset_test.dart)
       - file: lib/core/services/seed_service.dart
-        method: _foodLibraryVersion 9 (an installed box gains the field only through the bump; now 12 (v11 = 16 ghee / oil rows, OI-685; v12 = five vegan tags, OI-599), concept food_library_nutrient_values)
+        method: _foodLibraryVersion 9 (an installed box gains the field only through the bump; now 13 (v11 = 16 ghee / oil rows, OI-685; v12 = five vegan tags, OI-599; v13 = eight doubtful vegan tags, OI-701), concept food_library_nutrient_values)
       - file: supabase/migrations/202_food_database_weight_unit.sql
         method: the cloud half (programme step 6e part 2a, OI-590, applied 2026-12-06) - adds food_database.weight_unit and marks the same 145 ids ml behind a count guard
       - file: supabase/functions/promote-community-item/index.ts
@@ -2579,7 +2579,7 @@ concepts:
       - file: assets/data/food_database.json
         method: the four corrected rows (guarded by test/contracts/food_library_calories_macros_test.dart)
       - file: lib/core/services/seed_service.dart
-        method: _foodLibraryVersion 12 (v10 OI-626, v11 OI-685, v12 OI-599) and _seedFoods (putAll keyed by id overwrites the old row)
+        method: _foodLibraryVersion 13 (v10 OI-626, v11 OI-685, v12 OI-599, v13 OI-701) and _seedFoods (putAll keyed by id overwrites the old row)
       - file: supabase/migrations/205_food_database_calories_macros_repair.sql
         method: the cloud half (OI-626, applied 2026-12-07 on the founder's go), a DO block of four UPDATEs each guarded by the old wrong value and a row count (rehearsed by test/sql/food_database_calories_macros_repair_local.sh)
     readers:
@@ -2616,7 +2616,7 @@ concepts:
       - file: scripts/patch_food_database_v4.dart
         method: main (imports kDietPlanCatalog; one-shot, idempotent)
       - file: lib/core/services/seed_service.dart
-        method: _seedFoods (putAll at food_library_version 12; v5 flips the 14 Unit 3b Low carb / Keto ids to true, v6 the 5 Low carb plan ids, v7 the 10 swap-only ids, v8 sets F0362 Surmai false, v9 adds weight_unit ml to 145 liquid rows, v10 corrects four rows' nutrient columns)
+        method: _seedFoods (putAll at food_library_version 13; v5 flips the 14 Unit 3b Low carb / Keto ids to true, v6 the 5 Low carb plan ids, v7 the 10 swap-only ids, v8 sets F0362 Surmai false, v9 adds weight_unit ml to 145 liquid rows, v10 corrects four rows' nutrient columns)
     readers:
       - file: lib/features/nutrition/services/diet_plan_swap.dart
         method: swapAlternatives
@@ -3701,7 +3701,7 @@ concepts:
           set. Own-only RLS means every row it can read is the caller's own
           approved food; the read filter hides it.
       - file: lib/core/services/seed_service.dart
-        line_range: 409-446
+        line_range: 418-455
         method: _removeOwnFoodCopies
         semantic: hive-delete (account-owned foodBox rows, once per device)
     readers:
@@ -3764,7 +3764,7 @@ concepts:
         method: communityPullRemovedEnabled
         semantic: kill-switch read (configBox)
       - file: lib/core/services/seed_service.dart
-        line_range: 448-499
+        line_range: 457-508
         method: _removePulledCommunityCopies (+ its test entry)
         semantic: hive-delete (account-owned foodBox rows and exerciseBox rows, once per device)
     readers:
@@ -15624,7 +15624,7 @@ concepts:
         method: scripts/repair_exercise_library_v12.js (repairText, mergeDuplicates, relabel, dropPlates)
         notes: v12 (Batch A) — 136 un-shifted text rows, cues one per item, 7 duplicates retired (name_aliases + merged_ids on the kept row), E172/E163 labels, E207/E179 plate keys dropped
       - file: lib/core/services/seed_service.dart
-        line_range: 357-407
+        line_range: 366-416
         method: _exerciseLibraryVersion (11→12) + retiredLibraryIds + pruneRetired after putAll in _seedExercises
         notes: putAll never deletes, so the prune is what removes a retired row from an existing install
       - file: supabase/migrations/162_reseed_exercise_library.sql

@@ -294,11 +294,12 @@ void main() {
         if (p[i] == 'y') counts[i]++;
       }
     }
-    // vegan, veg, eggetarian, pescatarian. Vegan is 638 since the five tags
+    // vegan, veg, eggetarian, pescatarian. Vegan was 638 once the five tags
     // were corrected (Vada Pav, Pav Bhaji, Cold Coffee, Honey Chilli Potato,
-    // Honey), the number the coach's own name check gave before it left the
-    // library path (OI-699 step 2).
-    expect(counts, [638, 1248, 1283, 1340]);
+    // Honey; OI-599), and is 630 since the eight doubtful tags were corrected
+    // (OI-701, food library v13). The other three counts do not move: is_veg
+    // stays true on all thirteen rows.
+    expect(counts, [630, 1248, 1283, 1340]);
   });
 
   test('the five corrected rows are not vegan and stay vegetarian', () {
@@ -306,6 +307,15 @@ void main() {
     for (final id in ['F0055', 'F0056', 'F0068', 'F0262', 'F0723']) {
       expect(byId[id]!['is_vegan'], isFalse, reason: id);
       expect(byId[id]!['is_veg'], isTrue, reason: id);
+    }
+  });
+
+  test('the eight doubtful rows (OI-701, founder 2026-12-18) are not vegan and stay vegetarian', () {
+    final byId = {for (final a in _assetRows()) a['id']: a};
+    for (final id in ['F0591', 'F0779', 'F0780', 'F0781', 'F1063', 'F1189', 'F1222', 'F1364']) {
+      expect(byId[id]!['is_vegan'], isFalse, reason: id);
+      expect(byId[id]!['is_veg'], isTrue, reason: id);
+      expect(_passOf(byId[id]!)[0], isNot('y'), reason: '$id must not reach a vegan');
     }
   });
 

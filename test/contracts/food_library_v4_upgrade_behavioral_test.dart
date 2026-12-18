@@ -47,6 +47,12 @@
 // F0262, F0723), so a v11 box re-seeds. The v11 case puts the old tag back on
 // those rows first. Mutant: leave _foodLibraryVersion at 11.
 //
+// Doubtful vegan tags (2026-12-18, OI-701, founder decision): v13 sets is_vegan
+// false on eight rows whose usual recipe or label holds an animal product
+// (F0591, F0779, F0780, F0781, F1063, F1189, F1222, F1364), so a v12 box
+// re-seeds. The v12 case puts the old tag back on those rows first. Mutant:
+// leave _foodLibraryVersion at 12.
+//
 // A plain test(), not testWidgets: real file I/O inside testWidgets hangs
 // (CLAUDE.md section 4.9).
 library;
@@ -161,9 +167,9 @@ void main() {
   setUp(() async => tempDir = await setUpHiveForTests());
   tearDown(() async => tearDownHiveForTests(tempDir));
 
-  test('the version constant is 12', () {
+  test('the version constant is 13', () {
     final src = File('lib/core/services/seed_service.dart').readAsStringSync();
-    expect(RegExp(r'static const int _foodLibraryVersion = 12;').hasMatch(src),
+    expect(RegExp(r'static const int _foodLibraryVersion = 13;').hasMatch(src),
         isTrue);
   });
 
@@ -185,7 +191,7 @@ void main() {
     }
   });
 
-  test('a v6 food box ends at v12 with the 10 swap-only ids everyday', () async {
+  test('a v6 food box ends at v13 with the 10 swap-only ids everyday', () async {
     final hive = HiveService.instance;
     for (final r in _v6Rows()) {
       await hive.foodBox.put(r['id'], r);
@@ -201,10 +207,10 @@ void main() {
     }
     expect(_asJson(hive.foodBox.get('F0362'))['is_everyday'], isFalse,
         reason: 'Surmai left the catalog in v8');
-    expect(hive.configBox.get('food_library_version') as int, 12);
+    expect(hive.configBox.get('food_library_version') as int, 13);
   });
 
-  test('a v5 food box ends at v12 with the 5 vegan Low carb ids everyday',
+  test('a v5 food box ends at v13 with the 5 vegan Low carb ids everyday',
       () async {
     final hive = HiveService.instance;
     for (final r in _v5Rows()) {
@@ -221,10 +227,10 @@ void main() {
     }
     expect(_asJson(hive.foodBox.get('F0362'))['is_everyday'], isFalse,
         reason: 'Surmai left the catalog in v8');
-    expect(hive.configBox.get('food_library_version') as int, 12);
+    expect(hive.configBox.get('food_library_version') as int, 13);
   });
 
-  test('a v4 food box ends at v12 with the 14 + 5 + 10 ids everyday', () async {
+  test('a v4 food box ends at v13 with the 14 + 5 + 10 ids everyday', () async {
     final hive = HiveService.instance;
     for (final r in _v4Rows()) {
       await hive.foodBox.put(r['id'], r);
@@ -241,10 +247,10 @@ void main() {
     expect(_asJson(hive.foodBox.get('F0007'))['is_everyday'], isFalse);
     expect(_asJson(hive.foodBox.get('F0362'))['is_everyday'], isFalse,
         reason: 'Surmai left the catalog in v8');
-    expect(hive.configBox.get('food_library_version') as int, 12);
+    expect(hive.configBox.get('food_library_version') as int, 13);
   });
 
-  test('a v3 food box ends at v12 with the new rows and tags', () async {
+  test('a v3 food box ends at v13 with the new rows and tags', () async {
     final hive = HiveService.instance;
     for (final r in _v3Rows()) {
       await hive.foodBox.put(r['id'], r);
@@ -260,10 +266,10 @@ void main() {
     expect(_asJson(hive.foodBox.get('F0007'))['is_everyday'], isFalse);
     expect(_asJson(hive.foodBox.get('F0362'))['is_everyday'], isFalse,
         reason: 'Surmai left the catalog in v8');
-    expect(hive.configBox.get('food_library_version') as int, 12);
+    expect(hive.configBox.get('food_library_version') as int, 13);
   });
 
-  test('a v7 food box ends at v12 with F0362 (Surmai) no longer everyday',
+  test('a v7 food box ends at v13 with F0362 (Surmai) no longer everyday',
       () async {
     final hive = HiveService.instance;
     for (final r in _v7Rows()) {
@@ -279,10 +285,10 @@ void main() {
     expect(_asJson(hive.foodBox.get('F0362'))['is_everyday'], isFalse);
     expect(_asJson(hive.foodBox.get(stillEveryday))['is_everyday'], isTrue,
         reason: 'a catalog food keeps its flag');
-    expect(hive.configBox.get('food_library_version') as int, 12);
+    expect(hive.configBox.get('food_library_version') as int, 13);
   });
 
-  test('a v8 food box gains weight_unit ml on the audited liquids and ends at v12 '
+  test('a v8 food box gains weight_unit ml on the audited liquids and ends at v13 '
       '(the old rows are built from the asset, so strip the field first)',
       () async {
     final hive = HiveService.instance;
@@ -306,10 +312,10 @@ void main() {
     // A solid stays without the field (absent = grams).
     expect(_asJson(hive.foodBox.get('F0001')).containsKey('weight_unit'),
         isFalse);
-    expect(hive.configBox.get('food_library_version') as int, 12);
+    expect(hive.configBox.get('food_library_version') as int, 13);
   });
 
-  test('a v9 food box holding the four OLD rows ends at v12 with the four '
+  test('a v9 food box holding the four OLD rows ends at v13 with the four '
       'corrected rows and an untouched control row (OI-626)', () async {
     final hive = HiveService.instance;
     final oldRows = (jsonDecode(File(
@@ -340,7 +346,7 @@ void main() {
     expect(_asJson(hive.foodBox.get('F1346'))['carbs_per_100g'], 57.4);
     expect(_asJson(hive.foodBox.get('F1388'))['fat_per_100g'], 21.9);
     expect(_asJson(hive.foodBox.get('F1219'))['protein_per_100g'], 7.5);
-    expect(hive.configBox.get('food_library_version') as int, 12);
+    expect(hive.configBox.get('food_library_version') as int, 13);
   });
 
   test('Surmai is out of the catalog, kept in the asset, retired in the asset '
@@ -356,7 +362,7 @@ void main() {
   });
 
   test('a v10 food box gains weight_unit ml on ghee and the cooking oils and '
-      'ends at v12, solid fats stay grams, grams and nutrients untouched '
+      'ends at v13, solid fats stay grams, grams and nutrients untouched '
       '(OI-685)', () async {
     final hive = HiveService.instance;
     const fats = [
@@ -391,10 +397,10 @@ void main() {
       expect(got['standard_serving_g'], r['standard_serving_g']);
       expect(got['calories_std'], r['calories_std']);
     }
-    expect(hive.configBox.get('food_library_version') as int, 12);
+    expect(hive.configBox.get('food_library_version') as int, 13);
   });
 
-  test('a v11 food box holding the five rows tagged vegan ends at v12 with '
+  test('a v11 food box holding the five rows tagged vegan ends at v13 with '
       'them not vegan and still vegetarian (OI-599)', () async {
     final hive = HiveService.instance;
     const ids = ['F0055', 'F0056', 'F0068', 'F0262', 'F0723'];
@@ -417,15 +423,40 @@ void main() {
       expect(got['is_vegan'], isFalse, reason: id);
       expect(got['is_veg'], isTrue, reason: id);
     }
-    expect(hive.configBox.get('food_library_version') as int, 12);
+    expect(hive.configBox.get('food_library_version') as int, 13);
   });
 
-  test('MIRROR: a box already at v12 is not re-seeded', () async {
+  test('a v12 food box holding the eight doubtful vegan rows ends at v13 with '
+      'them not vegan and still vegetarian (OI-701)', () async {
+    final hive = HiveService.instance;
+    const ids = ['F0591', 'F0779', 'F0780', 'F0781', 'F1063', 'F1189', 'F1222', 'F1364'];
+    for (final r in _bundled()) {
+      // The v12 shape: the eight rows were tagged vegan.
+      await hive.foodBox
+          .put(r['id'], ids.contains(r['id']) ? {...r, 'is_vegan': true} : r);
+    }
+    for (final id in ids) {
+      expect(_asJson(hive.foodBox.get(id))['is_vegan'], isTrue,
+          reason: 'precondition $id');
+    }
+    await _markSeeded(hive, 12);
+
+    await SeedService.instance.seedIfNeeded();
+
+    for (final id in ids) {
+      final got = _asJson(hive.foodBox.get(id));
+      expect(got['is_vegan'], isFalse, reason: id);
+      expect(got['is_veg'], isTrue, reason: id);
+    }
+    expect(hive.configBox.get('food_library_version') as int, 13);
+  });
+
+  test('MIRROR: a box already at v13 is not re-seeded', () async {
     final hive = HiveService.instance;
     for (final r in _v3Rows()) {
       await hive.foodBox.put(r['id'], r);
     }
-    await _markSeeded(hive, 12);
+    await _markSeeded(hive, 13);
     await SeedService.instance.seedIfNeeded();
     expect(hive.foodBox.get('F1442'), isNull);
   });

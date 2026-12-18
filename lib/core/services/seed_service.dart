@@ -276,7 +276,16 @@ class SeedService {
   /// Pav Bhaji F0056, Cold Coffee F0068, Honey Chilli Potato F0262, Honey
   /// F0723) and become `is_vegan: false`; `is_veg` stays true. Without the
   /// bump an installed food box keeps offering them to a vegan.
-  static const int _foodLibraryVersion = 12;
+  ///
+  /// v13 (2026-12-18, OI-701, founder decision in chat): eight rows tagged
+  /// vegan whose usual recipe or label holds an animal product become
+  /// `is_vegan: false` (Imarti F0591, ghee; Thai Green / Red / Yellow Curry
+  /// F0779 / F0780 / F0781, fish sauce or shrimp paste; Kimchi F1063, fish
+  /// sauce or salted shrimp; Worcestershire Sauce F1189, anchovy; Ferrero
+  /// Rocher F1222, milk; Winkies Fruit Cake F1364, egg and milk solids);
+  /// `is_veg` stays true. Without the bump an installed food box keeps
+  /// offering them to a vegan.
+  static const int _foodLibraryVersion = 13;
   static const String _foodVersionKey = 'food_library_version';
 
   final HiveService _hive = HiveService.instance;
