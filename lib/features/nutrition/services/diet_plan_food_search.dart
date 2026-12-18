@@ -50,37 +50,106 @@ class DietPlanSearchHit {
   String get name => row['name'] as String? ?? id;
 }
 
-final RegExp _eggWords =
-    RegExp(r'\b(?:egg|eggs|omelette|omelet|bhurji|anda)\b');
+// ── The ONE name rule for the egg and fish exception (OI-599, plan
+// docs/plans/coach-one-rule-batch5.md PR 3). The coach's `suggestMeal` runs
+// the SAME three patterns and rewrites through its port
+// (supabase/functions/_shared/diet_filter.ts); the fixture
+// supabase/functions/_shared/testdata/diet_filter_fixture.json holds these
+// strings, so a word changed on one side only fails a test on that side.
+// Each constant is the whole regex source, matched on the lower-cased name
+// after the rewrites. A word list is a list: a meat or fish name outside it
+// behaves as a name with no such word.
 
-final RegExp _fishWords = RegExp(
+/// Egg words (whole words).
+const String kSearchEggPattern =
+    r'\b(?:egg|eggs|omelette|omelet|bhurji|anda)\b';
+
+/// Fish and seafood words. The first group matches as a substring
+/// ("Fishcake" is fish); the words added with the coach's list are whole
+/// words unless a substring cannot hide in another food name.
+const String kSearchFishPattern =
     r'fish|prawn|shrimp|salmon|tuna|\bcod\b|tilapia|scallop|mussel|anchov|'
-    r'sea bass|halibut|trout|snapper|mahi|macher|\bcrab|lobster|squid|'
-    r'sardine|pomfret|rohu|hilsa|surmai|mackerel|oyster|swordfish');
+    r'halibut|trout|snapper|mahi|macher|\bcrab|lobster|squid|'
+    r'sardine|pomfret|rohu|hilsa|surmai|mackerel|oyster|swordfish|'
+    r'\bbasa\b|seafood|sushi|sashimi|\bbangda\b|\bbass\b|\beels?\b|unagi|'
+    r'octopus|calamari|\bclams?\b|karimeen|\bkatla\b|bhetki|\bilish\b|'
+    r'chingri|kolambi|\brawas\b|bombil';
 
-final RegExp _meatWords = RegExp(
+/// Meat words: a name holding one has no egg or fish family.
+const String kSearchMeatPattern =
     r'chicken|mutton|lamb|beef|pork|keema|veal|goose|quail|lard|bacon|'
-    r'\bham\b|sausage|salami|goat|turkey|pepperoni|kebab|duck');
+    r'\bham\b|sausage|salami|goat|turkey|pepperoni|kebab|duck|'
+    r'murgh|gosht|kheema|kabab|seekh|tangdi|nihari|haleem|rogan|ribs|jerky|'
+    r'hot[ -]*dog|frankfurter|mcmuffin|meat|hamburger|\bspam\b|chorizo|'
+    r'prosciutto|pastrami|mortadella|wurst|venison|rabbit|kabob|shawarma|'
+    r'\bgyros?\b|\bdoner\b|biltong|bresaola';
 
-final RegExp _otherBirdEgg = RegExp(r'\b(?:duck|quail|goose)\s+eggs?\b');
+/// Phrases rewritten, in this order and everywhere they occur, BEFORE the
+/// three tests: Bombay duck is a fish; another bird's egg is an egg; the
+/// meat of a sea animal is that animal. `$1` in a replacement is the first
+/// group of the match.
+const List<({String pattern, String replacement})> kSearchNameRewrites = [
+  (pattern: r'\bbombay duck\b', replacement: 'bombil'),
+  (pattern: r'\b(?:duck|quail|goose)\s+eggs?\b', replacement: 'egg'),
+  (
+    pattern: r'\b(crab|lobster|prawn|shrimp|fish)[\s-]*meat\b',
+    replacement: r'$1',
+  ),
+];
 
-/// The family a FREE row (outside the catalog) counts as for `passesDiet`'s
-/// egg and fish exceptions: egg for an egg dish, fish for a fish dish, each
-/// only when the name holds no meat word; null otherwise (and when the name
-/// holds both egg and fish words).
+final RegExp _eggWords = RegExp(kSearchEggPattern);
+final RegExp _fishWords = RegExp(kSearchFishPattern);
+final RegExp _meatWords = RegExp(kSearchMeatPattern);
+final List<({RegExp re, String replacement})> _nameRewrites = [
+  for (final r in kSearchNameRewrites)
+    (re: RegExp(r.pattern), replacement: r.replacement),
+];
+
+/// The egg / fish family a food NAME reads as: none with a meat word, fish
+/// when it holds a fish word (also beside an egg word: "Tuna Egg Salad" is
+/// for a pescatarian, not an eggetarian), egg for an egg word, else none.
+DietFamily? searchNameFamily(String rawName) {
+  var name = rawName.toLowerCase();
+  for (final r in _nameRewrites) {
+    name = name.replaceAllMapped(
+      r.re,
+      (m) => m.groupCount >= 1
+          ? r.replacement.replaceAll(r'$1', m.group(1) ?? '')
+          : r.replacement,
+    );
+  }
+  if (_meatWords.hasMatch(name)) return null;
+  if (_fishWords.hasMatch(name)) return DietFamily.fish;
+  if (_eggWords.hasMatch(name)) return DietFamily.egg;
+  return null;
+}
+
+/// The family a row counts as for `passesDiet`'s egg and fish exceptions:
+/// the catalog family of its id, else [searchNameFamily] of its name.
 DietFamily? searchFamilyOf(Map<String, dynamic> row) {
   final id = row['id'] as String?;
   final known = id == null ? null : dietCatalogFamily(id);
   if (known != null) return known;
-  final name = (row['name'] as String? ?? '').toLowerCase();
-  final meatCheck = name.replaceAll(_otherBirdEgg, 'egg');
-  if (_meatWords.hasMatch(meatCheck)) return null;
-  final egg = _eggWords.hasMatch(name);
-  final fish = _fishWords.hasMatch(name);
-  if (egg && fish) return null;
-  if (egg) return DietFamily.egg;
-  if (fish) return DietFamily.fish;
-  return null;
+  return searchNameFamily(row['name'] as String? ?? '');
+}
+
+/// Does [row] suit [dietPreference]? The search's whole food-type rule, and
+/// the rule the coach's meal suggestions run through their port
+/// (`passesFoodType`). An approved COMMUNITY row (sync_community.dart)
+/// carries no `is_veg` / `is_vegan` tag, and `passesDiet` lets an untagged
+/// row through: it would offer a "Chicken Biryani" to a vegan (B-pass seat B
+/// finding 1, latent). The bundled asset is fully tagged (1444 of 1444), so a
+/// row whose tag this user's diet depends on is missing is hidden from
+/// everyone who is not a non-vegetarian (B-pass delta 6).
+bool searchPassesFoodType(Map<String, dynamic> row, String dietPreference) {
+  final dietType = foodTypeOf(dietPreference);
+  if (dietType != FoodType.nonVeg &&
+      (row['is_veg'] == null ||
+          (dietType == FoodType.vegan && row['is_vegan'] == null))) {
+    return false;
+  }
+  return DietPlanGenerator.passesDiet(row, dietPreference,
+      family: searchFamilyOf(row));
 }
 
 final RegExp _minorHidden = RegExp(
@@ -204,21 +273,7 @@ List<DietPlanSearchHit> searchDietPlanFoods({
     }
     if (tokens.isNotEmpty && !nameMatches(name)) continue;
     if (tokens.isEmpty && !powder) continue; // an empty query lists only powders
-    // An approved COMMUNITY row (sync_community.dart) carries no `is_veg` /
-    // `is_vegan` tag, and `passesDiet` lets an untagged row through: it would
-    // offer a "Chicken Biryani" to a vegan (B-pass seat B finding 1, latent).
-    // The bundled asset is fully tagged (1444 of 1444), so an untagged row is
-    // hidden from everyone who is not a non-vegetarian.
-    final dietType = foodTypeOf(dietPreference);
-    if (dietType != FoodType.nonVeg &&
-        (r['is_veg'] == null ||
-            (dietType == FoodType.vegan && r['is_vegan'] == null))) {
-      continue; // the tag this user's diet depends on is missing (B-pass delta 6)
-    }
-    if (!DietPlanGenerator.passesDiet(r, dietPreference,
-        family: searchFamilyOf(r))) {
-      continue;
-    }
+    if (!searchPassesFoodType(r, dietPreference)) continue;
     final lower = name.toLowerCase();
     final first = tokens.isEmpty ? '' : tokens.first;
     final rank = tokens.isEmpty

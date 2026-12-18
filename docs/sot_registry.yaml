@@ -1157,7 +1157,7 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: The one client reader; accepts quantity_g and unknown only with a non-empty saved_food_id.
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 258-573
+        line_range: 285-614
         method: ownNameAllowed + ownPicksFor + defaultHandler (OI-623, plan docs/plans/coach-suggest-own-foods.md)
         semantic: derived
         fields_read: [name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, standard_serving_g]
@@ -2142,7 +2142,7 @@ concepts:
     # map has two dozen readers of other fields (user_full_name owns that list).
     readers:
       - file: lib/features/nutrition/services/diet_plan_generator.dart
-        line_range: 1339-1376
+        line_range: 1347-1384
         method: passesDiet (normalises; eggetarian admits the egg family, pescatarian egg + fish, before both veg checks)
         semantic: filtered
         fields_read: [diet_preference via DietPlanInputs.dietPreference, is_veg, is_vegan, name, catalog family]
@@ -2192,7 +2192,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference]
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 201-573
+        line_range: 205-614
         method: readStoredProfile + handler (stored food type filters food_database by is_veg / is_vegan; egg/fish name rules for the is_veg = false rows; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE; the same row read carries diet_strategy since Unit 3b-2)
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
@@ -2311,7 +2311,7 @@ concepts:
         semantic: pass-through
         fields_read: [strategy_index]
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 201-573
+        line_range: 205-614
         method: "carbsStdCapFor + readStoredProfile + handler (Unit 3b-2: user_profile.diet_strategy through normalizeDietStrategy; only when the read succeeded, ctx.isPro and DISABLE_SUGGESTMEAL_DIET_STRATEGY is not exactly 'true'; keto caps carbs_std at 6 g, a vegan keto caller and low carb at 25 g, inside foodQuery before its literal limit, protein powders (category supplements) left out under a cap; the note is pushed before any early return; with the switch on or a free caller the read selects diet_preference alone; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE routes to legacyHandler, which keeps the pre-2b filters and applies no cap, and carries serving_unit and the ml note like the default handler)"
         semantic: filtered
         fields_read: [diet_strategy, carbs_std, category]
@@ -2512,7 +2512,7 @@ concepts:
       - file: assets/data/food_database.json
         method: weight_unit ml on the audited liquid rows (guarded by test/contracts/food_weight_unit_asset_test.dart)
       - file: lib/core/services/seed_service.dart
-        method: _foodLibraryVersion 9 (an installed box gains the field only through the bump; now 11 (v11 = 16 ghee / oil rows, OI-685), concept food_library_nutrient_values)
+        method: _foodLibraryVersion 9 (an installed box gains the field only through the bump; now 12 (v11 = 16 ghee / oil rows, OI-685; v12 = five vegan tags, OI-599), concept food_library_nutrient_values)
       - file: supabase/migrations/202_food_database_weight_unit.sql
         method: the cloud half (programme step 6e part 2a, OI-590, applied 2026-12-06) - adds food_database.weight_unit and marks the same 145 ids ml behind a count guard
       - file: supabase/functions/promote-community-item/index.ts
@@ -2569,7 +2569,7 @@ concepts:
       - file: assets/data/food_database.json
         method: the four corrected rows (guarded by test/contracts/food_library_calories_macros_test.dart)
       - file: lib/core/services/seed_service.dart
-        method: _foodLibraryVersion 11 (v10 OI-626, v11 OI-685) and _seedFoods (putAll keyed by id overwrites the old row)
+        method: _foodLibraryVersion 12 (v10 OI-626, v11 OI-685, v12 OI-599) and _seedFoods (putAll keyed by id overwrites the old row)
       - file: supabase/migrations/205_food_database_calories_macros_repair.sql
         method: the cloud half (OI-626, applied 2026-12-07 on the founder's go), a DO block of four UPDATEs each guarded by the old wrong value and a row count (rehearsed by test/sql/food_database_calories_macros_repair_local.sh)
     readers:
@@ -2606,7 +2606,7 @@ concepts:
       - file: scripts/patch_food_database_v4.dart
         method: main (imports kDietPlanCatalog; one-shot, idempotent)
       - file: lib/core/services/seed_service.dart
-        method: _seedFoods (putAll at food_library_version 11; v5 flips the 14 Unit 3b Low carb / Keto ids to true, v6 the 5 Low carb plan ids, v7 the 10 swap-only ids, v8 sets F0362 Surmai false, v9 adds weight_unit ml to 145 liquid rows, v10 corrects four rows' nutrient columns)
+        method: _seedFoods (putAll at food_library_version 12; v5 flips the 14 Unit 3b Low carb / Keto ids to true, v6 the 5 Low carb plan ids, v7 the 10 swap-only ids, v8 sets F0362 Surmai false, v9 adds weight_unit ml to 145 liquid rows, v10 corrects four rows' nutrient columns)
     readers:
       - file: lib/features/nutrition/services/diet_plan_swap.dart
         method: swapAlternatives
@@ -3691,7 +3691,7 @@ concepts:
           set. Own-only RLS means every row it can read is the caller's own
           approved food; the read filter hides it.
       - file: lib/core/services/seed_service.dart
-        line_range: 403-440
+        line_range: 409-446
         method: _removeOwnFoodCopies
         semantic: hive-delete (account-owned foodBox rows, once per device)
     readers:
@@ -3754,7 +3754,7 @@ concepts:
         method: communityPullRemovedEnabled
         semantic: kill-switch read (configBox)
       - file: lib/core/services/seed_service.dart
-        line_range: 442-493
+        line_range: 448-499
         method: _removePulledCommunityCopies (+ its test entry)
         semantic: hive-delete (account-owned foodBox rows and exerciseBox rows, once per device)
     readers:
@@ -3835,7 +3835,7 @@ concepts:
         method: _swapItem + _planItemOf (opens the sheet, builds the search closure, hands the pick to _applyPick)
     readers:
       - file: lib/features/nutrition/services/diet_plan_food_search.dart
-        line_range: 1-249
+        line_range: 1-304
         method: searchDietPlanFoods + searchFamilyOf + isProteinPowderRow
       - file: lib/shared/repositories/food_repository.dart
         line_range: 53-108
@@ -15614,7 +15614,7 @@ concepts:
         method: scripts/repair_exercise_library_v12.js (repairText, mergeDuplicates, relabel, dropPlates)
         notes: v12 (Batch A) — 136 un-shifted text rows, cues one per item, 7 duplicates retired (name_aliases + merged_ids on the kept row), E172/E163 labels, E207/E179 plate keys dropped
       - file: lib/core/services/seed_service.dart
-        line_range: 351-401
+        line_range: 357-407
         method: _exerciseLibraryVersion (11→12) + retiredLibraryIds + pruneRetired after putAll in _seedExercises
         notes: putAll never deletes, so the prune is what removes a retired row from an existing install
       - file: supabase/migrations/162_reseed_exercise_library.sql
@@ -23037,6 +23037,51 @@ concepts:
         notes: mode ANY with allowedFunctionNames; the 400 fail-safe sits after the thought-signature retry.
     regression_test: test/contracts/coach_meal_ask_wiring_test.dart
 
+
+  - concept: coach_food_type_filter
+    domain: nutrition
+    behavioral_test_path: test/contracts/server_diet_filter_parity_test.dart
+    behavioral_test_path_port: supabase/functions/_shared/diet_filter_test.ts
+    behavioral_test_path_handler: supabase/functions/_shared/tools/__tests__/suggestMeal_app_diet_filter_test.ts
+    description: |
+      OI-599 (coach one-rule Batch 5 PR 3, diagnose b5c599; CLAUDE.md rule 25).
+      "Does this library food suit this food type" and "which diet strategy
+      caps a food's carbs" are ONE rule for the app's food search and the
+      coach's meal suggestions. The app's rule is searchPassesFoodType (a
+      missing tag hides the row from everyone but a non-vegetarian, then
+      passesDiet with the egg / fish family the NAME reads as,
+      searchNameFamily) and kKetoItemCarbCap under planStrategyFor (only a
+      planned Keto day caps a food's carbs, 6 g). The server port is
+      _shared/diet_filter.ts (passesFoodType, searchFamilyOf, itemCarbCapFor).
+      The fixture _shared/testdata/diet_filter_fixture.json is WRITTEN from
+      the app's code by the Dart test (RECORD_DIET_FILTER_FIXTURE=1) and holds every
+      library row, hand rows, the three pattern strings, the rewrites, the
+      two exact-name lists and the cap table; the Deno test asserts the
+      port's strings and lists equal it. suggestMeal's own, beside the port:
+      a capsule is never suggested to an eggetarian or a pescatarian; the
+      vegan name check stays until the cloud's five vegan tags are corrected
+      (OI-699); saved foods are judged by name with the coach's own lists.
+      Kill switch DISABLE_SUGGESTMEAL_APP_DIET_FILTER (exactly "true"),
+      removal OI-699.
+    writers:
+      - file: lib/features/nutrition/services/diet_plan_food_search.dart
+        line_range: 1-9999
+        method: searchPassesFoodType / searchNameFamily / kSearchEggPattern / kSearchFishPattern / kSearchMeatPattern / kSearchNameRewrites
+        notes: The app's rule and the source of the fixture's pattern strings.
+      - file: lib/features/nutrition/services/curated_diet_plan_generator.dart
+        line_range: 1-9999
+        method: kKetoItemCarbCap
+        notes: The one per-food carbs cap, applied only to a planned Keto day.
+    readers:
+      - file: supabase/functions/_shared/diet_filter.ts
+        line_range: 1-9999
+        method: passesFoodType / searchFamilyOf / itemCarbCapFor
+        semantic: port
+      - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
+        line_range: 1-9999
+        method: defaultHandler (appFilter, the three passesFoodType sites, itemCarbCapFor, LOW_CARB_PLAN_NOTE)
+        semantic: pass-through
+    regression_test: test/contracts/server_diet_filter_parity_test.dart
   - concept: coach_keyed_retry_replay
     domain: ai_coach
     behavioral_test_path: supabase/functions/_shared/chat_dedup_keyed_test.ts
