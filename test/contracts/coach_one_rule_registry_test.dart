@@ -859,6 +859,30 @@ void _green(String doc, Map<String, String> repo, String label) {
   expect(allProblems(doc, repo), isEmpty, reason: 'mutant went red: $label');
 }
 
+// A synthetic open OI, held in memory only. T7 and the OI-row checks need an OPEN "(one rule, OI-538 4f)" board entry
+// whose row carries a symbol; a real OI is a moving anchor (OI-592, then OI-610 / OI-611 closed and broke these
+// tests), so the base is built here and first asserted green. Nothing synthetic is written to the doc or the board.
+const String _synthOi = 'OI-99990';
+const String _synthSurface = 'fn:weekly-report';
+const String _synthRow = '| `fn:weekly-report` | synthetic statement of the registry test | '
+    '`lib/shared/repositories/exercise_repository.dart` `ExerciseRepository.getByExactName` | - | - | OI-99990 |';
+
+/// The doc with [_synthRow] right after an existing row of the same surface.
+String _synthDoc() {
+  final after = _docLine(['`$_synthSurface`', 'weight change of the week']);
+  return _replaceOnce(_doc, '$after\n', '$after\n$_synthRow\n');
+}
+
+/// The board with the synthetic entry BEFORE the first real one (a real section must follow it: the
+/// "Surfaces in the next section" case moves the line there).
+String _synthBoard() {
+  final board = _repo[kBoardPath]!;
+  final at = RegExp(r'^## OI-\d+ — ', multiLine: true).firstMatch(board)!.start;
+  const entry = '## $_synthOi — synthetic entry for the registry test (one rule, OI-538 4f)\n\n'
+      '- **Status**: OPEN\n- **Blocked on**: none\n- **Surfaces**: `$_synthSurface`\n\n';
+  return board.substring(0, at) + entry + board.substring(at);
+}
+
 const String _fakeOwnDoc = 'docs/plans/zz-one-rule-mutant.md';
 
 void main() {
@@ -960,9 +984,11 @@ void main() {
           _repo, 'fake fn row');
       _redWith(_replaceOnce(_doc, '${_soleRow('none:', prefix: 'tool:')}\n', ''), _repo, 'has no row', 'deleted sole tool: row');
       _redWith(_replaceOnce(_doc, '${_soleRow('none:', prefix: 'fn:')}\n', ''), _repo, 'has no row', 'deleted sole fn: row');
-      // OI-592 closed with Batch 4 (its rows are pinned / own: now); the anchor is the surface's other open OI row.
-      final oiRow = _doc.split('\n').firstWhere((l) => l.startsWith('| `fn:weekly-report`') && l.endsWith('| OI-610 |'));
-      _redWith(_replaceOnce(_doc, '$oiRow\n', ''), _repo, 'T7: OI-610 lists `fn:weekly-report`', 'deleted OI row of a multi-row surface');
+      // The anchor is the synthetic open OI (see _synthOi): its row deleted, its board entry still lists the surface.
+      final sDoc = _synthDoc();
+      final sRepo = _with({kBoardPath: _synthBoard()});
+      _green(sDoc, sRepo, 'the synthetic base');
+      _redWith(_replaceOnce(sDoc, '$_synthRow\n', ''), sRepo, 'T7: $_synthOi lists `$_synthSurface`', 'deleted OI row of a multi-row surface');
       final cuesRow = _docLine(['tool:getFormCues', 'pinned']);
       _redWith(_replaceOnce(_doc, '$cuesRow\n', ''), _repo, 'T6: two-sided fixture exercise_cues_fixture.json', 'deleted pinned row (fixture only it names)');
       final own = _docLine(['fn:future-prediction', 'own:']);
@@ -1187,14 +1213,19 @@ void main() {
     });
 
     test('OI row: symbol only in a comment, CLOSED, absent, Surfaces lacking / prefix / next section; IN_PROGRESS and spacing green', () {
-      final board = _repo[kBoardPath]!;
-      final row = parseDoc(_doc, _repo).rows.firstWhere((r) => r.kind == 'oi' && (r.app ?? r.port) != null);
+      // On the synthetic base (see _synthOi): no real OI row carries a symbol today.
+      final board = _synthBoard();
+      final sDoc = _synthDoc();
+      Map<String, String> sWith(Map<String, String> changes) => {..._repo, kBoardPath: board, ...changes};
+      _green(sDoc, sWith(const {}), 'the synthetic base');
+      final row = parseDoc(sDoc, sWith(const {})).rows.firstWhere((r) => r.kind == 'oi' && r.arg == _synthOi);
+      expect(row.app ?? row.port, isNotNull);
       final ref = (row.app ?? row.port)!;
       final file = _repo[ref.path]!;
       final commented = ref.path.endsWith('.dart')
           ? file.split('\n').map((l) => wordRe(ref.last).hasMatch(l) ? '// $l' : l).join('\n')
           : file.split('\n').map((l) => wordRe(ref.last).hasMatch(l) ? '// $l' : l).join('\n');
-      _red(_doc, _with({ref.path: commented}), 'OI symbol only in a comment');
+      _red(sDoc, sWith({ref.path: commented}), 'OI symbol only in a comment');
       final oi = row.arg;
       final lines = board.split('\n');
       final at = lines.indexWhere((l) => RegExp('^## $oi\\b').hasMatch(l));
@@ -1207,20 +1238,20 @@ void main() {
       expect(statusAt, greaterThan(0));
       expect(surfAt, greaterThan(0));
       String edit(int i, String to) => ([...lines]..[i] = to).join('\n');
-      _red(_doc, _with({kBoardPath: edit(statusAt, '- **Status**: CLOSED')}), 'CLOSED');
-      _green(_doc, _with({kBoardPath: edit(statusAt, '- **Status**: IN_PROGRESS')}), 'IN_PROGRESS');
-      _red(_doc, _with({kBoardPath: board.replaceFirst(lines[at], '## OI-99999 — moved')}), 'absent');
+      _red(sDoc, sWith({kBoardPath: edit(statusAt, '- **Status**: CLOSED')}), 'CLOSED');
+      _green(sDoc, sWith({kBoardPath: edit(statusAt, '- **Status**: IN_PROGRESS')}), 'IN_PROGRESS');
+      _red(sDoc, sWith({kBoardPath: board.replaceFirst(lines[at], '## OI-99999 — moved')}), 'absent');
       final surfLine = lines[surfAt];
       final tokens = surfLine.substring(surfLine.indexOf(':') + 1).split(',').map((s) => s.trim()).toList();
-      _red(_doc, _with({kBoardPath: edit(surfAt, '- **Surfaces**: ${tokens.where((t) => t != '`${row.surface}`').join(', ')}')}),
+      _red(sDoc, sWith({kBoardPath: edit(surfAt, '- **Surfaces**: ${tokens.where((t) => t != '`${row.surface}`').join(', ')}')}),
           'Surfaces lacking the surface');
-      _red(_doc, _with({kBoardPath: edit(surfAt, '- **Surfaces**: ${tokens.map((t) => t == '`${row.surface}`' ? '`${row.surface}-pro`' : t).join(', ')}')}),
+      _red(sDoc, sWith({kBoardPath: edit(surfAt, '- **Surfaces**: ${tokens.map((t) => t == '`${row.surface}`' ? '`${row.surface}-pro`' : t).join(', ')}')}),
           'a prefix-sharing token');
-      _green(_doc, _with({kBoardPath: edit(surfAt, '-  **Surfaces** :  ${tokens.join(' ,  ')}')}), 'other spacing');
+      _green(sDoc, sWith({kBoardPath: edit(surfAt, '-  **Surfaces** :  ${tokens.join(' ,  ')}')}), 'other spacing');
       final moved = [...lines]..removeAt(surfAt);
       final next = moved.indexWhere((l) => l.startsWith('## '), at + 1);
       moved.insert(next + 1, surfLine);
-      _red(_doc, _with({kBoardPath: moved.join('\n')}), 'Surfaces in the next section');
+      _red(sDoc, sWith({kBoardPath: moved.join('\n')}), 'Surfaces in the next section');
     });
 
     test('T6: a stub two-sided fixture no row names; a test: row carrying it (green)', () {

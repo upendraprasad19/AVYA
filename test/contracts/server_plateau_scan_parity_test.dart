@@ -34,7 +34,7 @@ const _fixturePath = 'supabase/functions/_shared/testdata/plateau_scan_fixture.j
 /// Synthetic library rows (no asset twin): an alias-only compound, an isolation row whose name another row lists as
 /// an alias, the alias holder, an inactive row (never seeded: the app's box holds no retired row), null types; and
 /// (B-pass round, case F) two compound lifts whose names order differently by code unit and by locale, and a compound
-/// lift that an approved community row also names.
+/// lift (Z908) that an approved community row once shadowed (OI-610: compound on both sides now).
 const _syntheticLibraryIds = {'Z901', 'Z902', 'Z903', 'Z904', 'Z905', 'Z906', 'Z907', 'Z908'};
 
 Object? _mapLogId(Object? v) {
@@ -101,12 +101,8 @@ void main() {
             'exercise_type': r['exercise_types'],
           });
         }
-        // Approved community rows, as `sync_community.dart` stores them: keyed by their UUID, `source: community`,
-        // no `exercise_type` (the cloud table has none). A UUID starting with a digit sorts before the bundled
-        // `E...` / `Z...` keys, so the app's exact-name lookup reads it first.
-        for (final r in (fixture['community'] as List? ?? const []).cast<Map<String, dynamic>>()) {
-          await exBox.put(r['id'], {'id': r['id'], 'name': r['name'], 'source': 'community'});
-        }
+        // No community rows: the box holds the bundled library only (OI-568 removed the pulled copies; the delete
+        // and the lookup after it are proven in community_pulled_copies_removal_behavioral_test.dart, OI-610).
         h.server.pagedTables['workout_log_exercises'] = _cloudRows(c['summaries'] as List);
         h.server.pagedTables['workout_log_sets'] = _cloudRows(c['sets'] as List);
         h.server.pagedTables['readiness_daily'] = _cloudRows(c['readiness'] as List);

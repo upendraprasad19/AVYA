@@ -7225,26 +7225,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Evidence** (4f inventory, verified by reading both sides): `supabase/functions/compute-coach-signals/index.ts:78` writes it through `upsertCoachMemory` (the value NULL since `:138`; RPC shape `:126-149`) (since OI-538 4d-i, diagnose 65d0a1); the app parses it (`lib/features/ai_coach/models/coach_memory.dart:93,131`) and the snapshot removes it (`ai_snapshot_builder.dart:1091`). Remove the column, the field and the strip together (schema change: migration + `backups/live_schema_columns.json`).
 
-## OI-610 — A name shared by an approved community row and a bundled compound row: the server never treats it as compound, the app's first-row-in-box-order lookup can (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `fn:plateau-alert`, `fn:weekly-report`
-
-- **Evidence** (4f inventory, verified by reading both sides): App `lib/shared/repositories/exercise_repository.dart:62-76` `getByExactName` returns the FIRST row in box order whose name matches, and the box holds approved community rows (keyed by UUID, no `exercise_type`: `user_custom_exercises` has no such column) beside the bundled rows; server `supabase/functions/_shared/plateau_scan.ts:368-372` `isCompoundByExactName` treats a name any approved community row carries as never compound. A name shared by a community row and a bundled compound row is compound on a device where the bundled row comes first, never on the server (plateau-alert, weekly-report). Possible only for rows older than the one-name guard (f2a6c8) or approved from another user.
-
-## OI-611 — A name shared by an approved community row and a bundled row: the app's first-row lookup can show the community row's empty cues, getFormCues shows the bundled cues (one rule, OI-538 4f)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-04 · filed via mint_oi.sh from branch `l4f-one-rule`
-- **Surfaces**: `tool:getFormCues`
-
-- **Evidence** (4f inventory, verified by reading both sides): Same lookup (`exercise_repository.dart:62-76`): for a name shared by an approved community row and a bundled row the app's exercise sheet can show the community row's cues (none: `user_custom_exercises` has no cue columns), while `supabase/functions/_shared/tools/exercise/getFormCues.ts:11-15,97` reads the library only and states the bundled cues.
-
 ## OI-617 — Remove the disable_logged_unknown_marker switch once the logged-unknown marker is verified on a device (programme step 6d-i)
 
 - **Status**: OPEN

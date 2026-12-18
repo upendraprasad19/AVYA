@@ -319,4 +319,30 @@ void main() {
       expect(rows.where((r) => r.containsKey('user_id')), isEmpty, reason: path);
     }
   });
+
+  // OI-610 (diagnose b5f610): the server's plateau scan reads the cloud library alone for
+  // "is this lift compound", because after this delete no other row of a bundled name is
+  // left for `getByExactName` to read first. The pulled key is a UUID starting with a digit:
+  // it sorts BEFORE the bundled id, the order in which the old lookup read the wrong row.
+  test('a pulled community row of a bundled compound name is read first before the '
+      'delete, and the bundled row decides after it (OI-610)', () async {
+    final hive = HiveService.instance;
+    await hive.migrationBox.put(_step3Flag, true);
+    const bundledId = 'Z908';
+    const pulledId = '0a1b2c3d-0000-4000-8000-000000000001';
+    await hive.exerciseBox.put(bundledId, {
+      ..._bundledExercise(bundledId, name: 'Shadow Press Z'),
+      'exercise_type': ['compound'],
+    });
+    await hive.exerciseBox.put(pulledId, _pulledExercise(pulledId, name: 'Shadow Press Z'));
+    final repo = ExerciseRepository.instance;
+    expect(repo.getByExactName('Shadow Press Z')!['id'], pulledId,
+        reason: 'the fixture must put the community row first in key order');
+    expect(repo.isCompoundByExactName('Shadow Press Z'), isFalse);
+
+    await SeedService.instance.removePulledCommunityCopiesForTests();
+
+    expect(repo.getByExactName('Shadow Press Z')!['id'], bundledId);
+    expect(repo.isCompoundByExactName('Shadow Press Z'), isTrue);
+  });
 }

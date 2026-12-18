@@ -121,6 +121,8 @@ the e1RM history (`plateau_scan.dart` `flatCompoundLifts(recentWithinDays: 14)`,
   sync-domain path only.
 - A failed per-set read makes the server scan unavailable; the app falls back to summary-only (the server is quieter).
 - A lift known only from a community row is never compound on the server.
+- **2026-12-18:** the community-name rule below was removed (OI-610, diagnose `b5f610`): the app's box holds the
+  bundled rows only since OI-568, and the server reads the library alone.
 - **Community names (B-pass seat A F2).** The app's exercise box also holds the approved community rows
   (`sync_community.dart`: keyed by their UUID, no `exercise_type`), and `getByExactName` takes the first row in key
   order, so a community row whose UUID sorts before the bundled row makes a library lift NOT compound in the app (the

@@ -1196,3 +1196,156 @@ cases. The failed-profile path forced through the name check: its test red. `own
 ### After the B-pass (2026-12-18)
 
 `docs/reviews/e0d3db5ea-review.md`: the removal was pinned on the plain Balanced request only (seven mutants that kept the name check for one strategy or one argument survived). A hand test now runs the tagged, name-denied row under every strategy and argument, on both paths; the golden block skips a pick by its own flag; a same-named held-back saved food is pinned not to hide the library row.
+
+## PR 4. OI-610 and OI-611: a name shared by a library exercise and an approved community exercise
+
+Plan v4 (2026-12-18; v1 to v3 reviewed NOT-CONVERGED; findings are marked [r1], [r2], [r3] by round; round 3 had
+one P2 and one P3, both on the registry-test wording, and ran everything else green). Rule 25. Execution mode: inline, one worktree (`coach-one-rule-b5f`), one PR. L-tier (the
+`plateau-alert` and `weekly-report` bundles change). Founder choice (2) of 2026-12-17 (asked, built as recommended,
+changeable): the library exercise wins on the device and the coach follows.
+
+### What the two issues say
+
+- OI-610: the app's exact-name lookup (`ExerciseRepository.getByExactName`, `exercise_repository.dart:62-76`) takes
+  the FIRST row of the exercise box in key order, and the box held approved community rows (keyed by a UUID, no
+  `exercise_type`) beside the bundled rows. For a shared name the device could read either row. The server
+  (`_shared/plateau_scan.ts` `isCompoundByExactName`, lines 368-376) therefore treats a name any approved community
+  row carries as NEVER compound ("equal to the app, or quieter").
+- OI-611: the same lookup could show the community row's cues (none); the coach's `getFormCues` reads the library
+  only and states the bundled cues.
+
+### Measured (2026-12-18)
+
+- The app no longer holds such rows. OI-568 (diagnose `ac8d4a`) removed the community pull by default
+  (`SyncService.syncCommunityItems` returns at `SyncFlags.communityPullRemovedEnabled`, `sync_community.dart:942`)
+  and `SeedService._removePulledCommunityCopies` (`seed_service.dart:475-501`) deletes, once per device, every
+  account-owned exercise-box row (`ExerciseRepository.isAccountOwnedExerciseRow`: `source == 'community'` with a
+  `user_id`; the pull stored the whole cloud row, so every pulled row has one). The exercise box is the bundled
+  library. So on the device the library exercise already wins: there is no other row of that name to read.
+- What is left is on the server: `loadActiveLibrary` still reads `user_custom_exercises` where
+  `approved_for_library` and `isCompoundByExactName` still answers false for such a name. That is the server being
+  QUIETER than the app for a lift the app would call compound (plateau notice in `plateau-alert`, the plateau tone
+  of `weekly-report`).
+- Live (read-only SELECT): 0 approved community exercises, 872 active library rows; no name is shared today. So no
+  answer changes on the day of the change.
+- `getFormCues` already reads the library only: with the device holding library rows only, OI-611 has no
+  difference left.
+
+### Change (server only; no app code changes)
+
+1. `_shared/plateau_scan.ts`:
+   - `loadActiveLibrary` reads the active `exercise_library` rows only (the `user_custom_exercises` read is
+     removed: one request less per run);
+   - `isCompoundByExactName(name, library)` = `libraryRowByExactName` and its `exercise_types`, nothing else (the
+     community clause is removed);
+   - `LibraryRow.community` is removed, and with it the `r.community !== true` term of `loadPlateauScan`'s
+     empty-library guard (an empty library is still `unavailable`);
+   - the header comments that describe the community rule are rewritten.
+2. Fixture `_shared/testdata/plateau_scan_fixture.json`: the `community` list is removed, and case F's
+   expectation for "Shadow Press Z" (the library row `Z908`, compound) becomes `compound: true`. [r1] The values
+   that follow, derived from the scan's rules and not from either side's output: the three flat lifts of case F
+   all span 28 days, the order is span descending then code-unit name order, so `flat` is
+   `["Shadow Press Z","Zercher Squat Z","chin Row Z"]` ("S" < "Z" < "c"); the existing `notices` entry (Zercher)
+   stays, and one for Shadow Press Z is added (its best e1RM 66.6667 gives the text's "~66.5 kg"; the exact text
+   is worked out at build from `plateauNoticeText`'s rounding rule and written by hand). The case title ("a
+   community name") and the comment near line 37 of the Dart parity test are reworded. The expectation is edited by hand and must be reproduced by BOTH sides:
+   `_shared/plateau_scan_test.ts` (the port) and `test/contracts/server_plateau_scan_parity_test.dart` (the app's
+   own restore, scan and insight). Neither side is used to generate the other's expectation.
+3. `test/contracts/server_plateau_scan_parity_test.dart`: the block that seeded the fixture's community rows into
+   the exercise box is removed (the app's box does not hold them); case F asserts the new `flat`, the Shadow
+   Press Z notice and the insight id `plateau_shadow press z`. [r2] WHY the box holds no such row is already
+   proven by `test/contracts/community_pulled_copies_removal_behavioral_test.dart` (the delete, including a
+   bundled row of the same name); no duplicate group is written. That file gains ONE test for what is new here:
+   a pulled community row of a bundled COMPOUND name whose key sorts BEFORE the bundled id (a UUID starting with
+   a digit) is read first by `getByExactName` before the delete (`isCompoundByExactName` false), and after
+   `removePulledCommunityCopiesForTests()` the lookup returns the bundled row and `isCompoundByExactName` is
+   true. [r3] The test reads through `ExerciseRepository.instance` (the constructor is private) and pre-sets the
+   step-3 flag as its sibling tests do.
+4. `_shared/plateau_scan_test.ts`: "a name an approved community row carries is never compound" is replaced by its
+   opposite on the same rows (the library row decides, and a row list with extra non-library-shaped entries cannot
+   exist: the type no longer has the field); [r1] because a type error proves nothing where tests run unchecked,
+   the replacement test also passes a row cast through `unknown` that carries `community: true` beside the
+   library row of the same name and asserts the verdict is the library row's (so a restored clause is red at
+   RUN time); [r2] the cast row's `id` sorts AFTER the library row's (`libraryRowByExactName` takes the first
+   match in `id` order: a cast row sorting first would be picked by CORRECT code and the test would be red for
+   the wrong reason); the dead `fixture.community ?? []` reads (lines ~55, ~262) and the `user_custom_exercises`
+   table of `caseTables` (~261) are removed; the strings `.from("exercise_library").select("id, name,
+   name_aliases, exercise_types")` and `fieldContains(row.exercise_types, "compound")` in `plateau_scan.ts` stay
+   verbatim (`exercise_library_types_backfill_guard_test.dart` source-greps both); "loadPlateauScan: a library with no cloud row (empty, or only community names)" keeps its empty
+   case only; "loadActiveLibrary: the active cloud rows, then the approved community names; null on any failed
+   read" is rewritten to the library rows alone, and its failed-read loop drops `user_custom_exercises` (a
+   failed `exercise_library` read still gives null); a new test asserts `loadActiveLibrary` makes exactly ONE table read, of
+   `exercise_library` (a fake db that fails on any other table).
+5. Registry `docs/architecture/coach-one-rule.md`: the three rows citing OI-610 / OI-611 (`fn:plateau-alert`,
+   `fn:weekly-report` "compound status of a name shared ...", `tool:getFormCues` "cues of a name shared ...") are
+   removed: no difference is left, and the compound verdict is already inside the `pinned` plateau rows (fixture
+   `plateau_scan_fixture.json`).
+   [r1] `test/contracts/coach_one_rule_registry_test.dart` uses those rows as mutation anchors and goes red
+   without them (2 of 32 tests). Both get a new anchor, in the same commit as the row removal and the board move
+   (T7 reds when the rows go and the entries stay OPEN).
+   [r2] The v2 anchors on OI-606 are withdrawn: T7 reads only board entries whose title holds
+   "(one rule, OI-538 4f)", and after this change no OPEN entry does, so no row of the real doc can give a T7
+   mutant (and a real OI is a moving anchor: this is the second time a closed OI broke these tests). Both tests
+   move to a SYNTHETIC base held in memory only: the board text gains an entry
+   `## OI-99990 — synthetic entry for the registry test (one rule, OI-538 4f)` (Status OPEN, Surfaces
+   `fn:weekly-report`), and the doc text gains a row of `fn:weekly-report` citing OI-99990 with the app cell
+   `lib/shared/repositories/exercise_repository.dart` `ExerciseRepository.getByExactName` (a real symbol on a
+   code line, as T4 needs). Each test first asserts the base reports NO problem, then: (a) deleting the row gives
+   `T7: OI-99990 lists \`fn:weekly-report\``; (b) the symbol-in-a-comment, CLOSED, absent, Surfaces lacking,
+   prefix token, next section, IN_PROGRESS and spacing cases all run on that base (every `_red` / `_green` /
+   `parseDoc` of the test takes the base doc and board, not `_doc` / `_repo`). Nothing synthetic is written to
+   the real doc or board. [r3] Placement: the board entry is inserted BEFORE the first real `## OI-` heading (a
+   real section must follow it, or the "next section" case reddens for the wrong reason); the doc row goes right
+   after an existing `fn:weekly-report` row, with a States text no other row has. Mutation proof: `t7`'s inner
+   check (`if (!cited.contains(...)) out.add`) neutered: the deleted-row test reddens. [r3] The "symbol only in a
+   comment" rule is enforced TWICE in the validator (`parseDoc`'s `ref()` ~404-410 for every row with an App or
+   Port cell, and `t4Oi` ~719-727), so neutering `t4Oi`'s copy alone stays green (measured in round 3; the
+   redundancy predates this PR and is left as it is): the proof neuters BOTH copies together and the re-anchored
+   test must redden; the record states that one copy alone does not.
+6. Docs: `getFormCues.ts` lines 13-14 ("Stated: the app's box also holds approved community rows ...") are
+   corrected in the same two lines (its SoT ranges do not shift); `plateau_scan.ts` header lines ~30-32 and
+   ~362-366; `supabase/functions/CLAUDE.md` lines ~234 and ~239; [r2] no row of
+   `lib/shared/repositories/plan_engine/CLAUDE.md` describes the rule (v1 was wrong), none is edited; the SoT
+   concepts that cite `plateau_scan.ts` lines are remapped (`citemap_apply.py`), [r1] and the entry near
+   `docs/sot_registry.yaml:21185` loses `approved_for_library` from `fields_read` [r2] and the
+   `user_custom_exercises (...)` item from `also_reads` (~21202); diagnose `7b3e9d` (lines ~123-128, the old
+   rule) gains one dated line pointing to `b5f610`, its text otherwise untouched. Stated: the closure ledgers
+   `docs/audit/coach-parity-close.closure.yaml` and `coach-parity-l4f.closure.yaml` name OI-610 / OI-611 as
+   `blocked_on_user`; they are records of those batches' close and are not rewritten.
+7. [r1] Commit subject `fix(coach-one-rule): ...` (the server could be quieter than the app for a compound
+   lift; no answer is wrong today, and the diagnose doc says so). OI-610 and OI-611 are closed (`closes-oi`) and
+   both entries MOVE to `docs/audit/closed_issues.md` (appended, never rewritten) in that same commit, each with the outcome "the device holds library rows only since
+   OI-568; the server's community rule is removed". Diagnose doc `b5f610` (full template; recurrence: the class is
+   "a server rule written to match a device state that a later change removed").
+8. [r1] Deploy: `plateau-alert` and `weekly-report` (behaviour changes: both call `loadActiveLibrary`), and
+   `ai-proxy` (no behaviour change; its bundle holds `plateau_scan.ts` through the progress tools and the edited
+   `getFormCues.ts` comment, and it is deployed so the most-deployed bundle equals main). Stated, not deployed:
+   `pr-detection` and `i-see-you-callout` hold `plateau_scan.ts` only through `pr_value.ts` and call neither
+   changed function; their live text differs from main by this file until their next deploy, with no behaviour
+   difference (written on the deploy record).
+
+### Stated
+
+- A debug build can set `disable_community_pull_removal` and pull again; that path is a rollback of OI-568, not a
+  supported state, and it re-opens the difference on that device only.
+- `ExerciseRepository.isAccountOwnedExerciseRow` leaves a `source: 'community'` row with NO `user_id` in the box (a
+  possible future shared feed; none exists). If such a feed is ever built, its rows must not carry a library name,
+  or the lookup must prefer the bundled row. [r2] This is written in the diagnose doc and on the closed OI-610
+  entry, NOT as a comment in `exercise_repository.dart` (v2 promised one: that file is account tier and seven
+  SoT ranges cite it; "no app code changes" stays literally true). No app code path changes now (`getByExactName`
+  is read by the plan engine; changing it for a row shape that does not exist is not worth a plan-engine
+  change).
+
+- [r1] A browser tab still running a build from before OI-568 can pull a community row into the box after the
+  once-per-device delete has run (named in diagnose `ac8d4a` and `lib/core/services/CLAUDE.md`); the row then
+  stays. Same standing as the debug switch: a state OI-568 already owns, on that device only, and with 0 approved
+  community exercises live there is no row to pull.
+
+### Mutants
+
+The community clause restored in `isCompoundByExactName` (with the field back: [r1] the cast-row test is red at
+run time; case F does NOT redden, because the fixture no longer carries community rows); `loadActiveLibrary` reading the community table
+again (the one-read test red); the fixture's `compound: true` for Shadow Press Z set back to false (both sides
+red); the seed's exercise-box delete removed (the new test in the removal file red); [r2] in that new test the
+community key changed to sort AFTER the bundled id (its "before the delete" assertion red: proves the fixture
+really puts the community row first); the two registry-validator mutants of step 5.

@@ -46,14 +46,8 @@ async function cloudRows<T extends Record<string, unknown>>(rows: T[]): Promise<
   return await Promise.all(rows.map(async (r) => ({ ...r, workout_log_id: await mapLogId(r.workout_log_id) })));
 }
 
-/**
- * What `loadActiveLibrary` returns: the active rows (`.eq("is_active", true)`), then the approved community rows as
- * `{id, name, community: true}`.
- */
-const activeLibrary: LibraryRow[] = [
-  ...(fixture.library as Json[]).filter((r) => r.is_active === true),
-  ...((fixture.community ?? []) as Json[]).map((r) => ({ id: r.id, name: r.name, community: true })),
-];
+/** What `loadActiveLibrary` returns: the active library rows (`.eq("is_active", true)`), nothing else (OI-610). */
+const activeLibrary: LibraryRow[] = (fixture.library as Json[]).filter((r) => r.is_active === true);
 
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
@@ -258,11 +252,6 @@ async function caseTables(c: Json): Promise<Record<string, Row[]>> {
     workout_log_sets: await cloudRows(c.sets),
     readiness_daily: c.readiness.map((r: Row) => ({ ...r })),
     exercise_library: (fixture.library as Row[]).map((r) => ({ ...r })),
-    user_custom_exercises: [
-      ...((fixture.community ?? []) as Row[]).map((r) => ({ ...r })),
-      // an unapproved custom exercise is never read
-      { id: "0bbbbbbb-0000-4000-8000-000000000002", name: "Bench Press", approved_for_library: false },
-    ],
   };
 }
 
@@ -335,22 +324,29 @@ Deno.test("loadPlateauScan: a readiness read over its two pages is unavailable (
   assertEquals(res, { status: "unavailable", reason: "readiness_truncated" });
 });
 
-Deno.test("loadPlateauScan: a library with no cloud row (empty, or only community names) is unavailable", async () => {
+Deno.test("loadPlateauScan: an empty library is unavailable", async () => {
   const c = (fixture.cases as Json[])[0];
-  for (const lib of [[], [{ id: "0aaa", name: "Bench Press", community: true }]] as LibraryRow[][]) {
-    const res = await loadPlateauScan(fakeDb(await caseTables(c)), fixture.user_id, today, lib);
-    assertEquals(res, { status: "unavailable", reason: "library" });
-  }
+  const res = await loadPlateauScan(fakeDb(await caseTables(c)), fixture.user_id, today, []);
+  assertEquals(res, { status: "unavailable", reason: "library" });
 });
 
-Deno.test("loadActiveLibrary: the active cloud rows, then the approved community names; null on any failed read", async () => {
+Deno.test("loadActiveLibrary: the active cloud library rows alone, in ONE table read; null on a failed read", async () => {
   const c = (fixture.cases as Json[])[0];
-  const lib = await loadActiveLibrary(fakeDb(await caseTables(c)));
-  assertEquals(lib, activeLibrary, "inactive rows and unapproved custom exercises are not read");
+  // An approved community exercise of a library name sits in the cloud: it must never be asked for (OI-610).
+  const tables = {
+    ...(await caseTables(c)),
+    user_custom_exercises: [{ id: "0aaaaaaa-0000-4000-8000-000000000001", name: "Shadow Press Z", approved_for_library: true }],
+  };
+  const inner = fakeDb(tables);
+  const asked: string[] = [];
+  const db = { from: (t: string) => (asked.push(t), inner.from(t)) } as unknown as typeof inner;
+  const lib = await loadActiveLibrary(db);
+  assertEquals(lib, activeLibrary, "inactive rows are not read");
+  assertEquals([...new Set(asked)], ["exercise_library"], "the only table read");
   assert((fixture.library as Json[]).some((r) => r.is_active === false), "the fixture holds an inactive row");
-  for (const t of ["exercise_library", "user_custom_exercises"]) {
-    assertEquals(await loadActiveLibrary(fakeDb(await caseTables(c), { failTable: t })), null, t);
-  }
+  assertEquals(await loadActiveLibrary(fakeDb(await caseTables(c), { failTable: "exercise_library" })), null);
+  // a failing community table changes nothing: it is not read
+  assertEquals(await loadActiveLibrary(fakeDb(tables, { failTable: "user_custom_exercises" })), activeLibrary);
 });
 
 Deno.test("a real failed read logs its label from the real paged-fetch error, never the error text", async () => {
@@ -373,21 +369,20 @@ Deno.test("a real failed read logs its label from the real paged-fetch error, ne
   for (const l of logged) assert(!/XX000|page \d|rows \d/.test(l), `the error text reached the log: ${l}`);
 });
 
-Deno.test("isCompoundByExactName: a name an approved community row carries is never compound (B-pass 4d-ii seat A F2)", () => {
-  // Cloud library ids are the seed's v5 UUIDs, so a community UUID can sort AFTER the library row: the id-ordered
-  // lookup alone would then pick the compound library row. The rule must answer false on its own.
+Deno.test("isCompoundByExactName: the library row decides; a community-shaped entry of the same name changes nothing (OI-610)", () => {
   const lib: LibraryRow[] = [
     { id: "0e1b0000-0000-5000-8000-000000000001", name: "Shadow Press", exercise_types: ["compound"] },
     { id: "0e1b0000-0000-5000-8000-000000000002", name: "Other Press", exercise_types: ["compound"], name_aliases: ["Alias Press"] },
   ];
   assertEquals(isCompoundByExactName("Shadow Press", lib), true);
-  const withCommunity = [...lib, { id: "f0000000-0000-4000-8000-000000000001", name: "  shadow PRESS ", community: true }];
-  assertEquals(isCompoundByExactName("Shadow Press", withCommunity), false, "trimmed, any case");
-  assertEquals(isCompoundByExactName("Other Press", withCommunity), true, "another name keeps its answer");
-  // a name that is a library ALIAS and a community name is not compound either
-  const aliasCommunity = [...lib, { id: "f0000000-0000-4000-8000-000000000002", name: "Alias Press", community: true }];
-  assertEquals(isCompoundByExactName("Alias Press", lib), true);
-  assertEquals(isCompoundByExactName("Alias Press", aliasCommunity), false);
+  // The shape the removed rule keyed on (a flag the type no longer has), cast in. Its id sorts AFTER the library
+  // rows, so the id-ordered lookup still finds the library row: a restored "community name is never compound"
+  // clause is the only thing that could answer false here.
+  const flagged = (id: string, name: string) => ({ id, name, community: true }) as unknown as LibraryRow;
+  const withCommunity = [...lib, flagged("f0000000-0000-4000-8000-000000000001", "  shadow PRESS ")];
+  assertEquals(isCompoundByExactName("Shadow Press", withCommunity), true, "trimmed, any case");
+  assertEquals(isCompoundByExactName("Other Press", withCommunity), true);
+  assertEquals(isCompoundByExactName("Alias Press", lib), true, "an alias reaches its library row");
 });
 
 Deno.test("readLabelOf: the read's label from a paged-fetch error, never its message", () => {

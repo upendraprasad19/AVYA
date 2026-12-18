@@ -10,8 +10,8 @@
 // `name_aliases`; nothing else, so the partial stage the app never had is gone) and the four coaching
 // fields go through `_shared/exercise_cues.ts`, the port of the app's ONE parser `exerciseCuesOf`.
 // `breathing_cue` / `warmup_protocol` are text columns since migration 198.
-// Stated: the app's box also holds approved community rows (`user_custom_exercises`); this tool reads the
-// library only, so such a name gets the general-cues hint. Names are compared ASCII-case-insensitively
+// The app's box holds the bundled library rows only (OI-568; OI-611 closed): this tool reads the library
+// only too, and any other name gets the general-cues hint. Names are compared ASCII-case-insensitively
 // (the exact stage by `ilike`, the alias stage by toLowerCase; every live name and alias is ASCII).
 
 import { z } from "npm:zod@3.25.76";
