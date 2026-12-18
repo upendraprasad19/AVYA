@@ -5,7 +5,9 @@
   "workout_log_id 'wl:<date>' = the v5 id of that IST date, 'wl:' = the missing-date bucket; each test maps it.",
   "Rows are generated from offsets; every expectation is written by hand (bestE1rm to 4 decimals).",
   "library = the cloud rows after the backfill; ids are the asset ids (the cloud uses v5 ids; no two rows share a",
-  "name, so the order does not matter); Z9xx rows are synthetic (inactive, null types, alias-only, alias vs exact)."
+  "name, so the order does not matter); Z9xx rows are synthetic (inactive, null types, alias-only, alias vs exact).",
+  "OI-610 (diagnose b5f610): no community list. Shadow Press Z (Z908, compound) is compound on both sides: the app's",
+  "box holds bundled rows only (OI-568) and the server reads the library alone."
  ],
  "today": "2026-12-02",
  "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
@@ -3034,7 +3036,7 @@
    }
   },
   {
-   "name": "F set-row cut, unknown count, null exercise id, the 63-day boundary, name order, a community name",
+   "name": "F set-row cut, unknown count, null exercise id, the 63-day boundary, name order, a library name once shadowed by a community row (OI-610)",
    "summaries": [
     {
      "id": "00000000-0000-4000-8000-f00000000001",
@@ -3504,7 +3506,7 @@
       "evaluated": true,
       "flatRaw": true,
       "lastDate": "2026-11-25",
-      "compound": false,
+      "compound": true,
       "bestE1rm": 66.6667
      },
      {
@@ -3549,20 +3551,15 @@
      }
     ],
     "flat": [
+     "Shadow Press Z",
      "Zercher Squat Z",
      "chin Row Z"
     ],
     "notices": {
+     "Shadow Press Z": "Shadow Press Z: no real progress over your last 4 weeks (est. 1RM ~66.5 kg). Time to adjust!",
      "Zercher Squat Z": "Zercher Squat Z: no real progress over your last 4 weeks (est. 1RM ~66.5 kg). Time to adjust!"
     }
    }
-  }
- ],
- "community": [
-  {
-   "id": "0aaaaaaa-0000-4000-8000-000000000001",
-   "name": "Shadow Press Z",
-   "approved_for_library": true
   }
  ]
 }

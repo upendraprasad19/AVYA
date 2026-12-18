@@ -21179,10 +21179,10 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/plateau_scan.ts
-        line_range: 164-574
+        line_range: 162-555
         method: restoreReadOrder / selectLiveSummaries / restoredExerciseLogs / sessionMaxE1rm / buildE1rmByDate / isFlat / isCompoundByExactName / fatiguePresent / plateauScanOf / plateauNoticeText / readLabelOf / loadActiveLibrary / loadPlateauScan
         semantic: aggregated
-        fields_read: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, duration_secs, distance_km, exercise_types, name_aliases, sleep, soreness, energy, approved_for_library]
+        fields_read: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, duration_secs, distance_km, exercise_types, name_aliases, sleep, soreness, energy]
         notes: The port; plateau_scan.dart, e1rm_history.dart, exlog_restore_rules.dart selectLiveSummaries, pattern_detector.dart pickPlateauLift / plateauInsightFor, exercise_repository.dart getByExactName.
       - file: supabase/functions/weekly-report/plateau_tone.ts
         line_range: 1-46
@@ -21199,7 +21199,7 @@ concepts:
     cloud:
       table: workout_log_exercises
       columns: [workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at]
-      also_reads: "workout_log_sets (sets), exercise_library (name, name_aliases, exercise_types, is_active), user_custom_exercises (id, name, approved_for_library), readiness_daily (date, sleep, soreness, energy)"
+      also_reads: "workout_log_sets (sets), exercise_library (name, name_aliases, exercise_types, is_active), readiness_daily (date, sleep, soreness, energy)"
     sync_methods: []
     restore_methods: [restoreExerciseLogsForSyncDomain, restoreReadinessForSyncDomain]
     class_constraints: |
