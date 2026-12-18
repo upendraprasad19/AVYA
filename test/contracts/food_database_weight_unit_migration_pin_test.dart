@@ -105,7 +105,9 @@ void main() {
 
   test('every ml row of the asset is marked by a migration that sets food_database.weight_unit', () {
     final marked = <String>{
-      for (final n in _migrationsSettingTheColumn().values) ..._uuidRe.allMatches(n).map((m) => m.group(0)!),
+      // 213 names the column only to write NULL (gram foods): its ids mark nothing as ml.
+      for (final e in _migrationsSettingTheColumn().entries)
+        if (e.key != _file213) ..._uuidRe.allMatches(e.value).map((m) => m.group(0)!),
       ..._uuidRe.allMatches(_normalise(File(_file210).readAsStringSync())).map((m) => m.group(0)!),
     };
     final assetIds = _assetMlCloudIds();
