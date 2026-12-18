@@ -28,6 +28,9 @@ const _file202 = 'supabase/migrations/202_food_database_weight_unit.sql';
 // OI-685: a second, data-only migration marks 16 ghee / cooking-oil rows (the guard count is 16).
 // Applied live 2026-12-13 (founder go); the file below is the applied migration.
 const _file210 = 'supabase/migrations/210_food_database_weight_unit_fats_oils.sql';
+// OI-700: a data-only INSERT of the 13 library foods the cloud lacked writes weight_unit = NULL (grams) for
+// each row, as the asset does (none of the 13 is an ml row). Applied live 2026-12-18 (founder go).
+const _file213 = 'supabase/migrations/213_food_database_13_missing_foods.sql';
 final _uuidRe = RegExp(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}');
 
 /// Lower-cased, comments stripped (whole-line AND trailing `-- ...`), whitespace collapsed.
@@ -127,9 +130,27 @@ void main() {
     expect(seg.replaceAll(_uuidRe, '').replaceAll(RegExp(r"[\s(),']"), ''), isEmpty);
   });
 
-  test('only migrations 202 and 210 name food_database.weight_unit; a later one must be read here', () {
+  test('migration 213 writes weight_unit only as NULL, on 13 rows none of which is an asset ml row', () {
+    final text = File(_file213).readAsStringSync();
+    final n = _normalise(text);
+    expect(n.contains('update'), isFalse, reason: 'an insert only; no existing row is changed');
+    expect(RegExp(r'weight_unit').allMatches(n).length, 1, reason: 'named once: the INSERT column list');
+    expect(n.contains('is_veg, is_vegan, weight_unit ) values'), isTrue, reason: 'weight_unit is the last column');
+    final tuples = RegExp(r"^    \('([0-9a-f-]{36})', .*, (NULL|'[a-z]+')\),?  -- F\d{4}$", multiLine: true)
+        .allMatches(text)
+        .toList();
+    expect(tuples, hasLength(13));
+    for (final t in tuples) {
+      expect(t.group(2), 'NULL', reason: '${t.group(1)} must be a gram food');
+    }
+    expect({for (final t in tuples) t.group(1)}.intersection(_assetMlCloudIds()), isEmpty,
+        reason: 'none of the 13 is an ml row of the asset');
+  });
+
+  test('only migrations 202, 210 and 213 name food_database.weight_unit; a later one must be read here', () {
     expect(File(_file210).existsSync(), isTrue, reason: 'the applied migration 210');
-    final expected = <String>[_file202, _file210];
+    expect(File(_file213).existsSync(), isTrue, reason: 'the applied migration 213');
+    final expected = <String>[_file202, _file210, _file213];
     expect(_migrationsSettingTheColumn().keys.toList()..sort(), expected,
         reason: 'a later migration touching the column needs its own pin entry here, not silence');
   });
