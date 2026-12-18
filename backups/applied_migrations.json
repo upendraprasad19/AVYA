@@ -1708,5 +1708,14 @@
     "diagnose": "b5c599",
     "slug": "coach_vegan_tags",
     "note": "OI-699 step 1 (founder go in chat 2026-12-18). Data-only: is_vegan true -> false on five food_database rows that hold dairy or honey (Vada Pav, Pav Bhaji, Cold Coffee, Honey Chilli Potato, Honey), as the app asset does at seed v12; each row guarded (exactly one vegan row per id or the whole change aborts). Reviewed as the draft test/sql/coach_vegan_tags_draft.sql (PR 559), copied byte for byte (cmp identical; the file therefore keeps the draft's DRAFT header line) and rehearsed on this exact file in local docker (test/sql/coach_vegan_tags_local.sh, 10 cases, ALL PASSED) before the apply. Live read before: the five rows present, is_veg true, is_vegan true. Applied via MCP apply_migration (schema_migrations version 20261218023954). Live read after: the five rows is_veg true, is_vegan false; 1431 rows, 626 vegan, 196 not vegetarian (unchanged). The cloud table is 13 rows short of the app asset (1444 rows, 638 vegan after the same five): 5 pulses, 5 staples, 1 dairy, 1 nuts_seeds, 1 vegetables, 12 of them vegan; filed as OI-700, not caused by this migration. SET LOCAL lock_timeout takes effect because the MCP applier wraps the file in a transaction; the DO block is atomic on its own. Rollback: inline (the commented UPDATE at the file's end)."
+  },
+  {
+    "migration": "213",
+    "applied_at": "2026-12-18T16:29:14+05:30",
+    "hash": "sha256:283b970eca9ea7676b63fae43a34649af534d2f024e04308611fc39af7c89720",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "n/a",
+    "slug": "food_database_13_missing_foods",
+    "note": "OI-700 (founder go in chat 2026-12-18). Data-only: INSERT of the 13 app-asset library foods the cloud lacked (asset ids F1432, F1433, F1434, F1436, F1438, F1441 to F1448), every column written explicitly with the asset's values; guarded (aborts as a whole if any of the 13 ids or names exists) and row-count checked. Reviewed as the draft test/sql/food_database_13_missing_foods_draft.sql (PR 566, an independent seat: no P0 or P1), copied byte for byte (cmp identical; the file therefore keeps the draft's DRAFT header line) and rehearsed on this exact file in local docker (test/sql/food_database_13_missing_foods_local.sh, 12 checks, ALL PASSED) before the apply. Live read before: 1431 rows, 626 vegan, none of the 13 ids or names, no trigger on the table. Applied via MCP apply_migration (schema_migrations version 20261218105914). Live read after: 1444 rows, 638 vegan, 13 rows created in the apply (12 vegan, Vegetable Raita vegetarian not vegan), equal to the app asset's counts. Rollback: inline (the commented DELETE at the file's end), clean only until a user logs one of the 13 foods (nutrition_log_items and food_corrections reference the table)."
   }
 ]

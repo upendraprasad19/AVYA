@@ -1,9 +1,11 @@
 // test/contracts/food_database_13_missing_foods_draft_pin_test.dart
 //
-// OI-700: the cloud food_database lacks the app asset's 13 newest library foods, so the coach's meal
-// suggestions can never offer them. The insert waits for the founder's go, so it ships as a DRAFT
-// (test/sql/food_database_13_missing_foods_draft.sql), never as an unapplied file under
-// supabase/migrations/. Its behaviour (the guard on ids and names, all-or-nothing, the rollback) is
+// OI-700: the cloud food_database lacked the app asset's 13 newest library foods, so the coach's meal
+// suggestions could never offer them. The insert waited for the founder's go as a draft under test/sql/;
+// it was given on 2026-12-18 and the draft was copied byte for byte to
+// supabase/migrations/213_food_database_13_missing_foods.sql and applied (the file is immutable now, so its
+// header still carries the draft's DRAFT line, and this test keeps its `_draft_pin_test` name because that
+// header cites it). A wrong ledger HASH is Gate 39's job. Its behaviour (the guard on ids and names, all-or-nothing, the rollback) is
 // rehearsed in a local database by test/sql/food_database_13_missing_foods_local.sh; this file is the
 // PRESENCE pin: every VALUES row equals the asset's row (id by the seed's uuid v5 rule, every number as
 // a number), the 13 are exactly the asset rows from F1432 on, and the guard and rollback name the same
@@ -21,7 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 const _namespace = '5a1f0b0c-9dad-11d1-80b4-00c04fd430c8';
-const _draft = 'test/sql/food_database_13_missing_foods_draft.sql';
+const _draft = 'supabase/migrations/213_food_database_13_missing_foods.sql';
 const _firstNewId = 'F1432';
 final _uuidRe = RegExp(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}');
 
@@ -61,11 +63,23 @@ void main() {
   final rowRe = RegExp(r'^    \((.*)\),?  -- (F\d{4})$', multiLine: true);
   final rows = rowRe.allMatches(text).toList();
 
-  test('the draft is a draft: no file under supabase/migrations carries this change', () {
-    for (final f in Directory('supabase/migrations').listSync().whereType<File>()) {
-      if (!f.path.endsWith('.sql') || f.path.endsWith('all_migrations_combined.sql')) continue;
-      expect(f.readAsStringSync().contains('food_database_13_missing_foods'), isFalse, reason: f.path);
-    }
+  test('the change is ONE applied migration: the draft is gone and no other file carries it', () {
+    expect(File('test/sql/food_database_13_missing_foods_draft.sql').existsSync(), isFalse);
+    final holders = [
+      for (final f in Directory('supabase/migrations').listSync().whereType<File>())
+        if (f.path.endsWith('.sql') &&
+            !f.path.endsWith('all_migrations_combined.sql') &&
+            f.readAsStringSync().contains('food_database_13_missing_foods'))
+          f.path.split('/').last,
+    ];
+    expect(holders, ['213_food_database_13_missing_foods.sql']);
+    final ledger = (jsonDecode(File('backups/applied_migrations.json').readAsStringSync()) as List)
+        .cast<Map<String, dynamic>>()
+        .where((e) => e['migration'] == '213')
+        .toList();
+    expect(ledger, hasLength(1));
+    expect(ledger.single['slug'], 'food_database_13_missing_foods');
+    // the applied file is the draft byte for byte, so it keeps the draft's header line
     expect(text.contains('-- DRAFT:'), isTrue);
   });
 
