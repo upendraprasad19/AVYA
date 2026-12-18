@@ -126,6 +126,10 @@ void healAfterRestoreWhenSucceeded(
   Future<RestoreResult>? restore, {
   Future<void> Function() heal = _healAfterRestoreInBackground,
 }) {
+  // a4d71c: the CONTINUE escape skips the cold-start rollover, and the daily
+  // usage-counter reset runs only inside a session now: run it right away, not
+  // after the restore (which may never succeed).
+  unawaited(DayRolloverObserver.instance.resetUsageCountersInSession());
   if (restore == null) return;
   unawaited(restore.then((result) {
     if (result.succeeded) return heal();

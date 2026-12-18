@@ -14,6 +14,7 @@
 // service); `TZ=Asia/Kolkata` is not needed, the date is read from the same
 // `istDateStr(DateTime.now())` the service uses.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -22,8 +23,10 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/sync_service.dart' show RestoreResult;
 import 'package:icanbefitter/core/services/usage_counter_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/auth/screens/restoring_screen.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -152,5 +155,76 @@ void main() {
     await coldStartThenSignIn(); // same day again
 
     expect(svc.used(ai, false), 1);
+  });
+
+  test(
+      'R7 a reset that held the lock while the owner changed does nothing '
+      '(B-pass F3)', () async {
+    await HiveService.instance.userBox.put(_aiKey, 6);
+    await HiveService.instance.userBox.put(_stamp, '2000-01-01');
+
+    // The account signs out at the moment the call has the lock, exactly where
+    // a call that queued behind another would find itself.
+    UsageCounterService.debugAfterResetLockForTests =
+        () => HiveUserSession.closeAll();
+    addTearDown(() => UsageCounterService.debugAfterResetLockForTests = null);
+
+    await svc.checkAndResetCounters();
+
+    final cfg = HiveService.instance.configBox;
+    expect(cfg.containsKey(_stamp), isFalse,
+        reason: 'a reset with no owner must not stamp the shared box');
+    expect(cfg.containsKey(_aiKey), isFalse,
+        reason: 'nor write a counter into the shared box');
+  });
+
+  test('R8 the owner changing to ANOTHER account leaves that account alone',
+      () async {
+    const other = 'deadbeef-aaaa-bbbb-cccc-dddddddddddd';
+    await HiveService.instance.userBox.put(_aiKey, 6);
+    await HiveService.instance.userBox.put(_stamp, '2000-01-01');
+
+    UsageCounterService.debugAfterResetLockForTests = () async {
+      await HiveUserSession.closeAll();
+      await HiveUserSession.openForUser(other);
+      await HiveService.instance.userBox.put(_aiKey, 5);
+      await HiveService.instance.userBox.put(_stamp, '2000-01-01');
+    };
+    addTearDown(() => UsageCounterService.debugAfterResetLockForTests = null);
+
+    await svc.checkAndResetCounters();
+
+    expect(HiveService.instance.userBox.get(_aiKey), 5,
+        reason: 'the call was made for the first account; the second keeps '
+            'its own count until its own rollover');
+  });
+
+  test(
+      'R9 the CONTINUE escape\'s heal resets the counters at once, restore or '
+      'not (B-pass F1)', () async {
+    await HiveService.instance.userBox.put(_aiKey, 10);
+    await HiveService.instance.userBox.put(_stamp, '2000-01-01');
+
+    // A restore that never succeeds: the reset must not wait for it.
+    healAfterRestoreWhenSucceeded(Completer<RestoreResult>().future);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+
+    expect(svc.used(ai, false), 0);
+  });
+
+  test(
+      'R10 (source pin, presence only) _onContinueAnyway still attaches that '
+      'heal inside its session', () {
+    final src = File('lib/features/auth/screens/restoring_screen.dart')
+        .readAsStringSync()
+        .split('\n')
+        .map((l) => l.replaceFirst(RegExp(r'//.*\$'), ''))
+        .join('\n');
+    final start = src.indexOf('Future<void> _onContinueAnyway()');
+    expect(start, greaterThan(-1));
+    expect(
+        RegExp(r'if \(ownershipOpen\) healAfterRestoreWhenSucceeded\(')
+            .hasMatch(src.substring(start)),
+        isTrue);
   });
 }

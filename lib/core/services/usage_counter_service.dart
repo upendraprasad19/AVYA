@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -186,6 +188,12 @@ class UsageCounterService {
 
   // ── Reset Logic ─────────────────────────────────────────────────
 
+  /// Test seam: awaited right after [checkAndResetCounters] holds its lock and
+  /// before the owner re-check, so a test can change the session at exactly the
+  /// moment a queued call would have. Never set in production code.
+  @visibleForTesting
+  static Future<void> Function()? debugAfterResetLockForTests;
+
   /// Check if counters need resetting and reset them.
   ///
   /// Runs from the rollover: the restore screen's cold-start rollover and every
@@ -252,10 +260,18 @@ class UsageCounterService {
   /// no-op (same rule as OI-540 for the rollover), and the in-session call from
   /// the restore / resume rollover does the work.
   Future<void> checkAndResetCounters() async {
-    if (HiveUserSession.currentOwnerFullId == null) return;
+    final owner = HiveUserSession.currentOwnerFullId;
+    if (owner == null) return;
     final todayStr = istDateStr(DateTime.now());
 
     await _withLock(_dailyResetLockKey, () async {
+      // The owner can change while this call waits for the lock (sign-out or an
+      // account switch). Reset only for the account that asked: otherwise the
+      // writes below land in the shared configBox (no owner) or zero the NEXT
+      // account's counters (B-pass F3, the same check-once idiom as OI-540).
+      final hook = debugAfterResetLockForTests;
+      if (hook != null) await hook();
+      if (HiveUserSession.currentOwnerFullId != owner) return;
       // Re-check staleness AFTER acquiring the outer lock — a second,
       // independently-dispatched call that queued behind this one will see
       // the first call's already-updated _lastDailyReset here and no-op.
