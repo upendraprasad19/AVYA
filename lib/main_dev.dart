@@ -22,8 +22,10 @@ Future<void> main() async {
   //    Must complete before runApp() so Riverpod providers can read boxes.
   await HiveService.instance.init();
 
-  // 2. Reset stale usage counters (daily/monthly) based on date.
-  //    Fast local-only operation; safe to do before runApp().
+  // 2. Usage-counter reset. NO session is open yet, so this call returns at
+  //    once (a4d71c): the daily reset of a user's counters runs from the day
+  //    rollover once the session opens (restoring screen / app resume). Kept as
+  //    a harmless no-op; it must never stamp the shared configBox again.
   await UsageCounterService.instance.checkAndResetCounters();
 
   // 3. Initialize Razorpay checkout handler (no-op on web).

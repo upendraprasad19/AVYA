@@ -255,6 +255,31 @@ class DayRolloverObserver with WidgetsBindingObserver {
     }
   }
 
+  /// a4d71c (B-pass F1) — the daily usage-counter reset on its own, for the one
+  /// path that opens a session and goes home WITHOUT the cold-start rollover:
+  /// the restoring screen's CONTINUE escape (via `healAfterRestoreWhenSucceeded`).
+  /// The reset only runs inside a session now (the boot call is a no-op), so
+  /// without this that user would keep yesterday's counters until the next dated
+  /// resume. Idempotent (the stamp), never throws.
+  Future<void> resetUsageCountersInSession() async {
+    try {
+      await UsageCounterService.instance.checkAndResetCounters();
+      // The three "N remaining" providers read Hive once per build, so one
+      // already built (a tab watched it before this finished) would keep
+      // yesterday's number; `_doRolloverWithRef` invalidates them for the same
+      // reason. Round-1 review P2-a. `_ref` is the long-lived app-root ref.
+      final ref = _ref;
+      if (ref != null) {
+        ref.invalidate(aiTextLogRemainingProvider);
+        ref.invalidate(scanMealRemainingProvider);
+        ref.invalidate(cartAuditorRemainingProvider);
+      }
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'continue_counter_reset'));
+    }
+  }
+
   /// Resume-time rollover — uses the stored [_ref] (set by [init]).
   Future<void> _doRollover(String today) async {
     final ref = _ref;

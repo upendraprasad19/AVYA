@@ -122,10 +122,18 @@ Future<void> _runUnitsPrefAdopter({required String reason}) async {
 /// marker and still never reckon the idle-day debit (nor run the heals) until a
 /// later trigger. The heal steps are idempotent and each is guarded, so a second
 /// attach on a mounted screen cannot do harm.
+///
+/// a4d71c: it ALSO resets the daily usage counters right away (not after the
+/// restore), because this escape skips the cold-start rollover that normally
+/// does it.
 void healAfterRestoreWhenSucceeded(
   Future<RestoreResult>? restore, {
   Future<void> Function() heal = _healAfterRestoreInBackground,
 }) {
+  // a4d71c: the CONTINUE escape skips the cold-start rollover, and the daily
+  // usage-counter reset runs only inside a session now: run it right away, not
+  // after the restore (which may never succeed).
+  unawaited(DayRolloverObserver.instance.resetUsageCountersInSession());
   if (restore == null) return;
   unawaited(restore.then((result) {
     if (result.succeeded) return heal();
