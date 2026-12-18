@@ -4,7 +4,9 @@
 // that hold dairy or honey; the app asset corrected them at seed v12. The data change waited for the
 // founder's go as a draft under test/sql/; it was given on 2026-12-18 (OI-699) and the draft was copied
 // byte for byte to supabase/migrations/212_coach_vegan_tags.sql and applied (the file is immutable now,
-// so its header still carries the draft's DRAFT line). Its behaviour (each row guarded, an abort changes nothing, the rollback) is
+// so its header still carries the draft's DRAFT line, and this test keeps its `_draft_pin_test` name
+// because that header cites it). A wrong ledger HASH is not this file's job: Gate 39
+// (scripts/check_applied_migrations_ledger.dart) fails on it. Its behaviour (each row guarded, an abort changes nothing, the rollback) is
 // rehearsed in a local database by test/sql/coach_vegan_tags_local.sh; this file is the PRESENCE pin: the
 // whole text of the file (comment- and whitespace-insensitive, the id list replaced by a placeholder) and
 // the link to the app asset: the ids are exactly the cloud ids of the five asset rows (uuid v5 of
