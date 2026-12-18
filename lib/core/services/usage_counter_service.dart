@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -186,9 +188,10 @@ class UsageCounterService {
 
   /// Check if counters need resetting and reset them.
   ///
-  /// Must be called on app launch (in main.dart after Hive init) AND fires
-  /// again on every app-resume (`DayRolloverService._doRollover`, not just
-  /// cold boot). Resets daily counters if the IST date has changed.
+  /// Runs from the rollover: the restore screen's cold-start rollover and every
+  /// app-resume (`DayRolloverService._doRollover`). The boot call in
+  /// `main.dart` (before any session) is a no-op, see below. Resets daily
+  /// counters if the IST date has changed.
   ///
   /// Round-1 review raised a theoretical concern (usage-counter-race batch,
   /// 2026-07-29): this is a SECOND writer of the 3 counter keys, previously
@@ -237,14 +240,26 @@ class UsageCounterService {
   /// outer lock already serializes that — but still required to serialize
   /// against a concurrent [increment] on the same key, which does not
   /// touch the outer lock at all).
+  ///
+  /// 2026-12-18 (diagnose `a4d71c`, usage-counter-daily-reset): the counters and
+  /// their `last_daily_reset` stamp are PER-USER, so this runs only with a
+  /// session open and reads the stamp from the user's own box alone. The boot
+  /// call in `main.dart` runs before any session and so used to stamp today
+  /// into the shared `configBox`; the in-session call then read that stamp
+  /// through `MigratedKey`'s configBox fallback, saw "today" and skipped, so a
+  /// user's counters were never reset and added up across days (a free user was
+  /// locked at 10/10 with no AI log made that day). The boot call is now a
+  /// no-op (same rule as OI-540 for the rollover), and the in-session call from
+  /// the restore / resume rollover does the work.
   Future<void> checkAndResetCounters() async {
+    if (HiveUserSession.currentOwnerFullId == null) return;
     final todayStr = istDateStr(DateTime.now());
 
     await _withLock(_dailyResetLockKey, () async {
       // Re-check staleness AFTER acquiring the outer lock — a second,
       // independently-dispatched call that queued behind this one will see
       // the first call's already-updated _lastDailyReset here and no-op.
-      final lastDaily = MigratedKey.read<String>(_lastDailyReset);
+      final lastDaily = _readOwnStamp();
       if (lastDaily == todayStr) return;
 
       // ── Daily reset (all counters are now daily) ─────────────────
@@ -256,5 +271,20 @@ class UsageCounterService {
           () => MigratedKey.write(_cartAuditorCountToday, 0));
       await MigratedKey.write(_lastDailyReset, todayStr);
     });
+  }
+
+  /// The reset stamp from the signed-in user's OWN box only. No `configBox`
+  /// fallback: a stamp there belongs to no user (the pre-session boot call used
+  /// to write it) and must never decide whether THIS user's counters reset. A
+  /// missing or unreadable stamp reads as "never reset", so the counters reset
+  /// once; the server's `trg_food_text_rate_limit` / `consume_quota` stay the
+  /// real cap either way.
+  String? _readOwnStamp() {
+    try {
+      final v = HiveService.instance.userBox.get(_lastDailyReset);
+      return v is String ? v : null;
+    } catch (_) {
+      return null;
+    }
   }
 }
