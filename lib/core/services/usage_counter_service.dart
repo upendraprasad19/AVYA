@@ -13,8 +13,9 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 ///
 /// All counters are user-scoped and stored in the per-user `userBox`
 /// via [MigratedKey] — sign-out → sign-up cannot reset another user's
-/// counters. Call [checkAndResetCounters] on app launch to reset stale
-/// counters by IST date.
+/// counters. [checkAndResetCounters] resets stale counters by IST date and
+/// runs from the day rollover, i.e. only with a session open (the boot call in
+/// `main.dart` has no session and is a no-op).
 class UsageCounterService {
   UsageCounterService._() {
     _registerLifecycle();
