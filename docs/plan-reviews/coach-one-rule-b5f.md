@@ -41,3 +41,7 @@ Eight mutants by the author (M1 to M7b in diagnose `b5f610`), all as planned; lo
 ## Stated
 
 `pr-detection` and `i-see-you-callout` hold `plateau_scan.ts` only through `pr_value.ts` and call neither changed function; they are not redeployed for this change. Deploy after merge: `plateau-alert`, `weekly-report`, `ai-proxy`.
+
+## Deployed
+
+2026-12-18 12:50 IST, from the merge commit `edd940226`: `plateau-alert` v26, `weekly-report` v62, `ai-proxy` v151; each read back equal to the merge commit and booted. The `weekly-report` deploy also carried main's earlier `gemini.ts`, `captain_manual.ts` and `diet_strategies.ts` changes, and `plateau-alert` main's `set_rows.ts` (stated at their own merges as inert for these bundles). Rollback: the archives `plateau-alert/v4_e2028db.json` (the previous live code, commit `e2028dbc1`; the file name carries an old version label), `weekly-report/v61_384a06a.json` and `ai-proxy/v150_efd1cf1.json` under `backups/edge_function_payloads/`.
