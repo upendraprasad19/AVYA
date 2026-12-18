@@ -3,11 +3,11 @@
 # throwaway supabase/postgres container. Never touches prod. Fixture: public.food_database holding a row for
 # every asset id with the asset's tags, the five rows put back to is_vegan = true (the cloud's state today).
 # Usage: bash test/sql/coach_vegan_tags_local.sh   (exit 0 = every case passed)
-#   F=<path> overrides the file under test (default: the draft test/sql/coach_vegan_tags_draft.sql).
+#   F=<path> overrides the file under test (default: the applied file supabase/migrations/212_coach_vegan_tags.sql).
 set -u -o pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE/../.."
-F="${F:-$HERE/coach_vegan_tags_draft.sql}"
+F="${F:-$ROOT/supabase/migrations/212_coach_vegan_tags.sql}"
 ASSET="$ROOT/assets/data/food_database.json"
 C="cvt599-pgtest"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
