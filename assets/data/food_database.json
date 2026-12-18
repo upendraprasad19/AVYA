@@ -15310,7 +15310,7 @@
     "fat_std": 14.4,
     "is_indian": true,
     "is_veg": true,
-    "is_vegan": true,
+    "is_vegan": false,
     "source": "manual_indian_staples_v2",
     "is_ultra_processed": true,
     "meal_fit": [
@@ -20131,7 +20131,7 @@
     "fat_std": 20,
     "is_indian": false,
     "is_veg": true,
-    "is_vegan": true,
+    "is_vegan": false,
     "source": "manual_indian_staples_v2",
     "is_ultra_processed": false,
     "meal_fit": [
@@ -20157,7 +20157,7 @@
     "fat_std": 22,
     "is_indian": false,
     "is_veg": true,
-    "is_vegan": true,
+    "is_vegan": false,
     "source": "manual_indian_staples_v2",
     "is_ultra_processed": false,
     "meal_fit": [
@@ -20183,7 +20183,7 @@
     "fat_std": 20,
     "is_indian": false,
     "is_veg": true,
-    "is_vegan": true,
+    "is_vegan": false,
     "source": "manual_indian_staples_v2",
     "is_ultra_processed": false,
     "meal_fit": [
@@ -27462,7 +27462,7 @@
     "fat_std": 0.8,
     "is_indian": false,
     "is_veg": true,
-    "is_vegan": true,
+    "is_vegan": false,
     "source": "manual_western_v2",
     "is_ultra_processed": false,
     "meal_fit": [
@@ -30740,7 +30740,7 @@
     "fat_std": 0,
     "is_indian": false,
     "is_veg": true,
-    "is_vegan": true,
+    "is_vegan": false,
     "source": "manual_western_v2",
     "is_ultra_processed": true,
     "meal_fit": [
@@ -31587,7 +31587,7 @@
     "fat_std": 5.3,
     "is_indian": true,
     "is_veg": true,
-    "is_vegan": true,
+    "is_vegan": false,
     "source": "openfoodfacts_india_v2",
     "is_ultra_processed": true,
     "meal_fit": [
@@ -35209,7 +35209,7 @@
     "fat_std": 3.4,
     "is_indian": true,
     "is_veg": true,
-    "is_vegan": true,
+    "is_vegan": false,
     "source": "openfoodfacts_india_v2",
     "is_ultra_processed": true,
     "meal_fit": [
