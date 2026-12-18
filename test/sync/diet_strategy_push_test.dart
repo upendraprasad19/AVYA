@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../helpers/hive_test_setup.dart' show kTestUserId;
@@ -46,6 +47,7 @@ void main() {
   tearDown(() async {
     c.dispose();
     UserProfileNotifier.debugFoodTypeEffects = null;
+    ProfileWriteService.debugOnFireSync = null;
     DietStrategyFlags.debugEnabledOverride = null;
     SyncService.pausedForSimulation = false;
     await h.tearDown();
@@ -93,6 +95,22 @@ void main() {
       final row = await pushedRow();
       expect(row['diet_strategy'], s.storageKey, reason: 'after $s');
     }
+  });
+
+  // B-pass finding 1: the tests above call the push by hand. This one
+  // observes the TRIGGER: a real change of the strategy asks for the profile
+  // sync (ProfileWriteService's fire, counted at its seam), an unchanged one
+  // does not.
+  test('a strategy change fires the profile sync; an unchanged one does not',
+      () async {
+    var fired = 0;
+    ProfileWriteService.debugOnFireSync = () => fired++;
+    await choose(DietStrategy.lowCarb);
+    expect(fired, 1);
+    await choose(DietStrategy.lowCarb);
+    expect(fired, 1, reason: 'the stored value was already low_carb');
+    await choose(DietStrategy.keto);
+    expect(fired, 2);
   });
 
   test('flag off: the row carries no key even for a stored strategy',

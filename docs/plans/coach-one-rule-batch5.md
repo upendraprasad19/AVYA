@@ -1040,3 +1040,7 @@ word in the bullet; the bullet naming only the key; `DietStrategy.lowCarb`'s lab
 test red); the push entry dropped from the payload (test 5); the push entry sent with the flag off; the log helper
 returning the raw value (an arbitrary string must read `balanced`, never be echoed); the log helper reading
 `absent` as `balanced`; `ai-proxy` not calling the helper.
+
+### After the B-pass (2026-12-18)
+
+The bullet was reworded by the B-pass fold (`docs/reviews/0e87c4b24-review.md` findings 2 and 3): "absent = Balanced" became "a snapshot without the key = Balanced", and two clauses were added (a tool note that says Low carb for a vegan on Keto names the plan; with no snapshot at all the prompt's own Diet strategy line names the strategy). The served text is in diagnose `b5d651`. The push test also observes the sync trigger (finding 1) and the proxy pin is anchored to the size line's own literal (finding 4).

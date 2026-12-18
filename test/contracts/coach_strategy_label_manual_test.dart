@@ -48,7 +48,9 @@ void main() {
   test('the bullet names the key path and the default the app sends', () {
     final b = bullet();
     expect(b, contains('snapshot.profile.diet_strategy is the same value as a key'));
-    expect(b, contains('absent = ${kDefaultDietStrategy.label})'));
+    expect(b, contains('a snapshot without the key = ${kDefaultDietStrategy.label})'));
+    expect(b, contains('names the plan, not the strategy'));
+    expect(b, contains('Where there is no snapshot at all (a report)'));
     expect(
         b,
         contains('${DietStrategy.lowCarb.label} is not '
@@ -61,12 +63,16 @@ void main() {
     expect(_count(proxy, call), 1);
     expect(_count(proxy, 'snapshotStrategyLogValue('), 1,
         reason: 'the only call');
-    final line = proxy
-        .split('\n')
-        .singleWhere((l) => l.contains(call));
-    expect(line.trimLeft(),
-        startsWith(r'console.log(`[ai-proxy] system_prompt_size='));
-    expect(line.trimRight(), endsWith(r'`);'));
+    final line = proxy.split('\n').singleWhere((l) => l.contains(call));
+    // B-pass finding 4: the call sits in the size line's OWN template
+    // literal: one console.log, no backtick between its start and the call,
+    // and the literal closes right after it.
+    expect(
+        RegExp(r'^\s*console\.log\(`\[ai-proxy\] system_prompt_size=[^`]*'
+                r'snapshot_strategy=\$\{snapshotStrategyLogValue\(snapshot_json\)\}`\);\s*$')
+            .hasMatch(line),
+        isTrue,
+        reason: line);
     expect(
         proxy,
         contains(

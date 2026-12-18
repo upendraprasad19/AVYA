@@ -40,7 +40,7 @@ function count(hay: string, needle: string): number {
 }
 
 const BULLET =
-  "- snapshot.profile.diet_strategy_label (chat snapshot): the user's diet strategy as the app shows it: Balanced, Low carb or Keto (snapshot.profile.diet_strategy is the same value as a key; absent = Balanced). Name the strategy only with this label; Low carb is not Keto, so never tell a Low carb user they are on Keto, whatever they eat. A vegan on Keto keeps the label Keto while the plan is a Low carb plan; snapshot.daily_targets stays the Keto split.";
+  "- snapshot.profile.diet_strategy_label (chat snapshot): the user's diet strategy as the app shows it: Balanced, Low carb or Keto (snapshot.profile.diet_strategy is the same value as a key; a snapshot without the key = Balanced). Name the strategy only with this label; Low carb is not Keto, so never tell a Low carb user they are on Keto, whatever they eat. A vegan on Keto keeps the label Keto while the plan is a Low carb plan (a tool note that says Low carb for them names the plan, not the strategy); snapshot.daily_targets stays the Keto split. Where there is no snapshot at all (a report), the strategy is the one the prompt's own Diet strategy line names.";
 const BEFORE = "- targets_are_default: true means";
 
 Deno.test("the switch list still names the strategy, food-type and supplements switches", () => {

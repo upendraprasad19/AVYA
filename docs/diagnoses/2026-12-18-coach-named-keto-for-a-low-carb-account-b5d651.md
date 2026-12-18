@@ -37,7 +37,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   One bullet in the manual's "What the app sends" list (off with DISABLE_COACH_PARITY_TEXT_RULES like the rest of the list): name the strategy only by snapshot.profile.diet_strategy_label; Low carb is not Keto; a vegan on Keto keeps the label Keto. One log field snapshot_strategy in ai-proxy's size line through snapshotStrategyLogValue. A sync test that the cloud row follows the device after each strategy change. No app code changes.
 regression_test_planned: >
-  supabase/functions/_shared/captain_manual_strategy_label_test.ts (the bullet once, after targets_are_default, in all 8 switch variants, gone with the parity switch; the log word over 18 unreadable snapshots), test/contracts/coach_strategy_label_manual_test.dart (the bullet's labels are the app's; the proxy logs the word once inside the size line), test/contracts/diet_strategy_targets_writer_to_reader_test.dart (the snapshot carries key and label for each strategy, Balanced without PRO), test/sync/diet_strategy_push_test.dart (the pushed row after low_carb, keto, low_carb, balanced; no key with the flag off).
+  supabase/functions/_shared/captain_manual_strategy_label_test.ts (the bullet once, after targets_are_default, in all 8 switch variants, gone with the parity switch; the log word over 18 unreadable snapshots), test/contracts/coach_strategy_label_manual_test.dart (the bullet's labels are the app's; the proxy logs the word once inside the size line), test/contracts/diet_strategy_targets_writer_to_reader_test.dart (the snapshot carries key and label for each strategy, Balanced without PRO), test/sync/diet_strategy_push_test.dart (the pushed row after low_carb, keto, low_carb, balanced; no key with the flag off; a change fires the profile sync).
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "no app code changed; writers and readers re-read by file and line (above); flutter analyze of the whole project clean." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "diet_strategy_push_test.dart: setDietStrategy stores the canonical key, read back from UserRepository before each push." }
@@ -101,7 +101,18 @@ Sixteen mutants, each confirmed applied, run against the two Deno files and the 
 | proxy logs it in a second line | 1 Dart |
 | snapshot label sends the key | 4 Dart |
 | snapshot label from the STORED strategy (ignores a lapsed PRO) | 1 Dart: only the new test (the first form of this mutant did not compile and was redone) |
-| log helper without its array check on the snapshot | none: equivalent (an array has no `profile`, so the next check answers absent); the check stays as a statement of intent |
+| log helper without its array check on the snapshot, or on the profile | none: both equivalent (an array has no `profile` and no `diet_strategy`, so the next check answers absent); the checks stay as a statement of intent |
+
+## B-pass (docs/reviews/0e87c4b24-review.md, an independent seat after green CI)
+
+No P0 or P1; one P2 and three P3, all fixed in the fix commit:
+
+1. The sync test called the push by hand and never observed the trigger. It now counts the profile sync's fire at `ProfileWriteService.debugOnFireSync`: one per real change, none for an unchanged value. The seat's mutant (the fire removed from `patchProfile`) is red now.
+2. A vegan on Keto: `suggestMeal`'s note says "Diet strategy: Low carb" for them. The bullet now says such a note names the plan, not the strategy.
+3. The weekly report bundles the manual and has no snapshot. The bullet now says "a snapshot without the key = Balanced" and that with no snapshot at all the strategy is the one the prompt's own Diet strategy line names.
+4. The proxy pin tied the call to a line, not to the size line's own template literal. It is one anchored pattern now; the seat's mutant (a second console.log on the same line) is red.
+
+The bullet as served: "- snapshot.profile.diet_strategy_label (chat snapshot): the user's diet strategy as the app shows it: Balanced, Low carb or Keto (snapshot.profile.diet_strategy is the same value as a key; a snapshot without the key = Balanced). Name the strategy only with this label; Low carb is not Keto, so never tell a Low carb user they are on Keto, whatever they eat. A vegan on Keto keeps the label Keto while the plan is a Low carb plan (a tool note that says Low carb for them names the plan, not the strategy); snapshot.daily_targets stays the Keto split. Where there is no snapshot at all (a report), the strategy is the one the prompt's own Diet strategy line names."
 
 ## Open
 
