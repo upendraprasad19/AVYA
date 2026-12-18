@@ -126,9 +126,9 @@ Deno.test("switch on: every request recorded BEFORE the change answers as it did
       veganCases++;
       assert(on.res.total_candidates_searched >= c.answer.total_candidates_searched, c.name);
       const before = new Set<string>(c.answer.top_picks.map((p: any) => p.name));
-      const saved = new Set<string>((c.saved ?? []).map((r: any) => r.name));
       for (const p of on.res.top_picks) {
-        if (before.has(p.name) || saved.has(p.name)) continue;
+        // a saved food is judged by its own rule (B-pass finding 2: skipped by its flag, not by its name)
+        if (before.has(p.name) || p.own === true) continue;
         const row = goldFood.get(p.name);
         assert(row !== undefined, `${c.name}: ${p.name} is no golden food`);
         assertEquals(row.is_vegan, true, `${c.name}: ${p.name}`);
@@ -244,6 +244,43 @@ Deno.test("OI-699 step 2: for a vegan the tag and the app's rule decide a librar
     assert(!names(r.res).includes("Honey Oat Bar"), `saved Honey Oat Bar offered (${env ? "switch" : "default"})`);
     assert(names(r.res).includes("Oat Bar"), `control: a saved food with a plain name is offered (${env ? "switch" : "default"})`);
   }
+});
+
+// B-pass finding 1 (docs/reviews/e0d3db5ea-review.md): the removal was pinned on the plain Balanced
+// request only; a name check kept for one strategy or one argument stayed green.
+Deno.test("OI-699 step 2: the tag decides for a vegan under every strategy and every argument; the switch hides the row in each", async () => {
+  const foods = [
+    lib("Moong Dal", true, true, { calories_std: 200 }),
+    lib("Honey Oat Bar", true, true, { calories_std: 200 }),
+  ];
+  const cases: Array<{ name: string; strategy?: string; args?: Record<string, unknown> }> = [
+    { name: "balanced" },
+    { name: "low carb", strategy: "low_carb" },
+    { name: "keto (a vegan's plan is Low carb)", strategy: "keto" },
+    { name: "cuisine indian", args: { cuisine: "indian" } },
+    { name: "meal type", args: { mealType: "lunch" } },
+    { name: "a small budget", args: { remainingKcal: 250 } },
+    { name: "an excluded ingredient", args: { excludeIngredients: ["paneer"] } },
+    { name: "a protein ask", args: { remainingProteinG: 30 } },
+    { name: "isVeg", args: { isVeg: true } },
+    { name: "low carb, indian, lunch, exclude", strategy: "low_carb", args: { cuisine: "indian", mealType: "lunch", excludeIngredients: ["paneer"] } },
+  ];
+  for (const c of cases) {
+    const opts = { diet: "vegan", strategy: c.strategy, args: c.args };
+    const on = await run(foods, opts);
+    assertEquals(names(on.res).sort(), ["Honey Oat Bar", "Moong Dal"], c.name);
+    const old = await run(foods, { ...opts, env: OFF });
+    assertEquals(names(old.res), ["Moong Dal"], `${c.name} (switch)`);
+  }
+});
+
+// B-pass finding 4: a saved food the name rule holds back does not hide a library row of the same name.
+Deno.test("OI-699 step 2: a held-back saved food does not hide a same-named library row tagged vegan", async () => {
+  const foods = [lib("Moong Dal", true, true), lib("Honey Oat Bar", true, true)];
+  const { res } = await run(foods, { diet: "vegan", saved: [own("Honey Oat Bar")] });
+  const bar = res.top_picks.filter((p: any) => p.name === "Honey Oat Bar");
+  assertEquals(bar.length, 1);
+  assert(bar[0].own !== true, "the pick is the library row, not the saved food");
 });
 
 Deno.test("a failed profile read: vegan options through the app's rule, no cap, no strategy note", async () => {

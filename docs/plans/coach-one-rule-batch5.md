@@ -1192,3 +1192,7 @@ cases. The failed-profile path forced through the name check: its test red. `own
   port hides it); a name the old check also hides would not show which rule hides it.
 - The golden's one failed-profile case stays under `sameRule` only because its picks hold no vegan-tagged dairy
   row; the failed-profile path is pinned by "Unit 2b B-pass 3", not by the golden.
+
+### After the B-pass (2026-12-18)
+
+`docs/reviews/e0d3db5ea-review.md`: the removal was pinned on the plain Balanced request only (seven mutants that kept the name check for one strategy or one argument survived). A hand test now runs the tagged, name-denied row under every strategy and argument, on both paths; the golden block skips a pick by its own flag; a same-named held-back saved food is pinned not to hide the library row.

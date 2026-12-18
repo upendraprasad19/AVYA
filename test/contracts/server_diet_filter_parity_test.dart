@@ -296,7 +296,8 @@ void main() {
     }
     // vegan, veg, eggetarian, pescatarian. Vegan is 638 since the five tags
     // were corrected (Vada Pav, Pav Bhaji, Cold Coffee, Honey Chilli Potato,
-    // Honey), the number the coach's own name check gave.
+    // Honey), the number the coach's own name check gave before it left the
+    // library path (OI-699 step 2).
     expect(counts, [638, 1248, 1283, 1340]);
   });
 
