@@ -244,8 +244,9 @@ export function carbsStdCapFor(strategy: DietStrategyKey, foodType: FoodTypeKey)
 // Kept beside the port, the coach's own (docs/architecture/coach-one-rule.md rows):
 //   - a capsule is never a meal suggestion for an eggetarian or a pescatarian (CAPSULE_RE on their
 //     is_veg = false rows, where it ran before);
-//   - `veganRowAllowed` still runs for a vegan after the port, until the cloud table's five wrong
-//     vegan tags are corrected (it rejects nothing the corrected tags pass);
+//   - `veganRowAllowed` no longer runs on a LIBRARY row of this path (OI-699 step 2, 2026-12-18: the
+//     cloud table's five wrong vegan tags were corrected by migration 212, and the tags decide as in
+//     the app); it is the saved foods' rule (below) and the kill-switch path's;
 //   - the user's saved foods carry no tags: `ownNameAllowed` judges them by name with EGG_RE /
 //     FISH_RE / MEAT_RE above, which therefore stay in this file.
 // Kill switch: DISABLE_SUGGESTMEAL_APP_DIET_FILTER exactly "true" (read per call) = the filter and
@@ -510,7 +511,9 @@ async function defaultHandler(
     if (error) throw new Error(`food_database query failed: ${error.message}`);
     rows = (data ?? []) as FoodRow[];
     if (appFilter) rows = rows.filter((r) => passesFoodType(r, type));
-    if (type === "vegan") rows = rows.filter((r) => veganRowAllowed(r.name));
+    // OI-699 step 2: on the app-rule path the tags and the port decide for a vegan, as in the app; the
+    // coach's own name check stays on the pre-OI-599 path (the kill switch) only.
+    if (type === "vegan" && !appFilter) rows = rows.filter((r) => veganRowAllowed(r.name));
   }
 
   const exclude = (args.excludeIngredients ?? []).map((s) => s.toLowerCase().trim()).filter((s) => s.length > 0);

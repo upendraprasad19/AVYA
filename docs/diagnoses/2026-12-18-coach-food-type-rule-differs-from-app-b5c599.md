@@ -70,6 +70,10 @@ See the front matter. Plan: `docs/plans/coach-one-rule-batch5.md` (PR 3, converg
 
 After the change the app's vegan count is 638 (the five tags corrected) and the port gives the app's verdict on every row.
 
+## Later: the vegan name check left the library path (2026-12-18, OI-699 step 2)
+
+After migration 212 corrected the cloud's five tags, `suggestMeal` stopped running its own vegan name check (`veganRowAllowed`) on library rows of the app-rule path: for a vegan the tags and the port decide, as in the app. The check still judges the user's saved foods and runs on the kill-switch path. Read live before the change: none of the 626 vegan-tagged rows was rejected by the check, so no answer moved that day.
+
 ## Founder choices (2026-12-17, built as recommended, changeable)
 
 - 1a: the five foods are corrected in the food data, not excused in the coach's rule.
