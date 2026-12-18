@@ -1,11 +1,14 @@
 // test/contracts/coach_vegan_tags_draft_pin_test.dart
 //
 // OI-599 (docs/plans/coach-one-rule-batch5.md PR 3): the cloud food_database still tags five rows vegan
-// that hold dairy or honey; the app asset corrected them at seed v12. The data change waits for the
-// founder's go, so it ships as a DRAFT (test/sql/coach_vegan_tags_draft.sql), never as an unapplied file
-// under supabase/migrations/. Its behaviour (each row guarded, an abort changes nothing, the rollback) is
+// that hold dairy or honey; the app asset corrected them at seed v12. The data change waited for the
+// founder's go as a draft under test/sql/; it was given on 2026-12-18 (OI-699) and the draft was copied
+// byte for byte to supabase/migrations/212_coach_vegan_tags.sql and applied (the file is immutable now,
+// so its header still carries the draft's DRAFT line, and this test keeps its `_draft_pin_test` name
+// because that header cites it). A wrong ledger HASH is not this file's job: Gate 39
+// (scripts/check_applied_migrations_ledger.dart) fails on it. Its behaviour (each row guarded, an abort changes nothing, the rollback) is
 // rehearsed in a local database by test/sql/coach_vegan_tags_local.sh; this file is the PRESENCE pin: the
-// whole text of the draft (comment- and whitespace-insensitive, the id list replaced by a placeholder) and
+// whole text of the file (comment- and whitespace-insensitive, the id list replaced by a placeholder) and
 // the link to the app asset: the ids are exactly the cloud ids of the five asset rows (uuid v5 of
 // 'food_database|<asset id>', the seed script's rule), and those rows are not vegan in the asset.
 //
@@ -20,7 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 const _namespace = '5a1f0b0c-9dad-11d1-80b4-00c04fd430c8';
-const _draft = 'test/sql/coach_vegan_tags_draft.sql';
+const _draft = 'supabase/migrations/212_coach_vegan_tags.sql';
 const _assetIds = ['F0055', 'F0056', 'F0068', 'F0262', 'F0723'];
 final _uuidRe = RegExp(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}');
 
@@ -48,12 +51,22 @@ void main() {
   final a = n.indexOf('array[') + 6;
   final b = n.indexOf(']::uuid[]');
 
-  test('the draft is a draft: no file under supabase/migrations carries this change', () {
-    for (final f in Directory('supabase/migrations').listSync().whereType<File>()) {
-      if (!f.path.endsWith('.sql') || f.path.endsWith('all_migrations_combined.sql')) continue;
-      expect(f.readAsStringSync().contains('coach_vegan_tags'), isFalse, reason: f.path);
-    }
-    expect(text.contains('-- DRAFT:'), isTrue);
+  test('the change is ONE applied migration: the draft is gone and no other file carries it', () {
+    expect(File('test/sql/coach_vegan_tags_draft.sql').existsSync(), isFalse);
+    final holders = [
+      for (final f in Directory('supabase/migrations').listSync().whereType<File>())
+        if (f.path.endsWith('.sql') &&
+            !f.path.endsWith('all_migrations_combined.sql') &&
+            f.readAsStringSync().contains('coach_vegan_tags'))
+          f.path.split('/').last,
+    ];
+    expect(holders, ['212_coach_vegan_tags.sql']);
+    final ledger = (jsonDecode(File('backups/applied_migrations.json').readAsStringSync()) as List)
+        .cast<Map<String, dynamic>>()
+        .where((e) => e['migration'] == '212')
+        .toList();
+    expect(ledger, hasLength(1));
+    expect(ledger.single['slug'], 'coach_vegan_tags');
   });
 
   test('the whole text equals the pinned skeleton (ids aside)', () {
