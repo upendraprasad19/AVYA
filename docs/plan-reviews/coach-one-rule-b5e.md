@@ -43,3 +43,7 @@ Six mutants by the author, all red; CI green on `e0d3db5ea` (sweeps out of scope
 ## Not closed here
 
 OI-699 stays OPEN for step 3 (remove the switch after one release with no rollback). Deploy after merge: `ai-proxy` only.
+
+## Deployed
+
+2026-12-18 10:58 IST: `ai-proxy` v150 from the merge commit `efd1cf12a`, read back equal, booted. Rollback source: main at `8bb1457c2` (v149).
