@@ -581,6 +581,8 @@ void main() {
               '(a trim would halve or drop keys)');
       final profile = b.base['profile'] as Map;
       expect(profile['diet_strategy'], isNotNull);
+      // OI-651: the manual names the strategy by this label.
+      expect(profile['diet_strategy_label'], 'Balanced');
       expect(profile['diet_supplements'], isTrue);
       expect((b.base['subscription'] as Map)['list_price_inr'], isA<Map>());
       expect(b.base['daily_targets'], isA<Map>());

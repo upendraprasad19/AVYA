@@ -892,3 +892,151 @@ regexes with NO `i` flag; the literal hand-row table also pins the vegan and veg
   lists the picks known to hold at most 25 g carbs per serving first (a preference, never a filter), keeps
   protein powders out, and the note says exactly that. A handler test now pins the `isVeg` narrowing on the
   single-query path.
+
+## PR 3b. OI-651: the Coach said Keto while the account's strategy is Low carb
+
+Plan v3 (2026-12-18). Round 1: NOT-CONVERGED, 1 P1 and 8 P2 / P3, all taken. Round 2 on v2: CONVERGED, 2 P2 and 8 P3,
+all taken in "### Round 2 folds" below. Branch `coach-one-rule-b5d`. Tier L (Edge Function text: `ai-proxy` serves the manual).
+Execution mode: inline. Bundle to deploy: `ai-proxy` (the one function that serves the manual with a snapshot;
+`weekly-report` bundles the manual and has no snapshot).
+
+### Measured (read-only, 2026-12-18)
+
+Writers of the strategy: `UserProfileNotifier.setDietStrategy` (`lib/features/profile/providers/profile_provider.dart:190`,
+the Diet Plan door) and Edit Profile's save (`lib/features/profile/screens/edit_profile_screen.dart:2197`), both to
+the Hive profile key `diet_strategy`; the profile push sends it to `user_profile.diet_strategy`
+(`lib/core/services/sync/sync_profile.dart:240`, `dietStrategyPushEntry`, flag-gated, a blank value sends nothing).
+Readers: the coach snapshot sends the EFFECTIVE strategy and its label
+(`lib/features/ai_coach/services/ai_snapshot_builder.dart:171-174`: `profile.diet_strategy`,
+`profile.diet_strategy_label`, from `resolveNutritionTargets`, PRO and flag gated); the chat prompt reads the
+snapshot; `suggestMeal` reads the cloud column (`readStoredProfile`).
+
+The account of the report (the one PRO account with three saved foods):
+- cloud `user_profile.diet_strategy` is `low_carb`;
+- its `target_history`, which the DEVICE records after every profile write with the strategy its numbers were made
+  for (`TargetHistoryService.reconcile`), holds `low_carb` entries for 2026-11-26, 12-01, 12-07 (17:32 IST), 12-09,
+  12-11, 12-12, 12-14, 12-16 and NO `keto` entry on any day; a strategy of Keto on 2026-12-06 would have left an
+  entry dated 12-06 (a same-day change back replaces only that day's entry);
+- carbs targets of 105 to 107 g on every entry (Keto would be far lower);
+- `coach_memory` holds no "keto" text today (it is rewritten nightly, so this says nothing about 12-06);
+- the two chats of the report (2026-12-06 and 12-07) are no longer in `ai_coach_interactions` (no reply with
+  "keto" or "strategy" exists for the account), so the reply and its snapshot cannot be re-read.
+
+What the history proves and what it does not (round 1, read from `target_history_service.dart:234-237, 336-372`):
+`reconcile` writes an entry only when the EFFECTIVE targets differ from the last entry, after every profile put,
+at the day rollover, after a restore and when History opens. So NO device that pushed its list ever recorded an
+effective Keto with PRO known. It does not prove Keto never reached the coach: a second device (the web app, where
+the report was made) holding Keto locally reaches the coach without a cloud `keto` entry if it never pushed its
+list (the push follows a successful profile upsert); an entry made while PRO was unknown records Balanced; and the
+12-07 chat may precede the 17:32 entry. So: no pushed record shows Keto; the two-copies explanation of the OI is
+neither supported nor excluded. What remains is the model: its snapshot said `low_carb` / "Low carb", the manual's strategy passage
+describes Keto at length (`captain_manual.ts:654-658`), the account's stored food preferences are keto-like (ghee,
+cheese, eggs), and NO server text tells the model how to NAME the strategy (`diet_strategy_label` is sent by the app
+and read by nothing: `grep -rn diet_strategy_label supabase/functions` is empty). Not reproducible: the evidence is
+gone and the model is not deterministic. Stated as a plausible cause, not as proven. The reader side was re-read in
+round 1 (the snapshot builder reads Hive directly, `profile` is a kept key, a flag-off build sends no key, a free or
+lapsed user reads Balanced, the restore merges cloud into local, no Edge Function writes the column): none of these
+turns a stored `low_carb` into "Keto".
+
+A second way two copies can differ exists and is not this report's cause: every profile push sends the pushing
+device's stored strategy with the whole profile row, so a second device holding an older value overwrites the cloud
+(last writer wins, every profile field). That is the multi-device class tracked as OI-280; not changed here.
+
+### Fix
+
+1. ONE bullet added to the manual's "What the app sends" list (`PARITY_MANUAL_NEW.whatTheAppSends` in
+   `supabase/functions/_shared/captain_manual.ts`, a pure addition whose OFF text is already empty,
+   `parity_text_legacy.ts:39`, so the parity switch `DISABLE_COACH_PARITY_TEXT_RULES` removes it with the rest of
+   the list and the OFF golden does not move), after the `targets_are_default` bullet:
+   "- snapshot.profile.diet_strategy_label (chat snapshot): the user's diet strategy as the app shows it: Balanced,
+   Low carb or Keto (snapshot.profile.diet_strategy is the same value as a key; absent = Balanced). Name the
+   strategy only with this label; Low carb is not Keto, so never tell a Low carb user they are on Keto, whatever
+   they eat. A vegan on Keto keeps the label Keto while the plan is a Low carb plan; snapshot.daily_targets stays the
+   Keto split."
+   Rule 25: the coach states the strategy the app shows, by the app's own label (`DietStrategy.label`,
+   `diet_strategies.dart:19-21`), which the snapshot already carries. The list is the right home, not the strategy
+   passage: the OFF golden `parity_texts_pre_3d_iii.json` holds the whole manual with the passage, so an edit of
+   the passage would move it.
+2. The ON golden `_shared/testdata/parity_texts_on_3d_iii.json` holds the whole list
+   (`parity_text_rules_test.ts:152`): it is REGENERATED with its own script
+   (`deno run --allow-all --node-modules-dir=none supabase/functions/_shared/testdata/capture_on_3d_iii_golden.ts`)
+   and is part of the diff; its only change must be the one bullet (checked with `git diff --stat` and by eye).
+   `PARITY_MANUAL_PAIRS.length` stays 17.
+3. Deno test `_shared/captain_manual_strategy_label_test.ts`, phrases hard-coded as in
+   `captain_manual_unknown_values_test.ts`: the served manual holds the bullet exactly once, directly after the
+   `targets_are_default` bullet; it is STILL there with `DISABLE_DIET_STRATEGY_MANUAL_RULES` on (the passage is gone,
+   the naming rule stays: stated, harmless, a label is a label) and with the food-type and supplements switches on;
+   it is ABSENT with `DISABLE_COACH_PARITY_TEXT_RULES` on.
+4. Dart test `test/contracts/coach_strategy_label_manual_test.dart`: reads the bullet from the TS source and
+   requires each `DietStrategy.values[*].label` to appear in it and no other capitalised strategy word; and that
+   the app's snapshot carries `profile.diet_strategy_label` equal to that label for each stored strategy of a PRO
+   user (through `AiSnapshotBuilder`, the harness of `diet_strategy_targets_writer_to_reader_test.dart:203-204`).
+   `server_text_snapshot_paths_test.dart` gains `expect(profile['diet_strategy_label'], 'Balanced')` beside its
+   existing `diet_strategy` assertion (its fixture already builds with the flag on and PRO).
+5. "A test that the cloud copy follows the device after a strategy change" (the OI's done-when; none exists: the
+   existing ones are a source grep and a pure `dietStrategyPushEntry` test): `test/sync/diet_strategy_push_test.dart`
+   on `SyncHarness` (`test/sync/sync_domain_skip_harness.dart`, the pattern of
+   `test/sync/unit_preference_push_restore_test.dart:60-130`): change the strategy through
+   `UserProfileNotifier.setDietStrategy`, call `SyncService.instance.pushUserProfileForSyncDomain()`, read
+   `h.server.writesTo('user_profile')` and assert the row's `diet_strategy` for `low_carb`, then `keto`, then back;
+   with the strategy flag off the row carries no key.
+6. A capture for the next report (the two chats could not be re-read): the `ai-proxy` chat size log line gains one
+   field `snapshot_strategy=<balanced|low_carb|keto|absent>`, the snapshot's `profile.diet_strategy` through
+   `normalizeDietStrategy` (`absent` when the key is missing): three fixed words, no user text, no user id. A pure
+   helper in `_shared/diet_strategies.ts` (`snapshotStrategyLogValue(snapshot)`) with its Deno test, and a Dart
+   source pin that `ai-proxy/index.ts` calls it once in the size line. It tells a later investigator what the model
+   was sent, which the database no longer does.
+7. `weekly-report` also bundles the manual (`weekly-report/index.ts:426`) and has no snapshot; it states the strategy
+   in its own line (`weeklyReportDietStrategyLine`). The bullet says "(chat snapshot)" so it claims nothing there.
+   `weekly-report` is NOT redeployed: its live copy keeps the manual without the bullet until its next deploy for
+   another reason, which is harmless (the bullet is inert without a snapshot). Deploy: `ai-proxy` only.
+8. Registry (`docs/architecture/coach-one-rule.md`): one `fn:ai-proxy` row "the diet strategy's name in the manual",
+   App `lib/core/constants/diet_strategies.dart` `DietStrategy`, status `test:` + the Dart test of step 4 (coach
+   prose is never `pinned`). Docs: the `coach_server_text_snapshot_paths` row of `supabase/functions/CLAUDE.md`, the
+   `diet_strategy_targets` row of `lib/features/nutrition/CLAUDE.md`, the SoT concept `diet_strategy_targets`
+   (a reader note), `docs/naming_conventions.md` only if a new name needs it (`snapshot_strategy` log field).
+9. OI-651 is NOT closed by this PR (round 2, finding 1): its done-when asks for the device value to be read and the
+   disagreement explained or shown to be a one-off, and neither is possible from here (the device is the founder's,
+   the chats are gone). The entry stays OPEN, rewritten: what was measured, what this PR added, and "Blocked on:
+   the next report of a wrong strategy name; the `snapshot_strategy` log field then says what the model was sent.
+   The founder may close it as a one-off." The commit carries no `closes-oi` trailer. Diagnose doc `b5d651` (full
+   template), outcome "not reproduced; cause unproven; no pushed record shows Keto".
+
+### Round 2 folds
+
+- The log helper takes `unknown` and never throws (it sits on the chat path): a snapshot that is absent, a string,
+  an array, a number, with no `profile`, with a non-object `profile`, or with `diet_strategy` missing, `null` or a
+  non-string reads `absent`; a string value goes through `normalizeDietStrategy` (so an unknown word reads
+  `balanced`, never the word). The Deno test covers each of these inputs.
+- The Dart source pin strips comments and requires exactly one call of the helper INSIDE the `system_prompt_size`
+  template literal (the shape of `coach_meal_ask_wiring_test.dart:45`), not a count over the file.
+- `_shared/diet_strategies.ts`'s header and the `diet_strategy_targets` row of `supabase/functions/CLAUDE.md` say the
+  log helper is not part of the mirror.
+- The bullet's vegan sentence is extended: "... while the plan is a Low carb plan; snapshot.daily_targets stays the
+  Keto split."
+- The manual's "Older values" line (keto / low_carb as old `diet_preference` values meaning non_veg) is named in the
+  diagnose doc as the one other place the model reads both words; it concerns the food type, and is not changed.
+- The Dart label test names the vocabulary: every word of the bullet's "Balanced, Low carb or Keto" enumeration,
+  parsed from the text between "shows it:" and "(", must equal `DietStrategy.values` labels in order; no check on
+  "capitalised words".
+- The push test seeds through the notifier while the harness is paused and unpauses only for the push, as the
+  unit-preference test does. Edit Profile's write (`edit_profile_screen.dart:2197`) puts the same stored key that the
+  push reads; stated, not separately tested.
+- `check_context_artifact_budget.dart` is run after the `supabase/functions/CLAUDE.md` edit.
+
+### Stated
+
+- The cause is not proven; the fix removes the one gap found (no naming rule) and cannot promise a model never
+  mislabels.
+- The label is the EFFECTIVE strategy: a user whose PRO lapsed reads Balanced in the app and in the snapshot while
+  the cloud column still holds the stored value; `suggestMeal` applies the stored value only to a PRO caller, so the
+  two agree for every caller the tool serves.
+- Multi-device last-writer-wins on the profile row: OI-280.
+
+### Mutants
+
+The bullet removed; the bullet moved to the end of the list; "Low carb" misspelt in the bullet; a fourth strategy
+word in the bullet; the bullet naming only the key; `DietStrategy.lowCarb`'s label changed in the app (the Dart
+test red); the push entry dropped from the payload (test 5); the push entry sent with the flag off; the log helper
+returning the raw value (an arbitrary string must read `balanced`, never be echoed); the log helper reading
+`absent` as `balanced`; `ai-proxy` not calling the helper.
