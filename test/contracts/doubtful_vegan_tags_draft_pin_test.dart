@@ -21,7 +21,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 const _namespace = '5a1f0b0c-9dad-11d1-80b4-00c04fd430c8';
-const _draft = 'test/sql/doubtful_vegan_tags_draft.sql';
+// Applied 2026-12-18 as migration 214 (copied byte for byte from the reviewed draft, which is deleted).
+const _draft = 'supabase/migrations/214_doubtful_vegan_tags.sql';
 const _assetIds = ['F0591', 'F0779', 'F0780', 'F0781', 'F1063', 'F1189', 'F1222', 'F1364'];
 final _uuidRe = RegExp(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}');
 
@@ -49,11 +50,23 @@ void main() {
   final a = n.indexOf('array[') + 6;
   final b = n.indexOf(']::uuid[]');
 
-  test('the draft is a draft: no file under supabase/migrations carries this change', () {
-    for (final f in Directory('supabase/migrations').listSync().whereType<File>()) {
-      if (!f.path.endsWith('.sql') || f.path.endsWith('all_migrations_combined.sql')) continue;
-      expect(f.readAsStringSync().contains('doubtful_vegan_tags'), isFalse, reason: f.path);
-    }
+  test('the change is ONE applied migration: the draft is gone and no other file carries it', () {
+    expect(File('test/sql/doubtful_vegan_tags_draft.sql').existsSync(), isFalse);
+    final holders = [
+      for (final f in Directory('supabase/migrations').listSync().whereType<File>())
+        if (f.path.endsWith('.sql') &&
+            !f.path.endsWith('all_migrations_combined.sql') &&
+            f.readAsStringSync().contains('doubtful_vegan_tags'))
+          f.path.split('/').last,
+    ];
+    expect(holders, ['214_doubtful_vegan_tags.sql']);
+    final ledger = (jsonDecode(File('backups/applied_migrations.json').readAsStringSync()) as List)
+        .cast<Map<String, dynamic>>()
+        .where((e) => e['migration'] == '214')
+        .toList();
+    expect(ledger, hasLength(1));
+    expect(ledger.single['slug'], 'doubtful_vegan_tags');
+    // the applied file is the draft byte for byte, so it keeps the draft's header line
     expect(text.contains('-- DRAFT:'), isTrue);
   });
 

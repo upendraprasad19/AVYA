@@ -1717,5 +1717,14 @@
     "diagnose": "n/a",
     "slug": "food_database_13_missing_foods",
     "note": "OI-700 (founder go in chat 2026-12-18). Data-only: INSERT of the 13 app-asset library foods the cloud lacked (asset ids F1432, F1433, F1434, F1436, F1438, F1441 to F1448), every column written explicitly with the asset's values; guarded (aborts as a whole if any of the 13 ids or names exists) and row-count checked. Reviewed as the draft test/sql/food_database_13_missing_foods_draft.sql (PR 566, an independent seat: no P0 or P1), copied byte for byte (cmp identical; the file therefore keeps the draft's DRAFT header line) and rehearsed on this exact file in local docker (test/sql/food_database_13_missing_foods_local.sh, 11 checks, ALL PASSED) before the apply. Live read before: 1431 rows, 626 vegan, none of the 13 ids or names, no trigger on the table. Applied via MCP apply_migration (schema_migrations version 20261218105914). Live read after: 1444 rows, 638 vegan, 13 rows created in the apply (12 vegan, Vegetable Raita vegetarian not vegan), equal to the app asset's counts. Rollback: inline (the commented DELETE at the file's end), clean only until a user logs one of the 13 foods (nutrition_log_items and food_corrections reference the table)."
+  },
+  {
+    "migration": "214",
+    "applied_at": "2026-12-18T18:39:20+05:30",
+    "hash": "sha256:25c0ea0c0767172cc76db68520a6588c629f66b53f03d80782345c024253f90e",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "d7a701",
+    "slug": "doubtful_vegan_tags",
+    "note": "OI-701 (founder decision in chat 2026-12-18: all eight). Data-only: is_vegan true -> false on eight library rows whose usual recipe or label holds an animal product (asset ids F0591 Imarti, F0779/F0780/F0781 Thai Green/Red/Yellow Curry, F1063 Kimchi, F1189 Worcestershire Sauce, F1222 Ferrero Rocher, F1364 Winkies Fruit Cake), matching the app asset at food library v13 (PR 571). Each row updated on its own and row-count checked (aborts as a whole on a missing or already-not-vegan row); is_veg and every other column untouched. Reviewed as the draft test/sql/doubtful_vegan_tags_draft.sql (PR 571, an independent seat), copied byte for byte (cmp identical; the file therefore keeps the draft's DRAFT header line) and rehearsed on this exact file in local docker (test/sql/doubtful_vegan_tags_local.sh, 10 checks, ALL PASSED, including the inline rollback) before the apply. Live read before: 1444 rows, 638 vegan, all eight vegan. Applied via MCP apply_migration (schema_migrations version 20261218130920). Live read after: 630 vegan (equal to the app asset), all eight is_veg true and is_vegan false. Rollback: inline (the commented UPDATE at the file's end sets is_vegan back to true on the eight ids)."
   }
 ]

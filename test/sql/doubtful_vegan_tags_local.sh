@@ -4,11 +4,11 @@
 # holding a row for every asset id with the asset's tags, the eight rows put back to is_vegan = true (the
 # cloud's state today).
 # Usage: bash test/sql/doubtful_vegan_tags_local.sh   (exit 0 = every case passed)
-#   F=<path> overrides the file under test (default: the draft test/sql/doubtful_vegan_tags_draft.sql).
+#   F=<path> overrides the file under test (default: the applied supabase/migrations/214_doubtful_vegan_tags.sql).
 set -u -o pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE/../.."
-F="${F:-$HERE/doubtful_vegan_tags_draft.sql}"
+F="${F:-$ROOT/supabase/migrations/214_doubtful_vegan_tags.sql}"
 ASSET="$ROOT/assets/data/food_database.json"
 C="dvt701-pgtest"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
