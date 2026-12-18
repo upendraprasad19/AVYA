@@ -147,6 +147,7 @@ Deno.test("suggestMeal — handler is defined (read tool)", () => {
 // the handler against a table-backed fake (fake_sb.ts) ─────────────────────
 import { assert } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { fakeSb } from "./fake_sb.ts";
+import { passesFoodType } from "../../diet_filter.ts";
 import {
   animalRowAllowed,
   EGG_RE,
@@ -274,13 +275,24 @@ Deno.test("Unit 2b: handler per stored food type (candidate counts over the whol
     assertEquals(res.total_candidates_searched, vegCount);
     assert(res.notes.includes("Filtered for food type: Veg."));
   }
-  // vegan: is_vegan rows minus the dairy/honey deny-list.
+  // vegan: every is_vegan row (OI-699 step 2: the tag decides, as in the app; the four rows the
+  // coach's name check used to hide are candidates, and at least one of them is a pick).
   {
     const { res } = await namesFor("vegan");
     const vegan = within.filter((f) => f.is_vegan);
     const denied = ["Honey", "Honey Chilli Potato", "Cold Coffee", "Pav Bhaji"];
-    assertEquals(res.total_candidates_searched, vegan.length - denied.length);
-    for (const p of res.top_picks) assert(!denied.includes(p.name), p.name);
+    for (const d of denied) assert(vegan.some((f) => f.name === d), `precondition: ${d} is tagged vegan in the fixture`);
+    assertEquals(res.total_candidates_searched, vegan.length);
+    assert(res.top_picks.some((p: any) => denied.includes(p.name)), "no name-denied row among the picks");
+    // the switch: the path before OI-599, the name check included
+    Deno.env.set("DISABLE_SUGGESTMEAL_APP_DIET_FILTER", "true");
+    try {
+      const old = (await namesFor("vegan")).res;
+      assertEquals(old.total_candidates_searched, vegan.length - denied.length);
+      for (const p of old.top_picks) assert(!denied.includes(p.name), p.name);
+    } finally {
+      Deno.env.delete("DISABLE_SUGGESTMEAL_APP_DIET_FILTER");
+    }
   }
   // eggetarian: veg rows + 3 egg rows.
   {
@@ -369,8 +381,9 @@ Deno.test("Unit 2b B-pass 2: on the bundled asset the stricter vegan rule keeps 
   assert(vegan.length >= 600, `precondition: the asset's vegan rows (${vegan.length})`);
   assertEquals(kept, oldKept);
   // OI-599: the asset's five wrong vegan tags are corrected (Vada Pav, Pav Bhaji, Cold Coffee, Honey
-  // Chilli Potato, Honey), so the name check now rejects NOTHING the tags pass: it stays in the
-  // handler only for the cloud table's old tags.
+  // Chilli Potato, Honey), so the name check now rejects NOTHING the tags pass. Since OI-699 step 2 it
+  // no longer runs on a library row of the app-rule path: it is the saved foods' rule and the
+  // kill-switch path's.
   assertEquals(dropped, []);
   for (const n of ["Honey", "Pav Bhaji", "Vada Pav", "Cold Coffee", "Honey Chilli Potato"]) {
     assert(!veganRowAllowed(n), `positive control: the name check still drops ${n}`);
@@ -395,10 +408,22 @@ Deno.test("Unit 2b B-pass 3: a profile read error shows vegan options (they suit
     assert(res.notes.includes("Could not read the user's food type; showing vegan options, which suit every food type."));
     assert(res.top_picks.length > 0, "precondition: vegan picks exist");
     for (const p of res.top_picks) {
-      assert(FOODS.find((f) => f.name === p.name)!.is_vegan, p.name);
-      assert(veganRowAllowed(p.name), p.name);
+      const row = FOODS.find((f) => f.name === p.name)!;
+      assert(row.is_vegan, p.name);
+      // OI-699 step 2: the app's rule (the port) decides this path too, not the coach's name check
+      assert(passesFoodType(row as any, "vegan"), p.name);
     }
+    assert(res.top_picks.some((p: any) => !veganRowAllowed(p.name)), "the name check still ran on the failed-profile path");
     assertEquals(res.query_summary, "800 kcal budget, vegan");
+    Deno.env.set("DISABLE_SUGGESTMEAL_APP_DIET_FILTER", "true");
+    try {
+      // deno-lint-ignore no-explicit-any
+      const old: any = await suggestMealTool.handler!({ userId: "u1", isPro: true, sb, requestId: "r" } as any, { remainingKcal: 800, ...extra } as any);
+      assert(old.top_picks.length > 0);
+      for (const p of old.top_picks) assert(veganRowAllowed(p.name), `switch: ${p.name}`);
+    } finally {
+      Deno.env.delete("DISABLE_SUGGESTMEAL_APP_DIET_FILTER");
+    }
   }
 });
 

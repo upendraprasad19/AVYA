@@ -1044,3 +1044,155 @@ returning the raw value (an arbitrary string must read `balanced`, never be echo
 ### After the B-pass (2026-12-18)
 
 The bullet was reworded by the B-pass fold (`docs/reviews/0e87c4b24-review.md` findings 2 and 3): "absent = Balanced" became "a snapshot without the key = Balanced", and two clauses were added (a tool note that says Low carb for a vegan on Keto names the plan; with no snapshot at all the prompt's own Diet strategy line names the strategy). The served text is in diagnose `b5d651`. The push test also observes the sync trigger (finding 1) and the proxy pin is anchored to the size line's own literal (finding 4).
+
+## PR 3c. OI-699 step 2: the coach's own vegan name check leaves the library path of suggestMeal
+
+Plan v3 (2026-12-18; round 1 NOT-CONVERGED: 1 P1, 5 P2, 2 P3, taken in "### Round 1 folds"; round 2 NOT-CONVERGED: 1 P1, 2 P2, 3 P3, taken in "### Round 2 folds", which override the lines they name). Rule 25. Execution mode: inline, one worktree (`coach-one-rule-b5e`), one PR. L-tier (the
+`ai-proxy` bundle changes). Founder go for the tag correction was given 2026-12-18 and migration 212 is applied
+(PR 562), which was the precondition of this step.
+
+### What is there
+
+`supabase/functions/_shared/tools/nutrition/suggestMeal.ts` `defaultHandler`, the branch for vegan / veg / non_veg
+(the `else` of the eggetarian / pescatarian branch): the query filters `is_vegan = true` for a vegan, then with the
+OI-599 path on (`appFilter`, i.e. `DISABLE_SUGGESTMEAL_APP_DIET_FILTER` not exactly "true") every row goes through
+the port `passesFoodType(r, type)`, and then, switch on or off, `if (type === "vegan") rows = rows.filter((r) =>
+veganRowAllowed(r.name))`. That last line is the coach's own name rule (`VEGAN_ABSOLUTE_RE` and the plant-before
+rescue). The app has no such rule: its vegan verdict is the tags, the two exact-name lists and the name families
+(`searchPassesFoodType`), which the port equals row for row (fixture `diet_filter_fixture.json`). Registry row
+`tool:suggestMeal` "a vegan is not offered a library food whose NAME holds a dairy or honey word, whatever its
+vegan tag": status `OI-699` (an open difference).
+
+### Measured (live, read-only, 2026-12-18 after migration 212)
+
+- 626 rows are `is_vegan`. None matches the absolute word list (a SQL `~*` of the same words with word
+  boundaries: 0 rows). 24 match a rescuable word (milk, butter, cheese, curd, dahi, yogurt); all 24 have a plant
+  word directly before it (Almond Butter, Coconut Milk (Canned), Soy Yogurt, Jif Peanut Butter (Creamy), ...). So
+  the name check rejects NO live vegan-tagged row today: removing it changes no answer today.
+- The asset: `suggestMeal_test.ts` "Unit 2b B-pass 2" already asserts the name check drops none of the asset's 638
+  vegan rows.
+- So the removal is a change of RULE, not of today's answers: after it a row tagged vegan whose name holds a dairy
+  word (a future row, or a wrongly tagged one) is offered, as the app's search offers it. The tag is the one truth
+  on both sides; a wrong tag is a data defect (OI-701 holds one found today: Ferrero Rocher).
+
+### Change
+
+1. `suggestMeal.ts`: the library line becomes `if (type === "vegan" && !appFilter) rows = rows.filter((r) =>
+   veganRowAllowed(r.name));`. With the switch ON (`appFilter` false) the path is the pre-OI-599 one and stays
+   byte-identical to the golden `testdata/suggest_meal_pre_oi599.json` (76 cases). `veganRowAllowed` itself stays
+   exported and unchanged: `ownNameAllowed` (the user's saved foods, which have no tags) still calls it, and the
+   kill-switch path. The header comment (around line 247) is rewritten: the name check no longer runs on the
+   library path; it is the saved foods' rule and the kill-switch path's.
+2. The failed-profile-read path (vegan options for everyone): it goes through the same branch with `type` vegan;
+   after the change it is the tags and the port only. `suggestMeal_test.ts` "Unit 2b B-pass 3" asserts
+   `veganRowAllowed(p.name)` for each pick of that path on its fixture; that assertion is replaced by the port's
+   verdict (`passesFoodType`) so the test states the rule that now decides, and its fixture gains one row tagged
+   vegan with a dairy word in the name that must now be offered (and is dropped with the switch on).
+3. `suggestMeal_app_diet_filter_test.ts` "OI row: the vegan name check still runs after the port, for a cloud row
+   whose vegan tag is wrong" is rewritten to the new rule, both directions and the switch:
+   - new path: a row tagged vegetarian and vegan named "Honey Oat Bar" IS offered to a vegan (the tag decides);
+     the same name tagged not vegan is not; a row with no vegan tag is not (the query's `is_vegan = true`);
+   - a name on the app's exact-name lists (`EXACT_DAIRY_OR_EGG_NAMES`) tagged vegan is still hidden (the port);
+   - switch on: "Honey Oat Bar" tagged vegan is hidden (the old path's name check), golden unchanged;
+   - the user's SAVED food "Honey Oat Bar" is still held back for a vegan on both paths (`ownNameAllowed`).
+4. `suggestMeal_test.ts` "Unit 2b B-pass 2" (the asset scan): its comment "it stays in the handler only for the
+   cloud table's old tags" becomes "it is the saved foods' rule and the kill-switch path's"; assertions unchanged.
+5. Registry (`docs/architecture/coach-one-rule.md`): the `OI-699` row is removed (no difference is left: the
+   library verdict is the `pinned` row of OI-599). If the registry test requires every tool to keep its rows, the
+   two `pinned` rows and the `own:` rows of suggestMeal remain; an `own:` row for the saved foods' name rule
+   already exists. The SoT concept `coach_food_type_filter` text and `supabase/functions/CLAUDE.md` line 59 are
+   updated to say the same.
+6. OI-699: step 2 done; it stays OPEN for step 3 only (remove the switch `DISABLE_SUGGESTMEAL_APP_DIET_FILTER` and
+   the old path after one release with no rollback; "Blocked on: one release with no rollback").
+7. Diagnose: this is not a bug fix (no wrong answer exists today), so rule 22 does not bind it; it IS a change of
+   rule, so the commit subject is `feat(coach-one-rule): ...` (not `refactor`), its body avoids the words the
+   commit-msg hint reads as a fix, and the mutation proof goes into the PR body and the plan-review record.
+8. Deploy: `ai-proxy` only (the one bundle that holds `suggestMeal.ts`), under the founder's standing direction of
+   2026-12-17 (routine merges and deploys of this programme need no separate go), then records.
+
+### Round 1 folds
+
+- **Authority for the rule change (finding 5).** Removing the check removes a safety net for a wrongly tagged row;
+  it shows a vegan what the app shows them. That is the founder's rule 25 (2026-11-30: one rule, a difference is a
+  defect) and the founder choice 1a of OI-599 (2026-12-17, built as recommended and changeable: the five foods are
+  corrected in the food data, not excused in the coach's rule); the step is the tracked done-when (2) of OI-699.
+  It is reported to the founder in plain words with the PR, and the kill switch restores the old check in one
+  secret. Wrong tags are handled as data (OI-701).
+- **The live measurement (finding 5).** The SQL used Postgres word boundaries (backslash-m and backslash-M) with
+  the same word list (0 absolute hits) and listed the 24 rescuable names, which were read one by one for the plant
+  word before. It licenses "no vegan-tagged row of today's table is rejected", nothing about a future row.
+- **Four tests go red, not two (finding 1, P1).** Besides the two named in steps 2 and 3:
+  - `suggestMeal_app_diet_filter_test.ts` "switch on: every request recorded BEFORE the change ..." fails at its
+    `sameRule` assertion: the golden's foods hold vegan-tagged dairy and honey rows, so a Balanced vegan request on
+    the NEW path no longer equals the pre-OI-599 answer. `sameRule` is narrowed to exclude `diet === "vegan"` (the
+    new path differs for a vegan by design now); the switch-ON half (`off.res == c.answer`, all 76 cases) is
+    untouched and stays the golden's proof. A new assertion in the same test states the vegan difference exactly:
+    for each golden case with a vegan caller on a `sameRule`-shaped strategy, every candidate of the old answer is
+    still a candidate of the new one's pool (the new path only adds), and every added name is a row tagged vegan
+    that `veganRowAllowed` alone rejected.
+  - `suggestMeal_test.ts` "Unit 2b: handler per stored food type": its vegan block expects the tagged rows minus
+    the name-denied ones; it becomes "every row tagged vegan that the port passes" (the four denied fixture names
+    are now offered) plus the same block under the switch, which keeps the old count.
+- **The failed-profile fixture row (finding 6):** the added row ("Honey Oat Bar", tagged vegetarian and vegan) gets
+  the highest protein of the fixture so it is one of the five picks on the new path; the test asserts it is a pick
+  on the new path and absent with the switch on.
+- **Cites (finding 3):** `docs/sot_registry.yaml` concept `coach_food_type_filter` sentence about the name check,
+  the three `suggestMeal.ts` line ranges of the registry (remapped with the cite mapper after the edit, and again
+  after any fix commit), and one dated line in diagnose `b5c599` saying the check left the library path.
+- **Registry (finding 7):** the `OI-699` row is removed outright (the hedge of step 5 is dropped; the registry
+  test passes without the row, checked by the round 1 seat in a clone).
+
+### Round 2 folds (round 2 on v2: NOT-CONVERGED, 1 P1, 2 P2, 3 P3; these REPLACE the matching lines above)
+
+- **The golden test's vegan assertion (P1).** The handler returns `top_picks` (at most 5) and the number
+  `total_candidates_searched`, no pool, and a new row can push an old pick out of the five (measured by the seat:
+  "Plain Rice" leaves for "Honey Oats"). So the assertion written in the round 1 fold is dropped. In its place,
+  for each golden case with a vegan caller that `sameRule` covered before (Balanced): (a) the new
+  `total_candidates_searched` is not less than the golden's; (b) every new pick that is not a golden pick is a
+  golden food tagged vegan that `veganRowAllowed` rejects (so the only way the answer moved is the removed check);
+  (c) over those cases at least one answer differs from the golden (the assertion is not vacuous). `sameRule`
+  itself is narrowed by `c.diet !== "vegan"` as planned; the switch-ON half is untouched.
+- **"Unit 2b: handler per stored food type" (P2).** Both vegan assertions change: the count becomes the number of
+  within-budget fixture rows tagged vegan (all pass the port), and the loop that asserted no pick is on the
+  `denied` list is replaced by "at least one pick is on the `denied` list" (the tag decides). The same block runs
+  once more with `DISABLE_SUGGESTMEAL_APP_DIET_FILTER` set to "true" in a try / finally (the pattern at
+  `suggestMeal_test.ts` line 653), where the old count and the old loop hold.
+- **No row is added to `FOODS` (P3).** The shared fixture already holds rows tagged vegan that the name check
+  rejects (Honey, Pav Bhaji, ...), so "Unit 2b B-pass 3" is rewritten on the existing fixture: on the new path every
+  pick passes `passesFoodType` for vegan and at least one pick fails `veganRowAllowed`; with the switch on every
+  pick passes `veganRowAllowed`. "Honey Oat Bar" is used only in the dedicated test of step 3, with its own rows.
+- **Authority, reworded (P3).** Step 2 is the tracked direction of OI-699 done-when (2) (an agent-filed entry; the
+  founder's go in its title covered the data change, step 1). It follows the founder's standing rule 25. It was not
+  separately approved; it is reported to the founder in plain words with the PR, changeable, and one secret
+  restores the old check. OI-699's sentence "a correctly tagged cloud row is the only thing that hides a food from
+  a vegan" is corrected in the OI: the port's two exact-name lists also hide rows, as in the app.
+- **Docs (P3):** `docs/naming_conventions.md` needs no edit (its switch entry does not mention the vegan check).
+
+### Mutants
+
+The `&& !appFilter` dropped (the name check runs again on the new path): the "Honey Oat Bar is offered" test red.
+The condition inverted (`&& appFilter`): the same test and the switch-on test red, and the golden test red. The
+line deleted outright: the switch-on tests ("Honey Oat Bar" hidden with the switch on, the per-type handler block
+under the switch) and the golden's switch-ON half red. The narrowed `sameRule` widened back: red on the vegan
+cases. The failed-profile path forced through the name check: its test red. `ownNameAllowed`'s vegan line without
+`veganRowAllowed`: the saved-food test red. The port bypassed for vegan: the exact-name test red.
+
+### Stated
+
+- Today's answers do not change (measured above); the proof that they could is the fixture row.
+- The 13 foods the cloud lacks (OI-700) and the wrong tags (OI-701) are data, not this rule.
+
+### Round 3 (on v3): CONVERGED, 0 P0 / P1, P3 only, taken
+
+- The stale sentence of "### Change" step 2 ("its fixture gains one row") is void: no row is added to `FOODS`.
+- The saved-food case of step 3 uses a library WITHOUT a "Honey Oat Bar" row (a held-back saved food is not in
+  `ownKeys`, so a same-named library row tagged vegan would be offered on the new path and the test would assert
+  the wrong thing).
+- The exact-name case uses "Dal Makhani" tagged vegan (the query admits it, `veganRowAllowed` passes it, only the
+  port hides it); a name the old check also hides would not show which rule hides it.
+- The golden's one failed-profile case stays under `sameRule` only because its picks hold no vegan-tagged dairy
+  row; the failed-profile path is pinned by "Unit 2b B-pass 3", not by the golden.
+
+### After the B-pass (2026-12-18)
+
+`docs/reviews/e0d3db5ea-review.md`: the removal was pinned on the plain Balanced request only (seven mutants that kept the name check for one strategy or one argument survived). A hand test now runs the tagged, name-denied row under every strategy and argument, on both paths; the golden block skips a pick by its own flag; a same-named held-back saved food is pinned not to hide the library row.

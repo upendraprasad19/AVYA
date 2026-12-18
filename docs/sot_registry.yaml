@@ -1157,7 +1157,7 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: The one client reader; accepts quantity_g and unknown only with a non-empty saved_food_id.
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 285-614
+        line_range: 286-617
         method: ownNameAllowed + ownPicksFor + defaultHandler (OI-623, plan docs/plans/coach-suggest-own-foods.md)
         semantic: derived
         fields_read: [name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, standard_serving_g]
@@ -2192,7 +2192,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference]
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 205-614
+        line_range: 205-617
         method: readStoredProfile + handler (stored food type filters food_database by is_veg / is_vegan; egg/fish name rules for the is_veg = false rows; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE; the same row read carries diet_strategy since Unit 3b-2)
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
@@ -2311,7 +2311,7 @@ concepts:
         semantic: pass-through
         fields_read: [strategy_index]
       - file: supabase/functions/_shared/tools/nutrition/suggestMeal.ts
-        line_range: 205-614
+        line_range: 205-617
         method: "carbsStdCapFor + readStoredProfile + handler (Unit 3b-2: user_profile.diet_strategy through normalizeDietStrategy; only when the read succeeded, ctx.isPro and DISABLE_SUGGESTMEAL_DIET_STRATEGY is not exactly 'true'; keto caps carbs_std at 6 g, a vegan keto caller and low carb at 25 g, inside foodQuery before its literal limit, protein powders (category supplements) left out under a cap; the note is pushed before any early return; with the switch on or a free caller the read selects diet_preference alone; DISABLE_SUGGESTMEAL_STORED_FOOD_TYPE routes to legacyHandler, which keeps the pre-2b filters and applies no cap, and carries serving_unit and the ml note like the default handler)"
         semantic: filtered
         fields_read: [diet_strategy, carbs_std, category]
@@ -23069,8 +23069,9 @@ concepts:
       two exact-name lists and the cap table; the Deno test asserts the
       port's strings and lists equal it. suggestMeal's own, beside the port:
       a capsule is never suggested to an eggetarian or a pescatarian; the
-      vegan name check stays until OI-699 step 2 removes it (the cloud's five
-      vegan tags were corrected on 2026-12-18, migration 212); saved foods are judged by name with the coach's own lists.
+      vegan name check no longer runs on a library row (OI-699 step 2,
+      2026-12-18, after migration 212 corrected the cloud's five vegan tags):
+      it is the saved foods' rule and the kill-switch path's; saved foods are judged by name with the coach's own lists.
       Kill switch DISABLE_SUGGESTMEAL_APP_DIET_FILTER (exactly "true"),
       removal OI-699.
     writers:
