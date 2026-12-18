@@ -218,13 +218,45 @@ void main() {
     final src = File('lib/features/auth/screens/restoring_screen.dart')
         .readAsStringSync()
         .split('\n')
-        .map((l) => l.replaceFirst(RegExp(r'//.*\$'), ''))
+        .map((l) => l.replaceFirst(RegExp(r'//.*$'), ''))
         .join('\n');
     final start = src.indexOf('Future<void> _onContinueAnyway()');
     expect(start, greaterThan(-1));
+    // Bound the search to this method: up to the next member declaration.
+    final rest = src.substring(start + 40);
+    final next = RegExp(r'\n  (@override|Widget |Future<[^\n]*> _\w+\(|void _\w+\()')
+        .firstMatch(rest);
+    final body = next == null ? rest : rest.substring(0, next.start);
     expect(
         RegExp(r'if \(ownershipOpen\) healAfterRestoreWhenSucceeded\(')
-            .hasMatch(src.substring(start)),
-        isTrue);
+            .hasMatch(body),
+        isTrue,
+        reason: 'a comment is stripped and the search stays inside '
+            '_onContinueAnyway');
+  });
+
+  test(
+      'R11 a new account\'s first AI log stamps today, so the first dated '
+      'resume does not hand the usage back (round-1 P2-b)', () async {
+    // No counters, no stamp: a new user who has not had a rollover yet.
+    expect(HiveService.instance.userBox.containsKey(_stamp), isFalse);
+    await svc.increment(ai, false);
+    expect(HiveService.instance.userBox.get(_stamp), istDateStr(DateTime.now()));
+
+    await coldStartThenSignIn(); // the first resume / rollover, same day
+
+    expect(svc.used(ai, false), 1,
+        reason: 'one log made today must still count after the first rollover');
+  });
+
+  test('R12 a stale count with NO stamp is still cleared (the stamp-on-first-use '
+      'rule must not mask the legacy state)', () async {
+    await HiveService.instance.userBox.put(_aiKey, 3);
+    await svc.increment(ai, false); // 3 -> 4, current > 0 so no stamp
+    expect(HiveService.instance.userBox.containsKey(_stamp), isFalse);
+
+    await coldStartThenSignIn();
+
+    expect(svc.used(ai, false), 0);
   });
 }

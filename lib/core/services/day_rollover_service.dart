@@ -264,6 +264,16 @@ class DayRolloverObserver with WidgetsBindingObserver {
   Future<void> resetUsageCountersInSession() async {
     try {
       await UsageCounterService.instance.checkAndResetCounters();
+      // The three "N remaining" providers read Hive once per build, so one
+      // already built (a tab watched it before this finished) would keep
+      // yesterday's number; `_doRolloverWithRef` invalidates them for the same
+      // reason. Round-1 review P2-a. `_ref` is the long-lived app-root ref.
+      final ref = _ref;
+      if (ref != null) {
+        ref.invalidate(aiTextLogRemainingProvider);
+        ref.invalidate(scanMealRemainingProvider);
+        ref.invalidate(cartAuditorRemainingProvider);
+      }
     } catch (e, st) {
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'continue_counter_reset'));

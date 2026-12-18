@@ -165,6 +165,15 @@ class UsageCounterService {
 
     await _withLock(key, () async {
       final current = MigratedKey.readWithDefault<int>(key, 0);
+      // A counter at 0 with no stamp is a fresh day for an account that has not
+      // had its first rollover yet (a new user goes to onboarding, not through
+      // the restoring screen). Stamp today now: without it the first dated
+      // resume would find no stamp and reset, handing back today's usage
+      // (round-1 review P2-b). A stale count (> 0, no stamp) is NOT stamped:
+      // that is the legacy state the reset must still clear.
+      if (current == 0 && _readOwnStamp() == null) {
+        await MigratedKey.write(_lastDailyReset, istDateStr(DateTime.now()));
+      }
       await MigratedKey.write(key, current + 1);
     });
   }
