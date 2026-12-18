@@ -383,6 +383,29 @@ void main() {
       expectKeto(readAll());
     });
 
+    // OI-651: the manual tells the coach to name the strategy only by
+    // snapshot.profile.diet_strategy_label, so the app must send the app's
+    // own label for EVERY strategy (the test above reads Keto only), and
+    // Balanced for a user without PRO whatever is stored.
+    test('OI-651: the snapshot carries the key and the app label of each '
+        'stored strategy; without PRO it is Balanced', () async {
+      for (final s in DietStrategy.values) {
+        await _setPro(true);
+        await seed({'diet_strategy': s.storageKey});
+        final p = AiSnapshotBuilder.instance.buildAiContext()['profile'] as Map;
+        expect(p['diet_strategy'], s.storageKey, reason: '$s');
+        expect(p['diet_strategy_label'], s.label, reason: '$s');
+
+        await _setPro(false);
+        final free =
+            AiSnapshotBuilder.instance.buildAiContext()['profile'] as Map;
+        expect(free['diet_strategy'], DietStrategy.balanced.storageKey,
+            reason: '$s without PRO');
+        expect(free['diet_strategy_label'], DietStrategy.balanced.label,
+            reason: '$s without PRO');
+      }
+    });
+
     test('3: unchanged = no write; account change = false and no write',
         () async {
       await _setPro(true);

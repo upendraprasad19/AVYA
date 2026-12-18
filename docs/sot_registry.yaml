@@ -1145,7 +1145,7 @@ concepts:
         method: applySavedFoods
         notes: Coach door; recomputes the four meal totals from the final items when something resolved.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 591-601
+        line_range: 592-602
         method: food_text_analysis branch (the resolver call, behind its own try)
         notes: Never reaches the outer catch (it would stamp failed_parse and burn a unit).
     reader_manifest_complete: true
@@ -2202,7 +2202,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: supabase/functions/_shared/captain_manual.ts
-        line_range: 619-723
+        line_range: 620-724
         method: captainManual (the prompt rule naming the five food types; DISABLE_FOOD_TYPE_MANUAL_RULES serves CAPTAIN_MANUAL_LEGACY_FOOD; the "Older values" line says keto / low_carb are old food-type spellings, the strategy is its own field)
         semantic: pass-through
         fields_read: [snapshot.profile.diet_preference]
@@ -2316,15 +2316,25 @@ concepts:
         semantic: filtered
         fields_read: [diet_strategy, carbs_std, category]
       - file: supabase/functions/_shared/captain_manual.ts
-        line_range: 642-723
+        line_range: 643-724
         method: "DIET_STRATEGY_MANUAL_PASSAGE + captainManual (Unit 3b-2: SECTION 7 tells the model to plan to snapshot.daily_targets carbs/fat for low_carb / keto, never to change the strategy in chat, and the Keto medical note; inert without snapshot.profile.diet_strategy, which the app's buildAiContext adds with its flag on; the chat snapshot and the daily snapshot push carry it, but no prompt builder reads a stored snapshot (ai-proxy gets the live chat snapshot, weekly-report none); DISABLE_DIET_STRATEGY_MANUAL_RULES removes the passage, composed after the food-type switch)"
         semantic: pass-through
         fields_read: [snapshot.profile.diet_strategy, snapshot.daily_targets.carbs, snapshot.daily_targets.fat]
       - file: supabase/functions/_shared/diet_strategies.ts
-        line_range: 16-34
+        line_range: 19-37
         method: "weeklyReportDietStrategyLine (Unit 3b-3 B-pass seat A finding 2: a Low carb / Keto line for a PRO caller telling the model not to grade carbs or fat and never to push carbs; empty for Balanced, unreadable or no PRO)"
         semantic: transformed
         fields_read: [diet_strategy]
+      - file: supabase/functions/_shared/captain_manual.ts
+        line_range: 209-216
+        method: "PARITY_MANUAL_NEW.whatTheAppSends, the diet_strategy_label bullet (OI-651, diagnose b5d651: the model names the strategy only by the app's label; off with DISABLE_COACH_PARITY_TEXT_RULES). Pins captain_manual_strategy_label_test.ts and test/contracts/coach_strategy_label_manual_test.dart"
+        semantic: pass-through
+        fields_read: [snapshot.profile.diet_strategy_label, snapshot.profile.diet_strategy]
+      - file: supabase/functions/_shared/diet_strategies.ts
+        line_range: 38-55
+        method: "snapshotStrategyLogValue (OI-651: the chat proxy's log word snapshot_strategy = balanced, low_carb, keto or absent; not part of the vocabulary mirror; never echoes a value, never throws)"
+        semantic: transformed
+        fields_read: [snapshot.profile.diet_strategy]
       - file: supabase/functions/weekly-report/index.ts
         line_range: 220-239
         method: "handler profile read (Unit 3b-3 B-pass: selects diet_strategy; dietStrategyOn = DISABLE_DIET_STRATEGY_MANUAL_RULES not exactly 'true', read once; the line goes under the protein target in the user message, empty with the switch off; source pins weekly-report/index_test.ts)"
@@ -10873,11 +10883,11 @@ concepts:
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 445-541
+        line_range: 446-542
         method: insertFood
         notes: food lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 767-816
+        line_range: 768-817
         method: insertVision
         notes: scan and cart lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/_shared/request_replay_db.ts
