@@ -10,7 +10,7 @@ symptom: >
 concept: OI-701. The coach and the app agreed (rule 25 held through _shared/diet_filter.ts and its fixture); the tag was wrong on both sides. Founder decision in chat 2026-12-18 ("all 6", the six items as asked; the Thai curries item is three rows): a food tagged vegan must be vegan in its usual form, so all eight rows become is_vegan false. is_veg stays true on all eight (the question was the vegan tag only).
 sot_registry_entry: coach_food_type_filter
 writers:
-  - { file: assets/data/food_database.json, method: "eight rows is_vegan false (F0591, F0779, F0780, F0781, F1063, F1189, F1222, F1364)", line: 15297 }
+  - { file: assets/data/food_database.json, method: "eight rows is_vegan false (F0591, F0779, F0780, F0781, F1063, F1189, F1222, F1364); the first flip, F0591's is_vegan", line: 15313 }
   - { file: lib/core/services/seed_service.dart, method: "_foodLibraryVersion 13 (an installed food box re-seeds and putAll overwrites the eight rows)", line: 288 }
   - { file: test/sql/doubtful_vegan_tags_draft.sql, method: "the cloud change: is_vegan false on the eight cloud ids, each row guarded (draft until reviewed, then a numbered migration)", line: 15 }
 readers:
@@ -53,7 +53,7 @@ touched_layers_checked:
   - { tier: 11, name: external_services, status: not_applicable, evidence: "none." }
   - { tier: 12, name: client_to_server_contract, status: fixed_in_this_batch, evidence: "the diet filter fixture is written from the app's code and read by the Deno port test (diet_filter_test.ts and the suggestMeal tests: 557 passed in the author's run over _shared/diet_filter_test.ts and _shared/tools/__tests__/; review round 1 ran all of _shared/tools: 562 passed): the app's asset and the port's library rows carry the same eight tags." }
 impact_analysis: >
-  The cloud change lands first: from the apply the coach's meal suggestions no longer offer the eight to a vegan. The app's food search and the Diet chart's Search any food stop offering them once a build carrying food library v13 is installed (the next APK; the web app at its next deploy), so for days or weeks the app still offers them while the coach does not. A diet plan already generated keeps any of the eight it holds until it is regenerated (plans hold food ids, not tags; none of the eight is in the curated catalog). A vegan who knows a particular brand or recipe is vegan can still log it by hand. Nobody else sees a change (is_veg stays true, so vegetarians keep them). The asset's vegan count goes 638 -> 630; the cloud's follows at the apply.
+  The two sides move at different times. The coach's meal suggestions stop offering the eight to a vegan at the cloud apply (right after this merges). The Android app's food search and the Diet chart's Search any food stop at the next APK install, so for days or weeks the Android app still offers them while the coach does not. The web app changes at its next deploy, which may come before the apply; in that window the web app no longer offers them while the coach still does (minutes to hours, the same direction as a user with v13 before the apply). A diet plan already generated keeps any of the eight it holds until it is regenerated (plans hold food ids, not tags; none of the eight is in the curated catalog). A vegan who knows a particular brand or recipe is vegan can still log it by hand. Nobody else sees a change (is_veg stays true, so vegetarians keep them). The asset's vegan count goes 638 -> 630; the cloud's follows at the apply.
 ---
 
 # Eight doubtful vegan tags

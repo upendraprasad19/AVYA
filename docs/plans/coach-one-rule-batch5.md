@@ -1378,8 +1378,9 @@ migration-212 pattern. Founder decision in chat: all six named items are not veg
 ### Stated
 
 - No Edge Function changes, so no deploy: `suggestMeal` reads the cloud table and follows the apply at once.
-- [r2] Order: the CLOUD moves first (the apply follows the merge), the app only when a build carrying food library v13 is
-  installed (the next APK, which the founder starts; the web app at its next deploy). From the apply until then the coach no
+- [r2] Order: the CLOUD moves first for the Android app (the apply follows the merge), which changes only when a build carrying
+  food library v13 is installed (the next APK, which the founder starts). [B-pass] The web app changes at its next deploy, which
+  may come before the apply; then the web app hides the eight while the coach still offers them until the apply. From the apply until then the coach no
   longer offers the eight to a vegan, but the app's food search and the Diet chart's Search any food still do (days or weeks,
   not hours). The parity fixture is written from the asset and no CI job compares it with live data, so nothing reddens in
   that window.
