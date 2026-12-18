@@ -12,7 +12,7 @@ sot_registry_entry: coach_food_type_filter
 writers:
   - { file: assets/data/food_database.json, method: "eight rows is_vegan false (F0591, F0779, F0780, F0781, F1063, F1189, F1222, F1364); the first flip, F0591's is_vegan", line: 15313 }
   - { file: lib/core/services/seed_service.dart, method: "_foodLibraryVersion 13 (an installed food box re-seeds and putAll overwrites the eight rows)", line: 288 }
-  - { file: test/sql/doubtful_vegan_tags_draft.sql, method: "the cloud change: is_vegan false on the eight cloud ids, each row guarded (draft until reviewed, then a numbered migration)", line: 15 }
+  - { file: supabase/migrations/214_doubtful_vegan_tags.sql, method: "the cloud change: is_vegan false on the eight cloud ids, each row guarded (the reviewed draft, applied 2026-12-18 as migration 214)", line: 15 }
 readers:
   - { file: lib/features/nutrition/services/diet_plan_food_search.dart, method_or_widget: "searchPassesFoodType: a row whose is_vegan is false never reaches a vegan (the food search, the Diet chart's Search any food)", line: 144 }
   - { file: supabase/functions/_shared/diet_filter.ts, method_or_widget: "passesFoodType: the server port; is_vegan false refuses a vegan", line: 136 }
@@ -34,7 +34,7 @@ telemetry_op_types: none.
 forbidden_patterns_checked: >
   No name rule was added for these foods (a word list cannot tell vegan kimchi from fish-sauce kimchi; the tag decides, as in the app). is_veg is not touched: whether fish-sauce curries or anchovy sauce are vegetarian was not asked and is not changed here. The cloud change touches is_vegan only and aborts as a whole if any row is missing or already not vegan.
 proposed_fix: >
-  App: the eight asset rows is_vegan false; _foodLibraryVersion 12 -> 13 so an installed food box re-seeds. Coach: the diet filter fixture (_shared/testdata/diet_filter_fixture.json) re-recorded from the app's code (RECORD_DIET_FILTER_FIXTURE=1), so the port's library rows equal the asset's. Cloud: test/sql/doubtful_vegan_tags_draft.sql (the migration-212 pattern with the eight ids, rehearsed by test/sql/doubtful_vegan_tags_local.sh), applied as a numbered migration after review on the founder's go of 2026-12-18.
+  App: the eight asset rows is_vegan false; _foodLibraryVersion 12 -> 13 so an installed food box re-seeds. Coach: the diet filter fixture (_shared/testdata/diet_filter_fixture.json) re-recorded from the app's code (RECORD_DIET_FILTER_FIXTURE=1), so the port's library rows equal the asset's. Cloud: supabase/migrations/214_doubtful_vegan_tags.sql (the reviewed draft copied byte for byte: the migration-212 pattern with the eight ids, rehearsed by test/sql/doubtful_vegan_tags_local.sh), applied live 2026-12-18 18:39 IST on the founder's go; read back 630 vegan rows, equal to the asset.
 regression_test_planned: >
   test/contracts/food_library_v4_upgrade_behavioral_test.dart (a v12 box holding the eight vegan tags ends at v13 with them not vegan and still vegetarian; every earlier upgrade case now ends at v13; a v13 box is not re-seeded), test/contracts/server_diet_filter_parity_test.dart (the eight rows are not vegan, stay vegetarian and never pass the vegan filter; the asset's vegan count 630), test/contracts/doubtful_vegan_tags_draft_pin_test.dart (the draft's whole text, its ids equal the eight asset rows' cloud ids, the rollback), test/sql/doubtful_vegan_tags_local.sh (10 checks in local docker).
 mutation_proof: >
