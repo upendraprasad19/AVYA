@@ -25,7 +25,6 @@ export interface CoachMemory {
   weak_day: string | null;
   cheat_day_pattern: string | null;
   dropout_risk_score: number | null;
-  plateau_risk_score: number | null;
   pro_upgrade_probability: number | null;
   signals_computed_at: string | null;
   last_proactive_type: string | null;
@@ -101,10 +100,10 @@ const _TONE_GUIDANCE = new Map<string, string>([
  */
 export function renderCoachMemoryBlock(stored: CoachMemory | null): string {
   if (!stored || stored.private_mode) return "";
-  // The plateau score is dropped HERE, before anything below (or any helper it calls) can see it (OI-538 Landing 4d-i,
-  // diagnose 65d0a1; hermes HD F1: a line built in a helper and gated on another field passed every pin). The stored
-  // score was flat body weight + calories over target, not the app's lift plateau; migration 197 stores NULL.
-  const mem: CoachMemory = { ...stored, plateau_risk_score: null };
+  // Fields are rendered one by one below; a key the type does not list is never printed. (The retired plateau score,
+  // OI-538 Landing 4d-i / OI-606, has no column and no field; coach_memory_render_test.ts pins that a stray copy of it
+  // on an old object changes nothing.)
+  const mem: CoachMemory = stored;
 
   // OI-47 P0 (review round 1, 2026-07-27). THIS BLOCK IS CONCATENATED INTO THE
   // SYSTEM PROMPT of every ai-proxy chat turn (ai-proxy/index.ts:645 -> :741),

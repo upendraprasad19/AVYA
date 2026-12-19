@@ -1,7 +1,8 @@
 // supabase/functions/compute-coach-signals/index.ts
 // Nightly cron: computes dropout / pro_upgrade signals for every active user
-// and writes them to coach_memory (plateau_risk_score is written NULL since
-// migration 197, OI-538 Landing 4d-i: the one plateau rule is the app's e1RM scan).
+// and writes them to coach_memory. (The old plateau_risk_score, NULL since migration 197, is gone: OI-606
+// removed the column and the function's third column; this file reads the two scores by NAME, so it works
+// with the three-column function too, which is what makes "deploy this first, then drop" safe.)
 // Pure SQL — no AI cost.
 //
 // Known limitation (v1): per-user RPC round-trip, one per user returned by
@@ -123,7 +124,6 @@ async function computeSignalsForUser(
   userId: string,
 ): Promise<{
   dropout_risk_score: number | null;
-  plateau_risk_score: number | null;
   pro_upgrade_probability: number | null;
 }> {
   // oi79-ok: single-user RPC — computes the three signals for ONE user_id and
@@ -135,18 +135,15 @@ async function computeSignalsForUser(
   if (!data || !Array.isArray(data) || data.length === 0) {
     return {
       dropout_risk_score: null,
-      plateau_risk_score: null,
       pro_upgrade_probability: null,
     };
   }
   const r = data[0] as {
     dropout_risk_score: number | null;
-    plateau_risk_score: number | null;
     pro_upgrade_probability: number | null;
   };
   return {
     dropout_risk_score: r.dropout_risk_score,
-    plateau_risk_score: r.plateau_risk_score,
     pro_upgrade_probability: r.pro_upgrade_probability,
   };
 }

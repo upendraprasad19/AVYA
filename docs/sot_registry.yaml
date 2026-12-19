@@ -20551,8 +20551,9 @@ concepts:
       context (subject to private_mode), so any field added to the
       CoachMemory schema is live in the prompt with no further plumbing.
       Since OI-538 Landing 4d-i (diagnose 65d0a1) it goes through
-      coachMemoryForContext, which removes exactly one key, the retired
-      plateau_risk_score.
+      coachMemoryForContext, which passes the whole toJson() (OI-606 removed
+      the retired plateau score from CoachMemory and the cloud column, so
+      nothing is removed there).
 
       Diet plan Unit 2b (2026-11-14, diagnose c9bc6a): the extraction no
       longer proposes diet_preference at all (prompt line removed,
@@ -20648,8 +20649,9 @@ concepts:
           Wholesale toJson() pass-through, subject to private_mode —
           reaches the AI's prompt context with no field-specific plumbing.
           OI-538 Landing 4d-i (diagnose 65d0a1, hermes HB F3): through the
-          pure coachMemoryForContext, which removes plateau_risk_score (the
-          retired weight-plateau score a device may still hold in Hive);
+          pure coachMemoryForContext; the retired weight-plateau score is no
+          CoachMemory field since OI-606, so an old Hive copy that holds it
+          loses it in fromJson;
           test/ai_coach/coach_memory_context_no_plateau_test.dart.
 
   - concept: wle_live_summary_read_contract
@@ -21203,7 +21205,7 @@ concepts:
     sync_methods: []
     restore_methods: [restoreExerciseLogsForSyncDomain, restoreReadinessForSyncDomain]
     class_constraints: |
-      1. A server plateau goes through _shared/plateau_scan.ts; it never reads coach_memory.plateau_risk_score (NULL since migration 197).
+      1. A server plateau goes through _shared/plateau_scan.ts; the old weight-plateau score (NULL since migration 197) is removed by OI-606.
       2. The compound test reads exercise_types, never exercise_type.
       3. An unavailable scan makes every reader quieter (no STRATEGIC tone, no push), never louder.
   - concept: exlog_push_pr_flag

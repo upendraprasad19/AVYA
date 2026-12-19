@@ -1030,16 +1030,20 @@ void main() {
     });
 
     test('OI / own: rows with a Fixture (green); a Fixture outside testdata (red)', () {
-      final oi = _docLine(['| OI-']);
+      // On the synthetic base (see _synthOi): the doc may hold no real OI row (OI-606 closed the last one).
+      final sDoc = _synthDoc();
+      final sRepo = _with({kBoardPath: _synthBoard()});
+      _green(sDoc, sRepo, 'the synthetic base');
+      const oi = _synthRow;
       final oc = oi.split('|');
-      _green(_replaceOnce(_doc, oi, ([...oc]..[5] = ' `supabase/functions/_shared/testdata/weight_change_fixture.json` ').join('|')),
-          _repo, 'OI with a Fixture');
+      _green(_replaceOnce(sDoc, oi, ([...oc]..[5] = ' `supabase/functions/_shared/testdata/weight_change_fixture.json` ').join('|')),
+          sRepo, 'OI with a Fixture');
       final own = _docLine(['own:']);
       final wc = own.split('|');
       _green(_replaceOnce(_doc, own, ([...wc]..[5] = ' `supabase/functions/_shared/testdata/weight_change_fixture.json` ').join('|')),
           _repo, 'own: with a Fixture');
-      _red(_replaceOnce(_doc, oi, ([...oc]..[5] = ' `supabase/functions/_shared/weight_change.ts` ').join('|')),
-          _repo, 'Fixture outside testdata');
+      _red(_replaceOnce(sDoc, oi, ([...oc]..[5] = ' `supabase/functions/_shared/weight_change.ts` ').join('|')),
+          sRepo, 'Fixture outside testdata');
     });
 
     test('three-part symbol, two symbols, malformed Status', () {

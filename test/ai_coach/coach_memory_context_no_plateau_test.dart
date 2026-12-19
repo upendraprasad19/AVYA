@@ -1,6 +1,7 @@
 // OI-538 Landing 4d-i (diagnose 65d0a1), hermes HB F3: the snapshot's coach_memory object never carries
-// plateau_risk_score. The server stores NULL since migration 197, but a device that has not mirrored the row since
-// keeps the old weight-plateau score in Hive, and ai-proxy puts this object into the coach prompt.
+// plateau_risk_score. OI-606 removed the field from CoachMemory (and the column from the cloud): a device's Hive
+// copy, or a daily-snapshot answer from before the drop, may still hold the key, and parsing it must drop it so
+// neither the Hive write (toJson) nor the coach prompt (coachMemoryForContext) carries it.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -8,30 +9,33 @@ import 'package:icanbefitter/features/ai_coach/models/coach_memory.dart';
 import 'package:icanbefitter/features/ai_coach/services/ai_snapshot_builder.dart';
 
 void main() {
-  CoachMemory mem({double? plateau, bool private = false}) => CoachMemory(
-        userId: 'u1',
-        preferredName: 'Asha',
-        dropoutRiskScore: 0.42,
-        plateauRiskScore: plateau,
-        proUpgradeProbability: 0.33,
-        privateMode: private,
-      );
+  Map<String, dynamic> row({Object? plateau, bool private = false}) => {
+        'user_id': 'u1',
+        'preferred_name': 'Asha',
+        'dropout_risk_score': 0.42,
+        if (plateau != null) 'plateau_risk_score': plateau,
+        'pro_upgrade_probability': 0.33,
+        'private_mode': private,
+      };
 
-  test('a stored plateau score is not sent; every other key is', () {
-    final withScore = AiSnapshotBuilder.coachMemoryForContext(mem(plateau: 0.8))!;
-    expect(withScore.containsKey('plateau_risk_score'), isFalse);
-    expect(withScore['dropout_risk_score'], 0.42);
-    expect(withScore['pro_upgrade_probability'], 0.33);
-    expect(withScore['preferred_name'], 'Asha');
-    // The same object as for a row with no score: removing the key is the only difference.
-    expect(withScore, AiSnapshotBuilder.coachMemoryForContext(mem(plateau: null)));
-    // The model's own map (the Hive write) keeps it: only the snapshot drops it.
-    expect(mem(plateau: 0.8).toJson()['plateau_risk_score'], 0.8);
+  test('an old row holding a plateau score parses without it; every other key survives', () {
+    final parsed = CoachMemory.fromJson(row(plateau: 0.8));
+    final json = parsed.toJson();
+    expect(json.containsKey('plateau_risk_score'), isFalse, reason: 'the Hive write must not keep the retired key');
+    expect(json['dropout_risk_score'], 0.42);
+    expect(json['pro_upgrade_probability'], 0.33);
+    expect(json['preferred_name'], 'Asha');
+    // Identical to a row that never had the key.
+    expect(json, CoachMemory.fromJson(row()).toJson());
+
+    final context = AiSnapshotBuilder.coachMemoryForContext(parsed)!;
+    expect(context.containsKey('plateau_risk_score'), isFalse);
+    expect(context, AiSnapshotBuilder.coachMemoryForContext(CoachMemory.fromJson(row())));
   });
 
   test('no row and private mode send nothing', () {
     expect(AiSnapshotBuilder.coachMemoryForContext(null), isNull);
-    expect(AiSnapshotBuilder.coachMemoryForContext(mem(plateau: 0.8, private: true)), isNull);
+    expect(AiSnapshotBuilder.coachMemoryForContext(CoachMemory.fromJson(row(plateau: 0.8, private: true))), isNull);
   });
 
   test('the snapshot reads coach memory only through coachMemoryForContext', () {

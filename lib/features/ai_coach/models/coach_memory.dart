@@ -24,7 +24,6 @@ class CoachMemory {
     this.weakDay,
     this.cheatDayPattern,
     this.dropoutRiskScore,
-    this.plateauRiskScore,
     this.proUpgradeProbability,
     this.signalsComputedAt,
     this.lastProactiveType,
@@ -57,7 +56,6 @@ class CoachMemory {
   final String? weakDay;
   final String? cheatDayPattern;
   final double? dropoutRiskScore;
-  final double? plateauRiskScore;
   final double? proUpgradeProbability;
   final DateTime? signalsComputedAt;
   final String? lastProactiveType;
@@ -90,7 +88,6 @@ class CoachMemory {
         if (weakDay != null) 'weak_day': weakDay,
         if (cheatDayPattern != null) 'cheat_day_pattern': cheatDayPattern,
         if (dropoutRiskScore != null) 'dropout_risk_score': dropoutRiskScore,
-        if (plateauRiskScore != null) 'plateau_risk_score': plateauRiskScore,
         if (proUpgradeProbability != null) 'pro_upgrade_probability': proUpgradeProbability,
         if (signalsComputedAt != null) 'signals_computed_at': signalsComputedAt!.toIso8601String(),
         if (lastProactiveType != null) 'last_proactive_type': lastProactiveType,
@@ -128,7 +125,6 @@ class CoachMemory {
       weakDay: json['weak_day'] as String?,
       cheatDayPattern: json['cheat_day_pattern'] as String?,
       dropoutRiskScore: parseDouble(json['dropout_risk_score']),
-      plateauRiskScore: parseDouble(json['plateau_risk_score']),
       proUpgradeProbability: parseDouble(json['pro_upgrade_probability']),
       signalsComputedAt: parseTs(json['signals_computed_at']),
       lastProactiveType: json['last_proactive_type'] as String?,
@@ -174,7 +170,6 @@ class CoachMemory {
         weakDay: patch.weakDay ?? weakDay,
         cheatDayPattern: patch.cheatDayPattern ?? cheatDayPattern,
         dropoutRiskScore: patch.dropoutRiskScore ?? dropoutRiskScore,
-        plateauRiskScore: patch.plateauRiskScore ?? plateauRiskScore,
         proUpgradeProbability:
             patch.proUpgradeProbability ?? proUpgradeProbability,
         signalsComputedAt: patch.signalsComputedAt ?? signalsComputedAt,
