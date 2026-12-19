@@ -444,6 +444,8 @@ paths:
   - { glob: "lib/core/services/health_write_service.dart", tier: account }
   - { glob: "lib/core/services/nutrition_write_service.dart", tier: account }
   - { glob: "lib/core/services/workout_write_service.dart", tier: account }
+  - { glob: "lib/features/profile/services/goal_change_stamp.dart", tier: account }   # AS1b2: the rule that decides what profile_write_service.dart stamps on every profile write
+  - { glob: "lib/features/profile/services/goal_change_stamp_flag.dart", tier: account }   # AS1b2: enable_goal_change_stamp (default OFF); deleted with the flag at the flip
   - { glob: "lib/features/profile/services/profile_write_service.dart", tier: account }   # f2c8a5: this named lib/core/services/profile_write_service.dart, a path that never existed, so the rule never fired
   - { glob: "lib/core/services/workout_schedule_service.dart", tier: account }
   - { glob: "lib/core/services/subscription_service.dart", tier: account }

@@ -23,6 +23,7 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/prediction_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/services/regenerate_plan_planner.dart';
 import 'package:icanbefitter/features/ai_coach/services/tool_dispatcher.dart';
@@ -31,6 +32,8 @@ import 'package:icanbefitter/features/ai_coach/widgets/tool_confirm_card.dart'
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 
 final _refProvider = Provider<Ref>((ref) => ref);
@@ -235,6 +238,109 @@ void main() {
       expect(res.success, isTrue);
       expect(stored()['daily_calories'], 2000);
       expect(stored()['target_weight_kg'], 70.0);
+    });
+
+    // ── AS1b2 (OI-306, diagnose 6d2f9b): the goal-change stamp ──────────────
+    // setUp deletes and reopens the config box, so the flag is OFF unless a
+    // test turns it on.
+
+    group('goal-change stamp, flag OFF: the three keys exactly as before', () {
+      test('a real switch writes all three; the stamp is local time with no zone', () async {
+        await seedExpiredWindow();
+        await HiveService.instance.userBox.put('profile', profile());
+        expect(GoalChangeStampFlag.enabled, isFalse);
+        final res = await switchTo('build_muscle');
+        expect(res.success, isTrue, reason: '${res.data}');
+        final p = stored();
+        expect(p['goal_changed_via'], 'ai_coach');
+        expect(p['previous_goal'], 'lose_fat');
+        final stamp = p['goal_changed_at'] as String;
+        expect(stamp.endsWith('Z'), isFalse, reason: 'the old writer: no zone');
+        expect(DateTime.parse(stamp).isUtc, isFalse);
+        expect(DateTime.now().difference(DateTime.parse(stamp)).inMinutes.abs(), lessThan(5));
+      });
+
+      test('a same-goal switch writes all three too (the old writer is unconditional)', () async {
+        await seedExpiredWindow();
+        await HiveService.instance.userBox.put('profile', profile(goal: 'lose_fat', target: 70.0));
+        final res = await switchTo('lose_fat');
+        expect(res.success, isTrue);
+        final p = stored();
+        expect(p['goal_changed_via'], 'ai_coach');
+        expect(p['previous_goal'], 'lose_fat');
+        expect((p['goal_changed_at'] as String).endsWith('Z'), isFalse);
+      });
+
+      test('the keys come after the patch, in the old order', () async {
+        await seedExpiredWindow();
+        await HiveService.instance.userBox.put('profile', <String, dynamic>{});
+        final res = await switchTo('build_muscle');
+        expect(res.success, isTrue);
+        final keys = stored().keys.map((k) => k.toString()).toList();
+        final at = keys.indexOf('goal_changed_at');
+        expect(at, greaterThan(keys.indexOf('primary_goal')));
+        expect(keys.sublist(at, at + 3), ['goal_changed_at', 'goal_changed_via', 'previous_goal']);
+      });
+    });
+
+    group('goal-change stamp, flag ON: the writer stamps, the tool does not', () {
+      final fixed = DateTime.utc(2026, 12, 19, 19);
+      setUp(() async {
+        await HiveService.instance.configBox.put(kGoalChangeStampFlag, true);
+        addTearDown(() => HiveService.instance.configBox.delete(kGoalChangeStampFlag));
+        setTestClockTo(fixed);
+        addTearDown(resetTestClock);
+      });
+
+      test('a real switch: the stamp is the UTC instant, with the two coach keys', () async {
+        await seedExpiredWindow();
+        await HiveService.instance.userBox.put('profile', profile());
+        final res = await switchTo('build_muscle');
+        expect(res.success, isTrue, reason: '${res.data}');
+        final p = stored();
+        expect(p['goal_changed_at'], '2026-12-19T19:00:00.000Z');
+        expect(goalChangeDayKey(p), '2026-12-20');
+        expect(p['goal_changed_via'], 'ai_coach');
+        expect(p['previous_goal'], 'lose_fat');
+      });
+
+      test('a same-goal switch on a profile with NO stamp writes none of the three', () async {
+        await seedExpiredWindow();
+        await HiveService.instance.userBox.put('profile', profile(goal: 'lose_fat', target: 70.0));
+        final res = await switchTo('lose_fat');
+        expect(res.success, isTrue);
+        final p = stored();
+        for (final k in ['goal_changed_at', 'goal_changed_via', 'previous_goal']) {
+          expect(p.containsKey(k), isFalse, reason: k);
+        }
+      });
+
+      test('a same-goal switch keeps a stored stamp byte for byte and adds no coach key', () async {
+        await seedExpiredWindow();
+        await HiveService.instance.userBox.put('profile', {
+          ...profile(goal: 'lose_fat', target: 70.0),
+          'goal_changed_at': '2026-11-01T06:00:00.000Z',
+        });
+        final res = await switchTo('lose_fat');
+        expect(res.success, isTrue);
+        final p = stored();
+        expect(p['goal_changed_at'], '2026-11-01T06:00:00.000Z');
+        expect(p.containsKey('goal_changed_via'), isFalse);
+        expect(p.containsKey('previous_goal'), isFalse);
+      });
+
+      test('the two "changed" rules differ for a legacy rename: targets recomputed, no stamp, no coach key', () async {
+        await seedExpiredWindow();
+        await HiveService.instance.userBox.put('profile', profile(goal: 'strength', target: 78.0));
+        final res = await switchTo('build_muscle');
+        expect(res.success, isTrue, reason: '${res.data}');
+        final p = stored();
+        expect(p['primary_goal'], 'build_muscle');
+        expect(p['daily_calories'], isNot(2000), reason: 'goalChange.goalChanged: the stored token changed');
+        for (final k in ['goal_changed_at', 'goal_changed_via', 'previous_goal']) {
+          expect(p.containsKey(k), isFalse, reason: '$k: isGoalChange says the goal did not change');
+        }
+      });
     });
 
     test('the profile readers are refreshed: a cached userProfileProvider sees the new goal', () async {

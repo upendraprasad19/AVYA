@@ -8,6 +8,8 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/services/sync_service.dart';
 import '../../../core/services/target_history_service.dart';
 import '../../../core/utils/ist_date.dart';
+import 'goal_change_stamp.dart';
+import 'goal_change_stamp_flag.dart';
 
 /// Single canonical writer for the `userBox['profile']` map.
 ///
@@ -53,7 +55,9 @@ class ProfileWriteService {
   /// Full-shape replace. Use when the caller already constructed the
   /// canonical profile map (post-sign-in cloud merge, brand-new user
   /// stub creation). [profile] is written verbatim except for the
-  /// `updated_at` stamp this service applies.
+  /// `updated_at` stamp this service applies and, while
+  /// `enable_goal_change_stamp` is on, the goal-change stamp ([_stamped]): a
+  /// stored `goal_changed_at` survives this replace, and a changed goal sets it.
   ///
   /// [skipSync] = true is reserved for restore-class callers (cloud
   /// → Hive hydration) that must NOT re-push to cloud — otherwise we
@@ -64,7 +68,10 @@ class ProfileWriteService {
   }) async {
     await _withLock(() async {
       try {
-        final stamped = Map<String, dynamic>.from(profile);
+        final stamped = _stamped(
+          Map<String, dynamic>.from(profile),
+          () => HiveService.instance.userBox.get('profile'),
+        );
         stamped['updated_at'] = nowWall().toUtc().toIso8601String();
         await HiveService.instance.userBox.put('profile', stamped);
         _afterPut();
@@ -93,7 +100,7 @@ class ProfileWriteService {
         final base = existing is Map
             ? Map<String, dynamic>.from(existing)
             : <String, dynamic>{};
-        final merged = <String, dynamic>{...base, ...patch};
+        final merged = _stamped(<String, dynamic>{...base, ...patch}, () => existing);
         merged['updated_at'] = nowWall().toUtc().toIso8601String();
         await box.put('profile', merged);
         _afterPut();
@@ -134,7 +141,7 @@ class ProfileWriteService {
         final base = existing is Map ? Map<String, dynamic>.from(existing) : <String, dynamic>{};
         final patch = build(Map<String, dynamic>.unmodifiable(base));
         if (patch == null) return;
-        final merged = <String, dynamic>{...base, ...patch};
+        final merged = _stamped(<String, dynamic>{...base, ...patch}, () => existing);
         merged['updated_at'] = nowWall().toUtc().toIso8601String();
         await box.put('profile', merged);
         _afterPut();
@@ -178,6 +185,45 @@ class ProfileWriteService {
   /// seam clears itself. Production never sets it.
   @visibleForTesting
   Object? debugFailNextPatchWith;
+
+  /// Test seam (AS1b2): the NEXT [_stamped] throws this inside its own belt, so
+  /// the "a failing stamp rule never fails a profile write" path runs, then the
+  /// seam clears itself. Production never sets it.
+  @visibleForTesting
+  Object? debugFailNextGoalStamp;
+
+  /// The goal-change stamp (AS1b2, OI-306; rule `goal_change_stamp.dart`),
+  /// applied to the map about to be written, under the lock.
+  ///
+  /// OFF (`enable_goal_change_stamp`, the default until the flip): returns
+  /// [next] itself and never calls [readStored], so the write is the one this
+  /// service made before the stamp existed.
+  ///
+  /// ON: the stored profile is read OUTSIDE the belt (where that read throws,
+  /// the put would throw too, and the caller's own catch reports once and
+  /// rethrows, as before); the rule then decides the one key. The rule is
+  /// total; the belt only makes sure a failure in it can never fail a profile
+  /// write (the caller's map is written as it came, one report).
+  Map<String, dynamic> _stamped(
+    Map<String, dynamic> next,
+    Object? Function() readStored,
+  ) {
+    if (!GoalChangeStampFlag.enabled) return next;
+    final stored = readStored();
+    try {
+      final injected = debugFailNextGoalStamp;
+      if (injected != null) {
+        debugFailNextGoalStamp = null;
+        throw injected;
+      }
+      return withGoalChangeStamp(stored is Map ? stored : null, next, nowWall());
+    } catch (e, st) {
+      debugPrint('[ProfileWriteService._stamped] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'profile_write_service_goal_stamp'));
+      return next;
+    }
+  }
 
   /// Runs after EVERY profile put (restore-class `skipSync` writes included):
   /// records the nutrition targets now in force in the target history

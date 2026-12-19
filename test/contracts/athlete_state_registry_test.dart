@@ -484,6 +484,15 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         'lib/features/onboarding/target_weight_check.dart',
       ],
       '| Weight trend (smoothed kg per week) |': ['`weightTrend`', 'AS1b'],
+      // AS1b2 (OI-306): the goal-change stamp's one rule.
+      '| The day the goal last changed |': [
+        '`withGoalChangeStamp`',
+        '`goalChangeDayKey`',
+        '(`lib/features/profile/services/goal_change_stamp.dart`)',
+        'test/contracts/goal_change_stamp_writer_to_reader_test.dart',
+        'test/contracts/goal_change_stamp_flag_off_identity_test.dart',
+        '`enable_goal_change_stamp`, default OFF',
+      ],
     };
     wants.forEach((start, needles) {
       final r = row(start);

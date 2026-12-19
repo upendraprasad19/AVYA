@@ -1129,7 +1129,7 @@ added, false of the flip being performed.
   handler caught, so every *well-handled* error — precisely the ones with named,
   greppable codes — is the set it can never see. Better error handling produces
   worse observability, which is why nobody suspects it.
-- **Worked instance (OI-187 — filed as OI-178, renumbered twice after `origin/main` collisions; see its board provenance bullet — `swapExercise`):** `tool_dispatcher.dart:281-282`
+- **Worked instance (OI-187 — filed as OI-178, renumbered twice after `origin/main` collisions; see its board provenance bullet — `swapExercise`):** `tool_dispatcher.dart:283-284`
   catches `SwapExerciseException` → `ToolExecutionResult.failure(msg)`, no
   telemetry. The multi-swap site `:598-599` only appends to a local `errors`
   list. The generic `logEvent('tool_dispatch_..._unexpected_failure')` at

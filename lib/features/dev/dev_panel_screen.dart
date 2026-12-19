@@ -13,6 +13,8 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/measurement_flags.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_flags.dart';
@@ -273,6 +275,18 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('${LogExerciseFlags.key} = ${next ? 'ON' : 'KILLED'}');
   }
 
+  /// AS1b2 (OI-306): the only writer of `enable_goal_change_stamp` (default
+  /// OFF; this panel is debug-only, so a release build cannot turn it on).
+  /// The stored value is `GoalChangeStampFlag.debugSet`'s, beside the flag's
+  /// read. Sign-out clears `configBox`, so the flag falls back to OFF there.
+  Future<void> _toggleGoalChangeStamp() async {
+    final next = !GoalChangeStampFlag.enabled;
+    await GoalChangeStampFlag.debugSet(next);
+    if (!mounted) return;
+    setState(() {});
+    _toast('$kGoalChangeStampFlag = ${next ? 'ON' : 'OFF'}');
+  }
+
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since
   /// 2026-10-16; this toggle stores `false` as the debug-build kill switch).
   ///
@@ -459,6 +473,9 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
               // DEFAULT ON since 2026-10-16: a stored `false` means killed.
               _kv('enable_body_measurements',
                   MeasurementFlags.bodyMeasurementsEnabled ? 'ON' : 'KILLED'),
+              // DEFAULT OFF (AS1b2, OI-306): dark until its flip commit.
+              _kv(kGoalChangeStampFlag,
+                  GoalChangeStampFlag.enabled ? 'ON' : 'OFF'),
               // DEFAULT ON since 2026-08-05 (e2d6b8) — the kill-switch key is
               // `disable_equipment_exclusions`, so "off" here means killed.
               _kv('equipment exclusions (+ WU-2 gym cardio)',
@@ -487,6 +504,12 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn body measurements OFF'
                         : 'Turn body measurements ON',
                     () => _toggleBodyMeasurements(),
+                  ),
+                  _btn(
+                    GoalChangeStampFlag.enabled
+                        ? 'Turn goal-change stamp OFF'
+                        : 'Turn goal-change stamp ON',
+                    () => _toggleGoalChangeStamp(),
                   ),
                   // The sheet has no door on demand while the flag is OFF or the
                   // prompt is `none`; this debug-only button reaches it for the

@@ -771,7 +771,7 @@ void main() {
       // Nothing left to sweep AND nothing to write → the honest refusal.
       // Under a NEW intent id (round 4 F1): execute() writes
       // `intent_<id>_dispatched_at` to coachBox after every success
-      // (tool_dispatcher.dart:215-219) and short-circuits a re-dispatch of the
+      // (tool_dispatcher.dart:217-221) and short-circuits a re-dispatch of the
       // SAME id to success before the handler runs (:103-110) — so re-using
       // intentId here would assert against the idempotency marker, not the
       // refusal. A new id is also what the real flow produces: the model

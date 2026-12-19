@@ -197,7 +197,7 @@ class HotelWorkoutPlanner {
           'date': dateStr,
           'phase': resolvedPhase,
           'week': planWeek.week,
-          // 0=Mon..6=Sun — the app-wide canon (tool_dispatcher.dart:695 states
+          // 0=Mon..6=Sun — the app-wide canon (tool_dispatcher.dart:697 states
           // it explicitly; train_provider.dart:619/:816 compute
           // `(week-1)*7 + day_of_week + 1` and render it as the `D<n>` badge).
           // This wrote raw `d.weekday` (1..7) until OI-166 Unit 1, so every

@@ -61,7 +61,7 @@ void main() {
     test(
       'reschedule_week intent: 1h-old createdAt → isExpired + non-actionable',
       () {
-        // Dispatcher refuses expired intents (tool_dispatcher.dart:80-85).
+        // Dispatcher refuses expired intents (tool_dispatcher.dart:82-87).
         // The render path also drops them (status==expired filter).
         final stale = buildIntent(
           id: 'p_old_1',
@@ -140,7 +140,7 @@ void main() {
     test(
       'Hive marker key naming convention is `intent_<id>_dispatched_at`',
       () {
-        // The dispatcher writes this exact key shape (tool_dispatcher.dart:185)
+        // The dispatcher writes this exact key shape (tool_dispatcher.dart:187)
         // and ai_coach_screen reads the same shape (ai_coach_screen.dart:680).
         // If the format ever drifts, the chat thread filter breaks silently
         // and review cards re-appear after dispatch. Pin the contract.
