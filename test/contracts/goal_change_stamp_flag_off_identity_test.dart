@@ -158,8 +158,18 @@ void main() {
       final end = panel.indexOf('\n  }\n', start);
       expect(end, greaterThan(start));
       final fn = panel.substring(start, end).replaceAll(RegExp(r'\s+'), ' ');
-      expect(fn, contains('final next = !GoalChangeStampFlag.enabled; await GoalChangeStampFlag.debugSet(next);'));
-      expect(fn.contains('configBox'), isFalse, reason: 'no write of its own');
+      // The WHOLE body, so a statement added after the write (a second write
+      // through a helper) or a toast that shows the old state is seen too
+      // (delta round of the B-pass, notes 1 and 2).
+      expect(
+        fn,
+        'Future<void> _toggleGoalChangeStamp() async { '
+        'final next = !GoalChangeStampFlag.enabled; '
+        'await GoalChangeStampFlag.debugSet(next); '
+        'if (!mounted) return; '
+        'setState(() {}); '
+        "_toast('\$kGoalChangeStampFlag = \${next ? 'ON' : 'OFF'}');",
+      );
 
       // One caller of the write, and no other write of the key, in the whole app.
       final callers = <String>[];
@@ -173,6 +183,21 @@ void main() {
       }
       expect(callers, ['lib/features/dev/dev_panel_screen.dart']);
       expect(ownWrites, ['lib/features/profile/services/goal_change_stamp_flag.dart']);
+
+      // Every use of the key's NAME in the app, counted: a new one (an alias
+      // handed to a helper that writes the key) changes a count. The literal
+      // itself is pinned to the rule file by the writer-to-reader file.
+      final uses = <String, int>{};
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+        if (!f.path.endsWith('.dart')) continue;
+        final n = RegExp(r'\bkGoalChangeStampFlag\b').allMatches(readSourceFileStripped(f.path)).length;
+        if (n > 0) uses[f.path.replaceAll('\\', '/')] = n;
+      }
+      expect(uses, {
+        'lib/features/dev/dev_panel_screen.dart': 2, // the row's label and the toast
+        'lib/features/profile/services/goal_change_stamp.dart': 1, // the declaration
+        'lib/features/profile/services/goal_change_stamp_flag.dart': 3, // the read, the put, the delete
+      });
     });
   });
 }

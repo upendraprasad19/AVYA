@@ -5,7 +5,8 @@ blast_radius: platform
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, secrets_in_tree, unawaited_no_error_sink, guard_without_its_mirror]
 findings_count: 7
-verdict: pending
+verdict: accepted
+verdict_note: delta seat on d530f898f; all seven findings closed by mutation, no P0 to P2 open, three P3 notes below
 ---
 
 # Code Review - ef3fff329
@@ -96,11 +97,37 @@ Scratch tree, TZ=Asia/Kolkata, set T = 163 tests green before any mutant. Every 
 - D clean: sot_registry `goal_change_stamp` concept, athlete-state.md row and Interim sentence, coach-one-rule.md row (the file named, the test named, both exist), lib/features/profile/CLAUDE.md and lib/features/ai_coach/CLAUDE.md, naming_conventions.md, blast_radius.yaml, ship_dark_pending_review.yaml, the OI-306 and OI-711 notes (cites 65-87 and 1603-1605 right to within one line), the diagnose doc (writer and reader line cites 68, 102, 65, 95, 126, 207, 1602, 2001 all exact; the mutation list sums 9+8+15+4+4+5+4 = 49). Checked: "three product readers" = one `GoalChangeStampFlag.enabled` each in ai_snapshot_builder.dart:2003, tool_dispatcher.dart:1602, profile_write_service.dart:211, plus the dev panel; the dev panel is the only writer of the key in `lib/`; `configBox.clear()` is at user_repository.dart:1235 in the sign-out wipe. One caveat only: the diagnose says "49 red, none survived" about its own list; Findings 4 and 5 are mutants outside it that survive (no false sentence). Finding 3 is the only doc defect (a comment in code).
 - E three flag-ON tests with the flag line removed (line 171 of goal_change_stamp_writer_to_reader_test.dart, group setUp): `a goal-only patch over a garbage stamp replaces it`, `updateProfile is a full replace: a fresh map without the stamp keeps the stored one` and `updateProfile: an older stamp in the caller's map loses to the stored one` all went RED (11 reds in all, 39 passed). `a patch that does not name the goal keeps the stamp` stayed green: it is an identity and the OFF path also keeps the key, so it proves nothing about ON (not wrong, only weak).
 
+## Delta round (d530f898f)
+Third seat, context-blind, scratch tree detached at d530f898f (TZ=Asia/Kolkata unless named). Every mutant applied alone, restored with `git checkout -- .`, status clean at the end.
+
+**Set T and extras, unmutated:** 169 passed (set T); the writer-to-reader file also green under UTC, Pacific/Kiritimati and America/Los_Angeles (53 each); `measurement_flag_off_identity`, `log_exercise_screen_flip`, `snapshot_contract_consolidated`, `athlete_state_registry`, `coach_one_rule_registry`: 92 passed. `--test-randomize-ordering-seed=1,2,3` on the three changed test files: 121 passed each (the closed user box does not leak).
+
+**The seven findings, re-run**
+- F1 `?.toString()` body: RED (`closeout_snapshot_keys_test.dart` "flag OFF: a stamp or a fallback that is not a String throws, as before"). Closed.
+- F2 and F7: python over `docs/snapshot_contract.yaml`: 56 `writer_line:` hints, 56 right, 0 wrong (each line of ai_snapshot_builder.dart contains `'<key>':`); the header test path exists. `sot_registry.yaml` coach `current_plan` entry: `line: 1465` and 1713 are both `put('current_plan'` lines of tool_dispatcher.dart. Closed.
+- F3: `sed -n 262,312p`: each doc comment is directly above its own function. Closed.
+- F4: `'true'` String in `debugSet`: RED (identity test "ON stores the bool true"). Closed.
+- F5: read moved inside the `try`: RED (writer-to-reader "a failing read of the stored profile is outside the belt"). Closed.
+- F6: bound removed: RED; `goalChangeDayKey` of `+275760-09-13T00:00:00.000Z` and `9999-12-31T18:30:00Z` both null. Closed.
+
+**New mutants and probes (all alone)** `>= 9998`: RED (2). `<= 1`: RED. only upper bound: RED. only lower: RED. `> 9999`: RED. bound after `istDateStr`: RED. `at.year` for `at.toUtc().year`: RED under Asia/Kolkata and Pacific/Kiritimati, survives under UTC and America/Los_Angeles (equivalent there; CI pins IST). `debugSet` branches swapped: RED. `put(..., on)` in both: RED. `debugSet` reading `enabled`: RED. Dev panel `debugSet(true)` always: RED. Panel `next` not negated: RED. Old and new `goalChangeDayKey` compared on 28 inputs under IST and Los_Angeles: no difference for any stamp from 1970 to 2101 (with or without zone, offsets, fractions); the 9 differences are all the intended ones (years below 1 or above 9998, the limit). `debugSet` has one caller (dev_panel_screen.dart:284); the route is `if (kDebugMode)` at app_router.dart:381.
+Flag forced ON (`enabled` returns true): 38 tests red, split 32 / 3 / 3 exactly as OI-306 says.
+
+**Fix commit weakened nothing:** `git diff ef3fff329..d530f898f -- test` removes no line; every test name is kept. `git diff ef3fff329..d530f898f -- lib/features/profile/services/profile_write_service.dart lib/features/ai_coach/` is empty; `enabled` is textually unchanged. Documents read: Design 1, 2, 6 sentences, the eight B-pass log rows, the diagnose section (reader `line: 108` is right), the sot_registry entries, the SKILL sub-check (files and tests exist), `build_commit: ef3fff329` exists: all true.
+
+**P3 notes (none blocks)**
+1. Dev-panel toast shown with the old state (`!next`) survives every test (cosmetic). Verify: replace `next ? 'ON'` with `!next ? 'ON'` at dev_panel_screen.dart:287.
+2. The toggle's source pin accepts extra statements after `debugSet(next);` and `ownWrites` matches only the constant: a helper writing the literal key `'enable_goal_change_stamp'` as a String would pass it (needs a deliberate bypass; the round-trip test covers `debugSet` itself).
+3. The new belt test passes with the flag OFF and with `_stamped` never called (it pins the report count only; the neighbouring ON tests go red for those). Plan Design 2 cites `_toggleBodyMeasurements` as `:284`; it is at line 298 (stale before this commit too).
+
 ## Founder triage notes
 <filled in by founder during triage>
 
 ### Author triage note (2026-12-20, not a verdict)
 All seven findings are fixed in the next commit on the branch; none is disputed. Item E of the second seat (a flag-ON test that also passes with the flag off) is fixed too: the test has a step where the patch carries its own stamp and the stored one wins. The mutation driver was run again on the fixed code: 62 mutants (the 49 of the build and 13 for these fixes), each alone, 62 red. The verdict line above is left for the delta seat.
+
+### Author note on the delta round's three P3 notes (2026-12-20, after the verdict)
+Closed in the commit after `d530f898f`, tests and one plan cite only, no product code: (1) and (2) the toggle's whole body is pinned (a wrong toast or a statement after the write is seen) and every use of the name `kGoalChangeStampFlag` in `lib/` is counted (an alias handed to a helper changes a count); mutants: the toast showing the old state, a second aliased write inside the toggle, an aliased write elsewhere in the panel, each alone, each red. (3) The belt test now says in its comment that it pins the report count; the plan's `:284` cite is `:298`.
 
 ## Tuning entry
 - **2026-12-20** - blast-radius platform - 2 findings; 0 false_alarm; tuning: none (a flag-OFF identity test should include one non-String stored value for any reader whose OFF body casts).

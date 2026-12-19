@@ -294,6 +294,9 @@ void main() {
       // B-pass finding 5. Where the read of the stored profile throws, the put
       // would throw too: the write must fail as it did before the stamp, and
       // be reported once by the method's own catch, not also by the belt.
+      // What this pins is the report COUNT (a read moved inside the belt gives
+      // two). The throw itself is the same with the flag off, by design: the
+      // put fails on the same closed box.
       await seed(_p('lose_fat'));
       await HiveService.instance.userBox.close();
       await expectLater(svc.updateProfile(_p('build_muscle')), throwsA(anything));
