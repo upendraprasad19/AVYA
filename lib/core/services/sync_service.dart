@@ -1766,7 +1766,7 @@ class SyncService {
           // succeeds (line ~1421 clears the flag only on success), so a
           // `DateTime.now()` fallback here re-stamped a moving "now" on
           // every failed retry — the recurrence-of-5a36ad class.
-          // onboarding_provider.dart:577-578 and :890-891 always write both
+          // onboarding_provider.dart:578-579 and :890-891 always write both
           // fields at onboarding-completion time, so the only time either is
           // absent from `pr` is a malformed/partial local write; omit rather
           // than fabricate. `pushOnboardingProgressSnapshot`'s RPC COALESCEs

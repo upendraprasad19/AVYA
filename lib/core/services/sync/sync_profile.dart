@@ -220,7 +220,7 @@ extension SyncServiceProfile on SyncService {
         'equipment_exclusions': p['equipment_exclusions'] is List ? p['equipment_exclusions'] : <String>[],
       // ⑦ OI-89 — the ADD half of the same preference. Column
       // `user_profile.equipment_owned text[]` (migration 124, applied
-      // 2026-08-28 BEFORE this line shipped: user_repository.dart:721 upserts a
+      // 2026-08-28 BEFORE this line shipped: user_repository.dart:719 upserts a
       // SPREAD and _sanitize does not whitelist columns, so a client carrying a
       // key the DB lacks gets a PostgREST 400 that rejects the ENTIRE row).
       //
@@ -633,7 +633,7 @@ extension SyncServiceProfile on SyncService {
     // first attempt's progressData carries fields Hive's progress map
     // never gets (detected_experience_level in particular — seeded from
     // the onboarding answer via `profile['fitness_experience']`, but
-    // `saveProgress`'s onboarding write, onboarding_provider.dart:471-478,
+    // `saveProgress`'s onboarding write, onboarding_provider.dart:472-479,
     // never puts it in the Hive progress map at all). An all-or-nothing
     // swap silently resent NULL for that field on retry, permanently
     // dropping a real answer whenever the fresh-insert race is lost to a
@@ -968,7 +968,7 @@ extension SyncServiceProfile on SyncService {
       // including the `full_name` path that `_fetchUsersRowForRestore` and
       // diagnose `d4e9a2` exist to protect. A recompute that cannot run must
       // cost the derived refresh, never the restore. Same reasoning as the two
-      // kill-switch readers at `user_repository.dart:317-327 and :340-350`.
+      // kill-switch readers at `user_repository.dart:497-505 and :520-530`.
       try {
         if (_hive.configBox.get(SyncService.kDisableProfileTargetRecomputeKey) !=
                 true &&

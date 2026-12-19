@@ -512,7 +512,7 @@ Future<bool> commitPhaseAdvance({
   // double for it and no writer can land one.
   //
   // Round-2 review corrected the FIRST rationale written here, which said
-  // `saveProgress` (user_repository.dart:129) would throw on a double before
+  // `saveProgress` (user_repository.dart:127) would throw on a double before
   // this read ran. That is true only for writers that go through
   // `saveProgress`, and four do not: sync_profile.dart:613-622,
   // auth_session_bootstrapper.dart:323-328 and
@@ -646,7 +646,7 @@ enum GraduationAdvanceOutcome {
 /// CONVENTION, not a hard rule: it is not gated by any `check_*.dart`, and
 /// FOUR imports already breach it —
 /// `lib/shared/mixins/hive_tab_scaffold.dart:75`,
-/// `lib/shared/repositories/user_repository.dart:10`,
+/// `lib/shared/repositories/user_repository.dart:9`,
 /// `lib/shared/widgets/video_share_button.dart:5`, and
 /// `lib/shared/widgets/wardroom/ward_status_strip.dart:3`. The first draft
 /// said THREE: its grep matched only `package:icanbefitter/features/`, and the

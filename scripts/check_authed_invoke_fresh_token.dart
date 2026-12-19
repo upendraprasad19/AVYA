@@ -49,7 +49,7 @@ const _exempt = <String>{'lib/core/services/supabase_service.dart'};
 // `\s*` matches newlines, so a MULTI-LINE split call is caught:
 //   `...client.functions⏎              .invoke('redeem-referral', ...)`
 // The prior `\.functions\.invoke\(` matched line-by-line and MISSED exactly that
-// shape at onboarding_provider.dart:537-538 — which is why the §2.31 Obs#9 sweep's
+// shape at onboarding_provider.dart:538-539 — which is why the §2.31 Obs#9 sweep's
 // gate stayed green while that raw-invoke callsite leaked (Unit 1, 2026-06-13).
 final _invoke = RegExp(r'\.functions\s*\.invoke\(');
 

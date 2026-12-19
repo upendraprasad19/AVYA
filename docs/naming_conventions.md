@@ -929,6 +929,15 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 
 `FinalLoadAnswer` (an exception that is a final answer, never asked again), `isFinalLoadError`, `appProviderRetry` (the `ProviderScope(retry:)` rule), `kProviderMaxRetries`, `effectiveFunctionTimeout` (the limit of one attempt of `callFunction`), `kDefaultFunctionTimeout` / `SupabaseService.defaultFunctionTimeout` (120 s), `kAdminDashboardTimeout` (20 s); configBox switches `disable_provider_retry_rule` and `disable_function_default_timeout` (debug-set only; a missing or unreadable key means the rule is ON). Files `lib/core/services/provider_retry.dart`, `lib/core/services/function_call_timeout.dart`.
 
+### Athlete state and target inputs (AS1a, OI-702, 2026-12-19)
+
+- **athlete state**: the internal name of the programme whose user-facing name is Captain's Log (design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`; registry `docs/architecture/athlete-state.md`). Not a Hive key, table or column.
+- **target inputs** / `TargetInputs` (`lib/core/utils/target_inputs.dart`): the nine arguments of the calorie formula as one value. `targetsFor(TargetInputs)` is the only caller of `BmrCalculator.calculateTargets` in `lib/`.
+- `targetInputsFromProfile` and `ProfileTargetPolicy` (`derivation`, `screenFallback`): a stored profile map to target inputs under one site's rules. "Policy" here means a site's input rules; it is not a subscription or RLS policy.
+- `RECORD_TARGET_INPUTS_FIXTURE` (test environment switch): rewrites `test/fixtures/target_inputs_characterisation.json` from the code as it is.
+
+---
+
 ## 10. Cross-references
 
 - **`docs/architecture/sync.md`** + **`docs/sot_registry.yaml`** — Source of Truth rules (NON-NEGOTIABLE), Hive field-name contract, sync fan-out contract, restore-completeness.

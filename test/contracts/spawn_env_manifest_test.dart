@@ -61,6 +61,8 @@ const _stripped = <String>{
   'RECORD_DAY_FLOOR_HASHES',
   // OI-599: the food-type parity fixture's writer (server_diet_filter_parity_test.dart)
   'RECORD_DIET_FILTER_FIXTURE',
+  // OI-702: the target-derivation characterisation fixture's recorder (target_inputs_characterisation_test.dart)
+  'RECORD_TARGET_INPUTS_FIXTURE',
   // generator step 1A: the 2,304-plan audit's output directory (plan_audit_dump_test.dart); t108: its physique focus;
   // Unit 3A: the config keys it sets true (a kill switch's OFF world)
   'PLAN_AUDIT_OUT', 'PLAN_AUDIT_FOCUS', 'PLAN_AUDIT_DISABLE',

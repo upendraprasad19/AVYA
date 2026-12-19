@@ -1,6 +1,5 @@
-import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
-import 'package:icanbefitter/core/utils/bmr_calculator.dart';
+import 'package:icanbefitter/core/utils/target_inputs.dart';
 
 /// The weight (kg) the stored calorie / protein targets were last built from (goal-change-targets
 /// B2). Local only: never pushed (the push whitelist is explicit) and not a derivation input.
@@ -10,10 +9,14 @@ const String kTargetsBasisWeightKey = 'targets_basis_weight_kg';
 /// question that decides whether a recompute is warranted at all: did anything
 /// this calculation depends on actually change?
 ///
-/// ⚠ This list is the recompute's own input contract. Adding a `profile[...]`
-/// read to [recomputeDerivedTargets] without adding the key here makes the
-/// restore gate blind to it, and the derived set silently stops tracking that
-/// input. Pinned by `profile_target_recompute_test.dart`.
+/// ⚠ This list is the recompute's own input contract. The reads themselves
+/// live in `_derivationInputs` (`lib/core/utils/target_inputs.dart`, the
+/// `ProfileTargetPolicy.derivation` rules; moved there by OI-702). Adding a
+/// `profile[...]` read THERE without adding the key here makes the restore
+/// gate blind to it, and the derived set silently stops tracking that input.
+/// Pinned both ways: `profile_target_recompute_test.dart` (each key here moves
+/// the gate) and `athlete_state_registry_test.dart` (the derivation reads
+/// exactly these keys, by literal key only).
 const List<String> derivedTargetInputKeys = <String>[
   'current_weight_kg',
   'height_cm',
@@ -73,15 +76,15 @@ bool derivedTargetInputsChanged(
 /// in `profile_edit_recompute_consistency_test.dart`, and a third copy on the
 /// restore path is the drift class this repo tracks (debugging skill §2.53).
 ///
-/// ⚠ It is NOT the only derivation in the tree, and saying so would invite
-/// nobody to look (review round 2 / N4). Two others exist:
-///   * `UserRepository.ensureComputedTargets` — different semantics (raw
-///     `activity_level`, `age = 25` fallback, no `> 0` guard on
-///     `target_weight_kg`) and **zero production callers**, so it is latent
-///     rather than live;
-///   * onboarding's preview/commit pair (`plan_screen.dart:653`,
-///     `onboarding_provider.dart:421`), which calls `BmrCalculator` directly.
-/// This one is canonical for the EDIT and RESTORE paths.
+/// The INPUT rules of this site (which keys are required, the age rule, the
+/// activity rule, the body-fat switch) live in
+/// `lib/core/utils/target_inputs.dart` as `ProfileTargetPolicy.derivation`,
+/// and the formula is reached through `targetsFor`, its only caller in lib/
+/// (AS1a, OI-702). The screen fallback and onboarding's preview/commit pair
+/// reach the formula the same way under their own input rules; the
+/// differences between the sites are listed in
+/// `docs/architecture/athlete-state.md`. This one is canonical for the EDIT
+/// and RESTORE paths.
 ///
 /// Returns `null` when the inputs are incomplete. Callers must then leave the
 /// map untouched rather than writing partial or invented values.
@@ -95,62 +98,21 @@ Map<String, dynamic>? recomputeDerivedTargets(
   required DateTime now,
   bool bodyFatCalcDisabled = false,
 }) {
-  final weight = (profile['current_weight_kg'] as num?)?.toDouble();
-  final height = (profile['height_cm'] as num?)?.toDouble();
-  final dob = profile['date_of_birth'] as String?;
-  final gender = profile['gender'] as String?;
-  final goal = profile['primary_goal'] as String?;
-
-  if (weight == null ||
-      height == null ||
-      dob == null ||
-      gender == null ||
-      goal == null) {
-    return null;
-  }
-
-  // CALENDAR age, the app's one age rule (OI-692, age_years.dart): the same
-  // number onboarding and every target site computes. No usable age (an
-  // unreadable date, under one year, implausibly old) skips the recompute.
-  final age = ageYearsOn(dob, now);
-  if (age == null || age <= 0) return null;
-
-  // Prefer resolving from lifestyle + days (the current system) over the older
-  // stored `activity_level` string, which the user picked directly.
-  final lifestyle = profile['lifestyle_activity'] as String?;
-  final days = (profile['days_per_week'] as num?)?.toInt() ?? 4;
-  final resolvedActivity = lifestyle != null
-      ? BmrCalculator.resolveActivityLevel(lifestyle, days)
-      : (profile['activity_level'] as String? ?? 'moderate');
-
-  final targetWeight = (profile['target_weight_kg'] as num?)?.toDouble();
-  // Routed through the SHARED selector so the `disable_bodyfat_calc`
-  // kill-switch reaches this path too. Without it the switch was
-  // half-effective: Mifflin at onboarding, Katch-McArdle here, on the same
-  // device — the exact preview-vs-saved drift that selector exists to prevent.
-  final bodyFat = BmrCalculator.bodyFatForCalc(
-    (profile['body_fat_percent'] as num?)?.toDouble(),
-    disabled: bodyFatCalcDisabled,
+  final inputs = targetInputsFromProfile(
+    profile,
+    now: now,
+    policy: ProfileTargetPolicy.derivation,
+    bodyFatCalcDisabled: bodyFatCalcDisabled,
   );
+  if (inputs == null) return null;
 
-  final targets = BmrCalculator.calculateTargets(
-    weightKg: weight,
-    heightCm: height,
-    age: age,
-    gender: gender,
-    activityLevel: resolvedActivity,
-    goal: goal,
-    pacePreference: (profile['pace_preference'] as String?) ?? 'balanced',
-    targetWeightKg:
-        targetWeight != null && targetWeight > 0 ? targetWeight : null,
-    bodyFatPercent: bodyFat,
-  );
+  final targets = targetsFor(inputs);
 
   return <String, dynamic>{
     ...targets.toMap(),
-    'activity_level': resolvedActivity,
+    'activity_level': inputs.activityLevel,
     // B2: the weight these targets were computed from, in the SAME write as the targets.
-    kTargetsBasisWeightKey: weight,
+    kTargetsBasisWeightKey: inputs.weightKg,
     // N3 (review round 2): `water_target_ml` is the EIGHTH derived field —
     // computed from weight / days_per_week / lifestyle_activity, all of which
     // are already inputs above — and the per-key merge could leave it beside a

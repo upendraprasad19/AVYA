@@ -1,0 +1,323 @@
+// AS1a (OI-702): the athlete-state rule registry
+// (docs/architecture/athlete-state.md) against the tree.
+//
+// One function per rule. For the calorie formula that means exactly ONE call
+// of BmrCalculator.calculateTargets in lib/, inside `targetsFor`
+// (lib/core/utils/target_inputs.dart): a site that calls the formula directly
+// would not receive an input the formula gains later (the learned burn
+// correction), and its targets would drift from every other site's.
+library;
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
+
+const _home = 'lib/core/utils/target_inputs.dart';
+const _registry = 'docs/architecture/athlete-state.md';
+
+String _strip(String src) {
+  var s = src.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
+  s = s.split('\n').map((line) {
+    final m = RegExp(r'(?<!:)//').firstMatch(line);
+    return m == null ? line : line.substring(0, m.start);
+  }).join('\n');
+  return s;
+}
+
+/// `path:line` of every direct call of the formula in [sources] (comments
+/// stripped). The definition itself (`static NutritionTargets
+/// calculateTargets({`) is not a call.
+List<String> formulaCalls(Map<String, String> sources) {
+  final call = RegExp(r'BmrCalculator\s*\.\s*calculateTargets\s*\(');
+  final out = <String>[];
+  sources.forEach((path, src) {
+    final lines = _strip(src).split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      for (final _ in call.allMatches(lines[i])) {
+        out.add('$path:${i + 1}');
+      }
+    }
+  });
+  return out;
+}
+
+/// `path:line` of every mention of the formula's NAME as an identifier
+/// (comments stripped): its definition, a call, a tear-off
+/// (`final f = BmrCalculator.calculateTargets;`), an unqualified call from a
+/// sibling static. `recalculateTargets` is another identifier and not counted.
+List<String> formulaNameMentions(Map<String, String> sources) {
+  final name = RegExp(r'(?<![A-Za-z0-9_$])calculateTargets(?![A-Za-z0-9_$])');
+  final out = <String>[];
+  sources.forEach((path, src) {
+    final lines = _strip(src).split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      for (final _ in name.allMatches(lines[i])) {
+        out.add('$path:${i + 1}');
+      }
+    }
+  });
+  return out..sort();
+}
+
+/// What the function that starts at [signature] in [src] (to the next
+/// top-level declaration) does with its `profile` parameter:
+/// [keys] the literal keys it reads as `profile['k']`; [other] every OTHER use
+/// of the identifier (a variable key, `.containsKey`, an alias
+/// `final p = profile`, a helper call `f(profile)`), none of which can be
+/// checked against a key list; [passedTo] the calls it hands the whole map to,
+/// reported apart so a caller can allow named ones.
+({Set<String> keys, List<String> other, List<String> passedTo}) profileReads(
+  String src,
+  String signature,
+) {
+  final code = _strip(src);
+  final start = code.indexOf(signature);
+  if (start < 0) {
+    return (keys: <String>{}, other: ['signature not found'], passedTo: <String>[]);
+  }
+  final next = RegExp(r'\n}\n').firstMatch(code.substring(start));
+  final body = code.substring(start, next == null ? code.length : start + next.end);
+  final ident = RegExp(r'(?<![A-Za-z0-9_$.])profile(?![A-Za-z0-9_$])');
+  final literal = RegExp(r"profile\[\s*'([a-z_]+)'\s*\]");
+  final keys = <String>{};
+  final other = <String>[];
+  final passedTo = <String>[];
+  for (final m in ident.allMatches(body)) {
+    final lit = literal.matchAsPrefix(body, m.start);
+    if (lit != null) {
+      keys.add(lit.group(1)!);
+      continue;
+    }
+    final before = body.substring(0, m.start);
+    // The parameter's own declaration.
+    if (RegExp(r'Map(<String, dynamic>)?\??\s+$').hasMatch(before)) continue;
+    // Handed whole to a call, as its first argument: `name(profile` or
+    // `name(\n profile`.
+    final call = RegExp(r'([A-Za-z_][A-Za-z0-9_.]*)\(\s*$').firstMatch(before);
+    final after = body.substring(m.end).trimLeft();
+    if (call != null && (after.startsWith(',') || after.startsWith(')'))) {
+      passedTo.add(call.group(1)!);
+      continue;
+    }
+    other.add(body
+        .substring(m.start, (m.start + 40).clamp(0, body.length))
+        .split('\n')
+        .first);
+  }
+  return (keys: keys, other: other, passedTo: passedTo);
+}
+
+Map<String, String> _dartSources(String root) => {
+      for (final f in Directory(root)
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart')))
+        f.path.replaceAll(r'\', '/'): f.readAsStringSync(),
+    };
+
+void main() {
+  test('the calorie formula has exactly one caller in lib/: targetsFor', () {
+    final lib = _dartSources('lib');
+    expect(lib.length, greaterThan(300), reason: 'the scan saw the tree');
+    final calls = formulaCalls(lib);
+    expect(calls, hasLength(1),
+        reason: 'every site reaches the formula through targetsFor '
+            '($_home). Direct calls found: $calls');
+    expect(calls.single.startsWith('$_home:'), isTrue, reason: '$calls');
+
+    // ...and that one call sits inside targetsFor and forwards all nine fields.
+    final home = _strip(lib[_home]!).replaceAll(RegExp(r'\s+'), ' ');
+    expect(
+        home.contains('NutritionTargets targetsFor(TargetInputs i) { '
+            'return BmrCalculator.calculateTargets( '
+            'weightKg: i.weightKg, heightCm: i.heightCm, age: i.age, '
+            'gender: i.gender, activityLevel: i.activityLevel, goal: i.goal, '
+            'pacePreference: i.pacePreference, '
+            'targetWeightKg: i.targetWeightKg, '
+            'bodyFatPercent: i.bodyFatPercent, ); }'),
+        isTrue);
+  });
+
+  test('the scan is live: a second direct call, in any spelling, is found', () {
+    final fake = {
+      'lib/a.dart': 'final t = BmrCalculator.calculateTargets(weightKg: 1);',
+      'lib/b.dart': 'final t = BmrCalculator\n    .calculateTargets (x);',
+      'lib/c.dart': '// BmrCalculator.calculateTargets(x) in a comment\n'
+          'final u = "see https://x/y"; final t = targetsFor(i);',
+      'lib/d.dart': 'static NutritionTargets calculateTargets({',
+      'lib/e.dart': 'a = BmrCalculator.calculateTargets(x); '
+          'b = BmrCalculator.calculateTargets(y);',
+    };
+    expect(formulaCalls(fake), ['lib/a.dart:1', 'lib/e.dart:1', 'lib/e.dart:1']);
+    // (A call split across two lines is the one spelling this line-based scan
+    // misses; `dart format` never produces it for a static call, and the
+    // whole-file check below covers it.)
+    final joined = _strip(fake['lib/b.dart']!).replaceAll(RegExp(r'\s+'), '');
+    expect(joined.contains('BmrCalculator.calculateTargets('), isTrue);
+  });
+
+  test('no call of the formula is split across lines anywhere in lib/', () {
+    var n = 0;
+    _dartSources('lib').forEach((path, src) {
+      n += 'BmrCalculator.calculateTargets('
+          .allMatches(_strip(src).replaceAll(RegExp(r'\s+'), ''))
+          .length;
+    });
+    expect(n, 1, reason: 'whitespace-insensitive count over lib/');
+  });
+
+  // B-pass b68c860a4, finding 1: the scans above match the text
+  // `BmrCalculator.calculateTargets(` only. A tear-off or an unqualified call
+  // from inside BmrCalculator reaches the formula without that text.
+  test('the formula\'s name appears in lib/ exactly twice: its definition and '
+      'the one call', () {
+    final mentions = formulaNameMentions(_dartSources('lib'));
+    expect(mentions, hasLength(2), reason: '$mentions');
+    expect(mentions.where((m) => m.startsWith('lib/core/utils/bmr_calculator.dart:')),
+        hasLength(1), reason: 'the definition: $mentions');
+    expect(mentions.where((m) => m.startsWith('$_home:')), hasLength(1),
+        reason: 'the one call: $mentions');
+    final def = _strip(File('lib/core/utils/bmr_calculator.dart').readAsStringSync());
+    expect(def.contains('static NutritionTargets calculateTargets({'), isTrue);
+  });
+
+  test('the name scan is live: a tear-off, a sibling call and an alias are '
+      'mentions; a longer identifier and a comment are not', () {
+    final fake = {
+      'lib/a.dart': 'final f = BmrCalculator.calculateTargets;\nfinal t = f(weightKg: 1);',
+      'lib/b.dart': 'static X other() => calculateTargets(weightKg: 1);',
+      'lib/c.dart': 'const g = BmrCalculator.calculateTargets ;',
+      'lib/d.dart': 'await notifier.recalculateTargets(); // calculateTargets here\n'
+          'final calculateTargetsNow = 1; _calculateTargets();',
+    };
+    expect(formulaNameMentions(fake), ['lib/a.dart:1', 'lib/b.dart:1', 'lib/c.dart:1']);
+    expect(formulaCalls(fake), isEmpty,
+        reason: 'the call-text scan alone sees none of them, which is why the '
+            'name scan exists');
+  });
+
+  // B-pass b68c860a4, finding 2: the keys the derivation READS and the keys
+  // the restore gate WATCHES (derivedTargetInputKeys) are two lists in two
+  // files since the reads moved to target_inputs.dart. A key read and not
+  // watched is an input whose change on another device never triggers a
+  // recompute after a restore.
+  test('the derivation reads exactly the keys the restore gate watches, by '
+      'literal key only', () {
+    final reads = profileReads(File(_home).readAsStringSync(),
+        'TargetInputs? _derivationInputs(');
+    expect(reads.other, isEmpty,
+        reason: 'a read that is not profile[\'literal\'] cannot be checked '
+            'against the list: ${reads.other}');
+    // B-pass delta, finding 6: handing the map on (a helper, an alias) reads
+    // keys this scan cannot see, so the derivation hands it to nothing.
+    expect(reads.passedTo, isEmpty,
+        reason: 'the derivation must read its keys itself: ${reads.passedTo}');
+    expect(reads.keys, derivedTargetInputKeys.toSet(),
+        reason: 'read but not watched: '
+            '${reads.keys.difference(derivedTargetInputKeys.toSet())}; watched '
+            'but not read: ${derivedTargetInputKeys.toSet().difference(reads.keys)}');
+    expect(derivedTargetInputKeys.toSet(), hasLength(derivedTargetInputKeys.length),
+        reason: 'no duplicate key');
+    // The water target, the eighth derived field, reads a subset.
+    final water = profileReads(
+        File('lib/core/services/water_target_service.dart').readAsStringSync(),
+        'static int computeFromProfile(Map profile) {');
+    expect(water.keys, isNotEmpty);
+    expect(water.keys.difference(derivedTargetInputKeys.toSet()), isEmpty);
+    expect(water.other, isEmpty, reason: '${water.other}');
+    expect(water.passedTo, isEmpty, reason: '${water.passedTo}');
+    // The recompute itself reads no key: it hands the map to the adapter and
+    // to the water rule, and to nothing else.
+    final recompute = profileReads(
+        File('lib/features/profile/services/profile_target_recompute.dart')
+            .readAsStringSync(),
+        'Map<String, dynamic>? recomputeDerivedTargets(');
+    expect(recompute.keys, isEmpty);
+    expect(recompute.other, isEmpty, reason: '${recompute.other}');
+    expect(recompute.passedTo,
+        ['targetInputsFromProfile', 'WaterTargetService.computeFromProfile']);
+    // The adapter hands it to exactly its two policies.
+    final adapter = profileReads(File(_home).readAsStringSync(),
+        'TargetInputs? targetInputsFromProfile(');
+    expect(adapter.keys, isEmpty);
+    expect(adapter.other, isEmpty, reason: '${adapter.other}');
+    expect(adapter.passedTo, ['_derivationInputs', '_screenFallbackInputs']);
+  });
+
+  test('the read scan is live', () {
+    const src = '''
+TargetInputs? _derivationInputs(Map<String, dynamic> profile) {
+  final a = profile['current_weight_kg'] as num?; // profile['in_a_comment']
+  final b = profile[ 'burn_correction_pct' ];
+  final k = 'gender';
+  final c = profile[k];
+  final d = profile.values.first;
+  final e = profile.containsKey('x');
+  final p = profile;
+  final f = _extraRead(profile);
+  final g = helper(
+    profile,
+    1,
+  );
+  return null;
+}
+
+TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
+  final z = profile['not_this_function'];
+  return null;
+}
+''';
+    final r = profileReads(src, 'TargetInputs? _derivationInputs(');
+    expect(r.keys, {'current_weight_kg', 'burn_correction_pct'});
+    expect(r.other, hasLength(4), reason: '${r.other}');
+    expect(r.passedTo, ['_extraRead', 'helper']);
+    expect(profileReads(src, 'no such function(').other, ['signature not found']);
+  });
+
+  test('the dead third derivation is gone and stays gone', () {
+    // Built from two parts so this file does not match itself.
+    final name = 'ensure' 'ComputedTargets';
+    final hits = <String>[];
+    for (final root in ['lib', 'test']) {
+      _dartSources(root).forEach((path, src) {
+        if (src.contains(name)) hits.add(path);
+      });
+    }
+    expect(hits, isEmpty);
+  });
+
+  test('the registry names the rule, its one function and every reader', () {
+    final doc = File(_registry).readAsStringSync();
+    final row = doc
+        .split('\n')
+        .firstWhere((l) => l.startsWith('| Calorie and macro targets |'));
+    for (final needle in [
+      '`BmrCalculator.calculateTargets`',
+      '`targetsFor` (`$_home`)',
+      '`targetInputsFromProfile`',
+      'lib/features/profile/services/profile_target_recompute.dart',
+      'lib/core/utils/nutrition_targets_resolver.dart',
+      'lib/features/onboarding/screens/plan_screen.dart',
+      'lib/features/onboarding/providers/onboarding_provider.dart',
+    ]) {
+      expect(row.contains(needle), isTrue, reason: 'registry row lacks $needle');
+    }
+    // Every path the registry cites exists.
+    for (final m in RegExp(r'`((?:lib|test|docs)/[A-Za-z0-9_./-]+\.(?:dart|md))`')
+        .allMatches(doc)) {
+      expect(File(m.group(1)!).existsSync(), isTrue,
+          reason: 'the registry cites ${m.group(1)}, which does not exist');
+    }
+    // Each reader the row names really reaches the formula through targetsFor.
+    for (final reader in [
+      'lib/features/profile/services/profile_target_recompute.dart',
+      'lib/core/utils/nutrition_targets_resolver.dart',
+      'lib/features/onboarding/screens/plan_screen.dart',
+      'lib/features/onboarding/providers/onboarding_provider.dart',
+    ]) {
+      expect(_strip(File(reader).readAsStringSync()).contains('targetsFor('), isTrue,
+          reason: '$reader no longer calls targetsFor: fix the registry row');
+    }
+  });
+}

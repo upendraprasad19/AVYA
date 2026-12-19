@@ -5,10 +5,9 @@
 //
 // Pure: no Hive, no Riverpod, core imports only.
 
-import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
-import 'package:icanbefitter/core/utils/bmr_calculator.dart';
 import 'package:icanbefitter/core/utils/effective_macro_targets.dart';
+import 'package:icanbefitter/core/utils/target_inputs.dart';
 
 /// The targets to show, with the strategy they were made for.
 typedef ResolvedTargets = ({
@@ -64,35 +63,17 @@ Map<String, double>? resolveBaseMacroTargets(
     };
   }
 
-  // Try to recalculate from profile inputs.
+  // Try to recalculate from profile inputs. The input rules of this fallback
+  // (weight and height above zero, a gender, the defaults) are
+  // `ProfileTargetPolicy.screenFallback` in target_inputs.dart (AS1a, OI-702).
   if (profile != null) {
-    final weightKg = (profile['current_weight_kg'] as num?)?.toDouble();
-    final heightCm = (profile['height_cm'] as num?)?.toDouble();
-    final gender = profile['gender'] as String?;
-    if (weightKg != null &&
-        weightKg > 0 &&
-        heightCm != null &&
-        heightCm > 0 &&
-        gender != null) {
-      final goal = profile['primary_goal'] as String? ?? 'general_fitness';
-      final activityLevel = profile['activity_level'] as String? ?? 'moderate';
-      final dob = profile['date_of_birth'] as String?;
-      // OI-692: the app's one age rule; no usable age keeps the fallback 25.
-      int age = 25;
-      final ruleAge = ageYearsOn(dob, now ?? DateTime.now());
-      if (ruleAge != null && ruleAge > 0) age = ruleAge;
-      final bodyFat = (profile['body_fat_percent'] as num?)?.toDouble();
-      final targets = BmrCalculator.calculateTargets(
-        weightKg: weightKg,
-        heightCm: heightCm,
-        age: age,
-        gender: gender,
-        activityLevel: activityLevel,
-        goal: goal,
-        pacePreference: (profile['pace_preference'] as String?) ?? 'balanced',
-        bodyFatPercent: bodyFat,
-        targetWeightKg: (profile['target_weight_kg'] as num?)?.toDouble(),
-      );
+    final inputs = targetInputsFromProfile(
+      profile,
+      now: now ?? DateTime.now(),
+      policy: ProfileTargetPolicy.screenFallback,
+    );
+    if (inputs != null) {
+      final targets = targetsFor(inputs);
       return {
         'daily_calories': targets.dailyCalories.toDouble(),
         'protein_grams': targets.proteinGrams.toDouble(),

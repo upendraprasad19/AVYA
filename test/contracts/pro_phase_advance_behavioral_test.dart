@@ -200,7 +200,7 @@ void main() {
 
     // A "current_phase stored as a DOUBLE" case was WRITTEN HERE and REMOVED
     // after testing the hypothesis instead of shipping the defence: the live
-    // column is `integer`, and `saveProgress` (user_repository.dart:129) casts
+    // column is `integer`, and `saveProgress` (user_repository.dart:127) casts
     // `as int?` on this field and THROWS on a double before any read here could
     // see it — so the collapse-to-phase-1 failure the case was written to pin
     // cannot occur. Recorded rather than silently dropped, because the

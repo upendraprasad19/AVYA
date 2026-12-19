@@ -527,7 +527,7 @@ void main() {
     });
 
     test('carve-out: a companion ABSENT from local still takes cloud', () {
-      // Reachable: updateProgress' seed (user_repository.dart:452-457) writes
+      // Reachable: updateProgress' seed (user_repository.dart:450-455) writes
       // current_phase with NO dates, and PhaseProgressReconciler:138 then
       // advances the phase alone. Refusing an absent key would drop it from
       // the merged map and anchor the next plan regen at today.

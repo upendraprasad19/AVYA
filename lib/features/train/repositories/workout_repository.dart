@@ -453,7 +453,7 @@ class WorkoutRepository {
     // num-safe cast: a restored / simulated value may deserialize as double.
     if ((progress['current_streak_days'] as num?)?.toInt() == streak) return;
     // updateProgress writes Hive AND fires syncProgressNow() itself
-    // (user_repository.dart:146) — call it ONCE; don't double-push the upsert.
+    // (user_repository.dart:144) — call it ONCE; don't double-push the upsert.
     unawaited(
         UserRepository.instance.updateProgress({'current_streak_days': streak}));
   }
