@@ -5,7 +5,7 @@
 # coach_memory.plateau_risk_score and the third output column of compute_coach_signals_for_user. LOCAL ONLY: one
 # docker container on the allowlist below; no host or URL argument, so it cannot reach the live project.
 #
-#   F=<file> bash test/sql/drop_plateau_risk_score_local.sh   # default: the draft test/sql/drop_plateau_risk_score_draft.sql
+#   F=<file> bash test/sql/drop_plateau_risk_score_local.sh   # default: the applied supabase/migrations/215_drop_plateau_risk_score.sql (reviewed as a draft)
 #
 # The replica is the live state: Supabase's default privileges (EXECUTE on new public functions to anon,
 # authenticated, service_role), the tables the function reads, coach_memory with the column and its named CHECK, the
@@ -23,7 +23,7 @@ CONTAINER=oi606-pgtest
 case "$CONTAINER" in oi606-pgtest) ;; *) echo "REFUSED: container not on the allowlist"; exit 2 ;; esac
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-F="${F:-$ROOT/test/sql/drop_plateau_risk_score_draft.sql}"
+F="${F:-$ROOT/supabase/migrations/215_drop_plateau_risk_score.sql}"
 OLD="$ROOT/test/sql/fixtures/compute_coach_signals_for_user_before_4d.sql"
 M197="$ROOT/supabase/migrations/197_coach_signals_no_plateau.sql"
 CASES197="$ROOT/test/sql/coach_signals_no_plateau_local_cases.sql"
