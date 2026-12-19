@@ -5,7 +5,8 @@ blast_radius: account
 reviewer: claude-sonnet-via-skill
 lens_set: [guard_without_its_mirror, writer_reader_drift, blast_radius_mismatch, secrets_in_tree, function_exception_swallow, unawaited_no_error_sink]
 findings_count: 4
-verdict: pending
+verdict: accepted
+verdict_note: delta round 49843ca2f, no open P0/P1/P2; four P3 notes in the Delta round section
 ---
 
 # Code Review - ba392953d
@@ -64,5 +65,32 @@ verdict: pending
 
 Author triage (2026-12-19): all four findings accepted and fixed in the commit that follows `ba392953d` on the branch; none is a false alarm. The verdict line is left for the delta round to settle.
 
+Author note after the delta round (2026-12-19): delta P3 note 1 is fixed in the commit after `49843ca2f` (the scan matches the quoted file name anywhere in comment-stripped source; a conditional import, a raw-string path, two directives on one line and a `part` are in the live fixture; mutant R4 red). Note 2 is the stated design (plan step 6). Note 4: the mutation driver's full output is attached to pull request 578.
+
+## Delta round (49843ca2f)
+Seat: delta reviewer, context-blind, scratch tree detached at 49843ca2f. Five named test files plus registry test green (101 pass in the last run).
+
+**Findings 1 to 4: all closed.** Mutants run on the fix commit, each restored:
+- F1: `w.$2 <= 0` dropped in `forecastWeightKg` (goal_forecast_test red); `kg <= 0` to `kg < 0` in `weightTrend` (weight_trend_test red); `latest.kg <= 0` to `< 0` in `goalForecast` (goal_forecast_test red).
+- F2: cap on `latestKg`: red (`the cap is a share of the trend line's weight`).
+- F3: `day.isAfter(lastDay)`: red (`of two entries on one day the last wins`).
+- F4: a lib file with an aliased import of goal_forecast.dart and `gf.goalForecast;` (no `goalForecast(`): athlete_state_registry_test red (the import scan; the call scan alone would pass).
+
+**New mutants and probes:**
+- `byDay[d] = kg` to `putIfAbsent` (first wins): red.
+- Iteration order of `byDay`: nothing depends on it (medians sort; min / max / last-day loop is a full scan; `lateKg.first` only seeds). Equivalent, no test needed.
+- Order of the two `continue` lines in `forecastWeightKg`: equivalent (both continue).
+- Grid test: `canProjectGoalDate` gate 0.1 to 0.6: red (grid and decision-order test). `kTargetReachedWindowKg` 0.5 to 0.05: grid stays green, which is right (the gate calls `targetReached`, so the property holds for any window); the window is pinned by `4. reached is asked before the trend` (red) and the target_weight_check tests. Not vacuous: 20,000+ pairs asserted.
+- Import regex probes (same pattern, scratch test): caught: relative sibling, double quotes, `show`, `deferred`, newline after `import`, indent. Not caught: `part 'goal_forecast.dart';`, a conditional import `import 'a.dart' if (...) 'goal_forecast.dart';`, two directives on one line, raw-string path. `x_goal_forecast.dart` correctly not matched.
+- Guards compared with ba392953d: test counts 29 to 31, 30 to 32, 13 to 14; expect counts only rise. The two removed cases (step 6 none, over the cap and no plan date) both used `latestKg: 0`, which step 1 now answers `none`; the grid plus the weight-0 loop replace them. Reason accepted: with weights finite and above 0, step 6's `none` is unreachable.
+- Documents (plan sections 2, 3 steps 1 and 6, review log rows; athlete-state.md; OI-703 entry) say only what the code does. "64 mutants, each red": not verified (author's driver not re-run).
+
+**P3 notes (no action required to merge):**
+1. P3 test/contracts/athlete_state_registry_test.dart `ruleFileImportsOutsideAllowlist`: a conditional import (`if (dart.library...) 'goal_forecast.dart'`), a raw-string path and two directives on one line are missed; a `part` directive too (harmless while the rule files are libraries). Verify: the scratch probe above. Fix: also scan `['"]...file['"]` inside any line that starts with `import`/`export`.
+2. P3 step 6 `return _none` in `goalForecast` is now unreachable code with no test; the grid is its only guard (intended, documented).
+3. P3 `forecastWeightKg` with a 0 weigh-in last and a good older one in window returns the older one, while `weightTrend` also skips it: consistent.
+4. P3 mutant counts (64) unverified by this seat.
+
 ## Tuning entry
 - **2026-12-19** - blast-radius account - 4 findings; 0 false_alarm; tuning: none (a weigh-in list guard should mirror the profile guard on the same function).
+- **2026-12-19** - delta round: tuning: none (a guard added to one function of a pair should be checked on its sibling in the same commit; here both were).

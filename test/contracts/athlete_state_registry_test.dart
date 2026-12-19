@@ -44,24 +44,27 @@ List<String> ruleUsesOutsideHome(Map<String, String> sources) {
 // A Dart file can only reach a rule through an import (or an export chain) of
 // the file that defines it, whatever the spelling of the use: a call, a
 // tear-off, an alias, a call split across lines. The files below may be
-// imported only by the files listed.
+// named, as a quoted path, only by the files listed. The scan looks for the
+// quoted file name ANYWHERE in the comment-stripped source, not only after
+// `import` / `export`, so a conditional import, a raw-string path, two
+// directives on one line and a `part` are all seen (B-pass delta, note 1).
 const _ruleFileImporters = <String, Set<String>>{
   'weight_trend.dart': {_forecastHome},
   'goal_forecast.dart': <String>{},
   'fact_confidence.dart': {_trendHome},
 };
 
-/// Every `import` / `export` of a rule file from a file that may not have it,
-/// as `path: file`.
+/// Every quoted mention of a rule file (an `import`, `export`, `part` or any
+/// other string that ends in its name) in a file that may not have it, as
+/// `path: file`.
 List<String> ruleFileImportsOutsideAllowlist(Map<String, String> sources) {
   final hits = <String>[];
   sources.forEach((path, src) {
     _ruleFileImporters.forEach((file, allowed) {
       if (allowed.contains(path)) return;
-      final directive = RegExp(
-          '^\\s*(?:import|export)\\s+[\'"](?:[^\'"]*/)?${RegExp.escape(file)}[\'"]',
-          multiLine: true);
-      if (directive.hasMatch(_strip(src))) hits.add('$path: $file');
+      final quoted =
+          RegExp('[\'"](?:[^\'"]*/)?${RegExp.escape(file)}[\'"]');
+      if (quoted.hasMatch(_strip(src))) hits.add('$path: $file');
     });
   });
   return hits..sort();
@@ -388,7 +391,8 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     expect(ruleFileImportsOutsideAllowlist(lib), isEmpty);
   });
 
-  test('the import scan is live: a tear-off, an alias and an export are found',
+  test('the import scan is live: a tear-off, an alias, an export, a conditional '
+      'import, a raw path, two on a line and a part are found',
       () {
     final fake = {
       // A tear-off through an aliased import: no `goalForecast(` anywhere.
@@ -402,6 +406,11 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       // A mention in a comment or a longer file name is not an import.
       'lib/d.dart': "// import 'goal_forecast.dart';\n"
           "import 'my_goal_forecast.dart';",
+      // Spellings a scan for `import '...'` at the start of a line misses.
+      'lib/e.dart': "import 'stub.dart' if (dart.library.io) 'goal_forecast.dart';",
+      'lib/f.dart': "import r'../../core/utils/weight_trend.dart';",
+      'lib/g.dart': "import 'a.dart'; import \"weight_trend.dart\" show weightTrend;",
+      'lib/h.dart': "part 'goal_forecast.dart';",
       _forecastHome: "import 'package:icanbefitter/core/utils/weight_trend.dart';",
       _trendHome: "import 'package:icanbefitter/core/utils/fact_confidence.dart';",
     };
@@ -409,6 +418,10 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       'lib/a.dart: goal_forecast.dart',
       'lib/b.dart: weight_trend.dart',
       'lib/c.dart: fact_confidence.dart',
+      'lib/e.dart: goal_forecast.dart',
+      'lib/f.dart: weight_trend.dart',
+      'lib/g.dart: weight_trend.dart',
+      'lib/h.dart: goal_forecast.dart',
     ]);
     // The call scan alone misses the first two: that is why both run.
     expect(ruleUsesOutsideHome(fake), isEmpty);
