@@ -18,3 +18,12 @@ DateTime? parseDayKey(String key) {
   if (date.year != y || date.month != m || date.day != d) return null;
   return date;
 }
+
+/// A UTC calendar date -> its `yyyy-MM-dd` day key (the inverse of
+/// [parseDayKey]). Moved unchanged from
+/// lib/features/nutrition/services/nutrition_history.dart (AS1b, OI-703), which
+/// re-exports it.
+String dayKeyOf(DateTime utcDate) {
+  String p(int n) => n.toString().padLeft(2, '0');
+  return '${utcDate.year}-${p(utcDate.month)}-${p(utcDate.day)}';
+}

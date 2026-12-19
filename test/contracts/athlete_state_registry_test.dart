@@ -16,6 +16,31 @@ import 'package:icanbefitter/features/profile/services/profile_target_recompute.
 const _home = 'lib/core/utils/target_inputs.dart';
 const _registry = 'docs/architecture/athlete-state.md';
 
+// AS1b (OI-703): the forecast rules and the one file that defines each.
+const _trendHome = 'lib/core/utils/weight_trend.dart';
+const _forecastHome = 'lib/features/profile/services/goal_forecast.dart';
+const _ruleHomes = <String, String>{
+  'weightTrend': _trendHome,
+  'forecastWeightKg': _forecastHome,
+  'goalForecast': _forecastHome,
+  'forecastSentence': _forecastHome,
+};
+
+/// Every use of a forecast rule in a Dart file other than the one that defines
+/// it, as `path: name`, on comment-stripped source. The word boundary keeps a
+/// longer name (`_buildWeightTrend(`, `myGoalForecast(`) out.
+List<String> ruleUsesOutsideHome(Map<String, String> sources) {
+  final hits = <String>[];
+  sources.forEach((path, src) {
+    final code = _strip(src);
+    _ruleHomes.forEach((name, home) {
+      if (path == home) return;
+      if (RegExp('\\b$name\\(').hasMatch(code)) hits.add('$path: $name');
+    });
+  });
+  return hits..sort();
+}
+
 String _strip(String src) {
   var s = src.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
   s = s.split('\n').map((line) {
@@ -319,5 +344,85 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       expect(_strip(File(reader).readAsStringSync()).contains('targetsFor('), isTrue,
           reason: '$reader no longer calls targetsFor: fix the registry row');
     }
+  });
+
+  // ── AS1b (OI-703): the weight trend and the goal forecast ──────────────────
+
+  test('the forecast rules have no reader in lib/ yet (AS1b3 adds the first)',
+      () {
+    final lib = _dartSources('lib');
+    // Each rule is defined where the registry says.
+    _ruleHomes.forEach((name, home) {
+      expect(RegExp('\\b$name\\(').hasMatch(_strip(lib[home]!)), isTrue,
+          reason: '$home no longer defines $name');
+    });
+    // When AS1b3 lands, replace this with its allowlist of readers.
+    expect(ruleUsesOutsideHome(lib), isEmpty);
+  });
+
+  test('the reader scan is live', () {
+    final fake = {
+      'lib/a.dart': 'final t = weightTrend(ins, todayKey: k);',
+      'lib/b.dart': '// goalForecast(x) in a comment\n'
+          'final c = _buildWeightTrend(); final d = myGoalForecast(1);',
+      'lib/c.dart': 'final s = forecastSentence(f, targetKg: 1); '
+          'final w = forecastWeightKg(i, profileKg: 1, todayKey: k);',
+      'lib/d.dart': 'final g = svc.goalForecast(goal: g);',
+      _trendHome: 'WeightTrend weightTrend(List<(String, double)> ins) {',
+      _forecastHome: 'GoalForecast goalForecast({x}) {} '
+          'String? forecastSentence(f) {} forecastWeightKg(i) {}',
+    };
+    expect(ruleUsesOutsideHome(fake), [
+      'lib/a.dart: weightTrend',
+      'lib/c.dart: forecastSentence',
+      'lib/c.dart: forecastWeightKg',
+      'lib/d.dart: goalForecast',
+    ]);
+  });
+
+  test('the trend, the confidence type and the day key import nothing from '
+      'lib/features', () {
+    for (final path in [
+      _trendHome,
+      'lib/core/utils/fact_confidence.dart',
+      'lib/core/utils/day_key.dart',
+    ]) {
+      final imports = File(path)
+          .readAsLinesSync()
+          .where((l) => l.startsWith('import ') || l.startsWith('export '));
+      expect(imports.where((l) => l.contains('features/')), isEmpty,
+          reason: '$path must stay importable from lib/core');
+    }
+  });
+
+  test('the registry names the forecast rules, their files and their tests',
+      () {
+    final lines = File(_registry).readAsStringSync().split('\n');
+    String row(String start) => lines.firstWhere((l) => l.startsWith(start),
+        orElse: () => fail('no registry row starts with "$start"'));
+    final wants = <String, List<String>>{
+      '| Weight trend |': [
+        '`weightTrend` (`$_trendHome`)',
+        'test/core/weight_trend_test.dart',
+        'none in `lib/` yet',
+      ],
+      "| The forecast's current weight |": [
+        '`forecastWeightKg` (`$_forecastHome`)',
+        'test/profile/goal_forecast_test.dart',
+      ],
+      '| Goal forecast and its one sentence |': [
+        '`goalForecast` and `forecastSentence` (`$_forecastHome`)',
+        'test/profile/goal_forecast_test.dart',
+        'test/profile/forecast_sentence_test.dart',
+        'lib/features/onboarding/target_weight_check.dart',
+      ],
+      '| Weight trend (smoothed kg per week) |': ['`weightTrend`', 'AS1b'],
+    };
+    wants.forEach((start, needles) {
+      final r = row(start);
+      for (final n in needles) {
+        expect(r.contains(n), isTrue, reason: 'row "$start" lacks $n');
+      }
+    });
   });
 }

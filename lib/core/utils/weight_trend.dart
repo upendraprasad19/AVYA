@@ -1,0 +1,168 @@
+// Captain's Log (athlete state), AS1b: the ONE smoothed weight trend, in kg per
+// week. Pure: values in, values out. Plan docs/plans/athlete-state-as1b.md §2;
+// registry docs/architecture/athlete-state.md.
+//
+// The rule in one line: the user's last two weeks against the two before.
+// Each half of the window is reduced to the MEDIAN of its weights and the
+// MEDIAN of its weigh-in days, so one mistyped weigh-in does not move the rate
+// and bunched weigh-ins do not stretch or shrink the time between the halves.
+//
+// Known limit (pinned in test/core/weight_trend_test.dart): a one-off step
+// between the halves reads as a rate until the window passes it.
+
+import 'package:icanbefitter/core/utils/day_key.dart';
+import 'package:icanbefitter/core/utils/fact_confidence.dart';
+
+/// The window, in IST days, today included.
+const int kWeightTrendWindowDays = 28;
+
+/// Under this many days in the window (a recent goal change) there is no trend.
+const int kWeightTrendMinWindowDays = 14;
+
+/// Weigh-in days a half needs for any rate at all.
+const int kWeightTrendMinDaysPerHalf = 2;
+
+/// Weigh-in days each half needs for a usable rate (design §3; OQ-AS2).
+const int kWeightTrendUsableDaysPerHalf = 4;
+
+/// Weigh-in days each half of a full window needs for `high`.
+const int kWeightTrendHighDaysPerHalf = 7;
+
+/// The two halves' middle weigh-in days must be at least this far apart for a
+/// usable rate: a shorter span turns scale noise into a large rate.
+const double kWeightTrendMinCentreGapDays = 10;
+
+/// A usable "current rate" needs a weigh-in at most this many days old.
+const int kWeightTrendMaxLastWeighInAgeDays = 7;
+
+/// The trend over the window [fromKey] to [toKey].
+///
+/// [kgPerWeek] is negative when the user is losing, rounded to 3 decimals.
+/// [nowKg] is the trend line's value on [toKey], never outside the weights
+/// logged in the later half. Both are null for `notEnoughData`.
+/// [centreGapDays] is the distance between the two halves' middle weigh-in
+/// days. [fromKey] and [toKey] are null only when today's key cannot be read.
+typedef WeightTrend = ({
+  FactConfidence confidence,
+  double? kgPerWeek,
+  double? nowKg,
+  int earlyDays,
+  int lateDays,
+  double? centreGapDays,
+  String? fromKey,
+  String? toKey,
+});
+
+double _median(List<double> values) {
+  final sorted = [...values]..sort();
+  final mid = sorted.length ~/ 2;
+  return sorted.length.isOdd ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+double _round3(double x) {
+  final r = (x * 1000).round() / 1000;
+  return r == 0 ? 0.0 : r;
+}
+
+/// The weight trend of [ins] as of [todayKey].
+///
+/// [ins] must be the output of `weighIns` / `deviceWeighIns`: one entry per IST
+/// day key, sorted; this function does not de-duplicate. [sinceKey] is the day
+/// the goal last changed: the window never starts before it.
+WeightTrend weightTrend(
+  List<(String, double)> ins, {
+  required String todayKey,
+  String? sinceKey,
+}) {
+  WeightTrend none(String? from, String? to, int early, int late) => (
+        confidence: FactConfidence.notEnoughData,
+        kgPerWeek: null,
+        nowKg: null,
+        earlyDays: early,
+        lateDays: late,
+        centreGapDays: null,
+        fromKey: from,
+        toKey: to,
+      );
+
+  final today = parseDayKey(todayKey);
+  if (today == null) return none(null, null, 0, 0);
+  var start = today.subtract(const Duration(days: kWeightTrendWindowDays - 1));
+  final since = sinceKey == null ? null : parseDayKey(sinceKey);
+  if (since != null && since.isAfter(start)) start = since;
+  final fromKey = dayKeyOf(start);
+  // Both are UTC calendar dates, so the difference is a whole number of days.
+  final length = today.difference(start).inDays + 1;
+  if (length <= 0) return none(fromKey, todayKey, 0, 0);
+
+  final half = length ~/ 2;
+  final earlyDay = <double>[];
+  final earlyKg = <double>[];
+  final lateDay = <double>[];
+  final lateKg = <double>[];
+  for (final (key, kg) in ins) {
+    final day = parseDayKey(key);
+    if (day == null) continue;
+    final d = day.difference(start).inDays;
+    if (d < 0 || d > length - 1) continue;
+    if (d < half) {
+      earlyDay.add(d.toDouble());
+      earlyKg.add(kg);
+    } else {
+      lateDay.add(d.toDouble());
+      lateKg.add(kg);
+    }
+  }
+  if (length < kWeightTrendMinWindowDays ||
+      earlyKg.length < kWeightTrendMinDaysPerHalf ||
+      lateKg.length < kWeightTrendMinDaysPerHalf) {
+    return none(fromKey, todayKey, earlyKg.length, lateKg.length);
+  }
+
+  final earlyCentre = _median(earlyDay);
+  final lateCentre = _median(lateDay);
+  // Above 0 by construction: every early day is before every late day.
+  final gap = lateCentre - earlyCentre;
+  final lateMid = _median(lateKg);
+  final rate = _round3((lateMid - _median(earlyKg)) / (gap / 7));
+
+  var lowest = lateKg.first;
+  var highest = lateKg.first;
+  var lastDay = lateDay.first;
+  for (var i = 1; i < lateKg.length; i++) {
+    if (lateKg[i] < lowest) lowest = lateKg[i];
+    if (lateKg[i] > highest) highest = lateKg[i];
+    if (lateDay[i] > lastDay) lastDay = lateDay[i];
+  }
+  final projected = lateMid + rate * (length - 1 - lateCentre) / 7;
+  final nowKg = projected < lowest
+      ? lowest
+      : projected > highest
+          ? highest
+          : projected;
+
+  final thinner =
+      earlyKg.length < lateKg.length ? earlyKg.length : lateKg.length;
+  final lastAgeDays = length - 1 - lastDay;
+  final FactConfidence confidence;
+  if (thinner < kWeightTrendUsableDaysPerHalf ||
+      gap < kWeightTrendMinCentreGapDays ||
+      lastAgeDays > kWeightTrendMaxLastWeighInAgeDays) {
+    confidence = FactConfidence.low;
+  } else if (thinner >= kWeightTrendHighDaysPerHalf &&
+      length == kWeightTrendWindowDays) {
+    confidence = FactConfidence.high;
+  } else {
+    confidence = FactConfidence.medium;
+  }
+  return (
+    confidence: confidence,
+    kgPerWeek: rate,
+    nowKg: nowKg,
+    earlyDays: earlyKg.length,
+    lateDays: lateKg.length,
+    centreGapDays: gap,
+    fromKey: fromKey,
+    toKey: todayKey,
+  );
+}
