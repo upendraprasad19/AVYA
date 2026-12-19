@@ -111,7 +111,6 @@
       "weak_day",
       "cheat_day_pattern",
       "dropout_risk_score",
-      "plateau_risk_score",
       "pro_upgrade_probability",
       "signals_computed_at",
       "last_proactive_type",

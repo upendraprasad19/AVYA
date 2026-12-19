@@ -367,6 +367,6 @@ findings:
     reason: "Founder scheduling: found by the 4f measurement and filed as an open issue under the 2026-11-12 ruling (a measurement findings become issues for the next step, not new units). The issue carries the evidence from both sides; no technical blocker. The final report asks which to schedule."
   - id: G-OI-606
     title: "OI-606: remove coach_memory.plateau_risk_score"
-    terminal_state: upstream_blocked
-    blocker: "Store builds parse the field, so the field stays until no build in use reads it."
-    reopen_when: "store launch (root CLAUDE.md section 1)"
+    terminal_state: closed_in_commit
+    commit: "649ec49c1 (PR #574, code half) + migration 215 applied 2026-12-19 (records branch oi606-apply)"
+    verification: "Founder go 2026-12-19 (no store build exists pre-launch, so the old blocker did not hold). compute-coach-signals v25 deployed from 649ec49c1, then migration 215 applied live: coach_memory.plateau_risk_score absent, compute_coach_signals_for_user returns TABLE(dropout_risk_score real, pro_upgrade_probability real) with the reviewed body (md5 equal to the file) and service_role-only ACL; one cron-command run answered 200, processed 21, failed 0. Pins: test/contracts/plateau_risk_score_removed_test.dart, test/contracts/drop_plateau_risk_score_draft_pin_test.dart. Archived to docs/audit/closed_issues.md."

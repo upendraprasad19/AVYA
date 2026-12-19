@@ -134,9 +134,9 @@ findings:
     verification: "`supabase/functions/_shared/partial_day_count.ts:1-8` says it is the server's mirror of `decideCoachDay` + `loggedPlannedExerciseCount` (`lib/features/train/services/coach_day_completion.dart:96`); the 9 pm push (`streak-guardian/message.ts:70`) and the 8 pm push (`workout-window-closing/message.ts:21`) state \"N exercise(s) left\" from it. Only Deno tests read it (`_shared/partial_day_count_test.ts`); no fixture is shared with a Dart test, so a change to the app's rule leaves the pushes on the old count (rule 25: never a second copy). morning-alert uses only `partialDayWorkoutName`, not the count."
   - id: OI-606
     title: "Remove coach_memory.plateau_risk_score: compute-coach-signals writes NULL and the snapshot strips it (OI-538 4f)"
-    terminal_state: upstream_blocked
-    blocker: "store builds parse the field (coach_memory.dart reads plateau_risk_score); removing the column breaks them"
-    reopen_when: "store launch (root CLAUDE.md section 1)"
+    terminal_state: closed_in_commit
+    commit: "649ec49c1 (PR #574, code half) + migration 215 applied 2026-12-19 (records branch oi606-apply)"
+    verification: "Founder go 2026-12-19 (no store build exists pre-launch). The field is gone from CoachMemory on both sides and the snapshot strip with it; compute-coach-signals v25 reads the signals by name; migration 215 dropped the column (NULL in all 60 rows) and the third output column of compute_coach_signals_for_user; read back live and one cron-command run 200, failed 0. Archived to docs/audit/closed_issues.md."
   - id: OI-612
     title: "Server PR / history readers skip rows whose IST day does not resolve; check the app's treatment and align (one rule, OI-538 4f)"
     terminal_state: verified_clean
