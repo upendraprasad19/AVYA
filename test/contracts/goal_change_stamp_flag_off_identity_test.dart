@@ -26,6 +26,7 @@ import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.da
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/read_screen_source.dart';
 
 const _k = kGoalChangedAtKey;
 const _old = '2026-11-01T06:00:00.000Z';
@@ -120,4 +121,58 @@ void main() {
       });
     });
   }
+
+  // B-pass of AS1b2 (docs/reviews/ef3fff329-review.md, finding 4): the dev
+  // panel's toggle is the flag's one writer. A toggle that stored the String
+  // 'true' would show ON while every reader stayed OFF, and the device check
+  // before the flip would test nothing. The write lives beside the read
+  // (`GoalChangeStampFlag.debugSet`) and is proved against it here.
+  group('the flag\'s one writer (the dev panel\'s toggle)', () {
+    late Directory tempDir;
+    setUp(() async => tempDir = await setUpHiveForTests());
+    tearDown(() async => tearDownHiveForTests(tempDir));
+
+    test('ON stores the bool true, which the readers read as ON; OFF deletes the key', () async {
+      final box = HiveService.instance.configBox;
+      await GoalChangeStampFlag.debugSet(true);
+      expect(identical(box.get(kGoalChangeStampFlag), true), isTrue, reason: 'the bool, not a String');
+      expect(GoalChangeStampFlag.enabled, isTrue);
+
+      await GoalChangeStampFlag.debugSet(false);
+      expect(box.containsKey(kGoalChangeStampFlag), isFalse, reason: 'deleted, not a stored false');
+      expect(GoalChangeStampFlag.enabled, isFalse);
+
+      // Idempotent both ways, and OFF clears whatever was stored.
+      await GoalChangeStampFlag.debugSet(true);
+      await GoalChangeStampFlag.debugSet(true);
+      expect(GoalChangeStampFlag.enabled, isTrue);
+      await box.put(kGoalChangeStampFlag, 'true');
+      await GoalChangeStampFlag.debugSet(false);
+      expect(box.containsKey(kGoalChangeStampFlag), isFalse);
+    });
+
+    test('the dev panel\'s toggle flips through that one write (source pins)', () {
+      final panel = readSourceFileStripped('lib/features/dev/dev_panel_screen.dart');
+      final start = panel.indexOf('Future<void> _toggleGoalChangeStamp() async {');
+      expect(start, greaterThan(0));
+      final end = panel.indexOf('\n  }\n', start);
+      expect(end, greaterThan(start));
+      final fn = panel.substring(start, end).replaceAll(RegExp(r'\s+'), ' ');
+      expect(fn, contains('final next = !GoalChangeStampFlag.enabled; await GoalChangeStampFlag.debugSet(next);'));
+      expect(fn.contains('configBox'), isFalse, reason: 'no write of its own');
+
+      // One caller of the write, and no other write of the key, in the whole app.
+      final callers = <String>[];
+      final ownWrites = <String>[];
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+        if (!f.path.endsWith('.dart')) continue;
+        final path = f.path.replaceAll('\\', '/');
+        final src = readSourceFileStripped(f.path);
+        if (RegExp(r'\bGoalChangeStampFlag\.debugSet\(').hasMatch(src)) callers.add(path);
+        if (RegExp(r'\b(put|delete)\(\s*kGoalChangeStampFlag\b').hasMatch(src)) ownWrites.add(path);
+      }
+      expect(callers, ['lib/features/dev/dev_panel_screen.dart']);
+      expect(ownWrites, ['lib/features/profile/services/goal_change_stamp_flag.dart']);
+    });
+  });
 }

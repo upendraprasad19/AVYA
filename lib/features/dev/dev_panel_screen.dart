@@ -275,6 +275,18 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('${LogExerciseFlags.key} = ${next ? 'ON' : 'KILLED'}');
   }
 
+  /// AS1b2 (OI-306): the only writer of `enable_goal_change_stamp` (default
+  /// OFF; this panel is debug-only, so a release build cannot turn it on).
+  /// The stored value is `GoalChangeStampFlag.debugSet`'s, beside the flag's
+  /// read. Sign-out clears `configBox`, so the flag falls back to OFF there.
+  Future<void> _toggleGoalChangeStamp() async {
+    final next = !GoalChangeStampFlag.enabled;
+    await GoalChangeStampFlag.debugSet(next);
+    if (!mounted) return;
+    setState(() {});
+    _toast('$kGoalChangeStampFlag = ${next ? 'ON' : 'OFF'}');
+  }
+
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since
   /// 2026-10-16; this toggle stores `false` as the debug-build kill switch).
   ///
@@ -283,21 +295,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
   /// bool provider: without it the toggle silently does nothing and the
   /// device check reads as "UI broken"); then run the rollover so the history
   /// and the prompt rebuild. Pinned by a function-sliced source test.
-  /// AS1b2 (OI-306): the only writer of `enable_goal_change_stamp` (default
-  /// OFF; this panel is debug-only, so a release build cannot turn it on).
-  /// Sign-out clears `configBox`, so the flag falls back to OFF there.
-  Future<void> _toggleGoalChangeStamp() async {
-    final next = !GoalChangeStampFlag.enabled;
-    if (next) {
-      await HiveService.instance.configBox.put(kGoalChangeStampFlag, true);
-    } else {
-      await HiveService.instance.configBox.delete(kGoalChangeStampFlag);
-    }
-    if (!mounted) return;
-    setState(() {});
-    _toast('$kGoalChangeStampFlag = ${next ? 'ON' : 'OFF'}');
-  }
-
   Future<void> _toggleBodyMeasurements() async {
     final next = !MeasurementFlags.bodyMeasurementsEnabled;
     await HiveService.instance.configBox.put('enable_body_measurements', next);

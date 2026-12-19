@@ -14131,8 +14131,8 @@ concepts:
           regen. Behavioral:
           test/contracts/oi166_unit2_regen_content_cycling_behavioral_test.dart.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        method: "_executeRegeneratePlanBlock / _executeSwitchGoal — current_plan splice (OI-166 Unit 2, NEW writer; the second put is at line 1581)"
-        line: 1366
+        method: "_executeRegeneratePlanBlock / _executeSwitchGoal — current_plan splice (OI-166 Unit 2, NEW writer; the second put is at line 1713)"
+        line: 1465
         notes: >
           The AI-coach regen path (RegeneratePlanPlanner.plan()) never wrote
           current_plan before this — the exact gap this concept's own
@@ -23581,7 +23581,8 @@ concepts:
       (goal_change_patch.dart), which decides the target recompute and is true for a first goal and a legacy rename.
       No caller stamps: the coach's goal switch writes goal_changed_via / previous_goal only on a real change.
       Readers get the IST day through goalChangeDayKey (a stamp with no zone, written by the old coach line on that
-      phone, is read as local time; a bare date and an unreadable stamp are null). The coach snapshot key
+      phone, is read as local time; a bare date, an unreadable stamp and an instant outside the UTC years 1 to 9998
+      are null: the reader never throws). The coach snapshot key
       goal_changed_at carries that day (it goes into the model prompt: docs/snapshot_contract.yaml).
       Flag OFF (default): the service writes the caller's map as before, the coach tool writes its three old keys
       (local time, unconditional) and the snapshot hands over the raw stored string; proved by
@@ -23601,7 +23602,10 @@ concepts:
         semantic: flag ON writes goal_changed_via / previous_goal only on isGoalChange and no stamp; flag OFF the three old keys
       - file: lib/features/dev/dev_panel_screen.dart
         method: _toggleGoalChangeStamp
-        semantic: the only writer of configBox['enable_goal_change_stamp'] (debug builds only)
+        semantic: the only caller of the flag's write (debug builds only)
+      - file: lib/features/profile/services/goal_change_stamp_flag.dart
+        method: GoalChangeStampFlag.debugSet
+        semantic: the one write of configBox['enable_goal_change_stamp'], beside its read (ON stores the bool true, OFF deletes the key)
     readers:
       - file: lib/features/profile/services/goal_change_stamp.dart
         method: goalChangeDayKey

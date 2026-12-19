@@ -15,12 +15,27 @@ import 'goal_change_stamp.dart';
 /// goal switch in `tool_dispatcher.dart`, the coach snapshot's
 /// `_getGoalChangedAt`) run the code they ran before this landing.
 ///
-/// The debug-only dev panel is the only writer, so a release build cannot turn
-/// it on. `configBox` is cleared at sign-out, so the flag falls back to OFF
-/// there. The flip is its own commit and DELETES this file
-/// (`docs/ship_dark_pending_review.yaml`, OI-306).
+/// The debug-only dev panel is the only writer (its toggle is the one caller
+/// of [debugSet]), so a release build cannot turn it on. `configBox` is
+/// cleared at sign-out, so the flag falls back to OFF there. The flip is its
+/// own commit and DELETES this file (`docs/ship_dark_pending_review.yaml`,
+/// OI-306).
 class GoalChangeStampFlag {
   GoalChangeStampFlag._();
+
+  /// The write of the flag, beside its read so the two cannot disagree on the
+  /// stored value (B-pass of AS1b2, finding 4: a toggle that stored the String
+  /// `'true'` would show ON and leave every reader OFF). ON stores the bool
+  /// `true`, the only value [enabled] reads as ON; OFF deletes the key. Called
+  /// only by the dev panel's toggle.
+  static Future<void> debugSet(bool on) async {
+    final box = HiveService.instance.configBox;
+    if (on) {
+      await box.put(kGoalChangeStampFlag, true);
+    } else {
+      await box.delete(kGoalChangeStampFlag);
+    }
+  }
 
   static bool get enabled {
     try {

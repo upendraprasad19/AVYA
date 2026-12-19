@@ -230,6 +230,29 @@ void main() {
       });
     });
 
+    // B-pass of AS1b2 (docs/reviews/ef3fff329-review.md, finding 1). The
+    // flag-OFF body CASTS both keys, so a stored value that is not a String
+    // throws out of buildAiContext, as it did before AS1b2 (no writer stores
+    // one). "The OFF path is the old code" includes that: a body that
+    // stringifies instead (`?.toString()`) hands the model `5`.
+    test('flag OFF: a stamp or a fallback that is not a String throws, as before', () async {
+      for (final value in <Object>[5, true, <String>['2026-04-22']]) {
+        await HiveService.instance.userBox.put('profile', {
+          'primary_goal': 'lose_fat',
+          'goal_changed_at': value,
+        });
+        expect(() => AiCoachRepository.instance.buildAiContext(), throwsA(isA<TypeError>()),
+            reason: 'goal_changed_at: $value');
+
+        await HiveService.instance.userBox.put('profile', {
+          'primary_goal': 'lose_fat',
+          'primary_goal_updated_at': value,
+        });
+        expect(() => AiCoachRepository.instance.buildAiContext(), throwsA(isA<TypeError>()),
+            reason: 'primary_goal_updated_at: $value');
+      }
+    });
+
     test('falls back to primary_goal_updated_at when goal_changed_at absent',
         () async {
       await HiveService.instance.userBox.put('profile', {

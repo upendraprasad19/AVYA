@@ -153,7 +153,7 @@ pending:
       See the HARD PRECONDITIONS block below.
   - flag: enable_goal_change_stamp
     branch: as1b2-goal-change-stamp
-    build_commit: null
+    build_commit: ef3fff329
     build_date: 2026-12-19
     flip_reviewed: false
     flip_commit: null

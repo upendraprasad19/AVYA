@@ -261,6 +261,10 @@ void main() {
       expect(stored(), {..._p('lose_fat', stamp: _old), 'current_weight_kg': 79.5});
       await svc.updateField('current_weight_kg', 79.0);
       expect(stored()[_k], _old);
+      // With the flag off a merge takes the caller's value for the key, so
+      // this is the step that makes the test one of the rule (B-pass, E).
+      await svc.patchProfile({'current_weight_kg': 78.5, _k: '2020-01-01T00:00:00.000Z'});
+      expect(stored()[_k], _old, reason: 'no change of goal: the stored stamp beats a patch\'s own');
     });
 
     test('a goal-only patch over a garbage stamp replaces it', () async {
@@ -284,6 +288,16 @@ void main() {
         return {'primary_goal': 'build_muscle'};
       }, stillOwner: () => true);
       expect(stored()[_k], _nowStamp);
+    });
+
+    test('a failing read of the stored profile is outside the belt: the write fails, one report, the caller\'s', () async {
+      // B-pass finding 5. Where the read of the stored profile throws, the put
+      // would throw too: the write must fail as it did before the stamp, and
+      // be reported once by the method's own catch, not also by the belt.
+      await seed(_p('lose_fat'));
+      await HiveService.instance.userBox.close();
+      await expectLater(svc.updateProfile(_p('build_muscle')), throwsA(anything));
+      expect(reports, ['profile_write_service_update_profile']);
     });
 
     test('the belt: a failing stamp rule never fails the write (the caller\'s map lands, one report)', () async {
@@ -343,6 +357,40 @@ void main() {
       }
       // The bare date DOES parse (as local midnight): it is refused by the rule, not by the parser.
       expect(DateTime.tryParse('2026-12-19'), isNotNull);
+    });
+
+    test('total: an instant outside the years 1 to 9998 is unreadable, never a throw or a five-digit year', () {
+      // B-pass finding 6. What the SDK and the IST helper do without the
+      // bound, pinned so the rule does not rest on memory of it.
+      final limit = DateTime.tryParse('+275760-09-13T00:00:00.000Z');
+      expect(limit, isNotNull, reason: 'the last instant a DateTime holds parses');
+      expect(() => istDateStr(limit!), throwsA(anything));
+      expect(istDateStr(DateTime.utc(9999, 12, 31, 18, 30)), '10000-01-01');
+
+      expect(day('+275760-09-13T00:00:00.000Z'), isNull);
+      expect(day('9999-12-31T18:30:00.000Z'), isNull);
+      expect(day('9999-01-01T00:00:00.000Z'), isNull);
+      expect(day('9998-12-31T23:59:59.000Z'), '9999-01-01', reason: 'the last readable year');
+      expect(day('0001-01-01T00:00:00.000Z'), '0001-01-01', reason: 'the first readable year');
+      expect(day('0000-12-31T12:00:00.000Z'), isNull);
+      expect(day('-000001-06-01T00:00:00.000Z'), isNull);
+    });
+
+    test('the year bound is on the UTC instant, not on the reading phone\'s calendar', () {
+      // A stamp with no zone, 02:00 local on 1 January 9999. By hand from the
+      // machine's offset: more than 2 h ahead of UTC, the instant is still in
+      // 9998 (readable; its IST day is 1 January 9999 up to 7 h 30 min ahead);
+      // otherwise the instant is in 9999 and the stamp is unreadable.
+      final offset = DateTime(9999, 1, 1, 2).timeZoneOffset;
+      final String? want;
+      if (offset <= const Duration(hours: 2)) {
+        want = null;
+      } else if (offset <= const Duration(hours: 7, minutes: 30)) {
+        want = '9999-01-01';
+      } else {
+        want = '9998-12-31';
+      }
+      expect(day('9999-01-01T02:00:00.000'), want, reason: 'machine offset $offset');
     });
 
     test('a day after today is returned as it is (the caller decides)', () {

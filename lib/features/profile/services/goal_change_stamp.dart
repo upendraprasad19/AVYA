@@ -99,9 +99,18 @@ String? _stampOf(Map<dynamic, dynamic>? profile) {
 /// that phone's local time, which is what it was written as. A day after today
 /// is returned as it is; the caller decides (`weightTrend` treats it as "no
 /// window").
+///
+/// Total: an instant outside the years 1 to 9998 (UTC) is unreadable too. A day
+/// key is `YYYY-MM-DD`, and the IST shift of a later instant gives a five-digit
+/// year or, at the end of what a `DateTime` can hold, throws. No writer
+/// produces such a stamp; a corrupted one must not throw into the coach
+/// snapshot (B-pass of AS1b2, finding 6).
 String? goalChangeDayKey(Map<dynamic, dynamic>? profile) {
   final raw = _stampOf(profile);
   if (raw == null || raw.length <= 10) return null;
   final at = DateTime.tryParse(raw);
-  return at == null ? null : istDateStr(at);
+  if (at == null) return null;
+  final year = at.toUtc().year;
+  if (year < 1 || year > 9998) return null;
+  return istDateStr(at);
 }

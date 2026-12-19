@@ -20,7 +20,7 @@ writers:
   - { file: lib/features/profile/services/profile_write_service.dart, method: patchProfileWith, line: 126 }
   - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_executeSwitchGoal build function (the old three keys only while the flag is OFF)", line: 1602 }
 readers:
-  - { file: lib/features/profile/services/goal_change_stamp.dart, method_or_widget: "goalChangeDayKey (the stamp as an IST day)", line: 102 }
+  - { file: lib/features/profile/services/goal_change_stamp.dart, method_or_widget: "goalChangeDayKey (the stamp as an IST day)", line: 108 }
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method_or_widget: "_getGoalChangedAt (the coach snapshot key goal_changed_at)", line: 2001 }
 hive_key_prefix: null
 hive_key_formula: "userBox['profile']['goal_changed_at'] (a UTC instant ending in Z when written by the rule); the flag is configBox['enable_goal_change_stamp']"
@@ -129,3 +129,32 @@ anything, the coach tool writes its three old keys, and the snapshot reader runs
 See `regression_test_planned`. The flag-ON tests fail on the code before this fix (no stamp from Edit Profile's door, a stamp after a same-goal coach call, a
 stamp with no `Z`); the flag-OFF tests pass on both. The zone-less reader case states its expectation by hand from the machine's offset, never with the reader's
 own arithmetic.
+
+## Code review (B-pass, 2026-12-20, `docs/reviews/ef3fff329-review.md`)
+Two seats on commit `ef3fff329`, seven findings, all P3, all fixed in the next commit on the branch. The second seat ran only what the first had left
+unrun (about twenty more mutants, a probe of the pure functions on inputs no test named, about seventy line cites by hand, the changed docs sentence by
+sentence).
+
+1. The flag-OFF snapshot body CASTS both keys, and no test stored a value that is not a String, so a body that stringified instead passed. Fixed: an OFF
+   test in `test/ai_coach/closeout_snapshot_keys_test.dart` pins the throw of each cast (the behaviour before this landing).
+2. and 7. `docs/snapshot_contract.yaml`: the `writer_line` hint of `goal_changed_at` was stale, and so were all 56 (on `main` already, by 6 to 27
+   lines; no gate reads the hint). Every one re-derived from the builder; the header's dead test path repointed. One registry cite stale on `main`
+   (`docs/sot_registry.yaml`, the coach's `current_plan` splice: line 1366 and "the second put at line 1581") now points at the two puts (1465, 1713).
+3. The dev panel's new method had been inserted between `_toggleBodyMeasurements` and that function's doc comment. Moved above the comment.
+4. A dev-panel toggle that stored the String `'true'` survived every test: the panel would show ON while every reader stayed OFF, and the device check
+   before the flip would have tested nothing. Fixed by structure, not by a pattern on the panel's source: the write now sits beside the read
+   (`GoalChangeStampFlag.debugSet`, `lib/features/profile/services/goal_change_stamp_flag.dart`), a round-trip test proves the two agree (ON stores the
+   bool, OFF deletes the key), and source pins say the panel flips through that one write and nothing else in `lib/` writes the key.
+5. "The read of the stored profile is outside the belt" had no test: moved inside, the failing read was reported twice. Fixed: a test closes the user box
+   with the flag ON; `updateProfile` fails and the reports are exactly `['profile_write_service_update_profile']`.
+6. `goalChangeDayKey` was not total: the last instant a `DateTime` holds parsed and then threw in the IST shift (into the coach snapshot build), and
+   `9999-12-31T18:30Z` gave the key `10000-01-01`. No writer produces either. Fixed: an instant whose UTC year is outside 1 to 9998 is unreadable (null).
+Also: `a patch that does not name the goal keeps the stamp` passed with the flag off too; it now has a step in which the patch carries its own stamp and
+the stored one wins.
+
+Mutation proof of these fixes (rule 21; each mutant alone, `TZ=Asia/Kolkata`): 13 new mutants, 13 red after one more test (the mutant "the year bound
+read from the phone's calendar year" first SURVIVED: the bound was only tested with `Z` stamps; a zone-less case with a hand rule on the machine's
+offset was added, run under IST, UTC and UTC+14). The 49 mutants of the build were run again on the fixed code (the reader mutant "UTC day" re-keyed to
+the new return line): see the commit message for the counts.
+
+With the flag forced ON in a separate copy, the tests that fail are the ones that hold the OFF path, listed on OI-306 for the flip.
