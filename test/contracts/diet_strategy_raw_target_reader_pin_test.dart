@@ -39,8 +39,6 @@ const _allowed = <String, String>{
   'lib/core/services/sync_service.dart': 'onboarding replay push',
   'lib/features/onboarding/providers/onboarding_provider.dart':
       'onboarding cloud payload',
-  'lib/shared/repositories/user_repository.dart':
-      'ensureComputedTargets completeness check (no production caller)',
 };
 
 List<String> _offenders(Map<String, String> sources) {

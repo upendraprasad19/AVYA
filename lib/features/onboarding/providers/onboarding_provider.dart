@@ -2,6 +2,7 @@ import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
+import 'package:icanbefitter/core/utils/target_inputs.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
 import 'package:icanbefitter/core/services/ai_service.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -476,7 +477,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       final bodyFatDisabled =
           HiveService.instance.configBox.get('disable_bodyfat_calc') == true;
 
-      final targets = BmrCalculator.calculateTargets(
+      final targets = targetsFor(TargetInputs(
         weightKg: currentWeightKg,
         heightCm: heightCm,
         age: age,
@@ -487,7 +488,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
         targetWeightKg: targetWeightKg > 0 ? targetWeightKg : null,
         bodyFatPercent:
             BmrCalculator.bodyFatForCalc(bodyFatPercent, disabled: bodyFatDisabled),
-      );
+      ));
 
       // Fields set via setAnswer in plan_screen._onReportForDuty that were
       // previously NOT copied into the profile map. Without these, a fresh

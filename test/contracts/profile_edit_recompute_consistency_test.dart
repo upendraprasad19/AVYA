@@ -85,8 +85,12 @@ void main() {
       expect(src.contains('targets.toMap()'), isTrue,
           reason: 'the recompute must persist the recomputed canonical '
               '(daily_calories/protein/carb/fat) back to the profile.');
-      expect(src.contains('BmrCalculator.calculateTargets'), isTrue,
-          reason: 'the recompute must go through the canonical BmrCalculator.');
+      // OI-702: the formula has one caller in lib/, targetsFor
+      // (athlete_state_registry_test.dart pins that it calls
+      // BmrCalculator.calculateTargets); the recompute reaches it there.
+      expect(src.contains('final targets = targetsFor(inputs);'), isTrue,
+          reason: 'the recompute must go through the canonical BmrCalculator, '
+              'by its one caller.');
 
       final providerSrc = _stripDartComments(
           File('lib/features/profile/providers/profile_provider.dart')

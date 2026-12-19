@@ -99,18 +99,24 @@ void main() {
       final stat = code('lib/core/services/stat_snapshot_service.dart');
       expect('ageYearsOn('.allMatches(stat).length, 3);
       expect(stat.contains('_ageFromDob'), isFalse);
-      final repo = code('lib/shared/repositories/user_repository.dart');
-      expect(repo.contains('final ruleAge = ageYearsOn(dob, DateTime.now());'), isTrue);
-      // B-pass 297678e87 finding 2: this site's own fallback is 25.
-      expect(RegExp(r'int age = 25;\s*final ruleAge = ageYearsOn\(')
-          .hasMatch(repo), isTrue);
-      expect(repo.contains('if (ruleAge != null && ruleAge > 0) age = ruleAge;'), isTrue);
+      // OI-702: the two profile-based target sites keep their own
+      // no-usable-age answers, now as the two policies of target_inputs.dart
+      // (the dead third copy in UserRepository went with its function).
+      final inputs = code('lib/core/utils/target_inputs.dart');
+      // B-pass 297678e87 finding 2: the screen fallback's own answer is 25.
+      expect(RegExp(r'int age = 25;\s*final ruleAge = ageYearsOn\(dob, now\);')
+          .hasMatch(inputs), isTrue);
+      expect(inputs.contains('if (ruleAge != null && ruleAge > 0) age = ruleAge;'), isTrue);
+      // The shared recompute's own answer is no result.
+      expect(inputs.contains('final age = ageYearsOn(dob, now);'), isTrue);
+      expect(inputs.contains('if (age == null || age <= 0) return null;'), isTrue);
+      expect('ageYearsOn('.allMatches(inputs).length, 2);
+      // The default clock stays where it was, at the resolver's call.
       final resolver = code('lib/core/utils/nutrition_targets_resolver.dart');
-      expect(resolver.contains('final ruleAge = ageYearsOn(dob, now ?? DateTime.now());'), isTrue);
-      expect(resolver.contains('if (ruleAge != null && ruleAge > 0) age = ruleAge;'), isTrue);
+      expect(resolver.contains('now: now ?? DateTime.now(),'), isTrue);
+      expect(resolver.contains('policy: ProfileTargetPolicy.screenFallback,'), isTrue);
       final recompute = code('lib/features/profile/services/profile_target_recompute.dart');
-      expect(recompute.contains('final age = ageYearsOn(dob, now);'), isTrue);
-      expect(recompute.contains('if (age == null || age <= 0) return null;'), isTrue);
+      expect(recompute.contains('policy: ProfileTargetPolicy.derivation,'), isTrue);
       final plan = code('lib/features/onboarding/screens/plan_screen.dart');
       expect(plan.contains('dobRaw is DateTime ? dobRaw.toIso8601String() : dobRaw,'), isTrue);
       final onboarding = code('lib/features/onboarding/providers/onboarding_provider.dart');
