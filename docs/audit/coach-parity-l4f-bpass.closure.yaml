@@ -1,0 +1,118 @@
+# Closure ledger - OI-538 Landing 4f-i (rule 25, the surfaces table, its checker) B-pass (three context-blind Sonnet
+# seats), PR 428. Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head c883e6bd0; review file
+# docs/reviews/l4f-one-rule-bpass.md. No P0/P1 from any seat; every finding folded in the fold commit.
+
+batch: coach-parity-l4f-bpass
+plan_review_record: docs/plan-reviews/l4f-one-rule.md
+total_findings: 22
+closed_count: 22
+
+findings:
+  - id: A-F1
+    title: "deleted-row mutants mostly skipped; tool-without-row never mutated"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "sole-row tool: and fn: deletions, an OI row of a multi-row surface (T7), a pinned row whose fixture only it names (T6); new tool zzNew without a row reports \"tool zzNew has no row\"; neutering that loop reds 2 tests"
+  - id: A-F2
+    title: "T1 is surface level; OI citations one-way"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "T7: every OPEN \"(one rule, OI-538 4f)\" entry Surfaces line matched by an OI row per surface; T1 surface-level limit stated in the header and doc; neutering T7 reds 1 test"
+  - id: A-F3
+    title: "_red asserted only non-empty: duplicate and .. stayed red without their rule"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "_redWith(expected substring); the duplicate mutant duplicates a pinned row and expects \"duplicate (Surface, States)\"; the .. mutant expects \"has a `..` segment\""
+  - id: A-F4
+    title: "ALL_TOOLS parse had no residue check"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "residue after the one-per-line matches must be empty; mutant \"logSetTool, zzExtraTool,\" red; neutering reds 1 test"
+  - id: A-F5
+    title: "parseDoc stopped at the first non-| line silently"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "a table line after the table ended is a problem; blank-line mutant red; neutering reds 1 test"
+  - id: A-F6
+    title: "an import line counted as a Dart use"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "import/export lines never count (dartHasWord, dartWordCount); helper cases both ways; neutering reds 1 test"
+  - id: A-F7
+    title: "a ref symbol was not checked in its own file"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "T2: every App / Port symbol on a code line of its cited file; mutant (cues row on weight_change.dart) red; neutering reds 1 test"
+  - id: A-F8
+    title: "own: proves the doc names the surface, not the decision"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "stated limit in the test header and the doc; the reason stays self-attested (T5 prints it)"
+  - id: A-F9
+    title: "hasSegment comment overstated the split"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "comment corrected (split on / and U+0000; a Dart ${root}x.json is a red, never a false pass)"
+  - id: A-F10
+    title: "mutant anchors coupled to a registry comment"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "_inAllTools replaces the ALL_TOOLS logSetTool line by position, comment-agnostic"
+  - id: A-F11
+    title: "one-sided exemptions are blanket patterns"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "new test: every exempt fixture is one-sided today"
+  - id: B-F1
+    title: "partial-day count rows missing"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "OI-616 filed (hand copy of decideCoachDay, no shared fixture); rows fn:streak-guardian, fn:workout-window-closing; morning-alert uses only the name helper"
+  - id: B-F2
+    title: "within 2 kg of goal rows missing"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "OI-607 evidence extended (app counts reached at 0.2 kg); rows on fn:morning-alert, fn:streak-guardian"
+  - id: B-F3
+    title: "morning-alert PR line row missing"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "test: row supabase/functions/morning-alert/index_test.ts, Port recentPrLine"
+  - id: B-F4
+    title: "weekly-report stored streak weeks and total rows missing"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "own: row (the app's stored values; only the cloud copy can lag), decided in the plan's build-time paragraph"
+  - id: B-F5
+    title: "assess-body-composition own: reason ignored the app's 30-day fallback text"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "OI-609 row and evidence for the app literal"
+  - id: B-F6
+    title: "delete-account none: wording"
+    terminal_state: verified_clean
+    evidence: "the server states no number; the app-only 30-day backup text is not a server statement"
+  - id: C-F1
+    title: "OI-596 Week 1 claim false for the cloud column"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "sync projects the program week (sync_profile.dart:406-424, currentWeekColumnProjection); live current_week holds weeks 1-9; OI-596 archived verified_clean; rows test: program_week_projection_behavioral_test.dart"
+  - id: C-F2
+    title: "OI-596 cite imprecise"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "moot: OI-596 archived verified_clean with corrected cites"
+  - id: C-F3
+    title: "plan OI list omitted OI-614/615"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "plan ## OIs list now includes OI-614, 615, 616 and the two verified_clean archives"
+  - id: C-F4
+    title: "plan-review record absent"
+    terminal_state: closed_in_commit
+    commit: "l4f-one-rule B-pass fold"
+    verification: "docs/plan-reviews/l4f-one-rule.md added in the fold commit"
+  - id: C-F5
+    title: "rule 25 text differs by a pointer suffix between the two files"
+    terminal_state: verified_clean
+    evidence: "by design: the root file stays thin; the detail file adds the plan pointer"

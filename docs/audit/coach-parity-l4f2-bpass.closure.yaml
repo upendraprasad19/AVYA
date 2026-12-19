@@ -1,0 +1,101 @@
+# Closure ledger - OI-538 Landing 4f-ii (the constants table, OI-609) B-pass (three context-blind Sonnet seats), PR 430.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 2afc10fd3; review file
+# docs/reviews/l4f2-constants-bpass.md. No P0/P1 from any seat; every finding folded in the fold commit or verified clean.
+
+batch: coach-parity-l4f2-bpass
+plan_review_record: docs/plan-reviews/l4f2-constants.md
+total_findings: 19
+closed_count: 19
+
+findings:
+  - id: BP-1-A-F1
+    title: "OI-552 / OI-556 order the deletion of `parity_text_legacy.ts` in one batch; the test hard-wires that file (`kLegacy`, `checkOtherPrices`, the rupee list, three mutants) and a missing file died with a bare null-check crash."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: a `_src` helper names a missing file (\"file X is gone: remove or re-point its pins\"), the legacy check names it too, the header and OI-552 carry the removal note, and a test removes three files and reads the message (it found one more null-check site, fixed)."
+  - id: BP-2-A-F2
+    title: "failure text did not say where the pins live; a legitimate reformat reds the baseline and every anchored mutant without naming the snippet."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: every pin failure carries `kPinHint` (kUseLines / kSqlFingerprints / kRefScanFiles / kSwapScanFiles and the file), `_with` says the anchor moved and to re-read the line."
+  - id: BP-3-A-F3
+    title: "the scans cover the whole app; `recruit` (a brand word) plus any number reds with no way to allow an unrelated string."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: `recruit` dropped from the referral keywords (the pinned hits are unchanged); a referral-keyword string stating a day count other than the window or grant stays a red BY DESIGN (it is a rule-25 question) and the failure text says where to update."
+  - id: BP-4-A-F4
+    title: "several mutants expect a prefix of a combined message ('c_window use', 'window compare', 'P4 .. polarity'); the invite-sheet mutant expected a prefix of two messages."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed in part: the invite-sheet mutant now expects the allowed-set message (`invite_friends_sheet.dart: \"`); the combined-message prefixes are verified as moving their own counter by reading each edit (each removes exactly one pinned element); `_redWith` any-contains is sound while the baseline test is green."
+  - id: BP-5-A-F5
+    title: "the runtime was unmeasured after round 9."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: measured 25 s wall for the constants test alone (17 tests) and 39 s with the registry test, against the 2-minute file timeout; recorded in the plan."
+  - id: BP-6-A-F6
+    title: "residual hazards: a backward clock step between the two `now` reads in the 7-day probe, a letter-suffixed migration sharing a number prefix, `dartStrings` splitting a nested-quote interpolation."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: the nested-quote limit is stated in the header; the other two are negligible or throw by design (\"order them by hand\")."
+  - id: BP-7-B-F1-C-F1
+    title: "`redeem_referral_atomic` is called \"migration 159\" in coach-one-rule.md and a ledger entry; the live definition is migration 182."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: both say 182 (159 superseded)."
+  - id: BP-8-B-F2
+    title: "the test header says \"three SQL functions\" for the fingerprints; there are six."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed."
+  - id: BP-9-B-F3
+    title: "the ledger cites the stamp writer at `assess-body-composition/index.ts:224,227`."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: lines 219 and 222 (read on the file)."
+  - id: BP-10-B-F4
+    title: "coach-one-rule.md ends \"(4f-i)\"; the plan's first 4f-ii paragraph still names the shared SQL reader."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: \"(4f-i, 4f-ii)\"; the plan keeps its v1.1 text with the v1.2 and round paragraphs recording the local reader (stated in the plan)."
+  - id: BP-11-B-F5
+    title: "the skill sub-check says \"five rounds, 2 to 9 P1\" (round 5 had 1) and \"watching its mutants redden\" after neutering."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: \"seven rounds, 1 to 9 P1\"; the neutering instruction now reads: the mutant tests must redden and the first mutant of each must report an empty problem list."
+  - id: BP-12-B-F6
+    title: "the plan-days rows say \"plain path\" while the stacked path is pinned too; the Dart-side mutant counts are self-attested."
+    terminal_state: verified_clean
+    evidence: "verified clean: the row text is true of what it names; the test header and ledger state the stacked path; the self-attestation is stated in the ledger."
+  - id: BP-13-B-F7
+    title: "the 1490-line test runs under a 2-minute file timeout."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: see finding 5 (25 s measured)."
+  - id: BP-14-C-F2
+    title: "the records say \"45 mutants\"; the file holds 87 `_redWith(` and 39 `line(` calls."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: the records say \"45 use-line mutant call sites\" (39 `line(` and 6 `_redWith(` in that group); the whole file holds more."
+  - id: BP-15-C-F3
+    title: "the ledger cites `docs/plan-reviews/l4f2-constants.md`, which did not exist at review time."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: written by the coordinator after this review (`docs/plan-reviews/l4f2-constants.md`)."
+  - id: BP-16-C-F4
+    title: "`lib/features/profile/services/est_seal_date.dart` keeps its own 365 / 30 that no pin reads."
+    terminal_state: verified_clean
+    evidence: "verified clean: a display-only back-computation, stated in the test header as a limit."
+  - id: BP-17-C-F5
+    title: "the line pins are coupled to formatter wrapping and log wording."
+    terminal_state: verified_clean
+    evidence: "verified clean: by design (any edit to a pinned line must be read); the header and every failure message say how to update."
+  - id: BP-18-C-F6
+    title: "migration 186 states `interval '7 days'` for the referral code lifetime; unpinned."
+    terminal_state: verified_clean
+    evidence: "verified clean: the app reads `expiresAt` from the server and states no number, so there is no copy to drift."
+  - id: BP-19-A-F0
+    title: "the records' mutant count and the diff base (see the premise correction above)."
+    terminal_state: closed_in_commit
+    commit: "l4f2-constants (B-pass fold)"
+    verification: "fixed: see findings 14 and the correction."

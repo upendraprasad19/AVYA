@@ -1,0 +1,442 @@
+{
+  "_about": "OI-638 unit 2. Hand-written expectations (no capture script) of the app's targetReached / weightGapTenths (lib/features/onboarding/target_weight_check.dart). Read by supabase/functions/_shared/target_reached_test.ts (the port) and test/contracts/server_target_reached_parity_test.dart (the app). The half gaps (78.25, 78.75, 77.75, 77.25 against 78) are exact in binary: Dart rounds them away from zero, a plain Math.round port would not. Goal keys are matched exactly on both sides: no lowercasing, no trimming.",
+  "window_kg": 0.5,
+  "cases": [
+    {
+      "goal": "lose_fat",
+      "latest": 78.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 78.6,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 78.0,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 77.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 70.0,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 90.0,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 78.3,
+      "target": 77.8,
+      "reached": true
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 78.4,
+      "target": 77.8,
+      "reached": false
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 79,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 77,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 74.5,
+      "target": 75,
+      "reached": true
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 74.4,
+      "target": 75,
+      "reached": false
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 75.0,
+      "target": 75,
+      "reached": true
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 75.5,
+      "target": 75,
+      "reached": true
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 85.0,
+      "target": 75,
+      "reached": true
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 60.0,
+      "target": 75,
+      "reached": false
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 77.8,
+      "target": 78.3,
+      "reached": true
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 77.7,
+      "target": 78.3,
+      "reached": false
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 74,
+      "target": 75,
+      "reached": false
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 76,
+      "target": 75,
+      "reached": true
+    },
+    {
+      "goal": "general_fitness",
+      "latest": 78.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "general_fitness",
+      "latest": 78.6,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "general_fitness",
+      "latest": 77.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "general_fitness",
+      "latest": 77.4,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "general_fitness",
+      "latest": 70.0,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "strength",
+      "latest": 78.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "strength",
+      "latest": 78.6,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "strength",
+      "latest": 77.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "strength",
+      "latest": 77.4,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "strength",
+      "latest": 70.0,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "recompose",
+      "latest": 78.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "recompose",
+      "latest": 78.6,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "recompose",
+      "latest": 77.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "recompose",
+      "latest": 77.4,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "recompose",
+      "latest": 70.0,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "",
+      "latest": 78.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "",
+      "latest": 78.6,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "",
+      "latest": 77.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "",
+      "latest": 77.4,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "",
+      "latest": 70.0,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "lose_weight",
+      "latest": 78.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "lose_weight",
+      "latest": 78.6,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "lose_weight",
+      "latest": 77.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "lose_weight",
+      "latest": 77.4,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "lose_weight",
+      "latest": 70.0,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "Lose_Fat",
+      "latest": 78.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "Lose_Fat",
+      "latest": 78.6,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "Lose_Fat",
+      "latest": 77.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "Lose_Fat",
+      "latest": 77.4,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "Lose_Fat",
+      "latest": 70.0,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 0.3,
+      "target": 0,
+      "reached": false
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 0.3,
+      "target": 0,
+      "reached": false
+    },
+    {
+      "goal": "strength",
+      "latest": 0.3,
+      "target": 0,
+      "reached": false
+    },
+    {
+      "goal": "lose_fat",
+      "latest": 78,
+      "target": -1,
+      "reached": false
+    },
+    {
+      "goal": "build_muscle",
+      "latest": 78,
+      "target": -1,
+      "reached": false
+    },
+    {
+      "goal": "",
+      "latest": 78,
+      "target": 0,
+      "reached": false
+    },
+    {
+      "goal": "LOSE_FAT",
+      "latest": 78.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "LOSE_FAT",
+      "latest": 77.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": "LOSE_FAT",
+      "latest": 70.0,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": "LOSE_FAT",
+      "latest": 78.6,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": " lose_fat",
+      "latest": 78.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": " lose_fat",
+      "latest": 77.5,
+      "target": 78,
+      "reached": true
+    },
+    {
+      "goal": " lose_fat",
+      "latest": 70.0,
+      "target": 78,
+      "reached": false
+    },
+    {
+      "goal": " lose_fat",
+      "latest": 78.6,
+      "target": 78,
+      "reached": false
+    }
+  ],
+  "gaps": [
+    {
+      "current": 78.25,
+      "target": 78,
+      "tenths": -3
+    },
+    {
+      "current": 78.75,
+      "target": 78,
+      "tenths": -8
+    },
+    {
+      "current": 77.75,
+      "target": 78,
+      "tenths": 3
+    },
+    {
+      "current": 77.25,
+      "target": 78,
+      "tenths": 8
+    },
+    {
+      "current": 78.5,
+      "target": 78,
+      "tenths": -5
+    },
+    {
+      "current": 78.3,
+      "target": 77.8,
+      "tenths": -5
+    },
+    {
+      "current": 75.3,
+      "target": 78.3,
+      "tenths": 30
+    },
+    {
+      "current": 78,
+      "target": 78,
+      "tenths": 0
+    },
+    {
+      "current": 80.04,
+      "target": 78,
+      "tenths": -20
+    },
+    {
+      "current": 0.3,
+      "target": 0,
+      "tenths": -3
+    }
+  ]
+}

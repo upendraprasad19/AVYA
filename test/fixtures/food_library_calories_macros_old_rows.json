@@ -1,0 +1,102 @@
+[
+  {
+    "id": "F1211",
+    "name": "Parle G biscuit",
+    "category": "sweets",
+    "calories_per_100g": 3.4,
+    "protein_per_100g": 6.9,
+    "carbs_per_100g": 77.3,
+    "fat_per_100g": 13,
+    "fiber_per_100g": 0,
+    "standard_serving_desc": "180",
+    "standard_serving_g": 100,
+    "calories_std": 3.4,
+    "protein_std": 6.9,
+    "carbs_std": 77.3,
+    "fat_std": 13,
+    "is_indian": true,
+    "is_veg": true,
+    "is_vegan": false,
+    "source": "openfoodfacts_india_v2",
+    "is_ultra_processed": true,
+    "meal_fit": [
+      "snack"
+    ],
+    "is_everyday": false
+  },
+  {
+    "id": "F1346",
+    "name": "Haldiram khatta mitha",
+    "category": "staples",
+    "calories_per_100g": 530,
+    "protein_per_100g": 9.3,
+    "carbs_per_100g": 0.1,
+    "fat_per_100g": 29.3,
+    "fiber_per_100g": 4,
+    "standard_serving_desc": "20g",
+    "standard_serving_g": 20,
+    "calories_std": 106,
+    "protein_std": 1.9,
+    "carbs_std": 0,
+    "fat_std": 5.9,
+    "is_indian": true,
+    "is_veg": true,
+    "is_vegan": false,
+    "source": "openfoodfacts_india_v2",
+    "is_ultra_processed": true,
+    "meal_fit": [
+      "snack"
+    ],
+    "is_everyday": false
+  },
+  {
+    "id": "F1388",
+    "name": "Cadbury CHOCOBAKES CHOC- LAYERED CAKES",
+    "category": "sweets",
+    "calories_per_100g": 466,
+    "protein_per_100g": 4,
+    "carbs_per_100g": 64.2,
+    "fat_per_100g": 0.1,
+    "fiber_per_100g": 0,
+    "standard_serving_desc": "1 serving",
+    "standard_serving_g": 100,
+    "calories_std": 466,
+    "protein_std": 4,
+    "carbs_std": 64.2,
+    "fat_std": 0.1,
+    "is_indian": true,
+    "is_veg": true,
+    "is_vegan": false,
+    "source": "openfoodfacts_india_v2",
+    "is_ultra_processed": true,
+    "meal_fit": [
+      "snack"
+    ],
+    "is_everyday": false
+  },
+  {
+    "id": "F1219",
+    "name": "Balaji wheels",
+    "category": "packaged",
+    "calories_per_100g": 484,
+    "protein_per_100g": 75,
+    "carbs_per_100g": 62.6,
+    "fat_per_100g": 21.5,
+    "fiber_per_100g": 0,
+    "standard_serving_desc": "1 serving",
+    "standard_serving_g": 100,
+    "calories_std": 484,
+    "protein_std": 75,
+    "carbs_std": 62.6,
+    "fat_std": 21.5,
+    "is_indian": true,
+    "is_veg": true,
+    "is_vegan": false,
+    "source": "openfoodfacts_india_v2",
+    "is_ultra_processed": true,
+    "meal_fit": [
+      "snack"
+    ],
+    "is_everyday": false
+  }
+]

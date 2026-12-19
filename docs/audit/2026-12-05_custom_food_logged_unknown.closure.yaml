@@ -1,0 +1,153 @@
+# Closure ledger - custom-food-logged-values (programme step 6d-i: a logged meal entry remembers which values were unknown; PR 431).
+# Gate 40. One terminal_state per finding; no `deferred:` key. The B-pass was ONE round of two seats on 1dddecf7b; its folds
+# land in the commit that carries this file (`custom-food-logged-values@branch`). The rows 6D-II, 6D-III and UNIT are numbered
+# programme steps with their own plan section and review, not leftovers of this one.
+
+batch: custom-food-logged-values
+plan_review_record: docs/plan-reviews/custom-food-logged-values.md
+bpass_review: docs/reviews/custom-food-logged-unknown-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-05-logged-unknown-marker-d6e1a9.md
+total_findings: 24
+closed_count: 24
+
+findings:
+  - id: W0-RULES
+    title: "the pure rules: normalise, union, entryUnknownOf, unknownOfCustomFoodRow, withEntryUnknown, typedFields"
+    terminal_state: closed_in_commit
+    commit: "1dddecf7b"
+    verification: "test/contracts/logged_unknown_rules_test.dart green (10); mutants R1-R11 red"
+
+  - id: W1-WRITERS-COPIERS
+    title: "logMeal sets the marker; FoodItem, relogItem, splitMealRows, append, editLog, undo and template relog keep it; statedFields on the three Edit Macros routes"
+    terminal_state: closed_in_commit
+    commit: "1dddecf7b"
+    verification: "test/contracts/logged_unknown_behavioral_test.dart green (28 with the folds); mutants B1-B20 red"
+
+  - id: W2-EDIT-MACROS-SHEET
+    title: "the Edit Macros sheet extracted to its own file with the unknown handling, the owner guard and the Wrap for the slot chips"
+    terminal_state: closed_in_commit
+    commit: "1dddecf7b"
+    verification: "test/widgets/edit_macros_unknown_test.dart green; mutants W1-W9 red"
+
+  - id: W3-SWITCH
+    title: "switch disable_logged_unknown_marker, creation only, one read"
+    terminal_state: closed_in_commit
+    commit: "1dddecf7b"
+    verification: "the engaged and stored-marker tests green; mutants B6, B7 red"
+
+  - id: W4-DOCS-REGISTRY
+    title: "diagnose d6e1a9, bug class 2.190, nested rows, naming conventions, SoT registry nutrition_logged_unknown, OI-587 re-worded, OI-617"
+    terminal_state: closed_in_commit
+    commit: "1dddecf7b"
+    verification: "check_sot_registry_parity PASS; validate_diagnose_doc PASS; pre-commit gate loop OK"
+
+  - id: B-A1-B-B1-DOC-CLAIM
+    title: "P3 + P2 (both seats): the docs said the client payload carries the key and only toLocalEntries drops it"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "reworded in both nested rows, the registry note, the diagnose doc and OI-587 (buildPayload and _localItem use fixed key sets: neither direction carries it)"
+
+  - id: B-A2-LEGACY-MERGE
+    title: "P3 (seat A): the legacy restore merge kept a local item's unknown but lost the entry key"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "nutritionMergedSlotRow derives the key from the union items; 2 behavioral tests; mutant F1 red"
+
+  - id: B-A3-STD-ONLY-ROW
+    title: "P3 (seat A): a row with a null per-100 g value and a numeric _std logs as 0 unmarked"
+    terminal_state: verified_clean
+    evidence: "customFoodStdFields derives each *_std from the per-100 g value (null exactly when it is null); no writer or restore of a writer's row produces that shape; a hand-edited cloud row only"
+
+  - id: B-A4-BLANK-AND-RETYPE
+    title: "P3 (seat A): a cleared unknown field and a retyped identical text are no statement"
+    terminal_state: verified_clean
+    evidence: "the recorded plan rule (the prefill rounds, so an unchanged text must not clear the marker); pinned by a widget test and recorded as impact item 7 in the diagnose doc"
+
+  - id: B-A5-B-B8-OWNER-REFUSAL
+    title: "P3 (both seats): the owner refusal in the sheet was silent"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "the Move sheet's words through the root messenger plus an edit_macros_owner_changed event; mutant F2 red"
+
+  - id: B-B2-RETAG-ROUTE-TEST
+    title: "P2 (seat B): no widget test saved through the retag route; stated dropped or an untouched field sent as 0 stayed green"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "retag widget test (untouched 12.6 / 8.4 / 3.6 stay 13 / 8 / 4, a typed protein clears only itself); mutants W10-W13 red"
+
+  - id: B-B3-CARBS-FAT-WRITER
+    title: "P2 (seat B): carbs and fat omit-untouched had no writer-level test"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "updateFoodLog test with fractional 8.4 / 3.6; mutants B21, B22 red"
+
+  - id: B-B4-HINT-LEGIBILITY
+    title: "P2 (seat B): the hint 'unknown' is cut in five columns"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "fields in two rows, side padding 6 px, rendered hint width asserted at 0.6 and 0.78 over the 1 em test font (the DM Sans advance, 4.201 em measured from the font file); mutants W14, W15 red"
+
+  - id: B-B5-SWITCH-DOC
+    title: "P3 (seat B): the switch doc said every copier keeps a stored marker; a relog creates a new entry through logMeal"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "sync_flags doc, nested rows and naming row reworded; the engaged relog is pinned by a test"
+
+  - id: B-B6-REGISTRY-RANGES
+    title: "P3 (seat B): splitMealRows 1787 and relogItem 389-417 were off"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "1788-1871 and 389-411; all other cites recomputed from the final tree by the shift script with no cite inside a hunk; parity gate PASS"
+
+  - id: B-B7-SMALL-MUTANTS
+    title: "P3 (seat B): the switch getter's unreadable-box polarity and the order of _applyStatedFields were untested"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "both tested; mutants B23, B24 red"
+
+  - id: B-B8-NITS
+    title: "P3 (seat B): OI-587 done-when wording, the run-together doc comment, the caption wording"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "OI-587 reworded, the doc comment separated; the caption versus the 6a notice stays (both true, no copy-voice section to judge by)"
+
+  - id: CI-ENGINE-TIER
+    title: "CI (not the local gate loop): the fold made sync_service.dart import logged_unknown_rules.dart, so the sync-engine tier test found a file reached by the engine with no tier decision"
+    terminal_state: closed_in_commit
+    commit: "custom-food-logged-values@branch"
+    verification: "exact-path platform rule in docs/blast_radius.yaml and the _engine list of test/contracts/blast_radius_sync_engine_platform_test.dart; that test and the 36 other test files that read the registry (628 tests) green"
+
+  - id: P-6D-II-SLOT-SYNC-CARRY
+    title: "programme step 6d-ii: the slot sync carries the key in both directions (buildPayload, _localItem / toLocalEntries, the signature, the fake server's shallow copy)"
+    terminal_state: upstream_blocked
+    blocker: "its own plan section 7 of docs/plans/custom-food-logged-unknown.md and its own x2 review; it starts after this merge"
+    reopen_when: "step 6d-i is merged to main and CI is green"
+
+  - id: P-6D-III-COACH-KEY
+    title: "programme step 6d-iii: the coach meals_today key, the manual sentence, the coach-one-rule row"
+    terminal_state: upstream_blocked
+    blocker: "its own plan section 7 and x2 review; the ai-proxy deploy needs the founder's own go"
+    reopen_when: "step 6d-ii is merged"
+
+  - id: P-UNIT-STEP-7
+    title: "the logged item's unit (ml)"
+    terminal_state: upstream_blocked
+    blocker: "no screen prints a stored item's unit, so a unit written now has no reader; step 7 (AI food log and Coach use saved values) reads AND writes it"
+    reopen_when: "step 7 starts"
+
+  - id: OI-617-SWITCH-REMOVAL
+    title: "remove disable_logged_unknown_marker once verified on a device"
+    terminal_state: upstream_blocked
+    blocker: "the founder's device check of 6a to 6d-iii"
+    reopen_when: "the device check has passed"
+
+  - id: DEPLOY-AI-PROXY-6D-III
+    title: "the live deploy of the coach prompt change of 6d-iii"
+    terminal_state: blocked_on_user
+    reason: "a live Edge Function deploy needs the founder's own explicit go; nothing is deployed in this step"
+
+  - id: DEVICE-CHECK-6D-I
+    title: "the device check of 6d-i"
+    terminal_state: blocked_on_user
+    reason: "on the programme's end-of-run device list (founder's device): log an own food with a blank protein; its entry in Edit Macros shows a blank protein with the hint and the caption; change only calories and save (protein is not rewritten); type a protein and save (it stops reading unknown); move and split the entry; the slot chips and the hint are legible on a small phone"

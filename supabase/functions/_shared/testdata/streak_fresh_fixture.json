@@ -1,0 +1,1454 @@
+{
+ "_comment": "OI-538 Landing 4a. Shared by _shared/streak_fresh_test.ts (exact `fresh` per case) and test/contracts/server_push_day_rules_parity_test.dart (cases with dart:true: rows seeded through upsertScheduled with the last workout day planned, that day completed through markCompleted + WorkoutCompletionBookkeeping.afterCompletion on its own clock, then the walk on `today`; where `fresh` is true the walk equals the stored current_streak_days, and where `walk_differs` is true it does not; `completed_on`, when present, is the day the bookkeeping runs, earlier than the row's own day: a completed-early row). `rows` are the stored rows as the server reads them on `today`.",
+ "cases": [
+  {
+   "name": "done yesterday, today planned",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-03",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": true,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "rest days between, across a week",
+   "today": "2026-06-08",
+   "last_workout_date": "2026-06-05",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-08": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-09": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-10": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-11": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-12": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-13": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-14": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": true,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "a missed day between, no freeze",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "a missed day between, a freeze available",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 1,
+   "dart": true
+  },
+  {
+   "name": "a completed day between (another device)",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "a blank mid-gap day",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "REST between",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "REST",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "logged between",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "logged",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "a rest hybrid between",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "rest"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "a moved day between",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "moved"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": true,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "a dropped day between",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "dropped"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": true,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "an off day between",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": true,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "a frozen day before the last workout",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-03",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": true,
+   "freezes": 1,
+   "dart": true
+  },
+  {
+   "name": "a trailing gap (no later row)",
+   "today": "2026-06-07",
+   "last_workout_date": "2026-06-05",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": true
+  },
+  {
+   "name": "the last workout day is blank, a later row exists",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "the real bookkeeping always completes the day it stamps"
+  },
+  {
+   "name": "the last workout day is planned",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "the real bookkeeping always completes the day it stamps"
+  },
+  {
+   "name": "the last workout day was moved later",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "moved"
+    },
+    "2026-06-03": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": true,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "a swap refuses a completed day; the row reaches the server from another device"
+  },
+  {
+   "name": "the last workout day is a rest row",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-03": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": true,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "the bookkeeping completes a workout row; a rest row there comes from a later rewrite"
+  },
+  {
+   "name": "the last workout is today",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-04",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2026-06-04T19:00:00"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": true,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "the push drops users who logged today before this check"
+  },
+  {
+   "name": "last_workout_date is null",
+   "today": "2026-06-04",
+   "last_workout_date": null,
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "no workout to stamp"
+  },
+  {
+   "name": "last_workout_date after today",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-05",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "migration 156 clamps the cloud value to IST today + 1"
+  },
+  {
+   "name": "last_workout_date not a date",
+   "today": "2026-06-04",
+   "last_workout_date": "June 3",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-06": {
+     "type": "rest",
+     "status": "rest"
+    },
+    "2026-06-07": {
+     "type": "rest",
+     "status": "rest"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "malformed input"
+  },
+  {
+   "name": "span of 57 days",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-04-08",
+   "rows": {
+    "2026-04-08": {
+     "type": "workout",
+     "status": "completed"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "over STREAK_FRESH_MAX_SPAN_DAYS"
+  },
+  {
+   "name": "span of exactly 56 days, every day between is off",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-04-09",
+   "rows": {
+    "2026-04-09": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-04-10": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-11": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-12": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-13": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-14": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-15": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-16": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-17": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-18": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-19": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-20": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-21": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-22": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-23": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-24": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-25": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-26": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-27": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-28": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-29": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-30": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-01": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-02": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-03": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-04": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-05": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-06": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-07": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-08": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-09": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-10": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-11": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-12": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-13": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-14": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-15": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-16": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-17": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-18": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-19": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-20": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-21": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-22": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-23": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-24": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-25": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-26": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-27": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-28": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-29": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-30": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-31": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-06-01": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-06-02": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-06-03": {
+     "type": "off",
+     "status": "planned"
+    }
+   },
+   "fresh": true,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "span boundary of the port"
+  },
+  {
+   "name": "the last workout day is planned, today is the next day",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-03",
+   "rows": {
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "planned"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "the real bookkeeping always completes the day it stamps"
+  },
+  {
+   "name": "span of 57 days, every day between is off",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-04-08",
+   "rows": {
+    "2026-04-08": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-04-09": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-10": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-11": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-12": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-13": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-14": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-15": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-16": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-17": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-18": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-19": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-20": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-21": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-22": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-23": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-24": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-25": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-26": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-27": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-28": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-29": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-04-30": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-01": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-02": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-03": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-04": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-05": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-06": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-07": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-08": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-09": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-10": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-11": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-12": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-13": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-14": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-15": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-16": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-17": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-18": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-19": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-20": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-21": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-22": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-23": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-24": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-25": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-26": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-27": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-28": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-29": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-30": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-05-31": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-06-01": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-06-02": {
+     "type": "off",
+     "status": "planned"
+    },
+    "2026-06-03": {
+     "type": "off",
+     "status": "planned"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "span boundary of the port"
+  },
+  {
+   "name": "today's workout was completed early (yesterday): the walk counts today, the stored value does not",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-04",
+   "completed_on": "2026-06-03",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2026-06-03T19:00:00"
+    },
+    "2026-06-05": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": true,
+   "walk_differs": true
+  },
+  {
+   "name": "a leftover paused day between counts as missed, not skipped",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-02",
+   "rows": {
+    "2026-06-01": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-02": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-03": {
+     "type": "workout",
+     "status": "paused"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "planned"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": true,
+   "walk_differs": true
+  },
+  {
+   "name": "today completed today but last_workout_date is older: the stored value predates today's workout",
+   "today": "2026-06-04",
+   "last_workout_date": "2026-06-03",
+   "rows": {
+    "2026-06-03": {
+     "type": "workout",
+     "status": "completed"
+    },
+    "2026-06-04": {
+     "type": "workout",
+     "status": "completed",
+     "completed_at": "2026-06-04T19:00:00"
+    }
+   },
+   "fresh": false,
+   "freezes": 0,
+   "dart": false,
+   "dart_skip_reason": "the app's bookkeeping moves last_workout_date to the completion day on every completion; the server sees this state only when a completion's bookkeeping did not reach the cloud"
+  }
+ ]
+}

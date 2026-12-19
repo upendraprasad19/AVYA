@@ -1,0 +1,73 @@
+# Closure ledger - coach/app one rule, Landing 4e-ii-a2-ii-a (device weight surfaces) B-pass (three context-blind
+# Sonnet seats), PR 421. Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head f6be87206; review
+# file docs/reviews/l4e2a2iia-device-weight-bpass.md; fold mutants in diagnose a2d7e4, section "B-pass fold".
+
+batch: coach-parity-l4e2a2iia-bpass
+plan_review_record: docs/plan-reviews/l4e2a2iia-device-weight.md
+total_findings: 13
+closed_count: 13
+
+findings:
+  - id: A-F1-NOTICE-NAMES-START-DAY-ONLY
+    title: "the coach notice names the day the change is measured from, not the latest weigh-in's day"
+    terminal_state: verified_clean
+    evidence: "the rule needs a weigh-in inside the 14-day period, so the latest is at most 13 days old; the coach snapshot carries latest_weight with its date; the words are the shared weightChangeLine (also the a2-ii-b snapshot's)"
+  - id: A-F2-DEDUP-CLOCK-SPLIT
+    title: "the alert and the nudge's dedup on it read the clock separately (a run straddling IST midnight)"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    verification: "analyze() reads nowWall once and hands it to the alert, the nudge and bodyweightTrendSignal(now:); two straddle tests; mutants alert-own-clock (1 red), nudge-own-clock (2), signal-not-handed-now (1 red after its test was added)"
+  - id: A-F3-OLD-TESTS-DEVICE-LOCAL-SEEDS
+    title: "four older tests seed DateTime.now().toIso8601String() (device-local day)"
+    terminal_state: verified_clean
+    evidence: "the seat traced a host a day behind and a day ahead of IST: no outcome flips (the DEDUP row can become the anchor, still +1.5); CI pins TZ=Asia/Kolkata; the new tests use IST date-only seeds"
+  - id: B-F1-COMPARISON-PIN-COMMENT
+    title: "the comparison source pin counted a commented-out call"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    verification: "the pin matches the exact delta / deltaSign lines with comment lines stripped; mutant 'commented call plus inline' red"
+  - id: B-F2-ROUNDCHANGE-WEB-NEG-ZERO
+    title: "on the web round() can give -0, so roundChange could return -0.0"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    verification: "a zero is returned as 0.0; test 'roundChange never returns a signed zero'; its mutant is equivalent on the VM (an int has no sign), stated in the diagnose"
+  - id: B-F3-WEIGHINS-KEEPS-NAN
+    title: "weighIns kept a non-finite weight, which roundChange throws on (Nutrition History)"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    verification: "weighIns drops a non-finite weight as the TS port does; test 'weighIns itself drops a non-finite weight'; mutant red (2); not reachable before (digits-only input formatter, JSON coach path)"
+  - id: C-F1-BPASS-RECORD-PENDING
+    title: "the plan-review record said bpass pending and the review file did not exist"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    notes: "docs/reviews/l4e2a2iia-device-weight-bpass.md with its Tuning entry; bpass: accepted"
+  - id: C-F2-DIAGNOSE-TEST-COUNT
+    title: "the diagnose said 13 new tests"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    notes: "17 new: 16 in the one-rule group (with the two straddle cases) plus the getWeightHistory pin"
+  - id: C-F3-DIAGNOSE-MUTANT-COUNT
+    title: "the diagnose said 20 mutants while its list held 19"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    notes: "19, as the runner held"
+  - id: C-F4-NAMING-WEIGHTCHANGE-FIELDS
+    title: "the a2-i naming row defined WeightChange as (change, anchorKey)"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    notes: "(change, anchorKey, fromKey)"
+  - id: C-F5-DEVICEWEIGHINS-COMMENT
+    title: "deviceWeighIns' comment called it the list every reader uses"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    notes: "the comment names its readers; with B-F3 weighIns itself drops a non-finite weight, so every reader agrees"
+  - id: C-F6-STALE-TEST-COMMENT
+    title: "a test helper comment still named getWeightHistory"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    notes: "reworded to the shared weigh-in list"
+  - id: C-F7-FUNCTIONS-CLAUDE-ROW
+    title: "the weight_change_rule row in supabase/functions/CLAUDE.md lacked fromKey, the generator and the device readers"
+    terminal_state: closed_in_commit
+    commit: "8af0dc7df"
+    notes: "one clause added"

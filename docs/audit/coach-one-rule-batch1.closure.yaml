@@ -1,0 +1,49 @@
+# Closure ledger: coach-one-rule Batch 1 (rule 25: OI-597, OI-598, OI-594, OI-616).
+# Gate 40 (validate_audit_closure.dart). One terminal_state per unit; no `deferred:` key.
+# Plan docs/plans/coach-one-rule-batch1.md (two context-blind review rounds; founder decisions D1-D4, 2026-12-16).
+# OI-608 (promo discount, catastrophic tier) was split out by the founder before planning; it is still OPEN on the board.
+
+batch: coach-one-rule-batch1
+plan_review_record: docs/plan-reviews/coach-one-rule-b1.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-16-expiry-push-days-rounded-up-c1e597.md
+  - docs/diagnoses/2026-12-16-streak-warning-two-week-rules-c1e598.md
+  - docs/diagnoses/2026-12-16-day-swap-no-horizon-c1e594.md
+  - docs/diagnoses/2026-12-16-partial-day-count-hand-copy-c1e616.md
+total_findings: 4
+closed_count: 4
+
+findings:
+  - id: OI-597
+    title: "expiry-reminder rounded days left up; the app rounds down"
+    terminal_state: closed_in_commit
+    commit: 8d01ce445
+    verification: >
+      Port _shared/days_until_expiry.ts of the app's daysUntilExpiryAt; the push uses the banner's words (founder D1).
+      Fixture days_until_expiry_fixture.json read by the Deno and Dart tests; both mutants red. Merged PR #540 (63fc8a2c);
+      expiry-reminder v35 deployed 2026-12-16 21:31 IST on the founder's go, live files = 8d01ce445 (11/11, decoded multipart).
+
+  - id: OI-598
+    title: "streak push needed 2+ finished weeks, the app's card 3+; both left out new users"
+    terminal_state: closed_in_commit
+    commit: 8d01ce445
+    verification: >
+      One rule on both sides, a live streak of 7+ days (founder D2): _shared/streak_risk.ts and streak_risk_rule.dart,
+      fixture streak_risk_fixture.json; handler test sends to a 7-day / 0-week user and not to a 6-day one; mutants red. Merged PR #540 (63fc8a2c);
+      streak-guardian v42 deployed 2026-12-16 21:31 IST on the founder's go, live files = 8d01ce445 (21/21, decoded multipart).
+
+  - id: OI-594
+    title: "consume-day-swap refused a week more than 8 weeks ahead; the app had no limit"
+    terminal_state: closed_in_commit
+    commit: 8d01ce445
+    verification: >
+      swapDays and preview refuse tooFarAhead before any write or count (founder D4, 8 weeks both sides); fixture
+      day_swap_horizon_fixture.json drives swapHorizonOf and validateWeekStart; behavioural test; mutants red.
+
+  - id: OI-616
+    title: "the partial-day count was a hand copy with no shared fixture"
+    terminal_state: closed_in_commit
+    commit: 8d01ce445
+    verification: >
+      Fixture partial_day_count_fixture.json runs the port and the app's own plannedExerciseLoggedName / decideCoachDay;
+      the server is asserted never louder and quieter only for a listed reason; mutants red on both sides.

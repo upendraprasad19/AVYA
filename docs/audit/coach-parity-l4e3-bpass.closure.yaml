@@ -1,0 +1,36 @@
+# Closure ledger - coach/app one rule, Landing 4e-iii (the coach's form cues by the app's lookup and parser;
+# exercise history free) B-pass (three context-blind Sonnet seats), PR 426. Gate 40. One terminal_state per finding; no
+# `deferred:` key. Reviewed head 6eeb93a62; review file docs/reviews/l4e3-form-cues-bpass.md; fold mutants in diagnose
+# 4e3f1c, section "B-pass fold". Seat B reported no finding.
+
+batch: coach-parity-l4e3-bpass
+plan_review_record: docs/plan-reviews/l4e3-form-cues.md
+total_findings: 5
+closed_count: 5
+
+findings:
+  - id: A-F1-NUMBER-RULE-CASE-IN-WRONG-FIELD
+    title: "the trailing-dot number case put its value in the warm-up, which the number rule never reads"
+    terminal_state: closed_in_commit
+    commit: "f2de6c127"
+    verification: "five breathing shapes (5., .5, 1.2.3, fullwidth digit, 5\\n6) kept by the app's own code; warm-up case 5 kept; 6 regex / field mutants red"
+  - id: A-F2-ISEMPTY-RE-DERIVED
+    title: "the handler re-derived the app's ExerciseCues.isEmpty"
+    terminal_state: closed_in_commit
+    commit: "f2de6c127"
+    verification: "isEmptyCues in the port, used by the handler; every fixture case carries empty, checked against the app's isEmpty (Dart) and the port (Deno); the warm-up-ignored mutant survived once, two cases added, then red"
+  - id: A-F3-CONTAINER-ITEMS-UNPINNED
+    title: "empty and nested containers as list items had no fixture case"
+    terminal_state: closed_in_commit
+    commit: "f2de6c127"
+    verification: "case [[], {}, [{a: [1, null]}], {b: true}] green on both sides"
+  - id: C-F1-E2E-SKILL-TOOL-COUNT
+    title: "the e2e skill said 11 of the 20 coach tools are PRO"
+    terminal_state: closed_in_commit
+    commit: "f2de6c127"
+    verification: "now 10 of the 21 by tier, citing ALL_TOOLS"
+  - id: C-F2-RECORD-BPASS-PENDING
+    title: "the plan-review record said bpass pending and the review file did not exist"
+    terminal_state: closed_in_commit
+    commit: "f2de6c127"
+    verification: "docs/reviews/l4e3-form-cues-bpass.md added (verdict accepted, Tuning entry); record bpass accepted"

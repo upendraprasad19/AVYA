@@ -1,0 +1,33 @@
+# Closure ledger - OI-530 Landing B build review round (ship-dark, CLAUDE.md 4.12.4), PR 366. Gate 40.
+# One terminal_state per finding; no `deferred:` key. Reviewed head ca00b10f (CI-green); verdict converged (P2 only).
+
+batch: oi530-landing-b-build-review
+plan_review_record: docs/plan-reviews/oi530-plan-json-measure.md
+review_brief: "context-blind Sonnet reviewer, brief = docs/agent_brief_preamble.md + Landing B questions; diff 25382f4f..ca00b10f"
+total_findings: 5
+closed_count: 5
+
+findings:
+  - id: P2-1-PLAN-ROW-COUPLING
+    title: "one persistently failing week upsert blocks the plan row (plan, window, manifest); masked by the bundle dual write"
+    terminal_state: upstream_blocked
+    blocker: "only reachable once Landing C step 3 deletes the bundle push; the fix is a design choice for Landing C's own x2-reviewed plan"
+    reopen_when: "Landing C plan (docs/plans/oi530-per-day-schedule-sync.md 5.7, 'Required before step 3', added in this round)"
+  - id: P2-2-NON-ROUND-TRIP-KEYS
+    title: "a schedule_* key whose date does not round-trip is pushed by the bundle but never by a week row"
+    terminal_state: verified_clean
+    evidence: "live SELECT 2026-11-29 on dedsavbjuwgarrhphgnl: 0 of 1034 user_progress.plan_json schedule keys (25 users) fail ^schedule_YYYY-MM-DD$ + pg_input_is_valid; the Landing C backfill drops such keys by the same rule; the push reports any with sched_week_invalid_keys"
+  - id: P2-3-STALE-WEEK-ROW-LOADER
+    title: "partial_day_loader: a week row with no row for today hid the (fresher) bundle"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@build-review-folds"
+    verification: "supabase/functions/_shared/partial_day_loader_test.ts 'week rows ON' case: u2 (week row without today) reads the bundle; mutants old-rule and no-fallback each reddened it"
+  - id: P2-4-BODY-READ-BEFORE-CAP
+    title: "restore-user-snapshot read the whole body before applying the 1 KB flags cap"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@build-review-folds"
+    verification: "restore_reads_test.ts readFlagsBody case (an over-cap Content-Length is never read: bodyUsed false); the cap mutant reddened it"
+  - id: P2-5-RESTORE-BEFORE-BACKFILL
+    title: "restore switch ON with no plan row restores no schedule (no bundle fallback, by design)"
+    terminal_state: verified_clean
+    notes: "by design (plan 5.4: 'turns on only after the Landing C backfill (5.7); no per-day fallback to the bundle when ON'); the precondition is now also written on the enable_sched_week_restore entry of docs/ship_dark_pending_review.yaml"

@@ -1,0 +1,112 @@
+# Closure ledger - OI-538 Landing 4d-ii (one plateau scan on the server; weekly-report's tone uses it), PR 395.
+# Gate 40. One terminal_state per item; no deferred key. Plan defect P2 of section 4d (P1, P3, P4 belong to 4d-i and
+# 4d-iii, their own branches and ledgers), the compound-flag defect found by the plan rounds, and the B-pass findings
+# (docs/reviews/l4d2-plateau-scan-bpass.md: seats A and B on 73f58c57, seat C on the fix commit b5c393a2).
+# Mutants: diagnose 7b3e9d.
+
+batch: l4d2-plateau-scan
+plan_review_record: docs/plan-reviews/l4d2-plateau-scan.md
+total_findings: 20
+closed_count: 20
+
+findings:
+  - id: P2-WEEKLY-REPORT-PLATEAU
+    title: "weekly-report STRATEGIC tone fired on no PR + flat weight, a plateau the app never shows"
+    terminal_state: closed_in_commit
+    commit: "4f84a0ea"
+    verification: "plateauToneLine over the server port of the app's scan; server_plateau_scan_parity_test.dart runs the app's own restore and scan over the shared fixture; the old rule's names pinned absent"
+  - id: CLOUD-COMPOUND-FLAG
+    title: "exercise_library.exercise_type held only the first type; 23 compound rows were not compound in the cloud"
+    terminal_state: closed_in_commit
+    commit: "4f84a0ea"
+    verification: "migration 198 exercise_types text[] backfill, applied 2026-12-02 (872 of 872 active rows); exercise_library_types_backfill_guard_test.dart; docker rehearsal with 6 mutants"
+  - id: BP-A1-CUTS-AND-LIBRARY-UNPINNED
+    title: "summaries cut, readiness cut and the is_active filter had no reddening test"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "two cut tests and loadActiveLibrary tests in plateau_scan_test.ts; the three mutants red"
+  - id: BP-A2-COMMUNITY-NAME
+    title: "an approved community row can make a library lift not compound in the app; the server did not know"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "isCompoundByExactName: an approved community name is never compound; fixture case F (Dart and Deno); unit test with v5-shaped ids; mutants community rule off / case-sensitive / rows not read / approved filter dropped red"
+  - id: BP-A3-TONE-ORDER
+    title: "the tone order was pinned by source strings only"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "toneInstructionFor tested; texts byte-identical to origin/main; MIRROR-before-CEREMONIAL and <= 80 mutants red"
+  - id: BP-A4-LOG-LABEL
+    title: "a failed read logged only 'Error'"
+    terminal_state: closed_in_commit
+    commit: "83f73d59"
+    verification: "readLabelOf logs the read's label, checked against the real paged-fetch errors; the message mutant red"
+  - id: BP-A5-EMPTY-LIBRARY
+    title: "an empty library read answered ok"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "unavailable with reason library; test over [] and a community-only list; mutant red"
+  - id: BP-A6-EAGER-SCAN
+    title: "the scan ran when CEREMONIAL or MIRROR would win"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "the scan is a thunk toneInstructionFor calls last; the eager mutant red"
+  - id: BP-A7-UNREACHABLE-DRIFTS
+    title: "trim / lowercase code points, NaN strings, pre-2020 and null created_at rows"
+    terminal_state: closed_in_commit
+    commit: "83f73d59"
+    notes: "stated in the diagnose's divergences; each is unreachable with today's column types or makes the server quieter"
+  - id: BP-B1-RANK-CUT-UNREACHED
+    title: "the fixture never reached the set-row rank cut or the unknown count"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "case F Gap Set Lift {1,2,4,5} at count 3, Zero Count Lift, Null Id Lift; filter and count<=0 mutants red"
+  - id: BP-B2-WINDOW-BOUNDARY
+    title: "no row on today-63"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "case F Boundary Lift's first session on 2026-09-30 decides its evaluated flag"
+  - id: BP-B3-NAME-ORDER
+    title: "no pair ordering differently by code unit and by locale"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "case F Zercher Squat Z and chin Row Z, the app's own order through pickPlateauLift"
+  - id: BP-B4-TIER
+    title: "the diagnose said catastrophic"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "platform, as blast_radius_from_diff over the branch's paths"
+  - id: BP-B5-STALE-PROSE-CITE
+    title: "registry prose cited weekly-report/index.ts:74-84"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "now 106-115, the subscriptions query"
+  - id: BP-B6-ZONE-LESS-ROW
+    title: "the zone-less fixture row needs an IST host"
+    terminal_state: closed_in_commit
+    commit: "b5c393a2"
+    verification: "the Dart test asserts the IST zone first; fails with its own message under TZ=UTC"
+  - id: BP-C1-TONE-WIRING
+    title: "the tone's two inputs had name-only pins; a polarity mutant survived"
+    terminal_state: closed_in_commit
+    commit: "83f73d59"
+    verification: "definitions and the hand-over pinned; polarity, adherence 100 and promotion false mutants red"
+  - id: BP-C2-SCAN-THROW
+    title: "a throw in the scan aborted the report"
+    terminal_state: closed_in_commit
+    commit: "83f73d59"
+    verification: "toneInstructionFor gives BRIEFING; the not-caught mutant red"
+  - id: BP-C3-LABEL-TEST-HANDWRITTEN
+    title: "the label test used hand-written messages"
+    terminal_state: closed_in_commit
+    commit: "83f73d59"
+    verification: "real paged-fetch errors of every read"
+  - id: BP-C4-COMMUNITY-LOUDER-CASE
+    title: "a device keeps a community row after it is un-approved"
+    terminal_state: closed_in_commit
+    commit: "83f73d59"
+    notes: "stated in the diagnose as the one louder case; rare and not reproducible from the cloud"
+  - id: BP-C5-CITE
+    title: "registry thunk cite one line short"
+    terminal_state: closed_in_commit
+    commit: "83f73d59"
+    verification: "381-387"

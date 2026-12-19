@@ -1,0 +1,139 @@
+# Closure ledger - OI-538 Landing 4e-i-b2a-i (the device UI reads the app's PR rule), B-pass of PR #407.
+# Gate 40. One terminal_state per item; no `deferred:` key. `l4e1b2-device-readers@branch` is the in-branch commit
+# form for this landing's own fold commit (its merge sha is unknown while this file is written).
+
+batch: l4e1b2-device-readers
+plan_review_record: docs/plan-reviews/l4e1b2-device-readers.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-03-device-pr-readers-one-rule-4e2a1d.md
+review: docs/reviews/l4e1b2-device-readers-bpass.md
+total_findings: 22
+closed_count: 22
+
+findings:
+  - id: A1
+    title: "A failed provider build is cached as unavailable until the next PR-list invalidation"
+    terminal_state: verified_clean
+    evidence: "The fallback is the stored flag (today's read), never 'no PR'; stated in the diagnose doc section Stated"
+
+  - id: A2
+    title: "Rule ON changes the receipt's PR text and twins (intended)"
+    terminal_state: verified_clean
+    evidence: "Stated output change in plan v5.1 and the diagnose doc; OFF paths go through _storedPrLine, pinned by the OFF receipt cases"
+
+  - id: A3
+    title: "The completion's PR invalidation moved into a finally"
+    terminal_state: verified_clean
+    evidence: "Seat found no problem; the order is stated (C1)"
+
+  - id: B1
+    title: "The Train rows' ref.watch(devicePrFlagsProvider) was unpinned (N33, N34)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "two widget cases re-render an open DONE / REST expansion after a PR-list invalidation; N33, N34 red"
+
+  - id: B2
+    title: "The preview sheet's done rows (N30, N31)"
+    terminal_state: verified_clean
+    evidence: "Equivalent: week_rows.dart:230 opens the preview only for a not-done day, so the done-row branch has no caller; N30's closure still runs before the sheet opens"
+
+  - id: B3
+    title: "The day sheet's getter timing (N26)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "the getter is not read when the sheet opens; N26 red"
+
+  - id: B4
+    title: "The receipt's twin key and empty text (N10, N11, N13)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "three unseen flagged twins print one line; a +Infinity rule PR prints the bare name; all red"
+
+  - id: B5
+    title: "Today's receipt lines when the rule is OFF (N14, N15, N17)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "reps line, name-only line and two flagged twins for null, unavailable and an OFF object holding answers; all red"
+
+  - id: B6
+    title: "The keyed day read's order, copy and scan key (N21, N23, N24, N25)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "index order, the plain list's order, a returned row is a copy, scan keys by Hive key; all red"
+
+  - id: B7
+    title: "The in-loop early stop of a chat draft submit (N40)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "DraftSubmitDebug.debugAfterExercise; a card replaced between two exercises after a save refreshes; N40 and N39 red"
+
+  - id: B8
+    title: "A disposed notifier must not replace the original completion error (N42)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "the original StateError's message is rethrown; N42 red"
+
+  - id: B9
+    title: "The provider's wipe arm (N2)"
+    terminal_state: verified_clean
+    evidence: "Equivalent, probed: during a wipe the guarded box serves GuardedBox.empty, whose read throws ('rawBox unavailable during auth/Hive disagreement'), so the catch gives unavailable either way; the new case pins the outcome"
+
+  - id: B10
+    title: "The rest of seat B's survivors (N3, N4, N36, N37, N38, N45, N46, N49, N50)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "N4, N36, N38, N45, N46, N49, N50 red by new cases; N3 (synchronous build) and N37 (a lazy second invalidation) argued equivalent in the diagnose doc"
+
+  - id: C1
+    title: "_persistCompletion's real order (PR list last, in the finally)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    notes: "Diagnose doc section Stated and the plan's as-built note"
+
+  - id: C2
+    title: "The three early-stop sites"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "one local tail stopEarly(), a source count of three return stopEarly(); behavioral cases reach all three sites"
+
+  - id: C3
+    title: "Cardio exact strings; the disposed host"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "'5.0 km' / '20 min' and the receipt's exact lines; the Home mounted guard stated presence-only"
+
+  - id: C4
+    title: "The cost figure"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    notes: "72 ms warm to 341 ms cold over 2,000 rows, stated"
+
+  - id: C5
+    title: "A misleading test name"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    notes: "renamed to 'a logExercise write to a new key reads the stored flag (an unseen key)'"
+
+  - id: C6
+    title: "The early-stop helper's place"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    notes: "moved above submitWorkoutDraft's doc comment"
+
+  - id: C7
+    title: "Registry readers and writers"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "readers and writers added; check_sot_registry_parity, check_reader_manifest_complete and Gate 42 pass"
+
+  - id: C8
+    title: "Naming rows and prose"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    notes: "naming rows, the b1 row's prose, the train CLAUDE.md edit-surface row and the blast-radius comment"
+
+  - id: F1
+    title: "The receipt failed to build on a non-finite volume (_taglineSeed)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-device-readers@branch"
+    verification: "0 for a non-finite volume; the +Infinity receipt case; mutant T1 red"

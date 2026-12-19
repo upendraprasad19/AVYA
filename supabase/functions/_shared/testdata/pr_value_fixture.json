@@ -1,0 +1,2137 @@
+{
+ "_note": "OI-538 Landing 4e-i-a (diagnose 4e1a7c). Expected values written by hand from the app's Dart rules; run by _shared/pr_value_test.ts and test/contracts/server_pr_value_parity_test.dart. Regenerate with testdata/gen_pr_value_fixture.py (hand-written expectations), never from the port.",
+ "today": "2026-12-02",
+ "cases": [
+  {
+   "name": "A weight pyramid, top-level fallbacks, equal best",
+   "summaries": [
+    {
+     "id": "s-0001",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-01",
+     "exercise_id": "Bench Press",
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 22,
+     "weight_kg": 90,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-01T10:00:00+05:30",
+     "created_at": "2026-11-01T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0002",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-05",
+     "exercise_id": "Bench Press",
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 10,
+     "weight_kg": 102.5,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-05T10:00:00+05:30",
+     "created_at": "2026-11-05T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0003",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-08",
+     "exercise_id": "Bench Press",
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 12,
+     "weight_kg": 95,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-08T10:00:00+05:30",
+     "created_at": "2026-11-08T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0004",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-10",
+     "exercise_id": "Bench Press",
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 3,
+     "weight_kg": 102.5,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-10T10:00:00+05:30",
+     "created_at": "2026-11-10T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "t-0005",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-01",
+     "exercise_id": "Bench Press",
+     "set_number": 1,
+     "weight_kg": 100,
+     "reps": 5,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-01T10:00:00+05:30",
+     "created_at": "2026-11-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0006",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-01",
+     "exercise_id": "Bench Press",
+     "set_number": 2,
+     "weight_kg": 80,
+     "reps": 8,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-01T10:00:00+05:30",
+     "created_at": "2026-11-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0007",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-01",
+     "exercise_id": "Bench Press",
+     "set_number": 3,
+     "weight_kg": 60,
+     "reps": 9,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-01T10:00:00+05:30",
+     "created_at": "2026-11-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0008",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-08",
+     "exercise_id": "Bench Press",
+     "set_number": 1,
+     "weight_kg": 0,
+     "reps": 6,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-08T10:00:00+05:30",
+     "created_at": "2026-11-08T10:00:00+05:30"
+    },
+    {
+     "id": "t-0009",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-08",
+     "exercise_id": "Bench Press",
+     "set_number": 2,
+     "weight_kg": 0,
+     "reps": 6,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-08T10:00:00+05:30",
+     "created_at": "2026-11-08T10:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "logs": {
+     "2026-11-01|bench press": {
+      "value": 100,
+      "unit": "kg",
+      "text": "100 kg"
+     },
+     "2026-11-05|bench press": {
+      "value": 102.5,
+      "unit": "kg",
+      "text": "102.5 kg"
+     },
+     "2026-11-08|bench press": {
+      "value": 95,
+      "unit": "kg",
+      "text": "95 kg"
+     },
+     "2026-11-10|bench press": {
+      "value": 102.5,
+      "unit": "kg",
+      "text": "102.5 kg"
+     }
+    },
+    "pr": {
+     "bench press": {
+      "value": 102.5,
+      "unit": "kg",
+      "text": "102.5 kg",
+      "day": "2026-11-05"
+     }
+    },
+    "meta": {
+     "2026-11-01|bench press": {
+      "is_pr": false,
+      "created_at": "2026-11-01T10:00:00+05:30",
+      "set_number": 3
+     },
+     "2026-11-05|bench press": {
+      "is_pr": false,
+      "created_at": "2026-11-05T10:00:00+05:30",
+      "set_number": 2
+     },
+     "2026-11-08|bench press": {
+      "is_pr": false,
+      "created_at": "2026-11-08T10:00:00+05:30",
+      "set_number": 2
+     },
+     "2026-11-10|bench press": {
+      "is_pr": false,
+      "created_at": "2026-11-10T10:00:00+05:30",
+      "set_number": 1
+     }
+    }
+   }
+  },
+  {
+   "name": "B weighted bodyweight and kg text",
+   "summaries": [
+    {
+     "id": "s-0010",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Weighted Dip",
+     "exercise_name": "Weighted Dip",
+     "logging_type": "weighted_bodyweight",
+     "set_number": 2,
+     "reps": 16,
+     "weight_kg": 10,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0011",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-03",
+     "exercise_id": "Weighted Dip",
+     "exercise_name": "Weighted Dip",
+     "logging_type": "weighted_bodyweight",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 82.25,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-03T10:00:00+05:30",
+     "created_at": "2026-11-03T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0012",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-04",
+     "exercise_id": "Weighted Dip",
+     "exercise_name": "Weighted Dip",
+     "logging_type": "weighted_bodyweight",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 82.04,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-04T10:00:00+05:30",
+     "created_at": "2026-11-04T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0013",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-06",
+     "exercise_id": "Weighted Dip",
+     "exercise_name": "Weighted Dip",
+     "logging_type": "weighted_bodyweight",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 80,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-06T10:00:00+05:30",
+     "created_at": "2026-11-06T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "t-0014",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Weighted Dip",
+     "set_number": 1,
+     "weight_kg": 0,
+     "reps": 8,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30"
+    },
+    {
+     "id": "t-0015",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Weighted Dip",
+     "set_number": 2,
+     "weight_kg": 0,
+     "reps": 8,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30"
+    },
+    {
+     "id": "t-0016",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-03",
+     "exercise_id": "Weighted Dip",
+     "set_number": 1,
+     "weight_kg": 82.25,
+     "reps": 5,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-03T10:00:00+05:30",
+     "created_at": "2026-11-03T10:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "logs": {
+     "2026-11-02|weighted dip": {
+      "value": 10,
+      "unit": "kg",
+      "text": "10 kg"
+     },
+     "2026-11-03|weighted dip": {
+      "value": 82.25,
+      "unit": "kg",
+      "text": "82.3 kg"
+     },
+     "2026-11-04|weighted dip": {
+      "value": 82.04,
+      "unit": "kg",
+      "text": "82.0 kg"
+     },
+     "2026-11-06|weighted dip": {
+      "value": 80,
+      "unit": "kg",
+      "text": "80 kg"
+     }
+    },
+    "pr": {
+     "weighted dip": {
+      "value": 82.25,
+      "unit": "kg",
+      "text": "82.3 kg",
+      "day": "2026-11-03"
+     }
+    },
+    "meta": {
+     "2026-11-02|weighted dip": {
+      "is_pr": false,
+      "created_at": "2026-11-02T10:00:00+05:30",
+      "set_number": 2
+     },
+     "2026-11-03|weighted dip": {
+      "is_pr": false,
+      "created_at": "2026-11-03T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-11-04|weighted dip": {
+      "is_pr": false,
+      "created_at": "2026-11-04T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-11-06|weighted dip": {
+      "is_pr": false,
+      "created_at": "2026-11-06T10:00:00+05:30",
+      "set_number": 1
+     }
+    }
+   }
+  },
+  {
+   "name": "C null, unknown and empty logging_type",
+   "summaries": [
+    {
+     "id": "s-0017",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Mystery Lift",
+     "exercise_name": "Mystery Lift",
+     "logging_type": null,
+     "set_number": 2,
+     "reps": 10,
+     "weight_kg": 45,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0018",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Odd Move",
+     "exercise_name": "Odd Move",
+     "logging_type": "kettle_flow",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 30,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0019",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Blank Type",
+     "exercise_name": "Blank Type",
+     "logging_type": "",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 20,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "t-0020",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Mystery Lift",
+     "set_number": 1,
+     "weight_kg": 40,
+     "reps": 5,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30"
+    },
+    {
+     "id": "t-0021",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Mystery Lift",
+     "set_number": 2,
+     "weight_kg": 50,
+     "reps": 5,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30"
+    },
+    {
+     "id": "t-0022",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-11-02",
+     "exercise_id": "Odd Move",
+     "set_number": 1,
+     "weight_kg": 99,
+     "reps": 5,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-11-02T10:00:00+05:30",
+     "created_at": "2026-11-02T10:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "logs": {
+     "2026-11-02|mystery lift": {
+      "value": 50,
+      "unit": "kg",
+      "text": "50 kg"
+     },
+     "2026-11-02|odd move": {
+      "value": 30,
+      "unit": "kg",
+      "text": "30 kg"
+     },
+     "2026-11-02|blank type": {
+      "value": 20,
+      "unit": "kg",
+      "text": "20 kg"
+     }
+    },
+    "pr": {
+     "mystery lift": {
+      "value": 50,
+      "unit": "kg",
+      "text": "50 kg",
+      "day": "2026-11-02"
+     },
+     "odd move": {
+      "value": 30,
+      "unit": "kg",
+      "text": "30 kg",
+      "day": "2026-11-02"
+     },
+     "blank type": {
+      "value": 20,
+      "unit": "kg",
+      "text": "20 kg",
+      "day": "2026-11-02"
+     }
+    },
+    "meta": {
+     "2026-11-02|mystery lift": {
+      "is_pr": false,
+      "created_at": "2026-11-02T10:00:00+05:30",
+      "set_number": 2
+     },
+     "2026-11-02|odd move": {
+      "is_pr": false,
+      "created_at": "2026-11-02T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-11-02|blank type": {
+      "is_pr": false,
+      "created_at": "2026-11-02T10:00:00+05:30",
+      "set_number": 1
+     }
+    }
+   }
+  },
+  {
+   "name": "D bodyweight reps branches",
+   "summaries": [
+    {
+     "id": "s-0023",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-01",
+     "exercise_id": "Push Up",
+     "exercise_name": "Push Up",
+     "logging_type": "bodyweight_reps",
+     "set_number": 3,
+     "reps": 37,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-01T10:00:00+05:30",
+     "created_at": "2026-10-01T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0024",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-02",
+     "exercise_id": "Push Up",
+     "exercise_name": "Push Up",
+     "logging_type": "bodyweight_reps",
+     "set_number": 3,
+     "reps": 40,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-02T10:00:00+05:30",
+     "created_at": "2026-10-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0025",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-03",
+     "exercise_id": "Push Up",
+     "exercise_name": "Push Up",
+     "logging_type": "bodyweight_reps",
+     "set_number": 1,
+     "reps": 18,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-03T10:00:00+05:30",
+     "created_at": "2026-10-03T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0026",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-04",
+     "exercise_id": "Push Up",
+     "exercise_name": "Push Up",
+     "logging_type": "bodyweight_reps",
+     "set_number": null,
+     "reps": 1,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-04T10:00:00+05:30",
+     "created_at": "2026-10-04T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0027",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-05",
+     "exercise_id": "Push Up",
+     "exercise_name": "Push Up",
+     "logging_type": "bodyweight_reps",
+     "set_number": 0,
+     "reps": 12,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-05T10:00:00+05:30",
+     "created_at": "2026-10-05T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0028",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-06",
+     "exercise_id": "Push Up",
+     "exercise_name": "Push Up",
+     "logging_type": "bodyweight_reps",
+     "set_number": 1,
+     "reps": 9,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-06T10:00:00+05:30",
+     "created_at": "2026-10-06T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0029",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-07",
+     "exercise_id": "Push Up",
+     "exercise_name": "Push Up",
+     "logging_type": "bodyweight_reps",
+     "set_number": 3,
+     "reps": 28,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-07T10:00:00+05:30",
+     "created_at": "2026-10-07T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "t-0030",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-01",
+     "exercise_id": "Push Up",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": 10,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-01T10:00:00+05:30",
+     "created_at": "2026-10-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0031",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-01",
+     "exercise_id": "Push Up",
+     "set_number": 2,
+     "weight_kg": null,
+     "reps": 15,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-01T10:00:00+05:30",
+     "created_at": "2026-10-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0032",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-01",
+     "exercise_id": "Push Up",
+     "set_number": 3,
+     "weight_kg": null,
+     "reps": 12,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-01T10:00:00+05:30",
+     "created_at": "2026-10-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0033",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-05",
+     "exercise_id": "Push Up",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": 5,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-05T10:00:00+05:30",
+     "created_at": "2026-10-05T10:00:00+05:30"
+    },
+    {
+     "id": "t-0034",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-05",
+     "exercise_id": "Push Up",
+     "set_number": 2,
+     "weight_kg": null,
+     "reps": 7,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-05T10:00:00+05:30",
+     "created_at": "2026-10-05T10:00:00+05:30"
+    },
+    {
+     "id": "t-0035",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-06",
+     "exercise_id": "Push Up",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": 0,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-06T10:00:00+05:30",
+     "created_at": "2026-10-06T10:00:00+05:30"
+    },
+    {
+     "id": "t-0036",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-07",
+     "exercise_id": "Push Up",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": 8,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-07T10:00:00+05:30",
+     "created_at": "2026-10-07T10:00:00+05:30"
+    },
+    {
+     "id": "t-0037",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-07",
+     "exercise_id": "Push Up",
+     "set_number": 2,
+     "weight_kg": null,
+     "reps": 9,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-07T10:00:00+05:30",
+     "created_at": "2026-10-07T10:00:00+05:30"
+    },
+    {
+     "id": "t-0038",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-07",
+     "exercise_id": "Push Up",
+     "set_number": 4,
+     "weight_kg": null,
+     "reps": 11,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-07T10:00:00+05:30",
+     "created_at": "2026-10-07T10:00:00+05:30"
+    },
+    {
+     "id": "t-0039",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-07",
+     "exercise_id": "Push Up",
+     "set_number": 5,
+     "weight_kg": null,
+     "reps": 30,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-07T10:00:00+05:30",
+     "created_at": "2026-10-07T10:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "logs": {
+     "2026-10-01|push up": {
+      "value": 15,
+      "unit": "reps",
+      "text": "15 reps"
+     },
+     "2026-10-02|push up": null,
+     "2026-10-03|push up": {
+      "value": 18,
+      "unit": "reps",
+      "text": "18 reps"
+     },
+     "2026-10-04|push up": {
+      "value": 1,
+      "unit": "reps",
+      "text": "1 reps"
+     },
+     "2026-10-05|push up": {
+      "value": 7,
+      "unit": "reps",
+      "text": "7 reps"
+     },
+     "2026-10-06|push up": {
+      "value": 9,
+      "unit": "reps",
+      "text": "9 reps"
+     },
+     "2026-10-07|push up": {
+      "value": 11,
+      "unit": "reps",
+      "text": "11 reps"
+     }
+    },
+    "pr": {
+     "push up": {
+      "value": 18,
+      "unit": "reps",
+      "text": "18 reps",
+      "day": "2026-10-03"
+     }
+    },
+    "meta": {
+     "2026-10-01|push up": {
+      "is_pr": false,
+      "created_at": "2026-10-01T10:00:00+05:30",
+      "set_number": 3
+     },
+     "2026-10-02|push up": {
+      "is_pr": false,
+      "created_at": "2026-10-02T10:00:00+05:30",
+      "set_number": 3
+     },
+     "2026-10-03|push up": {
+      "is_pr": false,
+      "created_at": "2026-10-03T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-10-04|push up": {
+      "is_pr": false,
+      "created_at": "2026-10-04T10:00:00+05:30",
+      "set_number": null
+     },
+     "2026-10-05|push up": {
+      "is_pr": false,
+      "created_at": "2026-10-05T10:00:00+05:30",
+      "set_number": 0
+     },
+     "2026-10-06|push up": {
+      "is_pr": false,
+      "created_at": "2026-10-06T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-10-07|push up": {
+      "is_pr": false,
+      "created_at": "2026-10-07T10:00:00+05:30",
+      "set_number": 3
+     }
+    }
+   }
+  },
+  {
+   "name": "E timed",
+   "summaries": [
+    {
+     "id": "s-0040",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-10",
+     "exercise_id": "Plank",
+     "exercise_name": "Plank",
+     "logging_type": "timed",
+     "set_number": 2,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 150,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-10T10:00:00+05:30",
+     "created_at": "2026-10-10T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0041",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-11",
+     "exercise_id": "Plank",
+     "exercise_name": "Plank",
+     "logging_type": "timed",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 120,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-11T10:00:00+05:30",
+     "created_at": "2026-10-11T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0042",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-12",
+     "exercise_id": "Plank",
+     "exercise_name": "Plank",
+     "logging_type": "timed",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 45,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-12T10:00:00+05:30",
+     "created_at": "2026-10-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0043",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-13",
+     "exercise_id": "Plank",
+     "exercise_name": "Plank",
+     "logging_type": "timed",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 59,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-13T10:00:00+05:30",
+     "created_at": "2026-10-13T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0044",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-14",
+     "exercise_id": "Plank",
+     "exercise_name": "Plank",
+     "logging_type": "timed",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 60,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-14T10:00:00+05:30",
+     "created_at": "2026-10-14T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0045",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-15",
+     "exercise_id": "Plank",
+     "exercise_name": "Plank",
+     "logging_type": "timed",
+     "set_number": 3,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 300,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-15T10:00:00+05:30",
+     "created_at": "2026-10-15T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0046",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-16",
+     "exercise_id": "Plank",
+     "exercise_name": "Plank",
+     "logging_type": "timed",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 75,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-10-16T10:00:00+05:30",
+     "created_at": "2026-10-16T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "t-0047",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-10",
+     "exercise_id": "Plank",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 90,
+     "distance_km": null,
+     "completed_at": "2026-10-10T10:00:00+05:30",
+     "created_at": "2026-10-10T10:00:00+05:30"
+    },
+    {
+     "id": "t-0048",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-10",
+     "exercise_id": "Plank",
+     "set_number": 2,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 60,
+     "distance_km": null,
+     "completed_at": "2026-10-10T10:00:00+05:30",
+     "created_at": "2026-10-10T10:00:00+05:30"
+    },
+    {
+     "id": "t-0049",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-11",
+     "exercise_id": "Plank",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 120,
+     "distance_km": null,
+     "completed_at": "2026-10-11T10:00:00+05:30",
+     "created_at": "2026-10-11T10:00:00+05:30"
+    },
+    {
+     "id": "t-0050",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-12",
+     "exercise_id": "Plank",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 45,
+     "distance_km": null,
+     "completed_at": "2026-10-12T10:00:00+05:30",
+     "created_at": "2026-10-12T10:00:00+05:30"
+    },
+    {
+     "id": "t-0051",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-13",
+     "exercise_id": "Plank",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 59,
+     "distance_km": null,
+     "completed_at": "2026-10-13T10:00:00+05:30",
+     "created_at": "2026-10-13T10:00:00+05:30"
+    },
+    {
+     "id": "t-0052",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-14",
+     "exercise_id": "Plank",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 60,
+     "distance_km": null,
+     "completed_at": "2026-10-14T10:00:00+05:30",
+     "created_at": "2026-10-14T10:00:00+05:30"
+    },
+    {
+     "id": "t-0053",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-10-16",
+     "exercise_id": "Plank",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-10-16T10:00:00+05:30",
+     "created_at": "2026-10-16T10:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "logs": {
+     "2026-10-10|plank": {
+      "value": 90,
+      "unit": "sec",
+      "text": "1m 30s"
+     },
+     "2026-10-11|plank": {
+      "value": 120,
+      "unit": "sec",
+      "text": "2m"
+     },
+     "2026-10-12|plank": {
+      "value": 45,
+      "unit": "sec",
+      "text": "45s"
+     },
+     "2026-10-13|plank": {
+      "value": 59,
+      "unit": "sec",
+      "text": "59s"
+     },
+     "2026-10-14|plank": {
+      "value": 60,
+      "unit": "sec",
+      "text": "1m"
+     },
+     "2026-10-15|plank": null,
+     "2026-10-16|plank": {
+      "value": 75,
+      "unit": "sec",
+      "text": "1m 15s"
+     }
+    },
+    "pr": {
+     "plank": {
+      "value": 120,
+      "unit": "sec",
+      "text": "2m",
+      "day": "2026-10-11"
+     }
+    },
+    "meta": {
+     "2026-10-10|plank": {
+      "is_pr": false,
+      "created_at": "2026-10-10T10:00:00+05:30",
+      "set_number": 2
+     },
+     "2026-10-11|plank": {
+      "is_pr": false,
+      "created_at": "2026-10-11T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-10-12|plank": {
+      "is_pr": false,
+      "created_at": "2026-10-12T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-10-13|plank": {
+      "is_pr": false,
+      "created_at": "2026-10-13T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-10-14|plank": {
+      "is_pr": false,
+      "created_at": "2026-10-14T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-10-15|plank": {
+      "is_pr": false,
+      "created_at": "2026-10-15T10:00:00+05:30",
+      "set_number": 3
+     },
+     "2026-10-16|plank": {
+      "is_pr": false,
+      "created_at": "2026-10-16T10:00:00+05:30",
+      "set_number": 1
+     }
+    }
+   }
+  },
+  {
+   "name": "F cardio with km",
+   "summaries": [
+    {
+     "id": "s-0054",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-01",
+     "exercise_id": "Treadmill",
+     "exercise_name": "Treadmill",
+     "logging_type": "cardio",
+     "set_number": 2,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 1800,
+     "distance_km": 5.0,
+     "is_pr": false,
+     "completed_at": "2026-09-01T10:00:00+05:30",
+     "created_at": "2026-09-01T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0055",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-02",
+     "exercise_id": "Treadmill",
+     "exercise_name": "Treadmill",
+     "logging_type": "cardio",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 1800,
+     "distance_km": null,
+     "is_pr": true,
+     "completed_at": "2026-09-02T10:00:00+05:30",
+     "created_at": "2026-09-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0056",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-03",
+     "exercise_id": "Treadmill",
+     "exercise_name": "Treadmill",
+     "logging_type": "cardio",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 600,
+     "distance_km": 3.2,
+     "is_pr": false,
+     "completed_at": "2026-09-03T10:00:00+05:30",
+     "created_at": "2026-09-03T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0057",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-04",
+     "exercise_id": "Treadmill",
+     "exercise_name": "Treadmill",
+     "logging_type": "cardio",
+     "set_number": 2,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 600,
+     "distance_km": 0.3,
+     "is_pr": false,
+     "completed_at": "2026-09-04T10:00:00+05:30",
+     "created_at": "2026-09-04T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0058",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-05",
+     "exercise_id": "treadmill ",
+     "exercise_name": "treadmill ",
+     "logging_type": "cardio",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 900,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-09-05T10:00:00+05:30",
+     "created_at": "2026-09-05T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "t-0059",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-01",
+     "exercise_id": "Treadmill",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 900,
+     "distance_km": 2.5,
+     "completed_at": "2026-09-01T10:00:00+05:30",
+     "created_at": "2026-09-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0060",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-01",
+     "exercise_id": "Treadmill",
+     "set_number": 2,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 900,
+     "distance_km": 2.5,
+     "completed_at": "2026-09-01T10:00:00+05:30",
+     "created_at": "2026-09-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0061",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-02",
+     "exercise_id": "Treadmill",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 1800,
+     "distance_km": null,
+     "completed_at": "2026-09-02T10:00:00+05:30",
+     "created_at": "2026-09-02T10:00:00+05:30"
+    },
+    {
+     "id": "t-0062",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-03",
+     "exercise_id": "Treadmill",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 600,
+     "distance_km": 0,
+     "completed_at": "2026-09-03T10:00:00+05:30",
+     "created_at": "2026-09-03T10:00:00+05:30"
+    },
+    {
+     "id": "t-0063",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-04",
+     "exercise_id": "Treadmill",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 300,
+     "distance_km": 0.1,
+     "completed_at": "2026-09-04T10:00:00+05:30",
+     "created_at": "2026-09-04T10:00:00+05:30"
+    },
+    {
+     "id": "t-0064",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-04",
+     "exercise_id": "Treadmill",
+     "set_number": 2,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 300,
+     "distance_km": 0.2,
+     "completed_at": "2026-09-04T10:00:00+05:30",
+     "created_at": "2026-09-04T10:00:00+05:30"
+    },
+    {
+     "id": "t-0065",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-09-05",
+     "exercise_id": "treadmill ",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 900,
+     "distance_km": null,
+     "completed_at": "2026-09-05T10:00:00+05:30",
+     "created_at": "2026-09-05T10:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "logs": {
+     "2026-09-01|treadmill": {
+      "value": 5,
+      "unit": "km",
+      "text": "5.0 km"
+     },
+     "2026-09-02|treadmill": null,
+     "2026-09-03|treadmill": {
+      "value": 3.2,
+      "unit": "km",
+      "text": "3.2 km"
+     },
+     "2026-09-04|treadmill": {
+      "value": 0.3,
+      "unit": "km",
+      "text": "300 m"
+     },
+     "2026-09-05|treadmill": null
+    },
+    "pr": {
+     "treadmill": {
+      "value": 5,
+      "unit": "km",
+      "text": "5.0 km",
+      "day": "2026-09-01"
+     }
+    },
+    "meta": {
+     "2026-09-01|treadmill": {
+      "is_pr": false,
+      "created_at": "2026-09-01T10:00:00+05:30",
+      "set_number": 2
+     },
+     "2026-09-02|treadmill": {
+      "is_pr": true,
+      "created_at": "2026-09-02T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-09-03|treadmill": {
+      "is_pr": false,
+      "created_at": "2026-09-03T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-09-04|treadmill": {
+      "is_pr": false,
+      "created_at": "2026-09-04T10:00:00+05:30",
+      "set_number": 2
+     },
+     "2026-09-05|treadmill": {
+      "is_pr": false,
+      "created_at": "2026-09-05T10:00:00+05:30",
+      "set_number": 1
+     }
+    }
+   }
+  },
+  {
+   "name": "G seconds-only cardio and a distance row of the same name",
+   "summaries": [
+    {
+     "id": "s-0066",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-01",
+     "exercise_id": "Rower",
+     "exercise_name": "Rower",
+     "logging_type": "cardio",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 750,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-08-01T10:00:00+05:30",
+     "created_at": "2026-08-01T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0067",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-02",
+     "exercise_id": "Rower",
+     "exercise_name": "Rower",
+     "logging_type": "distance",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": 2.0,
+     "is_pr": false,
+     "completed_at": "2026-08-02T10:00:00+05:30",
+     "created_at": "2026-08-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0068",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-03",
+     "exercise_id": "Rower",
+     "exercise_name": "Rower",
+     "logging_type": "cardio",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 735,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-08-03T10:00:00+05:30",
+     "created_at": "2026-08-03T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0069",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-04",
+     "exercise_id": "Rower",
+     "exercise_name": "Rower",
+     "logging_type": "cardio",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 3597,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-08-04T10:00:00+05:30",
+     "created_at": "2026-08-04T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0070",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-05",
+     "exercise_id": "Rower",
+     "exercise_name": "Rower",
+     "logging_type": "cardio",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 45,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-08-05T10:00:00+05:30",
+     "created_at": "2026-08-05T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0071",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-06",
+     "exercise_id": "Rower",
+     "exercise_name": "Rower",
+     "logging_type": "cardio",
+     "set_number": 2,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 1200,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-08-06T10:00:00+05:30",
+     "created_at": "2026-08-06T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "t-0072",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-01",
+     "exercise_id": "Rower",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 750,
+     "distance_km": null,
+     "completed_at": "2026-08-01T10:00:00+05:30",
+     "created_at": "2026-08-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0073",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-02",
+     "exercise_id": "Rower",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": null,
+     "distance_km": 2.0,
+     "completed_at": "2026-08-02T10:00:00+05:30",
+     "created_at": "2026-08-02T10:00:00+05:30"
+    },
+    {
+     "id": "t-0074",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-03",
+     "exercise_id": "Rower",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 735,
+     "distance_km": null,
+     "completed_at": "2026-08-03T10:00:00+05:30",
+     "created_at": "2026-08-03T10:00:00+05:30"
+    },
+    {
+     "id": "t-0075",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-04",
+     "exercise_id": "Rower",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 3597,
+     "distance_km": null,
+     "completed_at": "2026-08-04T10:00:00+05:30",
+     "created_at": "2026-08-04T10:00:00+05:30"
+    },
+    {
+     "id": "t-0076",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-08-05",
+     "exercise_id": "Rower",
+     "set_number": 1,
+     "weight_kg": null,
+     "reps": null,
+     "duration_secs": 45,
+     "distance_km": null,
+     "completed_at": "2026-08-05T10:00:00+05:30",
+     "created_at": "2026-08-05T10:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "logs": {
+     "2026-08-01|rower": {
+      "value": 750,
+      "unit": "sec",
+      "text": "12.5 min"
+     },
+     "2026-08-02|rower": {
+      "value": 2,
+      "unit": "km",
+      "text": "2.0 km"
+     },
+     "2026-08-03|rower": {
+      "value": 735,
+      "unit": "sec",
+      "text": "12.3 min"
+     },
+     "2026-08-04|rower": {
+      "value": 3597,
+      "unit": "sec",
+      "text": "60 min"
+     },
+     "2026-08-05|rower": {
+      "value": 45,
+      "unit": "sec",
+      "text": "45s"
+     },
+     "2026-08-06|rower": null
+    },
+    "pr": {
+     "rower": {
+      "value": 3597,
+      "unit": "sec",
+      "text": "60 min",
+      "day": "2026-08-04"
+     }
+    },
+    "meta": {
+     "2026-08-01|rower": {
+      "is_pr": false,
+      "created_at": "2026-08-01T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-08-02|rower": {
+      "is_pr": false,
+      "created_at": "2026-08-02T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-08-03|rower": {
+      "is_pr": false,
+      "created_at": "2026-08-03T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-08-04|rower": {
+      "is_pr": false,
+      "created_at": "2026-08-04T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-08-05|rower": {
+      "is_pr": false,
+      "created_at": "2026-08-05T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-08-06|rower": {
+      "is_pr": false,
+      "created_at": "2026-08-06T10:00:00+05:30",
+      "set_number": 2
+     }
+    }
+   }
+  },
+  {
+   "name": "H distance",
+   "summaries": [
+    {
+     "id": "s-0077",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-01",
+     "exercise_id": "Farmer Walk",
+     "exercise_name": "Farmer Walk",
+     "logging_type": "distance",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": 40,
+     "duration_seconds": null,
+     "distance_km": 0.04,
+     "is_pr": false,
+     "completed_at": "2026-07-01T10:00:00+05:30",
+     "created_at": "2026-07-01T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0078",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-02",
+     "exercise_id": "Farmer Walk",
+     "exercise_name": "Farmer Walk",
+     "logging_type": "distance",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": 40,
+     "duration_seconds": null,
+     "distance_km": 1.0,
+     "is_pr": false,
+     "completed_at": "2026-07-02T10:00:00+05:30",
+     "created_at": "2026-07-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0079",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-03",
+     "exercise_id": "Farmer Walk",
+     "exercise_name": "Farmer Walk",
+     "logging_type": "distance",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": 40,
+     "duration_seconds": null,
+     "distance_km": 1.0,
+     "is_pr": false,
+     "completed_at": "2026-07-03T10:00:00+05:30",
+     "created_at": "2026-07-03T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0080",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-04",
+     "exercise_id": "Farmer Walk",
+     "exercise_name": "Farmer Walk",
+     "logging_type": "distance",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": 40,
+     "duration_seconds": null,
+     "distance_km": 5.0,
+     "is_pr": false,
+     "completed_at": "2026-07-04T10:00:00+05:30",
+     "created_at": "2026-07-04T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0081",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-05",
+     "exercise_id": "Farmer Walk",
+     "exercise_name": "Farmer Walk",
+     "logging_type": "distance",
+     "set_number": 3,
+     "reps": null,
+     "weight_kg": 40,
+     "duration_seconds": null,
+     "distance_km": 2.0,
+     "is_pr": false,
+     "completed_at": "2026-07-05T10:00:00+05:30",
+     "created_at": "2026-07-05T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "t-0082",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-01",
+     "exercise_id": "Farmer Walk",
+     "set_number": 1,
+     "weight_kg": 40,
+     "reps": null,
+     "duration_secs": null,
+     "distance_km": 0.04,
+     "completed_at": "2026-07-01T10:00:00+05:30",
+     "created_at": "2026-07-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0083",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-02",
+     "exercise_id": "Farmer Walk",
+     "set_number": 1,
+     "weight_kg": 40,
+     "reps": null,
+     "duration_secs": null,
+     "distance_km": 0.9996,
+     "completed_at": "2026-07-02T10:00:00+05:30",
+     "created_at": "2026-07-02T10:00:00+05:30"
+    },
+    {
+     "id": "t-0084",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-03",
+     "exercise_id": "Farmer Walk",
+     "set_number": 1,
+     "weight_kg": 40,
+     "reps": null,
+     "duration_secs": null,
+     "distance_km": 0.9994,
+     "completed_at": "2026-07-03T10:00:00+05:30",
+     "created_at": "2026-07-03T10:00:00+05:30"
+    },
+    {
+     "id": "t-0085",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-05",
+     "exercise_id": "Farmer Walk",
+     "set_number": 1,
+     "weight_kg": 40,
+     "reps": null,
+     "duration_secs": null,
+     "distance_km": 0.5,
+     "completed_at": "2026-07-05T10:00:00+05:30",
+     "created_at": "2026-07-05T10:00:00+05:30"
+    },
+    {
+     "id": "t-0086",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-05",
+     "exercise_id": "Farmer Walk",
+     "set_number": 2,
+     "weight_kg": 40,
+     "reps": null,
+     "duration_secs": null,
+     "distance_km": 0,
+     "completed_at": "2026-07-05T10:00:00+05:30",
+     "created_at": "2026-07-05T10:00:00+05:30"
+    },
+    {
+     "id": "t-0087",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-07-05",
+     "exercise_id": "Farmer Walk",
+     "set_number": 3,
+     "weight_kg": 40,
+     "reps": null,
+     "duration_secs": null,
+     "distance_km": 0.7,
+     "completed_at": "2026-07-05T10:00:00+05:30",
+     "created_at": "2026-07-05T10:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "logs": {
+     "2026-07-01|farmer walk": {
+      "value": 0.04,
+      "unit": "km",
+      "text": "40 m"
+     },
+     "2026-07-02|farmer walk": {
+      "value": 1.0,
+      "unit": "km",
+      "text": "1.0 km"
+     },
+     "2026-07-03|farmer walk": {
+      "value": 0.999,
+      "unit": "km",
+      "text": "999 m"
+     },
+     "2026-07-04|farmer walk": {
+      "value": 5.0,
+      "unit": "km",
+      "text": "5.0 km"
+     },
+     "2026-07-05|farmer walk": {
+      "value": 1.2,
+      "unit": "km",
+      "text": "1.2 km"
+     }
+    },
+    "pr": {
+     "farmer walk": {
+      "value": 5.0,
+      "unit": "km",
+      "text": "5.0 km",
+      "day": "2026-07-04"
+     }
+    },
+    "meta": {
+     "2026-07-01|farmer walk": {
+      "is_pr": false,
+      "created_at": "2026-07-01T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-07-02|farmer walk": {
+      "is_pr": false,
+      "created_at": "2026-07-02T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-07-03|farmer walk": {
+      "is_pr": false,
+      "created_at": "2026-07-03T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-07-04|farmer walk": {
+      "is_pr": false,
+      "created_at": "2026-07-04T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-07-05|farmer walk": {
+      "is_pr": false,
+      "created_at": "2026-07-05T10:00:00+05:30",
+      "set_number": 3
+     }
+    }
+   }
+  },
+  {
+   "name": "I case-variant rows of one day",
+   "summaries": [
+    {
+     "id": "s-0088",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-06-01",
+     "exercise_id": "Squat",
+     "exercise_name": "Squat",
+     "logging_type": "weight_reps",
+     "set_number": 3,
+     "reps": 15,
+     "weight_kg": 120,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-06-01T18:00:00+05:30",
+     "created_at": "2026-06-01T18:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0089",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-06-01",
+     "exercise_id": "squat",
+     "exercise_name": "squat",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 10,
+     "weight_kg": 140,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-06-01T09:00:00+05:30",
+     "created_at": "2026-06-01T09:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "t-0090",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-06-01",
+     "exercise_id": "Squat",
+     "set_number": 1,
+     "weight_kg": 120,
+     "reps": 5,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-06-01T18:00:00+05:30",
+     "created_at": "2026-06-01T18:00:00+05:30"
+    },
+    {
+     "id": "t-0091",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-06-01",
+     "exercise_id": "squat",
+     "set_number": 1,
+     "weight_kg": 140,
+     "reps": 5,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-06-01T09:00:00+05:30",
+     "created_at": "2026-06-01T09:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "logs": {
+     "2026-06-01|squat": {
+      "value": 120,
+      "unit": "kg",
+      "text": "120 kg"
+     }
+    },
+    "pr": {
+     "squat": {
+      "value": 120,
+      "unit": "kg",
+      "text": "120 kg",
+      "day": "2026-06-01"
+     }
+    },
+    "meta": {
+     "2026-06-01|squat": {
+      "is_pr": false,
+      "created_at": "2026-06-01T18:00:00+05:30",
+      "set_number": 3
+     }
+    }
+   }
+  },
+  {
+   "name": "J null exercise_id joins by name",
+   "summaries": [
+    {
+     "id": "s-0092",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-05-01",
+     "exercise_id": null,
+     "exercise_name": "Lunge",
+     "logging_type": "weight_reps",
+     "set_number": 2,
+     "reps": 20,
+     "weight_kg": 30,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-05-01T10:00:00+05:30",
+     "created_at": "2026-05-01T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [
+    {
+     "id": "t-0093",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-05-01",
+     "exercise_id": "Lunge",
+     "set_number": 1,
+     "weight_kg": 40,
+     "reps": 10,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-05-01T10:00:00+05:30",
+     "created_at": "2026-05-01T10:00:00+05:30"
+    },
+    {
+     "id": "t-0094",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-05-01",
+     "exercise_id": "Lunge",
+     "set_number": 2,
+     "weight_kg": 35,
+     "reps": 10,
+     "duration_secs": null,
+     "distance_km": null,
+     "completed_at": "2026-05-01T10:00:00+05:30",
+     "created_at": "2026-05-01T10:00:00+05:30"
+    }
+   ],
+   "expect": {
+    "logs": {
+     "2026-05-01|lunge": {
+      "value": 40,
+      "unit": "kg",
+      "text": "40 kg"
+     }
+    },
+    "pr": {
+     "lunge": {
+      "value": 40,
+      "unit": "kg",
+      "text": "40 kg",
+      "day": "2026-05-01"
+     }
+    },
+    "meta": {
+     "2026-05-01|lunge": {
+      "is_pr": false,
+      "created_at": "2026-05-01T10:00:00+05:30",
+      "set_number": 2
+     }
+    }
+   }
+  },
+  {
+   "name": "K equal best keeps the earlier day",
+   "summaries": [
+    {
+     "id": "s-0095",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-04-10",
+     "exercise_id": "Deadlift",
+     "exercise_name": "Deadlift",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 3,
+     "weight_kg": 150,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-04-10T10:00:00+05:30",
+     "created_at": "2026-04-10T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0096",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-04-03",
+     "exercise_id": "Deadlift",
+     "exercise_name": "Deadlift",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 3,
+     "weight_kg": 150,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-04-03T10:00:00+05:30",
+     "created_at": "2026-04-03T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0097",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-04-01",
+     "exercise_id": "Deadlift",
+     "exercise_name": "Deadlift",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 3,
+     "weight_kg": 140,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-04-01T10:00:00+05:30",
+     "created_at": "2026-04-01T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [],
+   "expect": {
+    "logs": {
+     "2026-04-10|deadlift": {
+      "value": 150,
+      "unit": "kg",
+      "text": "150 kg"
+     },
+     "2026-04-03|deadlift": {
+      "value": 150,
+      "unit": "kg",
+      "text": "150 kg"
+     },
+     "2026-04-01|deadlift": {
+      "value": 140,
+      "unit": "kg",
+      "text": "140 kg"
+     }
+    },
+    "pr": {
+     "deadlift": {
+      "value": 150,
+      "unit": "kg",
+      "text": "150 kg",
+      "day": "2026-04-03"
+     }
+    },
+    "meta": {
+     "2026-04-10|deadlift": {
+      "is_pr": false,
+      "created_at": "2026-04-10T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-04-03|deadlift": {
+      "is_pr": false,
+      "created_at": "2026-04-03T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-04-01|deadlift": {
+      "is_pr": false,
+      "created_at": "2026-04-01T10:00:00+05:30",
+      "set_number": 1
+     }
+    }
+   }
+  }
+ ]
+}

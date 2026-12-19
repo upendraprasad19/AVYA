@@ -1,0 +1,12 @@
+{
+  "_comment": "OI-538 4e-ii-a1: ONE volume rule. Each case is a list of cloud set rows (workout_log_sets shape). Deno maps them through set_rows.ts appSetOf then volumeOfSets; Dart passes the raw maps to volumeOfSetMaps (lib/core/utils/exercise_volume.dart). Both must give expected_kg.",
+  "cases": [
+    { "name": "pyramid 100x5 + 60x10", "sets": [ { "set_number": 1, "weight_kg": 100, "reps": 5 }, { "set_number": 2, "weight_kg": 60, "reps": 10 } ], "expected_kg": 1100 },
+    { "name": "no weight", "sets": [ { "set_number": 1, "reps": 12 }, { "set_number": 2, "weight_kg": null, "reps": 10 } ], "expected_kg": 0 },
+    { "name": "no reps", "sets": [ { "set_number": 1, "weight_kg": 40 }, { "set_number": 2, "weight_kg": 40, "reps": null } ], "expected_kg": 0 },
+    { "name": "fractional weight 82.5 x 3", "sets": [ { "set_number": 1, "weight_kg": 82.5, "reps": 3 } ], "expected_kg": 247.5 },
+    { "name": "fractional reps truncate 2.7 -> 2", "sets": [ { "set_number": 1, "weight_kg": 50, "reps": 2.7 } ], "expected_kg": 100 },
+    { "name": "string weight counts 0", "sets": [ { "set_number": 1, "weight_kg": "80", "reps": 5 }, { "set_number": 2, "weight_kg": 20, "reps": 5 } ], "expected_kg": 100 },
+    { "name": "empty", "sets": [], "expected_kg": 0 }
+  ]
+}
