@@ -3037,6 +3037,7 @@ Unit 2's blocked question — what a regeneration does when the plan window is E
 - **Identified**: 2026-09-16 · filed via mint_oi.sh from branch
   `cron-ai-removal`, during the self-triggered `/code-review` B-pass
   required before merge (CLAUDE.md §4.3).
+- **Re-scope (2026-12-19)**: the forecast build (October L4-build) moves forward to AS1b of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md` as one Dart function and one sentence (no TS twin unless a server function must state the forecast itself); the Predictions retirement (L4-flip, L4-server) is AS6f, unchanged.
 
 ## OI-211 — Custom exercise equipment field + [] to ['none'] backfill of existing rows (Option B from custom-picker-fix)
 
@@ -4892,12 +4893,13 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 ## OI-299 — No computed athlete-state digest: the coach has no deterministic multi-month view (weight trend, e1RM, sets per muscle, adherence, coverage, safety flags) to reason over
 
 - **Status**: OPEN
-- **Blocked on**: OI-296 (landing L1); landing L3 of the 2026-10-03 progress-review spec (v2 reads through one read-only aggregation function), which needs the §4.12 ×2 plan review before code
+- **Blocked on**: landings AS2 (device half) and AS6a (coach half) of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, each with its own §4.12 ×2 plan review before code
 - **Verified**: 2026-10-03: the coach assembles history from 5 raw-row read tools in ≤ 3 rounds (`tool-loop.ts:70`) on a thinking-off model; weight is reported only as a first→last delta (`getProgressSummary.ts:149-157`); no tool reads sleep, steps, water, readiness or measurements.
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `coach-progress-review`
 - **Why**: an LLM eyeballing hundreds of rows is the wrong tool. The industry pattern (e.g. Google's Personal Health Agent: a data-science agent computes, a coach agent explains) is to compute trends deterministically and have the model explain them.
 - **Fix**: pure-TS `_shared/athlete_state/` (weight trend, e1RM and stall detection, logged sets per muscle (warm-ups are not recorded), adherence, nutrition, recovery, measurements, deterministic `safety_flags`), per-section coverage + confidence, golden persona fixtures; plus a read-only `getAthleteState` coach tool behind the code constant `ATHLETE_STATE_TOOL_ENABLED = false` (env `DISABLE_*` is a kill switch only). Landmark constants via a TS twin with a Dart↔TS parity test. Known data-quality caveat until OI-281 closes: cloud nutrition can hold deleted meals.
 - **Note (2026-10-11, L2b Landing A, ledger row L3-BOUNDS)**: the app now hides measurement values outside `kBodyMeasurementSpecs` at read time (`HealthReadService.measurementHistory`), but this function reads raw `body_measurements` cloud rows. L3's `measurements` section must apply the same table (a TS twin plus a Dart-to-TS parity test, as for the site list), or a value pushed from an older build would reach the athlete state that the app itself hides.
+- **Re-scope (2026-12-19, founder decision 11 of the design named in "Blocked on")**: the "Fix" above (a pure-TS `_shared/athlete_state/` over an RPC, and a `getAthleteState` tool) is WITHDRAWN. The athlete state is a pure Dart module on the device (design §3), shown on the Captain's Log screen (AS2), and reaches the coach as a compact snapshot block (AS6a) in place of the tool. The L3-BOUNDS note is met by reading measurements through `HealthReadService`, which already applies the bounds.
 
 ## OI-300 — Progress Review: a grounded, coach-generated multi-month review (new progress-review EF + progress_reviews table + Reports entry) replacing the Predictions row
 
@@ -4907,15 +4909,17 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `coach-progress-review`
 - **Why**: a user six months in has no way to get a whole-journey verdict whose numbers are traceable to their data.
 - **Fix**: new `progress-review` EF (thinking on, `MODEL_PRO`, structured JSON, a deterministic findings engine so the model never writes a number — placeholder-only validator, template fallback), new RLS-bearing `progress_reviews` table that is also the quota ledger via unique `(user_id, period_key)` (own-row select, service-role writes, FK cascade), Reports card + `/profile/progress-review` screen, predicted-vs-actual scoreboard. Gating DECIDED 2026-10-06: one free lifetime review, then PRO one per IST month; paywall copy becomes "Monthly Progress Review". The `progress_reviews` migration apply waits on an app privacy policy (OI-310). Ships dark behind `enable_progress_review` + server code constants (env vars are kill-switches only).
+- **Re-scope (2026-12-19)**: lands as AS6c (table, Edge Function, findings contract), AS6d (server safety ports) and AS6e (client screen and the free unlock) of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md` §5 and §9. The findings are built on the device and sent in the request as untrusted input; the reservation ledger, the validator and the template fallback are unchanged. The `free_lifetime` row is also the ledger that unlocks a free user's proposal cards.
 
 ## OI-304 — InsightCard and DeepAnalysisCard are never mounted: PatternDetector's user-facing insights (incl. bodyweight_trend_nudge) reach no screen, and ai_coach CLAUDE.md names a dead reader
 
 - **Status**: OPEN
-- **Blocked on**: founder decision D2 (L2b plan v3.1, `docs/plans/coach-measurement-sheet-l2b.md` section 6: the plan no longer schedules the deletion; choose between mounting the cards and deleting the dead widgets). L2a (merged 2026-10-11) touched only the push and the registry, and L2b Landing A touches neither.
+- **Blocked on**: none for the decision: the founder decided 2026-12-19 to DELETE both widgets (decision 28 of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`); the deletion lands in AS2 of that design
 - **Verified**: 2026-10-04 by grep at `4fef03a7`: `InsightCard(` and `DeepAnalysisCard(` appear only as their own constructors (`insight_card.dart:25`, `deep_analysis_card.dart:24`) — never instantiated; `topInsightProvider` (`insight_card.dart:13`) is watched only inside `InsightCard`. Home renders `AiInsightCard` (`home_screen.dart:746`) from `aiInsightProvider`, a different source. `lib/features/ai_coach/CLAUDE.md:41` and `docs/architecture/ai-coach-detail.md:45` name "home `insight_card.dart`" as the reader of `bodyweight_trend_nudge`.
 - **Identified**: 2026-10-04 · filed via mint_oi.sh from branch `coach-progress-review` (round-1 review of the progress-review spec, finding D-1)
 - **Why**: detectors (e.g. W2.6 `bodyweight_trend_nudge`, kill-switch and all) compute insights no user sees, and the docs claim a reader that does not render — writer/reader drift. A design that routes a new nudge through `PatternDetector` would silently ship nothing.
 - **Fix (to decide)**: either mount the card where intended, or delete the dead widgets + the user-facing-only detectors and correct both docs. Regression: a widget/source test that pins the chosen reader.
+- **Decision (2026-12-19, founder, in chat)**: "Yes, you can delete the two dead insight cards." AS2 deletes `lib/features/home/widgets/insight_card.dart` and `lib/features/ai_coach/widgets/deep_analysis_card.dart` (never the live `CoachDeepAnalysisCard`) and repoints or removes every citation: `purchase_literal_inventory_test.dart:55`, `signed_out_provider_rebuild_behavioral_test.dart:146`, `docs/sot_registry.yaml:10537` and `:13469` (the `bodyweight_trend_nudge` reader), the comments in `ai_coach_repository.dart:20` and `auth_invalidation_contract_test.dart:51`, `lib/features/ai_coach/CLAUDE.md:43`, `docs/architecture/ai-coach-detail.md:45`. `PatternDetector` stays: the coach reads it.
 
 ## OI-305 — Date-of-birth floor is inconsistent (onboarding allows age 10, Edit Profile 13) and sits below the 18 that DPDP children's-data rules key on - age policy needs a founder/counsel decision
 
@@ -4936,6 +4940,7 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 - **Identified**: 2026-10-04 · filed via mint_oi.sh from branch `coach-progress-review` (round-1 review, findings A-6/B-6)
 - **Why**: any server-side analysis that should split a user's history at a goal change (cut → bulk) cannot, and a reader of `primary_goal_updated_at` always sees null — writer/reader drift.
 - **Fix**: pick one field, write it from every goal-change path (Edit Profile, onboarding, coach tool) and sync it; or delete the zero-writer field and its readers. The progress-review spec does not depend on it (it stores `goal_at_review` per review instead).
+- **Re-scope (2026-12-19)**: split across `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`: the device half (one goal-change timestamp written from every goal-change path) lands in AS1b, where the weight trend uses it as its restart boundary; the sync half lands in AS6d.
 
 ## OI-307 — workout_log_exercises keeps a second LIVE summary row when a log's set count changes after sync (set_number is in the natural key), so readers that count or sum summary rows double-count - 44 groups / 99 rows live for one user
 
@@ -5628,13 +5633,14 @@ To plan (full diagnose template, recurrence class): keep `durationSec` for `card
 ## OI-397 — Batch B: IST-throughout for workout dates (OI-390 §1 'Not changed' inventory: streak anchor, _earliestUserAnchor, lapseFacts walk, _getPlanStatus, getDaysSinceLastWorkout, generator keys, DateTime.now() sites, blankGapBeforePlan)
 
 - **Status**: OPEN
-- **Blocked on**: OI-390 landing first (founder order 2026-10-23: planned and ×2-reviewed on its own, right after OI-390)
+- **Blocked on**: none (OI-390 is closed); needs its own plan and ×2 review
 - **Verified**: never
 - **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
 
 Class (b) of OI-390: a workout date derived outside IST. Inventory (OI-390 plan `docs/plans/dow-skip-rate.md` §1 "Not changed"): streak anchor stop `workout_repository.dart:387-389`; `_earliestUserAnchor` `wlog_` source parsed as local midnight `:174-186`; `lapseFacts` walk `workout_schedule_read_service.dart:2155-2159`; `_getPlanStatus` `since`/`sinceStart` `ai_snapshot_builder.dart:1361-1376`; `getDaysSinceLastWorkout` `workout_repository.dart:1298-1322`; generator keys local midnights through `istDateStr` `workout_schedule_read_service.dart:238,271-276` → `workout_write_service.dart:1600`; `DateTime.now()` at `workout_repository.dart:1024,1118,1218,1328` and `pattern_detector.dart:84,118,168,359`; `blankGapBeforePlan` local `inDays`. Exposure today: none (users in IST, pre-launch). Acceptance case: DOW notice weekday under `TZ=Asia/Tokyo` with device-generated rows.
 
 Added 2026-11-12 (OI-500 close-out): one more local-midnight site, `train_provider.dart:929` (`parsedDate = DateTime.tryParse(dateStr)` from the schedule key, becomes `WorkoutDayData.date`). On a device east of IST (UTC+8, UTC+9) local midnight of the day is the PREVIOUS IST day, so `formatDateKey(day.date)` names yesterday. `resolveSessionDate` is safe with it (an IST-day mismatch returns `now`, the same IST day); every other reader of `WorkoutDayData.date` that keys by `formatDateKey` belongs to this inventory and was not traced here.
+- **Inventory addition (2026-12-19)**: `lib/features/train/repositories/workout_repository.dart:897` (`getRecentWorkoutCompletionHours`, `completedAt.toLocal().hour`) reads the training hour in device time. AS1c of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md` (OI-704) fixes that one site; the rest of this inventory is unchanged.
 
 ## OI-398 — rolling-context re-embeds the same coach interaction on several nights (no dedupe on original_interaction_id; 31 repeats in the week of 10-12)
 
@@ -7865,3 +7871,75 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Step 2 DONE 2026-12-18** (coach one-rule Batch 5 PR 3c, plan `docs/plans/coach-one-rule-batch5.md`): `veganRowAllowed` no longer runs on a library row of the app-rule path (`suggestMeal.ts`, one condition `&& !appFilter`); it still judges the user's saved foods and runs on the switch's old path; the stale header comment is rewritten. Read live before the change: none of the 626 vegan-tagged rows was rejected by the name check (0 absolute-word hits; 24 names with a rescuable word, each with a plant word before it), so no answer moved. Correction to done-when (2) below: a vegan-tagged row is also hidden by the port's two exact-name lists, as in the app; the tag is not the only thing that hides a food.
 - **Step 2 deployed 2026-12-18 10:58 IST**: `ai-proxy` v150 from the merge commit `efd1cf12a` (PR 564), read back equal (101 files) and different from v149's source, booted (an anon-bearer POST got the module's own 401). Rollback source: main at `8bb1457c2` (v149), or the secret `DISABLE_SUGGESTMEAL_APP_DIET_FILTER=true` for the old rule alone.
 - **Done when**: (1) on the founder's go: the five ids read live (a SELECT), a migration number minted, the draft copied byte for byte, rehearsed and applied, the file and its ledger entry committed and the draft deleted; (2) `veganRowAllowed` no longer runs on the library path of `suggestMeal` (it stays for the user's saved foods, `ownNameAllowed`), with a test that a cloud row correctly tagged is the only thing that hides a food from a vegan; (3) after one release with no rollback: the switch, `animalRowAllowed`'s library use, `carbsStdCapFor`, `LOW_CARB_CARBS_STD_CAP`, the old note, the golden and the switch-on tests are gone; the registry row becomes `own:` (saved foods only) or is removed; whole-tree Deno suite green; the x2 plan review of the removal recorded.
+
+## OI-702 — Captain's Log AS1a: five places assemble the calorie formula's inputs (one function, no second copy)
+
+- **Status**: OPEN
+- **Blocked on**: none (first landing of the design; needs its own plan and §4.12 ×2 review)
+- **Verified**: 2026-12-19 (design row G1): `BmrCalculator.calculateTargets` is called from `profile_target_recompute.dart:136`, `nutrition_targets_resolver.dart:85`, `plan_screen.dart:708`, `onboarding_provider.dart:479` and `user_repository.dart:1208` (`ensureComputedTargets`, no production caller); the sites differ in activity source, age fallback, goal default, target-weight guard and body-fat source
+- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
+- **Why**: the same rule assembled five ways is where targets drift (a past case: a restored account showed 2583 kcal where 2540 was stored), and a learned burn correction must enter in exactly one place.
+- **Fix**: design §5 AS1a: one input-assembly function with explicit policy arguments that reproduce each site exactly, proven by a characterisation matrix that pins all five sites and the call-site gating; no runtime flag (recorded deviation from §4.6); delete `ensureComputedTargets` and repoint its two tests; create `docs/architecture/athlete-state.md` with its contract test and the shared confidence type.
+
+## OI-703 — Captain's Log AS1b: no smoothed weight trend, and the goal date is worded four ways from two rules (one forecast function and sentence)
+
+- **Status**: OPEN
+- **Blocked on**: OI-702 (AS1a) landing first
+- **Verified**: 2026-12-19 (design rows G3, G4, G5): `projectGoalDate` at `nutrition_screen.dart:521`, `nutrition_targets.dart:19`, `pace_detail_sheet.dart:11`; `projectionCalloutKind` (`target_weight_check.dart:163`) with an inline date in `weight_projection_callout.dart:186-193`; `journeyTrajectory` (`target_weight_check.dart:234`) on two screens; the model-written Predictions text
+- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
+- **Why**: two goal dates in two places confuse the user (founder decision 20: one forecast sentence everywhere), and no function gives the kg-per-week trend the learned facts need.
+- **Fix**: design §5 AS1b: `weightTrend`, `goalForecast` and its one sentence behind `enable_one_forecast`, keeping every pinned rule of G4 bit for bit; the good-logging-day function; a per-slot parameter on `topFoods`; the device half of OI-306.
+
+## OI-704 — Captain's Log AS1c: in-session changes (removed exercises, cut sets, swaps) are stored nowhere, and the usual training hour is read in device time
+
+- **Status**: OPEN
+- **Blocked on**: OI-703 (AS1b) landing first
+- **Verified**: 2026-12-19 (design rows G8, G9): `swapExercise` / `removeExercise` / `removeLastSet` (`train_provider.dart:2092,2245,2344`) change notifier state only; `markCompleted` (`workout_write_service.dart:656`) replaces the day's `wlog_` row; `workout_repository.dart:897` uses `toLocal().hour`
+- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
+- **Why**: founder decision 19 reads session difficulty from what the user did, which today leaves no trace; a device outside IST gets a wrong usual hour.
+- **Fix**: design §5 AS1c: store the planned and final exercise lists at the Active Workout save step in the user-scoped workout box (other completion doors are "not recorded"); decide OQ-AS1 (sync); the weekday and session-length functions; the training hour in IST (also an OI-397 inventory site).
+
+## OI-705 — Captain's Log AS3: no proposal engine, card or synced decision log (accept, decline, revert, outcome)
+
+- **Status**: OPEN
+- **Blocked on**: AS2 of the design (OI-299 device half, OI-304) landing first; the decision table's migration apply needs its own founder go and waits on OI-310's code half
+- **Verified**: 2026-12-19 (design row G18): the only outcome store is the coach-card outbox (`coach_card_outcome_outbox.dart`), built for one first-write-wins event
+- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
+- **Why**: the loop "propose, one tap, measure" (founder decisions 12, 14, 17) has no home, and a decision made on one device must not apply twice on another.
+- **Fix**: design §5 AS3a (pure engine, closed catalogue, the Full / Gentle / Not now card, timers) and AS3b (append-only event log carrying absolute values, server-ordered, idempotent; outbox with the owner check; own-row RLS table with cascade and restore; the PRO feature key).
+
+## OI-706 — Captain's Log AS4: calorie target never learns from results (burn correction N1/N2/N5/N6), water target is static, diet plan ignores logged foods
+
+- **Status**: OPEN
+- **Blocked on**: OI-705 (AS3) landing first; the `burn_correction_pct` migration apply needs its own founder go; the N2 flip waits on OI-281's device check
+- **Verified**: 2026-12-19 (design rows G2, G6, G12): targets come from `calculateTargets` alone; the curated diet plan generator reads no food log (`curated_diet_plan_generator.dart`); the water target is 35 ml per kg plus fixed bonuses
+- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
+- **Why**: the formula can be off by a few hundred kcal for a given user and nothing corrects it; the diet plan proposes foods the user never eats.
+- **Fix**: design §5 AS4a (one new derivation input, a signed percentage of formula TDEE, set only by an accepted proposal; explicit 0 for "back to the formula"; no N1 ratchet; N1 only when weight is not moving at all; safety thresholds approved by the founder; ADR-0012 amendment) and AS4b (hydration that learns; N3, N4 in the curated generator only).
+
+## OI-707 — Captain's Log AS5: Train screen adds a flat 2.5 kg, preferences read 84 days, no learned volume step or favoured lifts
+
+- **Status**: OPEN
+- **Blocked on**: OI-705 (AS3) landing first for the proposals (AS5a needs nothing but its own plan)
+- **Verified**: 2026-12-19 (design rows G7, G11): `suggested = lastWeight + 2.5` (`train_provider.dart:81-127`); `ProgressionResolver.resolve` returns `{}` in phase 1 (`progression_resolver.dart:55`); `weakMuscles` / `demotedExercises` default `recentDays = 84`
+- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
+- **Why**: the graded progression rule exists but the Train screen does not use it, and a free user in phase 1 never benefits from it.
+- **Fix**: design §5 AS5a (a pure next-load function extracted from the resolver, used by the Train screen in every phase; no cold-start weight, OI-173), AS5b (full-history preferences; T1, T2), AS5c (T3 inside `resolveDeltas`; T4 with the one permitted generator edit, its hunks enumerated and pinned; rule 14, founder decision 22).
+
+## OI-708 — Captain's Log AS7: the workout reminder ignores preferred_workout_time (fixed 21:00 IST)
+
+- **Status**: OPEN
+- **Blocked on**: OI-704 (AS1c) landing first; the cron and RPC migration and the Edge Function deploy each need their own founder go
+- **Verified**: 2026-12-19 (design row G10): `workout-window-closing` runs once at `30 15 * * *` UTC (migration 031, command rewritten by 107); `user_profile.preferred_workout_time` is user-set and synced (22 of 50 live profiles) and no push reads it
+- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
+- **Why**: founder decision 21: the 21:00 reminder moves to the user's usual training time, with no additional push.
+- **Fix**: design §5 AS7: a 15-minute IST sweep with a new pick RPC and its own atomic per-user, per-IST-day send record ("no 21:00 `workout_window` push on a day the early reminder was sent"); users without the field keep 21:00; new copy through the psychology pass; R1 proposes filling the field, for every tier.
+
+## OI-709 — Captain's Log AS8: no cross-domain rules between the training and nutrition loops
+
+- **Status**: OPEN
+- **Blocked on**: OI-706 and OI-707 (AS4, AS5) landed and producing outcome data
+- **Verified**: 2026-12-19: no rule joins the two loops (design §5 AS8)
+- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
+- **Why**: a deficit with falling strength, or a high-step day, is visible only when both loops are read together.
+- **Fix**: design §5 AS8: each rule is a new catalogue entry with its own evidence bar.
