@@ -66,9 +66,11 @@ double _round3(double x) {
 
 /// The weight trend of [ins] as of [todayKey].
 ///
-/// [ins] must be the output of `weighIns` / `deviceWeighIns`: one entry per IST
-/// day key, sorted; this function does not de-duplicate. [sinceKey] is the day
-/// the goal last changed: the window never starts before it.
+/// [ins] is the output of `weighIns` / `deviceWeighIns` (one entry per IST day
+/// key). The function is also safe on a list that did not pass through them: a
+/// repeated day key keeps its LAST entry and counts once, and a weight that is
+/// not a finite number above 0 is ignored. [sinceKey] is the day the goal last
+/// changed: the window never starts before it.
 WeightTrend weightTrend(
   List<(String, double)> ins, {
   required String todayKey,
@@ -95,16 +97,22 @@ WeightTrend weightTrend(
   final length = today.difference(start).inDays + 1;
   if (length <= 0) return none(fromKey, todayKey, 0, 0);
 
+  // One weight per day of the window, keyed by day index.
+  final byDay = <int, double>{};
+  for (final (key, kg) in ins) {
+    if (!kg.isFinite || kg <= 0) continue;
+    final day = parseDayKey(key);
+    if (day == null) continue;
+    final d = day.difference(start).inDays;
+    if (d < 0 || d > length - 1) continue;
+    byDay[d] = kg;
+  }
   final half = length ~/ 2;
   final earlyDay = <double>[];
   final earlyKg = <double>[];
   final lateDay = <double>[];
   final lateKg = <double>[];
-  for (final (key, kg) in ins) {
-    final day = parseDayKey(key);
-    if (day == null) continue;
-    final d = day.difference(start).inDays;
-    if (d < 0 || d > length - 1) continue;
+  byDay.forEach((d, kg) {
     if (d < half) {
       earlyDay.add(d.toDouble());
       earlyKg.add(kg);
@@ -112,7 +120,7 @@ WeightTrend weightTrend(
       lateDay.add(d.toDouble());
       lateKg.add(kg);
     }
-  }
+  });
   if (length < kWeightTrendMinWindowDays ||
       earlyKg.length < kWeightTrendMinDaysPerHalf ||
       lateKg.length < kWeightTrendMinDaysPerHalf) {

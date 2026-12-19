@@ -41,6 +41,32 @@ List<String> ruleUsesOutsideHome(Map<String, String> sources) {
   return hits..sort();
 }
 
+// A Dart file can only reach a rule through an import (or an export chain) of
+// the file that defines it, whatever the spelling of the use: a call, a
+// tear-off, an alias, a call split across lines. The files below may be
+// imported only by the files listed.
+const _ruleFileImporters = <String, Set<String>>{
+  'weight_trend.dart': {_forecastHome},
+  'goal_forecast.dart': <String>{},
+  'fact_confidence.dart': {_trendHome},
+};
+
+/// Every `import` / `export` of a rule file from a file that may not have it,
+/// as `path: file`.
+List<String> ruleFileImportsOutsideAllowlist(Map<String, String> sources) {
+  final hits = <String>[];
+  sources.forEach((path, src) {
+    _ruleFileImporters.forEach((file, allowed) {
+      if (allowed.contains(path)) return;
+      final directive = RegExp(
+          '^\\s*(?:import|export)\\s+[\'"](?:[^\'"]*/)?${RegExp.escape(file)}[\'"]',
+          multiLine: true);
+      if (directive.hasMatch(_strip(src))) hits.add('$path: $file');
+    });
+  });
+  return hits..sort();
+}
+
 String _strip(String src) {
   var s = src.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
   s = s.split('\n').map((line) {
@@ -358,6 +384,34 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     });
     // When AS1b3 lands, replace this with its allowlist of readers.
     expect(ruleUsesOutsideHome(lib), isEmpty);
+    // The call scan above sees only `name(`. This one sees every spelling.
+    expect(ruleFileImportsOutsideAllowlist(lib), isEmpty);
+  });
+
+  test('the import scan is live: a tear-off, an alias and an export are found',
+      () {
+    final fake = {
+      // A tear-off through an aliased import: no `goalForecast(` anywhere.
+      'lib/a.dart':
+          "import 'package:icanbefitter/features/profile/services/goal_forecast.dart' as gf;\n"
+              'final f = gf.goalForecast;',
+      'lib/b.dart': "import '../../core/utils/weight_trend.dart';\n"
+          'final t = [1].map(weightTrend);',
+      'lib/c.dart':
+          "export 'package:icanbefitter/core/utils/fact_confidence.dart';",
+      // A mention in a comment or a longer file name is not an import.
+      'lib/d.dart': "// import 'goal_forecast.dart';\n"
+          "import 'my_goal_forecast.dart';",
+      _forecastHome: "import 'package:icanbefitter/core/utils/weight_trend.dart';",
+      _trendHome: "import 'package:icanbefitter/core/utils/fact_confidence.dart';",
+    };
+    expect(ruleFileImportsOutsideAllowlist(fake), [
+      'lib/a.dart: goal_forecast.dart',
+      'lib/b.dart: weight_trend.dart',
+      'lib/c.dart: fact_confidence.dart',
+    ]);
+    // The call scan alone misses the first two: that is why both run.
+    expect(ruleUsesOutsideHome(fake), isEmpty);
   });
 
   test('the reader scan is live', () {

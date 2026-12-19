@@ -73,6 +73,35 @@ void main() {
       expect(t, weightTrend(inside, todayKey: _today));
     });
 
+    test('a repeated day keeps its LAST entry and counts once', () {
+      final inside = _ins(_steady(_range(0, 27)));
+      final doubled = [
+        for (final w in inside) ...[(w.$1, 500.0), w],
+      ];
+      final t = weightTrend(doubled, todayKey: _today);
+      expect(t, weightTrend(inside, todayKey: _today));
+      expect((t.earlyDays, t.lateDays), (14, 14));
+    });
+
+    test('a weight that is not a finite number above 0 is ignored', () {
+      final inside = _ins(_steady([1, 4, 8, 12, 15, 19, 23, 27]));
+      final clean = weightTrend(inside, todayKey: _today);
+      for (final bad in [
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+        0.0,
+        -80.0,
+      ]) {
+        final t = weightTrend(
+          [...inside, (_key(6), bad), (_key(20), bad)]
+            ..sort((a, b) => a.$1.compareTo(b.$1)),
+          todayKey: _today,
+        );
+        expect(t, clean, reason: 'a weigh-in of $bad');
+      }
+    });
+
     test('sinceKey inside the window shortens it', () {
       // Goal changed 16 days ago (day index 12 of the 28): L = 16.
       final ins = _ins(_steady(_range(0, 27)));

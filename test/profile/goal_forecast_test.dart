@@ -86,6 +86,38 @@ void main() {
       }
     });
 
+    test('a weigh-in of 0 or less, or not finite, is no weigh-in', () {
+      for (final bad in [0.0, -5.0, double.nan, double.infinity]) {
+        // Skipped: the earlier good weigh-in is the last one.
+        expect(
+          forecastWeightKg([(_daysAgo(4), 81.0), (_daysAgo(1), bad)],
+              profileKg: 79.0, todayKey: _today),
+          (kg: 81.0, dayKey: _daysAgo(4)),
+          reason: '$bad',
+        );
+        // Alone: the profile weight; with no profile weight, nothing.
+        expect(
+          forecastWeightKg([(_daysAgo(1), bad)],
+              profileKg: 79.0, todayKey: _today),
+          (kg: 79.0, dayKey: null),
+          reason: '$bad',
+        );
+        expect(
+            forecastWeightKg([(_daysAgo(1), bad)],
+                profileKg: null, todayKey: _today),
+            isNull,
+            reason: '$bad');
+      }
+    });
+
+    test('of two entries on one day the last wins, as in weighIns', () {
+      expect(
+        forecastWeightKg([(_daysAgo(2), 82.0), (_daysAgo(2), 81.0)],
+            profileKg: 79.0, todayKey: _today),
+        (kg: 81.0, dayKey: _daysAgo(2)),
+      );
+    });
+
     test('a weigh-in dated after today is not "the last"', () {
       expect(
         forecastWeightKg([(_daysAgo(3), 80.0), ('2026-12-20', 70.0)],
@@ -113,6 +145,15 @@ void main() {
       }
       expect(_f(latestKg: null, trend: usable).kind, ForecastKind.none);
       expect(_f(latestKg: double.nan, trend: usable).kind, ForecastKind.none);
+      // A weight of 0 or less is no weight: never "reached" (a Cut would
+      // otherwise read any such weight as past its target).
+      for (final goal in ['lose_fat', 'build_muscle', 'general_fitness']) {
+        for (final kg in [0.0, -5.0]) {
+          expect(_f(goal: goal, latestKg: kg, trend: usable).kind,
+              ForecastKind.none,
+              reason: '$goal $kg');
+        }
+      }
       expect(_f(today: 'today', trend: usable).kind, ForecastKind.none);
     });
 
@@ -212,10 +253,31 @@ void main() {
       expect(_f(trend: _trend()).kind, ForecastKind.planOnly);
     });
 
-    test('6. no plan date either: none', () {
-      // A Build with a weight of 0 is not reached and cannot be projected.
-      expect(_f(goal: 'build_muscle', target: 75, latestKg: 0).kind,
-          ForecastKind.none);
+    test('the plan-date gate is open whenever a Cut or Build is not reached',
+        () {
+      // Why step 6's "else none" has no case of its own: after steps 1 to 4
+      // (finite positive weights, Cut or Build, not reached) the app's gate
+      // `canProjectGoalDate` cannot be closed. If this fails, a rule changed
+      // and the forecast's last `none` became reachable: give it a case.
+      var checked = 0;
+      for (final goal in ['lose_fat', 'build_muscle']) {
+        for (var latest = 40.0; latest <= 150.0; latest += 0.7) {
+          for (var target = 40.0; target <= 150.0; target += 0.3) {
+            if (targetReached(goal: goal, latest: latest, target: target)) {
+              continue;
+            }
+            checked++;
+            expect(
+                canProjectGoalDate(goal: goal, current: latest, target: target),
+                isTrue,
+                reason: '$goal $latest -> $target');
+            expect(_f(goal: goal, target: target, latestKg: latest).kind,
+                ForecastKind.planOnly,
+                reason: '$goal $latest -> $target');
+          }
+        }
+      }
+      expect(checked, greaterThan(20000));
     });
   });
 
@@ -244,15 +306,15 @@ void main() {
       expect(over.days, 140);
     });
 
-    test('over the cap and no plan date: none', () {
-      expect(
-          _f(
-                  goal: 'build_muscle',
-                  target: 75,
-                  latestKg: 0,
-                  trend: _trend(rate: 1.21, now: 70))
-              .kind,
-          ForecastKind.none);
+    test('the cap is a share of the trend line\'s weight, not the last '
+        'weigh-in\'s', () {
+      // Trend line at 70 kg: the cap is 1.05 kg a week. The last weigh-in
+      // (80 kg) would allow 1.2. A rate of 1.1 is over the first only.
+      final f = _f(target: 60, latestKg: 80, trend: _trend(rate: -1.1, now: 70));
+      expect(f.kind, ForecastKind.planOnly);
+      // And the plan date it falls back to starts from the last weigh-in:
+      // 20 kg at 0.4 a week = 350 days.
+      expect(f.days, 350);
     });
   });
 

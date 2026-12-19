@@ -133,7 +133,9 @@ GoalForecast _dated(
 ///    weigh-in and every profile edit.
 /// 3. Else that older weigh-in; else null.
 ///
-/// [ins] is the output of `weighIns` (one per day, sorted).
+/// A weigh-in counts only when its weight is a finite number above 0: the same
+/// bar as the profile weight. Of two entries on one day the LAST in [ins] wins,
+/// as in `weighIns`, whose output [ins] normally is.
 ForecastWeight? forecastWeightKg(
   List<(String, double)> ins, {
   required double? profileKg,
@@ -145,7 +147,8 @@ ForecastWeight? forecastWeightKg(
   if (today != null) {
     for (final w in ins) {
       final day = parseDayKey(w.$1);
-      if (day == null || day.isAfter(today) || !w.$2.isFinite) continue;
+      if (day == null || day.isAfter(today)) continue;
+      if (!w.$2.isFinite || w.$2 <= 0) continue;
       if (lastDay == null || !day.isBefore(lastDay)) {
         last = w;
         lastDay = day;
@@ -176,7 +179,8 @@ GoalForecast goalForecast({
 }) {
   final today = parseDayKey(todayKey);
   if (targetKg == null || !targetKg.isFinite || targetKg <= 0) return _none;
-  if (latest == null || !latest.kg.isFinite || today == null) return _none;
+  if (latest == null || !latest.kg.isFinite || latest.kg <= 0) return _none;
+  if (today == null) return _none;
   final latestKg = latest.kg;
 
   if (goal == 'general_fitness') {
@@ -243,6 +247,10 @@ GoalForecast goalForecast({
     }
   }
 
+  // The app's one gate of a plan date. With today's rules it is always open
+  // here (a Cut or Build that is not "reached" is more than 0.5 kg short on
+  // the right side: test "the plan-date gate is open whenever ..." pins that);
+  // it is still asked, so a change to the gate reaches the forecast.
   if (canProjectGoalDate(goal: goal, current: latestKg, target: targetKg)) {
     final planDays = (BmrCalculator.projectGoalDate(
               currentKg: latestKg,
