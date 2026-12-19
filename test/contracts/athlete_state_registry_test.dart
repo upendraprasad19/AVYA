@@ -60,26 +60,52 @@ List<String> formulaNameMentions(Map<String, String> sources) {
   return out..sort();
 }
 
-/// The literal keys `profile['k']` read inside the function that starts at
-/// [signature] in [src] (to the next top-level declaration), and every
-/// `profile[` read there that is NOT a plain literal key.
-({Set<String> keys, List<String> other}) profileReads(
+/// What the function that starts at [signature] in [src] (to the next
+/// top-level declaration) does with its `profile` parameter:
+/// [keys] the literal keys it reads as `profile['k']`; [other] every OTHER use
+/// of the identifier (a variable key, `.containsKey`, an alias
+/// `final p = profile`, a helper call `f(profile)`), none of which can be
+/// checked against a key list; [passedTo] the calls it hands the whole map to,
+/// reported apart so a caller can allow named ones.
+({Set<String> keys, List<String> other, List<String> passedTo}) profileReads(
   String src,
   String signature,
 ) {
   final code = _strip(src);
   final start = code.indexOf(signature);
-  if (start < 0) return (keys: <String>{}, other: ['signature not found']);
+  if (start < 0) {
+    return (keys: <String>{}, other: ['signature not found'], passedTo: <String>[]);
+  }
   final next = RegExp(r'\n}\n').firstMatch(code.substring(start));
   final body = code.substring(start, next == null ? code.length : start + next.end);
+  final ident = RegExp(r'(?<![A-Za-z0-9_$.])profile(?![A-Za-z0-9_$])');
   final literal = RegExp(r"profile\[\s*'([a-z_]+)'\s*\]");
-  final keys = {for (final m in literal.allMatches(body)) m.group(1)!};
-  final other = [
-    for (final m in RegExp(r'profile\s*(\[|\.|\?\.|\?\[)').allMatches(body))
-      if (literal.matchAsPrefix(body, m.start) == null)
-        body.substring(m.start, (m.start + 40).clamp(0, body.length)).split('\n').first,
-  ];
-  return (keys: keys, other: other);
+  final keys = <String>{};
+  final other = <String>[];
+  final passedTo = <String>[];
+  for (final m in ident.allMatches(body)) {
+    final lit = literal.matchAsPrefix(body, m.start);
+    if (lit != null) {
+      keys.add(lit.group(1)!);
+      continue;
+    }
+    final before = body.substring(0, m.start);
+    // The parameter's own declaration.
+    if (RegExp(r'Map(<String, dynamic>)?\??\s+$').hasMatch(before)) continue;
+    // Handed whole to a call, as its first argument: `name(profile` or
+    // `name(\n profile`.
+    final call = RegExp(r'([A-Za-z_][A-Za-z0-9_.]*)\(\s*$').firstMatch(before);
+    final after = body.substring(m.end).trimLeft();
+    if (call != null && (after.startsWith(',') || after.startsWith(')'))) {
+      passedTo.add(call.group(1)!);
+      continue;
+    }
+    other.add(body
+        .substring(m.start, (m.start + 40).clamp(0, body.length))
+        .split('\n')
+        .first);
+  }
+  return (keys: keys, other: other, passedTo: passedTo);
 }
 
 Map<String, String> _dartSources(String root) => {
@@ -183,6 +209,10 @@ void main() {
     expect(reads.other, isEmpty,
         reason: 'a read that is not profile[\'literal\'] cannot be checked '
             'against the list: ${reads.other}');
+    // B-pass delta, finding 6: handing the map on (a helper, an alias) reads
+    // keys this scan cannot see, so the derivation hands it to nothing.
+    expect(reads.passedTo, isEmpty,
+        reason: 'the derivation must read its keys itself: ${reads.passedTo}');
     expect(reads.keys, derivedTargetInputKeys.toSet(),
         reason: 'read but not watched: '
             '${reads.keys.difference(derivedTargetInputKeys.toSet())}; watched '
@@ -195,6 +225,24 @@ void main() {
         'static int computeFromProfile(Map profile) {');
     expect(water.keys, isNotEmpty);
     expect(water.keys.difference(derivedTargetInputKeys.toSet()), isEmpty);
+    expect(water.other, isEmpty, reason: '${water.other}');
+    expect(water.passedTo, isEmpty, reason: '${water.passedTo}');
+    // The recompute itself reads no key: it hands the map to the adapter and
+    // to the water rule, and to nothing else.
+    final recompute = profileReads(
+        File('lib/features/profile/services/profile_target_recompute.dart')
+            .readAsStringSync(),
+        'Map<String, dynamic>? recomputeDerivedTargets(');
+    expect(recompute.keys, isEmpty);
+    expect(recompute.other, isEmpty, reason: '${recompute.other}');
+    expect(recompute.passedTo,
+        ['targetInputsFromProfile', 'WaterTargetService.computeFromProfile']);
+    // The adapter hands it to exactly its two policies.
+    final adapter = profileReads(File(_home).readAsStringSync(),
+        'TargetInputs? targetInputsFromProfile(');
+    expect(adapter.keys, isEmpty);
+    expect(adapter.other, isEmpty, reason: '${adapter.other}');
+    expect(adapter.passedTo, ['_derivationInputs', '_screenFallbackInputs']);
   });
 
   test('the read scan is live', () {
@@ -205,6 +253,13 @@ TargetInputs? _derivationInputs(Map<String, dynamic> profile) {
   final k = 'gender';
   final c = profile[k];
   final d = profile.values.first;
+  final e = profile.containsKey('x');
+  final p = profile;
+  final f = _extraRead(profile);
+  final g = helper(
+    profile,
+    1,
+  );
   return null;
 }
 
@@ -215,7 +270,8 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
 ''';
     final r = profileReads(src, 'TargetInputs? _derivationInputs(');
     expect(r.keys, {'current_weight_kg', 'burn_correction_pct'});
-    expect(r.other, hasLength(2), reason: '${r.other}');
+    expect(r.other, hasLength(4), reason: '${r.other}');
+    expect(r.passedTo, ['_extraRead', 'helper']);
     expect(profileReads(src, 'no such function(').other, ['signature not found']);
   });
 

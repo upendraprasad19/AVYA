@@ -450,6 +450,31 @@ Map<String, dynamic> _storedOutcome(Map<String, dynamic> cell, String column) {
   return _decodeValue(v)! as Map<String, dynamic>;
 }
 
+/// Runs every cell and compares each of the three outcomes with the recorded
+/// one. [diffs] is one entry per differing (cell, column), starting
+/// `<id> [<column>]`; [compared] counts the pairs compared, per column.
+({List<String> diffs, Map<String, int> compared}) compareWithRecording(
+  Map<String, dynamic> bases,
+  List<Map<String, dynamic>> cells,
+  DateTime now,
+) {
+  final diffs = <String>[];
+  final compared = <String, int>{};
+  for (final cell in cells) {
+    final got = _run(_inputOf(bases, cell), now);
+    for (final c in _columns) {
+      final want = _storedOutcome(cell, c);
+      final same = typedEquals(got[c], want);
+      compared[c] = (compared[c] ?? 0) + 1;
+      if (!same) {
+        diffs.add('${cell['id']} [$c]\n    recorded: $want\n    now:      '
+            '${got[c]}');
+      }
+    }
+  }
+  return (diffs: diffs, compared: compared);
+}
+
 void main() {
   final record = Platform.environment['RECORD_TARGET_INPUTS_FIXTURE'] == '1';
   if (record) {
@@ -479,32 +504,58 @@ void main() {
 
   test('every cell gives the recorded outcome: same map, same null, same '
       'thrown error', () {
-    final diffs = <String>[];
-    // B-pass b68c860a4, finding 4: a loop narrowed to two columns (or one
-    // that skips a column) compares less and still reports no difference, so
-    // the pairs actually compared are counted, per column.
-    final compared = <String, int>{};
-    for (final cell in cells) {
-      final got = _run(_inputOf(bases, cell), now);
-      for (final c in _columns) {
-        final want = _storedOutcome(cell, c);
-        compared[c] = (compared[c] ?? 0) + 1;
-        if (!typedEquals(got[c], want)) {
-          diffs.add('${cell['id']} [$c]\n    recorded: $want\n    now:      '
-              '${got[c]}');
-        }
-      }
-    }
-    expect(diffs, isEmpty,
-        reason: '${diffs.length} outcome(s) differ from the recording. A '
+    final r = compareWithRecording(bases, cells, now);
+    expect(r.diffs, isEmpty,
+        reason: '${r.diffs.length} outcome(s) differ from the recording. A '
             'refactor of recomputeDerivedTargets / resolveBaseMacroTargets '
-            'must change none. First ones:\n${diffs.take(8).join('\n')}');
-    expect(compared, {
+            'must change none. First ones:\n${r.diffs.take(8).join('\n')}');
+    expect(r.compared, {
       'a': cells.length,
       'a_bf_off': cells.length,
       'b': cells.length,
     }, reason: 'every cell must be compared in all three columns');
     expect(cells.length, 511, reason: 'the recorded cell count');
+  });
+
+  // B-pass delta round, finding 8: a count of pairs cannot tell whether each
+  // pair was really compared (a `continue` after the count, or the recording
+  // compared with itself, both report no difference). So the SAME function is
+  // run over a recording that is wrong in one known cell per column, and it
+  // must name exactly those three.
+  test('the comparison finds a wrong recording: one corrupted cell per column '
+      'is reported, and nothing else', () {
+    Map<String, dynamic> corrupt(Map<String, dynamic> cell, String column) {
+      final stored = _storedOutcome(cell, column);
+      final wrong = stored.containsKey('null')
+          ? <String, dynamic>{'throws': 'TypeError'}
+          : <String, dynamic>{'null': true};
+      // `a` is written last so a column stored as "=a" keeps its own value.
+      return <String, dynamic>{
+        ...cell,
+        for (final c in _columns)
+          if (c != 'a') c: c == column ? wrong : _encodeValue(_storedOutcome(cell, c)),
+        'a': column == 'a' ? wrong : cell['a'],
+      };
+    }
+
+    const targets = <String, String>{
+      'base/no_pack': 'a',
+      'dob/garbage': 'a_bf_off',
+      'key/current_weight_kg/zero': 'b',
+    };
+    final wrongCells = [
+      for (final cell in cells)
+        targets.containsKey(cell['id'])
+            ? corrupt(cell, targets[cell['id']]!)
+            : cell,
+    ];
+    final r = compareWithRecording(bases, wrongCells, now);
+    // In cell order.
+    expect(r.diffs.map((d) => d.split('\n').first).toList(), [
+      'base/no_pack [a]',
+      'key/current_weight_kg/zero [b]',
+      'dob/garbage [a_bf_off]',
+    ]);
   });
 
   test('the comparison is typed and live', () {

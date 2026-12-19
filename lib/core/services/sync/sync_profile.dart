@@ -968,7 +968,7 @@ extension SyncServiceProfile on SyncService {
       // including the `full_name` path that `_fetchUsersRowForRestore` and
       // diagnose `d4e9a2` exist to protect. A recompute that cannot run must
       // cost the derived refresh, never the restore. Same reasoning as the two
-      // kill-switch readers at `user_repository.dart:315-325 and :340-350`.
+      // kill-switch readers at `user_repository.dart:497-505 and :520-530`.
       try {
         if (_hive.configBox.get(SyncService.kDisableProfileTargetRecomputeKey) !=
                 true &&

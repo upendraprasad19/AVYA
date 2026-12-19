@@ -111,6 +111,22 @@ const _callers = <String, int>{
   'lib/features/profile/services/weigh_in_target_refresh.dart': 1,
 };
 
+// Every `bodyFatCalcDisabled:` argument in lib/, per file.
+const _switchArguments = <String, int>{
+  'lib/core/services/auth_session_bootstrapper.dart': 1,
+  'lib/core/services/legacy_goal_healer.dart': 2,
+  'lib/core/services/sync/sync_profile.dart': 1,
+  'lib/features/ai_coach/services/tool_dispatcher.dart': 1,
+  'lib/features/ai_coach/widgets/diff_preview/switch_goal_diff.dart': 1,
+  'lib/features/home/providers/home_provider.dart': 1,
+  'lib/features/profile/providers/profile_provider.dart': 1,
+  'lib/features/profile/screens/edit_profile_screen.dart': 1,
+  'lib/features/profile/services/goal_change_patch.dart': 1,
+  'lib/features/profile/services/profile_cloud_merge.dart': 1,
+  _recomputeHome: 1,
+  'lib/features/profile/services/weigh_in_target_refresh.dart': 1,
+};
+
 void main() {
   test('the callers of recomputeDerivedTargets are the seven recorded ones and '
       'each passes the body-fat kill switch', () {
@@ -142,7 +158,7 @@ void main() {
   test('every bodyFatCalcDisabled argument in lib/ carries the stored switch, '
       'never a literal', () {
     final problems = <String>[];
-    var seen = 0;
+    final perFile = <String, int>{};
     for (final f in Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
@@ -150,13 +166,64 @@ void main() {
       final path = f.path.replaceAll(r'\', '/');
       final src = _strip(f.readAsStringSync());
       for (final expr in switchArguments(src)) {
-        seen++;
+        perFile[path] = (perFile[path] ?? 0) + 1;
         final problem = switchArgumentProblem(expr, src);
         if (problem != null) problems.add('$path: $problem');
       }
     }
-    expect(seen, greaterThanOrEqualTo(13), reason: 'the scan saw the callers');
     expect(problems, isEmpty);
+    // B-pass delta round, finding 7: a floor cannot see one argument dropped
+    // and another added, so the arguments are an inventory, per file.
+    expect(perFile, _switchArguments,
+        reason: 'a bodyFatCalcDisabled argument was added or removed: decide '
+            'what it carries and record it here');
+  });
+
+  // The other half of finding 7: an argument can only be OMITTED where the
+  // parameter has a default. Two declarations have one (the recompute, whose
+  // seven callers are pinned above, and the adapter, whose one derivation
+  // caller is pinned here); every other declaration is `required`.
+  test('only the recompute and the adapter default the switch; the adapter\'s '
+      'derivation caller passes it', () {
+    final decls = <String, List<String>>{};
+    for (final f in Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))) {
+      final path = f.path.replaceAll(r'\', '/');
+      final src = _strip(f.readAsStringSync()).replaceAll(RegExp(r'\s+'), ' ');
+      final found = [
+        for (final m in RegExp(r'(required )?bool\?? bodyFatCalcDisabled( = [a-z]+)?')
+            .allMatches(src))
+          m.group(0)!,
+      ];
+      if (found.isNotEmpty) decls[path] = found;
+    }
+    expect(decls, <String, List<String>>{
+      'lib/core/services/legacy_goal_healer.dart': ['required bool bodyFatCalcDisabled'],
+      'lib/core/utils/target_inputs.dart': [
+        'bool bodyFatCalcDisabled = false', // targetInputsFromProfile
+        'bool bodyFatCalcDisabled', // _derivationInputs, positional
+      ],
+      'lib/features/profile/services/goal_change_patch.dart': ['required bool bodyFatCalcDisabled'],
+      'lib/features/profile/services/profile_cloud_merge.dart': ['required bool bodyFatCalcDisabled'],
+      _recomputeHome: ['bool bodyFatCalcDisabled = false'],
+      'lib/features/profile/services/weigh_in_target_refresh.dart': ['required bool bodyFatCalcDisabled'],
+    });
+    // Every call of the adapter under the derivation policy passes the switch.
+    var derivationCalls = 0;
+    for (final f in Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))) {
+      for (final c in callsOf(_strip(f.readAsStringSync()), 'targetInputsFromProfile')) {
+        if (!c.contains('ProfileTargetPolicy.derivation')) continue;
+        derivationCalls++;
+        expect(c.contains('bodyFatCalcDisabled: bodyFatCalcDisabled,'), isTrue,
+            reason: '${f.path}: $c');
+      }
+    }
+    expect(derivationCalls, 1);
   });
 
   test('the switch-argument check is live', () {
