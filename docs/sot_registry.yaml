@@ -947,7 +947,7 @@ concepts:
           created_at (the split keeps the source's created_at); the MOVE chip
           shows with a row id.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 934-976
+        line_range: 936-978
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, total_calories, total_protein, items]
@@ -1072,7 +1072,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 929-976
+        line_range: 931-978
         method: _getMealsToday (the coach snapshot's meals_today rows)
         semantic: derived
         fields_read: [unknown_fields]
@@ -2167,7 +2167,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 90-342
+        line_range: 92-344
         method: buildAiContext (profile.diet_preference canonical + diet_preference_label)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2291,7 +2291,7 @@ concepts:
         semantic: transformed
         fields_read: [via resolveNutritionTargets]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 90-342
+        line_range: 92-344
         method: buildAiContext (daily_targets carbs/fat through resolveNutritionTargets since OI-538 Landing 3b, rounded, explicit null plus targets_are_default on the fallback; profile.diet_strategy / diet_strategy_label; no new key with the flag off)
         semantic: transformed
         fields_read: [via resolveNutritionTargets]
@@ -2422,7 +2422,7 @@ concepts:
         line_range: 121-159
         method: DietPlanNotifier.build (Nutrition-tab hints follow the state; no watch with the kill switch off, and then a stamped plan gives no hints)
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 170-181
+        line_range: 172-183
         method: buildAiContext (profile.diet_supplements: true only while active; no key otherwise)
     hive:
       box: userBox
@@ -3180,7 +3180,7 @@ concepts:
           Acts on the row's own id / log_key, which every writer stamps
           with the chosen occurrence key; never recomputes a key.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 934-976
+        line_range: 936-978
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, items[], total_calories]
@@ -3450,7 +3450,7 @@ concepts:
           `is_custom`), through the GUARDED box, newest `created_at` per id.
           Test test/nutrition/diet_plan_food_search_restored_custom_test.dart.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 742-792
+        line_range: 744-794
         method: _readCustomExercises
         semantic: hive-read (coach snapshot)
         notes: |
@@ -6416,7 +6416,7 @@ concepts:
         line_range: 2508-2527
         method: _persistCompletion (the PR-list invalidation in a finally, after the writes and the other invalidations)
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        line_range: 229-236
+        line_range: 231-238
         method: execute (a failed log_set refreshes the workout surfaces)
       - file: lib/features/ai_coach/services/conversational_log_handler.dart
         line_range: 488-494
@@ -6456,22 +6456,22 @@ concepts:
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1808-1835
+        line_range: 1810-1837
         method: _snapshotPrFlags / snapshotPrFlagsOf (the one rule read per buildAiContext; a throw = unavailable)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1231-1298
+        line_range: 1233-1300
         method: _buildWorkoutSnapshotForDate (rows' is_pr by the index entry's key via snapshotLoggedExercise isPr)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1842-1906
+        line_range: 1844-1908
         method: _prTimelineSummary / _rulePrTimelineSummary (pr_timeline_summary; unavailable or a throw = null, keys omitted)
         semantic: derived
         fields_read: [exercise_name, date, sets, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1916-1988
+        line_range: 1918-1990
         method: _ruleExerciseHistory (exercise_history, called from enrichContextForQuery)
         semantic: derived
         fields_read: [exercise_name, date, sets, weight_kg]
@@ -7515,7 +7515,7 @@ concepts:
         fields_read: [schedule_<date> presence]
         notes: feeds RankService._qualifies (MCPO, officer track).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1456-1499
+        line_range: 1458-1501
         method: _getPlanStatus
         semantic: pass-through
         notes: the coach prompt rule is a separate Edge Function change.
@@ -7731,7 +7731,7 @@ concepts:
         fields_read: [current_streak_weeks]
         notes: the 4/8/12-week streak badges.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 90-342
+        line_range: 92-344
         method: buildAiContext
         semantic: pass-through
         fields_read: [current_streak_weeks]
@@ -7917,7 +7917,7 @@ concepts:
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
-        line_range: 1-206
+        line_range: 1-252
         method: "updateProfile / patchProfile / patchProfileWith / updateField"
         notes: |
           Canonical writer scaffolded in audit 2026-05-20 / A4. All 7
@@ -9063,7 +9063,7 @@ concepts:
         semantic: pass-through
         fields_read: [stripWeek(getScheduleForDate, nowWall()) -> calendarDayStatusOf(row, isPast, isToday)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 846-870
+        line_range: 848-872
         method: _getThisWeekWorkouts (this_week_workouts, OI-538 Landing 3b)
         semantic: transformed
         fields_read: [stripWeek(getScheduleForDate, nowWall()) status; counts isStripTrainingDay days as planned, completed days as completed, completed_today]
@@ -9073,7 +9073,7 @@ concepts:
         semantic: pass-through
         fields_read: [calendarWeekProvider status, isToday, isSwapped; row reason for the pre-onboarding mark]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1507-1574
+        line_range: 1509-1576
         method: _getCurrentPlanSummary (weekly_sessions)
         semantic: pass-through
         fields_read: [isStripTrainingDay(calendarDayStatusOf(getScheduleForDate(date), isPast false, isToday)), workout_name via DaySwapCopy.titleOf, exercises[].exercise_name, sets, reps]
@@ -9124,7 +9124,7 @@ concepts:
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 90-342
+        line_range: 92-344
         method: buildAiContext (streak_freezes_available, streak_freezes_max)
         semantic: transformed
         fields_read: [shownStreakFreezes(progress, isPro), streakFreezeCap(isPro)]
@@ -9152,7 +9152,7 @@ concepts:
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 90-342
+        line_range: 92-344
         method: buildAiContext (today_steps)
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
@@ -9206,7 +9206,7 @@ concepts:
         semantic: pass-through
         fields_read: [HealthReadService.latestWeightKg()]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1033-1041
+        line_range: 1035-1043
         method: _getLatestWeight (latest_weight)
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()) last two entries]
@@ -9229,7 +9229,7 @@ concepts:
         fields_read: [deviceWeighIns(healthBox.toMap())]
         notes: OI-538 4e-ii-a2-ii-a; 28-day IST-day mean vs the prior 28 (was its own weight_* key scan).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1000-1028
+        line_range: 1002-1030
         method: _weightTrendBlock
         semantic: aggregated
         fields_read: [deviceWeighIns(healthBox.toMap())]
@@ -9264,7 +9264,7 @@ concepts:
         semantic: pass-through
         fields_read: [mealCardSlotOf(meal)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 934-976
+        line_range: 936-978
         method: _getMealsToday (meals_today)
         semantic: transformed
         fields_read: [NutritionReadService.loggedRowsForDate(nowWall()), mealCardSlotOf(log)]
@@ -9403,7 +9403,7 @@ concepts:
         method: offerTileIfPartial
         notes: The decision and the reshow write (owner captured first, re-checked before the write); every non-shown outcome logs completion_tile_not_shown and writes nothing.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        line_range: 663-688
+        line_range: 665-690
         method: _executeRequestCompletionTile
         notes: Computes hasPendingLogSet from pendingIntents (else the provider) and returns success for every CompletionTileOutcome. The post-step early branch skips invalidation, sync and pushSnapshot, refreshes the chat and stamps the marker.
       - file: lib/features/ai_coach/providers/pending_tool_intents_provider.dart
@@ -13434,7 +13434,7 @@ concepts:
         method: attach (_moveInjuries + _moveIsContra)
         notes: U3 (d3f8a1) drop-not-substitute warmup/cooldown injury filter + non-empty floor; main-selectable moves defer to library tags; kill-switch warmupInjuryFilterEnabled. Threaded from plan_generator generateV4 + template_service. Behavioral test warmup_injury_filter_behavioral_test.dart.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        line_range: 819-843
+        line_range: 821-845
         method: _saveCoachInjuryToProfile (via InjuryVocab.coachPartToken + coachInjuryProfilePatch)
         notes: Unit 3C (d77 / d78, diagnose f3c9a6) - a confirmed coach modifyWorkoutForInjury adds its canonical token to profile['injuries'] (quad -> knee, calf -> ankle, chest / upper_back -> shoulder), drops 'none', never twice, under ProfileWriteService.patchProfileWith with an owner re-check; then locks 'injuries'. Behavioral test coach_injury_profile_write_behavioral_test.dart.
     reader_manifest_complete: true
@@ -14132,7 +14132,7 @@ concepts:
           test/contracts/oi166_unit2_regen_content_cycling_behavioral_test.dart.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
         method: "_executeRegeneratePlanBlock / _executeSwitchGoal — current_plan splice (OI-166 Unit 2, NEW writer; the second put is at line 1581)"
-        line: 1364
+        line: 1366
         notes: >
           The AI-coach regen path (RegeneratePlanPlanner.plan()) never wrote
           current_plan before this — the exact gap this concept's own
@@ -15918,7 +15918,7 @@ concepts:
       - file: lib/features/train/repositories/workout_repository.dart
         method: createCustomExercise (:1375)
         semantic: EquipmentVocab.normalize([equipment])
-        notes: the OWNED custom-exercise write (AI createCustomExercise tool sink, tool_dispatcher.dart:527) — caller free-text → canonical; may be [] (no requirement)
+        notes: the OWNED custom-exercise write (AI createCustomExercise tool sink, tool_dispatcher.dart:529) — caller free-text → canonical; may be [] (no requirement)
       - file: lib/core/services/sync/sync_community.dart
         method: syncCommunityItems download loop → EquipmentVocab.normalizedEquipmentRow (⑥ slice B2, the exerciseBox.put after the early return)
         semantic: flag-gated write-normalize (fromProfile) at the community-download seam, ONLY behind disable_community_pull_removal (OI-568: the pull is off by default, this seam has no live caller until OI-570 removes it)
@@ -20610,7 +20610,7 @@ concepts:
           Locks only fields that ACTUALLY changed this save (diet_preference /
           lifestyle_activity / injuries), never a field re-saved unchanged.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        line_range: 819-843
+        line_range: 821-845
         method: _saveCoachInjuryToProfile (ToolDispatcher.lockFields(['injuries']), 4 s timeout)
         notes: |
           Unit 3C (d77, diagnose f3c9a6): after a confirmed coach injury
@@ -20652,7 +20652,7 @@ concepts:
         fields_read: [coach_extraction_locked_fields]
         notes: the only reader of the lock list itself
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1087-1106
+        line_range: 1089-1108
         method: _getCoachMemoryForContext
         semantic: pass-through
         fields_read: [locked_field_conflicts]
@@ -21569,7 +21569,7 @@ concepts:
         fields_read: [UserStatSnapshot weight difference -> weightChangeText, roundChange]
         notes: OI-538 4e-ii-a2-ii-a. The app's change text and colour sign; the quantity stays the snapshot-to-snapshot difference.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1000-1028
+        line_range: 1002-1030
         method: _weightTrendBlock (snapshot weight_trend)
         semantic: aggregated
         fields_read: [deviceWeighIns, weightChangeOver, weightChangeLine, roundChange]
@@ -23564,6 +23564,56 @@ concepts:
         semantic: refuses a non-selectable goal before planning
     contract_test_path: test/contracts/goal_list_selectable_test.dart
 
+  # AS1b2 (OI-306 device half, 2026-12-19, diagnose 6d2f9b): the day the goal last changed, stamped in ONE place. Dark
+  # behind configBox['enable_goal_change_stamp'] (default OFF) until its flip commit.
+  - concept: goal_change_stamp
+    domain: auth_profile
+    behavioral_test_path: test/contracts/goal_change_stamp_writer_to_reader_test.dart
+    description: |
+      userBox['profile']['goal_changed_at'] is the UTC instant (ISO-8601 with Z, utcInstantStamp) of the last change of
+      the user's goal by ANY door. With the flag on, ProfileWriteService applies the pure rule withGoalChangeStamp to
+      the map of every profile write, under its lock, against the stored profile: (1) a goal change stamps now and
+      replaces a value the caller sent; (2) otherwise a stamp the stored profile holds is kept (a full replace or a
+      map built from an older read cannot erase it); (3) otherwise the caller's own non-empty string is kept and
+      anything else under the key is removed. A goal change (isGoalChange) needs a goal on both sides
+      (storedGoalOf: a known token, a legacy token read as the goal it was renamed to) and the two differ: a FIRST
+      goal, the legacy heal and an unknown token are not changes. This is not GoalChange.goalChanged
+      (goal_change_patch.dart), which decides the target recompute and is true for a first goal and a legacy rename.
+      No caller stamps: the coach's goal switch writes goal_changed_via / previous_goal only on a real change.
+      Readers get the IST day through goalChangeDayKey (a stamp with no zone, written by the old coach line on that
+      phone, is read as local time; a bare date and an unreadable stamp are null). The coach snapshot key
+      goal_changed_at carries that day (it goes into the model prompt: docs/snapshot_contract.yaml).
+      Flag OFF (default): the service writes the caller's map as before, the coach tool writes its three old keys
+      (local time, unconditional) and the snapshot hands over the raw stored string; proved by
+      test/contracts/goal_change_stamp_flag_off_identity_test.dart. The debug-only dev panel is the flag's only
+      writer; sign-out clears configBox. Stated limits: device-local (not pushed, lost on a reinstall or a sign-out,
+      sync half AS6d); a restore that changes the goal stamps restore time (later than the true change, never
+      earlier). The first app reader of the day is AS1b3's forecast provider (OI-711).
+    writers:
+      - file: lib/features/profile/services/goal_change_stamp.dart
+        method: withGoalChangeStamp / isGoalChange / storedGoalOf
+        semantic: the one rule that decides the key (pure)
+      - file: lib/features/profile/services/profile_write_service.dart
+        method: _stamped (called by updateProfile / patchProfile / patchProfileWith)
+        semantic: applies the rule under the profile lock to the map about to be written; flag OFF returns the map untouched
+      - file: lib/features/ai_coach/services/tool_dispatcher.dart
+        method: _executeSwitchGoal
+        semantic: flag ON writes goal_changed_via / previous_goal only on isGoalChange and no stamp; flag OFF the three old keys
+      - file: lib/features/dev/dev_panel_screen.dart
+        method: _toggleGoalChangeStamp
+        semantic: the only writer of configBox['enable_goal_change_stamp'] (debug builds only)
+    readers:
+      - file: lib/features/profile/services/goal_change_stamp.dart
+        method: goalChangeDayKey
+        semantic: the stamp as an IST day, or null
+      - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
+        method: _getGoalChangedAt
+        semantic: flag ON the IST day for the coach snapshot; flag OFF the raw stored string and the zero-writer fallback
+      - file: lib/features/profile/services/goal_change_stamp_flag.dart
+        method: GoalChangeStampFlag.enabled
+        semantic: the flag read (only a stored true is ON)
+    contract_test_path: test/contracts/goal_change_stamp_writer_to_reader_test.dart
+
   # OI-191 (2026-11-18, diagnose b5d2e8): the goal and the target weight agree on EVERY door that changes the goal, and the
   # calorie / protein targets follow the goal on every door.
   - concept: goal_target_weight_agreement
@@ -25251,7 +25301,7 @@ concepts:
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
         notes: OI-538 Landing 4b-ii-a. The rank rule's gate walk; the promotion's _qualifies is _unmetGates(firstOnly true).isEmpty. rank_unmet_gates_fixture.json pins it.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1681-1755
+        line_range: 1683-1757
         method: nextRankSnapshotOf / etaNextPromotionOf
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]

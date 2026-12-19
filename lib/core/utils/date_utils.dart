@@ -32,7 +32,7 @@ String formatDateKey(DateTime date) {
 ///
 /// THE CANON, AND WHY IT NEEDED A SINGLE DEFINITION (OI-170, 2026-09-08).
 /// Dart's `DateTime.weekday` is **1..7**, so every site that wants this value
-/// has to remember to subtract one. Most did — `tool_dispatcher.dart:695`
+/// has to remember to subtract one. Most did — `tool_dispatcher.dart:697`
 /// (`destDate.weekday - 1; // 0=Mon..6=Sun`) and
 /// `workout_schedule_read_service.dart:415` — and the readers assume it:
 /// `train_provider.dart:619` and `:816` compute

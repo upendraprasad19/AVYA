@@ -131,7 +131,11 @@ class GoalChange {
   /// complete enough to compute one).
   final Map<String, dynamic> patch;
 
-  /// The new goal differs from the stored one (a legacy stored token counts).
+  /// The new goal differs from the stored one (a legacy stored token counts,
+  /// and so does a first goal): "this write changes the stored goal, so the
+  /// targets are recomputed". NOT the trend's rule: `isGoalChange`
+  /// (`goal_change_stamp.dart`) answers "the user's goal changed, so the weight
+  /// trend restarts" and is false for a first goal and for a legacy rename.
   final bool goalChanged;
 
   /// The seeded target in kg, when the old one could not stand beside the goal.

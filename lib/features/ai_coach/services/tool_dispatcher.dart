@@ -31,6 +31,8 @@ import '../../nutrition/providers/nutrition_provider.dart'
         weeklyNutritionProvider;
 import '../../profile/providers/profile_surface_invalidation.dart';
 import '../../profile/services/goal_change_patch.dart';
+import '../../profile/services/goal_change_stamp.dart';
+import '../../profile/services/goal_change_stamp_flag.dart';
 import '../../profile/services/profile_write_service.dart';
 import '../../../shared/repositories/user_repository.dart';
 import '../../profile/providers/profile_provider.dart'
@@ -1589,11 +1591,22 @@ class ToolDispatcher {
         seededKg = change.seededTarget;
         newCalories = change.caloriesTo;
         newProtein = change.proteinTo;
+        // AS1b2 (OI-306): with `enable_goal_change_stamp` on, the profile
+        // writer stamps `goal_changed_at` itself and the two coach-only keys
+        // are written only on a real change of the user's goal
+        // (`isGoalChange`, the trend's rule: NOT `change.goalChanged`, which
+        // is also true for a first goal and a legacy rename and drives the
+        // recompute). With it off: the three lines as they always were.
         return <String, dynamic>{
           ...change.patch,
-          'goal_changed_at': DateTime.now().toIso8601String(),
-          'goal_changed_via': 'ai_coach',
-          'previous_goal': oldGoal,
+          if (!GoalChangeStampFlag.enabled) ...{
+            'goal_changed_at': DateTime.now().toIso8601String(),
+            'goal_changed_via': 'ai_coach',
+            'previous_goal': oldGoal,
+          } else if (isGoalChange(current, change.patch)) ...{
+            'goal_changed_via': 'ai_coach',
+            'previous_goal': oldGoal,
+          },
         };
       },
       stillOwner: owned,

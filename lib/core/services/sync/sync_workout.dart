@@ -2962,7 +2962,7 @@ extension SyncServiceWorkout on SyncService {
           // It is a pure function of the date, so it never needed to round-trip
           // at all. Trusting the wire value was actively harmful: the push at
           // `:1620` sent `parsedDate.weekday` (1..7) while the app's canon is
-          // 0..6 (`tool_dispatcher.dart:695` says so explicitly;
+          // 0..6 (`tool_dispatcher.dart:697` says so explicitly;
           // `train_provider.dart:619`/`:816` compute
           // `(week-1)*7 + day_of_week + 1` and render the `D<n>` badge), and
           // this key sits AFTER the `...existingMap` spread — so the wrong

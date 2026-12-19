@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/features/ai_coach/repositories/ai_coach_repository.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -178,6 +179,55 @@ void main() {
 
       final ctx = AiCoachRepository.instance.buildAiContext();
       expect(ctx['goal_changed_at'], '2026-04-22T10:30:00.000Z');
+    });
+
+    // AS1b2 (OI-306, diagnose 6d2f9b), flag ON: the coach is given the IST
+    // DAY, never the raw instant; the zero-writer fallback key is not read.
+    group('with enable_goal_change_stamp on', () {
+      setUp(() async {
+        await HiveService.instance.configBox.put(kGoalChangeStampFlag, true);
+        addTearDown(() => HiveService.instance.configBox.delete(kGoalChangeStampFlag));
+      });
+      Future<Object?> snapshotFor(Map<String, dynamic> profile) async {
+        await HiveService.instance.userBox.put('profile', {'primary_goal': 'lose_fat', ...profile});
+        return AiCoachRepository.instance.buildAiContext()['goal_changed_at'];
+      }
+
+      test('a UTC stamp becomes its IST day', () async {
+        expect(await snapshotFor({'goal_changed_at': '2026-04-22T10:30:00.000Z'}), '2026-04-22');
+        expect(await snapshotFor({'goal_changed_at': '2026-04-22T19:00:00.000Z'}), '2026-04-23',
+            reason: '00:30 IST on the 23rd: the raw string would read as the 22nd');
+      });
+
+      test('the snapshot value is the app\'s own reader, for every kind of stored stamp (rule 25)', () async {
+        for (final stamp in <Object?>[
+          '2026-04-22T10:30:00.000Z',
+          '2026-04-22T19:00:00.000Z',
+          '2026-04-22T23:45:00.000', // no zone: the old coach writer's
+          '2026-04-22',
+          'garbage',
+          5,
+          null,
+        ]) {
+          final profile = <String, dynamic>{'goal_changed_at': stamp};
+          expect(await snapshotFor(profile), goalChangeDayKey(profile), reason: '$stamp');
+        }
+      });
+
+      test('null when the stamp is absent, unreadable or not a string (no throw)', () async {
+        expect(await snapshotFor({}), isNull);
+        expect(await snapshotFor({'goal_changed_at': 'garbage'}), isNull);
+        expect(await snapshotFor({'goal_changed_at': 5}), isNull);
+        expect(await snapshotFor({'goal_changed_at': '2026-04-22'}), isNull, reason: 'a bare date');
+      });
+
+      test('the zero-writer fallback key is not read', () async {
+        expect(await snapshotFor({'primary_goal_updated_at': '2026-04-10T08:00:00.000Z'}), isNull);
+      });
+
+      test('no profile at all', () {
+        expect(AiCoachRepository.instance.buildAiContext()['goal_changed_at'], isNull);
+      });
     });
 
     test('falls back to primary_goal_updated_at when goal_changed_at absent',

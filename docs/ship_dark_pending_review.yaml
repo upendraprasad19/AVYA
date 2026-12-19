@@ -151,6 +151,37 @@ pending:
       tiles, no LOG, blank appended rows) plus the existing source pins, which
       pass unchanged.
       See the HARD PRECONDITIONS block below.
+  - flag: enable_goal_change_stamp
+    branch: as1b2-goal-change-stamp
+    build_commit: null
+    build_date: 2026-12-19
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      Captain's Log AS1b2 (OI-306, device half; diagnose 6d2f9b), plan
+      docs/plans/athlete-state-as1b2.md v2.2, record
+      docs/plan-reviews/as1b2-goal-change-stamp.md. This build took the FULL
+      x2 plan review (two rounds, four seats, plus a confirmation seat) and a
+      B-pass, NOT the one-round ship_dark_build tier this file's header
+      describes. The flag (configBox, default OFF: only a stored `true` is ON)
+      gates the goal-change stamp: ProfileWriteService stamping
+      `goal_changed_at` on every profile write, the coach goal switch no
+      longer stamping it, and the coach snapshot handing the model the IST day
+      (prompt-visible, which is why it ships dark: design principle 6). OFF
+      identity is proved by
+      test/contracts/goal_change_stamp_flag_off_identity_test.dart and the
+      flag-OFF groups of goal_target_weight_two_doors_behavioral_test.dart and
+      closeout_snapshot_keys_test.dart. The only writer of the flag is the
+      debug-only dev panel; sign-out clears configBox.
+      build_commit is null in the commit that adds this entry (a commit cannot
+      name itself); it is filled by the next commit on the branch.
+      FLIP: its own commit with the full x2 review and bpass: accepted, after
+      a debug-build device check with the toggle ON. It DELETES the flag (the
+      deletion list is the plan's Design 6) and with it the last reader of the
+      zero-writer key `primary_goal_updated_at`. ORDER: this flag flips BEFORE
+      `enable_one_forecast` (AS1b3, OI-711), whose trend restarts on the day
+      this stamp records. Tracked on OI-306.
+
 
 # ── HARD PRECONDITIONS for flipping enable_log_exercise_button ────────────
 # Founder 2-+-1 split, 2026-10-19. The flip-on commit needs all of these shown

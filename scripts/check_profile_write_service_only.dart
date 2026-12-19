@@ -7,7 +7,7 @@
 // the `profile` key (or its sub-keys).
 //
 // The audit precedent: `userBox.put('profile', ...)` was scattered across
-// home_provider.dart:773, tool_dispatcher.dart:901, auth_provider.dart
+// home_provider.dart:773, tool_dispatcher.dart:903, auth_provider.dart
 // :604, :627, :742. No `ProfileWriteService` existed — goal/weight writes
 // could silently bypass any future invariant (BMR recompute, badge
 // revalidation, etc.).

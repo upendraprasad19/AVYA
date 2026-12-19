@@ -4,7 +4,7 @@
 // THE BUG. `hotel_workout_planner.dart` hardcoded `'week': 1` and
 // `'week_character': 'baseline'` on every row it wrote, and stamped
 // `'day_of_week': d.weekday` (1..7) where every reader expects 0..6
-// (`tool_dispatcher.dart:695` states the canon explicitly;
+// (`tool_dispatcher.dart:697` states the canon explicitly;
 // `train_provider.dart:619`/`:816` compute `(week-1)*7 + day_of_week + 1` and
 // render it as the `D<n>` badge). So a hotel workout landing inside a `deload`
 // week 4 announced itself as a baseline week-1 day, one day number too high.

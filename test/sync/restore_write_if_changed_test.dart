@@ -21,6 +21,8 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/template_identity.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -165,5 +167,42 @@ void main() {
     await _killSwitch(true);
     expect(await _writesTo(box, 'profile', () => restore(71)), 1);
     await _killSwitch(false);
+  });
+
+  // AS1b2 (OI-306, diagnose 6d2f9b), flag ON: the restore goes through the one
+  // profile writer, so a cloud goal that differs from the device's is stamped
+  // (at restore time), an unchanged restore still skips its write, and a
+  // legacy token coming back from the cloud is the same goal.
+  test('_restoreUserProfile with the goal-change stamp on: a changed goal is '
+      'stamped once, an unchanged restore writes nothing, a legacy token '
+      'coming back is no change', () async {
+    await HiveService.instance.configBox.put(kGoalChangeStampFlag, true);
+    addTearDown(() => HiveService.instance.configBox.delete(kGoalChangeStampFlag));
+    setTestClockTo(DateTime.utc(2026, 12, 19, 19));
+    addTearDown(resetTestClock);
+    final box = HiveService.instance.userBox;
+    Map<dynamic, dynamic> stored() => box.get('profile') as Map;
+    Future<void> restore(String goal) => SyncService.instance
+        .restoreUserProfileForTest(kTestUserId, preFetched: [
+          {'user_id': kTestUserId, 'weight_kg': 70, 'primary_goal': goal},
+        ], preFetchedUsers: const {'full_name': 'Test User'});
+
+    expect(await _writesTo(box, 'profile', () => restore('lose_fat')), 1);
+    expect(stored().containsKey(kGoalChangedAtKey), isFalse,
+        reason: 'a first goal (a fresh install) is not a change');
+
+    expect(await _writesTo(box, 'profile', () => restore('build_muscle')), 1);
+    expect(stored()[kGoalChangedAtKey], '2026-12-19T19:00:00.000Z');
+
+    setTestClockTo(DateTime.utc(2026, 12, 25));
+    expect(await _writesTo(box, 'profile', () => restore('build_muscle')), 0,
+        reason: 'the stamp is in the stored map and in the merged map alike');
+    expect(stored()[kGoalChangedAtKey], '2026-12-19T19:00:00.000Z');
+
+    expect(await _writesTo(box, 'profile', () => restore('strength')), 1,
+        reason: 'the stored token changes');
+    expect(stored()['primary_goal'], 'strength');
+    expect(stored()[kGoalChangedAtKey], '2026-12-19T19:00:00.000Z',
+        reason: 'strength is Build: not a change of goal, the stamp is not renewed');
   });
 }

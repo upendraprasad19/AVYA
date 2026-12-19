@@ -28,6 +28,7 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/legacy_goal_healer.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 
@@ -155,6 +156,21 @@ void main() {
       final again = stored();
       expect(await run(), isFalse);
       expect(stored(), again);
+    });
+
+    // AS1b2 (OI-306, diagnose 6d2f9b): the heal is the app renaming a retired goal, not the user changing one.
+    test('with the goal-change stamp on, the heal writes no stamp and keeps a stored one', () async {
+      await HiveService.instance.configBox.put(kGoalChangeStampFlag, true);
+      addTearDown(() => HiveService.instance.configBox.delete(kGoalChangeStampFlag));
+      await put(_profile('strength'));
+      expect(await run(), isTrue);
+      expect(stored()['primary_goal'], 'build_muscle');
+      expect(stored().containsKey(kGoalChangedAtKey), isFalse);
+
+      await put({..._profile('recompose'), kGoalChangedAtKey: '2026-11-01T06:00:00.000Z'});
+      expect(await run(), isTrue);
+      expect(stored()['primary_goal'], 'lose_fat');
+      expect(stored()[kGoalChangedAtKey], '2026-11-01T06:00:00.000Z');
     });
 
     test('recompose heals to Cut and keeps a chosen focus', () async {
