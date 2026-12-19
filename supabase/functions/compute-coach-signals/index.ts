@@ -18,11 +18,12 @@
 // (below), so the SQL `limit 5000` is once again the binding constraint and the
 // worst case genuinely is 5000 round-trips.
 
-import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { upsertCoachMemory } from "../_shared/coach_memory.ts";
 import { isAuthorizedCronCall } from "../_shared/cron_auth.ts";
 import { logCronEnd, logCronStart } from "../_shared/cron_telemetry.ts";
 import { fetchAllPages } from "../_shared/paged_fetch.ts";
+import { computeSignalsForUser } from "./signals.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -118,32 +119,3 @@ Deno.serve(async (req) => {
     );
   }
 });
-
-async function computeSignalsForUser(
-  supabase: SupabaseClient,
-  userId: string,
-): Promise<{
-  dropout_risk_score: number | null;
-  pro_upgrade_probability: number | null;
-}> {
-  // oi79-ok: single-user RPC — computes the three signals for ONE user_id and
-  // returns one row. Called inside the per-user loop; cannot approach the cap.
-  const { data, error } = await supabase.rpc("compute_coach_signals_for_user", {
-    p_user_id: userId,
-  });
-  if (error) throw error;
-  if (!data || !Array.isArray(data) || data.length === 0) {
-    return {
-      dropout_risk_score: null,
-      pro_upgrade_probability: null,
-    };
-  }
-  const r = data[0] as {
-    dropout_risk_score: number | null;
-    pro_upgrade_probability: number | null;
-  };
-  return {
-    dropout_risk_score: r.dropout_risk_score,
-    pro_upgrade_probability: r.pro_upgrade_probability,
-  };
-}
