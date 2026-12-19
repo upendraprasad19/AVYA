@@ -1,8 +1,13 @@
 // OI-538 Landing 4d-i (diagnose 65d0a1): the coach prompt has no plateau line.
-// The stored plateau_risk_score was flat body weight + calories over target, not the app's lift plateau
-// (founder ruling (g)); migration 197 stores NULL, and the renderer no longer reads the field at all, so an old
-// non-null score (a row the migration has not reached, a stale read) cannot put it back into the prompt.
+// The old plateau_risk_score was flat body weight + calories over target, not the app's lift plateau
+// (founder ruling (g)). OI-606 removed the column and the type's field; an object that still carries the key
+// (an old row or bundle, cast past the type: `withStray`) must render exactly as without it.
 // The dropout line just above it must survive the removal (an over-deletion reddens the second test).
+
+/** A memory object that still carries the retired key, as an old row would (the type no longer lists it). */
+function withStray(m: CoachMemory, score: unknown): CoachMemory {
+  return { ...m, plateau_risk_score: score } as unknown as CoachMemory;
+}
 
 import { assert, assertEquals } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import { type CoachMemory, renderCoachMemoryBlock } from "./coach_memory.ts";
@@ -25,7 +30,6 @@ function memory(over: Partial<CoachMemory>): CoachMemory {
     weak_day: null,
     cheat_day_pattern: null,
     dropout_risk_score: null,
-    plateau_risk_score: null,
     pro_upgrade_probability: null,
     signals_computed_at: null,
     last_proactive_type: null,
@@ -40,7 +44,7 @@ function memory(over: Partial<CoachMemory>): CoachMemory {
 }
 
 Deno.test("a plateau score of 0.9 renders no plateau text", () => {
-  const block = renderCoachMemoryBlock(memory({ plateau_risk_score: 0.9 }));
+  const block = renderCoachMemoryBlock(withStray(memory({}), 0.9));
   assert(!/plateau/i.test(block), `plateau text in the prompt: ${block}`);
   // Nothing else in this memory renders, so the block is empty.
   assertEquals(block, "");
@@ -83,7 +87,7 @@ Deno.test("no plateau score changes a fully populated block", () => {
   assert(!/plateau/i.test(none), none);
   for (let i = -100; i <= 200; i++) {
     const score = i / 100;
-    const block = renderCoachMemoryBlock(full({ plateau_risk_score: score }));
+    const block = renderCoachMemoryBlock(withStray(full({}), score));
     assertEquals(block, none, `plateau score ${score} changed the block`);
   }
   // Across other fields' values too (hermes HD F1: a line gated on dropout < 0.5 never fired at 0.9).
@@ -92,38 +96,30 @@ Deno.test("no plateau score changes a fully populated block", () => {
       const base = renderCoachMemoryBlock(full({ dropout_risk_score: dropout, motivation_style: style }));
       for (const score of [0, 0.5, 0.7, 0.9, 1]) {
         const block = renderCoachMemoryBlock(
-          full({ dropout_risk_score: dropout, motivation_style: style, plateau_risk_score: score }),
+          withStray(full({ dropout_risk_score: dropout, motivation_style: style }), score),
         );
         assertEquals(block, base, `plateau ${score} changed the block at dropout ${dropout}, style ${style}`);
       }
     }
   }
-  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, "0.9" as unknown as number]) {
-    assertEquals(renderCoachMemoryBlock(full({ plateau_risk_score: bad })), none, `score ${String(bad)}`);
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, "0.9"]) {
+    assertEquals(renderCoachMemoryBlock(withStray(full({}), bad)), none, `score ${String(bad)}`);
   }
 });
 
 Deno.test("a dropout score of 0.9 still renders its line beside a plateau score", () => {
-  const block = renderCoachMemoryBlock(memory({ dropout_risk_score: 0.9, plateau_risk_score: 0.9 }));
+  const block = renderCoachMemoryBlock(withStray(memory({ dropout_risk_score: 0.9 }), 0.9));
   assert(block.includes("- Risk: dropout_risk=0.90 (be encouraging, do not pile on demands)."), block);
   assert(!/plateau/i.test(block), `plateau text in the prompt: ${block}`);
 });
 
-Deno.test("the renderer drops the stored score first and never reads it again", async () => {
+Deno.test("the renderer names no plateau field", async () => {
   const src = await Deno.readTextFile(new URL("./coach_memory.ts", import.meta.url));
   const body = src.slice(src.indexOf("export function renderCoachMemoryBlock"));
   // Code only: whole-line `//` comments dropped (a strip of trailing comments could eat code, hermes HB F6).
   const code = body.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
-  // The one mention of the field is the line that nulls it, right after the private-mode guard (hermes HD F1: a
-  // helper the renderer calls sees only `mem`, whose score is null).
-  assert(
-    code.includes(
-      'renderCoachMemoryBlock(stored: CoachMemory | null): string {\n  if (!stored || stored.private_mode) return "";\n' +
-        "  const mem: CoachMemory = { ...stored, plateau_risk_score: null };",
-    ),
-    "the renderer no longer starts by dropping the plateau score",
-  );
-  assertEquals(code.match(/plateau/gi)?.length, 1, "plateau named again in the renderer");
-  // `stored` (the row as read) is used only by those first lines: signature, guard (twice), spread.
-  assertEquals(code.match(/\bstored\b/g)?.length, 4, "the stored row is read again after the score was dropped");
+  assertEquals(code.match(/plateau/gi)?.length ?? 0, 0, "plateau named again in the renderer");
+  // And the whole module names it in no code line (the type lost the field, OI-606).
+  const all = src.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
+  assertEquals(all.match(/plateau_risk_score/g)?.length ?? 0, 0, "the retired field is back in coach_memory.ts");
 });

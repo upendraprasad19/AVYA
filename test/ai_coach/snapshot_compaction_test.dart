@@ -63,7 +63,6 @@ Map<String, dynamic> _typicalSnapshot() {
     'coach_memory': {
       'preferred_name': 'Test',
       'communication_style': 'direct',
-      'plateau_risk_score': 0.2,
     },
     'fitness_summary': 'Intermediate lifter. 8 workouts, 60% adherence.',
     'motivational_style': 'encouraging',
