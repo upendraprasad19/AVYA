@@ -74,7 +74,7 @@ don't chase getting Mission Brief to render for a non-fresh `auth.users` row.
    currently holds a session for this account, sign out via the app's own
    Profile -> Sign Out. This needs no credentials - the agent may click it
    itself. It runs `UserRepository.clearAllData()`
-   (`lib/shared/repositories/user_repository.dart:762`), which clears
+   (`lib/shared/repositories/user_repository.dart:760`), which clears
    `userBox` / `workoutBox` / `nutritionBox` / `healthBox` / `coachBox` /
    `customBox` / `notificationsBox` / `syncBox` / `configBox` - and
    deliberately preserves `exerciseBox` / `foodBox` (seeded reference data)

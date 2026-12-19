@@ -1061,7 +1061,7 @@ class AuthNotifier extends Notifier<AuthState2> {
   /// user-scoped boxes through `wrapUserScopedBox`, which THROWS when the
   /// caller is unauthenticated with a non-null owner. End the Supabase session
   /// first and all 7 clears throw — each caught independently
-  /// (`user_repository.dart:606`), so the teardown still completes via the
+  /// (`user_repository.dart:604`), so the teardown still completes via the
   /// shared boxes plus [HiveUserSession.deleteAllFilesForCurrentUser] — but
   /// every sign-out would then report 7 failures, fire 7 `recordNonFatal`
   /// events, and return `ClearResult.hasFailures`. Two live recovery paths key

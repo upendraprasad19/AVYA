@@ -318,10 +318,6 @@ const _declined = <String, String>{
       'it decides nothing about which copy wins, what is pushed or which key a '
       'push uses. If it ever reads or writes a store it stops being '
       'declined-eligible',
-  'lib/core/utils/bmr_calculator.dart':
-      'calorie and macro arithmetic: UserRepository (platform here) calls '
-      'BmrCalculator.calculateTargets when it recomputes targets; a pure '
-      'calculation, it chooses no copy',
   'lib/core/utils/date_utils.dart':
       'calendar helper: sync_workout.dart falls back to dayOfWeekFromDate(date) '
       'when a restored schedule row carries no day_of_week; it chooses no copy',

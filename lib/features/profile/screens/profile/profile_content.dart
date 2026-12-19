@@ -48,7 +48,8 @@ extension _ProfileContent on _ProfileScreenState {
     // reader for BMR / TDEE / calories / P / C / F across Home, Nutrition,
     // and Profile. It prefers the stored targets in the Hive profile map
     // (written at onboarding and on every Edit Profile save) and falls
-    // back to `BmrCalculator.calculateTargets` only when they're missing.
+    // back to the formula (`targetsFor`, the one caller of
+    // `BmrCalculator.calculateTargets`) only when they're missing.
     //
     // Profile used to call BmrCalculator directly here, which diverged
     // from Home/Nutrition whenever `activity_level` was stale or defaulted

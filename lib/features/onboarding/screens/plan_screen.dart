@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
+import 'package:icanbefitter/core/utils/target_inputs.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/onboarding_provider.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
@@ -705,7 +706,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final bf = (widget.data['body_fat_pct'] as num?)?.toDouble();
     final bodyFatDisabled =
         HiveService.instance.configBox.get('disable_bodyfat_calc') == true;
-    final targets = BmrCalculator.calculateTargets(
+    final targets = targetsFor(TargetInputs(
       weightKg: weight,
       heightCm: height,
       age: age,
@@ -716,7 +717,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       targetWeightKg:
           (targetWeight != null && targetWeight > 0) ? targetWeight : null,
       bodyFatPercent: BmrCalculator.bodyFatForCalc(bf, disabled: bodyFatDisabled),
-    );
+    ));
 
     // Days per week — trust the Details screen value. Only infer when
     // missing (legacy chat / deep-link) so the card never contradicts

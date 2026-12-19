@@ -28,14 +28,82 @@ String _strip(String src) {
   return s;
 }
 
+/// The opening of the one call that reaches the calorie formula: the direct
+/// call, or (AS1a, OI-702) the shared `targetsFor(TargetInputs(` wrapper. Both
+/// are accepted so the pins below hold across that change without an edit.
+final _callOpening =
+    RegExp(r'(?:calculateTargets|targetsFor\(\s*TargetInputs)\(');
+
 /// Named-argument labels passed to the first `calculateTargets(...)` call.
 Set<String> _argNames(String src) {
-  final m = RegExp(r'calculateTargets\(([\s\S]*?)\);').firstMatch(src);
+  final m = RegExp(r'(?:calculateTargets|targetsFor\(\s*TargetInputs)\(([\s\S]*?)\);')
+      .firstMatch(src);
   if (m == null) return <String>{};
   return RegExp(r'(\w+):')
       .allMatches(m.group(1)!)
       .map((x) => x.group(1)!)
       .toSet();
+}
+
+/// The nine formula arguments of the first call, label -> expression text
+/// (whitespace collapsed). The argument list is cut at nesting depth 0 only,
+/// tracking `(`, `[`, `{` and string literals, so `disabled:` inside
+/// `bodyFatForCalc(...)` and the `:` of a ternary never start a new argument.
+const _formulaLabels = <String>[
+  'weightKg', 'heightCm', 'age', 'gender', 'activityLevel', 'goal',
+  'pacePreference', 'targetWeightKg', 'bodyFatPercent',
+];
+
+Map<String, String> _argExprs(String src) {
+  final open = _callOpening.firstMatch(src);
+  if (open == null) return const {};
+  final parts = <String>[];
+  final buf = StringBuffer();
+  var depth = 0;
+  String? quote;
+  var i = open.end;
+  for (; i < src.length; i++) {
+    final c = src[i];
+    if (quote != null) {
+      buf.write(c);
+      if (c == r'\') {
+        i++;
+        if (i < src.length) buf.write(src[i]);
+      } else if (c == quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (c == "'" || c == '"') {
+      quote = c;
+      buf.write(c);
+      continue;
+    }
+    if (c == '(' || c == '[' || c == '{') depth++;
+    if (c == ')' || c == ']' || c == '}') {
+      if (depth == 0) break; // the call's own closing parenthesis
+      depth--;
+    }
+    if (c == ',' && depth == 0) {
+      parts.add(buf.toString());
+      buf.clear();
+      continue;
+    }
+    buf.write(c);
+  }
+  parts.add(buf.toString());
+  final out = <String, String>{};
+  for (final raw in parts) {
+    final part = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (part.isEmpty) continue; // the trailing comma
+    final m = RegExp(r'^(\w+):\s*(.*)$').firstMatch(part);
+    if (m == null) {
+      out['<positional ${out.length}>'] = part;
+      continue;
+    }
+    out[m.group(1)!] = m.group(2)!;
+  }
+  return out;
 }
 
 void main() {
@@ -58,6 +126,60 @@ void main() {
             'BmrCalculator.calculateTargets as completeOnboarding, or the preview '
             'calories drift from the saved daily_calories (was 2867 vs 3200). '
             'plan=$planArgs commit=$commitArgs');
+  });
+
+  // AS1a (OI-702). The label-set comparison above cannot see a swapped
+  // EXPRESSION (`weightKg: heightCm` keeps every label), and neither site can be
+  // called from a pure test (a widget state and a notifier). So the text of each
+  // of the nine argument expressions is pinned, as it stood before the two
+  // sites were routed through `targetsFor(TargetInputs(...))`. With
+  // test/core/target_inputs_test.dart (the wrapper forwards all nine fields
+  // unchanged) this is the proof that the routing changed no onboarding number.
+  test('OI-702 — the nine argument expressions of the preview and of the commit '
+      'are the recorded ones', () {
+    expect(_argExprs(planSrc), <String, String>{
+      'weightKg': 'weight',
+      'heightCm': 'height',
+      'age': 'age',
+      'gender': 'gender',
+      'activityLevel': 'activityLevel',
+      'goal': 'mappedGoal',
+      'pacePreference': 'pace',
+      'targetWeightKg':
+          '(targetWeight != null && targetWeight > 0) ? targetWeight : null',
+      'bodyFatPercent':
+          'BmrCalculator.bodyFatForCalc(bf, disabled: bodyFatDisabled)',
+    });
+    expect(_argExprs(commitSrc), <String, String>{
+      'weightKg': 'currentWeightKg',
+      'heightCm': 'heightCm',
+      'age': 'age',
+      'gender': 'gender',
+      'activityLevel': 'activityLevel',
+      'goal': 'primaryGoal',
+      'pacePreference': "(a['pace_preference'] as String?) ?? 'balanced'",
+      'targetWeightKg': 'targetWeightKg > 0 ? targetWeightKg : null',
+      'bodyFatPercent':
+          'BmrCalculator.bodyFatForCalc(bodyFatPercent, disabled: bodyFatDisabled)',
+    });
+    expect(_argExprs(planSrc).keys.toSet(), _formulaLabels.toSet());
+  });
+
+  test('OI-702 — the expression reader cuts at depth 0 only and accepts both '
+      'call openings', () {
+    const direct = "x = BmrCalculator.calculateTargets(\n a: f(p, q: 1),\n "
+        "b: (m['k,1'] as String?) ?? 'x:y',\n c: t > 0 ? t : null,\n);";
+    const wrapped = "x = targetsFor(TargetInputs(\n a: f(p, q: 1),\n "
+        "b: (m['k,1'] as String?) ?? 'x:y',\n c: t > 0 ? t : null,\n));";
+    const want = <String, String>{
+      'a': 'f(p, q: 1)',
+      'b': "(m['k,1'] as String?) ?? 'x:y'",
+      'c': 't > 0 ? t : null',
+    };
+    expect(_argExprs(direct), want);
+    expect(_argExprs(wrapped), want);
+    expect(_argNames(direct), _argNames(wrapped));
+    expect(_argExprs('nothing here'), isEmpty);
   });
 
   test('f1b6d4 — preview derives activityLevel via the lifestyle-activity system (like the commit)',

@@ -13,7 +13,7 @@
 //     → the subscription-EXPIRY renew banner
 //   lib/features/profile/screens/profile/subscription_section.dart:195  'PRO'
 //     → the Profile FREE PLAN → UPGRADE chip
-//   lib/features/profile/screens/profile/profile_content.dart:221  'PRO Upgrade'
+//   lib/features/profile/screens/profile/profile_content.dart:222  'PRO Upgrade'
 //
 // So the three highest-intent surfaces in the app — the two places a user goes
 // specifically to hand over money, plus the renew prompt for a lapsed

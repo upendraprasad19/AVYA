@@ -188,7 +188,7 @@ void main() {
     // That conclusion was WRONG, and the way it was wrong matters: the
     // assertion text was fully recoverable with zero production changes,
     // because completeOnboarding's own catch passes `e.toString()` to
-    // `ErrorTelemetry.logEvent` (onboarding_provider.dart:550-554) and
+    // `ErrorTelemetry.logEvent` (onboarding_provider.dart:551-555) and
     // `ErrorTelemetry.debugOnLogEventForTests` (error_telemetry.dart:69-70)
     // exists precisely so a test can read it. Doing that took one run and
     // produced: `Unknown fitness goal token "fat_loss"` --

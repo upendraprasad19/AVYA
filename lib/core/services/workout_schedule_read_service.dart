@@ -208,7 +208,7 @@ class WorkoutScheduleReadService {
     // FRESH Hive, which runs BEFORE restoring_screen starts the cloud
     // restore), train_provider.dart:669 via _autoGeneratePlan (triggered at
     // :713 with no plan AND at :742 when an EXISTING account's week-1 rows are
-    // lost — a repair, not an advance) and onboarding_provider.dart:554 — and
+    // lost — a repair, not an advance) and onboarding_provider.dart:555 — and
     // a push from any of them would REPLACE the cloud plan_json (the only copy
     // holding exercises + hold rows) with a fresh or repair plan that the
     // restore then mirrors back. The facade does not forward this flag, so

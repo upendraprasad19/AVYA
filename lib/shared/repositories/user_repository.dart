@@ -1,4 +1,3 @@
-import 'package:icanbefitter/core/utils/age_years.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -10,7 +9,6 @@ import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/streak_settle.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
-import 'package:icanbefitter/core/utils/bmr_calculator.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
@@ -1160,64 +1158,6 @@ class UserRepository {
           : {kUnitsSystemKey: unitsSystemValue(metric: metric)},
       stillOwner: () => HiveUserSession.currentOwnerFullId == owner,
     );
-  }
-
-  // ── Computed Targets ─────────────────────────────────────────
-
-  /// Ensures computed nutrition fields (daily_calories, protein_grams, etc.)
-  /// exist in the profile. If missing but BMR/TDEE inputs are available,
-  /// recalculates them using BmrCalculator.
-  Future<void> ensureComputedTargets() async {
-    final profile = getProfile();
-    if (profile == null) return;
-
-    // Already has computed targets — nothing to do.
-    // OBS-11 dual-name: a RESTORED profile carries only the cloud PLURAL
-    // `carbs_grams`; the singular-only check would false-negative → recompute
-    // → write-back drifted targets over the canonical. Read both spellings.
-    if (profile['daily_calories'] != null &&
-        profile['protein_grams'] != null &&
-        (profile['carb_grams'] ?? profile['carbs_grams']) != null &&
-        profile['fat_grams'] != null) {
-      return;
-    }
-
-    // Need enough data to recalculate.
-    final weightKg = (profile['current_weight_kg'] as num?)?.toDouble();
-    final heightCm = (profile['height_cm'] as num?)?.toDouble();
-    final gender = profile['gender'] as String?;
-    final goal = profile['primary_goal'] as String? ?? 'general_fitness';
-    final activityLevel = profile['activity_level'] as String? ?? 'moderate';
-    final dob = profile['date_of_birth'] as String?;
-
-    if (weightKg == null ||
-        weightKg <= 0 ||
-        heightCm == null ||
-        heightCm <= 0 ||
-        gender == null) {
-      return;
-    }
-
-    // OI-692: the app's one age rule; no usable age (missing, unreadable,
-    // under one year) keeps this site's fallback of 25.
-    int age = 25; // fallback
-    final ruleAge = ageYearsOn(dob, DateTime.now());
-    if (ruleAge != null && ruleAge > 0) age = ruleAge;
-
-    final bodyFat = (profile['body_fat_percent'] as num?)?.toDouble();
-    final targets = BmrCalculator.calculateTargets(
-      weightKg: weightKg,
-      heightCm: heightCm,
-      age: age,
-      gender: gender,
-      activityLevel: activityLevel,
-      goal: goal,
-      pacePreference: profile['pace_preference'] as String? ?? 'balanced',
-      targetWeightKg: (profile['target_weight_kg'] as num?)?.toDouble(),
-      bodyFatPercent: bodyFat,
-    );
-
-    await updateProfileFields(targets.toMap());
   }
 
   // ── Diet Plan ─────────────────────────────────────────────────
