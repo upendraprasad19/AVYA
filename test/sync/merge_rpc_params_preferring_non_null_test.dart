@@ -8,7 +8,7 @@
 // version of that fix was all-or-nothing (fresh Hive present -> use ONLY
 // its fields) and silently dropped `p_detected_experience_level` for the
 // onboarding-time caller, whose progressData carries that field but whose
-// Hive `progress` map never does (onboarding_provider.dart:471-478's
+// Hive `progress` map never does (onboarding_provider.dart:472-479's
 // saveProgress writes only 6 fields, none of them detected_experience_level).
 //
 // This is the behavioral_test_path for that merge contract — it fails if

@@ -50,6 +50,53 @@ List<String> callsOf(String src, String name) {
   return out;
 }
 
+/// The expression text of every `bodyFatCalcDisabled:` named ARGUMENT in
+/// [src] (whitespace collapsed), cut at nesting depth 0. A parameter
+/// declaration (`bool bodyFatCalcDisabled = false`) has no colon after the
+/// name and is not an argument.
+List<String> switchArguments(String src) {
+  final out = <String>[];
+  for (final m in RegExp(r'(?<![A-Za-z0-9_])bodyFatCalcDisabled\s*:').allMatches(src)) {
+    var depth = 0;
+    final buf = StringBuffer();
+    for (var i = m.end; i < src.length; i++) {
+      final c = src[i];
+      if (c == '(' || c == '[' || c == '{') depth++;
+      if (c == ')' || c == ']' || c == '}') {
+        if (depth == 0) break;
+        depth--;
+      }
+      if (c == ',' && depth == 0) break;
+      buf.write(c);
+    }
+    out.add(buf.toString().replaceAll(RegExp(r'\s+'), ' ').trim());
+  }
+  return out;
+}
+
+/// Why [expr] is not an acceptable value for the switch in [fileSrc], or null.
+/// Acceptable: a read of the stored switch, or a variable that carries one (a
+/// `bodyFatCalcDisabled` parameter handed on, or a local assigned from the
+/// stored switch in the same file). Never a literal.
+String? switchArgumentProblem(String expr, String fileSrc) {
+  final flat = fileSrc.replaceAll(RegExp(r'\s+'), ' ');
+  final read = RegExp(r"^(?:HiveService\.instance|_hive)\.configBox\.get\('disable_bodyfat_calc'\) == true$");
+  if (read.hasMatch(expr)) return null;
+  if (expr == 'bodyFatCalcDisabled') {
+    return RegExp(r'(?:required )?bool bodyFatCalcDisabled(?: = false)?,').hasMatch(flat)
+        ? null
+        : 'hands on a bodyFatCalcDisabled that is no parameter of this file';
+  }
+  if (RegExp(r'^[a-z][A-Za-z0-9_]*$').hasMatch(expr) && expr != 'true' && expr != 'false') {
+    return RegExp('(?:final|bool) ${RegExp.escape(expr)} = [^;]*'
+                r"\.get\('disable_bodyfat_calc'\) == true;")
+            .hasMatch(flat)
+        ? null
+        : 'local "$expr" is not assigned from the stored switch in this file';
+  }
+  return 'not a read of the stored switch: "$expr"';
+}
+
 const _recomputeHome =
     'lib/features/profile/services/profile_target_recompute.dart';
 
@@ -88,6 +135,53 @@ void main() {
     expect(bare, isEmpty,
         reason: 'a caller that omits bodyFatCalcDisabled: computes Katch-McArdle '
             'on a device whose switch says Mifflin');
+  });
+
+  // B-pass b68c860a4, finding 3: the test above sees only that the LABEL is
+  // present, so `bodyFatCalcDisabled: false` passed it.
+  test('every bodyFatCalcDisabled argument in lib/ carries the stored switch, '
+      'never a literal', () {
+    final problems = <String>[];
+    var seen = 0;
+    for (final f in Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))) {
+      final path = f.path.replaceAll(r'\', '/');
+      final src = _strip(f.readAsStringSync());
+      for (final expr in switchArguments(src)) {
+        seen++;
+        final problem = switchArgumentProblem(expr, src);
+        if (problem != null) problems.add('$path: $problem');
+      }
+    }
+    expect(seen, greaterThanOrEqualTo(13), reason: 'the scan saw the callers');
+    expect(problems, isEmpty);
+  });
+
+  test('the switch-argument check is live', () {
+    const param = 'void f({required bool bodyFatCalcDisabled,}) {}';
+    expect(switchArguments('g(now: n, bodyFatCalcDisabled: false, x: 1)'), ['false']);
+    expect(
+        switchArguments("g(bodyFatCalcDisabled:\n  HiveService.instance.configBox.get('disable_bodyfat_calc') ==\n true,)"),
+        ["HiveService.instance.configBox.get('disable_bodyfat_calc') == true"]);
+    expect(switchArguments(param), isEmpty);
+    expect(switchArgumentProblem('false', param), isNotNull);
+    expect(switchArgumentProblem('true', param), isNotNull);
+    expect(switchArgumentProblem('!x', param), isNotNull);
+    expect(switchArgumentProblem('bodyFatCalcDisabled', param), isNull);
+    expect(switchArgumentProblem('bodyFatCalcDisabled', 'void f() {}'), isNotNull);
+    expect(
+        switchArgumentProblem("HiveService.instance.configBox.get('disable_bodyfat_calc') == true", ''),
+        isNull);
+    expect(
+        switchArgumentProblem("HiveService.instance.configBox.get('disable_bodyfat_calc') == false", ''),
+        isNotNull);
+    expect(
+        switchArgumentProblem('bodyFatOff',
+            "final bodyFatOff = config.get('disable_bodyfat_calc') == true;"),
+        isNull);
+    expect(switchArgumentProblem('bodyFatOff', 'final bodyFatOff = false;'), isNotNull);
   });
 
   test('both onboarding sites read the switch and route body fat through the '

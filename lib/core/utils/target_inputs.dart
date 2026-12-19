@@ -94,6 +94,11 @@ TargetInputs? targetInputsFromProfile(
   }
 }
 
+// ⚠ Every `profile['key']` read below must be listed in
+// `derivedTargetInputKeys` (profile_target_recompute.dart): that list is what
+// the restore path's `derivedTargetInputsChanged` gate watches, so a key read
+// here and missing there is an input whose change never triggers a recompute.
+// test/contracts/athlete_state_registry_test.dart holds the two sets equal.
 TargetInputs? _derivationInputs(
   Map<String, dynamic> profile,
   DateTime now,

@@ -11,6 +11,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 
 const _home = 'lib/core/utils/target_inputs.dart';
 const _registry = 'docs/architecture/athlete-state.md';
@@ -39,6 +40,46 @@ List<String> formulaCalls(Map<String, String> sources) {
     }
   });
   return out;
+}
+
+/// `path:line` of every mention of the formula's NAME as an identifier
+/// (comments stripped): its definition, a call, a tear-off
+/// (`final f = BmrCalculator.calculateTargets;`), an unqualified call from a
+/// sibling static. `recalculateTargets` is another identifier and not counted.
+List<String> formulaNameMentions(Map<String, String> sources) {
+  final name = RegExp(r'(?<![A-Za-z0-9_$])calculateTargets(?![A-Za-z0-9_$])');
+  final out = <String>[];
+  sources.forEach((path, src) {
+    final lines = _strip(src).split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      for (final _ in name.allMatches(lines[i])) {
+        out.add('$path:${i + 1}');
+      }
+    }
+  });
+  return out..sort();
+}
+
+/// The literal keys `profile['k']` read inside the function that starts at
+/// [signature] in [src] (to the next top-level declaration), and every
+/// `profile[` read there that is NOT a plain literal key.
+({Set<String> keys, List<String> other}) profileReads(
+  String src,
+  String signature,
+) {
+  final code = _strip(src);
+  final start = code.indexOf(signature);
+  if (start < 0) return (keys: <String>{}, other: ['signature not found']);
+  final next = RegExp(r'\n}\n').firstMatch(code.substring(start));
+  final body = code.substring(start, next == null ? code.length : start + next.end);
+  final literal = RegExp(r"profile\[\s*'([a-z_]+)'\s*\]");
+  final keys = {for (final m in literal.allMatches(body)) m.group(1)!};
+  final other = [
+    for (final m in RegExp(r'profile\s*(\[|\.|\?\.|\?\[)').allMatches(body))
+      if (literal.matchAsPrefix(body, m.start) == null)
+        body.substring(m.start, (m.start + 40).clamp(0, body.length)).split('\n').first,
+  ];
+  return (keys: keys, other: other);
 }
 
 Map<String, String> _dartSources(String root) => {
@@ -98,6 +139,84 @@ void main() {
           .length;
     });
     expect(n, 1, reason: 'whitespace-insensitive count over lib/');
+  });
+
+  // B-pass b68c860a4, finding 1: the scans above match the text
+  // `BmrCalculator.calculateTargets(` only. A tear-off or an unqualified call
+  // from inside BmrCalculator reaches the formula without that text.
+  test('the formula\'s name appears in lib/ exactly twice: its definition and '
+      'the one call', () {
+    final mentions = formulaNameMentions(_dartSources('lib'));
+    expect(mentions, hasLength(2), reason: '$mentions');
+    expect(mentions.where((m) => m.startsWith('lib/core/utils/bmr_calculator.dart:')),
+        hasLength(1), reason: 'the definition: $mentions');
+    expect(mentions.where((m) => m.startsWith('$_home:')), hasLength(1),
+        reason: 'the one call: $mentions');
+    final def = _strip(File('lib/core/utils/bmr_calculator.dart').readAsStringSync());
+    expect(def.contains('static NutritionTargets calculateTargets({'), isTrue);
+  });
+
+  test('the name scan is live: a tear-off, a sibling call and an alias are '
+      'mentions; a longer identifier and a comment are not', () {
+    final fake = {
+      'lib/a.dart': 'final f = BmrCalculator.calculateTargets;\nfinal t = f(weightKg: 1);',
+      'lib/b.dart': 'static X other() => calculateTargets(weightKg: 1);',
+      'lib/c.dart': 'const g = BmrCalculator.calculateTargets ;',
+      'lib/d.dart': 'await notifier.recalculateTargets(); // calculateTargets here\n'
+          'final calculateTargetsNow = 1; _calculateTargets();',
+    };
+    expect(formulaNameMentions(fake), ['lib/a.dart:1', 'lib/b.dart:1', 'lib/c.dart:1']);
+    expect(formulaCalls(fake), isEmpty,
+        reason: 'the call-text scan alone sees none of them, which is why the '
+            'name scan exists');
+  });
+
+  // B-pass b68c860a4, finding 2: the keys the derivation READS and the keys
+  // the restore gate WATCHES (derivedTargetInputKeys) are two lists in two
+  // files since the reads moved to target_inputs.dart. A key read and not
+  // watched is an input whose change on another device never triggers a
+  // recompute after a restore.
+  test('the derivation reads exactly the keys the restore gate watches, by '
+      'literal key only', () {
+    final reads = profileReads(File(_home).readAsStringSync(),
+        'TargetInputs? _derivationInputs(');
+    expect(reads.other, isEmpty,
+        reason: 'a read that is not profile[\'literal\'] cannot be checked '
+            'against the list: ${reads.other}');
+    expect(reads.keys, derivedTargetInputKeys.toSet(),
+        reason: 'read but not watched: '
+            '${reads.keys.difference(derivedTargetInputKeys.toSet())}; watched '
+            'but not read: ${derivedTargetInputKeys.toSet().difference(reads.keys)}');
+    expect(derivedTargetInputKeys.toSet(), hasLength(derivedTargetInputKeys.length),
+        reason: 'no duplicate key');
+    // The water target, the eighth derived field, reads a subset.
+    final water = profileReads(
+        File('lib/core/services/water_target_service.dart').readAsStringSync(),
+        'static int computeFromProfile(Map profile) {');
+    expect(water.keys, isNotEmpty);
+    expect(water.keys.difference(derivedTargetInputKeys.toSet()), isEmpty);
+  });
+
+  test('the read scan is live', () {
+    const src = '''
+TargetInputs? _derivationInputs(Map<String, dynamic> profile) {
+  final a = profile['current_weight_kg'] as num?; // profile['in_a_comment']
+  final b = profile[ 'burn_correction_pct' ];
+  final k = 'gender';
+  final c = profile[k];
+  final d = profile.values.first;
+  return null;
+}
+
+TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
+  final z = profile['not_this_function'];
+  return null;
+}
+''';
+    final r = profileReads(src, 'TargetInputs? _derivationInputs(');
+    expect(r.keys, {'current_weight_kg', 'burn_correction_pct'});
+    expect(r.other, hasLength(2), reason: '${r.other}');
+    expect(profileReads(src, 'no such function(').other, ['signature not found']);
   });
 
   test('the dead third derivation is gone and stays gone', () {

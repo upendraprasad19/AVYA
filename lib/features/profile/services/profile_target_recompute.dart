@@ -9,10 +9,14 @@ const String kTargetsBasisWeightKey = 'targets_basis_weight_kg';
 /// question that decides whether a recompute is warranted at all: did anything
 /// this calculation depends on actually change?
 ///
-/// ⚠ This list is the recompute's own input contract. Adding a `profile[...]`
-/// read to [recomputeDerivedTargets] without adding the key here makes the
-/// restore gate blind to it, and the derived set silently stops tracking that
-/// input. Pinned by `profile_target_recompute_test.dart`.
+/// ⚠ This list is the recompute's own input contract. The reads themselves
+/// live in `_derivationInputs` (`lib/core/utils/target_inputs.dart`, the
+/// `ProfileTargetPolicy.derivation` rules; moved there by OI-702). Adding a
+/// `profile[...]` read THERE without adding the key here makes the restore
+/// gate blind to it, and the derived set silently stops tracking that input.
+/// Pinned both ways: `profile_target_recompute_test.dart` (each key here moves
+/// the gate) and `athlete_state_registry_test.dart` (the derivation reads
+/// exactly these keys, by literal key only).
 const List<String> derivedTargetInputKeys = <String>[
   'current_weight_kg',
   'height_cm',

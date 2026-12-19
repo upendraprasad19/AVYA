@@ -480,10 +480,15 @@ void main() {
   test('every cell gives the recorded outcome: same map, same null, same '
       'thrown error', () {
     final diffs = <String>[];
+    // B-pass b68c860a4, finding 4: a loop narrowed to two columns (or one
+    // that skips a column) compares less and still reports no difference, so
+    // the pairs actually compared are counted, per column.
+    final compared = <String, int>{};
     for (final cell in cells) {
       final got = _run(_inputOf(bases, cell), now);
       for (final c in _columns) {
         final want = _storedOutcome(cell, c);
+        compared[c] = (compared[c] ?? 0) + 1;
         if (!typedEquals(got[c], want)) {
           diffs.add('${cell['id']} [$c]\n    recorded: $want\n    now:      '
               '${got[c]}');
@@ -494,6 +499,12 @@ void main() {
         reason: '${diffs.length} outcome(s) differ from the recording. A '
             'refactor of recomputeDerivedTargets / resolveBaseMacroTargets '
             'must change none. First ones:\n${diffs.take(8).join('\n')}');
+    expect(compared, {
+      'a': cells.length,
+      'a_bf_off': cells.length,
+      'b': cells.length,
+    }, reason: 'every cell must be compared in all three columns');
+    expect(cells.length, 511, reason: 'the recorded cell count');
   });
 
   test('the comparison is typed and live', () {

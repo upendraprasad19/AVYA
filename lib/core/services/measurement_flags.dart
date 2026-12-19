@@ -10,7 +10,7 @@ import 'hive_service.dart';
 /// debug-only dev panel (`/dev` is `kDebugMode`-only) is the only writer, so a
 /// release build can be turned off only by a new build. A stored `false` also
 /// does not survive a sign-out: `UserRepository.clearAllData` clears
-/// `configBox` (`user_repository.dart:1211`), after which the flag reads ON
+/// `configBox` (`user_repository.dart:1235`), after which the flag reads ON
 /// again. An unopened box or a missing Hive (a pure unit test that never opened
 /// Hive) reads OFF, the safe side, so those tests stay on the unchanged path.
 ///
