@@ -73,4 +73,10 @@ class WeightCalloutCopy {
     return '${_gap(gapTenths)} kg $side your ${targetLabel(target)} kg target '
         '· adjust your nutrition to hold the line';
   }
+
+  /// A calendar date as the goal forecast prints it: `14 Mar 2027`. Only the year,
+  /// month and day of [day] are read (the caller passes a calendar date built from
+  /// an IST day key). Shares the one month table with [asOfSuffix].
+  static String dayMonthYear(DateTime day) =>
+      '${day.day} ${_months[day.month - 1]} ${day.year}';
 }

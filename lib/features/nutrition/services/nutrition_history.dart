@@ -10,12 +10,12 @@
 // weight-change rule in lib/core needs it); re-exported so callers are unchanged.
 import 'package:icanbefitter/core/utils/day_key.dart';
 
-export 'package:icanbefitter/core/utils/day_key.dart' show parseDayKey;
+export 'package:icanbefitter/core/utils/day_key.dart' show parseDayKey, dayKeyOf;
 
-String dayKeyOf(DateTime utcDate) {
-  String p(int n) => n.toString().padLeft(2, '0');
-  return '${utcDate.year}-${p(utcDate.month)}-${p(utcDate.day)}';
-}
+// `dayKeyOf` moved unchanged to lib/core/utils/day_key.dart (AS1b, OI-703: the
+// weight trend in lib/core needs it) and is re-exported above, so its callers
+// here and in nutrition_history_provider.dart are unchanged. These four lines
+// keep the rest of this file on its old line numbers.
 
 /// The Monday (as a day key) of the week holding [dayKey].
 String mondayOfDayKey(String dayKey) {

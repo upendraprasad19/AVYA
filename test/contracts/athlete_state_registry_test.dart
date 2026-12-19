@@ -16,6 +16,60 @@ import 'package:icanbefitter/features/profile/services/profile_target_recompute.
 const _home = 'lib/core/utils/target_inputs.dart';
 const _registry = 'docs/architecture/athlete-state.md';
 
+// AS1b (OI-703): the forecast rules and the one file that defines each.
+const _trendHome = 'lib/core/utils/weight_trend.dart';
+const _forecastHome = 'lib/features/profile/services/goal_forecast.dart';
+const _ruleHomes = <String, String>{
+  'weightTrend': _trendHome,
+  'forecastWeightKg': _forecastHome,
+  'goalForecast': _forecastHome,
+  'forecastSentence': _forecastHome,
+};
+
+/// Every use of a forecast rule in a Dart file other than the one that defines
+/// it, as `path: name`, on comment-stripped source. The word boundary keeps a
+/// longer name (`_buildWeightTrend(`, `myGoalForecast(`) out.
+List<String> ruleUsesOutsideHome(Map<String, String> sources) {
+  final hits = <String>[];
+  sources.forEach((path, src) {
+    final code = _strip(src);
+    _ruleHomes.forEach((name, home) {
+      if (path == home) return;
+      if (RegExp('\\b$name\\(').hasMatch(code)) hits.add('$path: $name');
+    });
+  });
+  return hits..sort();
+}
+
+// A Dart file can only reach a rule through an import (or an export chain) of
+// the file that defines it, whatever the spelling of the use: a call, a
+// tear-off, an alias, a call split across lines. The files below may be
+// named, as a quoted path, only by the files listed. The scan looks for the
+// quoted file name ANYWHERE in the comment-stripped source, not only after
+// `import` / `export`, so a conditional import, a raw-string path, two
+// directives on one line and a `part` are all seen (B-pass delta, note 1).
+const _ruleFileImporters = <String, Set<String>>{
+  'weight_trend.dart': {_forecastHome},
+  'goal_forecast.dart': <String>{},
+  'fact_confidence.dart': {_trendHome},
+};
+
+/// Every quoted mention of a rule file (an `import`, `export`, `part` or any
+/// other string that ends in its name) in a file that may not have it, as
+/// `path: file`.
+List<String> ruleFileImportsOutsideAllowlist(Map<String, String> sources) {
+  final hits = <String>[];
+  sources.forEach((path, src) {
+    _ruleFileImporters.forEach((file, allowed) {
+      if (allowed.contains(path)) return;
+      final quoted =
+          RegExp('[\'"](?:[^\'"]*/)?${RegExp.escape(file)}[\'"]');
+      if (quoted.hasMatch(_strip(src))) hits.add('$path: $file');
+    });
+  });
+  return hits..sort();
+}
+
 String _strip(String src) {
   var s = src.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
   s = s.split('\n').map((line) {
@@ -319,5 +373,123 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       expect(_strip(File(reader).readAsStringSync()).contains('targetsFor('), isTrue,
           reason: '$reader no longer calls targetsFor: fix the registry row');
     }
+  });
+
+  // ── AS1b (OI-703): the weight trend and the goal forecast ──────────────────
+
+  test('the forecast rules have no reader in lib/ yet (AS1b3 adds the first)',
+      () {
+    final lib = _dartSources('lib');
+    // Each rule is defined where the registry says.
+    _ruleHomes.forEach((name, home) {
+      expect(RegExp('\\b$name\\(').hasMatch(_strip(lib[home]!)), isTrue,
+          reason: '$home no longer defines $name');
+    });
+    // When AS1b3 lands, replace this with its allowlist of readers.
+    expect(ruleUsesOutsideHome(lib), isEmpty);
+    // The call scan above sees only `name(`. This one sees every spelling.
+    expect(ruleFileImportsOutsideAllowlist(lib), isEmpty);
+  });
+
+  test('the import scan is live: a tear-off, an alias, an export, a conditional '
+      'import, a raw path, two on a line and a part are found',
+      () {
+    final fake = {
+      // A tear-off through an aliased import: no `goalForecast(` anywhere.
+      'lib/a.dart':
+          "import 'package:icanbefitter/features/profile/services/goal_forecast.dart' as gf;\n"
+              'final f = gf.goalForecast;',
+      'lib/b.dart': "import '../../core/utils/weight_trend.dart';\n"
+          'final t = [1].map(weightTrend);',
+      'lib/c.dart':
+          "export 'package:icanbefitter/core/utils/fact_confidence.dart';",
+      // A mention in a comment or a longer file name is not an import.
+      'lib/d.dart': "// import 'goal_forecast.dart';\n"
+          "import 'my_goal_forecast.dart';",
+      // Spellings a scan for `import '...'` at the start of a line misses.
+      'lib/e.dart': "import 'stub.dart' if (dart.library.io) 'goal_forecast.dart';",
+      'lib/f.dart': "import r'../../core/utils/weight_trend.dart';",
+      'lib/g.dart': "import 'a.dart'; import \"weight_trend.dart\" show weightTrend;",
+      'lib/h.dart': "part 'goal_forecast.dart';",
+      _forecastHome: "import 'package:icanbefitter/core/utils/weight_trend.dart';",
+      _trendHome: "import 'package:icanbefitter/core/utils/fact_confidence.dart';",
+    };
+    expect(ruleFileImportsOutsideAllowlist(fake), [
+      'lib/a.dart: goal_forecast.dart',
+      'lib/b.dart: weight_trend.dart',
+      'lib/c.dart: fact_confidence.dart',
+      'lib/e.dart: goal_forecast.dart',
+      'lib/f.dart: weight_trend.dart',
+      'lib/g.dart: weight_trend.dart',
+      'lib/h.dart: goal_forecast.dart',
+    ]);
+    // The call scan alone misses the first two: that is why both run.
+    expect(ruleUsesOutsideHome(fake), isEmpty);
+  });
+
+  test('the reader scan is live', () {
+    final fake = {
+      'lib/a.dart': 'final t = weightTrend(ins, todayKey: k);',
+      'lib/b.dart': '// goalForecast(x) in a comment\n'
+          'final c = _buildWeightTrend(); final d = myGoalForecast(1);',
+      'lib/c.dart': 'final s = forecastSentence(f, targetKg: 1); '
+          'final w = forecastWeightKg(i, profileKg: 1, todayKey: k);',
+      'lib/d.dart': 'final g = svc.goalForecast(goal: g);',
+      _trendHome: 'WeightTrend weightTrend(List<(String, double)> ins) {',
+      _forecastHome: 'GoalForecast goalForecast({x}) {} '
+          'String? forecastSentence(f) {} forecastWeightKg(i) {}',
+    };
+    expect(ruleUsesOutsideHome(fake), [
+      'lib/a.dart: weightTrend',
+      'lib/c.dart: forecastSentence',
+      'lib/c.dart: forecastWeightKg',
+      'lib/d.dart: goalForecast',
+    ]);
+  });
+
+  test('the trend, the confidence type and the day key import nothing from '
+      'lib/features', () {
+    for (final path in [
+      _trendHome,
+      'lib/core/utils/fact_confidence.dart',
+      'lib/core/utils/day_key.dart',
+    ]) {
+      final imports = File(path)
+          .readAsLinesSync()
+          .where((l) => l.startsWith('import ') || l.startsWith('export '));
+      expect(imports.where((l) => l.contains('features/')), isEmpty,
+          reason: '$path must stay importable from lib/core');
+    }
+  });
+
+  test('the registry names the forecast rules, their files and their tests',
+      () {
+    final lines = File(_registry).readAsStringSync().split('\n');
+    String row(String start) => lines.firstWhere((l) => l.startsWith(start),
+        orElse: () => fail('no registry row starts with "$start"'));
+    final wants = <String, List<String>>{
+      '| Weight trend |': [
+        '`weightTrend` (`$_trendHome`)',
+        'test/core/weight_trend_test.dart',
+        'none in `lib/` yet',
+      ],
+      "| The forecast's current weight |": [
+        '`forecastWeightKg` (`$_forecastHome`)',
+        'test/profile/goal_forecast_test.dart',
+      ],
+      '| Goal forecast and its one sentence |': [
+        '`goalForecast` and `forecastSentence` (`$_forecastHome`)',
+        'test/profile/goal_forecast_test.dart',
+        'test/profile/forecast_sentence_test.dart',
+        'lib/features/onboarding/target_weight_check.dart',
+      ],
+      '| Weight trend (smoothed kg per week) |': ['`weightTrend`', 'AS1b'],
+    };
+    wants.forEach((start, needles) {
+      final r = row(start);
+      for (final n in needles) {
+        expect(r.contains(n), isTrue, reason: 'row "$start" lacks $n');
+      }
+    });
   });
 }
