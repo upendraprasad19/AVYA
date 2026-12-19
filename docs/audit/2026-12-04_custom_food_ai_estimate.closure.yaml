@@ -1,0 +1,81 @@
+# Closure ledger - custom-food-ai-estimate (programme step 6c: "Estimate with AI" in the custom food sheet; PR 429).
+# Gate 40. One terminal_state per finding; no `deferred:` key. The B-pass was ONE round of two seats on 6de1ad71; its
+# folds land in the commit that carries this file (`custom-food-ai-estimate@branch`).
+
+batch: custom-food-ai-estimate
+plan_review_record: docs/plan-reviews/custom-food-ai-estimate.md
+bpass_review: docs/reviews/custom-food-ai-estimate-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-04-custom-food-ai-estimate-8c4f2e.md
+total_findings: 12
+closed_count: 12
+
+findings:
+  - id: E0-SHARED-GATE
+    title: "one shared AI text-log usage gate for the AI tab, its mic and the new button"
+    terminal_state: closed_in_commit
+    commit: "2a6fe7f61"
+    verification: "test/contracts/food_text_usage_gate_test.dart green; the by-name pin on _passesUsageGate kept; the onFree mounted guard is the one stated difference"
+
+  - id: E1-RULES
+    title: "pure estimate rules inside the Save validator's limits, set-level checks, shouldFillMacros"
+    terminal_state: closed_in_commit
+    commit: "5284d3e6b"
+    verification: "test/contracts/custom_food_estimate_behavioral_test.dart green (17 + 3 B-pass cases)"
+
+  - id: E2-ESTIMATOR
+    title: "CustomFoodEstimator: same ai-proxy body, status-keyed classifier, surface copy, telemetry before copy"
+    terminal_state: closed_in_commit
+    commit: "5284d3e6b"
+    verification: "test/contracts/custom_food_estimator_behavioral_test.dart green (12)"
+
+  - id: E3-SHEET
+    title: "the button, in-flight flag before the gate, fill-only-blanks as clean fields, discard on a changed food, tick and invalidate for every succeeded call"
+    terminal_state: closed_in_commit
+    commit: "a73a2d940"
+    verification: "test/widgets/custom_food_estimate_sheet_test.dart green; mutants: name guard, in-flight flag, typed-field guards (pair), stored per-100, tick behind mounted, invalidate, two amount swaps: all red"
+
+  - id: E4-DOCS-REGISTRY
+    title: "diagnose 8c4f2e, nested rows, naming conventions, SoT registry (cites recomputed by anchor), OI-428 second call site, programme row 7"
+    terminal_state: closed_in_commit
+    commit: "8807f7c34"
+    verification: "check_sot_registry_parity PASS; validate_diagnose_doc PASS; pre-commit gate loop OK"
+
+  - id: B-A1-A3-SHEET-TEST-GAPS
+    title: "P2 x3 (seat A): the same-frame double tap, the invalidate, the weight changed mid-call, the differ-a-lot notice were untested"
+    terminal_state: closed_in_commit
+    commit: "custom-food-ai-estimate@branch"
+    verification: "tests added; mutants (flag after the gate, invalidate removed, the two amount swaps) red"
+
+  - id: B-A4-TICK-ERROR-SINK
+    title: "P3 (seat A): unawaited tick had no error sink"
+    terminal_state: closed_in_commit
+    commit: "custom-food-ai-estimate@branch"
+    verification: ".catchError reports through recordNonFatal reason custom_food_estimate_tick; dart analyze clean"
+
+  - id: B-A5-A7-SHEET-EDGES
+    title: "P3 x3 (seat A): weight cleared at landing, calories erased during the call, typed calories 0"
+    terminal_state: verified_clean
+    evidence: "each is visible to the user and self-correcting (tap-again notice, Save asks for calories, Save rejects 0); recorded as impact item 8 in the diagnose doc"
+
+  - id: B-B1-B5-STALE-CITES-COUNTS
+    title: "P2 + P2 + P3 (seat B): stale registry range, 'three call sites' (two client call sites), stale diagnose line"
+    terminal_state: closed_in_commit
+    commit: "custom-food-ai-estimate@branch"
+    verification: "range recomputed by anchor (810-884), parity gate PASS; wording corrected in the nested row, OI-428, functions CLAUDE.md and the diagnose doc"
+
+  - id: B-B3-B4-B7-STATED-LIMITS
+    title: "P2 + P3 + P3 (seat B): billed-but-unticked no-estimate, onFree guard difference, telemetry order"
+    terminal_state: verified_clean
+    evidence: "parity with the AI tab (ticks only on success; the server 429 is the authority); recorded as impact items 6 and 7 in the diagnose doc"
+
+  - id: B-B6-REQUEST-TEXT-EDGES
+    title: "P3 (seat B): a name of only brackets or invisible characters, a split surrogate pair, zero-width and bidi characters"
+    terminal_state: closed_in_commit
+    commit: "custom-food-ai-estimate@branch"
+    verification: "estimateNameUsable gates the button; 3 tests; mutants (surrogate guard, invisible strip) red"
+
+  - id: DEVICE-CHECK-6C
+    title: "the device check of 6c"
+    terminal_state: blocked_on_user
+    reason: "on the programme's end-of-run device list (founder's device): Estimate with AI on a real name and serving fills the blank values, the filled values follow a weight edit, a typed value is kept, a repeat tap does not spend two units, and the chip count drops by one"

@@ -1,0 +1,90 @@
+# Closure ledger — number-field 3c (founder 2026-12-14: research on every
+# number field, one shared field everywhere, fix the bugs found).
+# Gate 40 (validate_audit_closure.dart). One terminal_state per finding; no
+# `deferred:` key. `<branch>@branch` is the in-branch commit form.
+#
+# The eight bugs came from the number-field inventory (plan
+# docs/plans/number-field-3c.md, v7 converged after six review rounds). They
+# shipped as 3c-0 (PR 523), 3c-1 (PR 525), 3c-2a (PR 526), 3c-2b (PR 527),
+# 3c-2c (PR 528) and 3c-2d (this branch, the last piece, plan fold P2-14).
+
+batch: number-field-3c
+plan_review_record: docs/plan-reviews/number-field-3c-2d.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-14-coach-log-workout-sheet-reps-text-crash-7b3d9e.md
+  - docs/diagnoses/2026-12-15-coach-draft-edit-rounds-untouched-weight-3a9c1f.md
+  - docs/diagnoses/2026-12-15-set-seconds-box-cut-e5b1c8.md
+  - docs/diagnoses/2026-12-15-finish-dialog-changes-duration-d6c2f4.md
+  - docs/diagnoses/2026-12-15-edit-log-saves-typo-as-nothing-5c9e1a.md
+  - docs/diagnoses/2026-12-15-custom-exercise-defaults-unbounded-9b4f2e.md
+  - docs/diagnoses/2026-12-15-flag-off-cardio-decimal-minutes-7e3d5b.md
+  - docs/diagnoses/2026-12-15-reps-message-blames-cloud-b8e4d2.md
+
+findings:
+  - id: B1
+    title: "The coach's Log workout sheet crashed on every planned day (a reps text cast to int)"
+    terminal_state: closed_in_commit
+    commit: 36764a2d2
+    verification: >
+      3c-0, PR 523. trainPlanReps / planRepsPrefill read the plan's reps text; a non-numeric
+      text leaves the box blank. Regression tests in the 7b3d9e diagnose doc; B-pass folded.
+
+  - id: B2
+    title: "Saving a coach workout draft rounded the weights the user did not edit (62.25 -> 62.3)"
+    terminal_state: closed_in_commit
+    commit: caac4515a
+    verification: >
+      3c-1, PR 525. draftEditSavePlan writes the stored value for an untouched field; the
+      confirm card's group 'draft edit save keeps what you did not edit (3a9c1f)'.
+
+  - id: B3
+    title: "A set's seconds box cut 10800 to 1080 (LengthLimitingTextInputFormatter(4))"
+    terminal_state: closed_in_commit
+    commit: 4204ba9f7
+    verification: >
+      3c-2a, PR 526. SetInputRow on WardNumberInput with per-box limits (SEC 5 digits);
+      log_exercise_card_test group 'number-field 3c-2a'; B-pass folds 176146c0b.
+
+  - id: B4
+    title: "The finish dialog changed the workout duration without saying so (clamp and timer fallback)"
+    terminal_state: closed_in_commit
+    commit: 8a7535a6c
+    verification: >
+      3c-2b, PR 527. _FinishDurationDialog, finishDurationSeconds, COMPLETE disabled while
+      invalid with a words line; log_exercise_finish_dialog_test group '3c-2b'; folds b02d45e33.
+
+  - id: B5
+    title: "Editing a workout log saved a typo as nothing ('.' saved as 0 under 'Workout log updated')"
+    terminal_state: closed_in_commit
+    commit: d924072cf
+    verification: >
+      3c-2c, PR 528. Each box keeps its stored value; minutes_format > number_unreadable >
+      reps_above_max; test/contracts/edit_log_number_boxes_behavioral_test.dart; folds c837b8586.
+
+  - id: B6
+    title: "The custom exercise sheet saved any number for its defaults (the coach bounds them)"
+    terminal_state: closed_in_commit
+    commit: number-field-3c-2d@branch
+    verification: >
+      3c-2d. kCustomExerciseDefaultBounds (the coach tool's numbers, parity test), the create
+      writer refuses, the sheet checks changed fields; test/contracts/custom_exercise_defaults_bounds_behavioral_test.dart,
+      test/features/train/custom_exercise_sheet_bounds_test.dart; 12 mutants red. The 100 vs 60
+      reps gap was OI-689, closed 2026-12-15 (founder call: 60, PR 531).
+
+  - id: B7
+    title: "With the new logger off, a cardio set of 12.5 minutes could not be marked complete (int.tryParse)"
+    terminal_state: closed_in_commit
+    commit: 4204ba9f7
+    verification: >
+      3c-2a, PR 526. The flag-OFF cardio branch reads cardioMinutesToSeconds and the shared
+      bounds; the card test '7e3d5b: flag OFF, a cardio set of 12.5 minutes can be marked complete'.
+
+  - id: B8
+    title: "The reps message said the cloud rejects values above 60 (it accepts 10000)"
+    terminal_state: closed_in_commit
+    commit: 4204ba9f7
+    verification: >
+      3c-2a, PR 526. One constant kRepsTooHighMessage on both paths; rep_input_validation_test
+      and log_exercise_logic_test pin it.
+
+closed_count: 8

@@ -1,0 +1,69 @@
+# Closure ledger - OI-538 Landing 4e-i-b2b (one stored spelling per exercise, OI-567), B-pass of PR #411.
+# Gate 40. One terminal_state per item; no `deferred:` key. `l4e1b2-twin-merge@branch` is the in-branch commit form
+# for this landing's own fold commit (its merge sha is unknown while this file is written).
+
+batch: l4e1b2-twin-merge
+plan_review_record: docs/plan-reviews/l4e1b2-twin-merge.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-03-exlog-canonical-name-b2b6c1.md
+review: docs/reviews/l4e1b2-twin-merge-bpass.md
+total_findings: 10
+closed_count: 10
+
+findings:
+  - id: A1
+    title: "storedExerciseNameFor split _resolveLoggingType's doc comment from its method"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-twin-merge@branch"
+    verification: "the resolver's doc block sits directly above _resolveLoggingType; the helper is at :373"
+
+  - id: A2
+    title: "The behavioral test named the push as a tested reader and asserted only the end state"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-twin-merge@branch"
+    verification: "stored name asserted after each log; the header says the push half is read from source"
+
+  - id: A3
+    title: "The community exclusion is stricter than isAccountOwnedExerciseRow"
+    terminal_state: verified_clean
+    evidence: "kept on purpose and stated in the diagnose: no community row without user_id exists (pull removed, OI-568); another account's spelling must never become this user's"
+
+  - id: A4
+    title: "A HiveOwnershipException from the guarded customBox is swallowed, untested shape"
+    terminal_state: verified_clean
+    evidence: "logExercise reads workoutBox (same guard) first, so a mismatch fails there through the existing catch; in the helper any throw means no custom names; the closed-box test stands in; stated in the diagnose"
+
+  - id: C1
+    title: "11 registry cites of workout_write_service.dart wrong on origin/main and shifted unchecked, 5 borderline, 5 stale free-text"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-twin-merge@branch"
+    verification: "every cite re-opened on the current file and re-cited; check_sot_registry_parity.dart PASS"
+
+  - id: C2
+    title: "Doc comment splice (same as A1)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-twin-merge@branch"
+    verification: "as A1"
+
+  - id: C3
+    title: "Diagnose said 24 new tests; there were 23"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-twin-merge@branch"
+    verification: "25 after the fold (7 + 18), split stated in the diagnose"
+
+  - id: C4
+    title: "Plan-review record bpass pending, review file absent"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-twin-merge@branch"
+    verification: "bpass: accepted; docs/reviews/l4e1b2-twin-merge-bpass.md with its Tuning entry"
+
+  - id: B1
+    title: "The caller-name fallback could be trimmed with every test green"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-twin-merge@branch"
+    verification: "two raw-fallback cases added; M15 (?? exerciseName.trim()) reddens 2"
+
+  - id: B2
+    title: "A half-read customBox could leak a partial name list with every test green"
+    terminal_state: verified_clean
+    evidence: "a real Hive box cannot be made to throw mid-iteration from a test; the temp-list rule is kept and stated in the diagnose as intended, not pinned"

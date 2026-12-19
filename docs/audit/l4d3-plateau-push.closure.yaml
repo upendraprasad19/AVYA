@@ -1,0 +1,85 @@
+# Closure ledger - OI-538 Landing 4d-iii (the plateau push, once per lift per plateau), PR 398.
+# Gate 40. One terminal_state per item; no deferred key. The plan item (decision 5 on the server scan) and the B-pass
+# findings (docs/reviews/l4d3-plateau-push-bpass.md: seats A and B on the pre-apply tree, seat C on 759c4d6f).
+# Mutants: diagnose 4d3a1f.
+
+batch: l4d3-plateau-push
+plan_review_record: docs/plan-reviews/l4d3-plateau-push.md
+total_findings: 15
+closed_count: 15
+
+findings:
+  - id: D3-PLATEAU-PUSH-ONCE-PER-LIFT
+    title: "the plateau push sent nothing since 4d-i and its one-slot dedup could not express once per lift per plateau (decision 5)"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    verification: "migration 199 plateau_notices (applied 2026-12-02 20:00 IST, live grants and claim verified); plateau-alert rebuilt on _shared/plateau_scan.ts; supabase/functions/plateau-alert/index_test.ts (real supabase-js client over fake_postgrest.ts)"
+  - id: BP-A1-ZERO-REACHED-UNPINNED
+    title: "the zero-reached failed term had no test"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    verification: "the budget spent before any user test; mutant zero_reached_not_failed red"
+  - id: BP-A2-CHUNK-CUT-UNPINNED
+    title: "the chunk-level budget cut was never reached by a test"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    verification: "chunkSize seam; a budget cut between chunks test; mutant chunk_cut_uncounted red"
+  - id: BP-A3-REGISTRY-CITES
+    title: "registry cites into subscription.ts and plateau-alert/index.ts not shifted"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    verification: "every cite remapped through the hunks; seat C re-verified each against the text"
+  - id: BP-A4-FREE-USER-VACUOUS
+    title: "the free-user test seeded no free user"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    verification: "expired and past-end-date rows seeded; mutants dropping the status or end_date filter red"
+  - id: BP-A5-DEAD-HELD-DELETE
+    title: "held.delete after a cleanup could not change the pick"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    notes: "removed; seat C proved a cleared lift is never in flat from plateauScanOf"
+  - id: BP-A6-ALL-THREW-SUCCESS
+    title: "every user turn throwing ended success"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    verification: "term added (merged by BP-C1 in cadd5abf); every reached user's turn throwing test red under the mutant"
+  - id: BP-B1-REGISTRY-CITES
+    title: "the same subscription.ts cites as BP-A3 (seat B found them independently)"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    verification: "as BP-A3"
+  - id: BP-B2-SERVICE-GRANT-NOOP
+    title: "the service_role GRANT narrowed nothing under Supabase default privileges"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    verification: "REVOKE ALL from service_role before the GRANT, self-check forbids the other privileges; live read after the apply: service_role SELECT, INSERT, DELETE only; script mutants service_grant_select_only and service_keeps_default_all red"
+  - id: BP-B3-PRIVILEGE-TYPES
+    title: "the self-check covered three privilege types for anon and authenticated"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    verification: "self-check loops over every table privilege; mutants anon_update_truncate and partial_revoke_authenticated red"
+  - id: BP-B4-SHAPE-UNCHECKED
+    title: "CREATE TABLE IF NOT EXISTS with another shape passed silently"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    verification: "self-check asserts the PK order and pushed_at timestamptz NOT NULL; mutants pk_reordered and pushed_at_nullable red"
+  - id: BP-B5-AI-MD-WORDING
+    title: "ai.md claimed the nudge line never shows plateau_alert (true only for new sends)"
+    terminal_state: closed_in_commit
+    commit: "759c4d6f"
+    notes: "reworded: the job never writes the slot; an old value may linger in a test account's row"
+  - id: BP-C1-MIXED-STATUS
+    title: "one user unavailable and one throwing ended success"
+    terminal_state: closed_in_commit
+    commit: "cadd5abf"
+    verification: "one sum scan_unavailable + user_failed === reached; mixed test; three mutants red"
+  - id: BP-C2-COLUMN-GRANTS
+    title: "the migration self-check cannot see a column-level grant or MAINTAIN"
+    terminal_state: verified_clean
+    evidence: "migration 199 is applied and immutable; live has_any_column_privilege (SELECT, INSERT, UPDATE) and has_table_privilege MAINTAIN for anon and authenticated all false, read 2026-12-02 after the apply; stated in the diagnose"
+  - id: CI-DELETER-TIER
+    title: "CI on PR 398: the derived deleting-paths scan found plateau-alert/index.ts at platform tier"
+    terminal_state: closed_in_commit
+    commit: "d45cccd0"
+    verification: "plateau-alert on the allowlist of test/contracts/blast_radius_data_deleting_paths_catastrophic_test.dart (its deletes are the job's own plateau_notices dedup rows, not user data); red without the entry (CI run 46908913383), 20 pass with it"

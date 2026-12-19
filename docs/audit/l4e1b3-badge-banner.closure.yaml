@@ -1,0 +1,106 @@
+# Closure ledger - OI-538 Landing 4e-i-b3-i (the FINISH banner and the badge read the one PR rule), B-pass of PR #414.
+# Gate 40. One terminal_state per item; no `deferred:` key. `l4e1b3-badge-banner@branch` is the in-branch commit form
+# for this landing's own fold commit (its merge sha is unknown while this file is written).
+
+batch: l4e1b3-badge-banner
+plan_review_record: docs/plan-reviews/l4e1b3-badge-banner.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-03-finish-banner-badge-one-rule-b3e1a7.md
+review: docs/reviews/l4e1b3-badge-banner-bpass.md
+total_findings: 16
+closed_count: 16
+
+findings:
+  - id: A1
+    title: "The banner's try swallowed an unreadable box: completion ended 'complete' with nothing saved"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "snapshot read outside any try; log_exercise_flip 'completeWorkout throws (no Hive)' green again; new closed-box test; mutant F5 red"
+
+  - id: A2
+    title: "The yielding before-walk put an await before the save loop that reads the live session"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "both walks run after the saves over the synchronous snapshot; no await precedes the loop"
+
+  - id: A3
+    title: "A same-day write between the snapshot and the save is announced as the session's"
+    terminal_state: verified_clean
+    evidence: "the old scan's own window (snapshot at FINISH start); stated in diagnose b3e1a7; test F3 pins the synchronous read"
+
+  - id: A4
+    title: "Owner checked once before a yielding walk"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "owner re-checked after both walks; test switches the account inside the after-walk; mutant F6 red"
+
+  - id: A5
+    title: "Two badge cases pass for a weaker reason; the cost test never timed the yielding walk"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "case names say what they pin; cost test times both walks under a 2,000 ms ceiling"
+
+  - id: B1
+    title: "Dated best key moved on a non-improving day survived"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "test 'a middle day below the running best'; mutant F1 red"
+
+  - id: B2
+    title: "Day dropped from the (name, day) key survived"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "test 'one name flagged on two days'; mutant F2 red"
+
+  - id: B3
+    title: "An await before either snapshot read survived"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "test F3 (microtask write not in the before-snapshot), mutant F3 red; after-snapshot covered by the second owner check"
+
+  - id: B4
+    title: "Yield cadence of the details walk unpinned"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "counting yieldNow test (3 pauses); mutant F4 red"
+
+  - id: B5
+    title: "Near-equivalent survivors (_detailsOf containsKey, flaggedByNameDay isPr, floor tie)"
+    terminal_state: verified_clean
+    evidence: "each needs two rows of one name and day, which exlogKey prevents for device rows; the floor tie changes no value"
+
+  - id: C1
+    title: "Diagnose test count wrong (14 lines tests, 62)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "63 targeted tests (12, 13, 8, 30) plus the flip test"
+
+  - id: C2
+    title: "resolveStreakWeekState cite 554-659 wrong (pre-existing)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "592-707"
+
+  - id: C3
+    title: "weeklyStreakAfterCompletion cite covers the signature only; calendarWeekKey (645) stale"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "728-756; calendarWeekKey (722)"
+
+  - id: C4
+    title: "Two prose cites into train_provider.dart stale (pre-existing)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "workoutDayForDate 769-799; the current_week fallbacks 958 / 1206"
+
+  - id: C5
+    title: "loadAllExercisePRs cite :632 in the edited train CLAUDE.md row"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "workout_repository.dart:954"
+
+  - id: C6
+    title: "exlogRows reader list read as exhaustive"
+    terminal_state: closed_in_commit
+    commit: "l4e1b3-badge-banner@branch"
+    verification: "naming row and services CLAUDE.md list the PR list and series too, 'among others'"

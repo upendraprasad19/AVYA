@@ -1,0 +1,109 @@
+# Closure ledger - OI-538 Landing 4e-i-a (a PR is valued by the app's rule on the server), PR 402.
+# Gate 40. One terminal_state per item; no deferred key. The plan item and the B-pass findings
+# (docs/reviews/l4e1-pr-flag-bpass.md: seats A and B on 4e2f847c, seat C on f2d449c2, its folds in 6f86cb30). Mutants: diagnose 4e1a7c.
+
+batch: l4e1-pr-flag
+plan_review_record: docs/plan-reviews/l4e1-pr-flag.md
+total_findings: 20
+closed_count: 20
+
+findings:
+  - id: L4E1A-SERVER-PR-VALUE
+    title: "every server reader of a PR read it as a weight (or cumulative reps); the app values it by the exercise's type"
+    terminal_state: closed_in_commit
+    commit: "4e2f847c"
+    verification: "_shared/pr_value.ts (ports + loadExerciseValues over the app's restore collapse); the two tools, pr-detection, i-see-you-callout and future-prediction over it; one fixture run by the Deno port and the app's own restore and code (server_pr_value_parity_test.dart); 35 mutants red (diagnose 4e1a7c)"
+  - id: BP-A1-DISTINCT-SET-IDS
+    title: "the set read's distinct workout_log_id list was unpinned (a repeat would double a km sum)"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "pr_value_load_test.ts 'B-pass A1' (case-variant pair on one id among 120 logs: each id requested once, 3.0 km); mutant removing new Set red"
+  - id: BP-A2-SET-READ-BOUND
+    title: "the set read's completed_at >= 2020 bound was unpinned"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "pr_value_load_test.ts 'B-pass A2' (stray pre-2020 and null completed_at set rows inside the rank cut); mutant dropping the .gte red"
+  - id: BP-A3-RESTORE-META
+    title: "the restored row's is_pr / created_at / set_number were compared on neither side"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "fixture expect.meta (gen_pr_value_fixture.py, winner per log); pr_value_test.ts and server_pr_value_parity_test.dart compare it; created_at mutant 11 red, is_pr mutant 1 red"
+  - id: BP-A4-FORMAT
+    title: "SET_COLUMNS spacing"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    notes: "formatting only"
+  - id: BP-A5-NAME-TRIM
+    title: "an asked name with outer spaces found no rows"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "escapeLike(name.trim()); pr_value_load_test.ts 'B-pass A5'; mutant red"
+  - id: BP-A6-POOL-STOP
+    title: "after a set chunk threw, the pool kept starting chunks"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "inPool stop flag; pr_value_load_test.ts 'B-pass A6' (chunk 0 fails, others delayed: 4 calls); mutant red"
+  - id: BP-A7-UNICODE-TRIM
+    title: "Dart trim strips U+0085 and lowers a few letters differently from JS"
+    terminal_state: verified_clean
+    evidence: "exotic names only; the app's key and the port's key agree on every fixture name; stated in the diagnose (Stated)"
+  - id: BP-B1-RUN-MODE-UNPINNED
+    title: "pr-detection's week recency and week-real-run refusal were unpinned"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "run_mode.ts runModeOf + run_mode_test.ts (every body, a 6-day-old PR through celebratablePrsInWindow); index_test.ts wiring pin; five mutants red"
+  - id: BP-B2-CALLOUT-ROW
+    title: "the callout's sleep date and name were tied to the valued row only by source pins"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "pr_moment.ts prAfterBadSleep decides the moment from one row; pr_moment_test.ts; the exName-from-prs[0] mutant red"
+  - id: BP-B3-CALLOUT-COST
+    title: "a full-history load ran before the cheap sleep check"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "sleep read first; pr_moment_test.ts counts 0 loads for a good night and for no sleep log; mutant removing the sleep gate red"
+  - id: BP-B4-CUT-READ-NONE
+    title: "a cut read told the coach there were no PRs / no history"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "both tools give the read-limit note on a cut read; tests in getPRTimeline_test.ts and getExerciseHistory_test.ts; both mutants red"
+  - id: BP-B5-OUTAGE-SUCCESS
+    title: "a run whose PR loads all failed ended success with zero pushes"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "valuingFailed ends the row failed (it pages); pr_values_test.ts; the connective and branch mutants red"
+  - id: BP-B6-SILENT-LOAD-FAIL
+    title: "a failed callout load was not logged"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    notes: "console.warn with prReadLabelOf (label only)"
+  - id: BP-B7-DOC-WORDING
+    title: "registry recency text, constraint 1 and an index_test comment were stale"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    notes: "registry and test comment reworded; check_sot_registry_parity PASS"
+  - id: BP-B8-LABELS-AND-RETRY
+    title: "failed_reads unbounded in the log line; no retry on an unavailable load"
+    terminal_state: closed_in_commit
+    commit: "f2d449c2"
+    verification: "readLabelsLine caps at 10 (pr_values_test.ts); the no-retry-on-unavailable choice (spec F-R2) is stated in the diagnose"
+  - id: BP-C1-CALLOUT-NIGHT
+    title: "the callout's night came from completed_at (write time) while its value came from the resolved workout day"
+    terminal_state: closed_in_commit
+    commit: "6f86cb30"
+    verification: "sleepNightOf(row, dayMap) = resolveDay minus one; pr_moment_test.ts yesterday's workout logged today; the completed_at mutant reddens 2; 'the night before' copy when not last night, mutant red"
+  - id: BP-C2-STATUS-PIN
+    title: "the failed-row status was pinned only by text"
+    terminal_state: closed_in_commit
+    commit: "6f86cb30"
+    verification: "cronStatusOf (pure, pr_values_test.ts); index_test.ts pins logCronEnd(logId, status, ...); both mutants red"
+  - id: BP-C3-SLEEP-NULL
+    title: "a null sleep duration's guard was untested (Number(null) reads as 0.0h)"
+    terminal_state: closed_in_commit
+    commit: "6f86cb30"
+    verification: "sleepHoursOf (pure, tested over null / blank / text / NaN / boolean / 0); index_test.ts pins its use; mutant red"
+  - id: BP-C4-SLEEP-READ-SILENT
+    title: "a failed sleep read was silent"
+    terminal_state: closed_in_commit
+    commit: "6f86cb30"
+    notes: "console.warn with the error code only"

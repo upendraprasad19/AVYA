@@ -1,0 +1,83 @@
+{
+  "_comment": "OI-530 Landing C backfill fixtures (docs/plans/oi530-landing-c-flip.md section 2). user_id -> user_progress.plan_json. Read by test/sql/oi530_backfill_local.sh (SQL side) and test/sync/oi530_backfill_parity_test.dart (Dart side); both must produce test/sql/fixtures/oi530_backfill_expected.json.",
+  "a0000000-0000-0000-0000-000000000001": {
+    "plan": {"phase": 2, "name": "Normal"},
+    "plan_start_date": "2026-11-02",
+    "plan_end_date": "2026-11-29",
+    "schedules": {
+      "schedule_2026-11-02": {"date": "2026-11-02", "type": "workout", "status": "completed", "workout_name": "Push"},
+      "schedule_2026-11-04": {"date": "2026-11-04", "type": "rest", "status": "rest"},
+      "schedule_2026-11-08": {"date": "2026-11-08", "type": "workout", "status": "planned", "workout_name": "Legs"},
+      "schedule_2026-11-09": {"date": "2026-11-09", "type": "workout", "status": "planned", "exercises": [{"id": "e1", "sets": 3}]}
+    }
+  },
+  "a0000000-0000-0000-0000-000000000002": {
+    "plan": {"phase": 1},
+    "plan_start_date": "2026-02-02",
+    "schedules": {
+      "schedule_2026-02-30": {"date": "2026-02-30"},
+      "schedule_foo": {"date": "foo"},
+      "schedule_2026-2-03": {"date": "2026-2-03"},
+      "schedule_2026-02-27": {"date": "2026-02-27", "type": "workout", "status": "planned"}
+    }
+  },
+  "a0000000-0000-0000-0000-000000000003": {
+    "plan": {"phase": 1},
+    "plan_start_date": "2026-11-09",
+    "plan_end_date": "2026-12-06",
+    "schedules": {
+      "schedule_2026-11-11": null,
+      "schedule_2026-11-12": {"date": "2026-11-12", "type": "workout", "status": "planned"},
+      "schedule_2026-11-17": null
+    }
+  },
+  "a0000000-0000-0000-0000-000000000004": {
+    "plan": null,
+    "plan_start_date": "2026-11-02",
+    "schedules": {"schedule_2026-11-02": {"date": "2026-11-02"}}
+  },
+  "a0000000-0000-0000-0000-000000000005": {
+    "plan": {"phase": 1},
+    "schedules": [1, 2]
+  },
+  "a0000000-0000-0000-0000-000000000006": {
+    "plan": {"phase": 3},
+    "plan_start_date": "2025-12-29",
+    "plan_end_date": "2026-10-11",
+    "schedules": {
+      "schedule_2025-12-31": {"date": "2025-12-31", "type": "workout"},
+      "schedule_2026-01-01": {"date": "2026-01-01", "type": "workout"},
+      "schedule_2026-09-30": {"date": "2026-09-30", "type": "workout"},
+      "schedule_2026-10-04": {"date": "2026-10-04", "type": "rest"},
+      "schedule_2026-10-05": {"date": "2026-10-05", "type": "workout"}
+    }
+  },
+  "a0000000-0000-0000-0000-000000000007": {
+    "plan": {"phase": 1},
+    "plan_start_date": "2026-11-02",
+    "plan_end_date": "2026-11-29",
+    "schedules": {
+      "schedule_2026-11-03": "legacy-string-row",
+      "displaced_2026-11-03": {"date": "2026-11-03"}
+    }
+  },
+  "a0000000-0000-0000-0000-000000000008": {
+    "schedules": {"schedule_2026-11-02": {"date": "2026-11-02"}}
+  },
+  "a0000000-0000-0000-0000-000000000009": {
+    "plan": {"phase": 1},
+    "plan_start_date": "2026-11-02",
+    "plan_end_date": "2026-11-29",
+    "schedules": {}
+  },
+  "a0000000-0000-0000-0000-000000000010": null,
+  "a0000000-0000-0000-0000-000000000011": {
+    "plan": {"phase": 1}
+  },
+  "a0000000-0000-0000-0000-000000000012": {
+    "plan": {"phase": 1},
+    "plan_start_date": 20261102,
+    "plan_end_date": {"a": 1},
+    "schedules": {"schedule_2026-11-10": {"date": "2026-11-10", "type": "workout"}}
+  }
+}

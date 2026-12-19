@@ -1,0 +1,110 @@
+# Closure ledger - custom-food-values (programme step 6a: custom food values per serving, and unknown values; PR 424).
+# Gate 40. One terminal_state per finding; no `deferred:` key. The B-pass was ONE round of two seats on 560722b71; its
+# folds land in the commit that carries this file (`custom-food-values@branch`).
+
+batch: custom-food-values
+plan_review_record: docs/plan-reviews/custom-food-values.md
+bpass_review: docs/reviews/custom-food-values-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-03-custom-food-values-6a7e2c.md
+total_findings: 17
+closed_count: 17
+
+findings:
+  - id: U1-RULES-WRITER
+    title: "custom_food_rules (per-serving conversion, parse, known/unknown/shareable, content-changed with null vs 0) and the writer's nullable macros, switch coercion and share guard"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "test/contracts/custom_food_values_behavioral_test.dart green; R1-R16 and W1-W6 mutants red (R6 equivalent, W6 survivor closed by a test)"
+
+  - id: U2-PROJECTION
+    title: "push projection sends a present null (containsKey), kill switch read in the writer and the projection only"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "test/sync/custom_food_values_sync_test.dart green (two-pass push, legacy row, engaged switch, flag polarity, round trip to a new device); P1-P3, F1, F2 mutants red"
+
+  - id: U3-SHEET
+    title: "custom food sheet: serving first, values for one serving, seed-text clean/dirty rule, unknown placeholders, share hint"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "test/widgets/custom_food_values_sheet_test.dart + custom_food_edit_sheet_test.dart green; S1-S11b mutants red"
+
+  - id: U4-READERS
+    title: "Search row tag, log-tap snackbar naming the unknown values, diet chart exclusion with its hidden count"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "test/widgets/food_search_unknown_values_test.dart + test/nutrition/diet_plan_food_search_unknown_test.dart green; V1-V4 and D1-D5 mutants red"
+
+  - id: U5-EF-GUARD
+    title: "promote-community-item skips a withdrawn or incomplete food (isPromotableFood), handler exported, serve under import.meta.main"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "deno check --node-modules-dir=none clean; supabase/functions/promote-community-item/index_test.ts 3 tests green; E1-E4 mutants red"
+
+  - id: U6-DOCS-REGISTRY
+    title: "plan, diagnose 6a7e2c, bug class 2.188, nested CLAUDE.md rows, naming conventions, SoT registry (cites recomputed by anchor), OI-558 note, OI-586/587/588"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "check_sot_registry_parity PASS; validate_diagnose_doc PASS; pre-commit gate loop OK"
+
+  - id: CI1-SOURCE-GREP-PIN
+    title: "the pre-push contract sweep caught a source-grep pin on `SingleFlight.run<bool>(` in nlog_repeat_adds_entry_behavioral_test.dart after the closure's type changed"
+    terminal_state: closed_in_commit
+    commit: "560722b71"
+    verification: "test/contracts/nlog_repeat_adds_entry_behavioral_test.dart repointed to the inferred form, not loosened; 28 tests green"
+
+  - id: B-A1-STRING-KNOWN
+    title: "P3 (seat A): customFoodValueKnown read numeric Strings as known while freePickItem.macro() reads 0"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "customFoodValueKnown tests `is num`; the rules test asserts a String is not known; mutant A1 (back to _numOrNull) red"
+
+  - id: B-A2-HIDDEN-COUNT-EXCLUDE
+    title: "P3 (seat A): hiddenOwnFoodCount ignored excludeIds, overstating the hidden line"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "hiddenOwnFoodCount(custom, excludeIds:) + the screen passes others.toSet(); mutants A2 and A3 red"
+
+  - id: B-A3-RESTORE-REPUSH-NULL
+    title: "P3 (seat A): a restored row holding a null re-pushes an explicit null (the restore records no SyncSkipIndex fingerprint)"
+    terminal_state: verified_clean
+    evidence: "checked in sync_community.dart: the restore writes the cloud row whole and records no fingerprint, so a restored row is pushed on its next custom pass; the same mechanism already re-pushes a stale non-null value, a null is the same class with a small window (another device filling that column between restore and push), and the old projection omitted the null only because it could not express an unknown"
+
+  - id: B-A5-DIRTY-BECOMES-CLEAN
+    title: "unverified UX (seat A): a dirty field can become clean mid-weight-typing when its text equals an intermediate seed"
+    terminal_state: verified_clean
+    evidence: "the seed-text rule is text equality by design: equal text means the same stored per-100 g value, so no data is wrong at that moment; pinned by the sheet test; the plan records it"
+
+  - id: B-B1-LIVE-TRIGGER
+    title: "P1-by-claim (seat B): the plan and diagnose said no live trigger uses auto_approve_community_item(); trg_auto_approve_community is live and approves on the 10th vote with no submitted_to_db or null check"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "re-verified live with pg_trigger joined to pg_proc and pg_get_functiondef (2026-12-04); plan paragraph, diagnose tier 6 and impact, the EF docstring and OI-588 corrected; no code claims to cover that path"
+
+  - id: B-B1-TRIGGER-MIGRATION-APPLY
+    title: "the guard in the trigger itself is a migration of a SECURITY DEFINER function (catastrophic tier); it is written and applied in step 4c (OI-588), the live apply needing the founder's own go"
+    terminal_state: blocked_on_user
+    reason: "applying a migration to the live project needs the founder's explicit go (CLAUDE.md 4.3); the migration is part of step 4c, which owns the approval state, and is recorded in OI-588"
+
+  - id: B-B2-STALE-CITES
+    title: "P3 (seat B): seven diagnose line cites, four registry search_mode_body ranges (wrong before this batch) and the 1212/1292 text cites"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "re-anchored by hand against the files; check_sot_registry_parity PASS"
+
+  - id: B-B3-TEST-CLAIMS
+    title: "P3 (seat B): the EDIT test named a 6 -> 0 withdrawal it never asserted; the Search test header listed a mutant that cannot differ from production"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "6 -> 0 assertion added (submitted_to_db false); header reworded: the capture-before-await rule is guarded by use_build_context_synchronously, not a mutant"
+
+  - id: B-B4-EF-OBSERVABILITY
+    title: "P3 (seat B): foods_skipped only in the HTTP response; docstring said 'mirrors customFoodShareable'"
+    terminal_state: closed_in_commit
+    commit: "custom-food-values@branch"
+    verification: "a function-log line when skipped > 0, comment reworded (stricter than the client, the safe direction); deno check and the 3 Deno tests green"
+
+  - id: LIVE-DEPLOY-PROMOTE-COMMUNITY-ITEM
+    title: "live deploy of promote-community-item (the W4 guard) and the device check of 6a"
+    terminal_state: blocked_on_user
+    reason: "an Edge Function deploy to the live project needs the founder's own explicit go (CLAUDE.md 4.3), independent of this merge; the 6a device check (a blank value reads unknown in the sheet and Search, the log tap names it, it survives a restore on a NEW device, blanking a known value reads null in the cloud column) is on the programme's end-of-run device list"

@@ -1,0 +1,408 @@
+{
+  "_comment": "OI-616 (rule 25): the 8 pm / 9 pm reminders' partial-day count (supabase/functions/_shared/partial_day_count.ts countPartialDay) against the app's rule (lib/features/train/services/coach_day_completion.dart: plannedExercisesOf, plannedExerciseLoggedName, decideCoachDay). The app is 'partial' when decision is askToComplete and 0 < logged < planned. relation 'equal': the server answers with the app's counts exactly when the app is partial, else null. 'quieter:<reason>': the server says nothing where the app is partial, reasons from a closed list (stale_plan_guard). The server is never louder.",
+  "quieter_reasons": [
+    "stale_plan_guard"
+  ],
+  "cases": [
+    {
+      "note": "plain partial",
+      "plan_row": {
+        "type": "workout",
+        "status": "planned",
+        "exercises": [
+          {
+            "exercise_name": "Bench Press"
+          },
+          {
+            "exercise_name": "Rows"
+          },
+          {
+            "exercise_name": "Squat"
+          }
+        ]
+      },
+      "logged_names": [
+        "bench press"
+      ],
+      "app": {
+        "planned": 3,
+        "logged": 1,
+        "decision": "askToComplete"
+      },
+      "server": {
+        "planned": 3,
+        "logged": 1,
+        "left": 2
+      },
+      "relation": "equal"
+    },
+    {
+      "note": "no status key",
+      "plan_row": {
+        "type": "workout",
+        "exercises": [
+          {
+            "exercise_name": "Bench Press"
+          },
+          {
+            "exercise_name": "Rows"
+          }
+        ]
+      },
+      "logged_names": [
+        "Rows"
+      ],
+      "app": {
+        "planned": 2,
+        "logged": 1,
+        "decision": "askToComplete"
+      },
+      "server": {
+        "planned": 2,
+        "logged": 1,
+        "left": 1
+      },
+      "relation": "equal"
+    },
+    {
+      "note": "none logged",
+      "plan_row": {
+        "type": "workout",
+        "status": "planned",
+        "exercises": [
+          {
+            "exercise_name": "Bench Press"
+          },
+          {
+            "exercise_name": "Rows"
+          }
+        ]
+      },
+      "logged_names": [],
+      "app": {
+        "planned": 2,
+        "logged": 0,
+        "decision": "askToComplete"
+      },
+      "server": null,
+      "relation": "equal"
+    },
+    {
+      "note": "all logged",
+      "plan_row": {
+        "type": "workout",
+        "status": "planned",
+        "exercises": [
+          {
+            "exercise_name": "Bench Press"
+          },
+          {
+            "exercise_name": "Rows"
+          }
+        ]
+      },
+      "logged_names": [
+        "bench press",
+        "rows"
+      ],
+      "app": {
+        "planned": 2,
+        "logged": 2,
+        "decision": "completeNow"
+      },
+      "server": null,
+      "relation": "equal"
+    },
+    {
+      "note": "rest row",
+      "plan_row": {
+        "type": "rest",
+        "status": "rest",
+        "exercises": [
+          {
+            "exercise_name": "Walk"
+          }
+        ]
+      },
+      "logged_names": [],
+      "app": {
+        "planned": 1,
+        "logged": 0,
+        "decision": "rest"
+      },
+      "server": null,
+      "relation": "equal"
+    },
+    {
+      "note": "rest hybrid (type workout, status rest)",
+      "plan_row": {
+        "type": "workout",
+        "status": "rest",
+        "exercises": [
+          {
+            "exercise_name": "Bench Press"
+          },
+          {
+            "exercise_name": "Rows"
+          }
+        ]
+      },
+      "logged_names": [
+        "rows"
+      ],
+      "app": {
+        "planned": 2,
+        "logged": 1,
+        "decision": "askToComplete"
+      },
+      "server": {
+        "planned": 2,
+        "logged": 1,
+        "left": 1
+      },
+      "relation": "equal"
+    },
+    {
+      "note": "completed",
+      "plan_row": {
+        "type": "workout",
+        "status": "completed",
+        "exercises": [
+          {
+            "exercise_name": "Bench Press"
+          },
+          {
+            "exercise_name": "Rows"
+          }
+        ]
+      },
+      "logged_names": [
+        "rows"
+      ],
+      "app": {
+        "planned": 2,
+        "logged": 1,
+        "decision": "repairDone"
+      },
+      "server": null,
+      "relation": "equal"
+    },
+    {
+      "note": "moved",
+      "plan_row": {
+        "type": "workout",
+        "status": "moved",
+        "exercises": [
+          {
+            "exercise_name": "Bench Press"
+          },
+          {
+            "exercise_name": "Rows"
+          }
+        ]
+      },
+      "logged_names": [
+        "rows"
+      ],
+      "app": {
+        "planned": 2,
+        "logged": 1,
+        "decision": "terminal"
+      },
+      "server": null,
+      "relation": "equal"
+    },
+    {
+      "note": "dropped",
+      "plan_row": {
+        "type": "workout",
+        "status": "dropped",
+        "exercises": [
+          {
+            "exercise_name": "Bench Press"
+          },
+          {
+            "exercise_name": "Rows"
+          }
+        ]
+      },
+      "logged_names": [
+        "rows"
+      ],
+      "app": {
+        "planned": 2,
+        "logged": 1,
+        "decision": "terminal"
+      },
+      "server": null,
+      "relation": "equal"
+    },
+    {
+      "note": "empty exercises",
+      "plan_row": {
+        "type": "workout",
+        "status": "planned",
+        "exercises": []
+      },
+      "logged_names": [],
+      "app": {
+        "planned": 0,
+        "logged": 0,
+        "decision": "askToComplete"
+      },
+      "server": null,
+      "relation": "equal"
+    },
+    {
+      "note": "swapped exercise logged under swapped_from",
+      "plan_row": {
+        "type": "workout",
+        "status": "planned",
+        "exercises": [
+          {
+            "exercise_name": "Incline Press",
+            "swapped_from": "Bench Press"
+          },
+          {
+            "exercise_name": "Rows"
+          }
+        ]
+      },
+      "logged_names": [
+        "bench press"
+      ],
+      "app": {
+        "planned": 2,
+        "logged": 1,
+        "decision": "askToComplete"
+      },
+      "server": {
+        "planned": 2,
+        "logged": 1,
+        "left": 1
+      },
+      "relation": "equal"
+    },
+    {
+      "note": "mixed case and padded names",
+      "plan_row": {
+        "type": "workout",
+        "status": "planned",
+        "exercises": [
+          {
+            "exercise_name": "  Squat "
+          },
+          {
+            "exercise_name": "Deadlift"
+          }
+        ]
+      },
+      "logged_names": [
+        "SQUAT  "
+      ],
+      "app": {
+        "planned": 2,
+        "logged": 1,
+        "decision": "askToComplete"
+      },
+      "server": {
+        "planned": 2,
+        "logged": 1,
+        "left": 1
+      },
+      "relation": "equal"
+    },
+    {
+      "note": "non-map elements are not exercises",
+      "plan_row": {
+        "type": "workout",
+        "status": "planned",
+        "exercises": [
+          {
+            "exercise_name": "Bench Press"
+          },
+          "junk",
+          5,
+          {
+            "exercise_name": "Rows"
+          }
+        ]
+      },
+      "logged_names": [
+        "bench press"
+      ],
+      "app": {
+        "planned": 2,
+        "logged": 1,
+        "decision": "askToComplete"
+      },
+      "server": {
+        "planned": 2,
+        "logged": 1,
+        "left": 1
+      },
+      "relation": "equal"
+    },
+    {
+      "note": "blank names never count",
+      "plan_row": {
+        "type": "workout",
+        "status": "planned",
+        "exercises": [
+          {
+            "exercise_name": "   "
+          },
+          {
+            "exercise_name": "Rows"
+          },
+          {
+            "exercise_name": "Squat"
+          }
+        ]
+      },
+      "logged_names": [
+        "rows"
+      ],
+      "app": {
+        "planned": 3,
+        "logged": 1,
+        "decision": "askToComplete"
+      },
+      "server": {
+        "planned": 3,
+        "logged": 1,
+        "left": 2
+      },
+      "relation": "equal"
+    },
+    {
+      "note": "an off-plan log on a partial day",
+      "plan_row": {
+        "type": "workout",
+        "status": "planned",
+        "exercises": [
+          {
+            "exercise_name": "Bench Press"
+          },
+          {
+            "exercise_name": "Rows"
+          },
+          {
+            "exercise_name": "Squat"
+          }
+        ]
+      },
+      "logged_names": [
+        "bench press",
+        "bicep curl"
+      ],
+      "app": {
+        "planned": 3,
+        "logged": 1,
+        "decision": "askToComplete"
+      },
+      "server": null,
+      "relation": "quieter:stale_plan_guard"
+    }
+  ]
+}

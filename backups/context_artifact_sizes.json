@@ -1,0 +1,54 @@
+{
+  ".claude/skills/code-review/SKILL.md": {
+    "bytes": 47509,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  ".claude/skills/debugging/SKILL.md": {
+    "bytes": 98155,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "CLAUDE.md": {
+    "bytes": 50738,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "docs/audit/OPEN_INDEX.md": {
+    "bytes": 66175,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "docs/audit/open_issues.md": {
+    "bytes": 967931,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "lib/core/services/CLAUDE.md": {
+    "bytes": 70971,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "lib/features/ai_coach/CLAUDE.md": {
+    "bytes": 51175,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "lib/features/auth/CLAUDE.md": {
+    "bytes": 27095,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "lib/features/onboarding/CLAUDE.md": {
+    "bytes": 22459,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "lib/features/train/CLAUDE.md": {
+    "bytes": 41400,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "lib/shared/repositories/plan_engine/CLAUDE.md": {
+    "bytes": 48902,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "supabase/functions/CLAUDE.md": {
+    "bytes": 83087,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  },
+  "supabase/migrations/CLAUDE.md": {
+    "bytes": 27387,
+    "recorded_at": "2026-12-05T01:43:07.655699Z"
+  }
+}
