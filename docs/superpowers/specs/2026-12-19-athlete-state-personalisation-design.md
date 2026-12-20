@@ -171,7 +171,7 @@ Flag: none for the write (no surface reads it yet) or the IST fix (identical on 
 
 **Split in four (2026-12-20, §4.12.1: three review rounds of the one-landing plan kept finding material issues, and the pieces are of different tiers).** Each has its own plan and landing, in this order:
 1. **AS1c1, the usual training hour in IST (OI-704, a fix, diagnose `c4d704`, plan `docs/plans/athlete-state-as1c1.md`).** The hour rules in one pure file, Home's streak warning on them and on the IST clock. Owns the last sentence of the scope above and OI-397's inventory line.
-2. **The training pattern (OI-719).** The pure weekday and session-length functions. Owns no "plan must" item; the rules reviewed so far and the points its plan must fold are written out in the board entry.
+2. **The usual training weekdays (OI-719, built 2026-12-20, plan `docs/plans/athlete-state-as1c-pattern.md`).** One pure rule over completed-session days, `trainingPattern` (`lib/features/train/services/training_pattern.dart`). Owned no "plan must" item. The usual session LENGTH was cut by its plan review and is not built: a workout log does not say which door stored its duration (OI-721, before AS5b).
 3. **The session-changes store (OI-717).** The planned and final lists at the Active Workout save step. Owns "plan must" items (2) and (3), and asks OQ-AS1.
 4. **Its sync (OI-718).** Owns "plan must" item (1) if OQ-AS1 is yes: push, restore, and a migration with its own go.
 

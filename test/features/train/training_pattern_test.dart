@@ -455,6 +455,13 @@ void main() {
     test('by sessions and span', () {
       expect(of([sun]), FactConfidence.notEnoughData);
       expect(of(spread(2, 30)), FactConfidence.notEnoughData);
+      // Two sessions are no fact however far apart they are (CR-2): the
+      // span never stands in for a session.
+      expect(of(spread(2, 42)), FactConfidence.notEnoughData);
+      expect(of(spread(2, 55)), FactConfidence.notEnoughData);
+      expect(of(spread(2, 56)), FactConfidence.notEnoughData);
+      expect(of(spread(2, 42, idle: 14)), FactConfidence.notEnoughData);
+      expect(of([sun, back(sun, 55)]), FactConfidence.notEnoughData);
       expect(of(run(sun, count: 3)), FactConfidence.low);
       expect(of(spread(3, 50)), FactConfidence.low);
       expect(of(spread(5, 50)), FactConfidence.low);

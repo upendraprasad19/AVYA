@@ -627,6 +627,11 @@ const _patternBans = <String>[
   'duration',
 ];
 
+/// The stored field no pattern rule may read (OI-721), as text anywhere in
+/// the pattern file. Built in two halves so this file's own scans of test
+/// sources do not meet it whole.
+const _patternBannedKey = 'duration' '_seconds';
+
 List<String> bannedIn(String src, List<String> bans) {
   final flat = codeOnly(src).replaceAll(RegExp(r'\s+'), '');
   return [
@@ -1623,6 +1628,11 @@ class B {
       'package:icanbefitter/core/utils/fact_confidence.dart',
     ]);
     expect(bannedIn(src, _patternBans), isEmpty);
+    // `bannedIn` blanks strings, so a read of the row's duration by its key
+    // (`row['duration_seconds']`) would pass it: the key is banned in the
+    // whole text, comments and strings included (CR-3; OI-721 is why no
+    // length may be read here).
+    expect(src.contains(_patternBannedKey), isFalse);
     // It does its day steps on UTC dates from the one day-key parser.
     final code = codeOnly(src);
     expect(code.contains('parseDayKey('), isTrue);

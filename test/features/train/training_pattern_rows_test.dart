@@ -20,7 +20,9 @@ void main() {
 
   test('a real completion is a session on its IST day', () async {
     // 20:00 UTC on the 19th is 01:30 IST on the 20th: the day key is the
-    // 20th, and the stored stamp's own date text says otherwise.
+    // IST day of the date passed in. (The row's `completed_at` is the real
+    // clock at the write, so nothing here reads it; the next case pins that
+    // the day is not taken from the stamp.)
     final res = await WorkoutWriteService.instance.markCompleted(
       date: DateTime.utc(2026, 12, 19, 20, 0),
       workoutName: 'Pull A',

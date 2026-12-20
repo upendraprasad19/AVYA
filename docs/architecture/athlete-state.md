@@ -105,6 +105,7 @@ One stored `completed_at` gives one IST hour, on every device (`istHourOfComplet
 - **Not the skip-rate rule.** `getDayOfWeekCompletionStats` answers how often a PLANNED weekday is done (it never sees today, does not see a session logged on a rest day, counts planned days that were skipped). It is untouched, and no equality between the two is pinned.
 - **No usual session length.** A workout log's `duration_seconds` is the session's elapsed time when the Active Workout wrote it and the SUM of timed and cardio exercise durations when the coach's chat card did, with the same `completed_via`, and a restored row has no `completed_via` at all. A median over it is not a session length. OI-721.
 - **The bars are proposals** (design OQ-AS2: the founder approves). No reader exists before AS2.
+- **Smaller limits.** A day key of a year under 1000 is not canonical (`dayKeyOf` does not pad the year) and is ignored. A restored row whose cloud `date` is null takes the first ten characters of its `logged_at`, a UTC date (`sync_workout.dart`, `_restoreWorkoutLogs`); the push never sends a null date, so only a row written outside the app can be a day off. The no-reader scan in `test/contracts/athlete_state_registry_test.dart` sees a caller of the guarded names; a second weekday count written under other names is caught by review only.
 
 ## Calorie targets: what each site still does differently
 
