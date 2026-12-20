@@ -6,14 +6,17 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/repositories/food_repository.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/own_items_section.dart';
 import 'custom_food_sheet.dart';
 
 /// `YOUR FOODS` strip on the Nutrition page (APK Test #3 / Plan D).
 ///
 /// Mirrors `_buildYourExercisesSection` from `train_screen.dart` (APK
 /// Test #1 D6). Header has a mono `YOUR FOODS` eyebrow + a `+ ADD
-/// CUSTOM` `WardChip` pill on the right. Body is a horizontal scroll
+/// CUSTOM` `WardChip` pill on the right; it and the one-sentence hint of the
+/// empty state are the shared `OwnItemsHeader` / `OwnItemsEmptyHint`
+/// (`lib/shared/widgets/own_items_section.dart`, OI-714): a sentence never
+/// goes in a `Row`, which cannot wrap. Body is a horizontal scroll
 /// of `WardChip` rows, one per own food, read through
 /// `FoodRepository.getCustomFoods()` (the ONE reader: it takes the
 /// `custom_food_` key prefix alone, collapses the keys of one id to the newest
@@ -41,24 +44,10 @@ class YourFoodsSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                'YOUR FOODS',
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                ),
-              ),
-              const Spacer(),
-              GestureDetector(
-                onTap: () => showCustomFoodSheet(context),
-                child: const WardChip(
-                  label: '+ ADD CUSTOM',
-                  tone: WardChipTone.gold,
-                ),
-              ),
-            ],
+          OwnItemsHeader(
+            title: 'YOUR FOODS',
+            actionLabel: '+ ADD CUSTOM',
+            onAction: () => showCustomFoodSheet(context),
           ),
           const SizedBox(height: 10),
           ValueListenableBuilder<Box<dynamic>>(
@@ -66,32 +55,11 @@ class YourFoodsSection extends ConsumerWidget {
             builder: (context, box, _) {
               final foods = FoodRepository.instance.getCustomFoods();
               if (foods.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 8),
-                  child: Row(
-                    children: [
-                      Text(
-                        'No custom foods yet — tap ',
-                        style: AppTypography.bodySm
-                            .copyWith(color: AppColors.textDim),
-                      ),
-                      GestureDetector(
-                        onTap: () => showCustomFoodSheet(context),
-                        child: Text(
-                          '+ ADD CUSTOM',
-                          style: AppTypography.bodySm.copyWith(
-                            color: AppColors.accent,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        ' to add one.',
-                        style: AppTypography.bodySm
-                            .copyWith(color: AppColors.textDim),
-                      ),
-                    ],
-                  ),
+                return OwnItemsEmptyHint(
+                  lead: 'No custom foods yet — tap ',
+                  action: '+ ADD CUSTOM',
+                  tail: ' to add one.',
+                  onAction: () => showCustomFoodSheet(context),
                 );
               }
               return SizedBox(

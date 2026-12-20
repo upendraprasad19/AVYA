@@ -3434,7 +3434,7 @@ concepts:
         notes: |
           configBox disable_custom_food_edit_sync; removal OI-578.
       - file: lib/features/nutrition/widgets/your_foods_section.dart
-        line_range: 12-113
+        line_range: 12-81
         method: YourFoodsSection (chip opens the prefilled sheet)
         semantic: hive-read through FoodRepository.getCustomFoods
         notes: |
@@ -12647,7 +12647,7 @@ concepts:
         semantic: latest
         fields_read: [selectedWeekProvider.picked, holdStatusProvider.todayHoldOrdinal]
       - file: lib/features/train/screens/train/screen.dart
-        line_range: 127-135
+        line_range: 128-136
         method: _buildContent — the week list reads selectedWeekProvider.week
         semantic: latest
         fields_read: [SelectedWeek.week]
