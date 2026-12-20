@@ -182,6 +182,13 @@ class WeightTrendChart extends StatefulWidget {
   /// Null (Home): the built-in row.
   final Widget Function(List<WeightTrendDayPoint> inRange)? footerBuilder;
 
+  /// Whether the "reached your goal weight" footer row is drawn, decided by
+  /// the caller (AS1b3, OI-711: the ONE goal forecast, so the row cannot
+  /// contradict the forecast sentence). Null, the default: this chart's own
+  /// rule decides (`targetReached` on the latest weigh-in). A [footerBuilder]
+  /// still replaces the row either way.
+  final bool? reachedOverride;
+
   const WeightTrendChart({
     super.key,
     required this.entries,
@@ -192,6 +199,7 @@ class WeightTrendChart extends StatefulWidget {
     this.photos = const [],
     this.onPhotoMarkerTap,
     this.footerBuilder,
+    this.reachedOverride,
   });
 
   @override
@@ -260,7 +268,7 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
     final latest = allPts.last.weight;
     final target = widget.targetWeight;
     // The app's one rule of "reached" (OI-638).
-    final reachedGoal =
+    final reachedGoal = widget.reachedOverride ??
         targetReached(goal: widget.goal, latest: latest, target: target);
     // Where the goal lies against the graph's own axis: the SAME rule on the
     // same values the graph is handed, so the note and the line agree. Only

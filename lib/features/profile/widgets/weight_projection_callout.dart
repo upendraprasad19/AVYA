@@ -13,38 +13,13 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 
-/// A Maintain line says "as of `date`" when the last weigh-in is MORE than this many
-/// days old (founder 2026-11-19): the distance is true of that day, not of today.
-const int kMaintainStaleAfterDays = 7;
+import '../services/maintain_as_of.dart';
+import '../services/one_forecast_flag.dart';
+import 'one_forecast_line.dart';
 
-/// A `YYYY-MM-DD` date key as a UTC calendar date (no clock, no zone, no DST), or
-/// null for anything else: the pattern is anchored and the parsed date must round
-/// trip, so `2026-02-31`, `20261118`, `2026-11-18T10:00:00` and ` 2026-11-18` are null.
-/// (`DateTime.tryParse` is local and lenient, and rolls `2026-02-31` over to March.)
-DateTime? parseDateKeyUtc(String key) {
-  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(key);
-  if (m == null) return null;
-  final y = int.parse(m.group(1)!);
-  final mo = int.parse(m.group(2)!);
-  final d = int.parse(m.group(3)!);
-  final date = DateTime.utc(y, mo, d);
-  if (date.year != y || date.month != mo || date.day != d) return null;
-  return date;
-}
-
-/// The Maintain lines' staleness suffix: empty unless the last weigh-in
-/// ([lastDateKey], an IST date key) is more than [kMaintainStaleAfterDays] days
-/// before today's IST date. Today is `istDateStr(now)` (the one IST conversion; never
-/// `istNow()`, which is already shifted), both days are compared as UTC calendar
-/// dates so a DST zone cannot move the count, and a future or unreadable key draws no
-/// suffix.
-String maintainAsOfSuffix({required String lastDateKey, required DateTime now}) {
-  final last = parseDateKeyUtc(lastDateKey);
-  final today = parseDateKeyUtc(istDateStr(now));
-  if (last == null || today == null) return '';
-  if (today.difference(last).inDays <= kMaintainStaleAfterDays) return '';
-  return WeightCalloutCopy.asOfSuffix(lastDay: last, today: today);
-}
+// The suffix helpers moved to `services/maintain_as_of.dart` (pure); re-exported
+// so every existing importer of this file still finds them.
+export '../services/maintain_as_of.dart';
 
 /// The callout as the Weekly Report's weight card places it: reads the goal and the target
 /// from the PROFILE map and shows the callout under the chart only when there is a target
@@ -70,6 +45,9 @@ class WeightProjectionLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // AS1b3 (OI-711), dark: with the switch on this line is the ONE forecast
+    // sentence (it reads the forecast provider, not the arguments below).
+    if (OneForecastFlag.enabled) return const OneForecastLine();
     final targetWeight = (profile['target_weight_kg'] as num?)?.toDouble() ?? 0;
     if (targetWeight <= 0 || entries.length < 2) return const SizedBox();
     return Padding(

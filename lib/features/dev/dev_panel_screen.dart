@@ -12,9 +12,12 @@ import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/measurement_flags.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
+import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_flags.dart';
@@ -287,6 +290,22 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('$kGoalChangeStampFlag = ${next ? 'ON' : 'OFF'}');
   }
 
+  /// AS1b3 (OI-711): the only writer of `enable_one_forecast` (default OFF;
+  /// this panel is debug-only, so a release build cannot turn it on). The
+  /// flag is one static read with no provider of its own, so the two
+  /// invalidates are what makes the open screens re-read it: every forecast
+  /// site watches the profile provider, or is drawn by the Home weight card,
+  /// which watches the weigh-ins. Both re-read Hive and write nothing.
+  Future<void> _toggleOneForecast() async {
+    final next = !OneForecastFlag.enabled;
+    await OneForecastFlag.debugSet(next);
+    if (!mounted) return;
+    ref.invalidate(userProfileProvider);
+    ref.invalidate(weightHistoryProvider);
+    setState(() {});
+    _toast('$kOneForecastFlag = ${next ? 'ON' : 'OFF'}');
+  }
+
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since
   /// 2026-10-16; this toggle stores `false` as the debug-build kill switch).
   ///
@@ -476,6 +495,8 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
               // DEFAULT OFF (AS1b2, OI-306): dark until its flip commit.
               _kv(kGoalChangeStampFlag,
                   GoalChangeStampFlag.enabled ? 'ON' : 'OFF'),
+              // DEFAULT OFF (AS1b3, OI-711): dark until its flip commit.
+              _kv(kOneForecastFlag, OneForecastFlag.enabled ? 'ON' : 'OFF'),
               // DEFAULT ON since 2026-08-05 (e2d6b8) — the kill-switch key is
               // `disable_equipment_exclusions`, so "off" here means killed.
               _kv('equipment exclusions (+ WU-2 gym cardio)',
@@ -510,6 +531,12 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn goal-change stamp OFF'
                         : 'Turn goal-change stamp ON',
                     () => _toggleGoalChangeStamp(),
+                  ),
+                  _btn(
+                    OneForecastFlag.enabled
+                        ? 'Turn one forecast sentence OFF'
+                        : 'Turn one forecast sentence ON',
+                    () => _toggleOneForecast(),
                   ),
                   // The sheet has no door on demand while the flag is OFF or the
                   // prompt is `none`; this debug-only button reaches it for the

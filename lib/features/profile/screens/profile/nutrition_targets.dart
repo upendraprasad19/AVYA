@@ -12,6 +12,15 @@ extension _NutritionTargets on _ProfileScreenState {
     // Bug #24 — compute projection only when we have a real target delta
     // and a non-maintenance goal. Otherwise hide the subtitle entirely.
     String? projectionLine;
+    // The chevron says "a tap opens the pace sheet".
+    var showChevron = true;
+    // AS1b3 (OI-711), dark: with the switch on the line is the ONE forecast
+    // sentence, and the chevron shows only for a forecast the sheet explains.
+    if (OneForecastFlag.enabled) {
+      final view = ref.watch(goalForecastProvider);
+      projectionLine = view?.sentence;
+      showChevron = view != null && forecastOpensPaceSheet(view.forecast.kind);
+    } else
     // OI-191: the ONE date-projection gate (goal, both weights, gap, direction).
     if (currentKg != null &&
         targetKg != null &&
@@ -66,9 +75,11 @@ extension _NutritionTargets on _ProfileScreenState {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              const Icon(Icons.chevron_right,
-                  size: 14, color: AppColors.textMute),
+              if (showChevron) ...[
+                const SizedBox(width: 6),
+                const Icon(Icons.chevron_right,
+                    size: 14, color: AppColors.textMute),
+              ],
             ],
           ),
         ],

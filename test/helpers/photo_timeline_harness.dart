@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
@@ -126,6 +127,9 @@ Future<PtHarness> ptOpen(
   Uint8List? Function(String path)? answer,
   Size size = const Size(360, 800),
   Map<String, dynamic> profile = const {},
+  // Further overrides of the caller's own (AS1b3: the goal forecast, which
+  // would be null here because the harness opens no Hive session).
+  List<Override> extraOverrides = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -138,6 +142,7 @@ Future<PtHarness> ptOpen(
     weightHistoryProvider.overrideWith(() => PtWeighIns(weighIns)),
     userProfileProvider.overrideWith(() => PtProfile(profile)),
     progressPhotoBytesSourceProvider.overrideWithValue(source),
+    ...extraOverrides,
   ]);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(

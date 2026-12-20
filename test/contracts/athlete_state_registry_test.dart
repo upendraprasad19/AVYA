@@ -19,6 +19,11 @@ const _registry = 'docs/architecture/athlete-state.md';
 // AS1b (OI-703): the forecast rules and the one file that defines each.
 const _trendHome = 'lib/core/utils/weight_trend.dart';
 const _forecastHome = 'lib/features/profile/services/goal_forecast.dart';
+// AS1b3 (OI-711): the ONE reader of the forecast rules, and the provider
+// every screen reads.
+const _viewHome = 'lib/features/profile/services/goal_forecast_view.dart';
+const _providerHome =
+    'lib/features/profile/providers/goal_forecast_provider.dart';
 const _ruleHomes = <String, String>{
   'weightTrend': _trendHome,
   'forecastWeightKg': _forecastHome,
@@ -49,8 +54,8 @@ List<String> ruleUsesOutsideHome(Map<String, String> sources) {
 // `import` / `export`, so a conditional import, a raw-string path, two
 // directives on one line and a `part` are all seen (B-pass delta, note 1).
 const _ruleFileImporters = <String, Set<String>>{
-  'weight_trend.dart': {_forecastHome},
-  'goal_forecast.dart': <String>{},
+  'weight_trend.dart': {_forecastHome, _viewHome},
+  'goal_forecast.dart': {_viewHome},
   'fact_confidence.dart': {_trendHome},
 };
 
@@ -377,7 +382,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
 
   // ── AS1b (OI-703): the weight trend and the goal forecast ──────────────────
 
-  test('the forecast rules have no reader in lib/ yet (AS1b3 adds the first)',
+  test('the forecast rules have ONE reader in lib/: the forecast view (AS1b3)',
       () {
     final lib = _dartSources('lib');
     // Each rule is defined where the registry says.
@@ -385,10 +390,62 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       expect(RegExp('\\b$name\\(').hasMatch(_strip(lib[home]!)), isTrue,
           reason: '$home no longer defines $name');
     });
-    // When AS1b3 lands, replace this with its allowlist of readers.
-    expect(ruleUsesOutsideHome(lib), isEmpty);
+    // The view calls all four rules; no other file calls any.
+    final view = _strip(lib[_viewHome]!);
+    for (final name in _ruleHomes.keys) {
+      expect(RegExp('\\b$name\\(').hasMatch(view), isTrue,
+          reason: 'the view no longer calls $name: fix the registry row');
+    }
+    expect(ruleUsesOutsideHome(Map.of(lib)..remove(_viewHome)), isEmpty);
     // The call scan above sees only `name(`. This one sees every spelling.
     expect(ruleFileImportsOutsideAllowlist(lib), isEmpty);
+  });
+
+  test('the export chain hands a screen two types and the kind predicates, '
+      'never a rule and never the view builder', () {
+    final lib = _dartSources('lib');
+    String collapse(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+    List<String> exports(String path) => [
+          for (final m in RegExp(r'\bexport\s[^;]*;').allMatches(_strip(lib[path]!)))
+            collapse(m.group(0)!),
+        ];
+    expect(exports(_viewHome),
+        ["export 'goal_forecast.dart' show ForecastKind, GoalForecast;"]);
+    expect(exports(_providerHome), [
+      "export '../services/goal_forecast_view.dart' show GoalForecastView, "
+          'ForecastKind, GoalForecast, forecastOpensPaceSheet, '
+          'forecastShowsPaceBasis, forecastReachedOverride;',
+    ]);
+    // No screen can build a view from inputs of its own.
+    final builders = [
+      for (final e in lib.entries)
+        if (RegExp(r'\bgoalForecastViewOf\b').hasMatch(_strip(e.value))) e.key,
+    ]..sort();
+    expect(builders, [_providerHome, _viewHome]);
+    // The view file is imported by the provider alone.
+    final viewImporters = [
+      for (final e in lib.entries)
+        if (RegExp('[\'"](?:[^\'"]*/)?goal_forecast_view\\.dart[\'"]')
+            .hasMatch(_strip(e.value)))
+          e.key,
+    ]..sort();
+    expect(viewImporters, [_providerHome]);
+  });
+
+  test('the forecast does not reach the coach or any service but the day '
+      'rollover', () {
+    final lib = _dartSources('lib');
+    final named = RegExp(
+        r'\b(goalForecastProvider|goalForecastViewOf|GoalForecastView)\b|'
+        r'goal_forecast_(provider|view)\.dart');
+    final hits = [
+      for (final e in lib.entries)
+        if ((e.key.startsWith('lib/features/ai_coach/') ||
+                e.key.startsWith('lib/core/')) &&
+            named.hasMatch(_strip(e.value)))
+          e.key,
+    ]..sort();
+    expect(hits, ['lib/core/services/day_rollover_service.dart']);
   });
 
   test('the import scan is live: a tear-off, an alias, an export, a conditional '
@@ -471,17 +528,24 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       '| Weight trend |': [
         '`weightTrend` (`$_trendHome`)',
         'test/core/weight_trend_test.dart',
-        'none in `lib/` yet',
+        '`goalForecastViewOf` (`$_viewHome`)',
+        '`goalForecastProvider`',
       ],
       "| The forecast's current weight |": [
         '`forecastWeightKg` (`$_forecastHome`)',
         'test/profile/goal_forecast_test.dart',
+        '`goalForecastViewOf` (`$_viewHome`)',
       ],
       '| Goal forecast and its one sentence |': [
         '`goalForecast` and `forecastSentence` (`$_forecastHome`)',
         'test/profile/goal_forecast_test.dart',
         'test/profile/forecast_sentence_test.dart',
         'lib/features/onboarding/target_weight_check.dart',
+        '`goalForecastViewOf` (`$_viewHome`)',
+        '`goalForecastProvider` (`$_providerHome`)',
+        '`enable_one_forecast`, default OFF',
+        'test/contracts/one_forecast_flag_off_identity_test.dart',
+        'test/contracts/goal_forecast_provider_behavioral_test.dart',
       ],
       '| Weight trend (smoothed kg per week) |': ['`weightTrend`', 'AS1b'],
       // AS1b2 (OI-306): the goal-change stamp's one rule.
