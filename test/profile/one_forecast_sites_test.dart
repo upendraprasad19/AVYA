@@ -13,6 +13,7 @@
 // Every case runs with the switch OFF as well: the legacy text, and the
 // provider never created.
 // Plan docs/plans/athlete-state-as1b3.md.
+@Timeout(Duration(minutes: 5))
 library;
 
 import 'dart:io';
@@ -28,8 +29,10 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/widgets/home_weight_trend_card.dart';
+import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
+import 'package:icanbefitter/features/profile/services/goal_forecast_view.dart';
 import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/one_forecast_line.dart';
 import 'package:icanbefitter/features/profile/widgets/report_weight_trend_card.dart';
@@ -212,6 +215,26 @@ void main() {
         expect(find.byType(OneForecastLine), findsOneWidget);
         expect(lineText(), findsNothing);
         expect(find.byType(Icon), findsNothing);
+        // Nothing to draw takes no room: the legacy line is a zero-height box
+        // there too, so the card's spacing is the same with the switch on.
+        expect(tester.getSize(find.byType(OneForecastLine)).height, 0);
+      });
+
+      testWidgets('ON: no view (signed out of the forecast) draws nothing and '
+          'takes no room, whatever the arguments say', (tester) async {
+        useOneForecast(true);
+        await seed(tester, kOnTrackState);
+        await pump(
+            tester,
+            WeightProjectionLine(
+                profile: kOnTrackState.profile,
+                entries: window(kOnTrackState.ins)),
+            overrides: [goalForecastProvider.overrideWithValue(null)]);
+        expect(find.byType(OneForecastLine), findsOneWidget);
+        expect(lineText(), findsNothing);
+        expect(find.byType(Icon), findsNothing);
+        expect(find.byType(WeightProjectionCallout), findsNothing);
+        expect(tester.getSize(find.byType(OneForecastLine)).height, 0);
       });
 
       testWidgets('OFF: the legacy callout, from the window it is handed, and '
@@ -436,6 +459,7 @@ void main() {
 
     Future<PtHarness> open(WidgetTester tester,
         {OneForecastState? state,
+        bool noView = false,
         Size size = const Size(360, 800),
         List<WeightEntryData> w = weighIns}) async {
       // A second open in one test starts from an empty tree (the first
@@ -450,7 +474,9 @@ void main() {
             answer: ptPng,
             size: size,
             extraOverrides: [
-            if (state != null)
+            if (noView)
+              goalForecastProvider.overrideWithValue(null)
+            else if (state != null)
               goalForecastProvider.overrideWithValue(state.view),
           ]);
     }
@@ -473,6 +499,45 @@ void main() {
         expect(h.container.exists(goalForecastProvider), isTrue);
         expect(tester.takeException(), isNull);
       }
+    });
+
+    testWidgets('ON: a forecast with no sentence draws no line, and the '
+        'Journey rule does not come back as a second forecast', (tester) async {
+      // The premise: for these weigh-ins the legacy rule HAS a line (the OFF
+      // case above prints it).
+      expect(
+          journeyTrajectory(
+            goal: 'lose_fat',
+            target: 70.0,
+            first: (DateTime.utc(2026, 12, 1), 80.0),
+            last: (DateTime.utc(2026, 12, 8), 78.0),
+          ).etaText,
+          'At this rate: ~4 weeks to goal');
+      useOneForecast(true);
+      // No view at all (the provider's signed-out answer).
+      final h = await open(tester, noView: true);
+      expect(find.byKey(prediction), findsNothing);
+      expect(find.textContaining('At this rate'), findsNothing);
+      expect(h.container.exists(goalForecastProvider), isTrue);
+      // A view of kind `none` (a profile with no goal and no target).
+      final none = goalForecastViewOf(
+          profile: const <String, dynamic>{},
+          ins: const [],
+          now: kOneForecastNow);
+      expect(none.sentence, isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await ptOpen(tester,
+          photos: all,
+          initial: 'p4',
+          group: const ['p4'],
+          weighIns: weighIns,
+          profile: cut,
+          answer: ptPng,
+          size: const Size(360, 800),
+          extraOverrides: [goalForecastProvider.overrideWithValue(none)]);
+      expect(find.byKey(prediction), findsNothing);
+      expect(find.textContaining('At this rate'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('ON: no line with the photo alone, on a short screen, or with '
@@ -501,6 +566,8 @@ void main() {
       await open(tester, state: kLongestState, size: const Size(360, 520));
       final before = tester.getSize(tapArea).height;
       expect(before, greaterThanOrEqualTo(170));
+      expect(before, _kPhotoOff,
+          reason: 'the height the flip re-measures against (OI-711)');
 
       useOneForecast(true);
       await open(tester, state: kLongestState, size: const Size(360, 520));
@@ -522,3 +589,6 @@ void main() {
 /// 155 px with it on. Recorded in OI-711 for the flip, which re-measures the
 /// viewer's height rule for a wrapped sentence.
 const double _kPhotoFloor = 155;
+
+/// The photo's height on the same screen with the switch off.
+const double _kPhotoOff = 194;

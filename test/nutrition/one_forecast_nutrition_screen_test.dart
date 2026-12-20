@@ -1,7 +1,7 @@
 // AS1b3 (OI-711), T6c: the REAL NutritionScreen on real Hive, with the real
 // `goalForecastProvider`. Switch OFF: the calorie card's legacy projection
 // line. Then the switch is turned ON the way the dev panel does it (the real
-// `OneForecastFlag.debugSet`, then the two invalidates), without a new boot:
+// `OneForecastFlag.debugSet`, then its profile invalidate), without a new boot:
 // the ONE forecast sentence.
 //
 // One custom food is seeded: with none, the empty YOUR FOODS line (a `Row` of
@@ -15,7 +15,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
-import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/screens/nutrition_screen.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
@@ -74,14 +73,16 @@ void main() {
     expect(find.text(s.sentence), findsNothing);
     expect(c.exists(goalForecastProvider), isFalse);
 
-    // ── ON, through the real writer and the toggle's two invalidates ─────
+    // ── ON, through the real writer and the toggle's profile invalidate ──
     unawaited(OneForecastFlag.debugSet(true));
     await rig.settle(tester);
     expect(OneForecastFlag.enabled, isTrue);
     expect(legacy, findsOneWidget,
         reason: 'nothing has rebuilt the screen yet');
+    // Of the toggle's two invalidates the profile's is the one this screen
+    // follows (it watches the profile); the weigh-ins' one is proven on the
+    // Home card (test/profile/one_forecast_sites_test.dart).
     c.invalidate(userProfileProvider);
-    c.invalidate(weightHistoryProvider);
     await rig.settle(tester);
 
     // Finding the sentence is also the proof that the forecast arm did not

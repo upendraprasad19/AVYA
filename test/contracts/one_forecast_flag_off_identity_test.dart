@@ -73,6 +73,28 @@ const _ifSites = [
   '$_p/screens/profile/subscription_section.dart',
 ];
 
+/// The whole forecast arm of each `oneForecastOr` site, whitespace-collapsed
+/// (from `forecast:` up to the call's closing parenthesis).
+const _legacyArms = {
+  'lib/features/nutrition/screens/nutrition_screen.dart':
+      'legacy: () => _projectionLine(profile),',
+  '$_p/screens/profile/journey_timeline.dart': 'legacy: () => journey.etaText,',
+  '$_p/screens/photo_timeline_viewer.dart':
+      'legacy: () => ends == null ? null : journeyTrajectory( goal: goal, '
+          'target: target, first: ends.first, last: ends.last) .etaText,',
+  'lib/features/home/widgets/home_weight_trend_card.dart': 'legacy: () => null,',
+};
+const _sentenceArm = 'forecast: () => ref.watch(goalForecastProvider)?.sentence,';
+const _forecastArms = {
+  'lib/features/nutrition/screens/nutrition_screen.dart': _sentenceArm,
+  '$_p/screens/profile/journey_timeline.dart': _sentenceArm,
+  '$_p/screens/photo_timeline_viewer.dart': _sentenceArm,
+  'lib/features/home/widgets/home_weight_trend_card.dart':
+      'forecast: () { final view = ref.watch(goalForecastProvider); '
+          'return view == null ? null : '
+          'forecastReachedOverride(view.forecast.kind); },',
+};
+
 void main() {
   tearDown(() => OneForecastFlag.debugOverride = null);
 
@@ -299,6 +321,16 @@ void main() {
             reason: 'the read is in the forecast arm, not the legacy arm');
         // And the flag is read nowhere else in the file.
         expect(src.contains('OneForecastFlag'), isFalse);
+        // The forecast arm, whole: the provider's answer and nothing else. A
+        // `?? <legacy>` after it would bring the second forecast back for a
+        // view with no sentence (code review A2).
+        // The legacy arm, whole (the slices of (c) end before it at two
+        // sites; code review B2).
+        expect(_collapse(body.substring(legacyAt, forecastAt)),
+            _legacyArms[path],
+            reason: 'the legacy arm of $path is the call it was on main');
+        expect(_collapse(body.substring(forecastAt)), '${_forecastArms[path]} )',
+            reason: 'the forecast arm of $path is exactly the provider read');
       });
     }
 
@@ -317,6 +349,25 @@ void main() {
         expect(readAt, lessThan(close));
       });
     }
+
+    test('MY TARGETS: the chevron defaults to shown, and only the switch-on '
+        'block may change it (code review B2)', () {
+      final src = lib['$_p/screens/profile/nutrition_targets.dart']!;
+      const decl = 'var showChevron = true;';
+      expect(decl.allMatches(src).length, 1);
+      // One other assignment, inside the switch-on block.
+      final assigns = RegExp(r'\bshowChevron\s*=(?!=)').allMatches(src).toList();
+      expect(assigns.length, 2);
+      const head = 'if (OneForecastFlag.enabled) {';
+      final open = src.indexOf(head) + head.length - 1;
+      final close = _closeOf(src, open);
+      expect(assigns.first.start, lessThan(open), reason: 'the declaration');
+      expect(assigns.last.start, greaterThan(open));
+      expect(assigns.last.start, lessThan(close));
+      // Read once, by the row.
+      expect('if (showChevron) ...['.allMatches(src).length, 1);
+      expect(RegExp(r'\bshowChevron\b').allMatches(src).length, 3);
+    });
 
     test('the Reports line: one early return, before the legacy body', () {
       final src = lib['$_p/widgets/weight_projection_callout.dart']!;
@@ -384,7 +435,7 @@ void main() {
 
     test('under test/ the override is assigned only by the fixture helper '
         'and this file', () {
-      final assign = RegExp(r'OneForecastFlag\s*\.\s*debugOverride\s*=[^=]');
+      final assign = RegExp(r'OneForecastFlag\s*\.\s*debugOverride\s*(\?\?|[|&^])?=(?!=)');
       final hits = <String>[
         for (final f in Directory('test').listSync(recursive: true).whereType<File>())
           if (f.path.endsWith('.dart') &&

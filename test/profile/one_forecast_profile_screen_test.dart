@@ -16,6 +16,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
@@ -73,6 +75,16 @@ void main() {
   final legacyJourney = find.textContaining('At this rate: ~');
   final legacySheet = find.textContaining('At this pace, projected');
   final basis = find.textContaining('body-weight change per week');
+
+  // The sheet's two lines keep their look whichever arm wrote them (code
+  // review B1: the build re-wrapped both Texts, and nothing held their style).
+  // Built inside the test: GoogleFonts needs a test zone.
+  TextStyle goalLineStyle() =>
+      AppTypography.body.copyWith(color: AppColors.textDim);
+  TextStyle basisStyle() =>
+      AppTypography.bodySm.copyWith(color: AppColors.textGhost);
+  TextStyle? styleOf(WidgetTester tester, Finder text) =>
+      tester.widget<Text>(text).style;
 
   List<String> shapes(WidgetTester tester, Finder flex) =>
       [for (final w in tester.widget<Flex>(flex).children) _shape(w)];
@@ -143,6 +155,10 @@ void main() {
     expect(find.text('At this pace, projected ~25 weeks to goal.'),
         findsOneWidget);
     expect(basis, findsOneWidget);
+    expect(
+        styleOf(tester, find.text('At this pace, projected ~25 weeks to goal.')),
+        goalLineStyle());
+    expect(styleOf(tester, basis), basisStyle());
     expect(shapes(tester, sheetColumn), [
       'text', 'gap h8', 'text', 'gap h4', 'text', 'gap h12', //
       'text', 'gap h4', 'text', 'gap h16', 'align',
@@ -179,6 +195,13 @@ void main() {
     expect(legacySheet, findsNothing);
     // A date from the pace alone: the basis line and its gap are there.
     expect(basis, findsOneWidget);
+    expect(
+        styleOf(
+            tester,
+            find.descendant(
+                of: sheetColumn, matching: find.text(first.sentence))),
+        goalLineStyle());
+    expect(styleOf(tester, basis), basisStyle());
     expect(shapes(tester, sheetColumn), [
       'text', 'gap h8', 'text', 'gap h4', 'text', 'gap h12', //
       'text', 'gap h4', 'text', 'gap h16', 'align',

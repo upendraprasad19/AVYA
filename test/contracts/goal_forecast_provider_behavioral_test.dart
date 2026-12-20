@@ -183,15 +183,30 @@ void main() {
       expect(c.read(goalForecastProvider)!.sentence,
           "At your chosen pace you'll reach 70 kg around 4 Apr 2027 (41 weeks)");
 
-      // A restore wrote another profile behind the profile provider; Home's
-      // refresh (`invalidateOnRetry`) invalidates it.
+      // A restore wrote another profile AND other weigh-ins behind the two
+      // source providers; Home's refresh (`invalidateOnRetry`) invalidates
+      // them. Each invalidate is needed: with the profile alone the forecast
+      // is the new goal on the old weigh-ins, with the weigh-ins alone the old
+      // goal on the new ones.
       setTestClockTo(kOneForecastNow);
-      await _seed(kReachedState);
-      tick = 2;
-      c.invalidate(restoreCompletedTickProvider);
+      await _seed(kMaintainOnState);
       c.invalidate(userProfileProvider);
+      expect(c.read(goalForecastProvider)!.forecast.kind,
+          ForecastKind.maintainOffTarget,
+          reason: 'Maintain 75 judged on the old 88.0 kg weigh-in');
+      expect(c.read(goalForecastProvider)!.sentence,
+          isNot(kMaintainOnState.sentence));
       c.invalidate(weightHistoryProvider);
-      expect(c.read(goalForecastProvider)!.sentence, kReachedState.sentence);
+      expect(c.read(goalForecastProvider)!.sentence, kMaintainOnState.sentence);
+
+      // The other order: the weigh-ins first.
+      await _seed(kPlanOnlyState);
+      c.invalidate(weightHistoryProvider);
+      expect(c.read(goalForecastProvider)!.forecast.kind,
+          ForecastKind.maintainOffTarget,
+          reason: 'still Maintain 75, now judged on the 88.0 kg weigh-in');
+      c.invalidate(userProfileProvider);
+      expect(c.read(goalForecastProvider)!.sentence, kPlanOnlyState.sentence);
     });
   });
 }

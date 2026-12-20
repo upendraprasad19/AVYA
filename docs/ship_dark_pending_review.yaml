@@ -206,8 +206,8 @@ pending:
       one_forecast_profile_screen_test.dart and
       one_forecast_nutrition_screen_test.dart. The only writer of the flag is
       the debug-only dev panel; sign-out clears configBox.
-      build_commit is null in the commit that adds this entry (a commit cannot
-      name itself); it is filled by the next commit on the branch.
+      build_commit was null in the commit that added this entry (a commit
+      cannot name itself) and was filled by the next commit on the branch.
       FLIP: its own commit with the full x2 review and bpass: accepted, and
       the founder's go. ORDER: `enable_goal_change_stamp` flips FIRST (the
       trend restarts on the day that stamp records). PREREQUISITES (OI-711,
