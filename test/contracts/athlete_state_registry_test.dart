@@ -212,7 +212,8 @@ const _loggingFactNames = <String>[
 
 /// `path: name` for every mention of an AS1b4 name as a WORD (a call, a
 /// tear-off, an alias, a `show` clause, a re-export) outside its two homes, on
-/// comment-stripped source.
+/// [codeOnly] text with the strings KEPT: a name in plain string text is a
+/// mention too (the stricter reading; no screen text holds these code words).
 List<String> loggingFactMentionsOutsideHomes(Map<String, String> sources) {
   final hits = <String>[];
   sources.forEach((path, src) {
@@ -379,13 +380,7 @@ List<String> topFoodsSlotUses(Map<String, String> sources) {
         hits.add('$path: tear-off');
         continue;
       }
-      var depth = 0;
-      final from = i;
-      for (; i < code.length; i++) {
-        if (code[i] == '(') depth++;
-        if (code[i] == ')' && --depth == 0) break;
-      }
-      final args = code.substring(from, i < code.length ? i + 1 : code.length);
+      final args = _parenText(code, i);
       if (RegExp(r'(?<![A-Za-z0-9_$])slot(?![A-Za-z0-9_$])').hasMatch(args)) {
         hits.add('$path: slot');
       }
@@ -394,23 +389,51 @@ List<String> topFoodsSlotUses(Map<String, String> sources) {
   return hits..sort();
 }
 
+/// The paren-balanced text that starts at the `(` at [open] in [code]
+/// (to the end of [code] when it never closes).
+String _parenText(String code, int open) {
+  var depth = 0;
+  var i = open;
+  for (; i < code.length; i++) {
+    if (code[i] == '(') depth++;
+    if (code[i] == ')' && --depth == 0) break;
+  }
+  return code.substring(open, i < code.length ? i + 1 : code.length);
+}
+
 /// Readers of the two fields AS1b4 adds to types a widget ALREADY holds
 /// (`HistoryTopFoods` has the `TopFoods` and its `FoodStat`s), outside the
 /// file that defines them, on [codeOnly] text:
 ///
-/// - `path: favourites` for an accessor (`.favourites`, `?.favourites`,
-///   `..favourites`) or an object-pattern field (`TopFoods(:favourites)`);
-/// - `path: days of <receiver>` for a `.days` accessor in a file that names
-///   `FoodStat`, `TopFoods`, `mostLogged` or `topProtein`, unless its receiver
-///   is `data` or `this` (the History data's own list of days, the only
-///   `.days` those files read today).
+/// - `path: favourites` for ANY use of the word in code: an accessor, a
+///   cascade, every form of pattern (`TopFoods(:favourites)`, `(:final
+///   favourites)`, `TopFoods(favourites: f)`), a named argument, a local of
+///   that name. No file outside the home uses the word today, so the scan is
+///   closed on every side instead of listing shapes (the delta review found
+///   four pattern shapes a list of two had missed, D-1). A longer name
+///   (`favouritesCount`) and plain string text are not the word.
+/// - in a file that names `FoodStat`, `TopFoods`, `mostLogged` or
+///   `topProtein`:
+///   - `path: days of <receiver>` for a `.days` accessor, unless its receiver
+///     is `data` or `this` (the History data's own list of days, the only
+///     `.days` those files read today);
+///   - `path: days in a pattern` for a field pattern in its short form
+///     (`(:days)`, `(:final days)`, after a `(` or a `,`) and for the word
+///     `days` anywhere in the parentheses after `FoodStat` (`FoodStat(days:
+///     d)` as a pattern, and a `FoodStat` built outside its home), a member of
+///     something else left out (`FoodStat(count: data.days)`).
 ///
-/// A tripwire, not a type check: a `FoodStat` handed on to a file that names
-/// none of the four words is not seen.
+/// A tripwire, not a type check. Two limits, both stated to the reviews: a
+/// `FoodStat` handed on to a file that names none of the four words is not
+/// seen, and nor is one held in a local that is itself named `data`.
 List<String> foodFieldReaders(Map<String, String> sources) {
   final hits = <String>{};
-  final favourites = RegExp(r'(?:\.|[(,]\s*:)\s*favourites(?![A-Za-z0-9_$])');
+  final favourites = RegExp(r'(?<![A-Za-z0-9_$])favourites(?![A-Za-z0-9_$])');
   final days = RegExp(r'\.\s*days(?![A-Za-z0-9_$])');
+  final shortDays =
+      RegExp(r'[(,]\s*:[^,()]*?(?<![A-Za-z0-9_$])days(?![A-Za-z0-9_$])');
+  final foodStatParen = RegExp(r'(?<![A-Za-z0-9_$])FoodStat\s*\(');
+  final daysWord = RegExp(r'(?<![A-Za-z0-9_$.])days(?![A-Za-z0-9_$])');
   const foodWords = ['FoodStat', 'TopFoods', 'mostLogged', 'topProtein'];
   final holdsFoods = RegExp(
       '(?<![A-Za-z0-9_\$])(?:${foodWords.join('|')})(?![A-Za-z0-9_\$])');
@@ -429,6 +452,12 @@ List<String> foodFieldReaders(Map<String, String> sources) {
               'an expression';
       if (receiver == 'data' || receiver == 'this') continue;
       hits.add('$path: days of $receiver');
+    }
+    if (shortDays.hasMatch(code)) hits.add('$path: days in a pattern');
+    for (final m in foodStatParen.allMatches(code)) {
+      if (daysWord.hasMatch(_parenText(code, m.end - 1))) {
+        hits.add('$path: days in a pattern');
+      }
     }
   });
   return hits.toList()..sort();
@@ -917,12 +946,21 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
           "  fromDay: a,\n  toDay: b,\n  slot: 'lunch',\n);",
       'lib/tear.dart': 'final f = topFoods; final g = f(rows, slot: s);',
       'lib/show.dart': "import 'nutrition_history.dart' show topFoods;",
+      // White space before the paren is still a call (not a tear-off).
+      'lib/space.dart': 'final f = topFoods (rows, fromDay: a, slot: s);',
+      'lib/space2.dart': 'final f = topFoods\n    (rows, fromDay: a, slot: s);',
+      'lib/space_ok.dart': 'final f = topFoods (rows, fromDay: a, toDay: b);',
+      // A longer name that holds the letters `slot` is not the parameter.
+      'lib/ok4.dart': 'final f = topFoods(timeslots, fromDay: slotted, '
+          'toDay: mySlot);',
       _historyHome: 'TopFoods topFoods(rows, {String? slot}) {}',
     };
     expect(topFoodsSlotUses(calls), [
       'lib/alias.dart: slot',
       'lib/show.dart: tear-off',
       'lib/slot.dart: slot',
+      'lib/space.dart: slot',
+      'lib/space2.dart: slot',
       'lib/tear.dart: tear-off',
     ]);
 
@@ -955,13 +993,16 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       'lib/raw.dart: slot',
       'lib/url.dart: slot',
     ]);
-    // A mention after a `//` inside a string is still a mention.
+    // A mention after a `//` inside a string is still a mention. A name in
+    // plain string text counts too, on purpose (the stricter reading: these
+    // names are code words no screen text holds).
     expect(
         loggingFactMentionsOutsideHomes({
           'lib/u.dart': "final u = 'http://x//y'; final g = isGoodLoggingDay;",
           'lib/v.dart': "final u = 'a'; // isGoodLoggingDay",
+          'lib/w.dart': "final t = 'see loggingConsistency';",
         }),
-        ['lib/u.dart: isGoodLoggingDay']);
+        ['lib/u.dart: isGoodLoggingDay', 'lib/w.dart: loggingConsistency']);
   });
 
   test('the code-only reader is live', () {
@@ -971,6 +1012,12 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     expect(codeOnly(r"p('${ {'k': 1}['k'] } }');"), "p('  {'': 1}['']  ');");
     expect(codeOnly(r"r'a\' + b"), "r'' + b");
     expect(codeOnly(r"'a\'b' + c"), "'' + c");
+    // The raw prefix is the letter `r` standing alone. An `r` that ends a
+    // longer word is not one, so the escape holds (formatted Dart never puts
+    // a word against a quote; the reader is defined for it all the same).
+    expect(codeOnly(r"xr'a\'b' + c;"), "xr'' + c;");
+    expect(codeOnly(r"return'a\'b' + c;"), "return'' + c;");
+    expect(codeOnly(r"x = r'a\' + c;"), "x = r'' + c;");
     expect(codeOnly("'''a\n'b'\n''' + c"), "'''''' + c");
     expect(codeOnly("x = 'open\n y = 2;"), "x = '\n y = 2;");
     // Strings kept: only the comments go, and a `//` in a string stays.
@@ -981,21 +1028,40 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
 
   test('the food-field scan is live', () {
     final fake = {
-      // The widget today: the list, the count, the History data's own days.
+      // The widget today: the list, the count, the History data's own days
+      // (through `?.` and `!.` too), a longer name, a named argument.
       'lib/ok.dart': 'final TopFoods foods; '
           r"list(foods.mostLogged, (f) => '${f.count}x'); "
-          'journeyStats(data.days); Foo({required this.days}); '
-          'const d = Duration(days: 1);',
-      // No food list in the file: its `.days` are something else.
-      'lib/other.dart': 'final n = week.days; final favourites = starred();',
+          'journeyStats(data.days); run(data?.days, data!.days); '
+          'Foo({required this.days}); final n = f.daysAgo; '
+          'const d = Duration(days: 1); HistoryX(days: data.days); '
+          'String Function(FoodStat) v; FoodStat(count: data.days);',
+      // No food list in the file: its `.days` are something else. A longer
+      // name and plain string text are not the word `favourites`.
+      'lib/other.dart': 'final n = week.days; final favouritesCount = 1; '
+          "final myfavourites = 2; final t = 'your favourites'; "
+          'final (:days) = rec;',
       'lib/fav.dart': 'String fav(TopFoods f) => f.favourites.first.name;',
       'lib/fav2.dart': 'final a = foods?.favourites; final b = x..favourites;',
       'lib/fav3.dart': 'final TopFoods(:favourites) = foods;',
       'lib/fav4.dart': r"final t = 'top: ${data.foods.favourites.length}';",
+      // Every pattern form the delta review planted (D-1).
+      'lib/fav5.dart': 'final TopFoods(:final favourites) = foods;',
+      'lib/fav6.dart': 'if (x case TopFoods(:var favourites)) {}',
+      'lib/fav7.dart': 'final TopFoods(favourites: f) = foods;',
+      'lib/fav8.dart': 'if (x case TopFoods(favourites: final f)) {}',
+      'lib/fav9.dart': 'final favourites = starred();',
       'lib/days.dart':
           r"list(foods.mostLogged, (f) => '${f.count}x on ${f.days} days');",
       'lib/days2.dart': 'final n = foods.topProtein.first.days;',
       'lib/days3.dart': 'FoodStat pick(); final n = pick().days;',
+      'lib/days4.dart': 'final n = foods.mostLogged.firstOrNull?.days;',
+      'lib/days5.dart': 'for (final FoodStat(:days) in foods.mostLogged) {}',
+      'lib/days6.dart': 'if (s case FoodStat(days: final d)) {}',
+      'lib/days7.dart':
+          'final FoodStat(name: n, :final days) = foods.mostLogged.first;',
+      'lib/days8.dart': 'final (:count, :days) = pair(foods.topProtein);',
+      'lib/days9.dart': 'final s = FoodStat (\n  name: n,\n  days: 3,\n);',
       _historyHome:
           'final x = a.favourites; final y = s.days; class FoodStat {}',
     };
@@ -1003,10 +1069,21 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       'lib/days.dart: days of f',
       'lib/days2.dart: days of first',
       'lib/days3.dart: days of an expression',
+      'lib/days4.dart: days of firstOrNull',
+      'lib/days5.dart: days in a pattern',
+      'lib/days6.dart: days in a pattern',
+      'lib/days7.dart: days in a pattern',
+      'lib/days8.dart: days in a pattern',
+      'lib/days9.dart: days in a pattern',
       'lib/fav.dart: favourites',
       'lib/fav2.dart: favourites',
       'lib/fav3.dart: favourites',
       'lib/fav4.dart: favourites',
+      'lib/fav5.dart: favourites',
+      'lib/fav6.dart: favourites',
+      'lib/fav7.dart: favourites',
+      'lib/fav8.dart: favourites',
+      'lib/fav9.dart: favourites',
     ]);
   });
 
