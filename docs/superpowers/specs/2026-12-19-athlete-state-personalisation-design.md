@@ -172,7 +172,7 @@ Flag: none for the write (no surface reads it yet) or the IST fix (identical on 
 **Split in four (2026-12-20, §4.12.1: three review rounds of the one-landing plan kept finding material issues, and the pieces are of different tiers).** Each has its own plan and landing, in this order:
 1. **AS1c1, the usual training hour in IST (OI-704, a fix, diagnose `c4d704`, plan `docs/plans/athlete-state-as1c1.md`).** The hour rules in one pure file, Home's streak warning on them and on the IST clock. Owns the last sentence of the scope above and OI-397's inventory line.
 2. **The usual training weekdays (OI-719, built 2026-12-20, plan `docs/plans/athlete-state-as1c-pattern.md`).** One pure rule over completed-session days, `trainingPattern` (`lib/features/train/services/training_pattern.dart`). Owned no "plan must" item. The usual session LENGTH was cut by its plan review and is not built: a workout log does not say which door stored its duration (OI-721, before AS5b).
-3. **The session-changes store (OI-717).** The planned and final lists at the Active Workout save step. Owns "plan must" items (2) and (3), and asks OQ-AS1.
+3. **The session-changes store (OI-717).** The planned and final lists at the Active Workout save step. Owns "plan must" items (2) and (3), and asks OQ-AS1. **Landed (plan `docs/plans/athlete-state-as1c-session-changes.md`):** the store on the device, facts only (no derived change rule; AS5 and AS6 write it); OQ-AS1 answered YES (2026-12-20), so the cloud copy is OI-718 with its own plan.
 4. **Its sync (OI-718).** Owns "plan must" item (1) if OQ-AS1 is yes: push, restore, and a migration with its own go.
 
 ### AS2 — The Captain's Log screen
@@ -267,7 +267,7 @@ New catalogue entries, each with its own evidence bar, once the loops have outco
 
 | # | Question | Proposal |
 |---|---|---|
-| OQ-AS1 | Should session changes sync, so learned exercise preferences survive a reinstall? (A schema change with its own go.) | Yes; decided at the AS1c plan |
+| OQ-AS1 | Should session changes sync, so learned exercise preferences survive a reinstall? (A schema change with its own go.) | Yes; decided at the AS1c plan. **Answered YES by the founder 2026-12-20**: the store syncs (OI-718) |
 | OQ-AS2 | Bars, correction caps, step sizes (Full / Gentle), the free unlock window | Each landing plan proposes with sources; founder approves |
 | OQ-L3b | Safety thresholds (inherited from October) | Proposed and approved at the AS4a plan; ported at AS6d |
 | OQ-L3c | Retention of stored reviews (inherited from October) | Decided at the AS6c plan |

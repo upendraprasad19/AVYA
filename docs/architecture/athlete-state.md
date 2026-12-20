@@ -19,6 +19,7 @@ Registry of the athlete-state programme (user-facing name: Captain's Log). Desig
 | Training hour (IST) | `istHourOfCompletion` for one stored `completed_at`, and `recentCompletionHours` for the newest readable hours of a list (`lib/features/train/services/training_hour.dart`) | workout log rows, newest first; `kUsualHourSessions` (10) | `WorkoutRepository.getRecentWorkoutCompletionHours` (one line: the rule over `getWorkoutLogs()`) | `test/contracts/training_hour_as1c1_characterisation_test.dart`, `test/contracts/training_hour_zone_probe_test.dart` (the hour does not follow the device zone), `test/features/train/training_hour_test.dart` |
 | Usual training hour and the streak warning | `usualTrainingHour` (the median, null under `kUsualHourMinSessions`), `streakWarningFromHour`, `streakWarningDue`, `streakWarningHoursLeft`, and the warning's one clock read `istHourNow` (`lib/features/train/services/training_hour.dart`) | the newest 10 training hours; the IST hour now (`istHourNow()`) | `StreakWarningEligibilityNotifier` (`lib/features/home/providers/home_provider.dart`), `StreakWarningBanner` (`lib/shared/widgets/streak_warning_banner.dart`) | `test/contracts/training_hour_as1c1_characterisation_test.dart`, `test/features/train/training_hour_test.dart`, `test/widgets/streak_warning_banner_clock_test.dart` |
 | Usual training weekdays | `trainingPattern` over the session days `sessionDaysOf` reads from stored rows (one row: `sessionDayOf`) (`lib/features/train/services/training_pattern.dart`) | workout log rows (`type` and `date`); today's IST day key | none until AS2 | `test/features/train/training_pattern_test.dart`, `test/contracts/training_pattern_zone_probe_test.dart` (the same answer in every device zone), `test/features/train/training_pattern_rows_test.dart` |
+| Session changes (stored facts, no rule yet) | the shape and its reads `session_changes.dart` (`lib/features/train/services/`); the one writer `WorkoutWriteService.recordSessionChanges`; the one caller, the Active Workout save | each Active Workout session that saves: its planned list (after the duplicate-name drop, BEFORE the Red-readiness drop), the drop, and per exercise the save loop visited its slot, sets, checked rows, warm-ups, sets sent, a failed write and its chat state | none until AS5 and AS6 (they write the derived rule) | `test/features/train/session_changes_test.dart`, `test/contracts/session_changes_store_behavioral_test.dart`, `test/contracts/session_changes_writer_behavioral_test.dart`, `test/contracts/session_changes_walks_and_scans_test.dart` (only the writer and the save touch the store) |
 
 ## The confidence type
 
@@ -106,6 +107,19 @@ One stored `completed_at` gives one IST hour, on every device (`istHourOfComplet
 - **No usual session length.** A workout log's `duration_seconds` is the session's elapsed time when the Active Workout wrote it and the SUM of timed and cardio exercise durations when the coach's chat card did, with the same `completed_via`, and a restored row has no `completed_via` at all. A median over it is not a session length. OI-721.
 - **The bars are proposals** (design OQ-AS2: the founder approves). No reader exists before AS2.
 - **Smaller limits.** A day key of a year under 1000 is not canonical (`dayKeyOf` does not pad the year) and is ignored. A restored row whose cloud `date` is null takes the first ten characters of its `logged_at`, a UTC date (`sync_workout.dart`, `_restoreWorkoutLogs`); the push never sends a null date, so only a row written outside the app can be a day off. The no-reader scan in `test/contracts/athlete_state_registry_test.dart` sees a caller of the guarded names; a second weekday count written under other names is caught by review only.
+
+## Session changes: the store, its limits
+
+`session_changes_<istdate>` in the user's `workoutBox` (AS1c session changes, OI-717, plan `docs/plans/athlete-state-as1c-session-changes.md`). Facts only: what an Active Workout session planned and what it saved. The derived rule (removed, cut, added) is written by the first reader (AS5 or AS6) against these facts.
+
+- **Planned** is the list `startWorkout` built after the duplicate-name drop and BEFORE the Red-readiness set drop; the drop is kept apart (`readiness_drop`), so the app's one-set cut is never read as the user's.
+- **Final** has one entry per exercise the save loop visited, skipped ones included, built from the same read as the save. `sent` is what the loop sent; the writer may drop a set inside its 60 s duplicate window, so it is not a stored count.
+- **The net state**: swapping A to B and back, or minus then plus, leaves no trace.
+- **A second session the same day** adds its own entry (at most 10 a day, the oldest leaves first); its exercise logs merge into the first's rows as before.
+- **A deleted or moved exercise log** leaves the record as it was saved.
+- **Not recorded**: a failed mark, the app killed between the mark and the record, an account change during the save (the session resets; the owner is checked before the record and inside the writer), any other door (the coach's chat card, auto-completion, Train's COMPLETE WORKOUT, the coach tile). Never inferred from rows.
+- **A retry** after a failed save replaces the entry with the same id; its `sent` can differ.
+- **Device only** until OI-718 (the cloud copy): a reinstall in between loses it.
 
 ## Calorie targets: what each site still does differently
 

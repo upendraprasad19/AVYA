@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
+import 'package:icanbefitter/features/train/services/session_changes.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 
 import 'custom_exercise_rules.dart';
@@ -671,6 +672,10 @@ class WorkoutWriteService {
     final dateStr = istDateStr(date);
     final c = await _acquireLock(dateStr);
     try {
+      // OI-717 test seam: a forced result, returned before anything is read
+      // or written. Null in production.
+      final forced = debugMarkCompletedResultForTests?.call(date);
+      if (forced != null) return forced;
       final box = HiveService.instance.workoutBox;
       final sKey = scheduleKey(date);
       final wKey = wlogKey(date);
@@ -774,6 +779,55 @@ class WorkoutWriteService {
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'workout_write_service_mark_completed'));
       return WriteResult.fail(e.toString());
+    } finally {
+      _releaseLock(dateStr, c);
+    }
+  }
+
+  /// AS1c session changes (OI-717, plan `docs/plans/athlete-state-as1c-session-changes.md`
+  /// D5): adds [session] (built by `session_changes.dart` `buildSession`) to
+  /// `session_changes_<date>` in the user's `workoutBox`, or replaces the one
+  /// with the same `id`. Called by the Active Workout save after a successful
+  /// [markCompleted], under the same date lock.
+  ///
+  /// - Refuses (`session_changes_owner_changed`) when the Hive owner is not
+  ///   [expectedOwner].
+  /// - Never rewrites a value of a newer shape version (event
+  ///   `session_changes_newer_version`).
+  /// - Carries a stored session entry it cannot read; keeps the newest
+  ///   [kSessionChangesPerDayCap] readable sessions; keeps unknown keys.
+  /// - Fires no sync (the cloud copy is OI-718). Never throws.
+  Future<WriteResult> recordSessionChanges({
+    required DateTime date,
+    required Map<String, dynamic> session,
+    required String? expectedOwner,
+  }) async {
+    if (!isReadableSession(session)) {
+      return WriteResult.fail('session_changes_unreadable_session');
+    }
+    final dateStr = istDateStr(date);
+    final c = await _acquireLock(dateStr);
+    try {
+      if (expectedOwner == null ||
+          HiveUserSession.currentOwnerFullId != expectedOwner) {
+        return WriteResult.fail('session_changes_owner_changed');
+      }
+      final box = HiveService.instance.workoutBox;
+      final key = sessionChangesKey(dateStr);
+      final stored = box.get(key);
+      if (isNewerVersion(stored)) {
+        unawaited(ErrorTelemetry.logEvent('session_changes_newer_version',
+            message: 'v=${storedVersionOf(stored)}'));
+        return WriteResult.fail('session_changes_newer_version');
+      }
+      await box.put(key, withSession(stored, session));
+      return WriteResult.ok(key);
+    } catch (e, st) {
+      // audit-2026-05-11 H-42 — telemetry pair (the caller adds its LOW event).
+      debugPrint('[WorkoutWriteService.recordSessionChanges] ${e.runtimeType}');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'workout_write_service_record_session_changes'));
+      return WriteResult.fail('session_changes_write_failed:${e.runtimeType}');
     } finally {
       _releaseLock(dateStr, c);
     }
@@ -909,6 +963,12 @@ class WorkoutWriteService {
   @visibleForTesting
   static WriteResult? Function(DateTime date, WriteSource source)?
       debugUpsertScheduledResultForTests;
+
+  /// OI-717 test seam: when set, [markCompleted] calls it inside the date
+  /// lock; a non-null return is returned and nothing is written. Null in
+  /// production.
+  @visibleForTesting
+  static WriteResult? Function(DateTime date)? debugMarkCompletedResultForTests;
 
   /// OI-532 test seam: awaited inside [swapScheduledDays] after the dates are
   /// marked unpushed and before the first row is written. Null in production.

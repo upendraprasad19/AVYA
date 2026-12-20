@@ -14,11 +14,8 @@ extension _ExportData on _ProfileScreenState {
     };
 
     // Collect workout logs
-    final workouts = <Map<String, dynamic>>[];
-    for (final raw in hive.workoutBox.values) {
-      if (raw is Map) workouts.add(Map<String, dynamic>.from(raw));
-    }
-    data['workout_logs'] = workouts;
+    // Every Map value, the stored session changes included (OI-717).
+    data['workout_logs'] = exportedWorkoutRows(hive.workoutBox.values);
 
     // Collect nutrition logs. OI-348 Landing 1a-ii (§5): only meal rows
     // (`nlog_` keys); the box also holds sync bookkeeping maps (the skip
