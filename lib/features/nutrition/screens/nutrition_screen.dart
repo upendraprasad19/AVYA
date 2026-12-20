@@ -17,7 +17,9 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/mixins/hive_tab_scaffold.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
+import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/error_state.dart';
@@ -349,7 +351,12 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     final waterMl = ref.watch(waterIntakeProvider);
     final waterTarget = ref.watch(waterTargetProvider);
 
-    final projectionLine = _projectionLine(profile);
+    // AS1b3 (OI-711), dark: with the switch on the line is the ONE forecast
+    // sentence.
+    final projectionLine = oneForecastOr<String?>(
+      legacy: () => _projectionLine(profile),
+      forecast: () => ref.watch(goalForecastProvider)?.sentence,
+    );
 
     return WardCard(
       variant: WardCardVariant.hero,

@@ -51,6 +51,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dar
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
+import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
@@ -702,6 +703,97 @@ void main() {
       expect(c.read(goalReachedProvider), isNull,
           reason: 'runRolloverNow must invalidate goalReachedProvider: the '
               'seventh day is outside the window');
+    });
+
+    // ── Test J: goalForecastProvider (AS1b3, the one forecast sentence) ──
+    //
+    // The forecast reads "today" in its build: the printed date and the week
+    // count move with the day, with no write in between. Neither source
+    // provider is invalidated at midnight, so only the rollover tells it.
+
+    testWidgets(
+        'a rollover moves the forecast sentence\'s date by the day that '
+        'passed', (tester) async {
+      await tester.runAsync(() async {
+        await HiveUserSession.openForUser(testUser);
+        await HiveService.instance.userBox.put('profile', {
+          'primary_goal': 'lose_fat',
+          'current_weight_kg': 80.0,
+          'target_weight_kg': 70.0,
+        });
+        await HiveService.instance.configBox
+            .put('last_known_date', '2026-06-20');
+      });
+      setTestClockTo(DateTime.utc(2026, 6, 20, 17)); // 20 Jun 22:30 IST
+
+      final refCompleter =
+          Completer<({WidgetRef ref, ProviderContainer container})>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authUserIdTokenProvider.overrideWithValue(testUser)],
+          child: _RefCaptureWidget(onCapture: refCompleter.complete),
+        ),
+      );
+      await tester.pump();
+      final captured = await tester.runAsync(() => refCompleter.future);
+      final c = captured!.container;
+      final sub = c.listen(goalForecastProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      // 80 to 70 at 0.4 kg a week: 175 days. From 20 June: 12 December.
+      const before =
+          "At your chosen pace you'll reach 70 kg around 12 Dec 2026 (25 weeks)";
+      const after =
+          "At your chosen pace you'll reach 70 kg around 13 Dec 2026 (25 weeks)";
+      expect(c.read(goalForecastProvider)?.sentence, before,
+          reason: 'precondition: today is 20 June');
+
+      setTestClockTo(DateTime.utc(2026, 6, 20, 19)); // 21 Jun 00:30 IST
+      expect(c.read(goalForecastProvider)?.sentence, before,
+          reason: 'cached: nothing has told the provider the day moved');
+
+      await tester.runAsync(() async {
+        await DayRolloverObserver.instance.runRolloverNow(captured.ref);
+      });
+
+      expect(c.read(goalForecastProvider)?.sentence, after,
+          reason: 'runRolloverNow must invalidate goalForecastProvider: the '
+              'date is counted from the new day');
+    });
+
+    testWidgets(
+        'with no reader the rollover\'s invalidate does not create the '
+        'forecast provider', (tester) async {
+      await tester.runAsync(() async {
+        await HiveUserSession.openForUser(testUser);
+        await HiveService.instance.configBox
+            .put('last_known_date', '2026-06-20');
+      });
+      setTestClockTo(DateTime.utc(2026, 6, 20, 19)); // 21 Jun 00:30 IST
+
+      final refCompleter =
+          Completer<({WidgetRef ref, ProviderContainer container})>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authUserIdTokenProvider.overrideWithValue(testUser)],
+          child: _RefCaptureWidget(onCapture: refCompleter.complete),
+        ),
+      );
+      await tester.pump();
+      final captured = await tester.runAsync(() => refCompleter.future);
+      final c = captured!.container;
+      expect(c.exists(goalForecastProvider), isFalse);
+
+      await tester.runAsync(() async {
+        await DayRolloverObserver.instance.runRolloverNow(captured.ref);
+      });
+
+      expect(c.exists(goalForecastProvider), isFalse,
+          reason: 'the switch is off: nobody reads the forecast, and the '
+              'rollover must not build it');
+      // Control: a read does create it.
+      c.read(goalForecastProvider);
+      expect(c.exists(goalForecastProvider), isTrue);
     });
 
     // ── Test G: bodyMeasurementsProvider (L2b Landing B) ────────────────

@@ -156,8 +156,9 @@ void main() {
         '1 Dec 2026');
   });
 
-  // Presence only (rule 21): the three "reached" strings agree until AS1b3
-  // points the two widgets at the one constant.
+  // Presence only (rule 21): the three "reached" strings agree until the flip
+  // of enable_one_forecast (OI-711) deletes the callout's literal and points
+  // the chart footer at the one constant.
   test('the reached sentence equals the two strings the app prints today', () {
     final callout = File(
             'lib/features/profile/widgets/weight_projection_callout.dart')

@@ -32,6 +32,7 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 
 // ── Profile providers (biometrics from health sync) ──
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
+import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
@@ -475,6 +476,10 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // The "target reached" card (slice 3b) may show for 6 days after the
     // day the target was reached: the rollover re-judges it.
     ref.invalidate(goalReachedProvider);
+    // The ONE goal forecast (AS1b3) reads "today" in its build: the printed
+    // date and the week count move with the day. A no-op while nobody reads it
+    // (the switch `enable_one_forecast` is off).
+    ref.invalidate(goalForecastProvider);
 
     debugPrint('[DayRollover] All daily providers invalidated.');
 

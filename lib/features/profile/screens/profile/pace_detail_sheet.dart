@@ -7,6 +7,9 @@ extension _PaceDetailSheet on _ProfileScreenState {
     required double targetKg,
     required String pacePreference,
     required String goal,
+    // AS1b3 (OI-711): the ONE forecast, handed over by the tap gate when the
+    // switch is on. Null (the legacy call): the sheet's own pace arithmetic.
+    GoalForecastView? forecast,
   }) async {
     final p = BmrCalculator.projectGoalDate(
       currentKg: currentKg,
@@ -14,6 +17,12 @@ extension _PaceDetailSheet on _ProfileScreenState {
       pacePreference: pacePreference,
     );
     if (!mounted) return;
+    final String? goalLine = forecast == null
+        ? 'At this pace, projected ~${p.weeks.round()} weeks to goal.'
+        : forecast.sentence;
+    // "Based on 0.5% ... per week" is true only of a date from the pace alone.
+    final showBasis =
+        forecast == null || forecastShowsPaceBasis(forecast.forecast.kind);
     unawaited(showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.card,
@@ -50,15 +59,18 @@ extension _PaceDetailSheet on _ProfileScreenState {
                 ),
               ),
               const SizedBox(height: 12),
-              Text(
-                'At this pace, projected ~${p.weeks.round()} weeks to goal.',
-                style: AppTypography.body.copyWith(color: AppColors.textDim),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Based on ${_paceRateLabel(pacePreference)} body-weight change per week and 7700 kcal ≈ 1 kg.',
-                style: AppTypography.bodySm.copyWith(color: AppColors.textGhost),
-              ),
+              if (goalLine != null)
+                Text(
+                  goalLine,
+                  style: AppTypography.body.copyWith(color: AppColors.textDim),
+                ),
+              if (showBasis) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Based on ${_paceRateLabel(pacePreference)} body-weight change per week and 7700 kcal ≈ 1 kg.',
+                  style: AppTypography.bodySm.copyWith(color: AppColors.textGhost),
+                ),
+              ],
               const SizedBox(height: 16),
               Align(
                 alignment: Alignment.centerRight,

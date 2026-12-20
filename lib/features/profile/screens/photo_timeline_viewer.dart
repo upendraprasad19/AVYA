@@ -11,8 +11,10 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_axis.dart';
 
+import '../providers/goal_forecast_provider.dart';
 import '../providers/photo_timeline_provider.dart';
 import '../providers/profile_provider.dart';
+import '../services/one_forecast_flag.dart';
 import '../services/photo_timeline_graph.dart';
 import '../services/photo_timeline_stats.dart';
 import '../services/photo_timeline_view.dart';
@@ -267,11 +269,16 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     // The Journey card's own sentence about TODAY's trend (the whole history's
     // first and last weigh-in); it does not follow the cursor.
     final ends = journeyEndsOf(weighIns);
-    final prediction = ends == null
-        ? null
-        : journeyTrajectory(
-                goal: goal, target: target, first: ends.first, last: ends.last)
-            .etaText;
+    // AS1b3 (OI-711), dark: with the switch on the line is the ONE forecast
+    // sentence.
+    final prediction = oneForecastOr<String?>(
+      legacy: () => ends == null
+          ? null
+          : journeyTrajectory(
+                  goal: goal, target: target, first: ends.first, last: ends.last)
+              .etaText,
+      forecast: () => ref.watch(goalForecastProvider)?.sentence,
+    );
     final readout = statsDay == photo.day
         ? null
         : ProgressPhotoCopy.viewerCursorReadout(

@@ -29,7 +29,12 @@ extension _JourneyTimeline on _ProfileScreenState {
             first: ends.first,
             last: ends.last);
     final trajectoryText = journey.trajectoryText;
-    final etaText = journey.etaText;
+    // AS1b3 (OI-711), dark: with the switch on the timer row is the ONE
+    // forecast sentence.
+    final etaText = oneForecastOr<String?>(
+      legacy: () => journey.etaText,
+      forecast: () => ref.watch(goalForecastProvider)?.sentence,
+    );
 
     // (Workout consistency data could be added here in future phases)
 

@@ -217,7 +217,7 @@ final userInitialProvider =
 // ── Streak ───────────────────────────────────────────────────────
 
 /// Bridges `SyncService.restoreCompletedTick` (a [ValueNotifier] bumped LAST
-/// after a background restore and its heals, `day_rollover_service.dart:180`)
+/// after a background restore and its heals, `day_rollover_service.dart:181`)
 /// into Riverpod, so a provider that WATCHES this one is rebuilt by every
 /// completed restore whichever tab is mounted.
 ///

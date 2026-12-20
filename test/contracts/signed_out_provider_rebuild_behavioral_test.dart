@@ -51,6 +51,7 @@ import 'package:icanbefitter/features/profile/providers/body_measurements_provid
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/notifications_inbox_provider.dart';
+import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
@@ -158,6 +159,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/measurement_flag_provider.dart': 1,
   'lib/features/profile/providers/measurement_prompt_provider.dart': 1,
   'lib/features/profile/providers/notifications_inbox_provider.dart': 1,
+  'lib/features/profile/providers/goal_forecast_provider.dart': 1,
   // 2 = the watch in build() + the read in dismiss().
   'lib/features/profile/providers/goal_reached_provider.dart': 2,
   'lib/features/profile/providers/photo_check_in_provider.dart': 1,
@@ -419,6 +421,24 @@ List<_Case> _cases() => <_Case>[
     listen: (c, onError) => c.listen(goalReachedProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(goalReachedProvider),
+  ),
+  _Case(
+    'goalForecastProvider (AS1b3, the one forecast sentence)',
+    goalForecastProvider,
+    isEmpty: (v) => v == null,
+    seed: () => HiveService.instance.userBox.put('profile', {
+      'primary_goal': 'lose_fat',
+      'current_weight_kg': 80.0,
+      'target_weight_kg': 70.0,
+    }),
+    isSeeded: (v) =>
+        v is GoalForecastView &&
+        v.forecast.kind == ForecastKind.planOnly &&
+        v.weightKg == 80.0 &&
+        (v.sentence ?? '').startsWith("At your chosen pace you'll reach 70 kg"),
+    listen: (c, onError) => c.listen(goalForecastProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(goalForecastProvider),
   ),
   _Case(
     'weightHistoryProvider',
