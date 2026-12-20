@@ -56,7 +56,8 @@ List<String> ruleUsesOutsideHome(Map<String, String> sources) {
 const _ruleFileImporters = <String, Set<String>>{
   'weight_trend.dart': {_forecastHome, _viewHome},
   'goal_forecast.dart': {_viewHome},
-  'fact_confidence.dart': {_trendHome},
+  // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
+  'fact_confidence.dart': {_trendHome, _historyHome, _viewsHome},
 };
 
 /// Every quoted mention of a rule file (an `import`, `export`, `part` or any
@@ -174,6 +175,117 @@ Map<String, String> _dartSources(String root) => {
           .where((f) => f.path.endsWith('.dart')))
         f.path.replaceAll(r'\', '/'): f.readAsStringSync(),
     };
+
+// ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ──
+
+const _historyHome = 'lib/features/nutrition/services/nutrition_history.dart';
+const _viewsHome =
+    'lib/features/nutrition/services/nutrition_history_views.dart';
+const _mealsForDayHome =
+    'lib/features/nutrition/repositories/nutrition_repository.dart';
+
+/// The names AS1b4 adds. Until AS2 adds the first reader, none may occur in
+/// `lib/` outside the two files that define them. (`favourites` and `weeks`,
+/// two field names, are ordinary words and are left out.)
+const _loggingFactNames = <String>[
+  'mealRowSlot',
+  'mealSlots',
+  'isGoodLoggingDay',
+  'kGoodLoggingDaySlots',
+  'kGoodLoggingDaysAskPerWeek',
+  'kLoggingWindowDays',
+  'LoggingWeek',
+  'LoggingConsistency',
+  'loggingConsistency',
+  'meetsLoggingAsk',
+  'itemisedDays',
+  'favouriteFoodsConfidence',
+  'kFavouriteMinDays',
+  'ProteinShortMeal',
+  'ProteinShortFact',
+  'proteinShortFact',
+  'kProteinShortHighDays',
+];
+
+/// `path: name` for every mention of an AS1b4 name as a WORD (a call, a
+/// tear-off, an alias, a `show` clause, a re-export) outside its two homes, on
+/// comment-stripped source.
+List<String> loggingFactMentionsOutsideHomes(Map<String, String> sources) {
+  final hits = <String>[];
+  sources.forEach((path, src) {
+    if (path == _historyHome || path == _viewsHome) return;
+    final code = _strip(src);
+    for (final name in _loggingFactNames) {
+      if (RegExp('(?<![A-Za-z0-9_\$])$name(?![A-Za-z0-9_\$])').hasMatch(code)) {
+        hits.add('$path: $name');
+      }
+    }
+  });
+  return hits..sort();
+}
+
+/// [code] with the content of every single-line string literal blanked, so a
+/// `)` or a word inside a string cannot be read as code.
+String _blankStrings(String code) => code.replaceAllMapped(
+    RegExp('\'(?:[^\'\\\\\\n]|\\\\.)*\'|"(?:[^"\\\\\\n]|\\\\.)*"'),
+    (m) => "''");
+
+/// Every use of `topFoods` outside its home that is not a plain call without
+/// `slot:`: `path: tear-off` when the word is not followed by `(` (a tear-off,
+/// an alias, a `show` clause), `path: slot` when the paren-balanced argument
+/// text of a call names `slot`. Comments stripped, string contents blanked.
+List<String> topFoodsSlotUses(Map<String, String> sources) {
+  final hits = <String>[];
+  final word = RegExp(r'(?<![A-Za-z0-9_$])topFoods(?![A-Za-z0-9_$])');
+  sources.forEach((path, src) {
+    if (path == _historyHome) return;
+    final code = _blankStrings(_strip(src));
+    for (final m in word.allMatches(code)) {
+      var i = m.end;
+      while (i < code.length && RegExp(r'\s').hasMatch(code[i])) {
+        i++;
+      }
+      if (i >= code.length || code[i] != '(') {
+        hits.add('$path: tear-off');
+        continue;
+      }
+      var depth = 0;
+      final from = i;
+      for (; i < code.length; i++) {
+        if (code[i] == '(') depth++;
+        if (code[i] == ')' && --depth == 0) break;
+      }
+      final args = code.substring(from, i < code.length ? i + 1 : code.length);
+      if (RegExp(r'(?<![A-Za-z0-9_$])slot(?![A-Za-z0-9_$])').hasMatch(args)) {
+        hits.add('$path: slot');
+      }
+    }
+  });
+  return hits..sort();
+}
+
+/// How often the quoted key `meal_type` (either quote) occurs in [code].
+int quotedMealTypeKeys(String code) =>
+    RegExp('[\'"]meal_type[\'"]').allMatches(code).length;
+
+/// The text of the top-level function that starts at [signature], to its
+/// closing brace (the first line that is `}` alone).
+String functionSlice(String code, String signature) {
+  final start = code.indexOf(signature);
+  if (start < 0) return '';
+  final end = code.indexOf('\n}\n', start);
+  return end < 0 ? code.substring(start) : code.substring(start, end + 3);
+}
+
+/// The files of [sources] that test the TYPE of the `meal_type` field next to
+/// the key (`x['meal_type'] is String`, `is! String`), comments stripped.
+List<String> typedMealTypeFiles(Map<String, String> sources) {
+  final typed = RegExp('[\'"]meal_type[\'"]\\s*\\]\\s*is\\b');
+  return [
+    for (final e in sources.entries)
+      if (typed.hasMatch(_strip(e.value))) e.key,
+  ]..sort();
+}
 
 void main() {
   test('the calorie formula has exactly one caller in lib/: targetsFor', () {
@@ -557,6 +669,164 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         'test/contracts/goal_change_stamp_flag_off_identity_test.dart',
         '`enable_goal_change_stamp`, default OFF',
       ],
+    };
+    wants.forEach((start, needles) {
+      final r = row(start);
+      for (final n in needles) {
+        expect(r.contains(n), isTrue, reason: 'row "$start" lacks $n');
+      }
+    });
+  });
+  // ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ─
+
+  test('the logging facts have no reader in lib/ yet (AS2 adds the first)', () {
+    final lib = _dartSources('lib');
+    // Each name is defined where the registry says.
+    final home = _strip(lib[_historyHome]!) + _strip(lib[_viewsHome]!);
+    for (final name in _loggingFactNames) {
+      expect(RegExp('(?<![A-Za-z0-9_\$])$name(?![A-Za-z0-9_\$])').hasMatch(home),
+          isTrue,
+          reason: '$name is no longer defined in the two nutrition-history '
+              'files: fix the registry row and this list');
+    }
+    expect(loggingFactMentionsOutsideHomes(lib), isEmpty,
+        reason: 'a reader of a logging fact appeared: add it to the registry '
+            'row (docs/architecture/athlete-state.md) and to this test');
+    // topFoods has its one caller, with no `slot:` (the all-slots list).
+    expect(topFoodsSlotUses(lib), isEmpty);
+  });
+
+  test('the logging-fact scans are live', () {
+    final fake = {
+      'lib/a.dart': 'final g = days.where(isGoodLoggingDay);',
+      'lib/b.dart': "import 'x.dart' show loggingConsistency;\n"
+          '// proteinShortFact(days) in a comment\n'
+          'final myMealSlots = 1; final weeks = 2; final favourites = 3;',
+      'lib/c.dart': 'final n = day.mealSlots.length; ProteinShortMeal? m;',
+      _historyHome: 'bool isGoodLoggingDay(NutritionDay day) => true;',
+      _viewsHome: 'ProteinShortFact proteinShortFact(days) {}',
+    };
+    expect(loggingFactMentionsOutsideHomes(fake), [
+      'lib/a.dart: isGoodLoggingDay',
+      'lib/b.dart: loggingConsistency',
+      'lib/c.dart: ProteinShortMeal',
+      'lib/c.dart: mealSlots',
+    ]);
+
+    final calls = {
+      // Today's shape: a plain call.
+      'lib/ok.dart': 'foods: topFoods(inputs.rows, fromDay: a, toDay: b),',
+      // A string argument that holds `)` and the word slot is not code.
+      'lib/ok2.dart': "final f = topFoods(rows('a) slot:'), fromDay: 'slot', "
+          'toDay: b);',
+      // A comment and a longer name are not uses.
+      'lib/ok3.dart': '// topFoods(rows, slot: s)\n'
+          'final a = myTopFoods(1);',
+      // Through an import alias it is still a use.
+      'lib/alias.dart': 'final f = nh.topFoods(rows, fromDay: a, slot: s);',
+      'lib/slot.dart': 'final f = topFoods(\n  rows.where((r) => ok(r)),\n'
+          "  fromDay: a,\n  toDay: b,\n  slot: 'lunch',\n);",
+      'lib/tear.dart': 'final f = topFoods; final g = f(rows, slot: s);',
+      'lib/show.dart': "import 'nutrition_history.dart' show topFoods;",
+      _historyHome: 'TopFoods topFoods(rows, {String? slot}) {}',
+    };
+    expect(topFoodsSlotUses(calls), [
+      'lib/alias.dart: slot',
+      'lib/show.dart: tear-off',
+      'lib/slot.dart: slot',
+      'lib/tear.dart: tear-off',
+    ]);
+  });
+
+  test('one typed copy: nutrition_history.dart reads `meal_type` once, in '
+      'mealRowSlot', () {
+    final lib = _dartSources('lib');
+    final h = _strip(lib[_historyHome]!);
+    expect(quotedMealTypeKeys(h), 1,
+        reason: 'a second read of the field in nutrition_history.dart: ask '
+            'mealRowSlot instead (docs/plans/athlete-state-as1b4.md, D1)');
+    final slice = functionSlice(h, 'String? mealRowSlot(');
+    expect(slice, isNotEmpty);
+    expect(quotedMealTypeKeys(slice), 1);
+    expect(quotedMealTypeKeys(_strip(lib[_viewsHome]!)), 0);
+    // Under lib/features/nutrition/ one more file tests the field's type next
+    // to the key: the day sheet's list of one day's meals (left alone on
+    // purpose, plan D1). A further copy fails here. A tripwire for a re-typed
+    // copy, not a proof of behaviour: test/features/nutrition/
+    // logging_facts_test.dart is that.
+    final nutrition = {
+      for (final e in lib.entries)
+        if (e.key.startsWith('lib/features/nutrition/')) e.key: e.value,
+    };
+    expect(typedMealTypeFiles(nutrition), [_mealsForDayHome]);
+  });
+
+  test('the typed-copy scans are live', () {
+    const slice = 'String? mealRowSlot(Map<dynamic, dynamic> countedRow) {\n'
+        "  final type = countedRow['meal_type'];\n"
+        '  return type is String ? mealSlotOf(type) : null;\n'
+        '}\n';
+    expect(quotedMealTypeKeys(slice), 1);
+    expect(functionSlice('int a() {\n  return 1;\n}\n$slice\nint b() {\n}\n',
+        'String? mealRowSlot('), slice);
+    // A second read in any spelling raises the count.
+    for (final copy in [
+      'if (row["meal_type"] is String) {}',
+      "final t = row['meal_type']; if (t is String) {}",
+      "if (row.containsKey('meal_type')) {}",
+      "if (row['meal_type'] != null) {}",
+    ]) {
+      expect(quotedMealTypeKeys('$slice$copy'), 2, reason: copy);
+    }
+    // A comment is not a read.
+    expect(quotedMealTypeKeys(_strip("$slice// row['meal_type'] is String")), 1);
+    expect(
+        typedMealTypeFiles({
+          'lib/features/nutrition/a.dart': "if (x['meal_type'] is String) {}",
+          'lib/features/nutrition/b.dart': 'if (x["meal_type"] is! String) {}',
+          'lib/features/nutrition/c.dart':
+              "final t = x['meal_type']; // x['meal_type'] is String",
+          'lib/features/nutrition/d.dart': "x['meal_type'] = 'lunch';",
+        }),
+        ['lib/features/nutrition/a.dart', 'lib/features/nutrition/b.dart']);
+  });
+
+  test('the registry names the logging facts, their functions and their tests',
+      () {
+    final lines = File(_registry).readAsStringSync().split('\n');
+    String row(String start) => lines.firstWhere((l) => l.startsWith(start),
+        orElse: () => fail('no registry row starts with "$start"'));
+    const t1 = 'test/contracts/nutrition_history_as1b4_characterisation_test.dart';
+    const t2 = 'test/features/nutrition/logging_facts_test.dart';
+    final wants = <String, List<String>>{
+      '| Good logging day, and the ask |': [
+        '`isGoodLoggingDay`',
+        '`NutritionDay.mealSlots`',
+        '`mealRowSlot`',
+        '`meetsLoggingAsk`',
+        '(`$_historyHome`)',
+        'none until AS2',
+        t2,
+      ],
+      '| Favourite foods per meal: the list |': [
+        '`topFoods`',
+        '`slot`',
+        '`TopFoods.favourites`',
+        '(`$_historyHome`)',
+        'none until AS2',
+        t1,
+        t2,
+      ],
+      '| Protein-short meal: the rule |': [
+        '`proteinShortFact`',
+        '(`$_viewsHome`)',
+        '`slotProteinLine`',
+        t1,
+        t2,
+      ],
+      '| Good logging days per week |': ['`loggingConsistency`', 'AS1b4'],
+      '| Favourite foods per meal |': ['`favouriteFoodsConfidence`', 'AS1b4'],
+      '| Protein-short meal |': ['`proteinShortFact`', 'AS1b4'],
     };
     wants.forEach((start, needles) {
       final r = row(start);

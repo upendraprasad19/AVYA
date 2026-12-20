@@ -6552,6 +6552,7 @@ concepts:
   - concept: nutrition_history
     domain: nutrition
     behavioral_test_path: test/contracts/nutrition_history_writer_to_reader_test.dart
+    behavioral_test_path_facts: test/features/nutrition/logging_facts_test.dart  # AS1b4 (OI-712): mealSlots, the good logging day and the ask, favourites per meal, the protein-short meal
     description: |
       The since-day-one daily series (calories, protein, carbs, fat, fibre,
       water per IST day) and its aggregates behind the Nutrition History
@@ -6572,10 +6573,10 @@ concepts:
     readers:
       - file: lib/features/nutrition/services/nutrition_history.dart
         line_range: 1-9999
-        method: buildNutritionDays / dayStatusOf / judgeDays / rollingAverage / weeklyBuckets / hitStats / weekdayWeekend / trainingVsRest / slotAverages / topFoods / foodFamilyOf / nutritionInsights / weekIndexOfDateKey
+        method: buildNutritionDays / mealRowSlot / dayStatusOf / isGoodLoggingDay / loggingConsistency / meetsLoggingAsk / judgeDays / rollingAverage / weeklyBuckets / hitStats / weekdayWeekend / trainingVsRest / slotAverages / topFoods / favouriteFoodsConfidence / foodFamilyOf / nutritionInsights / weekIndexOfDateKey
         semantic: historical-series
         fields_read: [date, is_saved_meal, meal_type, total_calories, total_protein, total_carbs, total_fat, total_fiber, items]
-        notes: Pure. All calendar maths on IST date keys parsed as UTC calendar dates. v2 (2026-11-26) adds NutritionDay.proteinBySlot (sums to protein), runs that skip non-full days for calories and protein (60dc46) and food families in topFoods (3cfcc6).
+        notes: AS1b4 (OI-712, 2026-12-20) - mealRowSlot is the one read of meal_type in this file (a row with no meal type is in no slot); NutritionDay.mealSlots holds the slots with a meal row and is NOT the keys of caloriesBySlot (which sums every counted row); topFoods takes a slot; the learned facts have no reader until AS2 (docs/architecture/athlete-state.md). Pure. All calendar maths on IST date keys parsed as UTC calendar dates. v2 (2026-11-26) adds NutritionDay.proteinBySlot (sums to protein), runs that skip non-full days for calories and protein (60dc46) and food families in topFoods (3cfcc6).
       - file: lib/features/nutrition/providers/nutrition_history_provider.dart
         line_range: 1-9999
         method: dayTargetFor / weekOnTarget / weekOnTargetProvider
@@ -6584,7 +6585,7 @@ concepts:
         notes: OI-538 Landing 4c (founder decision 3) - dayTargetFor is the ONE app rule for a day's target (History, the Reports card; the server's port is supabase/functions/_shared/on_target.ts dayTargetOf); weekOnTarget = on-target days over judged days over the last seven IST days, read by the Reports card (lib/features/profile/widgets/nutrition_on_target_card.dart). Behavioral test test/profile/nutrition_on_target_card_test.dart.
       - file: lib/features/nutrition/services/nutrition_history_views.dart
         line_range: 1-9999
-        method: journeyStats / loggingRun / hitZeroReason / chartBounds / slotProteinAverages / weekdayProtein / onTargetVsLowProtein / monthlyRows
+        method: journeyStats / loggingRun / hitZeroReason / chartBounds / slotProteinAverages / proteinShortFact / slotProteinLine / weekdayProtein / onTargetVsLowProtein / monthlyRows
         semantic: historical-series
         fields_read: [via buildNutritionDays, weights]
         notes: Pure v2 views. Behavioral tests test/features/nutrition/nutrition_history_v2_test.dart and the v2 real-Hive case in the concept's behavioral_test_path.
@@ -20902,7 +20903,7 @@ concepts:
         method: normLoggedAt / mealEntriesOfCloudRows / nutritionDays / historyAsOf / parseTargetHistory / targetFor / dayStatusOf / nutritionWindow
         semantic: aggregated
         fields_read: [date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber, target_history]
-        notes: The port; nutrition_history.dart buildNutritionDays 120, dayStatusOf 227; target_history_service.dart targetFor 195. B-pass seat B F1 - one copy per entry id (inside a row the last wins; across rows of a date the newer la wins; a tie keeps the larger totals, a stated divergence).
+        notes: The port; nutrition_history.dart buildNutritionDays 140, dayStatusOf 254; target_history_service.dart targetFor 195. B-pass seat B F1 - one copy per entry id (inside a row the last wins; across rows of a date the newer la wins; a tie keeps the larger totals, a stated divergence).
       - file: supabase/functions/weekly-report/nutrition_block.ts
         line_range: 39-208
         method: weeklyNutritionReadsOf / weeklyNutritionBlock

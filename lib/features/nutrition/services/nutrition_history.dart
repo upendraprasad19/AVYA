@@ -9,6 +9,7 @@
 // `parseDayKey` lives in lib/core/utils/day_key.dart since OI-538 4e-ii-a2-i (the
 // weight-change rule in lib/core needs it); re-exported so callers are unchanged.
 import 'package:icanbefitter/core/utils/day_key.dart';
+import 'package:icanbefitter/core/utils/fact_confidence.dart';
 
 export 'package:icanbefitter/core/utils/day_key.dart' show parseDayKey, dayKeyOf;
 
@@ -49,6 +50,16 @@ String mealSlotOf(Object? mealType) {
   return 'snacks';
 }
 
+/// The slot of a counted row that is a MEAL ROW (its `meal_type` is a String),
+/// else null: a row with no meal type is in no slot. The one place this file
+/// reads the field (AS1b4, OI-712): the day builder's `logged` and
+/// [NutritionDay.mealSlots], [firstMealDay] and [topFoods] all ask it, so the
+/// good-logging-day rule and the per-meal favourites cannot disagree.
+String? mealRowSlot(Map<dynamic, dynamic> countedRow) {
+  final type = countedRow['meal_type'];
+  return type is String ? mealSlotOf(type) : null;
+}
+
 class NutritionDay {
   /// IST `yyyy-MM-dd`.
   final String date;
@@ -66,6 +77,13 @@ class NutritionDay {
   /// Protein per slot of [kMealSlots]; sums to [protein].
   final Map<String, double> proteinBySlot;
 
+  /// The slots of [kMealSlots] that hold at least one meal row ([mealRowSlot]).
+  /// Filled by [buildNutritionDays]; a day built by hand has none unless it
+  /// passes them. NOT the keys of [caloriesBySlot]: a row with no meal type is
+  /// summed under `snacks` there (the sums must equal the day's totals) and is
+  /// in no slot here.
+  final Set<String> mealSlots;
+
   const NutritionDay({
     required this.date,
     this.logged = false,
@@ -77,6 +95,7 @@ class NutritionDay {
     this.waterMl = 0,
     this.caloriesBySlot = const {},
     this.proteinBySlot = const {},
+    this.mealSlots = const {},
   });
 }
 
@@ -100,6 +119,7 @@ class _Acc {
   bool meal = false;
   final slots = <String, double>{};
   final pslots = <String, double>{};
+  final mealSlots = <String>{};
 }
 
 /// The first day with a meal row in [nutritionRows], or null.
@@ -109,7 +129,7 @@ String? firstMealDay(Iterable<Object?> nutritionRows) {
     final row = countedRow(raw);
     if (row == null) continue;
     final day = rowDay(row);
-    if (row['meal_type'] is! String) continue;
+    if (mealRowSlot(row) == null) continue;
     if (first == null || day.compareTo(first) < 0) first = day;
   }
   return first;
@@ -141,8 +161,14 @@ List<NutritionDay> buildNutritionDays(
     a.carb += _n(row['total_carbs']);
     a.fat += _n(row['total_fat']);
     a.fib += _n(row['total_fiber']);
-    if (row['meal_type'] is String) a.meal = true;
-    final slot = mealSlotOf(row['meal_type']);
+    final mealSlot = mealRowSlot(row);
+    if (mealSlot != null) {
+      a.meal = true;
+      a.mealSlots.add(mealSlot);
+    }
+    // Every counted row is summed, a row with no meal type under the slot of
+    // a missing type, so the slot sums equal the day's totals.
+    final slot = mealSlot ?? mealSlotOf(null);
     a.slots[slot] = (a.slots[slot] ?? 0) + kcal;
     a.pslots[slot] = (a.pslots[slot] ?? 0) + pro;
   }
@@ -167,6 +193,7 @@ List<NutritionDay> buildNutritionDays(
       waterMl: water,
       caloriesBySlot: Map.unmodifiable(a.slots),
       proteinBySlot: Map.unmodifiable(a.pslots),
+      mealSlots: Set.unmodifiable(a.mealSlots),
     ));
   }
   return out;
@@ -241,6 +268,138 @@ DayStatus dayStatusOf(NutritionDay day, DayTarget? target, String todayKey) {
   }
   return DayStatus.lowProtein;
 }
+
+// ── Good logging days (AS1b4, OI-712) ────────────────────────────
+
+/// Slots a day needs to be a good logging day.
+const int kGoodLoggingDaySlots = 2;
+
+/// A good logging day: meals logged in [kGoodLoggingDaySlots] or more slots
+/// ([NutritionDay.mealSlots]). It reads the day alone. NOT a complete day
+/// ([DayStatus.isComplete]): two slots can total a few hundred kcal.
+bool isGoodLoggingDay(NutritionDay day) =>
+    day.mealSlots.length >= kGoodLoggingDaySlots;
+
+/// The days before today that [loggingConsistency] looks at.
+const int kLoggingWindowDays = 28;
+
+/// Good logging days a week the app asks for.
+const int kGoodLoggingDaysAskPerWeek = 3;
+
+/// One 7-day block of the logging window. [fromDay] is the block's nominal
+/// start (also when the user's history starts inside it); [days] = its days
+/// inside the history, 1 to 7; [weekendGoodDay] = a good logging day on a
+/// Saturday or Sunday (data for a reader's own bar, not part of the ask).
+typedef LoggingWeek = ({
+  String fromDay,
+  int days,
+  int goodDays,
+  bool weekendGoodDay,
+});
+
+/// Good logging days over the last [kLoggingWindowDays] days before today.
+/// [fromDay] / [toDay]: the window's first and last day, null when it is
+/// empty. [perWeek] is a mean (null under 7 window days), never the ask.
+/// [weeks]: the window's 7-day blocks, oldest first. [confidence] follows
+/// [windowDays] alone: `high` is a full window of history, and 0 good days in
+/// it is a confident "0 a week".
+typedef LoggingConsistency = ({
+  String? fromDay,
+  String? toDay,
+  int goodDays,
+  int windowDays,
+  double? perWeek,
+  List<LoggingWeek> weeks,
+  FactConfidence confidence,
+});
+
+/// The learned fact "good logging days per week" (athlete state, AS1b4).
+///
+/// [days] must be the ONE History series: [buildNutritionDays] from the
+/// earlier of the onboarding day and the first meal day (a reader that holds
+/// `List<JudgedDay>` passes each `.day`); another start gives another rate.
+/// The window runs on day keys alone: its last day is the day before
+/// [todayKey] (today is still being logged), its first the later of
+/// [todayKey] minus [kLoggingWindowDays] days and the earliest day key in
+/// [days]. Any list is defined: an entry whose date is not a day key or lies
+/// outside the window is ignored, order does not matter, a key that occurs
+/// twice counts once and its last entry decides, and a day missing from the
+/// list is a day with no meal. It ends one day before the weight trend's
+/// window, which includes today.
+LoggingConsistency loggingConsistency(List<NutritionDay> days, String todayKey) {
+  const empty = (
+    fromDay: null,
+    toDay: null,
+    goodDays: 0,
+    windowDays: 0,
+    perWeek: null,
+    weeks: <LoggingWeek>[],
+    confidence: FactConfidence.notEnoughData,
+  );
+  final today = parseDayKey(todayKey);
+  if (today == null) return empty;
+  final nominal = today.subtract(const Duration(days: kLoggingWindowDays));
+  final last = today.subtract(const Duration(days: 1));
+
+  DateTime? earliest;
+  final good = <String, bool>{};
+  for (final d in days) {
+    final date = parseDayKey(d.date);
+    if (date == null) continue;
+    if (earliest == null || date.isBefore(earliest)) earliest = date;
+    if (date.isBefore(nominal) || date.isAfter(last)) continue;
+    good[d.date] = isGoodLoggingDay(d);
+  }
+  if (earliest == null) return empty;
+  final first = earliest.isAfter(nominal) ? earliest : nominal;
+  if (first.isAfter(last)) return empty;
+
+  final windowDays = last.difference(first).inDays + 1;
+  final weeks = <LoggingWeek>[];
+  var goodDays = 0;
+  for (var i = 0; i < kLoggingWindowDays ~/ 7; i++) {
+    final blockStart = nominal.add(Duration(days: 7 * i));
+    var inHistory = 0, goodInBlock = 0, weekend = false;
+    for (var k = 0; k < 7; k++) {
+      final date = blockStart.add(Duration(days: k));
+      if (date.isBefore(first)) continue;
+      inHistory++;
+      final key = dayKeyOf(date);
+      if (good[key] != true) continue;
+      goodInBlock++;
+      if (isWeekendDayKey(key)) weekend = true;
+    }
+    if (inHistory == 0) continue;
+    goodDays += goodInBlock;
+    weeks.add((
+      fromDay: dayKeyOf(blockStart),
+      days: inHistory,
+      goodDays: goodInBlock,
+      weekendGoodDay: weekend,
+    ));
+  }
+  return (
+    fromDay: dayKeyOf(first),
+    toDay: dayKeyOf(last),
+    goodDays: goodDays,
+    windowDays: windowDays,
+    perWeek: windowDays < 7 ? null : goodDays * 7 / windowDays,
+    weeks: weeks,
+    confidence: windowDays < 7
+        ? FactConfidence.notEnoughData
+        : windowDays < 14
+            ? FactConfidence.low
+            : windowDays < kLoggingWindowDays
+                ? FactConfidence.medium
+                : FactConfidence.high,
+  );
+}
+
+/// The ask: a whole week with [kGoodLoggingDaysAskPerWeek] or more good
+/// logging days. Nothing about weekends: a reader with a stricter bar (the
+/// burn fact) reads [LoggingWeek.weekendGoodDay] itself.
+bool meetsLoggingAsk(LoggingWeek week) =>
+    week.days == 7 && week.goodDays >= kGoodLoggingDaysAskPerWeek;
 
 /// A day with its target and status.
 class JudgedDay {
@@ -576,6 +735,10 @@ class FoodStat {
   /// Share of all ITEMISED protein in range (0..1).
   final double proteinShare;
 
+  /// Distinct days, in range and in scope, the food was logged on. [count]
+  /// counts items: two entries in one meal are a count of 2 and one day.
+  final int days;
+
   const FoodStat({
     required this.name,
     required this.count,
@@ -584,6 +747,7 @@ class FoodStat {
     this.kinds = 1,
     this.isFamily = false,
     this.proteinShare = 0,
+    this.days = 0,
   });
 }
 
@@ -598,12 +762,39 @@ class TopFoods {
   /// the sample is too small or the foods are spread out.
   final ({int foods, double share})? concentration;
 
+  /// Distinct days, in range and in scope, on which at least one food was
+  /// counted. A meal row whose items hold no usable food adds none.
+  final int itemisedDays;
+
+  /// The favourite foods: logged on [kFavouriteMinDays] or more distinct days,
+  /// from the FULL list (not the shown rows), most days first, then count,
+  /// then name; cut to the limit.
+  final List<FoodStat> favourites;
+
   const TopFoods({
     this.mostLogged = const [],
     this.topProtein = const [],
     this.mealsWithoutItems = 0,
     this.concentration,
+    this.itemisedDays = 0,
+    this.favourites = const [],
   });
+}
+
+/// Distinct days a food must be logged on to be a favourite.
+const int kFavouriteMinDays = 3;
+const int kFavouriteMediumDays = 7;
+const int kFavouriteHighDays = 14;
+
+/// How much food logging stands behind [foods] (all slots, or one slot), by
+/// its itemised days. About the sample, not the list: many itemised days with
+/// no favourite is a confident "no usual food at this meal".
+FactConfidence favouriteFoodsConfidence(TopFoods foods) {
+  final days = foods.itemisedDays;
+  if (days < kFavouriteMinDays) return FactConfidence.notEnoughData;
+  if (days < kFavouriteMediumDays) return FactConfidence.low;
+  if (days < kFavouriteHighDays) return FactConfidence.medium;
+  return FactConfidence.high;
 }
 
 // ── Food families (diagnose 3cfcc6) ──────────────────────────────
@@ -703,16 +894,24 @@ class _FoodAcc {
   double protein = 0, calories = 0;
   final spellings = <String, int>{};
   final kinds = <String>{};
+  final days = <String>{};
   String? family;
 }
 
+/// The foods of the meal rows in [fromDay]..[toDay]. With [slot] (an element
+/// of [kMealSlots]) only the meal rows of that slot ([mealRowSlot]) enter and
+/// every field is about that slot alone; null, the default, is every slot.
+/// Any other value matches no row and gives `const TopFoods()`: it is not
+/// normalised, so `'snack'` or a typo never reads as the snack list.
 TopFoods topFoods(
   Iterable<Object?> nutritionRows, {
   required String fromDay,
   required String toDay,
   int limit = 8,
+  String? slot,
 }) {
   final acc = <String, _FoodAcc>{};
+  final itemisedDays = <String>{};
   var withoutItems = 0;
   var items = 0;
   var dayProtein = 0.0;
@@ -721,7 +920,9 @@ TopFoods topFoods(
     if (row == null) continue;
     final day = rowDay(row);
     if (day.compareTo(fromDay) < 0 || day.compareTo(toDay) > 0) continue;
-    if (row['meal_type'] is! String) continue;
+    final rowSlot = mealRowSlot(row);
+    if (rowSlot == null) continue;
+    if (slot != null && rowSlot != slot) continue;
     dayProtein += _n(row['total_protein']);
     final rowItems = row['items'];
     if (rowItems is! List || rowItems.isEmpty) {
@@ -740,6 +941,8 @@ TopFoods topFoods(
       if (matched && family != null) a.family = family;
       a.count++;
       items++;
+      a.days.add(day);
+      itemisedDays.add(day);
       a.protein += _n(it['protein']);
       a.calories += _n(it['calories']);
       a.kinds.add(_kindKey(key));
@@ -760,6 +963,7 @@ TopFoods topFoods(
     singular.protein += plural.protein;
     singular.calories += plural.calories;
     singular.kinds.addAll(plural.kinds);
+    singular.days.addAll(plural.days);
     plural.spellings.forEach(
         (s, n) => singular.spellings[s] = (singular.spellings[s] ?? 0) + n);
   }
@@ -785,6 +989,7 @@ TopFoods topFoods(
         kinds: a.family != null ? a.kinds.length : 1,
         isFamily: a.family != null,
         proteinShare: itemProtein > 0 ? a.protein / itemProtein : 0,
+        days: a.days.length,
       ),
   ];
   int byName(FoodStat x, FoodStat y) => x.name.compareTo(y.name);
@@ -817,11 +1022,22 @@ TopFoods topFoods(
       }
     }
   }
+  final favourites = [
+    for (final s in stats)
+      if (s.days >= kFavouriteMinDays) s,
+  ]..sort((x, y) {
+      final d = y.days.compareTo(x.days);
+      if (d != 0) return d;
+      final c = y.count.compareTo(x.count);
+      return c != 0 ? c : byName(x, y);
+    });
   return TopFoods(
     mostLogged: most.take(limit).toList(),
     topProtein: protein.take(limit).toList(),
     mealsWithoutItems: withoutItems,
     concentration: concentration,
+    itemisedDays: itemisedDays.length,
+    favourites: favourites.take(limit).toList(),
   );
 }
 
