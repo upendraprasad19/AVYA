@@ -14,7 +14,9 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 /// zone is read as written, on every device: it is the wall clock of the
 /// device that wrote it (rows from before 2026-07-02 and the backfill
 /// migrator's), and converting it through the CURRENT device zone would move
-/// the hour when the user travels. A date-only string reads as hour 0.
+/// the hour when the user travels. A date-only string reads as hour 0. (One
+/// edge is not "as written": a wall time inside a daylight-saving gap of the
+/// READING device's zone parses to the next valid hour. India has none.)
 int? istHourOfCompletion(Object? completedAt) {
   if (completedAt is! String || completedAt.isEmpty) return null;
   final parsed = DateTime.tryParse(completedAt);

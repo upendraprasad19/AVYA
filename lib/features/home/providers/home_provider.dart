@@ -410,7 +410,7 @@ class StreakWarningEligibilityNotifier
     if (token == '<anon>') {
       return const StreakWarningEligibility(
         shouldShow: false,
-        medianWorkoutHour: 19, // the cold-start default
+        medianWorkoutHour: kStreakWarningDefaultHour,
         isWorkoutDayToday: false,
         isTodayCompleted: false,
       );

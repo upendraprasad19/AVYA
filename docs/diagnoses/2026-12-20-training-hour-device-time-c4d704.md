@@ -20,11 +20,11 @@ writers:
   - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreScheduleCompletions (the cloud value, possibly null)", line: 1464 }
   - { file: lib/core/services/wlog_type_backfill_migrator.dart, method: "WlogTypeBackfillMigrator (derives completed_at from completed_at_ms as text with NO zone)", line: 81 }
 readers:
-  - { file: lib/features/train/services/training_hour.dart, method_or_widget: "istHourOfCompletion (the one hour rule; new)", line: 18 }
-  - { file: lib/features/train/services/training_hour.dart, method_or_widget: "recentCompletionHours (the newest readable hours; new)", line: 38 }
+  - { file: lib/features/train/services/training_hour.dart, method_or_widget: "istHourOfCompletion (the one hour rule; new)", line: 20 }
+  - { file: lib/features/train/services/training_hour.dart, method_or_widget: "recentCompletionHours (the newest readable hours; new)", line: 40 }
   - { file: lib/features/train/repositories/workout_repository.dart, method_or_widget: "getRecentWorkoutCompletionHours (now one call of the rule; was the walk with toLocal().hour at :897 of 3fd846e03)", line: 891 }
   - { file: lib/features/home/providers/home_provider.dart, method_or_widget: "StreakWarningEligibilityNotifier.build (usualTrainingHour + streakWarningDue on istHourNow(); was an inline median at :431-443 and _evaluate with DateTime.now().hour at :465-481 of 3fd846e03)", line: 433 }
-  - { file: lib/shared/widgets/streak_warning_banner.dart, method_or_widget: "StreakWarningBanner.build (streakWarningHoursLeft(istHourNow()); was DateTime.now() at :55 of 3fd846e03)", line: 35 }
+  - { file: lib/shared/widgets/streak_warning_banner.dart, method_or_widget: "StreakWarningBanner.build (streakWarningHoursLeft(istHourNow()); was DateTime.now() at :55 of 3fd846e03)", line: 34 }
 hive_key_prefix: wlog_
 hive_key_formula: "wlog_<istDateStr(day)> (unchanged; this fix changes a reader of the row's completed_at only)"
 sync_methods: []
@@ -223,4 +223,10 @@ M02, M05 and M06 are why the zone probe exists: they are red nowhere else that r
 - **The banner's border** trips Flutter's debug paint assertion (a 2 px radius with a two-colour border; older than this fix, harmless in release).
   Found by the banner test, which allows that one report and no other. OI-720.
 - **The weekday and session-length facts, the session-changes store and its sync**: OI-719, OI-717, OI-718 (split out of OI-704, CLAUDE.md §4.12.1).
+- **Code review (independent seat, on `ci-green`, 35 mutants of its own, no survivor in behaviour): verdict needs-changes on one false doc sentence, no
+  code fault.** Folded in the third commit: the registry said `getWorkoutLogs()` sorts by `date`; it sorts by the `completed_at` TEXT, so "the newest
+  10" is by that text across stored forms (now stated, with the plain median's behaviour around midnight, a no-zone time inside a daylight-saving gap,
+  and the debug time-travel clock). OI-720's line and symptom corrected; the design's pattern row brought in line with OI-719; OI-708 re-pointed from
+  the closed OI-704 to OI-719; the signed-out branch of the notifier uses `kStreakWarningDefaultHour` in place of a second literal 19. Noted, kept:
+  `StreakWarningEligibility.medianWorkoutHour` has no reader in `lib/` (tests read it; it was so before).
 - **Device check**: not run; the change is invisible on an IST device, and a device in another zone is the probe's job.
