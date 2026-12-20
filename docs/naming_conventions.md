@@ -954,6 +954,12 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - **usual training hour**: the median of the newest 10 training hours, none under 3 (`usualTrainingHour`; `kUsualHourSessions`, `kUsualHourMinSessions`). Not the hour the user STATED at onboarding (`preferred_workout_time`).
 - **streak warning hour**: the IST hour from which Home's streak warning shows (`streakWarningFromHour`: the usual training hour + 3, 19 when there is none, within 18 to 23). `streakWarningDue` is the whole decision; `streakWarningHoursLeft` the hours it prints.
 
+### Training pattern (AS1c pattern, OI-719, 2026-12-20)
+
+- **session day**: the day key of a completed workout: a `workout_log` row's `date` when it is a canonical day key (`sessionDayOf`, `lib/features/train/services/training_pattern.dart`). Never the date of `completed_at`. A day is one session however many rows name it.
+- **canonical day key**: a day key that `parseDayKey` accepts and `dayKeyOf` writes back unchanged (`2026-12-05`, not `2026-12- 5`).
+- **usual training weekdays** (`trainingPattern`, `TrainingPattern.usualWeekdays`): the ISO weekdays with 2 or more session days in the last 56 days that were trained on at least half of their occurrences since the first session day. Not the skip rate of a SCHEDULED weekday (`getDayOfWeekCompletionStats`), and a separate fact from the **usual training hour**. No "usual session length" exists (OI-721).
+
 ## 10. Cross-references
 
 - **`docs/architecture/sync.md`** + **`docs/sot_registry.yaml`** — Source of Truth rules (NON-NEGOTIABLE), Hive field-name contract, sync fan-out contract, restore-completeness.

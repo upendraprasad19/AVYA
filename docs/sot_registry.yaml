@@ -3086,6 +3086,17 @@ concepts:
           shifted to IST; text with no zone is read as written. It read toLocal().hour, the device zone's hour, before.
           Tests test/contracts/training_hour_as1c1_characterisation_test.dart,
           test/contracts/training_hour_zone_probe_test.dart, test/features/train/training_hour_test.dart.
+      - file: lib/features/train/services/training_pattern.dart
+        line_range: 78-91
+        method: sessionDayOf
+        semantic: per-row
+        fields_read: [type, date]
+        notes: >-
+          the session day of a stored row (AS1c pattern, OI-719): its `date` when the row's `type` is exactly
+          workout_log and the date is a canonical day key, else null; never the date of `completed_at`.
+          sessionDaysOf and trainingPattern (the usual training weekdays) read only this. No caller in lib/
+          until AS2. Tests test/features/train/training_pattern_rows_test.dart (the real box),
+          test/features/train/training_pattern_test.dart, test/contracts/training_pattern_zone_probe_test.dart.
       - file: lib/core/services/badge_service.dart
         line_range: 111-114
         method: totalWorkouts

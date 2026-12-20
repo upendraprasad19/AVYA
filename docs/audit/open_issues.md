@@ -7968,7 +7968,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-717 — Captain's Log AS1c: store the planned and final exercise lists at the Active Workout save step (removed exercises, cut sets, swaps)
 
 - **Status**: OPEN
-- **Blocked on**: order only: OI-719 (the training pattern) lands first. Its plan asks the founder ONE question, OQ-AS1 (should session changes survive a reinstall), before it is written
+- **Blocked on**: the founder's answer to ONE question, OQ-AS1 (should session changes survive a reinstall), asked before its plan is written (OI-719, the usual training weekdays, closed 2026-12-20: this entry is next). OI-721 (which door stored a workout log's duration) touches the same completion write and is planned beside it
 - **Verified**: 2026-12-19 (design row G8), re-read 2026-12-20 at `3fd846e03`: `swapExercise` / `removeExercise` / `removeLastSet` (`train_provider.dart:2092,2245,2344`) change notifier state only; `markCompleted` (`workout_write_service.dart:656`) replaces the day's `wlog_` row; nothing stores what the session started with
 - **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `as1c-session-changes-training-hour` (split out of OI-704 by its plan review, CLAUDE.md §4.12.1)
 - **Why**: founder decision 19 reads session difficulty from what the user did (an exercise removed, sets cut, a swap), which today leaves no trace. AS5 (exercise preferences) and AS6 (the learned volume step) read it.
@@ -7986,36 +7986,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: design §5 AS1c "plan must" item (1): define push and restore for the session-changes store: a table or a column (a migration through `scripts/mint_migration.sh`, the ledger and the schema snapshot in the same commit), RLS, the sync fan-out and the restore step with the restore-completeness test, the account-switch guard, and what a second device does with a day both devices completed.
 - **Tier**: L (schema and sync): full ×2 plan review, a code review, and a separate explicit go for the live migration apply.
 
-## OI-719 — Captain's Log AS1c: the training pattern (usual weekdays, usual session length) as one pure rule over completed-session rows
-
-- **Status**: OPEN
-- **Blocked on**: none (OI-704, the usual training hour, closed 2026-12-20: this landing is next). Needs its own plan and ×2 review; a `feat`, no reader until AS2, expected no flag
-- **Verified**: 2026-12-20 at `3fd846e03`, for the facts the rules below rest on: storage holds one `wlog_<day>` row per day key; a session completed by a tap or by the coach stores no length; `getDayOfWeekCompletionStats` walks SCHEDULED days 1 to 56 before today (never today; it does see skipped planned days). Whether it sees a session on a day with no plan was stated wrongly in v2 (point 2 below): this entry's plan re-reads the walk before comparing the two rules
-- **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `as1c-session-changes-training-hour` (split out of OI-704 by its plan review, CLAUDE.md §4.12.1)
-- **Why**: founder decision 18 names the training pattern among the first facts; AS2 (the screen) shows it. (AS7, the reminder, reads the stated `preferred_workout_time` and the planned day, not this fact.)
-- **Moved here from OI-704** when it was rescoped: "the weekday and session-length functions" of design §5 AS1c (`docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`). The usual training HOUR is not part of this entry: it is `usualTrainingHour` (`lib/features/train/services/training_hour.dart`, AS1c1), over its own set of sessions (the newest 10 workout logs), and AS2 shows it beside the pattern.
-
-**The rules as reviewed** (v2 of the AS1c plan, two review rounds; they exist nowhere else that is tracked, so they are written out here as the starting point of this entry's plan, not as settled text):
-
-- Types. `TrainingSession = ({String day, int? durationSec})`. `trainingSessionOf(wlogRow)`: `day` from the row's `date` when that is a valid day key (else the row is no session: null); the length by the app's one duration rule (a positive number of seconds, else null). `TrainingPattern = ({String? fromDay, String? toDay, int sessions, Map<int, int> byWeekday, List<int> usualWeekdays, int? usualDurationSec, FactConfidence confidence})`, from `trainingPattern(List<TrainingSession> sessions, String todayKey)`.
-- Constants. `kPatternWindowDays = 56` (today and the 55 days before it), `kPatternLowSessions = 3`, `kPatternUsableSessions = 6` (the design's bar), `kPatternHighSessions = 12`, `kUsualWeekdayMinSessions = 2`, `kSessionLengthMinValues = 3`.
-- A session is a day. If the list names a day twice, the day counts once. An entry whose `day` is not a valid key, or is after today, is ignored. A `todayKey` that is not a day key gives the empty answer (`sessions` 0, empty map and list, nulls, `notEnoughData`).
-- Window. Today and the 55 days before it (8 weeks, so each weekday occurs 8 times). Today is in: a completed session is a finished fact.
-- `byWeekday` counts the window's session days by the weekday of the DAY KEY (the IST day the session was logged for; ISO, 1 = Monday), never of `completed_at`; only weekdays above 0 are keys.
-- `usualWeekdays` (ascending). Let `lastCounted` be today when today has a session, else yesterday (a day that is not over is not a miss). `occurrences(w)` is the number of days `d` with `fromDay <= d <= lastCounted` whose weekday is `w`, both ends included. A weekday is usual when `byWeekday[w] >= 2` AND `2 * byWeekday[w] >= occurrences(w)`. Worked: 8 full weeks, Mondays trained 4 of 8: usual; 3 of 8: not. First session 16 days ago on a Monday, today a Wednesday without a session: Mondays occurred 3 times; trained all 3: usual; trained 1: not. Today a Monday, trained today and last Monday, 10 days in: occurrences 2, sessions 2: usual. Trained every day for 56 days: all seven are usual.
-- `usualDurationSec`. The median of the lengths of the window's sessions that have one, sorted; odd count: the middle value; even: the mean of the two middle values as a double, then `.round()`; null under 3 values. Lengths are positive whole seconds, so the answer is at least 1. A session with no length (a tap, the coach) is left out: "not recorded". The screen formats minutes; the fact does not round to them.
-- Confidence by `sessions`: under 3 `notEnoughData`; 3 to 5 `low`; 6 to 11 `medium`; 12 or more `high`. `usable` is the design's bar of 6.
-- `getDayOfWeekCompletionStats` is NOT the weekday source, though the design row named it (the design row now says so): it answers how often a SCHEDULED weekday is done. It stays the skip-rate rule, untouched, and no equality between the two is pinned (it would hold only for a hand-picked history).
-
-**Points this entry's plan must fold** (found by the review rounds after v2; each was a finding against the text above):
-
-1. The app's one duration rule lives in `workout_read_service.dart`, which imports Flutter. Either the rule becomes reachable without Flutter, or the pattern file must not be loaded by a plain-Dart probe: decide which before writing a zone or probe test.
-2. A coach-logged session on an unplanned day IS in the skip-rate walk of `getDayOfWeekCompletionStats`. The text above said it never sees one; correct the comparison of the two rules.
-3. `fromDay` is the later of the window's first day and the EARLIEST SESSION DAY given that is not after today. It is not a "history start": the function is given sessions only and cannot know when the user's history began.
-4. A day named twice: a length beats none (an entry with a length is not replaced by a later entry of the same day without one), then the later entry decides.
-5. The record needs the count of the sessions that have a length, so a reader can say "from N sessions" and tell "no length recorded" from "too few sessions".
-- **Fix**: its own plan (tests first: a characterisation where an old body exists, literal cases, scans in `test/contracts/athlete_state_registry_test.dart`, a mutation list), registry rows in `docs/architecture/athlete-state.md`, the naming glossary. Tier M, expected blast radius `feature`.
-
 ## OI-720 — Streak warning banner: rounded corners with two border colours trip Flutter's paint assertion in debug builds
 
 - **Status**: OPEN
@@ -8027,3 +7997,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix** (the choice): (a) drop the radius on this container (square corners: what a release build already draws for the border; the smallest change), or (b) keep the 2 px radius with a uniform border and draw the 3 px left rail as a child (a `Row` with a coloured strip, clipped), which keeps the handoff's look exactly. Either way: remove the one allowed report from `test/widgets/streak_warning_banner_clock_test.dart` (the constant `kKnownPaintReport` and its filter) so the test fails on ANY paint error, and grep `lib/` for other containers with a radius and a multi-colour `Border`.
 - **Tier**: S (one widget under `lib/shared/widgets/`; if the S filter's path rule excludes `lib/shared`, M).
 
+
+## OI-721 — A workout log's duration_seconds has two meanings (Active Workout: the session's elapsed time; coach chat card: the sum of timed and cardio exercise durations), stored the same way: no usual session length can be learned from it
+
+- **Status**: OPEN
+- **Blocked on**: its own plan (×2 review), to be written before AS5b, the first step that needs a session length (design §4 row T2). Tier `account`: it changes what the callers of `markCompleted` pass. The fuller fix shares OI-718's schema work and that migration's own founder go
+- **Verified**: 2026-12-20 at `16dc1d03f`, by reading the writers (found by a plan-review seat of OI-719, re-read by the author): `markCompleted` stores `duration_seconds` from its caller. The Active Workout passes the session's seconds (`train_provider.dart:2652`, `state.elapsedSeconds`, which the FINISH dialog lets the user retype: `finish_duration_boxes` in `lib/features/train/CLAUDE.md`). The coach's chat card passes the SUM of its timed and cardio exercise durations (`conversational_log_handler.dart:480-487`, `:574`, `:652`) with the same default `completed_via: 'app'`. A tap passes 0 with its own stamp (`'tap'` / `'train_tap'`), and the coach's auto-completion of a scheduled day passes 0 with `'auto'` (`tool_dispatcher.dart:602`). A restored row has no `completed_via` (the cloud table has no such column; `sync_workout.dart:1039-1054`). Not run on a device
+- **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `as1c-training-pattern` (OI-719's plan review, round 1, finding R1A-4; founder's 2026-11-12 rule: a measurement's finding becomes an OI for the step that owns it)
+- **Symptom**: none on a screen today. The session card and the history show the stored number for the day, and by the code a chat-logged day with one 60-second plank stores 60 seconds (read, not seen on a device). No learned fact reads the field: the usual session length was cut from OI-719 because of this.
+- **Why**: one field, two meanings, and nothing on the row says which. Two things that look like a marker are not one: `completed_via` is `'app'` for both doors, and an `exlog_` row's `coach_logged` flag is device-local and never pushed, so it cannot mark the day after a restore.
+- **Who needs it**: the design's T2 row ("session length the user completes", AS5b), and any "usual session length" on the Captain's Log screen.
+- **Fix** (the plan chooses and sizes): the smallest is that the chat card passes its own `completed_via` value, and a session length is read only from a row stamped by the Active Workout; a restored row then has none ("not recorded"), so the fact restarts after a reinstall. The fuller fix also stores the stamp in the cloud (a column, with OI-718's schema work), so a length survives a reinstall. Either way: the SoT entry `hive_field_name_wlog` names the two meanings; rows written before the fix stay "not recorded" (never guessed from the number); a contract test writes through both doors and reads the stamp back.
+- **Tier**: L if the cloud column is taken (schema and sync), else M at `account` blast radius.
