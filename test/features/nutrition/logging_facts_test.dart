@@ -277,6 +277,22 @@ void main() {
           isTrue);
     });
 
+    test('it reads the slots alone, never the logged flag', () {
+      // Two slots on a day whose `logged` is false (a hand-built day).
+      const twoSlots =
+          NutritionDay(date: '2026-11-01', mealSlots: {'lunch', 'dinner'});
+      expect(twoSlots.logged, isFalse);
+      expect(isGoodLoggingDay(twoSlots), isTrue);
+      // A logged day with one slot, and one with none.
+      expect(
+          isGoodLoggingDay(const NutritionDay(
+              date: '2026-11-01', logged: true, mealSlots: {'lunch'})),
+          isFalse);
+      expect(
+          isGoodLoggingDay(const NutritionDay(date: '2026-11-01', logged: true)),
+          isFalse);
+    });
+
     test('from real rows: what counts as a second slot', () {
       bool goodDay(List<Object?> rows) => isGoodLoggingDay(buildNutritionDays(
           rows, const {},
@@ -420,6 +436,32 @@ void main() {
       expect((lastNotGood.windowDays, lastNotGood.goodDays), (19, 2));
     });
 
+    test('a sparse list: the history starts at its earliest key, wherever '
+        'that key is', () {
+      // One key years back and one in the window: the user has 28 days of
+      // history, and the days with no entry are days with no meal.
+      final sparse = loggingConsistency(
+          [dayWith('2020-01-01', good), dayWith('2026-12-19', good)], today);
+      expect((sparse.fromDay, sparse.toDay), ('2026-11-22', '2026-12-19'));
+      expect((sparse.windowDays, sparse.goodDays), (28, 1));
+      expect((sparse.perWeek, sparse.confidence), (0.25, FactConfidence.high));
+      expect([for (final w in sparse.weeks) w.days], [7, 7, 7, 7]);
+      expect([for (final w in sparse.weeks) w.goodDays], [0, 0, 0, 1]);
+      expectBlocksAddUp(sparse);
+      // Every key before the window: still a full window, with no good day.
+      final old = loggingConsistency([dayWith('2020-01-01', good)], today);
+      expect((old.fromDay, old.toDay), ('2026-11-22', '2026-12-19'));
+      expect((old.windowDays, old.goodDays), (28, 0));
+      expect((old.perWeek, old.confidence), (0.0, FactConfidence.high));
+      expectBlocksAddUp(old);
+      // The earliest key inside the window cuts it, whatever comes later.
+      final cut = loggingConsistency(
+          [dayWith('2026-12-19', good), dayWith('2026-12-06')], today);
+      expect((cut.fromDay, cut.windowDays, cut.goodDays),
+          ('2026-12-06', 14, 1));
+      expect(cut.confidence, FactConfidence.medium);
+    });
+
     test('nothing to say', () {
       const empty = <Object?>[
         null,
@@ -484,8 +526,60 @@ void main() {
       expect(lastBlock({'2026-12-18'}).weekendGoodDay, isFalse); // Friday
       expect(lastBlock({'2026-12-19'}).weekendGoodDay, isTrue); // Saturday
       expect(lastBlock({'2026-12-13'}).weekendGoodDay, isTrue); // Sunday
-      // A weekend day that is logged but not good does not count.
-      expect(lastBlock({'2026-12-17'}).weekendGoodDay, isFalse);
+      expect(lastBlock({'2026-12-17'}).weekendGoodDay, isFalse); // Thursday
+      // A weekend day that is logged but not good does not count: with Monday
+      // the only good day, the block's Sunday (12-13) and Saturday (12-19) are
+      // logged with one slot each.
+      final monday = lastBlock({'2026-12-14'});
+      expect((monday.goodDays, monday.weekendGoodDay), (1, false));
+    });
+
+    test('weekendGoodDay reads the calendar day, not the place in the block',
+        () {
+      // Today is a Wednesday, so each block runs Wednesday to Tuesday and its
+      // Saturday and Sunday are its 4th and 5th days.
+      const wednesday = '2026-12-16';
+      LoggingWeek lastBlock(Set<String> goodKeys) => loggingConsistency(
+              hist('2026-10-01', goodKeys: goodKeys, to: wednesday), wednesday)
+          .weeks
+          .last;
+      final edges = lastBlock({'2026-12-09', '2026-12-15'});
+      expect(edges.fromDay, '2026-12-09'); // a Wednesday
+      // Good on the block's first and last day, a Wednesday and a Tuesday.
+      expect((edges.days, edges.goodDays, edges.weekendGoodDay), (7, 2, false));
+      expect(lastBlock({'2026-12-12'}).weekendGoodDay, isTrue); // Saturday
+      expect(lastBlock({'2026-12-13'}).weekendGoodDay, isTrue); // Sunday
+      expect(lastBlock({'2026-12-11'}).weekendGoodDay, isFalse); // Friday
+      expect(lastBlock({'2026-12-14'}).weekendGoodDay, isFalse); // Monday
+      // Every weekday as today: the 28 days hold 4 Saturdays and 4 Sundays,
+      // and a block has a weekend good day exactly when one of them is good.
+      for (var shift = 0; shift < 7; shift++) {
+        final todayKey = dayKeyOf(
+            parseDayKey('2026-12-14')!.add(Duration(days: shift)));
+        final weekend = <String>{
+          for (var back = 1; back <= 28; back++)
+            if (isWeekendDayKey(dayKeyOf(
+                parseDayKey(todayKey)!.subtract(Duration(days: back)))))
+              dayKeyOf(parseDayKey(todayKey)!.subtract(Duration(days: back))),
+        };
+        expect(weekend.length, 8, reason: todayKey);
+        final onWeekends = loggingConsistency(
+            hist('2026-10-01', goodKeys: weekend, to: todayKey), todayKey);
+        expect([for (final w in onWeekends.weeks) w.weekendGoodDay],
+            [true, true, true, true],
+            reason: todayKey);
+        expect(onWeekends.goodDays, 8, reason: todayKey);
+        final weekdays = <String>{
+          for (var back = 1; back <= 28; back++)
+            dayKeyOf(parseDayKey(todayKey)!.subtract(Duration(days: back))),
+        }.difference(weekend);
+        final onWeekdays = loggingConsistency(
+            hist('2026-10-01', goodKeys: weekdays, to: todayKey), todayKey);
+        expect([for (final w in onWeekdays.weeks) w.weekendGoodDay],
+            [false, false, false, false],
+            reason: todayKey);
+        expect(onWeekdays.goodDays, 20, reason: todayKey);
+      }
     });
   });
 
@@ -674,6 +768,35 @@ void main() {
         ['Upma', 4, 4],
       ]);
       expect([for (final s in f.favourites) s.name], ['Upma', 'Khichdi']);
+    });
+
+    test('tied on days: the food with more entries leads, whatever its name',
+        () {
+      final f = topFoods([
+        for (var d = 1; d <= 3; d++)
+          row('2026-11-0$d', 'lunch', items: [
+            item('Apple'),
+            item('Zucchini'),
+            item('Zucchini'),
+          ]),
+      ], fromDay: '2026-11-01', toDay: '2026-11-30');
+      expect([for (final s in f.favourites) brief(s)], [
+        ['Zucchini', 6, 3],
+        ['Apple', 3, 3],
+      ]);
+      // A third food on the same days with the lower count: the name decides
+      // between the two that tie on days and count.
+      final three = topFoods([
+        for (var d = 1; d <= 3; d++)
+          row('2026-11-0$d', 'lunch', items: [
+            item('Mango'),
+            item('Apple'),
+            item('Zucchini'),
+            item('Zucchini'),
+          ]),
+      ], fromDay: '2026-11-01', toDay: '2026-11-30');
+      expect([for (final s in three.favourites) s.name],
+          ['Zucchini', 'Apple', 'Mango']);
     });
 
     test('from the full list: a favourite outside the shown top 8', () {
