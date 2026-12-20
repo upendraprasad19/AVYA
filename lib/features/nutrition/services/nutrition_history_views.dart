@@ -4,6 +4,7 @@
 
 import 'dart:math' as math;
 
+import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart';
 
 import 'nutrition_history.dart';
@@ -190,26 +191,61 @@ Map<String, double> slotProteinAverages(List<JudgedDay> days) {
   };
 }
 
-/// The suggestion line, or null: the lowest of breakfast / lunch / dinner,
-/// when the average full day is under 90 % of the current protein target.
-String? slotProteinLine(List<JudgedDay> days) {
+/// Full days from which the protein-short fact is `high`.
+const int kProteinShortHighDays = 14;
+
+/// The lowest-protein main meal: [gapG] = the day's gap to 90 % of the
+/// target, rounded up to 5 g; [addG] = the amount named, capped at
+/// [kSlotGapCapG]; [targetG] = the current protein target, rounded.
+typedef ProteinShortMeal = ({String slot, int gapG, int addG, int targetG});
+
+/// The learned fact "protein-short meal" (athlete state, AS1b4, OI-712).
+/// [confidence] is `notEnoughData` with under [kSlotMinDays] full days OR no
+/// protein target above 0: then nothing can be said and [meal] is null. With
+/// a usable confidence a null [meal] means no meal is short.
+typedef ProteinShortFact = ({FactConfidence confidence, ProteinShortMeal? meal});
+
+/// The lowest of breakfast / lunch / dinner when the average full day is
+/// under 90 % of the current protein target. The one rule: [slotProteinLine]
+/// is its sentence.
+ProteinShortFact proteinShortFact(List<JudgedDay> days) {
+  const unknown = (confidence: FactConfidence.notEnoughData, meal: null);
   final avgs = slotProteinAverages(days);
-  if (avgs.isEmpty) return null;
+  if (avgs.isEmpty) return unknown;
   final t = latestTarget(days);
-  if (t == null || t.protein <= 0) return null;
+  if (t == null || t.protein <= 0) return unknown;
+  final fullDays = days.where((j) => j.isComplete).length;
+  final confidence = fullDays < kProteinShortHighDays
+      ? FactConfidence.medium
+      : FactConfidence.high;
   final total = avgs.values.fold(0.0, (a, b) => a + b);
   final need = t.protein * kOnTargetProteinShare;
-  if (total >= need) return null;
+  if (total >= need) return (confidence: confidence, meal: null);
   var low = 'breakfast';
   for (final s in const ['lunch', 'dinner']) {
     if (avgs[s]! < avgs[low]!) low = s;
   }
   final gap = ((need - total) / 5).ceil() * 5;
-  final capped = math.min(gap, kSlotGapCapG);
-  final tail = gap > kSlotGapCapG
-      ? 'closes part of the gap to 90% of your current ${t.protein.round()} g target.'
-      : 'gets you to 90% of your current ${t.protein.round()} g target.';
-  return '${_cap(low)} is your lowest-protein meal. Adding $capped g there $tail';
+  return (
+    confidence: confidence,
+    meal: (
+      slot: low,
+      gapG: gap,
+      addG: math.min(gap, kSlotGapCapG),
+      targetG: t.protein.round(),
+    ),
+  );
+}
+
+/// The suggestion line, or null: the lowest of breakfast / lunch / dinner,
+/// when the average full day is under 90 % of the current protein target.
+String? slotProteinLine(List<JudgedDay> days) {
+  final m = proteinShortFact(days).meal;
+  if (m == null) return null;
+  final tail = m.gapG > kSlotGapCapG
+      ? 'closes part of the gap to 90% of your current ${m.targetG} g target.'
+      : 'gets you to 90% of your current ${m.targetG} g target.';
+  return '${_cap(m.slot)} is your lowest-protein meal. Adding ${m.addG} g there $tail';
 }
 
 String _cap(String s) => s[0].toUpperCase() + s.substring(1);

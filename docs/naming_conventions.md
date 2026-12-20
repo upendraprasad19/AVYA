@@ -940,6 +940,11 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - **target inputs** / `TargetInputs` (`lib/core/utils/target_inputs.dart`): the nine arguments of the calorie formula as one value. `targetsFor(TargetInputs)` is the only caller of `BmrCalculator.calculateTargets` in `lib/`.
 - `targetInputsFromProfile` and `ProfileTargetPolicy` (`derivation`, `screenFallback`): a stored profile map to target inputs under one site's rules. "Policy" here means a site's input rules; it is not a subscription or RLS policy.
 - `RECORD_TARGET_INPUTS_FIXTURE` (test environment switch): rewrites `test/fixtures/target_inputs_characterisation.json` from the code as it is.
+- **meal row** / `mealRowSlot` (AS1b4, OI-712; `lib/features/nutrition/services/nutrition_history.dart`): a counted food-log row whose `meal_type` is text; its slot is one of `kMealSlots`. A row with no meal type is in no slot. NOT the keys of `NutritionDay.caloriesBySlot` (those sum every counted row).
+- **mealSlots** (`NutritionDay.mealSlots`): the slots that hold a meal row on a day. **good logging day** (`isGoodLoggingDay`): a day with 2 or more of them. NOT a complete day (`DayStatus.isComplete`, a calorie rule) and NOT a logged day (`NutritionDay.logged`, one meal or any calories).
+- **the logging ask** (`meetsLoggingAsk`, `kGoodLoggingDaysAskPerWeek`): a whole 7-day block (`LoggingWeek`) of `loggingConsistency` with 3 or more good logging days. NOT the burn fact's bar (AS4a: four such blocks, each with a weekend good day).
+- **favourite food** (`TopFoods.favourites`, `kFavouriteMinDays`): a food logged on 3 or more distinct days in the range asked for; per meal through `topFoods(slot:)`. NOT `mostLogged` (ordered by item count). **itemised day** (`TopFoods.itemisedDays`): a day with at least one counted food.
+- **protein-short meal** (`proteinShortFact`, `ProteinShortMeal`): the lowest of breakfast, lunch and dinner when the average full day is under 90 % of the protein target. NOT the push `protein_gap` (a server rule about today).
 
 ---
 

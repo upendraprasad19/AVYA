@@ -56,7 +56,8 @@ List<String> ruleUsesOutsideHome(Map<String, String> sources) {
 const _ruleFileImporters = <String, Set<String>>{
   'weight_trend.dart': {_forecastHome, _viewHome},
   'goal_forecast.dart': {_viewHome},
-  'fact_confidence.dart': {_trendHome},
+  // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
+  'fact_confidence.dart': {_trendHome, _historyHome, _viewsHome},
 };
 
 /// Every quoted mention of a rule file (an `import`, `export`, `part` or any
@@ -174,6 +175,316 @@ Map<String, String> _dartSources(String root) => {
           .where((f) => f.path.endsWith('.dart')))
         f.path.replaceAll(r'\', '/'): f.readAsStringSync(),
     };
+
+// ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ──
+
+const _historyHome = 'lib/features/nutrition/services/nutrition_history.dart';
+const _viewsHome =
+    'lib/features/nutrition/services/nutrition_history_views.dart';
+const _mealsForDayHome =
+    'lib/features/nutrition/repositories/nutrition_repository.dart';
+
+/// The names AS1b4 adds. Until AS2 adds the first reader, none may occur in
+/// `lib/` outside the two files that define them. Three field names are
+/// ordinary words and are left out: `weeks` (a field of a record that only
+/// `loggingConsistency` gives, so a reader of it names something in this
+/// list), and `favourites` and `days` (fields of `TopFoods` and `FoodStat`,
+/// which a widget already holds: [foodFieldReaders] scans for those two).
+const _loggingFactNames = <String>[
+  'mealRowSlot',
+  'mealSlots',
+  'isGoodLoggingDay',
+  'kGoodLoggingDaySlots',
+  'kGoodLoggingDaysAskPerWeek',
+  'kLoggingWindowDays',
+  'LoggingWeek',
+  'LoggingConsistency',
+  'loggingConsistency',
+  'meetsLoggingAsk',
+  'itemisedDays',
+  'favouriteFoodsConfidence',
+  'kFavouriteMinDays',
+  'ProteinShortMeal',
+  'ProteinShortFact',
+  'proteinShortFact',
+  'kProteinShortHighDays',
+];
+
+/// `path: name` for every mention of an AS1b4 name as a WORD (a call, a
+/// tear-off, an alias, a `show` clause, a re-export) outside its two homes, on
+/// [codeOnly] text with the strings KEPT: a name in plain string text is a
+/// mention too (the stricter reading; no screen text holds these code words).
+List<String> loggingFactMentionsOutsideHomes(Map<String, String> sources) {
+  final hits = <String>[];
+  sources.forEach((path, src) {
+    if (path == _historyHome || path == _viewsHome) return;
+    // A file without the letters of any name cannot mention one.
+    if (!_loggingFactNames.any(src.contains)) return;
+    final code = codeOnly(src, blankStrings: false);
+    for (final name in _loggingFactNames) {
+      if (RegExp('(?<![A-Za-z0-9_\$])$name(?![A-Za-z0-9_\$])').hasMatch(code)) {
+        hits.add('$path: $name');
+      }
+    }
+  });
+  return hits..sort();
+}
+
+/// [src] as code alone, read as Dart reads it, in one pass:
+///
+/// - comments are removed (`//` to the line end, `/* */` nested), and a `//`
+///   or `/*` inside a string literal is text, not a comment;
+/// - with [blankStrings], the text of every string literal is removed, so a
+///   `)` or a word inside a string cannot be read as code, while the CODE of
+///   its interpolations is kept (a call inside `${...}` stays a call, and
+///   `$name` leaves `name`);
+/// - a raw string has no escape and no interpolation, and a triple-quoted
+///   string runs across lines.
+///
+/// The older scans of this file use `_strip`, a per-line rule. The AS1b4 scans
+/// use this one: a call inside an interpolation and code after a `//` inside a
+/// string were both invisible to the first version (code review CR-4, CR-7).
+String codeOnly(String src, {bool blankStrings = true}) =>
+    (_CodeScanner(src, blankStrings)..code(inInterpolation: false))
+        .out
+        .toString();
+
+class _CodeScanner {
+  _CodeScanner(this.src, this.blankStrings);
+
+  final String src;
+  final bool blankStrings;
+  final out = StringBuffer();
+  var i = 0;
+
+  static final _word = RegExp(r'[A-Za-z0-9_$]');
+  static final _nameStart = RegExp(r'[A-Za-z_]');
+  static final _nameRest = RegExp(r'[A-Za-z0-9_]');
+
+  bool _at(String s) => src.startsWith(s, i);
+
+  /// Code to the end of [src] or, [inInterpolation], through the `}` that
+  /// closes the interpolation just opened.
+  void code({required bool inInterpolation}) {
+    var depth = 0;
+    while (i < src.length) {
+      if (_at('//')) {
+        while (i < src.length && src[i] != '\n') {
+          i++;
+        }
+        continue;
+      }
+      if (_at('/*')) {
+        var open = 0;
+        do {
+          if (_at('/*')) {
+            open++;
+            i += 2;
+          } else if (_at('*/')) {
+            open--;
+            i += 2;
+          } else {
+            i++;
+          }
+        } while (i < src.length && open > 0);
+        out.write(' ');
+        continue;
+      }
+      final c = src[i];
+      if (c == "'" || c == '"') {
+        _string();
+        continue;
+      }
+      if (inInterpolation) {
+        if (c == '{') depth++;
+        if (c == '}') {
+          if (depth == 0) {
+            i++;
+            return;
+          }
+          depth--;
+        }
+      }
+      out.write(c);
+      i++;
+    }
+  }
+
+  /// One string literal; `src[i]` is its opening quote.
+  void _string() {
+    final raw =
+        i > 0 && src[i - 1] == 'r' && (i < 2 || !_word.hasMatch(src[i - 2]));
+    final quote = src[i];
+    final triple = _at(quote * 3);
+    final close = triple ? quote * 3 : quote;
+    out.write(close);
+    i += close.length;
+    while (i < src.length && !_at(close)) {
+      final c = src[i];
+      // A single-line literal that never closes ends with its line.
+      if (!triple && c == '\n') return;
+      if (!raw && c == r'\') {
+        final end = i + 2 > src.length ? src.length : i + 2;
+        if (!blankStrings) out.write(src.substring(i, end));
+        i = end;
+        continue;
+      }
+      if (!raw && c == r'$' && i + 1 < src.length) {
+        if (src[i + 1] == '{') {
+          out.write(blankStrings ? ' ' : r'${');
+          i += 2;
+          code(inInterpolation: true);
+          out.write(blankStrings ? ' ' : '}');
+          continue;
+        }
+        if (_nameStart.hasMatch(src[i + 1])) {
+          var j = i + 1;
+          while (j < src.length && _nameRest.hasMatch(src[j])) {
+            j++;
+          }
+          out.write(blankStrings
+              ? ' ${src.substring(i + 1, j)} '
+              : src.substring(i, j));
+          i = j;
+          continue;
+        }
+      }
+      if (!blankStrings) out.write(c);
+      i++;
+    }
+    if (i < src.length) {
+      out.write(close);
+      i += close.length;
+    }
+  }
+}
+
+/// Every use of `topFoods` outside its home that is not a plain call without
+/// `slot:`: `path: tear-off` when the word is not followed by `(` (a tear-off,
+/// an alias, a `show` clause), `path: slot` when the paren-balanced argument
+/// text of a call names `slot`. On [codeOnly] text: comments removed, string
+/// text blanked, the code of an interpolation kept.
+List<String> topFoodsSlotUses(Map<String, String> sources) {
+  final hits = <String>[];
+  final word = RegExp(r'(?<![A-Za-z0-9_$])topFoods(?![A-Za-z0-9_$])');
+  sources.forEach((path, src) {
+    if (path == _historyHome) return;
+    if (!src.contains('topFoods')) return;
+    final code = codeOnly(src);
+    for (final m in word.allMatches(code)) {
+      var i = m.end;
+      while (i < code.length && RegExp(r'\s').hasMatch(code[i])) {
+        i++;
+      }
+      if (i >= code.length || code[i] != '(') {
+        hits.add('$path: tear-off');
+        continue;
+      }
+      final args = _parenText(code, i);
+      if (RegExp(r'(?<![A-Za-z0-9_$])slot(?![A-Za-z0-9_$])').hasMatch(args)) {
+        hits.add('$path: slot');
+      }
+    }
+  });
+  return hits..sort();
+}
+
+/// The paren-balanced text that starts at the `(` at [open] in [code]
+/// (to the end of [code] when it never closes).
+String _parenText(String code, int open) {
+  var depth = 0;
+  var i = open;
+  for (; i < code.length; i++) {
+    if (code[i] == '(') depth++;
+    if (code[i] == ')' && --depth == 0) break;
+  }
+  return code.substring(open, i < code.length ? i + 1 : code.length);
+}
+
+/// Readers of the two fields AS1b4 adds to types a widget ALREADY holds
+/// (`HistoryTopFoods` has the `TopFoods` and its `FoodStat`s), outside the
+/// file that defines them, on [codeOnly] text:
+///
+/// - `path: favourites` for ANY use of the word in code: an accessor, a
+///   cascade, every form of pattern (`TopFoods(:favourites)`, `(:final
+///   favourites)`, `TopFoods(favourites: f)`), a named argument, a local of
+///   that name. No file outside the home uses the word today, so the scan is
+///   closed on every side instead of listing shapes (the delta review found
+///   four pattern shapes a list of two had missed, D-1). A longer name
+///   (`favouritesCount`) and plain string text are not the word.
+/// - in a file that names `FoodStat`, `TopFoods`, `mostLogged` or
+///   `topProtein`:
+///   - `path: days of <receiver>` for a `.days` accessor, unless its receiver
+///     is `data` or `this` (the History data's own list of days, the only
+///     `.days` those files read today);
+///   - `path: days in a pattern` for a field pattern in its short form
+///     (`(:days)`, `(:final days)`, after a `(` or a `,`) and for the word
+///     `days` anywhere in the parentheses after `FoodStat` (`FoodStat(days:
+///     d)` as a pattern, and a `FoodStat` built outside its home), a member of
+///     something else left out (`FoodStat(count: data.days)`).
+///
+/// A tripwire, not a type check. Two limits, both stated to the reviews: a
+/// `FoodStat` handed on to a file that names none of the four words is not
+/// seen, and nor is one held in a local that is itself named `data`.
+List<String> foodFieldReaders(Map<String, String> sources) {
+  final hits = <String>{};
+  final favourites = RegExp(r'(?<![A-Za-z0-9_$])favourites(?![A-Za-z0-9_$])');
+  final days = RegExp(r'\.\s*days(?![A-Za-z0-9_$])');
+  final shortDays =
+      RegExp(r'[(,]\s*:[^,()]*?(?<![A-Za-z0-9_$])days(?![A-Za-z0-9_$])');
+  final foodStatParen = RegExp(r'(?<![A-Za-z0-9_$])FoodStat\s*\(');
+  final daysWord = RegExp(r'(?<![A-Za-z0-9_$.])days(?![A-Za-z0-9_$])');
+  const foodWords = ['FoodStat', 'TopFoods', 'mostLogged', 'topProtein'];
+  final holdsFoods = RegExp(
+      '(?<![A-Za-z0-9_\$])(?:${foodWords.join('|')})(?![A-Za-z0-9_\$])');
+  sources.forEach((path, src) {
+    if (path == _historyHome) return;
+    // A file without the letters of any of these cannot hold a hit.
+    if (!src.contains('favourites') && !foodWords.any(src.contains)) return;
+    final code = codeOnly(src);
+    if (favourites.hasMatch(code)) hits.add('$path: favourites');
+    if (!holdsFoods.hasMatch(code)) return;
+    for (final m in days.allMatches(code)) {
+      final before =
+          code.substring(0, m.start).replaceFirst(RegExp(r'[\s?!.]+$'), '');
+      final receiver =
+          RegExp(r'[A-Za-z0-9_$]+$').firstMatch(before)?.group(0) ??
+              'an expression';
+      if (receiver == 'data' || receiver == 'this') continue;
+      hits.add('$path: days of $receiver');
+    }
+    if (shortDays.hasMatch(code)) hits.add('$path: days in a pattern');
+    for (final m in foodStatParen.allMatches(code)) {
+      if (daysWord.hasMatch(_parenText(code, m.end - 1))) {
+        hits.add('$path: days in a pattern');
+      }
+    }
+  });
+  return hits.toList()..sort();
+}
+
+/// How often the quoted key `meal_type` (either quote) occurs in [code].
+int quotedMealTypeKeys(String code) =>
+    RegExp('[\'"]meal_type[\'"]').allMatches(code).length;
+
+/// The text of the top-level function that starts at [signature], to its
+/// closing brace (the first line that is `}` alone).
+String functionSlice(String code, String signature) {
+  final start = code.indexOf(signature);
+  if (start < 0) return '';
+  final end = code.indexOf('\n}\n', start);
+  return end < 0 ? code.substring(start) : code.substring(start, end + 3);
+}
+
+/// The files of [sources] that test the TYPE of the `meal_type` field next to
+/// the key (`x['meal_type'] is String`, `is! String`), comments stripped.
+List<String> typedMealTypeFiles(Map<String, String> sources) {
+  final typed = RegExp('[\'"]meal_type[\'"]\\s*\\]\\s*is\\b');
+  return [
+    for (final e in sources.entries)
+      if (typed.hasMatch(_strip(e.value))) e.key,
+  ]..sort();
+}
 
 void main() {
   test('the calorie formula has exactly one caller in lib/: targetsFor', () {
@@ -557,6 +868,314 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         'test/contracts/goal_change_stamp_flag_off_identity_test.dart',
         '`enable_goal_change_stamp`, default OFF',
       ],
+    };
+    wants.forEach((start, needles) {
+      final r = row(start);
+      for (final n in needles) {
+        expect(r.contains(n), isTrue, reason: 'row "$start" lacks $n');
+      }
+    });
+  });
+  // ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ─
+
+  test('the logging facts have no reader in lib/ yet (AS2 adds the first)', () {
+    final lib = _dartSources('lib');
+    // Each name is defined where the registry says.
+    final home = _strip(lib[_historyHome]!) + _strip(lib[_viewsHome]!);
+    for (final name in _loggingFactNames) {
+      expect(RegExp('(?<![A-Za-z0-9_\$])$name(?![A-Za-z0-9_\$])').hasMatch(home),
+          isTrue,
+          reason: '$name is no longer defined in the two nutrition-history '
+              'files: fix the registry row and this list');
+    }
+    expect(loggingFactMentionsOutsideHomes(lib), isEmpty,
+        reason: 'a reader of a logging fact appeared: add it to the registry '
+            'row (docs/architecture/athlete-state.md) and to this test');
+    // topFoods has its one caller, with no `slot:` (the all-slots list).
+    expect(topFoodsSlotUses(lib), isEmpty);
+    // The scan is empty because that call is plain, not because it reads
+    // nothing: the code-only text still holds the call, and the data's days.
+    const provider =
+        'lib/features/nutrition/providers/nutrition_history_provider.dart';
+    const sections =
+        'lib/features/nutrition/widgets/history/history_sections.dart';
+    expect(
+        RegExp(r'(?<![A-Za-z0-9_$])topFoods\(')
+            .allMatches(codeOnly(lib[provider]!))
+            .length,
+        1);
+    expect(RegExp(r'\bdata\.days\b').hasMatch(codeOnly(lib[sections]!)), isTrue);
+    expect(RegExp(r'\bfoods\.mostLogged\b').hasMatch(codeOnly(lib[sections]!)),
+        isTrue);
+    // The widget that draws the food lists holds a TopFoods and its FoodStats:
+    // it reads neither new field.
+    expect(foodFieldReaders(lib), isEmpty,
+        reason: 'a reader of TopFoods.favourites or FoodStat.days appeared: '
+            'add it to the registry row and to this test');
+  });
+
+  test('the logging-fact scans are live', () {
+    final fake = {
+      'lib/a.dart': 'final g = days.where(isGoodLoggingDay);',
+      'lib/b.dart': "import 'x.dart' show loggingConsistency;\n"
+          '// proteinShortFact(days) in a comment\n'
+          'final myMealSlots = 1; final weeks = 2; final favourites = 3;',
+      'lib/c.dart': 'final n = day.mealSlots.length; ProteinShortMeal? m;',
+      _historyHome: 'bool isGoodLoggingDay(NutritionDay day) => true;',
+      _viewsHome: 'ProteinShortFact proteinShortFact(days) {}',
+    };
+    expect(loggingFactMentionsOutsideHomes(fake), [
+      'lib/a.dart: isGoodLoggingDay',
+      'lib/b.dart: loggingConsistency',
+      'lib/c.dart: ProteinShortMeal',
+      'lib/c.dart: mealSlots',
+    ]);
+
+    final calls = {
+      // Today's shape: a plain call.
+      'lib/ok.dart': 'foods: topFoods(inputs.rows, fromDay: a, toDay: b),',
+      // A string argument that holds `)` and the word slot is not code.
+      'lib/ok2.dart': "final f = topFoods(rows('a) slot:'), fromDay: 'slot', "
+          'toDay: b);',
+      // A comment and a longer name are not uses.
+      'lib/ok3.dart': '// topFoods(rows, slot: s)\n'
+          'final a = myTopFoods(1);',
+      // Through an import alias it is still a use.
+      'lib/alias.dart': 'final f = nh.topFoods(rows, fromDay: a, slot: s);',
+      'lib/slot.dart': 'final f = topFoods(\n  rows.where((r) => ok(r)),\n'
+          "  fromDay: a,\n  toDay: b,\n  slot: 'lunch',\n);",
+      'lib/tear.dart': 'final f = topFoods; final g = f(rows, slot: s);',
+      'lib/show.dart': "import 'nutrition_history.dart' show topFoods;",
+      // White space before the paren is still a call (not a tear-off).
+      'lib/space.dart': 'final f = topFoods (rows, fromDay: a, slot: s);',
+      'lib/space2.dart': 'final f = topFoods\n    (rows, fromDay: a, slot: s);',
+      'lib/space_ok.dart': 'final f = topFoods (rows, fromDay: a, toDay: b);',
+      // A longer name that holds the letters `slot` is not the parameter.
+      'lib/ok4.dart': 'final f = topFoods(timeslots, fromDay: slotted, '
+          'toDay: mySlot);',
+      _historyHome: 'TopFoods topFoods(rows, {String? slot}) {}',
+    };
+    expect(topFoodsSlotUses(calls), [
+      'lib/alias.dart: slot',
+      'lib/show.dart: tear-off',
+      'lib/slot.dart: slot',
+      'lib/space.dart: slot',
+      'lib/space2.dart: slot',
+      'lib/tear.dart: tear-off',
+    ]);
+
+    // A call inside a string interpolation is code (code review CR-4), with
+    // quotes of its own inside it, in either kind of string.
+    final inStrings = {
+      'lib/interp.dart': r"final t = '${topFoods(rows, fromDay: 'a', "
+          r"toDay: 'b', slot: 'lunch').mostLogged.length} foods';",
+      'lib/interp2.dart': 'final t = """n: \${topFoods(rows, fromDay: a,\n'
+          '  slot: s).itemised}""";',
+      'lib/interp_ok.dart':
+          r"final t = '${topFoods(rows, fromDay: 'slot', toDay: b).itemised}';",
+      'lib/name.dart': r"final t = 'the function is $topFoods';",
+      // A `//` inside a string does not hide the rest of the line (CR-7).
+      'lib/url.dart':
+          "final u = 'a//b'; final f = topFoods(rows, fromDay: a, slot: s);",
+      // Text alone is not a use: a raw string, an escaped dollar, a comment
+      // after a string.
+      'lib/text.dart': r"final a = r'${topFoods(rows, slot: s)}'; "
+          r"final b = '\${topFoods(rows, slot: s)}'; "
+          "final c = 'x'; /* topFoods(rows, slot: s) */ // topFoods;",
+      // A raw string that ends in a backslash closes at its quote (CR-7).
+      'lib/raw.dart':
+          r"final p = r'C:\'; final f = topFoods(rows, fromDay: a, slot: s);",
+    };
+    expect(topFoodsSlotUses(inStrings), [
+      'lib/interp.dart: slot',
+      'lib/interp2.dart: slot',
+      'lib/name.dart: tear-off',
+      'lib/raw.dart: slot',
+      'lib/url.dart: slot',
+    ]);
+    // A mention after a `//` inside a string is still a mention. A name in
+    // plain string text counts too, on purpose (the stricter reading: these
+    // names are code words no screen text holds).
+    expect(
+        loggingFactMentionsOutsideHomes({
+          'lib/u.dart': "final u = 'http://x//y'; final g = isGoodLoggingDay;",
+          'lib/v.dart': "final u = 'a'; // isGoodLoggingDay",
+          'lib/w.dart': "final t = 'see loggingConsistency';",
+        }),
+        ['lib/u.dart: isGoodLoggingDay', 'lib/w.dart: loggingConsistency']);
+  });
+
+  test('the code-only reader is live', () {
+    expect(codeOnly("a('x) y', b); // c\n d /* e /* f */ g */ h"),
+        "a('', b); \n d   h");
+    expect(codeOnly(r"p('${q('r')} s $t u');"), "p(' q('')  t ');");
+    expect(codeOnly(r"p('${ {'k': 1}['k'] } }');"), "p('  {'': 1}['']  ');");
+    expect(codeOnly(r"r'a\' + b"), "r'' + b");
+    expect(codeOnly(r"'a\'b' + c"), "'' + c");
+    // The raw prefix is the letter `r` standing alone. An `r` that ends a
+    // longer word is not one, so the escape holds (formatted Dart never puts
+    // a word against a quote; the reader is defined for it all the same).
+    expect(codeOnly(r"xr'a\'b' + c;"), "xr'' + c;");
+    expect(codeOnly(r"return'a\'b' + c;"), "return'' + c;");
+    expect(codeOnly(r"x = r'a\' + c;"), "x = r'' + c;");
+    expect(codeOnly("'''a\n'b'\n''' + c"), "'''''' + c");
+    expect(codeOnly("x = 'open\n y = 2;"), "x = '\n y = 2;");
+    // Strings kept: only the comments go, and a `//` in a string stays.
+    expect(codeOnly("a = 'u://v'; // w", blankStrings: false), "a = 'u://v'; ");
+    expect(codeOnly(r"a = '${b /* c */} d';", blankStrings: false),
+        r"a = '${b  } d';");
+  });
+
+  test('the food-field scan is live', () {
+    final fake = {
+      // The widget today: the list, the count, the History data's own days
+      // (through `?.` and `!.` too), a longer name, a named argument.
+      'lib/ok.dart': 'final TopFoods foods; '
+          r"list(foods.mostLogged, (f) => '${f.count}x'); "
+          'journeyStats(data.days); run(data?.days, data!.days); '
+          'Foo({required this.days}); final n = f.daysAgo; '
+          'const d = Duration(days: 1); HistoryX(days: data.days); '
+          'String Function(FoodStat) v; FoodStat(count: data.days);',
+      // No food list in the file: its `.days` are something else. A longer
+      // name and plain string text are not the word `favourites`.
+      'lib/other.dart': 'final n = week.days; final favouritesCount = 1; '
+          "final myfavourites = 2; final t = 'your favourites'; "
+          'final (:days) = rec;',
+      'lib/fav.dart': 'String fav(TopFoods f) => f.favourites.first.name;',
+      'lib/fav2.dart': 'final a = foods?.favourites; final b = x..favourites;',
+      'lib/fav3.dart': 'final TopFoods(:favourites) = foods;',
+      'lib/fav4.dart': r"final t = 'top: ${data.foods.favourites.length}';",
+      // Every pattern form the delta review planted (D-1).
+      'lib/fav5.dart': 'final TopFoods(:final favourites) = foods;',
+      'lib/fav6.dart': 'if (x case TopFoods(:var favourites)) {}',
+      'lib/fav7.dart': 'final TopFoods(favourites: f) = foods;',
+      'lib/fav8.dart': 'if (x case TopFoods(favourites: final f)) {}',
+      'lib/fav9.dart': 'final favourites = starred();',
+      'lib/days.dart':
+          r"list(foods.mostLogged, (f) => '${f.count}x on ${f.days} days');",
+      'lib/days2.dart': 'final n = foods.topProtein.first.days;',
+      'lib/days3.dart': 'FoodStat pick(); final n = pick().days;',
+      'lib/days4.dart': 'final n = foods.mostLogged.firstOrNull?.days;',
+      'lib/days5.dart': 'for (final FoodStat(:days) in foods.mostLogged) {}',
+      'lib/days6.dart': 'if (s case FoodStat(days: final d)) {}',
+      'lib/days7.dart':
+          'final FoodStat(name: n, :final days) = foods.mostLogged.first;',
+      'lib/days8.dart': 'final (:count, :days) = pair(foods.topProtein);',
+      'lib/days9.dart': 'final s = FoodStat (\n  name: n,\n  days: 3,\n);',
+      _historyHome:
+          'final x = a.favourites; final y = s.days; class FoodStat {}',
+    };
+    expect(foodFieldReaders(fake), [
+      'lib/days.dart: days of f',
+      'lib/days2.dart: days of first',
+      'lib/days3.dart: days of an expression',
+      'lib/days4.dart: days of firstOrNull',
+      'lib/days5.dart: days in a pattern',
+      'lib/days6.dart: days in a pattern',
+      'lib/days7.dart: days in a pattern',
+      'lib/days8.dart: days in a pattern',
+      'lib/days9.dart: days in a pattern',
+      'lib/fav.dart: favourites',
+      'lib/fav2.dart: favourites',
+      'lib/fav3.dart: favourites',
+      'lib/fav4.dart: favourites',
+      'lib/fav5.dart: favourites',
+      'lib/fav6.dart: favourites',
+      'lib/fav7.dart: favourites',
+      'lib/fav8.dart: favourites',
+      'lib/fav9.dart: favourites',
+    ]);
+  });
+
+  test('one typed copy: nutrition_history.dart reads `meal_type` once, in '
+      'mealRowSlot', () {
+    final lib = _dartSources('lib');
+    final h = _strip(lib[_historyHome]!);
+    expect(quotedMealTypeKeys(h), 1,
+        reason: 'a second read of the field in nutrition_history.dart: ask '
+            'mealRowSlot instead (docs/plans/athlete-state-as1b4.md, D1)');
+    final slice = functionSlice(h, 'String? mealRowSlot(');
+    expect(slice, isNotEmpty);
+    expect(quotedMealTypeKeys(slice), 1);
+    expect(quotedMealTypeKeys(_strip(lib[_viewsHome]!)), 0);
+    // Under lib/features/nutrition/ one more file tests the field's type next
+    // to the key: the day sheet's list of one day's meals (left alone on
+    // purpose, plan D1). A further copy fails here. A tripwire for a re-typed
+    // copy, not a proof of behaviour: test/features/nutrition/
+    // logging_facts_test.dart is that.
+    final nutrition = {
+      for (final e in lib.entries)
+        if (e.key.startsWith('lib/features/nutrition/')) e.key: e.value,
+    };
+    expect(typedMealTypeFiles(nutrition), [_mealsForDayHome]);
+  });
+
+  test('the typed-copy scans are live', () {
+    const slice = 'String? mealRowSlot(Map<dynamic, dynamic> countedRow) {\n'
+        "  final type = countedRow['meal_type'];\n"
+        '  return type is String ? mealSlotOf(type) : null;\n'
+        '}\n';
+    expect(quotedMealTypeKeys(slice), 1);
+    expect(functionSlice('int a() {\n  return 1;\n}\n$slice\nint b() {\n}\n',
+        'String? mealRowSlot('), slice);
+    // A second read in any spelling raises the count.
+    for (final copy in [
+      'if (row["meal_type"] is String) {}',
+      "final t = row['meal_type']; if (t is String) {}",
+      "if (row.containsKey('meal_type')) {}",
+      "if (row['meal_type'] != null) {}",
+    ]) {
+      expect(quotedMealTypeKeys('$slice$copy'), 2, reason: copy);
+    }
+    // A comment is not a read.
+    expect(quotedMealTypeKeys(_strip("$slice// row['meal_type'] is String")), 1);
+    expect(
+        typedMealTypeFiles({
+          'lib/features/nutrition/a.dart': "if (x['meal_type'] is String) {}",
+          'lib/features/nutrition/b.dart': 'if (x["meal_type"] is! String) {}',
+          'lib/features/nutrition/c.dart':
+              "final t = x['meal_type']; // x['meal_type'] is String",
+          'lib/features/nutrition/d.dart': "x['meal_type'] = 'lunch';",
+        }),
+        ['lib/features/nutrition/a.dart', 'lib/features/nutrition/b.dart']);
+  });
+
+  test('the registry names the logging facts, their functions and their tests',
+      () {
+    final lines = File(_registry).readAsStringSync().split('\n');
+    String row(String start) => lines.firstWhere((l) => l.startsWith(start),
+        orElse: () => fail('no registry row starts with "$start"'));
+    const t1 = 'test/contracts/nutrition_history_as1b4_characterisation_test.dart';
+    const t2 = 'test/features/nutrition/logging_facts_test.dart';
+    final wants = <String, List<String>>{
+      '| Good logging day, and the ask |': [
+        '`isGoodLoggingDay`',
+        '`NutritionDay.mealSlots`',
+        '`mealRowSlot`',
+        '`meetsLoggingAsk`',
+        '(`$_historyHome`)',
+        'none until AS2',
+        t2,
+      ],
+      '| Favourite foods per meal: the list |': [
+        '`topFoods`',
+        '`slot`',
+        '`TopFoods.favourites`',
+        '(`$_historyHome`)',
+        'none until AS2',
+        t1,
+        t2,
+      ],
+      '| Protein-short meal: the rule |': [
+        '`proteinShortFact`',
+        '(`$_viewsHome`)',
+        '`slotProteinLine`',
+        t1,
+        t2,
+      ],
+      '| Good logging days per week |': ['`loggingConsistency`', 'AS1b4'],
+      '| Favourite foods per meal |': ['`favouriteFoodsConfidence`', 'AS1b4'],
+      '| Protein-short meal |': ['`proteinShortFact`', 'AS1b4'],
     };
     wants.forEach((start, needles) {
       final r = row(start);
