@@ -223,10 +223,13 @@ M02, M05 and M06 are why the zone probe exists: they are red nowhere else that r
 - **The banner's border** trips Flutter's debug paint assertion (a 2 px radius with a two-colour border; older than this fix, harmless in release).
   Found by the banner test, which allows that one report and no other. OI-720.
 - **The weekday and session-length facts, the session-changes store and its sync**: OI-719, OI-717, OI-718 (split out of OI-704, CLAUDE.md §4.12.1).
-- **Code review (independent seat, on `ci-green`, 35 mutants of its own, no survivor in behaviour): verdict needs-changes on one false doc sentence, no
-  code fault.** Folded in the third commit: the registry said `getWorkoutLogs()` sorts by `date`; it sorts by the `completed_at` TEXT, so "the newest
+- **Code review (independent seat, on `ci-green`, 35 mutants of its own, no survivor in behaviour): verdict needs-changes: one false doc sentence (P1), three
+  board and doc inconsistencies (P2), six notes (P3); no code fault.** Folded in the third commit: the registry said `getWorkoutLogs()` sorts by `date`; it sorts by the `completed_at` TEXT, so "the newest
   10" is by that text across stored forms (now stated, with the plain median's behaviour around midnight, a no-zone time inside a daylight-saving gap,
   and the debug time-travel clock). OI-720's line and symptom corrected; the design's pattern row brought in line with OI-719; OI-708 re-pointed from
   the closed OI-704 to OI-719; the signed-out branch of the notifier uses `kStreakWarningDefaultHour` in place of a second literal 19. Noted, kept:
   `StreakWarningEligibility.medianWorkoutHour` has no reader in `lib/` (tests read it; it was so before).
+- **Second review, of the fold alone: accepted.** Its notes are folded too: OI-708's blocker said the reminder reads the learned weekdays (it reads
+  none: order only); OI-720 said this fix changed one line of the banner (it also deleted `shouldShow`); the sort-order sentence now names the
+  fraction-digit case. T1 is red by design outside an IST process (its first assertion says so; CI and the documented test command pin IST).
 - **Device check**: not run; the change is invisible on an IST device, and a device in another zone is the probe's job.
