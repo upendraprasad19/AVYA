@@ -4,8 +4,10 @@
 // `OneForecastFlag.debugSet`, then its profile invalidate), without a new boot:
 // the ONE forecast sentence.
 //
-// One custom food is seeded: with none, the empty YOUR FOODS line (a `Row` of
-// three texts) overflows in the test font, and on a 320 dp phone (OI-714).
+// One custom food is seeded. When this file was written the empty YOUR FOODS
+// line was a `Row` of three texts that overflowed in the test font, and on a
+// 320 dp phone; OI-714 (diagnose 4d9a2f) made it wrap, so the seed is no
+// longer needed for that and stays only as this test's fixture.
 // Plan docs/plans/athlete-state-as1b3.md.
 @Timeout(Duration(minutes: 4))
 library;

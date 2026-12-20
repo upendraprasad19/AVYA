@@ -12,54 +12,19 @@ extension _TemplatesSection on _TrainScreenState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Section header with + button
-          Row(
-            children: [
-              Text(
-                'MY TEMPLATES',
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                ),
-              ),
-              const Spacer(),
-              GestureDetector(
-                onTap: () => context.go('/train/template-builder'),
-                child: const WardChip(
-                  label: '+ CREATE',
-                  tone: WardChipTone.gold,
-                ),
-              ),
-            ],
+          OwnItemsHeader(
+            title: 'MY TEMPLATES',
+            actionLabel: '+ CREATE',
+            onAction: () => context.go('/train/template-builder'),
           ),
           const SizedBox(height: 10),
 
           if (templates.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 8),
-              child: Row(
-                children: [
-                  Text(
-                    'No templates yet — tap ',
-                    style: AppTypography.bodyS
-                        .copyWith(color: AppColors.textDim),
-                  ),
-                  GestureDetector(
-                    onTap: () => context.go('/train/template-builder'),
-                    child: Text(
-                      '+ CREATE',
-                      style: AppTypography.bodyS.copyWith(
-                        color: AppColors.accent,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    ' to build one.',
-                    style: AppTypography.bodyS
-                        .copyWith(color: AppColors.textDim),
-                  ),
-                ],
-              ),
+            OwnItemsEmptyHint(
+              lead: 'No templates yet — tap ',
+              action: '+ CREATE',
+              tail: ' to build one.',
+              onAction: () => context.go('/train/template-builder'),
             )
           else
             ...templates.map((tmpl) {

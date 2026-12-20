@@ -18,24 +18,10 @@ extension _YourExercisesSection on _TrainScreenState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                'YOUR EXERCISES',
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                ),
-              ),
-              const Spacer(),
-              GestureDetector(
-                onTap: () => _openCreateCustomExerciseSheet(context),
-                child: const WardChip(
-                  label: '+ CREATE',
-                  tone: WardChipTone.gold,
-                ),
-              ),
-            ],
+          OwnItemsHeader(
+            title: 'YOUR EXERCISES',
+            actionLabel: '+ CREATE',
+            onAction: () => _openCreateCustomExerciseSheet(context),
           ),
           const SizedBox(height: 10),
           // ValueListenableBuilder rebuilds the chip row whenever the
@@ -46,32 +32,11 @@ extension _YourExercisesSection on _TrainScreenState {
             builder: (context, box, _) {
               final exercises = _collectCustomExercises(box);
               if (exercises.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 8),
-                  child: Row(
-                    children: [
-                      Text(
-                        'No custom exercises yet — tap ',
-                        style: AppTypography.bodyS
-                            .copyWith(color: AppColors.textDim),
-                      ),
-                      GestureDetector(
-                        onTap: () => _openCreateCustomExerciseSheet(context),
-                        child: Text(
-                          '+ CREATE',
-                          style: AppTypography.bodyS.copyWith(
-                            color: AppColors.accent,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        ' to add one.',
-                        style: AppTypography.bodyS
-                            .copyWith(color: AppColors.textDim),
-                      ),
-                    ],
-                  ),
+                return OwnItemsEmptyHint(
+                  lead: 'No custom exercises yet — tap ',
+                  action: '+ CREATE',
+                  tail: ' to add one.',
+                  onAction: () => _openCreateCustomExerciseSheet(context),
                 );
               }
               return SizedBox(
