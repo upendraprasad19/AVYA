@@ -34,6 +34,7 @@ import 'package:icanbefitter/features/profile/services/profile_write_service.dar
 import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
+import 'package:icanbefitter/features/train/services/training_hour.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
 import 'package:icanbefitter/core/utils/today_steps.dart';
@@ -368,15 +369,16 @@ final streakFreezeMaxProvider = Provider<int>((ref) {
 /// useless for users with mid-week schedules and annoying for early-morning
 /// trainers. This provider replaces it with personalised, time-aware logic:
 ///
-/// 1. **Median workout hour** — read from last 10 completed workouts
-///    (more robust than mean against outlier sessions). Falls back to
-///    19:00 IST for new users with <3 logs.
+/// 1. **Usual training hour** — the median IST hour of the last 10
+///    completed workouts (more robust than a mean against outlier
+///    sessions); 19:00 IST for a user with under 3 logs.
 /// 2. **isWorkoutDayToday** — today's schedule must be a workout entry
 ///    (not rest, not none).
 /// 3. **isTodayCompleted** — today's workout must NOT already be done.
 ///
-/// The actual show/hide decision lives in [StreakWarningBanner.shouldShow]
-/// which applies a 15:00 floor and 23:00 ceiling on top of (median + 3).
+/// The show/hide decision is the one rule `streakWarningDue`
+/// (`features/train/services/training_hour.dart`): from 3 hours after the
+/// usual hour, never before 18:00, never after 23:00, on the IST clock.
 class StreakWarningEligibility {
   /// True when ALL guards pass: workout day, not yet completed, time of
   /// day past the user's personalised threshold.
@@ -426,58 +428,27 @@ class StreakWarningEligibilityNotifier
     // 2. Has today's workout already been completed?
     final isTodayCompleted = status == 'completed';
 
-    // 3. Personalised median workout hour with cold-start fallback.
-    //    <3 logs → 19:00 IST default (sensible "after evening" threshold).
-    //    Otherwise → median of last 10 completion hours.
-    final hours =
-        WorkoutRepository.instance.getRecentWorkoutCompletionHours(limit: 10);
-    final int medianHour;
-    if (hours.length < 3) {
-      medianHour = 19;
-    } else {
-      final sorted = [...hours]..sort();
-      final mid = sorted.length ~/ 2;
-      medianHour = sorted.length.isOdd
-          ? sorted[mid]
-          : ((sorted[mid - 1] + sorted[mid]) / 2).round();
-    }
+    // 3. The usual training hour: the median IST hour of the newest
+    //    completions, null under 3 of them (the warning then assumes 19).
+    final usualHour = usualTrainingHour(WorkoutRepository.instance
+        .getRecentWorkoutCompletionHours(limit: kUsualHourSessions));
 
-    // Reuse the pure decision logic in StreakWarningBanner.shouldShow so
-    // the rules stay in one place and remain unit-testable.
-    final show = _evaluate(
+    // The one rule (`training_hour.dart`), on the IST clock: the usual hour
+    // is an IST hour, so the hour it is compared with must be one too.
+    final show = streakWarningDue(
       streakDays: streakDays,
       isWorkoutDayToday: isWorkoutDayToday,
       isTodayCompleted: isTodayCompleted,
-      medianWorkoutHour: medianHour,
+      usualHour: usualHour,
+      currentHour: istNow().hour,
     );
 
     return StreakWarningEligibility(
       shouldShow: show,
-      medianWorkoutHour: medianHour,
+      medianWorkoutHour: usualHour ?? kStreakWarningDefaultHour,
       isWorkoutDayToday: isWorkoutDayToday,
       isTodayCompleted: isTodayCompleted,
     );
-  }
-
-  /// Inline copy of [StreakWarningBanner.shouldShow]'s rule so we don't have
-  /// to import the widget into the provider layer. The widget keeps the
-  /// public method as the canonical reference; this is a passthrough.
-  bool _evaluate({
-    required int streakDays,
-    required bool isWorkoutDayToday,
-    required bool isTodayCompleted,
-    required int medianWorkoutHour,
-  }) {
-    if (streakDays == 0) return false;
-    if (!isWorkoutDayToday) return false;
-    if (isTodayCompleted) return false;
-
-    final currentHour = DateTime.now().hour;
-    final rawThreshold = medianWorkoutHour + 3;
-    // Must stay in sync with [StreakWarningBanner.shouldShow].
-    // Handoff: banner is evening-only → 18 floor.
-    final thresholdHour = rawThreshold.clamp(18, 23);
-    return currentHour >= thresholdHour;
   }
 }
 

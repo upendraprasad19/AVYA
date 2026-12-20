@@ -626,17 +626,17 @@ concepts:
           against stale `completed_at` mismatching the requested date
           (Test #13 Bug 5.3 — do NOT call .toLocal() before _dateKey).
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 74-110
+        line_range: 75-111
         method: calendarWeekProvider per-day fetch
         semantic: pass-through
         fields_read: [via WorkoutScheduleService.getScheduleForDate(date)]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 571-593
+        line_range: 542-564
         method: todayWorkoutProvider
         semantic: pass-through
         fields_read: [via WorkoutScheduleService.getScheduleForDate(DateTime.now())]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 691-735
+        line_range: 662-706
         method: aiInsightProvider (next-workout consistency hint)
         semantic: pass-through
         fields_read: [via ref.watch(todayWorkoutProvider) — derives from the Today card's row (c7e3a9, test/contracts/ai_insight_follows_today_row_test.dart)]
@@ -787,7 +787,7 @@ concepts:
           Reads pre-delete log entry to stash audit row in
           'recent_deletes' bucket; falls back to legacy 'calories' key.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 755-805
+        line_range: 726-776
         method: RecentFoodLogsNotifier.build
         semantic: display-only
         fields_read: [total_calories, total_protein, total_carbs, total_fat, items[] (names via deriveMealDisplayName, 8b3d4e), meal_type, date]
@@ -1558,7 +1558,7 @@ concepts:
           razorpay_service.dart:749 (_invalidateSubscriptionProviders). Its build() MUST use proStateSnapshot(),
           never isPro() — pinned by subscription_cqrs_behavioral_test group E.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 565-568
+        line_range: 536-539
         method: subscriptionExpiryBannerProvider
         semantic: derived
         fields_read: [isPro, daysUntilExpiry, proLapsedAt]
@@ -3080,6 +3080,12 @@ concepts:
         method: getRecentWorkoutCompletionHours
         semantic: per-row
         fields_read: [completed_at]
+        notes: >-
+          the IST hour of each row's completed_at, newest first (AS1c1, OI-704, diagnose c4d704): one call of
+          recentCompletionHours (lib/features/train/services/training_hour.dart). An instant (Z or an offset) is
+          shifted to IST; text with no zone is read as written. It read toLocal().hour, the device zone's hour, before.
+          Tests test/contracts/training_hour_as1c1_characterisation_test.dart,
+          test/contracts/training_hour_zone_probe_test.dart, test/features/train/training_hour_test.dart.
       - file: lib/core/services/badge_service.dart
         line_range: 111-114
         method: totalWorkouts
@@ -3231,7 +3237,7 @@ concepts:
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 755-805
+        line_range: 726-776
         method: RecentFoodLogsNotifier.build
         semantic: display-only
         fields_read: [total_calories, total_protein, total_carbs, total_fat, items[] (names via deriveMealDisplayName, 8b3d4e), meal_type, date]
@@ -5860,12 +5866,12 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 74-110
+        line_range: 75-111
         method: calendarWeekProvider per-day status check
         semantic: flag-check
         fields_read: [status, completed_at]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 571-593
+        line_range: 542-564
         method: todayWorkoutProvider
         semantic: flag-check
         fields_read: [status, completed_at, exercises]
@@ -6291,7 +6297,7 @@ concepts:
           the PR date is the first day the best was achieved. Pinned by
           test/contracts/load_all_exercise_prs_preservation_test.dart.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 1024-1040
+        line_range: 995-1011
         method: AllExercisePRsNotifier.build (wraps loadAllExercisePRs)
         semantic: pass-through
         fields_read: [via loadAllExercisePRs]
@@ -6909,7 +6915,7 @@ concepts:
         method: HealthWriteService.logWeight
         canonical: true
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 883-990
+        line_range: 854-961
         method: WeightLogNotifier.logWeight
         delegate: true
         notes: |
@@ -6938,7 +6944,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 671-686
+        line_range: 642-657
         method: WeightHistoryNotifier.build (weightHistoryProvider)
         semantic: historical-series
         fields_read: [type, weight_kg, date]
@@ -7047,7 +7053,7 @@ concepts:
         line_range: 1-9999
         method: reckonStreakDecayAndPersist (D2 f9d2e7 — single gated consume site; rollover + every completion door through WorkoutCompletionBookkeeping.afterCompletion + the post-restore reckon; gated on SyncService.restoreSettledForCurrentUser (per-account marker, b4e7a1) + non-empty-schedule)
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 217-244
+        line_range: 218-245
         method: restoreCompletedTickProvider (restore-tick bridge; both chip notifiers watch it)
     reader_manifest_complete: true
     readers:
@@ -7073,14 +7079,14 @@ concepts:
           INTEND to consume a freeze should use it. Never trust a cached
           streak number for rank gates.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 262-296
+        line_range: 263-297
         method: StreakNotifier.build (streakProvider)
         semantic: pass-through
         fields_read: []
         notes: |
           Pure delegating provider. Returns WorkoutRepository.instance.currentStreak().
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 300-347
+        line_range: 301-348
         method: StreakFreezeNotifier.build (streakFreezeProvider)
         semantic: pass-through
         fields_read: [streak_freezes_available, streak_freezes_last_refill]
@@ -7399,7 +7405,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 404-437
+        line_range: 405-438
         method: reckonStreakDecayAndPersist
         semantic: flag-check
         fields_read: [restoreSettledForCurrentUser]
@@ -7504,13 +7510,13 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 506-705
+        line_range: 507-706
         method: _calculateStreak
         semantic: flag-check
         fields_read: [schedule_<date> presence]
         notes: a rowless day before today ends the chain (no freeze spent); today is tolerated.
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 743-791
+        line_range: 744-792
         method: completionRateOverWindow
         semantic: flag-check
         fields_read: [schedule_<date> presence]
@@ -8002,7 +8008,7 @@ concepts:
           independent getProfile() read in no invalidateOnRetry list, so it
           cached the pre-restore map for the whole session.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 116-143
+        line_range: 117-144
         method: UserGreetingNotifier.build (userGreetingProvider)
         semantic: display-only
         fields_read: [full_name]
@@ -8011,7 +8017,7 @@ concepts:
           first space; fallback "there". b3c9d4 — DERIVED from
           userProfileProvider; does not read Hive itself.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 167-199
+        line_range: 168-200
         method: UserFirstNameNotifier.build (userFirstNameProvider)
         semantic: display-only
         fields_read: [full_name]
@@ -8023,7 +8029,7 @@ concepts:
           hasProfile field reports profile.isNotEmpty (the source maps an
           absent map to {}, where getProfile() returned null).
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 203-215
+        line_range: 204-216
         method: UserInitialNotifier.build (userInitialProvider)
         semantic: display-only
         fields_read: [full_name]
@@ -8991,7 +8997,7 @@ concepts:
           plan-less day (total_planned == 0) — consistent with the dispatcher no
           longer vacuously auto-completing a plan-less day.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 110-591
+        line_range: 111-562
         method: calendarWeekProvider (~132) + todayWorkoutProvider (~518)
         semantic: flag-check
         fields_read: [status, completed_at_ms]
@@ -9059,7 +9065,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 74-110
+        line_range: 75-111
         method: CalendarWeekNotifier.build
         semantic: pass-through
         fields_read: [stripWeek(getScheduleForDate, nowWall()) -> calendarDayStatusOf(row, isPast, isToday)]
@@ -9100,12 +9106,12 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 300-344
+        line_range: 301-345
         method: StreakFreezeNotifier.build
         semantic: transformed
         fields_read: [shownStreakFreezes(progress, isPro)]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 352-361
+        line_range: 353-362
         method: streakFreezeMaxProvider
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
@@ -9148,7 +9154,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 865-876
+        line_range: 836-847
         method: TodayStepsNotifier.build
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
@@ -9187,7 +9193,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 671-683
+        line_range: 642-654
         method: WeightHistoryNotifier.build
         semantic: pass-through
         fields_read: [weightEntriesOf(healthBox.toMap())]
@@ -10768,7 +10774,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 671-1021
+        line_range: 642-992
         method: WeightHistoryNotifier + WeightLogNotifier + todayWeightLoggedProvider
         semantic: historical-series
         fields_read: [type, weight_kg, date]
@@ -11114,7 +11120,7 @@ concepts:
         notes: |
           cancelFor does NOT swallow an error (a failed cancel fails a create or edit before its put).
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 1505-1509
+        line_range: 1497-1501
         method: deleteCustomExercise
         semantic: the door (repository pattern); returns the writer's WriteResult
       - file: lib/core/services/sync/sync_community.dart
@@ -18948,7 +18954,7 @@ concepts:
         fields_read: [type]
         notes: "Task 29 (wave-3 carry item 2) re-derived this as a METHOD-SPANNING range (signature to closing brace, confirmed by direct read) rather than the previous 5-line window -- needsHeal was repointed 3 times this batch (T21, T22, T21-fix1: T22 added an import + the L2 write-only-if-differs block inside mergeScheduleBundleIntoHive; T21-fix1 shortened _mondayOfIsoWeek to delegate to DaySwapRules.mondayOf; all three land ABOVE needsHeal in the same file, so the method body itself is unchanged but every narrow line_range citing it goes stale on each shift). A method-spanning range absorbs future shifts of code ABOVE it without going stale again for this reason; only a change to needsHeal's OWN body would require re-deriving this citation."
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 102-735
+        line_range: 103-706
         method: "calendar week status classifier feeding streak-banner remaining-count / StreakWarningEligibility / AI-insight quick-text (3 sites)"
         semantic: flag-check
         fields_read: [type]
@@ -24183,7 +24189,7 @@ concepts:
         semantic: count
         fields_read: [via countBeatenPrs]
       - file: lib/features/train/repositories/workout_repository.dart
-        line_range: 1858-1867
+        line_range: 1850-1859
         method: getAllExerciseLogKeysForLifetimeSum
         semantic: aggregated
         fields_read: [sets, volume_kg, weight_kg, reps_completed]
@@ -24439,7 +24445,7 @@ concepts:
         semantic: flag-check
         fields_read: [showsRazorpay]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 513-530
+        line_range: 484-501
         method: SubscriptionExpiryBannerNotifier
         semantic: flag-check
         fields_read: [showsPurchaseUi]

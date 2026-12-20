@@ -1,15 +1,17 @@
 // test/contracts/streak_warning_eligibility_logged_test.dart
 //
-// Proves the wiring at home_provider.dart:376 (StreakWarningEligibilityNotifier
+// Proves the wiring at home_provider.dart (StreakWarningEligibilityNotifier
 // .build, isWorkoutDayToday) actually changes when the OI-126 flag flips, by
 // reading the REAL provider through a real ProviderContainer — not a
 // hand-duplicated reconstruction of its logic (round-2 review's finding
 // against this task's first draft).
 //
-// NOTE: no existing test file covers StreakWarningEligibility (the file named
-// in lib/features/home/CLAUDE.md, streak_warning_banner_threshold_test.dart,
-// does not exist on disk — confirmed via a live search before writing this;
-// do not trust that CLAUDE.md line without re-checking it yourself too).
+// The hour rules of the warning (the usual training hour, the IST clock, the
+// 18-23 clamp) are pinned elsewhere since AS1c1 (OI-704):
+// test/features/train/training_hour_test.dart and the files it names. (The
+// file lib/features/home/CLAUDE.md once named for them,
+// streak_warning_banner_threshold_test.dart, never existed; that line is
+// corrected.)
 import 'dart:io';
 
 import 'package:flutter/services.dart';
