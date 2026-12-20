@@ -523,9 +523,9 @@ String streakNotifierSlice(String code) {
 }
 
 /// What is wrong with [code] (comment-free) as a reader of the IST clock:
-/// each of [needs] must be present, none of [bans] may be, and every `.hour`
-/// read must be `istNow().hour`. White space is ignored. Empty when nothing
-/// is wrong.
+/// each of [needs] must be present, none of [bans] may be, and it may read no
+/// `.hour` of anything (the one clock read is `istHourNow()`, in the rule
+/// file). White space is ignored. Empty when nothing is wrong.
 List<String> istClockReaderProblems(
   String code, {
   required List<String> needs,
@@ -533,15 +533,12 @@ List<String> istClockReaderProblems(
 }) {
   final flat = code.replaceAll(RegExp(r'\s+'), '');
   final hours = RegExp(r'\.hour(?![A-Za-z0-9_])').allMatches(flat).length;
-  final istHours =
-      RegExp(r'istNow\(\)\.hour(?![A-Za-z0-9_])').allMatches(flat).length;
   return [
     for (final n in needs)
       if (!flat.contains(n)) 'lacks $n',
     for (final b in bans)
       if (flat.contains(b)) 'has $b',
-    if (hours != istHours)
-      '$hours `.hour` reads, $istHours of them `istNow().hour`',
+    if (hours != 0) '$hours `.hour` reads',
   ];
 }
 
@@ -549,19 +546,20 @@ const _notifierNeeds = [
   'usualTrainingHour(',
   'kUsualHourSessions',
   'streakWarningDue(',
-  'istNow().hour',
+  'istHourNow()',
 ];
 const _notifierBans = [
   'DateTime.now(',
   'nowWall(',
+  'istNow(',
   '.toLocal(',
   '.sort(',
   'TimeOfDay',
   'fromMillisecondsSinceEpoch',
   '_evaluate',
 ];
-const _bannerNeeds = ['streakWarningHoursLeft(', 'istNow().hour'];
-const _bannerBans = ['DateTime.now(', 'nowWall(', 'shouldShow'];
+const _bannerNeeds = ['streakWarningHoursLeft(', 'istHourNow()'];
+const _bannerBans = ['DateTime.now(', 'nowWall(', 'istNow(', 'shouldShow'];
 
 /// The files of [sources] that read the hour of a value moved to the device
 /// zone (`.toLocal().hour`, any white space), comments and strings removed.
@@ -1353,7 +1351,7 @@ class StreakWarningEligibilityNotifier extends Notifier<int> {
   int build() {
     final usualHour = usualTrainingHour(
         repo.getRecentWorkoutCompletionHours(limit: kUsualHourSessions));
-    return streakWarningDue(usualHour: usualHour, currentHour: istNow().hour)
+    return streakWarningDue(usualHour: usualHour, currentHour: istHourNow())
         ? 1
         : 0;
   }
@@ -1388,38 +1386,38 @@ String greeting() => DateTime.now().hour < 12 ? 'a' : 'b';
     expect(withLine('usualTrainingHour(', 'median('),
         ['lacks usualTrainingHour(']);
     expect(withLine('streakWarningDue(', 'due('), ['lacks streakWarningDue(']);
-    // The device clock, in each spelling.
-    expect(withLine('istNow().hour', 'DateTime.now().hour'), [
-      'lacks istNow().hour',
-      'has DateTime.now(',
-      '1 `.hour` reads, 0 of them `istNow().hour`',
-    ]);
-    expect(withLine('istNow().hour', 'DateTime\n        .now()\n        .hour'),
+    // The clock, in each wrong spelling.
+    expect(withLine('istHourNow()', 'DateTime.now().hour'),
+        ['lacks istHourNow()', 'has DateTime.now(', '1 `.hour` reads']);
+    expect(withLine('istHourNow()', 'DateTime\n        .now()\n        .hour'),
         contains('has DateTime.now('));
-    expect(withLine('istNow().hour', 'nowWall().hour'), [
-      'lacks istNow().hour',
-      'has nowWall(',
-      '1 `.hour` reads, 0 of them `istNow().hour`',
-    ]);
-    expect(withLine('istNow().hour', 'clock.hour'),
-        ['lacks istNow().hour', '1 `.hour` reads, 0 of them `istNow().hour`']);
-    // A second hour read beside the right one: a variable holding a clock
-    // (the first plan's literal scan passed this).
+    expect(withLine('istHourNow()', 'nowWall().hour'),
+        ['lacks istHourNow()', 'has nowWall(', '1 `.hour` reads']);
+    // The helper OI-494 keeps out of lib/ (the first build of this fix used
+    // it and CI's `ist_now_double_shift_behavioral_test.dart` refused it).
+    expect(withLine('istHourNow()', 'istNow().hour'),
+        ['lacks istHourNow()', 'has istNow(', '1 `.hour` reads']);
+    expect(withLine('istHourNow()', 'clock.hour'),
+        ['lacks istHourNow()', '1 `.hour` reads']);
+    // An hour read beside the right call: a variable holding a clock (the
+    // first plan's literal scan passed this).
     expect(
         withLine(beforeReturn,
             '    final clock = now();\n    print(clock.hour);\n$beforeReturn'),
-        ['2 `.hour` reads, 1 of them `istNow().hour`']);
+        ['1 `.hour` reads']);
     expect(
         withLine(
             beforeReturn,
             '    final clock = DateTime.now();\n    print(clock.hour);\n'
             '$beforeReturn'),
-        ['has DateTime.now(', '2 `.hour` reads, 1 of them `istNow().hour`']);
-    // A longer name is neither an hour read nor the IST read.
-    expect(withLine('istNow().hour', 'istNow().hours'), isEmpty,
-        reason: '`.hours` is not `.hour`; the need is a text match and still '
-            'finds its prefix, which is why the banner and the notifier are '
-            'also run on the test clock');
+        ['has DateTime.now(', '1 `.hour` reads']);
+    // The rule's own clock wrapped: still an hour read of the reader's own.
+    expect(withLine('istHourNow()', 'istDateOf(x).hour'),
+        ['lacks istHourNow()', '1 `.hour` reads']);
+    // A longer name is another function, and `.hours` is not `.hour`.
+    expect(withLine('istHourNow()', 'istHourNowLocal()'),
+        ['lacks istHourNow()']);
+    expect(withLine('istHourNow()', 'istHourNow() + x.hours'), isEmpty);
     // Each ban.
     const banned = {
       '.toLocal(': 'x.toLocal();',
@@ -1428,7 +1426,8 @@ String greeting() => DateTime.now().hour < 12 ? 'a' : 'b';
       'fromMillisecondsSinceEpoch': 'DateTime.fromMillisecondsSinceEpoch(0);',
       '_evaluate': '_evaluate();',
     };
-    expect({...banned.keys, 'DateTime.now(', 'nowWall('}, _notifierBans.toSet());
+    expect({...banned.keys, 'DateTime.now(', 'nowWall(', 'istNow('},
+        _notifierBans.toSet());
     for (final ban in banned.entries) {
       expect(withLine(beforeReturn, '    ${ban.value}\n$beforeReturn'),
           ['has ${ban.key}'],
@@ -1446,7 +1445,7 @@ String greeting() => DateTime.now().hour < 12 ? 'a' : 'b';
     // (iii) The banner.
     const banner = '''
 class B {
-  int build() => hoursLeft ?? streakWarningHoursLeft(istNow().hour);
+  int build() => hoursLeft ?? streakWarningHoursLeft(istHourNow());
 }
 ''';
     List<String> bannerWith(String from, String to) {
@@ -1456,23 +1455,22 @@ class B {
     }
 
     expect(bannerWith('B', 'B'), isEmpty);
-    expect(bannerWith('istNow().hour', 'DateTime.now().hour'), [
-      'lacks istNow().hour',
-      'has DateTime.now(',
-      '1 `.hour` reads, 0 of them `istNow().hour`',
-    ]);
-    expect(bannerWith('istNow().hour', 'nowWall().hour'),
-        contains('has nowWall('));
+    expect(bannerWith('istHourNow()', 'DateTime.now().hour'),
+        ['lacks istHourNow()', 'has DateTime.now(', '1 `.hour` reads']);
+    expect(bannerWith('istHourNow()', 'nowWall().hour'),
+        ['lacks istHourNow()', 'has nowWall(', '1 `.hour` reads']);
+    expect(bannerWith('istHourNow()', 'istNow().hour'),
+        ['lacks istHourNow()', 'has istNow(', '1 `.hour` reads']);
     expect(
-        bannerWith('streakWarningHoursLeft(istNow().hour)',
-            '(23 - istNow().hour).clamp(0, 23)'),
+        bannerWith('streakWarningHoursLeft(istHourNow())',
+            '(23 - istHourNow()).clamp(0, 23)'),
         ['lacks streakWarningHoursLeft(']);
     expect(bannerWith('class B {', 'class B {\n  bool get shouldShow => true;'),
         ['has shouldShow']);
     expect(
         bannerWith('class B {',
             'class B {\n  int old() { final c = clock(); return c.hour; }'),
-        ['2 `.hour` reads, 1 of them `istNow().hour`']);
+        ['1 `.hour` reads']);
 
     // (iv) The device-zone hour.
     expect(
@@ -1514,6 +1512,7 @@ class B {
         '`streakWarningFromHour`',
         '`streakWarningDue`',
         '`streakWarningHoursLeft`',
+        '`istHourNow`',
         '(`$_hourHome`)',
         '`StreakWarningEligibilityNotifier` (`$_hourNotifier`)',
         '`StreakWarningBanner` (`$_hourBanner`)',
@@ -1538,6 +1537,7 @@ class B {
       'int streakWarningFromHour(',
       'bool streakWarningDue(',
       'int streakWarningHoursLeft(',
+      'int istHourNow() => istDateOf(nowWall()).hour;',
     ]) {
       expect(home.contains(fn), isTrue, reason: fn);
     }

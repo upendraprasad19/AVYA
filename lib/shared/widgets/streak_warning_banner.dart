@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
-import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/services/training_hour.dart';
 
 /// Streak-at-risk warning banner — matches the handoff
@@ -32,7 +31,7 @@ class StreakWarningBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     // The IST clock, as the rule that decides to show this banner uses
     // (`streakWarningDue`, training_hour.dart).
-    final hours = hoursLeft ?? streakWarningHoursLeft(istNow().hour);
+    final hours = hoursLeft ?? streakWarningHoursLeft(istHourNow());
     final metaLine = freezesAvailable > 0
         ? '${hours}H LEFT \u00B7 $freezesAvailable FREEZE AVAILABLE'
         : '${hours}H LEFT \u00B7 NO FREEZES — DON\'T MISS TODAY';

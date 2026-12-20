@@ -440,7 +440,7 @@ class StreakWarningEligibilityNotifier
       isWorkoutDayToday: isWorkoutDayToday,
       isTodayCompleted: isTodayCompleted,
       usualHour: usualHour,
-      currentHour: istNow().hour,
+      currentHour: istHourNow(),
     );
 
     return StreakWarningEligibility(

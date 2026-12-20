@@ -4,7 +4,7 @@
 // banner read the DEVICE clock, so a device outside IST showed the hours left
 // in its own day.
 //
-// The test clock is an INSTANT (`setTestClockTo`), so `istNow()` gives its
+// The test clock is an INSTANT (`setTestClockTo`), so `istHourNow()` gives its
 // IST wall time whatever zone this process runs in: these cases do not need
 // TZ=Asia/Kolkata. The banner is pumped alone: no Hive, no providers.
 //

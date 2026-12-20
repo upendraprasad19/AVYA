@@ -99,6 +99,15 @@ bool streakWarningDue({
   return currentHour >= streakWarningFromHour(usualHour);
 }
 
+/// The IST hour now (0-23): the clock of the streak warning's rule.
+///
+/// The app's wall clock ([nowWall], which follows the test clock) moved to
+/// IST. The one clock read of the warning: its two readers (the Home notifier
+/// and the banner) call this, so they cannot disagree, and neither holds a
+/// clock expression of its own. Not `istNow()`: that helper is kept out of
+/// `lib/` outside `ist_date.dart` (OI-494, its value is easy to shift twice).
+int istHourNow() => istDateOf(nowWall()).hour;
+
 /// The whole hours left in the day, as the warning shows them: 23 minus
 /// [currentHour] (an IST hour), within 0 to 23.
 int streakWarningHoursLeft(int currentHour) =>
