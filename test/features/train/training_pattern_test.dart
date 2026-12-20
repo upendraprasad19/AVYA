@@ -454,6 +454,11 @@ void main() {
 
     test('by sessions and span', () {
       expect(of([sun]), FactConfidence.notEnoughData);
+      // One session is no fact wherever it sits in the window (D-3).
+      for (final ago in [1, 13, 14, 20, 41, 55]) {
+        expect(of([back(sun, ago)]), FactConfidence.notEnoughData,
+            reason: 'one session $ago days back');
+      }
       expect(of(spread(2, 30)), FactConfidence.notEnoughData);
       // Two sessions are no fact however far apart they are (CR-2): the
       // span never stands in for a session.

@@ -627,10 +627,12 @@ const _patternBans = <String>[
   'duration',
 ];
 
-/// The stored field no pattern rule may read (OI-721), as text anywhere in
-/// the pattern file. Built in two halves so this file's own scans of test
-/// sources do not meet it whole.
-const _patternBannedKey = 'duration' '_seconds';
+/// The stored field no pattern rule may read (OI-721).
+const _patternBannedKey = 'duration_seconds';
+
+/// Whether [src] names [_patternBannedKey] anywhere: code, a string or a
+/// comment. `bannedIn` blanks strings, so it cannot see `row['<the key>']`.
+bool namesBannedPatternKey(String src) => src.contains(_patternBannedKey);
 
 List<String> bannedIn(String src, List<String> bans) {
   final flat = codeOnly(src).replaceAll(RegExp(r'\s+'), '');
@@ -1632,7 +1634,7 @@ class B {
     // (`row['duration_seconds']`) would pass it: the key is banned in the
     // whole text, comments and strings included (CR-3; OI-721 is why no
     // length may be read here).
-    expect(src.contains(_patternBannedKey), isFalse);
+    expect(namesBannedPatternKey(src), isFalse);
     // It does its day steps on UTC dates from the one day-key parser.
     final code = codeOnly(src);
     expect(code.contains('parseDayKey('), isTrue);
@@ -1702,6 +1704,12 @@ class B {
           'lib/b.dart: training_pattern.dart',
           'lib/c.dart: training_pattern.dart',
         ]);
+    // The key ban sees a read by key, which the token bans do not (the key
+    // sits in a string), and passes a source that reads no duration.
+    const keyRead = "final s = row['duration_seconds'];\n";
+    expect(namesBannedPatternKey(keyRead), isTrue);
+    expect(bannedIn(keyRead, _patternBans), isEmpty);
+    expect(namesBannedPatternKey("final d = row['date'];\n"), isFalse);
     // The bans: each token in code is found; in a comment or a string it is
     // not; the allowed neighbours are not.
     expect(
