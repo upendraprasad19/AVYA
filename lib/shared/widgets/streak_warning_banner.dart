@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/train/services/training_hour.dart';
 
 /// Streak-at-risk warning banner — matches the handoff
 /// (`design_handoff_wardroom/src/screens/daily.jsx` lines 58–79).
@@ -26,34 +27,11 @@ class StreakWarningBanner extends StatelessWidget {
     this.hoursLeft,
   });
 
-  /// Bug #12 — Personalised per-user eligibility. Unchanged from the
-  /// previous Wardroom port; visual shell only updated in this PR.
-  static bool shouldShow({
-    required int streakDays,
-    required bool isWorkoutDayToday,
-    required bool isTodayCompleted,
-    required int medianWorkoutHour,
-    DateTime? now,
-  }) {
-    if (streakDays == 0) return false;
-    if (!isWorkoutDayToday) return false;
-    if (isTodayCompleted) return false;
-
-    final clock = now ?? DateTime.now();
-    final currentHour = clock.hour;
-    final rawThreshold = medianWorkoutHour + 3;
-    // Handoff (`daily.jsx`): banner is evening-only. Lower bound raised
-    // from 15 → 18 so an early-riser (e.g. 6 AM median → raw 9 AM) no
-    // longer surfaces the "train now" nudge before dinnertime.
-    final thresholdHour = rawThreshold.clamp(18, 23);
-
-    return currentHour >= thresholdHour;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final clock = DateTime.now();
-    final hours = hoursLeft ?? (23 - clock.hour).clamp(0, 23);
+    // The IST clock, as the rule that decides to show this banner uses
+    // (`streakWarningDue`, training_hour.dart).
+    final hours = hoursLeft ?? streakWarningHoursLeft(istHourNow());
     final metaLine = freezesAvailable > 0
         ? '${hours}H LEFT \u00B7 $freezesAvailable FREEZE AVAILABLE'
         : '${hours}H LEFT \u00B7 NO FREEZES — DON\'T MISS TODAY';

@@ -486,6 +486,91 @@ List<String> typedMealTypeFiles(Map<String, String> sources) {
   ]..sort();
 }
 
+// ── AS1c1 (OI-704): the training hour and the streak warning ────────────────
+
+const _hourHome = 'lib/features/train/services/training_hour.dart';
+const _hourRepo = 'lib/features/train/repositories/workout_repository.dart';
+const _hourNotifier = 'lib/features/home/providers/home_provider.dart';
+const _hourBanner = 'lib/shared/widgets/streak_warning_banner.dart';
+const _hourFiles = [_hourHome, _hourRepo, _hourNotifier, _hourBanner];
+
+String _noSpace(String s) => s.replaceAll(RegExp(r'\s+'), '');
+
+/// The repository method that hands out the newest training hours, with ALL
+/// white space removed (so a re-wrapped line is the same text): from its
+/// return type to the brace that closes it. Empty when the method is not
+/// found.
+String recentHoursMethod(String code) {
+  const signature = 'List<int> getRecentWorkoutCompletionHours(';
+  final start = code.indexOf(signature);
+  if (start < 0) return '';
+  final end = code.indexOf('\n  }\n', start);
+  if (end < 0) return '';
+  return _noSpace(code.substring(start, end + 4));
+}
+
+const kRecentHoursMethod =
+    'List<int>getRecentWorkoutCompletionHours({intlimit=10}){'
+    'returnrecentCompletionHours(getWorkoutLogs(),limit:limit);}';
+
+/// The text of `class StreakWarningEligibilityNotifier`, to the brace that
+/// closes it. Empty when the class is not found.
+String streakNotifierSlice(String code) {
+  final start = code.indexOf('class StreakWarningEligibilityNotifier');
+  if (start < 0) return '';
+  final end = code.indexOf('\n}\n', start);
+  return end < 0 ? code.substring(start) : code.substring(start, end + 3);
+}
+
+/// What is wrong with [code] (comment-free) as a reader of the IST clock:
+/// each of [needs] must be present, none of [bans] may be, and it may read no
+/// `.hour` of anything (the one clock read is `istHourNow()`, in the rule
+/// file). White space is ignored. Empty when nothing is wrong.
+List<String> istClockReaderProblems(
+  String code, {
+  required List<String> needs,
+  required List<String> bans,
+}) {
+  final flat = code.replaceAll(RegExp(r'\s+'), '');
+  final hours = RegExp(r'\.hour(?![A-Za-z0-9_])').allMatches(flat).length;
+  return [
+    for (final n in needs)
+      if (!flat.contains(n)) 'lacks $n',
+    for (final b in bans)
+      if (flat.contains(b)) 'has $b',
+    if (hours != 0) '$hours `.hour` reads',
+  ];
+}
+
+const _notifierNeeds = [
+  'usualTrainingHour(',
+  'kUsualHourSessions',
+  'streakWarningDue(',
+  'istHourNow()',
+];
+const _notifierBans = [
+  'DateTime.now(',
+  'nowWall(',
+  'istNow(',
+  '.toLocal(',
+  '.sort(',
+  'TimeOfDay',
+  'fromMillisecondsSinceEpoch',
+  '_evaluate',
+];
+const _bannerNeeds = ['streakWarningHoursLeft(', 'istHourNow()'];
+const _bannerBans = ['DateTime.now(', 'nowWall(', 'istNow(', 'shouldShow'];
+
+/// The files of [sources] that read the hour of a value moved to the device
+/// zone (`.toLocal().hour`, any white space), comments and strings removed.
+List<String> deviceZoneHourFiles(Map<String, String> sources) {
+  final re = RegExp(r'\.toLocal\(\)\.hour(?![A-Za-z0-9_])');
+  return [
+    for (final e in sources.entries)
+      if (re.hasMatch(codeOnly(e.value).replaceAll(RegExp(r'\s+'), ''))) e.key,
+  ]..sort();
+}
+
 void main() {
   test('the calorie formula has exactly one caller in lib/: targetsFor', () {
     final lib = _dartSources('lib');
@@ -1183,5 +1268,278 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         expect(r.contains(n), isTrue, reason: 'row "$start" lacks $n');
       }
     });
+  });
+
+  // ── AS1c1 (OI-704) ────────────────────────────────────────────────────────
+
+  test('the repository hands out the training hours through the one rule', () {
+    expect(recentHoursMethod(codeOnly(File(_hourRepo).readAsStringSync())),
+        kRecentHoursMethod);
+  });
+
+  test('the streak warning notifier reads the usual hour and the IST clock '
+      'through the rules', () {
+    final slice =
+        streakNotifierSlice(codeOnly(File(_hourNotifier).readAsStringSync()));
+    expect(slice, isNotEmpty);
+    expect(slice.contains('streakWarningEligibilityProvider'), isFalse,
+        reason: 'the slice ran past the class');
+    expect(
+        istClockReaderProblems(slice,
+            needs: _notifierNeeds, bans: _notifierBans),
+        isEmpty);
+  });
+
+  test('the streak warning banner reads the IST clock through the rule', () {
+    expect(
+        istClockReaderProblems(codeOnly(File(_hourBanner).readAsStringSync()),
+            needs: _bannerNeeds, bans: _bannerBans),
+        isEmpty);
+  });
+
+  test('no file of the training hour reads a device-zone hour', () {
+    final sources = {for (final f in _hourFiles) f: File(f).readAsStringSync()};
+    expect(sources.length, 4);
+    expect(deviceZoneHourFiles(sources), isEmpty);
+  });
+
+  test('the rule file imports the IST helpers only', () {
+    final imports = RegExp('^import\\s+[\'"]([^\'"]+)[\'"]', multiLine: true)
+        .allMatches(File(_hourHome).readAsStringSync())
+        .map((m) => m.group(1))
+        .toList();
+    expect(imports, ['package:icanbefitter/core/utils/ist_date.dart']);
+  });
+
+  test('the training-hour scans are live', () {
+    // (i) The method: an inline walk, a narrowed read and a changed limit are
+    // all a different text; a missing method is empty.
+    String method(String body) => recentHoursMethod(codeOnly(
+        'class R {\n'
+        '  List<int> getRecentWorkoutCompletionHours({int limit = 10}) {\n'
+        '$body\n'
+        '  }\n'
+        '\n'
+        '  int other() => 1;\n'
+        '}\n'));
+    expect(
+        method('    return recentCompletionHours(getWorkoutLogs(), '
+            'limit: limit);'),
+        kRecentHoursMethod);
+    expect(
+        method('    // return recentCompletionHours(getWorkoutLogs());\n'
+            '    return recentCompletionHours(\n'
+            '        getWorkoutLogs(),\n        limit: limit);'),
+        kRecentHoursMethod);
+    for (final body in const [
+      '    return recentCompletionHours(getWorkoutLogs(from: x), limit: limit);',
+      '    return recentCompletionHours(getWorkoutLogs(), limit: 5);',
+      '    return recentCompletionHours(getWorkoutLogs());',
+      '    final hours = <int>[];\n    for (final l in getWorkoutLogs()) {\n'
+          '      hours.add(1);\n    }\n    return hours;',
+      '    return recentCompletionHours(getWorkoutLogs(), limit: limit)'
+          '.reversed.toList();',
+    ]) {
+      expect(method(body) == kRecentHoursMethod, isFalse, reason: body);
+    }
+    expect(recentHoursMethod('class R {}'), '');
+
+    // (ii) The notifier slice stops at the class's closing brace.
+    const good = '''
+class StreakWarningEligibilityNotifier extends Notifier<int> {
+  @override
+  int build() {
+    final usualHour = usualTrainingHour(
+        repo.getRecentWorkoutCompletionHours(limit: kUsualHourSessions));
+    return streakWarningDue(usualHour: usualHour, currentHour: istHourNow())
+        ? 1
+        : 0;
+  }
+}
+
+String greeting() => DateTime.now().hour < 12 ? 'a' : 'b';
+''';
+    final slice = streakNotifierSlice(codeOnly(good));
+    expect(slice.contains('greeting'), isFalse);
+    expect(
+        istClockReaderProblems(slice,
+            needs: _notifierNeeds, bans: _notifierBans),
+        isEmpty);
+    expect(streakNotifierSlice('class Other {}'), '');
+    // A missing class is not a pass.
+    expect(
+        istClockReaderProblems('', needs: _notifierNeeds, bans: _notifierBans)
+            .length,
+        _notifierNeeds.length);
+
+    List<String> withLine(String from, String to) {
+      expect(good.contains(from), isTrue, reason: 'fixture lacks "$from"');
+      return istClockReaderProblems(
+          streakNotifierSlice(codeOnly(good.replaceFirst(from, to))),
+          needs: _notifierNeeds,
+          bans: _notifierBans);
+    }
+
+    const beforeReturn = '    return streakWarningDue(';
+    // Each need, removed.
+    expect(withLine('kUsualHourSessions', '10'), ['lacks kUsualHourSessions']);
+    expect(withLine('usualTrainingHour(', 'median('),
+        ['lacks usualTrainingHour(']);
+    expect(withLine('streakWarningDue(', 'due('), ['lacks streakWarningDue(']);
+    // The clock, in each wrong spelling.
+    expect(withLine('istHourNow()', 'DateTime.now().hour'),
+        ['lacks istHourNow()', 'has DateTime.now(', '1 `.hour` reads']);
+    expect(withLine('istHourNow()', 'DateTime\n        .now()\n        .hour'),
+        contains('has DateTime.now('));
+    expect(withLine('istHourNow()', 'nowWall().hour'),
+        ['lacks istHourNow()', 'has nowWall(', '1 `.hour` reads']);
+    // The helper OI-494 keeps out of lib/ (the first build of this fix used
+    // it and CI's `ist_now_double_shift_behavioral_test.dart` refused it).
+    expect(withLine('istHourNow()', 'istNow().hour'),
+        ['lacks istHourNow()', 'has istNow(', '1 `.hour` reads']);
+    expect(withLine('istHourNow()', 'clock.hour'),
+        ['lacks istHourNow()', '1 `.hour` reads']);
+    // An hour read beside the right call: a variable holding a clock (the
+    // first plan's literal scan passed this).
+    expect(
+        withLine(beforeReturn,
+            '    final clock = now();\n    print(clock.hour);\n$beforeReturn'),
+        ['1 `.hour` reads']);
+    expect(
+        withLine(
+            beforeReturn,
+            '    final clock = DateTime.now();\n    print(clock.hour);\n'
+            '$beforeReturn'),
+        ['has DateTime.now(', '1 `.hour` reads']);
+    // The rule's own clock wrapped: still an hour read of the reader's own.
+    expect(withLine('istHourNow()', 'istDateOf(x).hour'),
+        ['lacks istHourNow()', '1 `.hour` reads']);
+    // A longer name is another function, and `.hours` is not `.hour`.
+    expect(withLine('istHourNow()', 'istHourNowLocal()'),
+        ['lacks istHourNow()']);
+    expect(withLine('istHourNow()', 'istHourNow() + x.hours'), isEmpty);
+    // Each ban.
+    const banned = {
+      '.toLocal(': 'x.toLocal();',
+      '.sort(': 'x.sort();',
+      'TimeOfDay': 'TimeOfDay.now();',
+      'fromMillisecondsSinceEpoch': 'DateTime.fromMillisecondsSinceEpoch(0);',
+      '_evaluate': '_evaluate();',
+    };
+    expect({...banned.keys, 'DateTime.now(', 'nowWall(', 'istNow('},
+        _notifierBans.toSet());
+    for (final ban in banned.entries) {
+      expect(withLine(beforeReturn, '    ${ban.value}\n$beforeReturn'),
+          ['has ${ban.key}'],
+          reason: ban.key);
+    }
+    // A banned word in a comment or a string is not code.
+    expect(
+        withLine(
+            beforeReturn,
+            '    // DateTime.now().hour\n'
+            "    print('nowWall().hour');\n"
+            '$beforeReturn'),
+        isEmpty);
+
+    // (iii) The banner.
+    const banner = '''
+class B {
+  int build() => hoursLeft ?? streakWarningHoursLeft(istHourNow());
+}
+''';
+    List<String> bannerWith(String from, String to) {
+      expect(banner.contains(from), isTrue, reason: 'fixture lacks "$from"');
+      return istClockReaderProblems(codeOnly(banner.replaceFirst(from, to)),
+          needs: _bannerNeeds, bans: _bannerBans);
+    }
+
+    expect(bannerWith('B', 'B'), isEmpty);
+    expect(bannerWith('istHourNow()', 'DateTime.now().hour'),
+        ['lacks istHourNow()', 'has DateTime.now(', '1 `.hour` reads']);
+    expect(bannerWith('istHourNow()', 'nowWall().hour'),
+        ['lacks istHourNow()', 'has nowWall(', '1 `.hour` reads']);
+    expect(bannerWith('istHourNow()', 'istNow().hour'),
+        ['lacks istHourNow()', 'has istNow(', '1 `.hour` reads']);
+    expect(
+        bannerWith('streakWarningHoursLeft(istHourNow())',
+            '(23 - istHourNow()).clamp(0, 23)'),
+        ['lacks streakWarningHoursLeft(']);
+    expect(bannerWith('class B {', 'class B {\n  bool get shouldShow => true;'),
+        ['has shouldShow']);
+    expect(
+        bannerWith('class B {',
+            'class B {\n  int old() { final c = clock(); return c.hour; }'),
+        ['1 `.hour` reads']);
+
+    // (iv) The device-zone hour.
+    expect(
+        deviceZoneHourFiles({
+          'a.dart': 'int f(DateTime t) => t.toLocal().hour;',
+          'b.dart': 'int f(DateTime t) => t\n    .toLocal()\n    .hour;',
+          'c.dart': '// t.toLocal().hour\nint f(DateTime t) => t.hour;',
+          'd.dart': "String f() => 't.toLocal().hour';",
+          'e.dart': 'int f(DateTime t) => t.toLocal().hours;',
+          'f.dart': 'DateTime f(DateTime t) => t.toLocal();',
+        }),
+        ['a.dart', 'b.dart']);
+  });
+
+  test('the registry names the training-hour rules, their file and their tests',
+      () {
+    final lines = File(_registry).readAsStringSync().split('\n');
+    String row(String start) => lines.firstWhere((l) => l.startsWith(start),
+        orElse: () => fail('no registry row starts with "$start"'));
+    const t1 = 'test/contracts/training_hour_as1c1_characterisation_test.dart';
+    const tz = 'test/contracts/training_hour_zone_probe_test.dart';
+    const t2 = 'test/features/train/training_hour_test.dart';
+    const tb = 'test/widgets/streak_warning_banner_clock_test.dart';
+    for (final f in const [t1, tz, t2, tb]) {
+      expect(File(f).existsSync(), isTrue, reason: f);
+    }
+    final wants = <String, List<String>>{
+      '| Training hour (IST) |': [
+        '`istHourOfCompletion`',
+        '`recentCompletionHours`',
+        '(`$_hourHome`)',
+        '`WorkoutRepository.getRecentWorkoutCompletionHours`',
+        t1,
+        tz,
+        t2,
+      ],
+      '| Usual training hour and the streak warning |': [
+        '`usualTrainingHour`',
+        '`streakWarningFromHour`',
+        '`streakWarningDue`',
+        '`streakWarningHoursLeft`',
+        '`istHourNow`',
+        '(`$_hourHome`)',
+        '`StreakWarningEligibilityNotifier` (`$_hourNotifier`)',
+        '`StreakWarningBanner` (`$_hourBanner`)',
+        t1,
+        t2,
+        tb,
+      ],
+      '| Usual training hour |': ['`usualTrainingHour`', 'AS1c1'],
+    };
+    wants.forEach((start, needles) {
+      final r = row(start);
+      for (final n in needles) {
+        expect(r.contains(n), isTrue, reason: 'row "$start" lacks $n');
+      }
+    });
+    // Every function the rows name is defined in the rule file.
+    final home = codeOnly(File(_hourHome).readAsStringSync());
+    for (final fn in const [
+      'int? istHourOfCompletion(',
+      'List<int> recentCompletionHours(',
+      'int? usualTrainingHour(',
+      'int streakWarningFromHour(',
+      'bool streakWarningDue(',
+      'int streakWarningHoursLeft(',
+      'int istHourNow() => istDateOf(nowWall()).hour;',
+    ]) {
+      expect(home.contains(fn), isTrue, reason: fn);
+    }
   });
 }

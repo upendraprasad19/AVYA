@@ -65,8 +65,8 @@ Source: `lib/shared/widgets/streak_warning_banner.dart`.
 
 1. **What's working**
    - **Loss aversion ✓** — title `"$streakDays-day streak at risk"` (:91) frames around the *protected asset*, factual, not a personal attack. Textbook.
-   - **Implementation intentions ✓ (strong)** — `shouldShow` anchors the cue to `medianWorkoutHour + 3` clamped to 18–23h (:44–48), so it fires in the user's real evening window, not a generic blast.
-   - **Honest urgency ✓** — `"${hours}H LEFT"` is a true countdown to midnight (:56), not a fake reset timer.
+   - **Implementation intentions ✓ (strong)** — `streakWarningDue` (`lib/features/train/services/training_hour.dart`) anchors the cue to the usual training hour + 3, clamped to 18–23h IST, so it fires in the user's real evening window, not a generic blast.
+   - **Honest urgency ✓** — `"${hours}H LEFT"` is a true countdown to IST midnight (`streakWarningHoursLeft`), the hour the streak day ends, not a fake reset timer.
    - **B=MAP / Hick's ✓** — one small clear action `TRAIN NOW` (:122).
    - **Goal-gradient (partial) ✓** — the meta line surfaces freeze availability (:57–59).
 

@@ -35,6 +35,7 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:uuid/uuid.dart';
 
 import '../services/exercise_pr_series.dart';
+import '../services/training_hour.dart';
 
 /// A personal record for a single exercise, based on all-time best value.
 class ExercisePR {
@@ -879,25 +880,16 @@ class WorkoutRepository {
     return logId;
   }
 
-  /// Bug #12 — Returns the hour-of-day (0-23) for the most recent [limit]
-  /// completed workouts, newest first. Used by the smart streak warning to
-  /// compute a personalised "general workout time" via median (more robust
-  /// than mean against outliers like one late-night session).
+  /// The IST hour of day (0-23) of the most recent [limit] completed
+  /// workouts, newest first (Bug #12; in IST since AS1c1, OI-704). The streak
+  /// warning takes the usual training hour from it (`usualTrainingHour`).
   ///
-  /// Empty list = user hasn't logged enough workouts yet → caller should
-  /// fall back to a sensible default (19:00 IST per Bug #12 spec).
+  /// The rule is `recentCompletionHours` (`../services/training_hour.dart`);
+  /// this method only hands it the logs. Keep it to this one call: the rule is
+  /// run in other time zones by `training_hour_zone_probe_test.dart`, this
+  /// method is not.
   List<int> getRecentWorkoutCompletionHours({int limit = 10}) {
-    final hours = <int>[];
-    final logs = getWorkoutLogs();
-    for (final log in logs) {
-      final completedAtRaw = log['completed_at'] as String?;
-      if (completedAtRaw == null || completedAtRaw.isEmpty) continue;
-      final completedAt = DateTime.tryParse(completedAtRaw);
-      if (completedAt == null) continue;
-      hours.add(completedAt.toLocal().hour);
-      if (hours.length >= limit) break;
-    }
-    return hours;
+    return recentCompletionHours(getWorkoutLogs(), limit: limit);
   }
 
   /// Get all workout logs, optionally filtered by date range.

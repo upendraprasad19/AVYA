@@ -85,7 +85,7 @@ lib/
     widgets/
       paywall_sheet.dart                # Single reusable paywall UI
       pro_badge.dart                    # Champion Gold badge
-      streak_warning_banner.dart        # Smart eligibility (Bug #12)
+      streak_warning_banner.dart        # Streak-at-risk banner; when it shows is streakWarningDue (features/train/services/training_hour.dart)
       loading_skeleton.dart
       hydration_color_card.dart
     repositories/

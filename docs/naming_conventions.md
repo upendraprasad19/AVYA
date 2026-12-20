@@ -948,6 +948,12 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 
 ---
 
+### Training hour (AS1c1, OI-704, 2026-12-20)
+
+- **training hour**: the IST hour (0 to 23) of a workout's stored `completed_at` (`istHourOfCompletion`, `lib/features/train/services/training_hour.dart`). Never the device-zone hour.
+- **usual training hour**: the median of the newest 10 training hours, none under 3 (`usualTrainingHour`; `kUsualHourSessions`, `kUsualHourMinSessions`). Not the hour the user STATED at onboarding (`preferred_workout_time`).
+- **streak warning hour**: the IST hour from which Home's streak warning shows (`streakWarningFromHour`: the usual training hour + 3, 19 when there is none, within 18 to 23). `streakWarningDue` is the whole decision; `streakWarningHoursLeft` the hours it prints.
+
 ## 10. Cross-references
 
 - **`docs/architecture/sync.md`** + **`docs/sot_registry.yaml`** — Source of Truth rules (NON-NEGOTIABLE), Hive field-name contract, sync fan-out contract, restore-completeness.
