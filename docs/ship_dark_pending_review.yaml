@@ -184,7 +184,7 @@ pending:
 
   - flag: enable_one_forecast
     branch: as1b3-one-forecast-sentence
-    build_commit: null
+    build_commit: e28c25f81
     build_date: 2026-12-20
     flip_reviewed: false
     flip_commit: null
