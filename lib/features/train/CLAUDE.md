@@ -90,6 +90,8 @@ through the WriteService — APK Test #16.2 / E).
 
 **The training hour (AS1c1, OI-704, `c4d704`).** The hour a workout was completed at is read in IST by ONE rule, `istHourOfCompletion` / `recentCompletionHours` (`services/training_hour.dart`, pure: it imports the IST helpers only); `WorkoutRepository.getRecentWorkoutCompletionHours` is one call of it. The same file holds the usual training hour (`usualTrainingHour`) and the streak warning's rule. A new reader of a session's hour calls the rule, never `toLocal().hour`. Registry and limits: `docs/architecture/athlete-state.md`.
 
+**The usual training weekdays (AS1c pattern, OI-719).** ONE pure rule, `trainingPattern` over `sessionDaysOf(rows)` (`services/training_pattern.dart`; it imports the day-key helpers and `FactConfidence` only): a session is a `workout_log` row's `date`, never its `completed_at`. No reader until the Captain's Log screen (AS2); a new reader of the weekdays calls the rule and shows them only when the confidence is usable AND the list is not empty. No session length is learned: `duration_seconds` on a workout log has two meanings (OI-721).
+
 ## Common pitfalls
 
 | Pitfall | How to avoid | Source |

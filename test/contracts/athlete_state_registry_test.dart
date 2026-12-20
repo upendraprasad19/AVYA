@@ -57,7 +57,10 @@ const _ruleFileImporters = <String, Set<String>>{
   'weight_trend.dart': {_forecastHome, _viewHome},
   'goal_forecast.dart': {_viewHome},
   // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
-  'fact_confidence.dart': {_trendHome, _historyHome, _viewsHome},
+  // AS1c pattern (OI-719): the usual training weekdays state a fact too.
+  'fact_confidence.dart': {_trendHome, _historyHome, _viewsHome, _patternHome},
+  // ... and nothing in lib/ reads that file until AS2.
+  'training_pattern.dart': <String>{},
 };
 
 /// Every quoted mention of a rule file (an `import`, `export`, `part` or any
@@ -570,6 +573,74 @@ List<String> deviceZoneHourFiles(Map<String, String> sources) {
       if (re.hasMatch(codeOnly(e.value).replaceAll(RegExp(r'\s+'), ''))) e.key,
   ]..sort();
 }
+
+// ── AS1c pattern (OI-719): the usual training weekdays ──────────────────────
+
+const _patternHome = 'lib/features/train/services/training_pattern.dart';
+
+/// The names the pattern file hands out. No file in lib/ but the home may
+/// mention one until AS2 adds the first reader.
+const _patternNames = <String>[
+  'TrainingPattern',
+  'trainingPattern',
+  'sessionDayOf',
+  'sessionDaysOf',
+  'kPatternWindowDays',
+  'kPatternLowSessions',
+  'kPatternUsableSessions',
+  'kPatternUsableSpanDays',
+  'kPatternHighSessions',
+  'kPatternHighSpanDays',
+  'kPatternRecentDays',
+  'kUsualWeekdayMinSessions',
+];
+
+/// `path: name` for every mention of a pattern name as a WORD (a call, a
+/// tear-off, an alias, a `show` clause) outside its home, on [codeOnly] text
+/// with the strings kept.
+List<String> patternMentionsOutsideHome(Map<String, String> sources) {
+  final hits = <String>[];
+  sources.forEach((path, src) {
+    if (path == _patternHome) return;
+    if (!_patternNames.any(src.contains)) return;
+    final code = codeOnly(src, blankStrings: false);
+    for (final name in _patternNames) {
+      if (RegExp('(?<![A-Za-z0-9_\$])$name(?![A-Za-z0-9_\$])').hasMatch(code)) {
+        hits.add('$path: $name');
+      }
+    }
+  });
+  return hits..sort();
+}
+
+/// Tokens the pure pattern file may not contain (comments and strings
+/// removed, white space ignored, case-sensitive: `Duration(` and
+/// `DateTime.utc(` are allowed and are not matched by these).
+const _patternBans = <String>[
+  'DateTime(',
+  'DateTime.now(',
+  'DateTime.parse(',
+  'tryParse(',
+  'fromMillisecondsSinceEpoch(',
+  '.toLocal(',
+  'Hive',
+  'duration',
+];
+
+List<String> bannedIn(String src, List<String> bans) {
+  final flat = codeOnly(src).replaceAll(RegExp(r'\s+'), '');
+  return [
+    for (final b in bans)
+      if (flat.contains(b)) b,
+  ];
+}
+
+/// The `import` targets of [src], in order.
+List<String?> importsOf(String src) =>
+    RegExp('^import\\s+[\'"]([^\'"]+)[\'"]', multiLine: true)
+        .allMatches(src)
+        .map((m) => m.group(1))
+        .toList();
 
 void main() {
   test('the calorie formula has exactly one caller in lib/: targetsFor', () {
@@ -1541,5 +1612,154 @@ class B {
     ]) {
       expect(home.contains(fn), isTrue, reason: fn);
     }
+  });
+
+  // ── AS1c pattern (OI-719) ─────────────────────────────────────────────────
+
+  test('the pattern file is pure: two imports, no clock, no local date', () {
+    final src = File(_patternHome).readAsStringSync();
+    expect(importsOf(src), [
+      'package:icanbefitter/core/utils/day_key.dart',
+      'package:icanbefitter/core/utils/fact_confidence.dart',
+    ]);
+    expect(bannedIn(src, _patternBans), isEmpty);
+    // It does its day steps on UTC dates from the one day-key parser.
+    final code = codeOnly(src);
+    expect(code.contains('parseDayKey('), isTrue);
+    expect(code.contains('dayKeyOf('), isTrue);
+  });
+
+  test('the usual training weekdays have no reader in lib/ yet (AS2 adds the '
+      'first)', () {
+    final sources = _dartSources('lib');
+    expect(sources.containsKey(_patternHome), isTrue);
+    expect(patternMentionsOutsideHome(sources), isEmpty);
+    // No file imports, exports or parts the pattern file.
+    expect(_ruleFileImporters['training_pattern.dart'], isEmpty);
+    expect(
+        ruleFileImportsOutsideAllowlist(sources)
+            .where((h) => h.endsWith(': training_pattern.dart')),
+        isEmpty);
+    // Every name the scan guards is defined in the home.
+    final home = codeOnly(sources[_patternHome]!);
+    for (final name in _patternNames) {
+      expect(
+          RegExp('(?<![A-Za-z0-9_\$])$name(?![A-Za-z0-9_\$])').hasMatch(home),
+          isTrue,
+          reason: name);
+    }
+  });
+
+  test('the pattern scans are live', () {
+    // A call, a tear-off, an alias, a type, a constant and a `show` clause
+    // are mentions; a longer identifier, a comment and the home are not.
+    expect(
+        patternMentionsOutsideHome({
+          _patternHome: 'TrainingPattern trainingPattern() {}',
+          'lib/a.dart': 'final p = trainingPattern(days, today);',
+          'lib/b.dart': 'final f = trainingPattern;',
+          'lib/c.dart': 'TrainingPattern? held;',
+          'lib/d.dart': 'if (n >= kPatternUsableSessions) {}',
+          'lib/e.dart': "import 'x.dart' show sessionDaysOf;",
+          'lib/f.dart': 'final d = rows.map(sessionDayOf);',
+          'lib/g.dart': 'final p = myTrainingPattern(); // trainingPattern(',
+          'lib/h.dart': 'final x = trainingPatternLabel;',
+          'lib/i.dart': r'final s = "${trainingPattern(a, b).sessions}";',
+        }),
+        [
+          'lib/a.dart: trainingPattern',
+          'lib/b.dart: trainingPattern',
+          'lib/c.dart: TrainingPattern',
+          'lib/d.dart: kPatternUsableSessions',
+          'lib/e.dart: sessionDaysOf',
+          'lib/f.dart: sessionDayOf',
+          'lib/i.dart: trainingPattern',
+        ]);
+    // An import, an export and a part of the file are found by the import
+    // scan; the file's own name inside a longer file name is not.
+    expect(
+        ruleFileImportsOutsideAllowlist({
+          'lib/a.dart':
+              "import 'package:icanbefitter/features/train/services/"
+                  "training_pattern.dart';",
+          'lib/b.dart': "export '../services/training_pattern.dart';",
+          'lib/c.dart': "part 'training_pattern.dart';",
+          'lib/d.dart': "import 'my_training_pattern.dart';",
+          'lib/e.dart': "// import 'training_pattern.dart';",
+        }),
+        [
+          'lib/a.dart: training_pattern.dart',
+          'lib/b.dart: training_pattern.dart',
+          'lib/c.dart: training_pattern.dart',
+        ]);
+    // The bans: each token in code is found; in a comment or a string it is
+    // not; the allowed neighbours are not.
+    expect(
+        bannedIn(
+            'final a = DateTime(2026, 1, 1);\n'
+            'final b = DateTime.now();\n'
+            'final c = DateTime.parse(s);\n'
+            'final d = int.tryParse(s);\n'
+            'final e = DateTime.fromMillisecondsSinceEpoch(0);\n'
+            'final f = t.toLocal();\n'
+            'final g = Hive.box(n);\n'
+            "final h = row['x'].duration;\n",
+            _patternBans),
+        _patternBans);
+    expect(
+        bannedIn(
+            'final a = DateTime\n    (2026, 1, 1);\n'
+            'final b = t\n    .toLocal ();\n',
+            _patternBans),
+        ['DateTime(', '.toLocal(']);
+    expect(
+        bannedIn(
+            '// DateTime(2026), Hive, duration\n'
+            "final s = 'DateTime.now() .toLocal() duration';\n"
+            'final a = DateTime.utc(2026, 1, 1);\n'
+            'final b = a.add(const Duration(days: 1));\n'
+            'final c = parseDayKey(k);\n',
+            _patternBans),
+        isEmpty);
+    expect(importsOf("import 'a.dart';\n// import 'b.dart';\nimport \"c.dart\";"),
+        ['a.dart', 'c.dart']);
+  });
+
+  test('the registry names the usual training weekdays, their file and tests',
+      () {
+    final lines = File(_registry).readAsStringSync().split('\n');
+    String row(String start) => lines.firstWhere((l) => l.startsWith(start),
+        orElse: () => fail('no registry row starts with "$start"'));
+    const t1 = 'test/features/train/training_pattern_test.dart';
+    const tz = 'test/contracts/training_pattern_zone_probe_test.dart';
+    const t2 = 'test/features/train/training_pattern_rows_test.dart';
+    for (final f in const [t1, tz, t2]) {
+      expect(File(f).existsSync(), isTrue, reason: f);
+    }
+    final wants = <String, List<String>>{
+      '| Usual training weekdays |': [
+        '`trainingPattern`',
+        '`sessionDaysOf`',
+        '`sessionDayOf`',
+        '(`$_patternHome`)',
+        'none until AS2',
+        t1,
+        tz,
+        t2,
+      ],
+      '| Usual training weekdays (the fact) |': [
+        '`trainingPattern`',
+        'OQ-AS2',
+        'AS1c',
+      ],
+    };
+    wants.forEach((start, needles) {
+      final r = row(start);
+      for (final n in needles) {
+        expect(r.contains(n), isTrue, reason: 'row "$start" lacks $n');
+      }
+    });
+    // The hour's row no longer promises that this fact gives it a confidence.
+    expect(row('| Usual training hour |').contains('gives it one'), isFalse);
   });
 }
