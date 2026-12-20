@@ -5,7 +5,8 @@ blast_radius: platform
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, secrets_in_tree, unawaited_no_error_sink, guard_without_its_mirror]
 findings_count: 10
-verdict: pending
+verdict: accepted
+verdict_note: delta round on 8be9638cf, 2026-12-20T11:12:22+05:30 - all ten findings closed, no P0/P1/P2 open; five P3 notes (D4) remain
 ---
 
 # Code Review - 3498bcbd1
@@ -132,7 +133,34 @@ none
 ### Not done
 none. (Seat A's product-code mutations were not repeated; the flag/provider ON-path mutants of the plan's 104-mutant list were not re-run.)
 
+## Delta round (8be9638cf)
+
+Scratch tree `_review_as1b3_a`, detached at 8be9638cf; each mutant applied alone, `git diff --stat` confirmed, then `git checkout -- .`; tree clean at the end.
+
+- **D1:** read this file, SKILL.md section 1 (bare `verdict: accepted`), and `git diff 3498bcbd1..8be9638cf` (11 files: 5 tests, 5 docs, 1 nested CLAUDE.md; none under lib/ except `lib/features/onboarding/CLAUDE.md`).
+- **D2:** set T plus the four extra files, unmutated: `+445: All tests passed!`.
+- **D3.1 (A1):** `SizedBox(height: 10)`: RED 2 (sites test: "ON: no sentence (an empty profile) draws nothing" and "ON: no view ... takes no room"). Closed.
+- **D3.2 (A2 viewer):** `?? journeyTrajectory(...).etaText` on the forecast arm: RED 3 (sites test new viewer case; identity test S6 legacy expression and the viewer source pin). Closed.
+- **D3.3 (A2 Journey, Nutrition):** `?? journey.etaText`: RED 1 (identity, source pin); `?? _projectionLine(profile)`: RED 1 (identity, source pin). The author's claim CHECKED with a throw-away grid (320 combinations: 8 goals x 5 targets x 2 profile weights x 4 histories; test deleted): forecast sentence null while a legacy rule prints a date happens in 12 combinations, ALL for goals `lose_weight` / `build_x`, which no door stores (`grep lose_weight lib supabase/functions` finds only Deno fixtures; FitnessGoals has lose_fat, build_muscle, general_fitness, strength, recompose). For every stored goal the sentence is non-null whenever a legacy rule prints. Claim holds; the source pin is enough. Closed.
+- **D3.4 (B1):** `body` -> `bodySm`: RED 1; `textGhost` -> `textDim`: RED 1 (both in one_forecast_profile_screen_test). Closed.
+- **D3.5 (B2):** `journey.trajectoryText`: RED 1 in the identity test; `showChevron = false`: RED 1 in the identity test (and RED 2 with the profile screen test added). Closed.
+- **D3.6 (B3):** removing each of `invalidate(restoreCompletedTickProvider)` (:182), `userProfileProvider` (:193), `weightHistoryProvider` (:199), `weightHistoryProvider` (:204), `userProfileProvider` (:208) in the provider test: RED 1 each (5 of 5); the nutrition test's `c.invalidate(userProfileProvider)`: RED 1. Closed.
+- **D3.7 (B4):** day_rollover_service.dart:313 `refillIfNewWeek`, :348 `reckonStreakDecayAndPersist`; pace_detail_sheet.dart:14 `projectGoalDate`, :21 the "At this pace, projected" literal. Cites true. Closed.
+- **D3.8 (B5):** `OneForecastFlag.debugOverride ??= true` / `|= true` / `&= true` / `= true` appended to goal_forecast_view_test.dart: RED 1 each (4 of 4, the scan test); `_kPhotoOff = 193`: RED 1; `@Timeout(Duration(minutes: 5))` at one_forecast_sites_test.dart:16. Closed.
+- **D3.9 (B6):** ship-dark entry has `build_commit: e28c25f81` (the build commit in `git log --oneline origin/main..8be9638cf`), and the note now says it "was null ... and was filled by the next commit". The plan-review record's tier line was corrected by this round (see D7 note). Closed.
+- **D4 (13 new mutants / probes):** RED: n2a `Padding(top: 10)` around `SizedBox()` RED 2; n4 viewer case without `useOneForecast(true)` RED 1 (not vacuous); n5 restore seed `kMaintainOnState` -> `kPlanOnlyState` RED 1; n6a `showChevron &= ...` RED 1; n6b `if (showChevron && projectionLine != null)` RED 1; n7b `OneForecastFlag\n.debugOverride\n=\ntrue` RED 1; n7c `debugOverride /* c */ = true` RED 1; Home `?? false` on the forecast arm RED 2 (identity, sites); five author-claimed mutants confirmed. SURVIVED: (n1) a legacy fallback OUTSIDE the arm, `(projectionLine ?? _projectionLine(profile))` at the two uses in nutrition_screen.dart, identity test green: equivalent for stored data (D3.3 grid: a null sentence beside a legacy date needs an unstored goal), a P3 note that the pin binds the arm, not the variable; (n2b) `SizedBox(width: 10)` in the nothing case: equivalent, the line sits in a Column footer and the height is the pinned quantity; (n3a/b/c) `fontWeight` -> w400, `maxLines: 1`, `textAlign: center` on the ON line's Text: SURVIVED all three (sites + report card tests): the ON-only look of the one new line is not style-pinned (P3 note, nothing OFF is touched); (n7a) `(OneForecastFlag).debugOverride = true` survives the scan regex (P3 hardening).
+- **D5:** test names before/after: only ADDED (identity +1, sites +2; provider, nutrition, profile screen unchanged in count and names). The nutrition test's removed `weightHistoryProvider` invalidate: the claim is TRUE: the dev panel (`dev_panel_screen.dart:303-304`) does both, and removing `c.invalidate(weightHistoryProvider)` from "the dev toggle's weigh-in invalidate makes the open card re-read the switch" turns that test RED 1.
+- **D6:** `git diff --stat 3498bcbd1..8be9638cf -- lib` lists only `lib/features/onboarding/CLAUDE.md` (1 line); no file under test/fixtures changed. OFF identity untouched.
+- **D7:** the plan's B-pass row, the OI-711 "Built, dark" addition and the onboarding CLAUDE.md sentence are true (probe: `goalForecastViewOf` Build, target 70, weight 80 gives `reached` / "You've reached your goal weight!" and `canProjectGoalDate` is false; `lib/features/profile/CLAUDE.md:40` holds the flag text the cite names). The ten `status:` lines match the diff; their mutant counts reproduced (A1 2, A2 viewer 3 / Journey 1 / Nutrition 1 / Home 2, B1 1+1, B2 1, B3 1+1+1+1, B5 1). Blast radius verified: the landing edits `docs/blast_radius.yaml`, whose own rule is `platform` (docs/blast_radius.yaml:421), so the plan-review record's `blast_radius: account` was corrected to `platform` and its `bpass:` lines added.
+- **D8:** `dart analyze` on the five changed .dart files: `No issues found!`.
+
+New findings: none at P0, P1 or P2. P3 notes (not blocking): n1, n3a/b/c, n7a above.
+
+Not done: none.
+
 ## Founder triage notes
+
+Author note, 2026-12-20 (after the accepted delta round; the verdict and the findings above are untouched): the delta round's five P3 notes are closed in the commit that adds this file, in tests only. n1: test/contracts/one_forecast_flag_off_identity_test.dart pins that each sentence site names its legacy rule only inside the legacy arm and that the result is a `final` (a fallback at a use of the variable reddens 1 test). n3a/b/c: test/profile/one_forecast_sites_test.dart asserts the new line's whole style per kind and that it has no line cap, alignment, overflow or wrap setting (never bold, one line, centred: each reddens 1 test). n7a: the test-side scan also matches a parenthesised receiver (reddens 1 test); an alias of the class could still pass a text scan, which is why every new widget-test file also checks at `setUp` that the override is null. n2b is equivalent, as the delta round says.
 
 ## Tuning entry
 - **2026-12-20** - blast-radius platform - 4 findings (seat A only); 0 false_alarm; tuning: none (product code matched the plan; the gaps are in what the tests pin: a no-sentence ON arm that falls back to the legacy rule, and the size of a nothing-to-draw widget).

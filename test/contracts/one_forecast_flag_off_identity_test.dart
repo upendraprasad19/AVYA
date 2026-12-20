@@ -350,6 +350,29 @@ void main() {
       });
     }
 
+    test('the legacy rule of each sentence site is named nowhere but in its '
+        'legacy arm (a fallback at a USE of the variable would bring the '
+        'second forecast back; code review, delta note n1)', () {
+      final nutrition =
+          lib['lib/features/nutrition/screens/nutrition_screen.dart']!;
+      // The definition and the legacy arm.
+      expect('_projectionLine('.allMatches(nutrition).length, 2);
+      final journey = lib['$_p/screens/profile/journey_timeline.dart']!;
+      // The record built without weigh-ins, and the legacy arm.
+      expect('journey.etaText'.allMatches(journey).length, 1);
+      expect(RegExp(r'\.etaText\b').allMatches(journey).length, 1);
+      final viewer = lib['$_p/screens/photo_timeline_viewer.dart']!;
+      expect('journeyTrajectory('.allMatches(viewer).length, 1);
+      expect(RegExp(r'\betaText\b').allMatches(viewer).length, 1);
+      // Each result is a `final`, so no later statement can replace it.
+      expect(nutrition.contains('final projectionLine = oneForecastOr<String?>('),
+          isTrue);
+      expect(journey.contains('final etaText = oneForecastOr<String?>('),
+          isTrue);
+      expect(viewer.contains('final prediction = oneForecastOr<String?>('),
+          isTrue);
+    });
+
     test('MY TARGETS: the chevron defaults to shown, and only the switch-on '
         'block may change it (code review B2)', () {
       final src = lib['$_p/screens/profile/nutrition_targets.dart']!;
@@ -435,7 +458,8 @@ void main() {
 
     test('under test/ the override is assigned only by the fixture helper '
         'and this file', () {
-      final assign = RegExp(r'OneForecastFlag\s*\.\s*debugOverride\s*(\?\?|[|&^])?=(?!=)');
+      final assign = RegExp(
+          r'OneForecastFlag\s*\)?\s*\.\s*debugOverride\s*(\?\?|[|&^])?=(?!=)');
       final hits = <String>[
         for (final f in Directory('test').listSync(recursive: true).whereType<File>())
           if (f.path.endsWith('.dart') &&

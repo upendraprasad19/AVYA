@@ -187,6 +187,22 @@ void main() {
             expect(lineIcon(tester).color, iconColor, reason: s.name);
             expect(tester.widget<Text>(lineText()).style?.color, textColor,
                 reason: s.name);
+            // The whole look of the one new line (code review, delta note
+            // n3): the body-small style, bold only for "reached", and a
+            // sentence that wraps (no line cap, no centring).
+            final line = tester.widget<Text>(lineText());
+            expect(
+                line.style,
+                AppTypography.bodySm.copyWith(
+                    fontWeight: s.kind == ForecastKind.reached
+                        ? FontWeight.w600
+                        : FontWeight.w500,
+                    color: textColor),
+                reason: s.name);
+            expect(line.maxLines, isNull);
+            expect(line.textAlign, isNull);
+            expect(line.overflow, isNull);
+            expect(line.softWrap, isNull);
             // No legacy callout under it.
             expect(find.byType(WeightProjectionCallout), findsNothing);
             expect(find.textContaining('At current rate'), findsNothing);
