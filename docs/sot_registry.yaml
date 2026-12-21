@@ -7430,6 +7430,14 @@ concepts:
         notes: |
           A debit can now land on a MOUNTED Home (background restore), so the
           freeze notice is checked here as well as from initTab.
+      - file: lib/features/profile/providers/captains_log_news_provider.dart
+        line_range: 1-9999
+        method: CaptainsLogNewsNotifier (the one guard of check, markRead, opened)
+        semantic: flag-check
+        fields_read: [restoreSettledForCurrentUser]
+        notes: |
+          AS2c: no look at the Captain's Log and no note of what was announced
+          before the marker is set, so restored entries are never called new.
       - file: lib/core/services/rank_service.dart
         line_range: 512-576
         method: rankEvaluationInputs (the write path of evaluateAndPromote)
