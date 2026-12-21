@@ -51,8 +51,10 @@ import 'package:icanbefitter/features/profile/providers/body_measurements_provid
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/notifications_inbox_provider.dart';
+import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
+import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_completeness_provider.dart';
@@ -159,6 +161,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/measurement_flag_provider.dart': 1,
   'lib/features/profile/providers/measurement_prompt_provider.dart': 1,
   'lib/features/profile/providers/notifications_inbox_provider.dart': 1,
+  'lib/features/profile/providers/captains_log_provider.dart': 1,
   'lib/features/profile/providers/goal_forecast_provider.dart': 1,
   // 2 = the watch in build() + the read in dismiss().
   'lib/features/profile/providers/goal_reached_provider.dart': 2,
@@ -421,6 +424,28 @@ List<_Case> _cases() => <_Case>[
     listen: (c, onError) => c.listen(goalReachedProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(goalReachedProvider),
+  ),
+  _Case(
+    "captainsLogProvider (AS2b1, the Captain's Log)",
+    captainsLogProvider,
+    isEmpty: (v) => v == null,
+    seed: () async {
+      for (var n = 1; n <= 3; n++) {
+        await HiveService.instance.nutritionBox.put('nlog_cl_$n', {
+          'date': istDateStr(DateTime.now().subtract(Duration(days: 14 + n))),
+          'meal_type': 'lunch',
+          'total_calories': 700.0,
+        });
+      }
+    },
+    // Two weeks of history: the food-logging entry leaves "needs more".
+    isSeeded: (v) =>
+        v is CaptainsLog &&
+        v.entries.length == 4 &&
+        v.entries[1].state == CaptainsLogState.noPattern,
+    listen: (c, onError) => c.listen(captainsLogProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(captainsLogProvider),
   ),
   _Case(
     'goalForecastProvider (AS1b3, the one forecast sentence)',

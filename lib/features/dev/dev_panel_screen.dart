@@ -17,6 +17,7 @@ import 'package:icanbefitter/features/profile/providers/measurement_flag_provide
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
@@ -306,6 +307,17 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('$kOneForecastFlag = ${next ? 'ON' : 'OFF'}');
   }
 
+  /// AS2b1 (OI-299): the only writer of `enable_captains_log` (default OFF).
+  /// The invalidate redraws an open Profile tab, which reads the flag in build.
+  Future<void> _toggleCaptainsLog() async {
+    final next = !CaptainsLogFlag.enabled;
+    await CaptainsLogFlag.debugSet(next);
+    if (!mounted) return;
+    ref.invalidate(userProfileProvider);
+    setState(() {});
+    _toast('$kCaptainsLogFlag = ${next ? 'ON' : 'OFF'}');
+  }
+
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since
   /// 2026-10-16; this toggle stores `false` as the debug-build kill switch).
   ///
@@ -497,6 +509,8 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                   GoalChangeStampFlag.enabled ? 'ON' : 'OFF'),
               // DEFAULT OFF (AS1b3, OI-711): dark until its flip commit.
               _kv(kOneForecastFlag, OneForecastFlag.enabled ? 'ON' : 'OFF'),
+              // DEFAULT OFF (AS2b1, OI-299): dark until its flip commit.
+              _kv(kCaptainsLogFlag, CaptainsLogFlag.enabled ? 'ON' : 'OFF'),
               // DEFAULT ON since 2026-08-05 (e2d6b8) — the kill-switch key is
               // `disable_equipment_exclusions`, so "off" here means killed.
               _kv('equipment exclusions (+ WU-2 gym cardio)',
@@ -537,6 +551,12 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn one forecast sentence OFF'
                         : 'Turn one forecast sentence ON',
                     () => _toggleOneForecast(),
+                  ),
+                  _btn(
+                    CaptainsLogFlag.enabled
+                        ? "Turn Captain's Log OFF"
+                        : "Turn Captain's Log ON",
+                    () => _toggleCaptainsLog(),
                   ),
                   // The sheet has no door on demand while the flag is OFF or the
                   // prompt is `none`; this debug-only button reaches it for the

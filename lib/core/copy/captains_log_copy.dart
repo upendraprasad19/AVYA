@@ -1,0 +1,81 @@
+// AS2b1 (OI-299): the words of the Captain's Log. Plan
+// docs/plans/athlete-state-as2b-captains-log-screen.md, D9 (psychology pass
+// there). Plain values in, text out; nothing from lib/features. Every line
+// states what the rule behind it counts, with its window.
+class CaptainsLogCopy {
+  CaptainsLogCopy._();
+
+  static const String title = "Captain's Log";
+  static const String rowSubtitle = 'What your own logs say about you';
+
+  static const String introKnown =
+      'What your logs show so far. More logging means surer entries.';
+  static const String introEmpty =
+      'Your log opens here. Each entry fills in as you log.';
+
+  static const String chipGood = 'GOOD READING';
+  static const String chipStrong = 'STRONG READING';
+  static const String chipNeedsMore = 'NOT ENOUGH DATA YET';
+
+  static const String failed = 'This entry could not be read.';
+  static const String tryAgain = 'TRY AGAIN';
+
+  // ── Training days ──
+  static const String trainingTitle = 'TRAINING DAYS';
+  static const String trainingNoPattern =
+      'No fixed days so far. Your sessions move around the week.';
+  static const String trainingIdle =
+      'No session in the last two weeks. This entry reads your recent weeks, '
+      'so it fills in again as you train.';
+  static const String trainingNeedsMore =
+      'Shows from 6 training days spread over three weeks.';
+
+  static const List<String> _days = [
+    'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', //
+  ];
+
+  /// ISO weekdays, ascending: `Mon, Wed and Fri`; all seven: `Every day`.
+  static String trainingDays(List<int> weekdays) {
+    if (weekdays.length == 7) return 'Every day';
+    final names = [for (final w in weekdays) _days[w - 1]];
+    if (names.length < 2) return names.join();
+    return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+  }
+
+  /// [hour] 0 to 23, IST.
+  static String trainingHour(int hour) =>
+      'You usually log the finish around ${hour % 12 == 0 ? 12 : hour % 12} '
+      '${hour < 12 ? 'am' : 'pm'}.';
+
+  // ── Food logging ──
+  static const String loggingTitle = 'FOOD LOGGING';
+  static const String loggingDetail =
+      'A good day has food at two or more different meals. Counted up to '
+      'yesterday.';
+  static const String loggingNeedsMore =
+      'Shows once you have two weeks of history.';
+  static String loggingDays(int goodDays, int windowDays) =>
+      '$goodDays good ${goodDays == 1 ? 'day' : 'days'} out of $windowDays';
+  static String loggingNone(int windowDays) =>
+      'No good days in the $windowDays days before today. Food at two '
+      'different meals makes one.';
+
+  // ── Protein by meal ──
+  static const String proteinTitle = 'PROTEIN BY MEAL';
+  static const String proteinNoneShort =
+      'Across your full days, protein is close to target or above.';
+  static const String proteinDetail =
+      'From every full day of food you have logged.';
+  static const String proteinNeedsMore =
+      'Needs three full days of food and a protein target.';
+
+  // ── Usual foods ──
+  static const String foodsTitle = 'USUAL FOODS';
+  static const String foodsNoPattern = 'No usual foods so far. Your meals vary.';
+  static const String foodsNeedsMore =
+      'Shows once one meal has a week of days with its foods logged.';
+  static String foodsMeal(String slot, List<String> foods) =>
+      '${slot[0].toUpperCase()}${slot.substring(1)}: ${foods.join(', ')}';
+  static String foodsDetail(int windowDays) =>
+      'Each logged on three or more of the $windowDays days before today.';
+}

@@ -1,0 +1,266 @@
+// AS2b1 (OI-299), T1 and T2: the entries of the Captain's Log and their words.
+// Plan docs/plans/athlete-state-as2b-captains-log-screen.md, D1, D2, D9.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/copy/captains_log_copy.dart';
+import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
+import 'package:icanbefitter/features/profile/services/captains_log.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
+import 'package:icanbefitter/features/train/services/training_pattern.dart';
+
+const none = FactConfidence.notEnoughData;
+const low = FactConfidence.low;
+const medium = FactConfidence.medium;
+const high = FactConfidence.high;
+
+TrainingPattern pattern(FactConfidence c,
+        {List<int> days = const [1, 3, 5], int sessions = 6, int span = 21}) =>
+    (
+      fromDay: '2026-11-01',
+      lastDay: '2026-12-19',
+      toDay: '2026-12-20',
+      spanDays: span,
+      sessions: sessions,
+      byWeekday: const {1: 2, 3: 2, 5: 2},
+      usualWeekdays: days,
+      confidence: c,
+    );
+
+LoggingConsistency logging(FactConfidence c, {int good = 11, int window = 28}) =>
+    (
+      fromDay: '2026-11-22',
+      toDay: '2026-12-19',
+      goodDays: good,
+      windowDays: window,
+      perWeek: null,
+      weeks: const [],
+      confidence: c,
+    );
+
+TopFoods foods(int days, [List<String> favourites = const []]) => TopFoods(
+      itemisedDays: days,
+      favourites: [
+        for (final f in favourites)
+          FoodStat(name: f, count: 3, protein: 0, calories: 0, days: 3),
+      ],
+    );
+
+CaptainsLogEntry usual(Map<String, TopFoods> bySlot) =>
+    favouriteFoodsEntry(bySlot, windowDays: 28);
+
+List<String> lines(CaptainsLogEntry e) => captainsLogTextOf(e).lines;
+
+void main() {
+  group('training days', () {
+    test('under the bar', () {
+      for (final c in [none, low]) {
+        final e = trainingDaysEntry(pattern(c, sessions: 5), 19);
+        expect(e.state, CaptainsLogState.needsMore);
+        expect(e.reading, isNull);
+        expect(e.idle, isFalse);
+        expect(lines(e), ['Shows from 6 training days spread over three weeks.']);
+      }
+    });
+
+    test('at the bar and not usable is the idle line; one session or one day '
+        'of span less is not', () {
+      expect(trainingDaysEntry(pattern(low), 19).idle, isTrue);
+      expect(lines(trainingDaysEntry(pattern(low), 19)).single,
+          startsWith('No session in the last two weeks.'));
+      expect(trainingDaysEntry(pattern(low, sessions: 5), 19).idle, isFalse);
+      expect(trainingDaysEntry(pattern(low, span: 20), 19).idle, isFalse);
+    });
+
+    test('usable with no usual weekday', () {
+      final e = trainingDaysEntry(pattern(high, days: const []), 19);
+      expect(e.state, CaptainsLogState.noPattern);
+      expect(e.confidence, high);
+      expect(captainsLogTextOf(e).title, 'TRAINING DAYS');
+      expect(captainsLogTextOf(e).detail, isNull);
+      expect(captainsLogTextOf(e).chip, 'STRONG READING');
+      expect(lines(e),
+          ['No fixed days so far. Your sessions move around the week.']);
+    });
+
+    test('known, with and without a usual hour', () {
+      final t = captainsLogTextOf(trainingDaysEntry(pattern(medium), 19));
+      expect(t.lines, ['Mon, Wed and Fri']);
+      expect(t.detail, 'You usually log the finish around 7 pm.');
+      expect(t.chip, 'GOOD READING');
+      expect(captainsLogTextOf(trainingDaysEntry(pattern(high), null)).detail,
+          isNull);
+    });
+  });
+
+  group('food logging', () {
+    test('under the bar', () {
+      for (final c in [none, low]) {
+        final e = loggingDaysEntry(logging(c));
+        expect(e.state, CaptainsLogState.needsMore);
+        expect(lines(e), ['Shows once you have two weeks of history.']);
+      }
+    });
+
+    test('usable: known from one good day, no pattern at none', () {
+      final known = captainsLogTextOf(loggingDaysEntry(logging(high)));
+      expect(known.lines, ['11 good days out of 28']);
+      expect(known.detail,
+          'A good day has food at two or more different meals. Counted up to '
+          'yesterday.');
+      expect(lines(loggingDaysEntry(logging(medium, good: 1, window: 15))),
+          ['1 good day out of 15']);
+      final zero = loggingDaysEntry(logging(medium, good: 0, window: 15));
+      expect(zero.state, CaptainsLogState.noPattern);
+      expect(lines(zero), [
+        'No good days in the 15 days before today. Food at two different meals '
+            'makes one.',
+      ]);
+    });
+  });
+
+  group('protein by meal', () {
+    test('under the bar', () {
+      final e = proteinMealEntry((confidence: none, meal: null), null);
+      expect(e.state, CaptainsLogState.needsMore);
+      expect(lines(e), ['Needs three full days of food and a protein target.']);
+    });
+
+    test('a short meal prints the History sentence; none short says so', () {
+      const meal = (slot: 'lunch', gapG: 12, addG: 12, targetG: 120);
+      final short = captainsLogTextOf(
+          proteinMealEntry((confidence: medium, meal: meal), 'THE SENTENCE'));
+      expect(short.lines, ['THE SENTENCE']);
+      expect(short.detail, 'From every full day of food you have logged.');
+      expect(short.chip, 'GOOD READING');
+      final fine = proteinMealEntry((confidence: high, meal: null), null);
+      expect(fine.state, CaptainsLogState.known);
+      expect(lines(fine),
+          ['Across your full days, protein is close to target or above.']);
+    });
+  });
+
+  group('usual foods', () {
+    test('no meal at the bar', () {
+      expect(usual(const {}).state, CaptainsLogState.needsMore);
+      // A favourite under the bar is not shown either.
+      final e = usual({'lunch': foods(6, ['Rice'])});
+      expect(e.state, CaptainsLogState.needsMore);
+      expect(e.confidence, low);
+      expect(lines(e),
+          ['Shows once one meal has a week of days with its foods logged.']);
+    });
+
+    test('a meal at the bar with no favourite', () {
+      final e = usual({'lunch': foods(7), 'dinner': foods(2)});
+      expect(e.state, CaptainsLogState.noPattern);
+      expect(e.confidence, medium);
+      expect(lines(e), ['No usual foods so far. Your meals vary.']);
+    });
+
+    test('known: meals in day order, three foods each, the lowest confidence '
+        'among the listed meals only', () {
+      final e = usual({
+        'snacks': foods(14, ['Chai']),
+        'dinner': foods(3, ['Dal']), // under the bar: not listed
+        'lunch': foods(7), // at the bar, no favourite: not listed
+        'breakfast': foods(20, ['Idli', 'Milk', 'Egg', 'Poha']),
+      });
+      expect(e.confidence, high, reason: 'lunch (medium) is not listed');
+      final t = captainsLogTextOf(e);
+      expect(t.lines, ['Breakfast: Idli, Milk, Egg', 'Snacks: Chai']);
+      expect(t.detail,
+          'Each logged on three or more of the 28 days before today.');
+      expect(
+          usual({
+            'breakfast': foods(20, ['Idli']),
+            'lunch': foods(7, ['Rice']),
+          }).confidence,
+          medium);
+    });
+  });
+
+  group('the log', () {
+    CaptainsLogEntry entry(CaptainsLogKind k) =>
+        CaptainsLogEntry(kind: k, state: CaptainsLogState.needsMore);
+
+    test('every kind once, in order', () {
+      final log = captainsLogOf(entry, onError: (_, _, _) => fail('no error'));
+      expect([for (final e in log.entries) e.kind], [
+        CaptainsLogKind.trainingDays,
+        CaptainsLogKind.loggingDays,
+        CaptainsLogKind.proteinMeal,
+        CaptainsLogKind.favouriteFoods,
+      ]);
+      expect(log.hasKnown, isFalse);
+      expect(log.hasFailed, isFalse);
+    });
+
+    test('one entry that throws is failed and told; the others stand', () {
+      final told = <CaptainsLogKind>[];
+      final log = captainsLogOf(
+        (k) => k == CaptainsLogKind.loggingDays
+            ? throw StateError('x')
+            : loggingDaysEntry(logging(high)),
+        onError: (k, _, _) => told.add(k),
+      );
+      expect(told, [CaptainsLogKind.loggingDays]);
+      expect([for (final e in log.entries) e.state], [
+        CaptainsLogState.known,
+        CaptainsLogState.failed,
+        CaptainsLogState.known,
+        CaptainsLogState.known,
+      ]);
+      expect(log.hasKnown, isTrue);
+      expect(log.hasFailed, isTrue);
+      final t = captainsLogTextOf(log.entries[1]);
+      expect(t.lines, ['This entry could not be read.']);
+      expect(t.chip, isNull);
+    });
+  });
+
+  group('the words', () {
+    test('weekdays and hours', () {
+      expect(CaptainsLogCopy.trainingDays([2]), 'Tue');
+      expect(CaptainsLogCopy.trainingDays([4, 7]), 'Thu and Sun');
+      expect(CaptainsLogCopy.trainingDays([1, 2, 3, 4, 5, 6]),
+          'Mon, Tue, Wed, Thu, Fri and Sat');
+      expect(CaptainsLogCopy.trainingDays([1, 2, 3, 4, 5, 6, 7]), 'Every day');
+      final hours = {0: '12 am', 11: '11 am', 12: '12 pm', 23: '11 pm'};
+      hours.forEach((h, text) => expect(CaptainsLogCopy.trainingHour(h),
+          'You usually log the finish around $text.'));
+    });
+
+    test('no price, no PRO, no upgrade, no exclamation mark', () {
+      final all = [
+        CaptainsLogCopy.title,
+        CaptainsLogCopy.rowSubtitle,
+        CaptainsLogCopy.introKnown,
+        CaptainsLogCopy.introEmpty,
+        CaptainsLogCopy.chipGood,
+        CaptainsLogCopy.chipStrong,
+        CaptainsLogCopy.chipNeedsMore,
+        CaptainsLogCopy.failed,
+        CaptainsLogCopy.tryAgain,
+        CaptainsLogCopy.trainingNoPattern,
+        CaptainsLogCopy.trainingIdle,
+        CaptainsLogCopy.trainingNeedsMore,
+        CaptainsLogCopy.trainingHour(7),
+        CaptainsLogCopy.loggingDetail,
+        CaptainsLogCopy.loggingNeedsMore,
+        CaptainsLogCopy.loggingNone(28),
+        CaptainsLogCopy.proteinTitle,
+        CaptainsLogCopy.proteinNoneShort,
+        CaptainsLogCopy.proteinDetail,
+        CaptainsLogCopy.proteinNeedsMore,
+        CaptainsLogCopy.foodsNoPattern,
+        CaptainsLogCopy.foodsNeedsMore,
+        CaptainsLogCopy.foodsDetail(28),
+      ];
+      final banned = RegExp(r'!|₹|\bPRO\b|upgrade', caseSensitive: false);
+      for (final s in all) {
+        expect(banned.hasMatch(s), isFalse, reason: s);
+      }
+      expect(banned.hasMatch('Go PRO'), isTrue);
+    });
+  });
+}

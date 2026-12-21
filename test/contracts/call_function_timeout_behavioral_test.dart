@@ -138,20 +138,22 @@ void main() {
   });
 
   test('the limit is PER ATTEMPT: a 502 answered after 300 ms, then a hanging '
-      're-send, ends at about 300 + 500 ms with 2 requests', () async {
+      're-send, ends at about 300 + 1500 ms with 2 requests', () async {
+    // 1500 ms, not 500: a loaded machine once took over 500 ms to deliver the
+    // 300 ms answer, so the first attempt timed out and only one was counted.
     mode = 'seq';
     final sw = Stopwatch()..start();
     await expectLater(
       SupabaseService.instance
-          .callFunction('x', timeout: const Duration(milliseconds: 500))
+          .callFunction('x', timeout: const Duration(milliseconds: 1500))
           .timeout(const Duration(seconds: 8)),
       throwsA(isA<TimeoutException>()),
     );
     sw.stop();
     expect(hits, 2, reason: 'the 502 was re-sent once, the hang was not');
-    expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(650),
-        reason: 'a limit around the whole loop would end at about 500 ms');
-    expect(sw.elapsedMilliseconds, lessThan(4000));
+    expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(1650),
+        reason: 'a limit around the whole loop would end at about 1500 ms');
+    expect(sw.elapsedMilliseconds, lessThan(6000));
   });
 
   test('the DEFAULT limit clips a plain call but never a coach-budget call',
