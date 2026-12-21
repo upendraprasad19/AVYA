@@ -1,15 +1,30 @@
 // AS2b1 (OI-299): the Captain's Log, assembled from the RESULTS of the learned
 // facts. Pure: values in, values out, no clock, no Hive, no widget. It computes
 // no fact of its own (design decision 25; docs/architecture/athlete-state.md).
-// Plan docs/plans/athlete-state-as2b-captains-log-screen.md, D1, D2, D5.
+// Plans docs/plans/athlete-state-as2b-captains-log-screen.md, D1, D2, D5;
+// athlete-state-as2b2-weight-direction.md, D3 (the weight entry).
 
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/core/utils/weight_change.dart' show roundChange;
+import 'package:icanbefitter/core/utils/weight_trend.dart'
+    show
+        WeightMovement,
+        WeightTrend,
+        kWeightTrendMinCentreGapDays,
+        weightMovementOf;
+import 'package:icanbefitter/core/utils/weight_units.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history_views.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
 
 /// The entries, in the order they are shown.
-enum CaptainsLogKind { trainingDays, loggingDays, proteinMeal, favouriteFoods }
+enum CaptainsLogKind {
+  trainingDays,
+  weightDirection,
+  loggingDays,
+  proteinMeal,
+  favouriteFoods,
+}
 
 enum CaptainsLogState {
   /// There is a reading to show.
@@ -38,6 +53,32 @@ class TrainingDaysReading extends CaptainsLogReading {
 
   /// The usual hour (IST) of a stored completion; null without one.
   final int? hour;
+}
+
+/// The direction of the user's weight: a rate, never a target or a verdict.
+class WeightDirectionReading extends CaptainsLogReading {
+  const WeightDirectionReading({
+    required this.movement,
+    required this.perWeek,
+    required this.metric,
+    required this.windowDays,
+  });
+
+  final WeightMovement movement;
+
+  /// The rate without its sign, one decimal, in the user's unit; null when the
+  /// trend has no rate.
+  final double? perWeek;
+  final bool metric;
+
+  /// The days the trend looks at, first and last included; below 1 when the day
+  /// the goal was set is after today.
+  final int windowDays;
+
+  /// Under this many days daily weigh-ins never give a usable trend: the two
+  /// halves' middle days are half the window apart. (Weigh-ins bunched at both
+  /// ends can, from 14 days or so; the entry is then known and nobody asks.)
+  bool get windowTooShort => windowDays < 2 * kWeightTrendMinCentreGapDays;
 }
 
 class LoggingDaysReading extends CaptainsLogReading {
@@ -83,8 +124,8 @@ class CaptainsLogEntry {
   final CaptainsLogState state;
   final FactConfidence confidence;
 
-  /// Set for [CaptainsLogState.known], and for a `noPattern` whose text
-  /// carries a number.
+  /// Set for [CaptainsLogState.known], and for any other state whose text
+  /// depends on it (no good logging day; a fast or an unknown weight).
   final CaptainsLogReading? reading;
 
   /// Training days only: enough sessions, but none lately.
@@ -149,6 +190,39 @@ CaptainsLogEntry trainingDaysEntry(TrainingPattern pattern, int? usualHour) {
     confidence: pattern.confidence,
     reading:
         TrainingDaysReading(weekdays: pattern.usualWeekdays, hour: usualHour),
+  );
+}
+
+/// The window of [trend] is under 28 days only when the profile holds the day the
+/// goal was set. Throws when the trend has no window (today's key unreadable).
+CaptainsLogEntry weightDirectionEntry(WeightTrend trend,
+    {required bool metric}) {
+  final from = parseDayKey(trend.fromKey ?? '');
+  final to = parseDayKey(trend.toKey ?? '');
+  if (from == null || to == null) throw StateError('weight trend: no window');
+  final movement = weightMovementOf(trend);
+  final rate = trend.kgPerWeek;
+  return CaptainsLogEntry(
+    kind: CaptainsLogKind.weightDirection,
+    state: switch (movement) {
+      WeightMovement.unknown => CaptainsLogState.needsMore,
+      WeightMovement.fastDown ||
+      WeightMovement.fastUp =>
+        CaptainsLogState.noPattern,
+      WeightMovement.steady ||
+      WeightMovement.down ||
+      WeightMovement.up =>
+        CaptainsLogState.known,
+    },
+    confidence: trend.confidence,
+    reading: WeightDirectionReading(
+      movement: movement,
+      perWeek: rate == null
+          ? null
+          : roundChange(rate.abs() * (metric ? 1 : kLbsPerKg)),
+      metric: metric,
+      windowDays: to.difference(from).inDays + 1,
+    ),
   );
 }
 

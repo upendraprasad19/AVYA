@@ -23755,7 +23755,7 @@ concepts:
         semantic: reads primary_goal, target_weight_kg, current_weight_kg and pace_preference from the profile map (type-checked, never cast) and hands them with the weigh-ins to the forecast rules; the flag-ON sentence of the six places (AS1b3)
       - file: lib/features/profile/providers/goal_forecast_provider.dart
         method: goalForecastProvider
-        semantic: the one provider the six places and the Home chart read when enable_one_forecast is ON; null signed out or with no Hive owner; watches userProfileProvider, weightHistoryProvider and the restore tick
+        semantic: the one provider the six places and the Home chart read when enable_one_forecast is ON; captainsLogProvider (enable_captains_log) reads its weight trend only (AS2b2); null signed out or with no Hive owner; watches userProfileProvider, weightHistoryProvider and the restore tick
     contract_test_path: test/contracts/goal_target_weight_two_doors_behavioral_test.dart
     fields_read: [primary_goal, target_weight_kg, current_weight_kg, daily_calories, protein_grams, carb_grams, carbs_grams, fat_grams]
 

@@ -13,7 +13,8 @@ const String kOneForecastFlag = 'enable_one_forecast';
 /// OFF. While OFF every forecast site (Nutrition, MY TARGETS, the pace sheet,
 /// the Reports line, the Journey card, the photo viewer, the Home chart
 /// footer) runs the code it ran before this landing and never creates
-/// `goalForecastProvider`.
+/// `goalForecastProvider`. (The Captain's Log creates it for its trend, behind
+/// its own flag, `enable_captains_log`.)
 ///
 /// The debug-only dev panel is the only writer (its toggle is the one caller
 /// of [debugSet] under `lib/`), so a release build cannot turn it on.

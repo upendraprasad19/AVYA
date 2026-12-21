@@ -2,10 +2,12 @@
 
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
 
 import 'captains_log.dart';
 
-/// [chip] is null for an entry that could not be read.
+/// [chip] is null for an entry that could not be read, and for a weight that
+/// moved too fast to be a pace: the app does not vouch for that rate.
 typedef CaptainsLogText = ({
   String title,
   List<String> lines,
@@ -16,6 +18,7 @@ typedef CaptainsLogText = ({
 CaptainsLogText captainsLogTextOf(CaptainsLogEntry entry) {
   final title = switch (entry.kind) {
     CaptainsLogKind.trainingDays => CaptainsLogCopy.trainingTitle,
+    CaptainsLogKind.weightDirection => CaptainsLogCopy.weightTitle,
     CaptainsLogKind.loggingDays => CaptainsLogCopy.loggingTitle,
     CaptainsLogKind.proteinMeal => CaptainsLogCopy.proteinTitle,
     CaptainsLogKind.favouriteFoods => CaptainsLogCopy.foodsTitle,
@@ -23,7 +26,7 @@ CaptainsLogText captainsLogTextOf(CaptainsLogEntry entry) {
   final (List<String> lines, String? detail) = switch (entry.state) {
     CaptainsLogState.failed => ([CaptainsLogCopy.failed], null),
     CaptainsLogState.needsMore => ([_needsMore(entry)], null),
-    CaptainsLogState.noPattern => ([_noPattern(entry)], null),
+    CaptainsLogState.noPattern => _noPattern(entry),
     CaptainsLogState.known => _known(entry.reading!),
   };
   return (title: title, lines: lines, detail: detail, chip: _chip(entry));
@@ -32,12 +35,22 @@ CaptainsLogText captainsLogTextOf(CaptainsLogEntry entry) {
 String? _chip(CaptainsLogEntry entry) => switch (entry.state) {
       CaptainsLogState.failed => null,
       CaptainsLogState.needsMore => CaptainsLogCopy.chipNeedsMore,
+      CaptainsLogState.noPattern
+          when entry.kind == CaptainsLogKind.weightDirection =>
+        null,
       _ => entry.confidence == FactConfidence.high
           ? CaptainsLogCopy.chipStrong
           : CaptainsLogCopy.chipGood,
     };
 
+String _weightNeedsMore(WeightDirectionReading reading) =>
+    reading.windowTooShort
+        ? CaptainsLogCopy.weightNeedsTime
+        : CaptainsLogCopy.weightNeedsMore(reading.windowDays);
+
 String _needsMore(CaptainsLogEntry entry) => switch (entry.kind) {
+      CaptainsLogKind.weightDirection =>
+        _weightNeedsMore(entry.reading! as WeightDirectionReading),
       CaptainsLogKind.trainingDays => entry.idle
           ? CaptainsLogCopy.trainingIdle
           : CaptainsLogCopy.trainingNeedsMore,
@@ -46,18 +59,63 @@ String _needsMore(CaptainsLogEntry entry) => switch (entry.kind) {
       CaptainsLogKind.favouriteFoods => CaptainsLogCopy.foodsNeedsMore,
     };
 
-String _noPattern(CaptainsLogEntry entry) => switch (entry.reading) {
-      LoggingDaysReading(:final windowDays) =>
-        CaptainsLogCopy.loggingNone(windowDays),
-      _ => entry.kind == CaptainsLogKind.trainingDays
-          ? CaptainsLogCopy.trainingNoPattern
-          : CaptainsLogCopy.foodsNoPattern,
+(List<String>, String?) _noPattern(CaptainsLogEntry entry) =>
+    switch (entry.kind) {
+      CaptainsLogKind.trainingDays => (
+          [CaptainsLogCopy.trainingNoPattern],
+          null,
+        ),
+      CaptainsLogKind.weightDirection =>
+        (entry.reading! as WeightDirectionReading).movement ==
+                WeightMovement.fastDown
+            ? (
+                [CaptainsLogCopy.weightFastDown],
+                CaptainsLogCopy.weightFastDownDetail,
+              )
+            : (
+                [CaptainsLogCopy.weightFastUp],
+                CaptainsLogCopy.weightFastUpDetail,
+              ),
+      CaptainsLogKind.loggingDays => (
+          [
+            CaptainsLogCopy.loggingNone(
+                (entry.reading! as LoggingDaysReading).windowDays),
+          ],
+          null,
+        ),
+      // `proteinMealEntry` never answers noPattern.
+      CaptainsLogKind.proteinMeal => (
+          [CaptainsLogCopy.proteinNoneShort],
+          null,
+        ),
+      CaptainsLogKind.favouriteFoods => (
+          [CaptainsLogCopy.foodsNoPattern],
+          null,
+        ),
     };
 
 (List<String>, String?) _known(CaptainsLogReading reading) => switch (reading) {
       TrainingDaysReading(:final weekdays, :final hour) => (
           [CaptainsLogCopy.trainingDays(weekdays)],
           hour == null ? null : CaptainsLogCopy.trainingHour(hour),
+        ),
+      WeightDirectionReading(
+        :final movement,
+        :final perWeek,
+        :final metric,
+        :final windowDays,
+      ) =>
+        (
+          [
+            switch (movement) {
+              WeightMovement.down =>
+                CaptainsLogCopy.weightDown(perWeek!, metric: metric),
+              WeightMovement.up =>
+                CaptainsLogCopy.weightUp(perWeek!, metric: metric),
+              _ => CaptainsLogCopy.weightSteady,
+            },
+          ],
+          CaptainsLogCopy.weightDetail(windowDays),
         ),
       LoggingDaysReading(:final goodDays, :final windowDays) => (
           [CaptainsLogCopy.loggingDays(goodDays, windowDays)],

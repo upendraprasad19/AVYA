@@ -35,6 +35,16 @@ const double kWeightTrendMinCentreGapDays = 10;
 /// A usable "current rate" needs a weigh-in at most this many days old.
 const int kWeightTrendMaxLastWeighInAgeDays = 7;
 
+/// A rate at or under this (kg per week, either way) is no clear movement: a
+/// 28-day rate cannot be told from zero below it. Read by [weightMovementOf]
+/// and by the goal forecast (toward the goal).
+const double kForecastFloorKgPerWeek = 0.1;
+
+/// A rate above this share of body weight per week is not a pace to read or to
+/// forecast from (illness, water or a one-off step): twice the fastest pace the
+/// app offers. Read by the same two.
+const double kTrendMaxSharePerWeek = 0.015;
+
 /// The trend over the window [fromKey] to [toKey].
 ///
 /// [kgPerWeek] is negative when the user is losing, rounded to 3 decimals.
@@ -52,6 +62,35 @@ typedef WeightTrend = ({
   String? fromKey,
   String? toKey,
 });
+
+/// What a trend's rate is called, whatever the goal.
+enum WeightMovement {
+  /// The trend is not usable.
+  unknown,
+
+  /// Faster than [kTrendMaxSharePerWeek] of the trend line's weight a week.
+  fastDown,
+  fastUp,
+
+  /// At or under [kForecastFloorKgPerWeek] a week, either way.
+  steady,
+  down,
+  up,
+}
+
+/// The movement of [t], judged on its rate, never on a printed number.
+WeightMovement weightMovementOf(WeightTrend t) {
+  final rate = t.kgPerWeek;
+  final nowKg = t.nowKg;
+  if (!t.confidence.usable || rate == null || nowKg == null) {
+    return WeightMovement.unknown;
+  }
+  if (rate.abs() > nowKg * kTrendMaxSharePerWeek) {
+    return rate < 0 ? WeightMovement.fastDown : WeightMovement.fastUp;
+  }
+  if (rate.abs() <= kForecastFloorKgPerWeek) return WeightMovement.steady;
+  return rate < 0 ? WeightMovement.down : WeightMovement.up;
+}
 
 double _median(List<double> values) {
   final sorted = [...values]..sort();
