@@ -25,7 +25,11 @@ typedef _Call = (ProposalCode, String, ProposalDecisionKind, ProposalVariant?);
 
 void main() {
   late List<_Call> calls;
-  setUp(() => calls = []);
+  late bool recorded;
+  setUp(() {
+    calls = [];
+    recorded = true;
+  });
 
   Future<void> pump(WidgetTester tester, Proposal p,
       {double scale = 1, bool show = true}) async {
@@ -39,8 +43,10 @@ void main() {
           child: show
               ? ProposalCard(
                   proposal: p,
-                  onDecide: (c, k, kind, {variant}) =>
-                      calls.add((c, k, kind, variant)))
+                  onDecide: (c, k, kind, {variant}) {
+                    calls.add((c, k, kind, variant));
+                    return recorded;
+                  })
               : const SizedBox(),
         ),
       ),
@@ -85,13 +91,34 @@ void main() {
       (tester) async {
     await pump(tester, _step);
     await tester.tap(find.byKey(const Key('proposal_full')));
+    expect(calls.single, (ProposalCode.n1, 'n1:2027-01-03',
+        ProposalDecisionKind.accepted, ProposalVariant.full));
+    await pump(tester, _step, show: false);
+    await pump(tester, _step);
     await tester.tap(find.byKey(const Key('proposal_gentle')));
-    expect(calls, [
-      (ProposalCode.n1, 'n1:2027-01-03', ProposalDecisionKind.accepted,
-          ProposalVariant.full),
-      (ProposalCode.n1, 'n1:2027-01-03', ProposalDecisionKind.accepted,
-          ProposalVariant.gentle),
-    ]);
+    expect(calls.last, (ProposalCode.n1, 'n1:2027-01-03',
+        ProposalDecisionKind.accepted, ProposalVariant.gentle));
+  });
+
+  testWidgets('one decision per card: a second tap before it goes is nothing',
+      (tester) async {
+    await pump(tester, _step);
+    await tester.tap(find.byKey(const Key('proposal_full')));
+    await tester.tap(find.byKey(const Key('proposal_gentle')));
+    await tester.tap(find.byKey(const Key('proposal_not_now')));
+    await tester.pumpAndSettle();
+    expect(calls, hasLength(1));
+    expect(find.text('Why not now?'), findsNothing);
+  });
+
+  testWidgets('a refused decision lets the user tap again', (tester) async {
+    recorded = false;
+    await pump(tester, _step);
+    await tester.tap(find.byKey(const Key('proposal_full')));
+    recorded = true;
+    await tester.tap(find.byKey(const Key('proposal_full')));
+    await tester.tap(find.byKey(const Key('proposal_full')));
+    expect(calls, hasLength(2));
   });
 
   testWidgets('NOT NOW asks why: each row is one tap and one decision',
@@ -102,6 +129,8 @@ void main() {
       ProposalDecisionKind.tooMuch,
       ProposalDecisionKind.stop,
     ]) {
+      await pump(tester, _step, show: false);
+      await pump(tester, _step);
       await tester.tap(find.byKey(const Key('proposal_not_now')));
       await tester.pumpAndSettle();
       expect(find.text('Why not now?'), findsOneWidget);
@@ -166,6 +195,14 @@ void main() {
     await tester.tap(find.byKey(const Key('proposal_not_now')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(
+        tester.getSemantics(find.text('Why not now?')),
+        isSemantics(label: 'Why not now?', isHeader: true));
+    for (final (_, label) in ProposalReasonSheet.reasons) {
+      expect(
+          tester.getSemantics(find.text(label)),
+          isSemantics(label: label, isButton: true, hasTapAction: true));
+    }
     for (final k in ProposalReasonSheet.reasons) {
       expect(
           tester.getSize(find.byKey(Key('proposal_reason_${k.$1.name}'))).height,

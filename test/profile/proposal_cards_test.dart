@@ -1,0 +1,137 @@
+// AS3a: the cards wired to the real decisions notifier (code review of
+// PR 595, finding 1: no test tapped through ProposalCards). Plan
+// docs/plans/athlete-state-as3a-proposals.md, D5.
+library;
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
+import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
+import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
+import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
+import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
+
+import '../helpers/hive_test_setup.dart';
+
+Proposal _p(ProposalCode c) => Proposal(
+    code: c,
+    key: '${c.name}:2026-12-20',
+    reason: 'reason ${c.name}',
+    fullChange: 'full ${c.name}',
+    gentleChange: 'gentle ${c.name}');
+
+final _four = [ProposalCode.r1, ProposalCode.t1, ProposalCode.n3, ProposalCode.n1]
+    .map(_p)
+    .toList();
+
+void main() {
+  // First on purpose: the fonts before the Hive helper mocks path_provider.
+  testWidgets('the fonts of the card', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: Material(
+            child: ProposalCard(
+                proposal: _p(ProposalCode.n1),
+                onDecide: (_, _, _, {variant}) => true))));
+    await tester.pump();
+    // The reason sheet draws weights the card does not.
+    await tester.tap(find.byKey(const Key('proposal_not_now')));
+    await tester.pumpAndSettle();
+  });
+
+  group('on real Hive', () {
+    late Directory tmp;
+    late ProviderContainer container;
+    setUp(() async {
+      tmp = await setUpHiveForTests();
+      setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30));
+      await CaptainsLogFlag.debugSet(true);
+      await ProposalsFlag.debugSet(true);
+    });
+    tearDown(() async {
+      resetTestClock();
+      await tearDownHiveForTests(tmp);
+    });
+
+    Future<void> pump(WidgetTester tester, int limit) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          authUserIdTokenProvider.overrideWithValue(kTestUserId),
+          // The real engine over four candidates and the real decisions.
+          proposalsProvider.overrideWith((ref) => openProposals(
+              candidates: _four,
+              decisions: ref.watch(proposalDecisionsProvider),
+              todayKey: istTodayStr())),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: SingleChildScrollView(
+                    child: ProposalCards(
+                        limit: limit,
+                        padding: const EdgeInsets.all(7))))),
+      ));
+      await tester.pump();
+      container = ProviderScope.containerOf(
+          tester.element(find.byType(ProposalCards)));
+    }
+
+    List<String> shown() => [
+          for (final c in ProposalCode.values)
+            if (find.text('reason ${c.name}').evaluate().isNotEmpty) c.name,
+        ];
+
+    testWidgets('limit 1: the first in catalogue order; FULL records it and '
+        'the next one takes its place', (tester) async {
+      await pump(tester, 1);
+      expect(shown(), ['n1']);
+      await tester.tap(find.byKey(const Key('proposal_full')));
+      await tester.pump();
+      final d = container.read(proposalDecisionsProvider).single;
+      expect([d.code, d.key, d.kind, d.variant, d.day], [
+        ProposalCode.n1,
+        'n1:2026-12-20',
+        ProposalDecisionKind.accepted,
+        ProposalVariant.full,
+        '2026-12-21',
+      ]);
+      expect(shown(), ['n3']);
+    });
+
+    testWidgets('limit 3: three cards; GENTLE and a reason each record their '
+        'own kind', (tester) async {
+      await pump(tester, 3);
+      expect(shown(), ['n1', 'n3', 't1']);
+      expect(tester.widget<Padding>(find.byType(Padding).first).padding,
+          const EdgeInsets.all(7));
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('proposal_n3')),
+          matching: find.byKey(const Key('proposal_gentle'))));
+      await tester.pump();
+      expect(shown(), ['n1', 't1', 'r1']);
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('proposal_t1')),
+          matching: find.byKey(const Key('proposal_not_now'))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('proposal_reason_tooMuch')));
+      await tester.pumpAndSettle();
+      expect(
+          [
+            for (final d in container.read(proposalDecisionsProvider))
+              (d.code, d.kind, d.variant)
+          ],
+          [
+            (ProposalCode.n3, ProposalDecisionKind.accepted,
+                ProposalVariant.gentle),
+            (ProposalCode.t1, ProposalDecisionKind.tooMuch, null),
+          ]);
+      expect(shown(), ['n1', 'r1']);
+    });
+  });
+}

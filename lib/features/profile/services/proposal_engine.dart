@@ -70,9 +70,12 @@ bool _heldBack(ProposalDecision? d, DateTime? today) {
     case ProposalDecisionKind.notNow:
     case ProposalDecisionKind.tooMuch:
       final day = parseDayKey(d.day);
+      // No readable today: hold back (code review of PR 595, finding 8; a
+      // declined card must not come straight back).
+      if (today == null) return true;
       // An unreadable day, or one after today (a clock set back), holds
       // nothing back: the card may come back early, never stay away for good.
-      if (day == null || today == null || day.isAfter(today)) return false;
+      if (day == null || day.isAfter(today)) return false;
       return today.difference(day).inDays < returnDaysOf(d.code);
   }
 }

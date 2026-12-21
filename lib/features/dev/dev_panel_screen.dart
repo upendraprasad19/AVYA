@@ -322,7 +322,9 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
   /// AS3a: the only writer of `enable_proposals` (default OFF; it reads ON only
   /// with the Captain's Log ON too). The invalidate redraws an open Profile.
   Future<void> _toggleProposals() async {
-    final next = !ProposalsFlag.enabled;
+    // The stored switch, not the effective one: with the Captain's Log OFF
+    // the effective flag is always OFF and could never be cleared.
+    final next = !ProposalsFlag.stored;
     await ProposalsFlag.debugSet(next);
     if (!mounted) return;
     ref.invalidate(userProfileProvider);
@@ -523,7 +525,8 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
               _kv(kOneForecastFlag, OneForecastFlag.enabled ? 'ON' : 'OFF'),
               // DEFAULT OFF (AS2b1, OI-299): dark until its flip commit.
               _kv(kCaptainsLogFlag, CaptainsLogFlag.enabled ? 'ON' : 'OFF'),
-              _kv(kProposalsFlag, ProposalsFlag.enabled ? 'ON' : 'OFF'),
+              _kv(kProposalsFlag,
+                  '${ProposalsFlag.stored ? 'stored ON' : 'OFF'}, in effect ${ProposalsFlag.enabled ? 'ON' : 'OFF'}'),
               // DEFAULT ON since 2026-08-05 (e2d6b8) — the kill-switch key is
               // `disable_equipment_exclusions`, so "off" here means killed.
               _kv('equipment exclusions (+ WU-2 gym cardio)',
@@ -572,7 +575,7 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                     () => _toggleCaptainsLog(),
                   ),
                   _btn(
-                    ProposalsFlag.enabled
+                    ProposalsFlag.stored
                         ? 'Turn suggestions OFF'
                         : 'Turn suggestions ON (needs the Captain\'s Log)',
                     () => _toggleProposals(),

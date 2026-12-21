@@ -13,7 +13,9 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_engine.dart';
 
-typedef ProposalDecide = void Function(
+/// True when the decision was recorded; false (signed out, another owner,
+/// the flag off) lets the user tap again.
+typedef ProposalDecide = bool Function(
     ProposalCode code, String key, ProposalDecisionKind kind,
     {ProposalVariant? variant});
 
@@ -36,11 +38,20 @@ class ProposalCard extends StatefulWidget {
 class _ProposalCardState extends State<ProposalCard> {
   Proposal get _p => widget.proposal;
 
-  void _accept(ProposalVariant v) => widget.onDecide(
-      _p.code, _p.key, ProposalDecisionKind.accepted,
-      variant: v);
+  /// One decision per card: a second tap before the card is rebuilt away
+  /// (code review of PR 595, finding 2) is not a second decision.
+  bool _decided = false;
+
+  void _decide(ProposalDecisionKind kind, {ProposalVariant? variant}) {
+    if (_decided) return;
+    _decided = widget.onDecide(_p.code, _p.key, kind, variant: variant);
+  }
+
+  void _accept(ProposalVariant v) =>
+      _decide(ProposalDecisionKind.accepted, variant: v);
 
   Future<void> _notNow() async {
+    if (_decided) return;
     final kind = await showModalBottomSheet<ProposalDecisionKind>(
       context: context,
       backgroundColor: AppColors.card,
@@ -52,7 +63,7 @@ class _ProposalCardState extends State<ProposalCard> {
     );
     // Closed without a reason: no decision. Gone meanwhile: nothing.
     if (kind == null || !mounted) return;
-    widget.onDecide(_p.code, _p.key, kind);
+    _decide(kind);
   }
 
   Widget _button(String label, Key key, WardButtonVariant variant,
@@ -123,21 +134,32 @@ class ProposalReasonSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(ProposalCopy.reasonTitle,
-                style: AppTypography.titleS
-                    .copyWith(color: AppColors.textPrimary)),
+            Semantics(
+              header: true,
+              child: Text(ProposalCopy.reasonTitle,
+                  style: AppTypography.titleS
+                      .copyWith(color: AppColors.textPrimary)),
+            ),
             const SizedBox(height: 8),
             for (final (kind, label) in reasons)
-              InkWell(
-                key: Key('proposal_reason_${kind.name}'),
-                onTap: () => Navigator.of(context).pop(kind),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(label,
-                        style: AppTypography.body
-                            .copyWith(color: AppColors.textPrimary)),
+              Semantics(
+                button: true,
+                child: InkWell(
+                  key: Key('proposal_reason_${kind.name}'),
+                  onTap: () => Navigator.of(context).pop(kind),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(label,
+                              style: AppTypography.body
+                                  .copyWith(color: AppColors.textPrimary)),
+                        ),
+                        const Icon(Icons.chevron_right,
+                            color: AppColors.textDim, size: 20),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -113,6 +113,8 @@ void main() {
       expect(open([p(n3)], [d(n3, k, '2027-13-40')]), [n3], reason: '$k bad');
       expect(open([p(n3)], [d(n3, k, ahead(1))]), [n3], reason: '$k future');
     }
-    expect(open([p(n3)], [d(n3, notNow, today)], 'not a day'), [n3]);
+    // No readable today: a declined card is held back, never let through.
+    expect(open([p(n3)], [d(n3, notNow, today)], 'not a day'), isEmpty);
+    expect(open([p(n3)], [], 'not a day'), [n3]);
   });
 }

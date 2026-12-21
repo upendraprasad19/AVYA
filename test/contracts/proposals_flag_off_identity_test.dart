@@ -61,7 +61,7 @@ void main() {
                     key: 'k',
                     reason: 'r',
                     fullChange: 'f'),
-                onDecide: (_, _, _, {variant}) {}),
+                onDecide: (_, _, _, {variant}) => true),
           ),
         ]),
       ),
