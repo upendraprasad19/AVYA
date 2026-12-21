@@ -393,4 +393,46 @@ void main() {
           FactConfidence.low);
     });
   });
+
+  // AS2b2 (OI-299): what a rate is called. The trend is built by hand.
+  group('weightMovementOf', () {
+    WeightMovement of(double? rate,
+            {double? now = 80, FactConfidence c = FactConfidence.medium}) =>
+        weightMovementOf((
+          confidence: c,
+          kgPerWeek: rate,
+          nowKg: now,
+          earlyDays: 4,
+          lateDays: 4,
+          centreGapDays: 14,
+          fromKey: '2026-11-22',
+          toKey: _today,
+        ));
+
+    test('0.1 kg a week is still steady; a thousandth more is not', () {
+      expect(of(0), WeightMovement.steady);
+      expect(of(0.1), WeightMovement.steady);
+      expect(of(-0.1), WeightMovement.steady);
+      expect(of(0.101), WeightMovement.up);
+      expect(of(-0.101), WeightMovement.down);
+    });
+
+    test('1.5% of the trend weight is still a pace; more is fast', () {
+      // 1.5% of 80 kg is 1.2 kg; of 50 kg, 0.75 kg.
+      expect(of(-1.2), WeightMovement.down);
+      expect(of(-1.201), WeightMovement.fastDown);
+      expect(of(1.2), WeightMovement.up);
+      expect(of(1.201), WeightMovement.fastUp);
+      expect(of(-1.2, now: 50), WeightMovement.fastDown);
+    });
+
+    test('a trend that is not usable has no movement', () {
+      for (final c in [FactConfidence.notEnoughData, FactConfidence.low]) {
+        expect(of(-0.5, c: c), WeightMovement.unknown);
+      }
+      expect(of(-0.5, c: FactConfidence.high), WeightMovement.down);
+      expect(of(null), WeightMovement.unknown);
+      expect(of(-0.5, now: null), WeightMovement.unknown);
+    });
+  });
 }

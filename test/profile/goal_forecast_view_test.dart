@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/utils/weight_trend.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/goal_forecast_view.dart';
 import 'package:icanbefitter/features/profile/widgets/one_forecast_line.dart';
@@ -348,6 +349,22 @@ void main() {
         expect(look.weight, weight, reason: k.name);
       }
     });
+  });
+
+  test('the view carries the trend it was made from, restarted by a goal '
+      'stamp (AS2b2)', () {
+    for (final s in kOneForecastStates) {
+      expect(s.view.trend, weightTrend(s.ins, todayKey: kOneForecastToday),
+          reason: s.name);
+    }
+    final whole = kOnTrackState.view.trend;
+    expect((whole.fromKey, whole.toKey), ('2026-05-25', kOneForecastToday));
+    expect(whole.kgPerWeek, -0.723);
+    final restarted = _view(
+        {...kOnTrackState.profile, kGoalChangedAtKey: '2026-06-04T06:00:00Z'},
+        kOnTrackState.ins);
+    expect(restarted.trend.fromKey, '2026-06-04');
+    expect(restarted.trend.kgPerWeek, isNot(whole.kgPerWeek));
   });
 
   group('for a kind that opens the pace sheet nothing the sheet needs is null',

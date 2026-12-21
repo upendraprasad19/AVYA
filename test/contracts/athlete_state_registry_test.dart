@@ -54,7 +54,9 @@ List<String> ruleUsesOutsideHome(Map<String, String> sources) {
 // `import` / `export`, so a conditional import, a raw-string path, two
 // directives on one line and a `part` are all seen (B-pass delta, note 1).
 const _ruleFileImporters = <String, Set<String>>{
-  'weight_trend.dart': {_forecastHome, _viewHome},
+  // AS2b2 (OI-299): the Captain's Log names the rate (`_logHome`) and words it
+  // (`_logTextHome`); neither may call `weightTrend` (pinned below).
+  'weight_trend.dart': {_forecastHome, _viewHome, _logHome, _logTextHome},
   'goal_forecast.dart': {_viewHome},
   // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
   // AS1c pattern (OI-719): the usual training weekdays state a fact too.
@@ -886,6 +888,29 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     expect(ruleUsesOutsideHome(Map.of(lib)..remove(_viewHome)), isEmpty);
     // The call scan above sees only `name(`. This one sees every spelling.
     expect(ruleFileImportsOutsideAllowlist(lib), isEmpty);
+  });
+
+  // AS2b2 (OI-299): naming a rate is a rule of the trend's file, not of the
+  // forecast, so it is not in [_ruleHomes].
+  test('the readers of weightMovementOf', () {
+    final readers = [
+      for (final e in _dartSources('lib').entries)
+        if (e.key != _trendHome &&
+            RegExp(r'\bweightMovementOf\b').hasMatch(_strip(e.value)))
+          e.key,
+    ]..sort();
+    expect(readers, [_logHome]);
+    final lib = _dartSources('lib');
+    String collapse(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+    String import(String path) => collapse(
+        RegExp(r"import '[^']*weight_trend\.dart'[^;]*;")
+            .firstMatch(_strip(lib[path]!))!
+            .group(0)!);
+    const from = "import 'package:icanbefitter/core/utils/weight_trend.dart'";
+    expect(import(_logHome),
+        '$from show WeightMovement, WeightTrend, kWeightTrendMinCentreGapDays, '
+        'weightMovementOf;');
+    expect(import(_logTextHome), '$from show WeightMovement;');
   });
 
   test('the export chain hands a screen two types and the kind predicates, '

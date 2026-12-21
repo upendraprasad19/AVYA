@@ -9,8 +9,11 @@
 // Pure: no Hive, no Riverpod, no clock of its own. The caller passes `now` and the
 // body-fat kill-switch value (`configBox['disable_bodyfat_calc'] == true`, the same
 // read `ProfileNotifier.recalculateTargets` makes).
+import 'package:icanbefitter/core/utils/weight_units.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
+
+export 'package:icanbefitter/core/utils/weight_units.dart' show kLbsPerKg;
 
 /// Rounds to one decimal, the precision of the target field.
 double _tenths(double v) => (v * 10).round() / 10;
@@ -83,9 +86,6 @@ double? targetPrefill({
   }
   return goalTargetSeed(goal: goal, currentKg: cur);
 }
-
-/// The pounds-per-kilogram factor the Edit Profile form has always used.
-const double kLbsPerKg = 2.20462;
 
 /// The kg a form field SAVES. A field whose text is still the one the form put
 /// there (its initial text, or a prefill) is saved as the exact stored kg, never

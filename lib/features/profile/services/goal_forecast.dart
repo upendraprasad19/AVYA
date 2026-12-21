@@ -7,8 +7,8 @@
 // (target_weight_check.dart), `BmrCalculator.projectGoalDate` (the plan
 // arithmetic) and the Maintain words of `WeightCalloutCopy`.
 //
-// No screen reads this file yet: the surfaces arrive with AS1b3, behind
-// `enable_one_forecast`.
+// `goalForecastViewOf` is its one reader; the screens that print the sentence
+// are behind `enable_one_forecast` (AS1b3).
 
 import 'package:icanbefitter/core/copy/weight_callout_copy.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
@@ -42,14 +42,6 @@ enum ForecastKind {
   /// Maintain, outside the window.
   maintainOffTarget,
 }
-
-/// A trend rate toward the goal at or under this (kg per week) is "no clear
-/// movement": a 28-day rate cannot be told from zero below it.
-const double kForecastFloorKgPerWeek = 0.1;
-
-/// A trend rate above this share of body weight per week is not forecast from
-/// (illness, water or a one-off step): twice the fastest pace the app offers.
-const double kTrendMaxSharePerWeek = 0.015;
 
 /// `behind` needs the trend to take MORE than this many times the plan's days...
 const int kBehindFactor = 2;

@@ -130,7 +130,8 @@ void main() {
     expect(find.byType(CaptainsLogScreen), findsOneWidget);
     expect(c.exists(captainsLogProvider), isTrue);
     expect(find.text('NOT ENOUGH DATA YET'), findsWidgets);
-    expect(c.exists(goalForecastProvider), isFalse);
+    expect(c.exists(goalForecastProvider), isTrue,
+        reason: 'the weight entry reads the trend it carries');
 
     // OFF again deletes the key.
     unawaited(CaptainsLogFlag.debugSet(false));
@@ -138,7 +139,8 @@ void main() {
     expect(HiveService.instance.configBox.containsKey(kCaptainsLogFlag), isFalse);
   });
 
-  test('one writer of the flag in lib/, and no forecast file in this landing',
+  test('one writer of the flag in lib/, and the only forecast reader of '
+      'the Log is its provider',
       () {
     final writers = <String>[];
     final forecast = <String>[];
@@ -149,11 +151,12 @@ void main() {
       final src = f.readAsStringSync();
       if (src.contains('CaptainsLogFlag.debugSet(')) writers.add(f.path);
       if (f.path.contains('captains_log') &&
-          RegExp('goal_forecast|weight_trend|one_forecast').hasMatch(src)) {
+          RegExp('goal_forecast|one_forecast').hasMatch(src)) {
         forecast.add(f.path);
       }
     }
     expect(writers, ['lib/features/dev/dev_panel_screen.dart']);
-    expect(forecast, isEmpty);
+    expect(forecast,
+        ['lib/features/profile/providers/captains_log_provider.dart']);
   });
 }

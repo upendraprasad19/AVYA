@@ -197,8 +197,12 @@ pending:
       is never created (test/profile/captains_log_profile_row_test.dart). The
       only writer is the debug-only dev panel; sign-out clears configBox.
       FLIP: its own commit with the full x2 review, bpass: accepted and the
-      founder's go on the words and the bars (OQ-AS2). ORDER: after AS2b2 (the
-      weight entry), AS2c (the Home card) and AS2d (the bonus signals) are
+      founder's go on the words and the bars (OQ-AS2), the two lines for a
+      weight that moves faster than 1.5% a week among them, and on whether
+      the quality chip may stand beside "Going down" for an underweight or
+      under-18 profile. The weight entry
+      (AS2b2, plan docs/plans/athlete-state-as2b2-weight-direction.md) creates
+      goalForecastProvider while this flag is on. ORDER: after AS2c (the Home card) and AS2d (the bonus signals) are
       merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
       captains_log_flag.dart, the route's redirect, the condition and Photos'
       conditional border in profile_content.dart, the dev-panel row and toggle,
