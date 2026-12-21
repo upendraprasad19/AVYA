@@ -48,7 +48,7 @@ void main() {
 
     // Scan all of lib/features for files that contain provider declarations
     // and user-scoped reads. Not limited to /providers/ subdirs because
-    // some widgets (e.g. insight_card.dart) declare top-level providers.
+    // some other files (e.g. custom_food_estimator.dart) declare top-level providers.
     final scanRoot = Directory('lib/features');
 
     final violations = <String>[];

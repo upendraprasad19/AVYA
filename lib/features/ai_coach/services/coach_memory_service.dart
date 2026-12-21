@@ -23,7 +23,6 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import '../models/coach_memory.dart';
 import 'identity_signal_detector.dart';
-import 'pattern_detector.dart';
 
 /// Identity heuristics + coaching-notes extraction for the AI Coach.
 ///
@@ -189,16 +188,5 @@ class CoachMemoryService {
   Future<void> markGreetedToday() async {
     await MigratedKey.write(
         'last_ai_greeting_date', istDateStr(DateTime.now()));
-  }
-
-  /// Returns the top insight for the dashboard card (highest severity).
-  CoachingInsight? getTopInsight() {
-    try {
-      final insights = PatternDetector.instance.analyze();
-      return insights.isNotEmpty ? insights.first : null;
-    } catch (e) {
-      debugPrint('[CoachMemoryService.getTopInsight] $e');
-      return null;
-    }
   }
 }
