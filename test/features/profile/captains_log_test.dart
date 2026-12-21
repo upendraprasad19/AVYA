@@ -131,8 +131,8 @@ void main() {
     const time = 'Counts from the day your goal was last set. Shows after about '
         'three weeks of regular weigh-ins.';
     String needs(int days) =>
-        'Needs weigh-ins spread over the last $days days: four days in the '
-        'first half, four in the second, one in the last week.';
+        'Needs weigh-ins spread well over the last $days days: at least '
+        'four days in the first half, four in the second, one in the last week.';
 
     test('daily weigh-ins over 28 days, in kg and in lbs', () {
       final e = weightDirectionEntry(trendOf(daily), metric: true);
@@ -169,13 +169,14 @@ void main() {
       final d = captainsLogTextOf(down);
       expect(d.lines, ['Down more than 1.5% of your weight a week.']);
       expect(
-          d.detail,
-          'Often water or a change of scale. If it goes on, check that you are '
-          'eating enough.');
+          d.detail, 'If it goes on, check that you are eating enough.');
       expect(d.chip, isNull);
       final u = weight(rated(1.3));
       expect(u.lines, ['Up more than 1.5% of your weight a week.']);
-      expect(u.detail, 'Often water or a change of scale.');
+      expect(
+          u.detail,
+          'Weigh-ins on the same scale, at the same time of day, compare '
+          'best.');
       expect(u.chip, isNull);
     });
 

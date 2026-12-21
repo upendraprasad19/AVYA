@@ -7,6 +7,7 @@ review_rounds: 2
 ground_truth_verified: true
 verdict: converged
 bpass: pending
+bpass_review: docs/reviews/e1fd407b2-review.md
 ---
 
 # Plan-review record: AS2b2, the WEIGHT DIRECTION entry of the Captain's Log (OI-299, device half), platform, dark

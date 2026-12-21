@@ -165,8 +165,7 @@ void main() {
     expect(await textsOf(tester, CaptainsLogKind.weightDirection), [
       'WEIGHT DIRECTION',
       'Down more than 1.5% of your weight a week.',
-      'Often water or a change of scale. If it goes on, check that you are '
-          'eating enough.',
+      'If it goes on, check that you are eating enough.',
     ]);
   });
 

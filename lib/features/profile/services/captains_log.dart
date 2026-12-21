@@ -75,8 +75,9 @@ class WeightDirectionReading extends CaptainsLogReading {
   /// the goal was set is after today.
   final int windowDays;
 
-  /// Under this many days not even daily weigh-ins give a usable trend: the two
-  /// halves' middle days are half the window apart.
+  /// Under this many days daily weigh-ins never give a usable trend: the two
+  /// halves' middle days are half the window apart. (Weigh-ins bunched at both
+  /// ends can, from 14 days or so; the entry is then known and nobody asks.)
   bool get windowTooShort => windowDays < 2 * kWeightTrendMinCentreGapDays;
 }
 

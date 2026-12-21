@@ -280,7 +280,7 @@ void main() {
       c.invalidate(goalForecastProvider);
       await c.pump();
       expect(lines(sub.read()).single,
-          startsWith('Needs weigh-ins spread over the last 28 days'));
+          startsWith('Needs weigh-ins spread well over the last 28 days'));
     });
 
     test('a change of unit alone changes the words; another profile write does '

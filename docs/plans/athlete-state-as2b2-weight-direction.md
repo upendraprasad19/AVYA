@@ -39,10 +39,10 @@ New in `captains_log.dart`: `WeightDirectionReading({required WeightMovement mov
 |---|---|---|---|---|
 | `down` / `up` | known | `Going down about 0.4 kg a week` / `Going up about 0.4 kg a week` | D | by confidence |
 | `steady` | known | `Holding steady` | D | by confidence |
-| `fastDown` | noPattern | `Down more than 1.5% of your weight a week.` | `Often water or a change of scale. If it goes on, check that you are eating enough.` | NONE |
-| `fastUp` | noPattern | `Up more than 1.5% of your weight a week.` | `Often water or a change of scale.` | NONE |
+| `fastDown` | noPattern | `Down more than 1.5% of your weight a week.` | `If it goes on, check that you are eating enough.` | NONE |
+| `fastUp` | noPattern | `Up more than 1.5% of your weight a week.` | `Weigh-ins on the same scale, at the same time of day, compare best.` | NONE |
 | `unknown`, window under 20 days | needsMore | `Counts from the day your goal was last set. Shows after about three weeks of regular weigh-ins.` | none | NOT ENOUGH DATA YET |
-| `unknown`, window 20 to 28 days | needsMore | `Needs weigh-ins spread over the last N days: four days in the first half, four in the second, one in the last week.` | none | NOT ENOUGH DATA YET |
+| `unknown`, window 20 to 28 days | needsMore | `Needs weigh-ins spread well over the last N days: at least four days in the first half, four in the second, one in the last week.` | none | NOT ENOUGH DATA YET |
 | no window (`fromKey` or `toKey` null: today's key unreadable; cannot happen today) | failed: `weightDirectionEntry` throws, so it is reported once like any other failure | the shared failed line | none | none |
 
 D = `The middle of your later weigh-ins against the middle of your earlier ones, over the last N days.` N = `windowDays`.
@@ -74,7 +74,7 @@ They use other rules on the same weigh-ins, on purpose. `athlete-state.md` gets 
 | Forecast sentence (dark) | movement toward the target | away from the target it says "no clear movement toward" |
 | A one-off step (new scale) | the trend's known limit (`weight_trend.dart` header) | the entry reads a rate until the window passes it |
 
-The detail line D (over the last N days, the middle of the later against the earlier) is what tells the user why they differ. Coach: no tool states a weekly rate; `coach-one-rule.md` gets a `none:` note.
+The detail line D (over the last N days, the middle of the later against the earlier) is what tells the user why they differ. Coach: no tool states a weekly rate; that is said in `athlete-state.md` (`coach-one-rule.md` has rows for tools and functions only).
 
 ## D6. Tests (each red before the code)
 
@@ -129,3 +129,5 @@ Round 2, a fresh seat: `needs-changes`, no P0.
 | P3 the chip as praise; "eating enough" | on the founder's list with the other words |
 
 Confirming pass (the round 2 seat, on v3): `converged`, no P0 to P2. Its P3 notes: the doc of `reading`, the null window throws, the `select` first, a bunched case in T3: folded above (its note on a first commit fell away with the single commit). The platform tier comes from the documents this landing edits; the record carries `bpass: accepted`.
+
+**Code review (PR 589, `docs/reviews/e1fd407b2-review.md`).** One P2, four P3, no P0 or P1. The words of a fast change lost "Often water or a change of scale": a fast reading rests on eight weigh-in days or more, so the comfort had no ground. The line asking for weigh-ins says "at least" and "spread well", because the four, four and one days are needed and not always enough.
