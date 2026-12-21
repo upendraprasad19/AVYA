@@ -1,6 +1,6 @@
 # AS1c session changes: the cloud copy (OI-718)
 
-**Status:** v3.1, CONVERGED (the confirming pass on v3: `converged`, no P0 to P2, four P3 notes folded here). **Branch / worktree:** `as1c-session-changes-sync` (base `main` `bbbe896cd`). **Programme:** Captain's Log (design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md` §5 AS1c). **Tier:** L (schema and sync), blast radius platform. **Execution mode:** inline, one worktree.
+**Status:** v3.1, CONVERGED; the founder's go given and the table applied 2026-12-21 (the confirming pass on v3: `converged`, no P0 to P2, four P3 notes folded here). **Branch / worktree:** `as1c-session-changes-sync` (base `main` `bbbe896cd`). **Programme:** Captain's Log (design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md` §5 AS1c). **Tier:** L (schema and sync), blast radius platform. **Execution mode:** inline, one worktree.
 
 **Founder answer OQ-AS1 (2026-12-20): YES.** What the user changed in a session survives a reinstall. The store on the device is OI-717 (merged, PR 585). This plan adds its table, its push and its restore, and nothing that reads the facts. Starting point: "Carried to the OI-718 plan" in `docs/plans/athlete-state-as1c-session-changes.md`; the table at the end of this plan answers each carried item.
 
@@ -21,7 +21,7 @@
 
 ## Design
 
-### D1. The table (migration 216 by today's count, reviewed as `test/sql/user_session_changes_draft.sql`)
+### D1. The table (`supabase/migrations/216_user_session_changes.sql`, applied 2026-12-21 10:10 IST; reviewed as a draft under `test/sql/`)
 
 One row per session, not per day: two devices that both trained on one day hold different ids, so their rows never overwrite each other.
 

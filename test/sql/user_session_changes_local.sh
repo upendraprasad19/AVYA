@@ -2,7 +2,7 @@
 # Local proof of the user_session_changes migration (OI-718, plan docs/plans/athlete-state-as1c-session-changes-sync.md
 # D1). LOCAL ONLY: it creates and drops databases inside ONE docker container and never connects to the live project.
 #
-#   sh test/sql/user_session_changes_local.sh [migration-file]   # default: the minted migration if present, else the draft
+#   sh test/sql/user_session_changes_local.sh [migration-file]   # default: the applied migration
 #
 # Steps: (1) the container is started if absent; (2) a replica with public.users, the default grants of a Supabase
 # project on schema public and auth.uid() reading the request claim; (3) the migration once, without a transaction around it (its own block must be
@@ -13,10 +13,7 @@ set -eu
 
 CONTAINER=oi718-pgtest
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-MIG=$(ls "$ROOT"/supabase/migrations/*_user_session_changes.sql 2>/dev/null | head -1 || true)
-DRAFT="$ROOT/test/sql/user_session_changes_draft.sql"
-if [ -n "$MIG" ] && [ -f "$MIG" ]; then DEFAULT="$MIG"; else DEFAULT="$DRAFT"; fi
-FN="${1:-$DEFAULT}"
+FN="${1:-$ROOT/supabase/migrations/216_user_session_changes.sql}"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
