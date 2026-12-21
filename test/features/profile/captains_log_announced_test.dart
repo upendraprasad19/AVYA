@@ -20,6 +20,8 @@ void main() {
       'loggingDays',
       'proteinMeal',
       'favouriteFoods',
+      'usualSleep',
+      'usualSteps',
     ]);
     expect(CaptainsLogAnnounced.key, 'captains_log_announced');
   });
@@ -85,6 +87,6 @@ void main() {
     expect(
         line(CaptainsLogKind.values),
         'Your logs now show: training days, weight direction, food logging, '
-        'protein by meal and usual foods.');
+        'protein by meal, usual foods, usual sleep and usual steps.');
   });
 }

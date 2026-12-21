@@ -1,13 +1,16 @@
 // AS2b1 (OI-299): the Captain's Log of the signed-in user. Plan
 // docs/plans/athlete-state-as2b-captains-log-screen.md, D4, D5; the weight entry:
-// athlete-state-as2b2-weight-direction.md, D1, D4.
+// athlete-state-as2b2-weight-direction.md, D1, D4; usual sleep and steps:
+// athlete-state-as2d4-bonus-entries.md, D3.
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -22,6 +25,7 @@ import 'package:icanbefitter/features/train/services/training_pattern.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/captains_log.dart';
+import '../services/health_habits.dart';
 import 'goal_forecast_provider.dart';
 import 'profile_provider.dart';
 
@@ -45,7 +49,9 @@ CaptainsLogKind? debugFailCaptainsLogKind;
 /// list after every workout write; the streak number is no signal, it often
 /// stays equal). The weight entry takes its today with the trend, the others
 /// theirs from the food history, so those speak of one day; when that history
-/// cannot be read, all but the weight are `failed`.
+/// cannot be read, the four that need it are `failed`. Usual sleep and steps
+/// have no signal: they are read anew each time the log is built, which is when
+/// it opens and when Home looks.
 final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
   final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
   if (token == '<anon>') return null;
@@ -57,7 +63,7 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
   late final logging = loggingConsistency(
       [for (final j in history.days) j.day], history.todayKey);
 
-  CaptainsLogEntry build(CaptainsLogKind kind) {
+  CaptainsLogEntry? build(CaptainsLogKind kind) {
     if (debugFailCaptainsLogKind == kind) throw StateError('test: $kind');
     switch (kind) {
       case CaptainsLogKind.trainingDays:
@@ -92,6 +98,13 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
           },
           windowDays: logging.windowDays,
         );
+      case CaptainsLogKind.usualSleep:
+        return usualSleepEntry(usualSleep(
+            HealthReadService.instance.sleepHoursByDay(), istTodayStr()));
+      case CaptainsLogKind.usualSteps:
+        final health = HealthReadService.instance;
+        return usualStepsEntry(usualSteps(health.stepsByDay(), istTodayStr(),
+            checkedOn: health.stepsCheckedOn()));
     }
   }
 

@@ -206,8 +206,10 @@ pending:
       docs/plans/athlete-state-as2c-home-news.md) hangs on this flag too: OFF,
       Home's list has the children it had and captainsLogNewsProvider is never
       created (test/home/captains_log_news_slot_test.dart). Its title and its
-      sentence are on the founder's list of words. ORDER: after AS2d (the bonus
-      signals) is merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
+      sentence are on the founder's list of words. Usual sleep and usual steps
+      (AS2d4, plan docs/plans/athlete-state-as2d4-bonus-entries.md) are two more
+      entries behind it; their words and bars are on the same list. ORDER: after
+      AS2d is merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
       captains_log_flag.dart, the route's redirect, the condition and Photos'
       conditional border in profile_content.dart, the dev-panel row and toggle,
       the condition of the slot's one line in home_screen.dart, the flag's

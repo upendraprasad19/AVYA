@@ -8,6 +8,7 @@ import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
 import 'package:icanbefitter/features/nutrition/services/nutrition_history_views.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
+import 'package:icanbefitter/features/profile/services/health_habits.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
 
 const none = FactConfidence.notEnoughData;
@@ -323,9 +324,21 @@ void main() {
         CaptainsLogKind.loggingDays,
         CaptainsLogKind.proteinMeal,
         CaptainsLogKind.favouriteFoods,
+        CaptainsLogKind.usualSleep,
+        CaptainsLogKind.usualSteps,
       ]);
       expect(log.hasKnown, isFalse);
       expect(log.hasFailed, isFalse);
+    });
+
+    test('an entry the user has no data for is left out', () {
+      final log = captainsLogOf(
+          (k) => k == CaptainsLogKind.usualSleep ? null : entry(k),
+          onError: (_, _, _) => fail('no error'));
+      expect([for (final e in log.entries) e.kind], [
+        for (final k in CaptainsLogKind.values)
+          if (k != CaptainsLogKind.usualSleep) k,
+      ]);
     });
 
     test('one entry that throws is failed and told; the others stand', () {
@@ -343,13 +356,80 @@ void main() {
       ], [
         (CaptainsLogKind.loggingDays, CaptainsLogState.failed),
       ]);
-      expect(log.entries.length, 5);
+      expect(log.entries.length, 7);
       expect(log.hasKnown, isTrue);
       expect(log.hasFailed, isTrue);
       final t = captainsLogTextOf(log.entries
           .singleWhere((e) => e.state == CaptainsLogState.failed));
       expect(t.lines, ['This entry could not be read.']);
       expect(t.chip, isNull);
+    });
+  });
+
+  group('usual sleep and usual steps (AS2d4)', () {
+    UsualFact fact(double middle, FactConfidence c, [int days = 12]) =>
+        (count: days, middle: middle, confidence: c);
+    CaptainsLogText sleep(double hours, [FactConfidence c = medium]) =>
+        captainsLogTextOf(usualSleepEntry(fact(hours, c, 19))!);
+    CaptainsLogText steps(double count, [FactConfidence c = medium]) =>
+        captainsLogTextOf(usualStepsEntry(fact(count, c))!);
+
+    test('no fact, no entry', () {
+      expect(usualSleepEntry(null), isNull);
+      expect(usualStepsEntry(null), isNull);
+    });
+
+    test('the words, the chip and the count behind them', () {
+      final s = sleep(6.83);
+      expect([s.title, ...s.lines, s.detail, s.chip], [
+        'USUAL SLEEP',
+        'About 6h 50m',
+        'The middle of 19 nights in the last 28 days.',
+        'GOOD READING',
+      ]);
+      final w = steps(7431, high);
+      expect([w.title, ...w.lines, w.detail, w.chip], [
+        'USUAL STEPS',
+        'About 7,400 a day',
+        'The middle of 12 days with steps, out of 14.',
+        'STRONG READING',
+      ]);
+    });
+
+    test('rounding: ten minutes from ten, a hundred steps from 1,000', () {
+      String h(double hours) => sleep(hours).lines.single;
+      expect(h(7 + 4 / 60), 'About 7h 0m');
+      expect(h(7 + 5 / 60), 'About 7h 10m');
+      expect(h(7.96), 'About 8h 0m');
+      expect(h(11 / 60), 'About 0h 10m');
+      expect(h(9 / 60), 'About 0h 9m');
+      expect(h(0.001), 'About 0h 1m');
+      String s(double count) => steps(count).lines.single;
+      expect(s(4), 'About 4 a day');
+      expect(s(999), 'About 999 a day');
+      expect(s(1000), 'About 1,000 a day');
+      expect(s(1049), 'About 1,000 a day');
+      expect(s(1050), 'About 1,100 a day');
+      expect(s(10040), 'About 10,000 a day');
+    });
+
+    test('under the bar: what it takes, no number, no reading', () {
+      const none = FactConfidence.notEnoughData;
+      final e = usualSleepEntry(fact(7, none, 3))!;
+      expect(e.state, CaptainsLogState.needsMore);
+      expect(e.reading, isNull);
+      expect(sleep(7, none).lines, [
+        'Shows from $kUsualSleepMedium nights in four weeks, one of them in '
+            'the last week.'
+      ]);
+      expect(kUsualSleepDays, 28, reason: 'the words say 28 and four weeks');
+      expect(steps(7000, none).lines, [
+        'Shows from $kUsualStepsMedium days with steps in two weeks, one of '
+            'them in the last week.'
+      ]);
+      expect(kUsualStepsDays, 14, reason: 'the words say 14 and two weeks');
+      expect(steps(7000, none).chip, 'NOT ENOUGH DATA YET');
+      expect(steps(7000, none).detail, isNull);
     });
   });
 

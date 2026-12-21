@@ -3936,6 +3936,16 @@ concepts:
         line_range: 578-620
         method: _restoreStepsLogs
         semantic: cloud-restore
+      - file: lib/core/services/health_read_service.dart
+        line_range: 257-275
+        method: stepsByDay
+        semantic: historical-series
+        fields_read: [type, steps]
+        notes: |
+          Every day with steps above 0, for the Captain's Log's usual steps
+          (AS2d4), which counts only the 14 days before the stored
+          `steps_reread_on` (`stepsCheckedOn`): a later day may hold a partial
+          count. Test: captains_log_usual_behavioral_test.dart.
     hive:
       box: healthBox
       key_prefix: "step_"
@@ -7846,7 +7856,7 @@ concepts:
           today's date, this reader keys off whichever is iterated
           last.
       - file: lib/core/services/health_read_service.dart
-        line_range: 52-63
+        line_range: 53-64
         method: sleepHoursByDay
         semantic: historical-series
         fields_read: [sleep_hours, duration_hrs]
@@ -7856,7 +7866,8 @@ concepts:
           OI-726) with `sleepHoursForDate`: sleep_hours, else duration_hrs (all a
           restored row has), above 0 and at most 24. Read by the coach snapshot
           (ai_snapshot_builder.dart `_getSleep7d`: sleep_7d and
-          sleep_logs_count_7d). Test: sleep_logs_behavioral_test.dart.
+          sleep_logs_count_7d) and by the Captain's Log's usual sleep (AS2d4).
+          Test: sleep_logs_behavioral_test.dart.
       - file: lib/core/services/sync/sync_health.dart
         line_range: 311-361
         method: _syncSleepLogs (push)
@@ -9218,7 +9229,7 @@ concepts:
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()).last]
       - file: lib/core/services/health_read_service.dart
-        line_range: 33-36
+        line_range: 34-37
         method: latestWeightKg
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()).last.weight]
