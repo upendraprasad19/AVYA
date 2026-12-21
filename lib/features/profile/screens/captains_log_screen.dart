@@ -11,16 +11,39 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
+import '../providers/captains_log_news_provider.dart';
 import '../providers/captains_log_provider.dart';
 import '../services/captains_log.dart';
+import '../services/captains_log_flag.dart';
 import '../widgets/captains_log/captains_log_entry_card.dart';
 
-class CaptainsLogScreen extends ConsumerWidget {
+class CaptainsLogScreen extends ConsumerStatefulWidget {
   const CaptainsLogScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final log = ref.watch(captainsLogProvider) ?? const CaptainsLog([]);
+  ConsumerState<CaptainsLogScreen> createState() => _CaptainsLogScreenState();
+}
+
+class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
+  bool _told = false;
+
+  /// Once per opening, after the first frame with a log: what is on it is not
+  /// news on Home any more (AS2c). The switch is asked first, so the notifier
+  /// is not even created while it is off.
+  void _tellHome(CaptainsLog log) {
+    if (_told || !CaptainsLogFlag.enabled) return;
+    _told = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(captainsLogNewsProvider.notifier).opened(knownKindsOf(log));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final read = ref.watch(captainsLogProvider);
+    if (read != null) _tellHome(read);
+    final log = read ?? const CaptainsLog([]);
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(

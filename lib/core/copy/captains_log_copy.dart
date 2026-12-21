@@ -17,6 +17,14 @@ class CaptainsLogCopy {
   static const String chipStrong = 'STRONG READING';
   static const String chipNeedsMore = 'NOT ENOUGH DATA YET';
 
+  // ── Home's notice (AS2c): which entries are new, never a value ──
+  static const String newsTitle = "NEW IN YOUR CAPTAIN'S LOG";
+  static const String newsDismiss = 'Dismiss';
+
+  /// [titles] are entry titles; the sentence says them in lower case.
+  static String newsLine(List<String> titles) => 'Your logs now show: '
+      '${_and([for (final t in titles) t.toLowerCase()])}.';
+
   static const String failed = 'This entry could not be read.';
   static const String tryAgain = 'TRY AGAIN';
 
@@ -37,10 +45,13 @@ class CaptainsLogCopy {
   /// ISO weekdays, ascending: `Mon, Wed and Fri`; all seven: `Every day`.
   static String trainingDays(List<int> weekdays) {
     if (weekdays.length == 7) return 'Every day';
-    final names = [for (final w in weekdays) _days[w - 1]];
-    if (names.length < 2) return names.join();
-    return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+    return _and([for (final w in weekdays) _days[w - 1]]);
   }
+
+  /// `a`; `a and b`; `a, b and c`.
+  static String _and(List<String> names) => names.length < 2
+      ? names.join()
+      : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 
   /// [hour] 0 to 23, IST.
   static String trainingHour(int hour) =>
