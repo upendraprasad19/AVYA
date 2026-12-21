@@ -6,7 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/86b94837f-review.md
 ---
 
 # Plan-review record: AS2d3, a night synced while asleep gets its full hours (OI-695), account
@@ -20,3 +21,5 @@ It states what the seats reported. All read the code and the plugin's source; no
 **Confirming pass (the same seat, on v3).** One P2 left (one sentence still named the row's IST day) and four P3, folded in v3.1, which the seat did not read.
 
 **Tier.** Account by the classifier. No migration, no deploy, no server change.
+
+**B-pass.** A Sonnet seat on 5b7b7e29e (no P0/P1, 2 P2, 4 P3), fixed or stated in 86b94837f; a delta pass by the same seat (2 P3, stale cites in diagnose 7b3e90), fixed in the acceptance commit. Accepted by the author under the founder's delegation: `docs/reviews/86b94837f-review.md`.
