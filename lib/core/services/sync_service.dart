@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/telemetry/telemetry_event_kinds.dart';
 import 'package:icanbefitter/core/services/completed_title_healer.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
     show
@@ -1154,6 +1155,18 @@ class SyncService {
   /// Non-fatal — telemetry failure is swallowed (queue has already
   /// removed the op).
   Future<void> _sendDeadLetterTelemetry(PendingSyncOp op) async {
+    if (ErrorTelemetry.batcher?.offer(
+          opType: op.opType,
+          kind: TelemetryKind.error,
+          errorCode: op.lastErrorCode ?? 'UnknownError',
+          message: op.lastErrorMessage,
+          retryCount: op.retryCount,
+          clientVersion: _currentClientVersion(),
+          platform: _currentPlatform(),
+        ) ??
+        false) {
+      return;
+    }
     try {
       // BUG-C (d3a1c7): refresh the session before the authed EF invoke so a
       // stale access token doesn't 401 (telemetry was silently lost).
@@ -1283,6 +1296,7 @@ class SyncService {
       // Drain any telemetry failures that were queued during the previous
       // session because _reportSyncFailure itself hit a network error.
       unawaited(drainTelemetryQueue());
+      unawaited(ErrorTelemetry.batcher?.flush() ?? Future<void>.value());
 
       // Backfill custom-entity ids for pre-F8/F22 entries. Runs at most
       // once — the scan is O(customBox.length) and quick.
@@ -3375,6 +3389,20 @@ class SyncService {
       var message = ErrorTelemetry.redactRowValues(error.toString());
       if (message.length > 2000) {
         message = '${message.substring(0, 2000)}…(truncated)';
+      }
+      // Batched (plan scale1-telemetry-batching): the queue is persisted and
+      // resends by itself, so nothing below runs for a row it takes.
+      if (ErrorTelemetry.batcher?.offer(
+            opType: opType,
+            kind: TelemetryKind.error,
+            errorCode: code,
+            message: message,
+            retryCount: retryCount,
+            clientVersion: _currentClientVersion(),
+            platform: _currentPlatform(),
+          ) ??
+          false) {
+        return;
       }
       // BUG-C (d3a1c7): refresh before the authed EF invoke (stale-token 401
       // was dropping failure telemetry into the void).

@@ -1142,6 +1142,9 @@ class AuthNotifier extends Notifier<AuthState2> {
     if (signedOutId != null) {
       unawaited(ErrorTelemetry.logEvent('auth_signed_out',
           message: 'userId=${signedOutId.substring(0, 8)}'));
+      // Start now; `_teardown` waits for it, bounded, before the wipe.
+      unawaited(ErrorTelemetry.batcher?.flush(force: true) ??
+          Future<void>.value());
     }
     // try/finally, not a plain assignment pair: every step below already
     // swallows its own throw, but an error escaping between them (or the
@@ -1260,6 +1263,10 @@ class AuthNotifier extends Notifier<AuthState2> {
         debugPrint('[auth/signOut] card-outcome push skipped: $e');
       }
     }
+    // The wipe below clears the telemetry queue too. `flush` never throws.
+    await ErrorTelemetry.batcher
+        ?.flush(force: true)
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
     await debugTeardownStepHook?.call('clearAllData');
     if (_stepMayRun(gate, 'clearAllData')) {
       try {

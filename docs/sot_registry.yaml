@@ -1066,7 +1066,7 @@ concepts:
           exactly as sent (normalised, an excess ui member ignored); an absent or empty set
           writes NO key; the legacy-row branch writes none.
       - file: lib/core/services/sync_flags.dart
-        line_range: 216-235
+        line_range: 230-249
         method: loggedUnknownMarkerEnabled
         notes: Opt-out switch, debug builds only, read once (logMeal).
     reader_manifest_complete: true
@@ -1372,7 +1372,7 @@ concepts:
           Rebuilds the context via buildAiContext() between retry
           rounds so the snapshot reflects post-mutation Hive state.
       - file: lib/core/services/sync_service.dart
-        line_range: 1458-1602
+        line_range: 1472-1616
         method: pushSnapshot (coalesced) -> pushSnapshotNow (body)
         semantic: pass-through
         fields_read: [<full context map>]
@@ -2177,7 +2177,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/core/services/sync_service.dart
-        line_range: 1701-1764
+        line_range: 1715-1778
         method: _replayPendingOnboardingSync (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -3439,13 +3439,13 @@ concepts:
           first-time restored row as confirmed, and stamps type food.
     readers:
       - file: lib/core/services/sync_flags.dart
-        line_range: 316-334
+        line_range: 330-348
         method: customFoodAdoptEditEnabled
         semantic: switch read (opt-out; an unreadable box means ON)
         notes: |
           configBox disable_custom_food_adopt_edit; read in exactly two places; removal OI-640.
       - file: lib/core/services/sync_flags.dart
-        line_range: 159-177
+        line_range: 173-191
         method: customFoodEditSyncEnabled
         semantic: switch read (opt-out; an unreadable box means ON)
         notes: |
@@ -3524,7 +3524,7 @@ concepts:
           cancelFor does not swallow: a failed cancel fails the create or edit before the
           put. A NEW custom_food_* writer must call it for the id it writes.
       - file: lib/core/services/sync_service.dart
-        line_range: 250-257
+        line_range: 251-258
         method: _onUserChanged (PendingCustomFoodDeletes.resetForUser + _customItemsSlot.reset)
         semantic: per-account reset, placed beside the b4e7a1 marker
         notes: |
@@ -3550,13 +3550,13 @@ concepts:
         notes: |
           The queue is read once after the rows are in hand; the drained set per row.
       - file: lib/core/services/sync_flags.dart
-        line_range: 237-253
+        line_range: 251-267
         method: customFoodDeleteEnabled
         semantic: switch read (opt-out; an unreadable box means ON)
         notes: |
           configBox disable_custom_food_delete; removal OI-583.
       - file: lib/core/services/sync_service.dart
-        line_range: 883-919
+        line_range: 884-920
         method: kCustomItemRequestTimeout + customItemRequestTimeoutForTests + _customItemsSlot
         semantic: request bound and the single-flight slot
         notes: |
@@ -3777,7 +3777,7 @@ concepts:
         method: syncCommunityItems (the early return, then the old body)
         semantic: no-op by default (hive-write into foodBox / exerciseBox only behind the switch)
       - file: lib/core/services/sync_flags.dart
-        line_range: 141-157
+        line_range: 155-171
         method: communityPullRemovedEnabled
         semantic: kill-switch read (configBox)
       - file: lib/core/services/seed_service.dart
@@ -3976,7 +3976,7 @@ concepts:
       defect this concept exists to fix.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1624-1629
+        line_range: 1631-1636
         method: terms-write block inside _ensureLocalUser (not itself a named method)
         semantic: hive-write
         notes: |
@@ -4182,7 +4182,7 @@ concepts:
         line_range: 1-9999
         method: _syncScheduledWorkouts (confirmed :1778; constructs a SyncSkipIndex(domain: SyncSkipDomain.sched) and drives the FK-resilient upsert through its pushIfChanged closure -- the helper stores index[scheduled_date]=fp ON CONFIRMED ONLY; commit(liveKeys:) prunes to live schedule_ dates + persists after the loop)
       - file: lib/core/services/sync_service.dart
-        line_range: 514-544
+        line_range: 515-545
         method: schedPayloadFingerprint (pure static, byte-identical) + _schedHashSkipDisabled kill-switch getter
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-199
@@ -4418,7 +4418,7 @@ concepts:
         line_range: 237-480
         method: _syncNutritionLogs -> _syncNutritionLogsLegacy (legacy mode only; constructs a SyncSkipIndex(domain: SyncSkipDomain.nlog) and drives the parent + item + vacuum writes through its pushIfChanged closure -- stores index[slotId]=nlogFp ON CONFIRMED FULL-BUNDLE SUCCESS ONLY; commit(liveKeys:) prunes to live slots + persists after the loop, or CLEARS the index entirely when disabled)
       - file: lib/core/services/sync_service.dart
-        line_range: 533-593
+        line_range: 534-594
         method: nlogPayloadFingerprint / nlogHashSkipDisabledFor (pure statics, byte-identical -- plan D4) + _hashSkipKillSwitchOn(SyncSkipDomain) (generic kill-switch reader shared with exlog, replaces the deleted _nlogHashSkipDisabled getter)
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-199
@@ -4536,7 +4536,7 @@ concepts:
         line_range: 1087-1134
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 2915-2963
+        line_range: 2929-2977
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -4793,7 +4793,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2526-2778
+        line_range: 2540-2792
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -4872,7 +4872,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3496-3567
+        line_range: 3524-3595
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -4909,7 +4909,7 @@ concepts:
           never be refetched, because the pull stamps last_community_sync. A pull that
           fills its 10 x 500-row cap emits restore_row_ceiling_hit (community_pull:<table>).
       - file: lib/core/services/sync_flags.dart
-        line_range: 548-568
+        line_range: 562-582
         method: restorePagingFixEnabled
         notes: Opt-out polarity; with the box not open the fix stays ON.
     reader_manifest_complete: false
@@ -5192,7 +5192,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2300-2524
+        line_range: 2314-2538
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -5211,7 +5211,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 2071-2077
+        line_range: 2085-2091
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -7349,20 +7349,20 @@ concepts:
       before the legacy fan-out re-runs the ops.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2227-2245
+        line_range: 2241-2259
         method: _settleRestoreMarker
         notes: |
           The ONE marker writer; the decision is the pure
           `shouldSettleRestoreMarker` (result.succeeded, no streak-critical
           failure, uid non-null, live uid == uid, Hive owner == uid).
       - file: lib/core/services/sync_service.dart
-        line_range: 2258-2282
+        line_range: 2272-2296
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
           core inside `RestoreFailureCollector.run`, heals titles, THEN settles.
       - file: lib/core/services/sync_service.dart
-        line_range: 239-305
+        line_range: 240-306
         method: _onUserChanged
         notes: clears `_restoreSettledUserId` and the withheld reason on an account swap, as its FIRST statement (every later step can throw; B-pass F3).
       - file: lib/core/services/sync/sync_restore_failure_collector.dart
@@ -7380,7 +7380,7 @@ concepts:
           a stale failure from the aborted attempt cannot hold the marker closed
           (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3323-3398
+        line_range: 3337-3426
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -8675,7 +8675,7 @@ concepts:
           failure -> upsert_coach_chat_cleared_at (a swept push), except
           fromSignOut, which only logs coach_chat_cleared_at_push_failed.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1219-1294
+        line_range: 1222-1301
         method: _teardown
         notes: |
           2 s best-effort push (fromSignOut) BEFORE clearAllData wipes userBox.
@@ -9598,7 +9598,7 @@ concepts:
       the payload shape server-side — missing required fields → 400, row not written.
     writers:
       - file: lib/core/services/error_telemetry.dart
-        line_range: 166-266
+        line_range: 202-302
         method: recordNonFatal + logEvent
         notes: both methods POST to log-client-error Edge Function
     reader_manifest_complete: true
@@ -9614,7 +9614,7 @@ concepts:
           rate limit; LOW priority shares a 2000/day budget. Response
           carries rate_limited + next_window_at + priority_lane.
       - file: lib/core/services/error_telemetry.dart
-        line_range: 126-151
+        line_range: 162-187
         method: ErrorTelemetry._maybeHonorRateLimit (client cooldown)
         semantic: flag-check
         fields_read: [rate_limited, next_window_at]
@@ -9657,14 +9657,14 @@ concepts:
       OI-575.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 815-859
+        line_range: 816-860
         method: _ownerBearerFor
         notes: |
           The one place the token is read for a pinned push. Never reads
           ensureFreshToken's return value (its owner check reads currentUser,
           null in unit tests).
       - file: lib/core/services/sync_service.dart
-        line_range: 1482-1602
+        line_range: 1496-1616
         method: pushSnapshotNow
         notes: |
           Pins after compileDailySnapshot(); headers: ownerAuth on both the
@@ -9720,7 +9720,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3341-3341
+        line_range: 3355-3355
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -9738,7 +9738,7 @@ concepts:
           copy of the list. prepare() and send() are seams: the production ones
           are SyncService._supabase.ensureFreshToken and _sendQueuedReport.
       - file: lib/core/services/sync_service.dart
-        line_range: 3293-3322
+        line_range: 3307-3336
         method: drainTelemetryQueue
         semantic: pass-through
         fields_read: []
@@ -9746,7 +9746,7 @@ concepts:
           Called unawaited from checkAndSync (the only caller of which is the
           splash screen). Delegates to the queue unless the switch is engaged.
       - file: supabase/functions/log-client-error/index.ts
-        line_range: 300-420
+        line_range: 301-421
         method: serve handler
         semantic: insert-or-rate-limit
         fields_read: [error_code, error_message, op_type, retry_count, client_version, platform]
@@ -9760,6 +9760,50 @@ concepts:
         - telemetry_resend_pass
         - telemetry_resend_entry
 
+  - concept: telemetry_batch_queue
+    domain: telemetry
+    behavioral_test_path: test/telemetry/telemetry_batcher_test.dart
+    description: |
+      Every telemetry row of a signed-in user waits in syncBox
+      (telemetry_batch_v1) and goes to client_errors as one insert per batch,
+      ON CONFLICT (id) DO NOTHING, so a resend cannot duplicate. Errors wait 30
+      s, product events 15 min; 50 rows, hide/pause, checkAndSync and sign-out
+      also flush. Debug events (telemetry_event_kinds.dart) are not sent unless
+      app_metadata.debug_log_until is in the future. Only a fault in the ROW
+      (22xxx, 23502, 23514) may drop it; every other failure keeps the queue and
+      backs off. Kill switch configBox 'disable_telemetry_batching' runs the
+      one-call-per-row bodies. Plan docs/plans/scale1-telemetry-batching.md.
+    writers:
+      - file: lib/core/services/telemetry/telemetry_batcher.dart
+        line_range: 76-130
+        method: offer
+        notes: |
+          The only way in. Callers: ErrorTelemetry.logEvent / recordNonFatal and
+          SyncService._reportSyncFailure / _sendDeadLetterTelemetry. False means
+          "not taken" and the caller runs its old body; a budget drop is true.
+    reader_manifest_complete: true
+    readers:
+      - file: lib/core/services/telemetry/telemetry_batcher.dart
+        line_range: 172-219
+        method: _flushOnce
+        semantic: send-then-remove-by-id
+        fields_read: [id, uid, op_type, error_code, error_message, retry_count, client_version, platform, event_at]
+        notes: |
+          Sends only the live user's entries; re-reads the box before removing.
+    hive:
+      box: syncBox
+      key: telemetry_batch_v1
+      shape: "{entries: [..], dropped, day, used, used_high}"
+    cloud:
+      table: client_errors
+      columns: [id, user_id, error_code, error_message, op_type, retry_count, client_version, platform, event_at]
+    regression_test: test/telemetry/telemetry_batcher_wire_test.dart
+    telemetry:
+      success_op_types: []
+      failure_op_types:
+        - telemetry_entries_dropped
+        - telemetry_batch_refused
+
   - concept: error_telemetry_helper
     domain: telemetry
     behavioral_test_path: test/contracts/error_telemetry_helper_behavioral_test.dart
@@ -9771,12 +9815,12 @@ concepts:
       UI errors. All calls are fire-and-forget (unawaited or void).
     writers:
       - file: lib/core/services/error_telemetry.dart
-        line_range: 20-424
+        line_range: 22-499
         method: ErrorTelemetry (whole class)
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3323-3398
+        line_range: 3337-3426
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -10064,7 +10108,7 @@ concepts:
         notes: Bumped only where a NEW owner is assigned, never on the same-owner early return.
     readers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1219-1294
+        line_range: 1222-1301
         method: _teardown
         semantic: pass-through
         fields_read: []
@@ -10120,7 +10164,7 @@ concepts:
           runner maps a throw to the ceiling path and calls onCeiling BEFORE the
           recovery.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1084-1205
+        line_range: 1084-1208
         method: signOut / _performSignOut
         semantic: pass-through
         fields_read: []
@@ -16171,7 +16215,7 @@ concepts:
           at :969 (the cloud progress row; both cites re-derived 2026-11-14 from
           the 'current_week': 1 literal, the old 473 / 786 had drifted). NOT routed through the projection (no need).
       - file: lib/core/services/sync_service.dart
-        line_range: 1694-1705
+        line_range: 1708-1719
         method: _replayPendingOnboardingSync (NO LONGER writes current_week)
         notes: |
           B-pass F1: this boot-replay used to pass the frozen Hive current_week
@@ -16428,7 +16472,7 @@ concepts:
           Never throws: an escape here would kill the user's ENTIRE daily
           snapshot via compileDailySnapshot -> pushSnapshotNow, not just prefs.
       - file: lib/core/services/sync_service.dart
-        line_range: 1395-1456
+        line_range: 1409-1470
         method: compileDailySnapshot
         semantic: pass-through
         notes: >
@@ -16766,7 +16810,7 @@ concepts:
         method: signOutInProgress
         semantic: teardown-window-flag
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1084-1205
+        line_range: 1084-1208
         method: signOut
         semantic: set-in-try-clear-in-finally
         notes: >-
@@ -16785,7 +16829,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 3137-3137
+        line_range: 3151-3151
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -16796,7 +16840,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 3160-3164
+        line_range: 3174-3178
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -16806,7 +16850,7 @@ concepts:
           blocks on a citation you shifted). Shifted again by task-20-fix1
           (diagnose a9d3f6, +14 lines, same method) for the same reason.
       - file: lib/core/services/sync_service.dart
-        line_range: 3176-3178
+        line_range: 3190-3192
         method: restoreFailureReason
         semantic: telemetry-reason-split
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
@@ -16822,7 +16866,7 @@ concepts:
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
-        line_range: 3180-3232
+        line_range: 3194-3246
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -16879,7 +16923,7 @@ concepts:
       raw page. Fails SAFE: an empty set sends to nobody, never to everybody.
     writers:
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 181-184
+        line_range: 182-185
         method: eligibility select + gte
         semantic: one-row-gates-and-supplies
       - file: supabase/functions/weekly-recap-ready/index.ts
@@ -16887,7 +16931,7 @@ concepts:
         method: fetchProUserIds call
         semantic: fetched-once-outside-loop
       - file: supabase/functions/weekly-recap-ready/index.ts
-        line_range: 179-180
+        line_range: 180-181
         method: proUsers filter + skipped tally
         semantic: filter-before-send
       - file: supabase/functions/_shared/subscription.ts
@@ -17309,7 +17353,7 @@ concepts:
       the URL out from under a later read.
     writers:
       - file: lib/main.dart
-        line_range: 122-135
+        line_range: 126-139
         method: "main() — kIsWeb capture block"
         semantic: captures-Uri.base-before-GoRouter-boots
     readers:

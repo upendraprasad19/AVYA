@@ -7989,3 +7989,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause**: `actions/setup-java` builds the cache key from the repository's own Gradle files only (`.github/workflows/test.yml:779`, `cache: 'gradle'`). A Flutter plugin's Gradle file lives in the pub cache, so a plugin bump changes what is downloaded but not the key; a run with an exact key hit does not save the cache again. The missing files are therefore downloaded on every run. The order fits: the cache was saved on `main` at 04:50Z and the bump reached `main` at 05:08Z the same day (merge `eecb4360f`).
 - **Fix**: add `cache-dependency-path` to that step, listing the present Gradle patterns plus `pubspec.lock`, so a plugin bump makes a new cache. Proof: the first run on `main` saves a new cache, and a later run's log downloads nothing from `io/ktor`. It lowers the number of requests to Maven Central; it cannot rule out a 429 on the run that fills a new cache.
 - **Tier**: S (one CI step; no app code).
+
+## OI-723 — Remove the unbatched telemetry path and the disable_telemetry_batching switch
+
+- **Status**: OPEN
+- **Blocked on**: the batched path running on `main` for 14 days with rows arriving
+- **Verified**: 2026-12-21, from the code on branch `scale1-telemetry-batching`
+- **Identified**: 2026-12-21 · filed via mint_oi.sh from branch `scale1-telemetry-batching`
+- **Symptom**: none; clean-up. `ErrorTelemetry.logEvent`/`recordNonFatal`, `_reportSyncFailure` and `_sendDeadLetterTelemetry` keep the one-call-per-row body behind `disable_telemetry_batching`.
+- **Fix**: delete those signed-in bodies, the switch and its tests. Keep the signed-out lane (`callFunctionAnonymous`, six allow-listed names) and `log-client-error` itself, which installed older versions still call.
+- **Tier**: M (platform blast radius: `sync_service.dart`).

@@ -138,6 +138,20 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for batched telemetry (plan `scale1-telemetry-batching`).
+  /// Opt-OUT: `configBox['disable_telemetry_batching'] = true` sends one
+  /// `log-client-error` call per event again. An unreadable box means ON. It
+  /// can only be set from a debug build (OI-95), so a field rollback is a
+  /// revert of the merge.
+  static bool get telemetryBatchingEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_telemetry_batching') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for OI-568 (the community pull is removed, diagnose ac8d4a).
   /// Opt-OUT polarity: the removal is live by default, so
   /// `SyncService.syncCommunityItems` returns before any request or write;
