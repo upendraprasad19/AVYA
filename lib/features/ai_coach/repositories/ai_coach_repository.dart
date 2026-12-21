@@ -17,7 +17,7 @@
 //
 // AiCoachRepository now FORWARDS every call to the right service for
 // back-compat with existing imports (main.dart, ai_coach_provider.dart,
-// insight_card.dart, sync_service.dart). New callers should import the
+// sync_service.dart). New callers should import the
 // specific service directly.
 //
 // Snapshot contract gate note: `scripts/check_snapshot_contract.dart`
@@ -33,7 +33,6 @@ import 'package:meta/meta.dart';
 import '../models/tool_intent_ref.dart';
 import '../services/ai_snapshot_builder.dart';
 import '../services/coach_memory_service.dart';
-import '../services/pattern_detector.dart';
 import 'coach_interaction_repository.dart';
 
 /// Back-compat shim. Forwards to the three new services.
@@ -198,9 +197,6 @@ class AiCoachRepository {
 
   Future<void> markGreetedToday() =>
       CoachMemoryService.instance.markGreetedToday();
-
-  CoachingInsight? getTopInsight() =>
-      CoachMemoryService.instance.getTopInsight();
 
   // ── Composite UI helper kept on the shim (uses both snapshot + state) ──
 

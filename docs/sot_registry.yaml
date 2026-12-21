@@ -1326,7 +1326,7 @@ concepts:
           delegation; existing callers (main.dart, ai_coach_provider,
           sync_service) need no changes.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 61-71
+        line_range: 60-70
         method: buildAiContext (shim forwarder)
         notes: |
           Forwarder kept for back-compat; the snapshot contract gate
@@ -6166,7 +6166,7 @@ concepts:
         semantic: pass-through
         fields_read: [type, id, name, created_at]
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 257-291
+        line_range: 253-287
         method: buildAiContext (saved templates projection)
         semantic: aggregated
         fields_read: [type, name, exercises (compact projection), assigned_days, days_count, exercise_count]
@@ -8045,7 +8045,7 @@ concepts:
         semantic: display-only
         fields_read: [full_name]
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 46-56
+        line_range: 45-55
         method: buildAiContext (user.name field)
         semantic: display-only
         fields_read: [full_name]
@@ -8405,7 +8405,7 @@ concepts:
           Stamps both Hive bool AND profile.onboarding_completed_at
           timestamp before syncing profile via onboarding_sync.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 173-178
+        line_range: 172-177
         method: buildAiContext (onboarding_completed_at P2 marker)
         semantic: latest
         fields_read: [onboarding_completed_at]
@@ -8575,7 +8575,7 @@ concepts:
           recognizes the server's `'[Photo'`/`'[Video'` placeholder-text
           prefix; `mode` is now derived from it instead of hardcoded.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 174-179
+        line_range: 173-178
         method: recentHistoryExchanges (shim forwarder)
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
         line_range: 1016-1425
@@ -8755,7 +8755,7 @@ concepts:
           coach_<ms> rows. Moved out of AiCoachRepository (now thin
           shim). id = 'coach_${DateTime.now().millisecondsSinceEpoch}'.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 74-101
+        line_range: 73-100
         method: saveInteraction (shim forwarder)
         notes: |
           Forwarder retained for back-compat with existing callers
@@ -9235,7 +9235,7 @@ concepts:
         fields_read: [weightEntriesOf(healthBoxMap) date / weight, a non-finite weight dropped, through weighIns]
         notes: OI-538 4e-ii-a2-ii-a; the device weigh-in list of the alert and the nudge signal below.
       - file: lib/features/ai_coach/services/pattern_detector.dart
-        line_range: 218-268
+        line_range: 219-269
         method: _weightTrendAlert
         semantic: aggregated
         fields_read: [deviceWeighIns(healthBox.toMap())]
@@ -9469,14 +9469,14 @@ concepts:
       Cloud: coach_memory.coaching_notes column (pulled on restore).
     writers:
       - file: lib/features/ai_coach/services/coach_memory_service.dart
-        line_range: 80-148
+        line_range: 79-147
         method: extractAndAppendCoachingNotes (CoachMemoryService)
         notes: |
           Tech-debt audit 2026-05-20 finding A10 — canonical extractor
           moved out of AiCoachRepository (now thin shim forwarder).
           Appends to existing notes; runs nightly 11PM IST.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 151-163
+        line_range: 150-162
         method: extractCoachingNotes (shim forwarder)
         notes: |
           Legacy method name preserved on the shim for back-compat.
@@ -10280,7 +10280,7 @@ concepts:
           (pre-#15.4 B2) these were null for new users → "Injuries"
           permanently flagged missing.
       - file: lib/features/ai_coach/repositories/ai_coach_repository.dart
-        line_range: 39-203
+        line_range: 38-199
         method: buildAiContext (profile.* fields)
         semantic: pass-through
         fields_read: [injuries, wake_up_time, preferred_workout_time, physique_focus]
@@ -10550,11 +10550,6 @@ concepts:
       - file: lib/features/nutrition/providers/diet_plan_provider.dart
         line_range: 1-9999
         method: dietPlanProvider
-        semantic: flag-check
-        fields_read: []
-      - file: lib/features/home/widgets/insight_card.dart
-        line_range: 1-9999
-        method: InsightCard widget
         semantic: flag-check
         fields_read: []
     telemetry:
@@ -13495,10 +13490,10 @@ concepts:
         notes: kill-switch + dedup-on-outcome(_weightTrendAlert, the weight_change_rule since 4e-ii-a2-ii-a, so an anchor up to 27 days back hides the nudge more often) + abs(signal)>=0.8 gate + goal-aware copy; emits low-severity CoachingInsight bodyweight_trend_up/down
     reader_manifest_complete: true
     readers:
-      - file: lib/features/home/widgets/insight_card.dart
-        method: build (via topInsightProvider -> AiCoachRepository.getTopInsight)
+      - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
+        method: _getCoachNotices
         semantic: pass-through
-        notes: renders insight.userMessage; a low nudge only surfaces as insights.first when it is the highest-severity insight. Not mounted today (OI-390 check, 2026-10-23), so the nudge has no live surface; the coach snapshot drops low insights.
+        notes: reads PatternDetector.analyze() and drops every low insight, so the nudge reaches neither the coach nor a screen today (the two unmounted cards were deleted, OI-304).
     contract_test_path: test/contracts/bodyweight_trend_nudge_test.dart
 
   - concept: cardio_goal_default
@@ -21605,7 +21600,7 @@ concepts:
         fields_read: [weight_logs.date, weight_logs.weight_kg]
         notes: a failed or thrown read is "unavailable", never an empty week.
       - file: lib/features/ai_coach/services/pattern_detector.dart
-        line_range: 218-268
+        line_range: 219-269
         method: _weightTrendAlert (weight_trend_up / weight_trend_down)
         semantic: aggregated
         fields_read: [deviceWeighIns, weightChangeOver, roundChange, weightChangeLine]

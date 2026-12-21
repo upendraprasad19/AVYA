@@ -4911,16 +4911,6 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 - **Fix**: new `progress-review` EF (thinking on, `MODEL_PRO`, structured JSON, a deterministic findings engine so the model never writes a number — placeholder-only validator, template fallback), new RLS-bearing `progress_reviews` table that is also the quota ledger via unique `(user_id, period_key)` (own-row select, service-role writes, FK cascade), Reports card + `/profile/progress-review` screen, predicted-vs-actual scoreboard. Gating DECIDED 2026-10-06: one free lifetime review, then PRO one per IST month; paywall copy becomes "Monthly Progress Review". The `progress_reviews` migration apply waits on an app privacy policy (OI-310). Ships dark behind `enable_progress_review` + server code constants (env vars are kill-switches only).
 - **Re-scope (2026-12-19)**: lands as AS6c (table, Edge Function, findings contract), AS6d (server safety ports) and AS6e (client screen and the free unlock) of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md` §5 and §9. The findings are built on the device and sent in the request as untrusted input; the reservation ledger, the validator and the template fallback are unchanged. The `free_lifetime` row is also the ledger that unlocks a free user's proposal cards.
 
-## OI-304 — InsightCard and DeepAnalysisCard are never mounted: PatternDetector's user-facing insights (incl. bodyweight_trend_nudge) reach no screen, and ai_coach CLAUDE.md names a dead reader
-
-- **Status**: OPEN
-- **Blocked on**: none for the decision: the founder decided 2026-12-19 to DELETE both widgets (decision 28 of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`); the deletion lands in AS2 of that design
-- **Verified**: 2026-10-04 by grep at `4fef03a7`: `InsightCard(` and `DeepAnalysisCard(` appear only as their own constructors (`insight_card.dart:25`, `deep_analysis_card.dart:24`) — never instantiated; `topInsightProvider` (`insight_card.dart:13`) is watched only inside `InsightCard`. Home renders `AiInsightCard` (`home_screen.dart:746`) from `aiInsightProvider`, a different source. `lib/features/ai_coach/CLAUDE.md:41` and `docs/architecture/ai-coach-detail.md:45` name "home `insight_card.dart`" as the reader of `bodyweight_trend_nudge`.
-- **Identified**: 2026-10-04 · filed via mint_oi.sh from branch `coach-progress-review` (round-1 review of the progress-review spec, finding D-1)
-- **Why**: detectors (e.g. W2.6 `bodyweight_trend_nudge`, kill-switch and all) compute insights no user sees, and the docs claim a reader that does not render — writer/reader drift. A design that routes a new nudge through `PatternDetector` would silently ship nothing.
-- **Fix (to decide)**: either mount the card where intended, or delete the dead widgets + the user-facing-only detectors and correct both docs. Regression: a widget/source test that pins the chosen reader.
-- **Decision (2026-12-19, founder, in chat)**: "Yes, you can delete the two dead insight cards." AS2 deletes `lib/features/home/widgets/insight_card.dart` and `lib/features/ai_coach/widgets/deep_analysis_card.dart` (never the live `CoachDeepAnalysisCard`) and repoints or removes every citation: `purchase_literal_inventory_test.dart:55`, `signed_out_provider_rebuild_behavioral_test.dart:147`, `docs/sot_registry.yaml:10537` and `:13469` (the `bodyweight_trend_nudge` reader), the comments in `ai_coach_repository.dart:20` and `auth_invalidation_contract_test.dart:51`, `lib/features/ai_coach/CLAUDE.md:43`, `docs/architecture/ai-coach-detail.md:45`. `PatternDetector` stays: the coach reads it.
-
 ## OI-305 — Date-of-birth floor is inconsistent (onboarding allows age 10, Edit Profile 13) and sits below the 18 that DPDP children's-data rules key on - age policy needs a founder/counsel decision
 
 - **Status**: OPEN
@@ -7868,7 +7858,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-705 — Captain's Log AS3: no proposal engine, card or synced decision log (accept, decline, revert, outcome)
 
 - **Status**: OPEN
-- **Blocked on**: AS2 of the design (OI-299 device half, OI-304) landing first; the decision table's migration apply needs its own founder go and waits on OI-310's code half
+- **Blocked on**: AS2b and AS2c of the design (OI-299 device half) landing first; the decision table's migration apply needs its own founder go and waits on OI-310's code half
 - **Verified**: 2026-12-19 (design row G18): the only outcome store is the coach-card outbox (`coach_card_outcome_outbox.dart`), built for one first-write-wins event
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: the loop "propose, one tap, measure" (founder decisions 12, 14, 17) has no home, and a decision made on one device must not apply twice on another.
