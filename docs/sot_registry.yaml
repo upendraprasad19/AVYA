@@ -6456,8 +6456,8 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 827-989
-        method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 532)
+        line_range: 831-993
+        method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 558)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart); no test pumps HomeScreen.
@@ -7424,12 +7424,20 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 215-220
+        line_range: 217-222
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
           A debit can now land on a MOUNTED Home (background restore), so the
           freeze notice is checked here as well as from initTab.
+      - file: lib/features/profile/providers/captains_log_news_provider.dart
+        line_range: 1-9999
+        method: CaptainsLogNewsNotifier (the one guard of check, markRead, opened)
+        semantic: flag-check
+        fields_read: [restoreSettledForCurrentUser]
+        notes: |
+          AS2c: no look at the Captain's Log and no note of what was announced
+          before the marker is set, so restored entries are never called new.
       - file: lib/core/services/rank_service.dart
         line_range: 512-576
         method: rankEvaluationInputs (the write path of evaluateAndPromote)
@@ -12053,7 +12061,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 236-258
+        line_range: 238-260
         method: _maybeShowPendingPromotion
         semantic: read
         fields_read: [pending_promotion_rank_code]
@@ -20264,6 +20272,50 @@ concepts:
          build answered for, checked in the same synchronous stretch as the write.
       4. The provider returns null on the anonymous token and with no Hive owner
          before the mark is read.
+  - concept: captains_log_announced
+    domain: auth_profile
+    description: |
+      AS2c, the Home card "new in your Captain's Log" (plan
+      docs/plans/athlete-state-as2c-home-news.md; dark behind
+      enable_captains_log). One userBox key: a Map, CaptainsLogKind.name to the
+      IST day the entry was announced on Home, or `read` (put away, the log
+      opened, or known at the first look). Local only: never pushed, never
+      restored, wiped with the user box at sign-out.
+    writers:
+      - file: lib/features/profile/providers/captains_log_news_provider.dart
+        line_range: 1-9999
+        method: check, markRead, opened
+      - file: lib/features/profile/services/captains_log_announced.dart
+        line_range: 1-9999
+        method: write
+    readers:
+      - file: lib/features/profile/providers/captains_log_news_provider.dart
+        line_range: 1-9999
+        method: captainsLogNewsProvider
+        semantic: display
+        fields_read: [captains_log_announced]
+      - file: lib/features/profile/services/captains_log_announced.dart
+        line_range: 1-9999
+        method: read
+        semantic: display
+        fields_read: [captains_log_announced]
+    regression_test: test/contracts/captains_log_announced_behavioral_test.dart
+    behavioral_test_path: test/contracts/captains_log_announced_behavioral_test.dart
+    hive:
+      box: userBox
+      key_formula: "CaptainsLogAnnounced.key ('captains_log_announced', one exact key) -> Map<String, String> '<kind name>' -> 'YYYY-MM-DD' or 'read'"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. Nothing is read, stored or counted unless the flag is on, the auth token and
+         the Hive owner are those of the build, and
+         SyncService.restoreSettledForCurrentUser is true. Without that marker a
+         reinstall would call old entries new.
+      2. The first look stores a map even when nothing is known (the baseline).
+      3. An unreadable map (the box threw, another shape) means no card and no write.
+      4. The enum names are stored: renaming a CaptainsLogKind announces it again.
+      5. The map is read again for every change, never kept in the notifier: a Hive
+         put is readable at once, so two changes in one stretch both land.
   - concept: schedule_arrangement_stamp
     domain: workout
     description: |
@@ -21923,7 +21975,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 260-284
+        line_range: 262-286
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -22727,11 +22779,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 169-205
+        line_range: 171-207
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 524-527
+        line_range: 530-530
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
