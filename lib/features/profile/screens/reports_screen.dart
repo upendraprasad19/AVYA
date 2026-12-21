@@ -17,7 +17,6 @@ import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
-import 'package:icanbefitter/core/utils/readiness.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
@@ -29,6 +28,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_history_prov
 import '../providers/profile_provider.dart';
 import '../widgets/nutrition_on_target_card.dart';
 import '../services/weekly_report_refresh_policy.dart';
+import '../widgets/readiness_trend_card.dart';
 import '../widgets/report_weight_trend_card.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -438,8 +438,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         _buildWeightTrend(),
         const SizedBox(height: AppSpacing.sectionGap),
 
-        // ⑥ Batch 6 (W3.7) readiness trend (PRO). Hidden until there is data.
-        _buildReadinessTrend(),
+        ReadinessTrendCard(
+            history: HealthReadService.instance.readinessHistory(),
+            todayKey: istTodayStr()),
 
         // Nutrition compliance
         _buildNutritionCompliance(),
@@ -576,80 +577,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ),
       ],
     );
-  }
-
-  // ⑥ Batch 6 (W3.7) — readiness trend. A colored-day strip of its own (NOT
-  // the weight card, which draws weigh-ins). Hidden entirely until there is
-  // ≥1 check-in. FREE for all since 2026-09-01 — the PRO gate and its paywall
-  // teaser were removed when readiness went live (founder decision).
-  Widget _buildReadinessTrend() {
-    final history = HealthReadService.instance.readinessHistory();
-    if (history.isEmpty) return const SizedBox.shrink();
-    // Readiness trends are FREE for all (founder decision 2026-08-31) --
-    // flipping an engine flag must not introduce a monetization surface.
-    // history is newest-first; show the last 14 oldest→newest for the strip.
-    final strip = history.take(14).toList().reversed.toList();
-    final last30 = history.take(30).toList();
-    final green =
-        last30.where((c) => c.level == ReadinessLevel.green).length;
-    final red = last30.where((c) => c.level == ReadinessLevel.red).length;
-
-    final card = Container(
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('Readiness', style: AppTypography.titleS),
-              const Spacer(),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 5,
-            runSpacing: 5,
-            children: [
-              for (final c in strip)
-                Container(
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: _readinessColor(c.level),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '${last30.length} check-ins · $green green · $red red (last 30 days)',
-            style: AppTypography.bodyS.copyWith(color: AppColors.textDim),
-          ),
-        ],
-      ),
-    );
-
-    return Column(children: [
-      card,
-      const SizedBox(height: AppSpacing.sectionGap),
-    ]);
-  }
-
-  Color _readinessColor(ReadinessLevel level) {
-    switch (level) {
-      case ReadinessLevel.green:
-        return AppColors.ok;
-      case ReadinessLevel.yellow:
-        return AppColors.warn;
-      case ReadinessLevel.red:
-        return AppColors.bad;
-    }
   }
 
   Widget _buildWeightTrend() {
