@@ -7858,7 +7858,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-705 — Captain's Log AS3: no proposal engine, card or synced decision log (accept, decline, revert, outcome)
 
 - **Status**: OPEN
-- **Blocked on**: AS2c of the design (the Home card) landing first (AS2b1 and AS2b2, the device half of OI-299, are built); the decision table's migration apply needs its own founder go and waits on OI-310's code half
+- **Blocked on**: AS2 merged (AS2b1, AS2b2 and AS2c, the Home card, are built); before AS3b the founder is asked about the order with the scale and cost programme (2026-12-21); the decision table's migration apply needs its own founder go and waits on OI-310's code half
 - **Verified**: 2026-12-19 (design row G18): the only outcome store is the coach-card outbox (`coach_card_outcome_outbox.dart`), built for one first-write-wins event
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: the loop "propose, one tap, measure" (founder decisions 12, 14, 17) has no home, and a decision made on one device must not apply twice on another.

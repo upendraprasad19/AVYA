@@ -15,14 +15,17 @@ typedef CaptainsLogText = ({
   String? chip,
 });
 
+/// The title of an entry, as on its card.
+String captainsLogTitleOf(CaptainsLogKind kind) => switch (kind) {
+      CaptainsLogKind.trainingDays => CaptainsLogCopy.trainingTitle,
+      CaptainsLogKind.weightDirection => CaptainsLogCopy.weightTitle,
+      CaptainsLogKind.loggingDays => CaptainsLogCopy.loggingTitle,
+      CaptainsLogKind.proteinMeal => CaptainsLogCopy.proteinTitle,
+      CaptainsLogKind.favouriteFoods => CaptainsLogCopy.foodsTitle,
+    };
+
 CaptainsLogText captainsLogTextOf(CaptainsLogEntry entry) {
-  final title = switch (entry.kind) {
-    CaptainsLogKind.trainingDays => CaptainsLogCopy.trainingTitle,
-    CaptainsLogKind.weightDirection => CaptainsLogCopy.weightTitle,
-    CaptainsLogKind.loggingDays => CaptainsLogCopy.loggingTitle,
-    CaptainsLogKind.proteinMeal => CaptainsLogCopy.proteinTitle,
-    CaptainsLogKind.favouriteFoods => CaptainsLogCopy.foodsTitle,
-  };
+  final title = captainsLogTitleOf(entry.kind);
   final (List<String> lines, String? detail) = switch (entry.state) {
     CaptainsLogState.failed => ([CaptainsLogCopy.failed], null),
     CaptainsLogState.needsMore => ([_needsMore(entry)], null),

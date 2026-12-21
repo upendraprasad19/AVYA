@@ -94,8 +94,8 @@ void main() {
         reason: 'a skipped refresh bumps nothing (it cannot starve itself)');
   });
 
-  // B-pass finding 3: a Hive `put` shows in the box only after its disk write,
-  // so writers that are NOT awaited one after the other must still not lose
+  // B-pass finding 3: the revision moves only after the awaited `put`, so
+  // writers that are NOT awaited one after the other must still not lose
   // each other's change. These start the second call while the first one's
   // `put` is in flight.
   test('a refresh that arrives while a capture is still being written does '
