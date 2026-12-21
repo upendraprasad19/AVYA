@@ -8808,3 +8808,12 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 - **Surfaces**: `lib/features/profile/screens/reports_screen.dart` (`_buildReadinessTrend`)
 - **What's wrong**: `history.take(30)` takes the newest 30 check-ins whatever their dates; the line says "(last 30 days)". With a check-in every second day it covers two months, and a user who stopped months ago still reads as checked in this month.
 - **Fix shape**: one rule that counts check-ins by day, used by Reports and by the Captain's Log. Built as `readinessOfLastDays` in `lib/features/profile/widgets/readiness_trend_card.dart`; the Captain's Log uses it in the last step of AS2d.
+
+## OI-724 — Step counts of past days stay at the number of the last sync that day: Health Connect is only ever read for midnight to now
+
+- **Status**: CLOSED 2026-12-21 (diagnose `5d2a7e`)
+- **Verified**: 2026-12-21 (read in the code)
+- **Identified**: 2026-12-21 · filed via mint_oi.sh from branch `as2d1-health-days`
+- **Surfaces**: `lib/core/services/health_sync_service.dart` (`fetchStepsToday`, `_syncToHiveLocked`), read by `today_steps.dart` (today only), `sync_health.dart` (cloud `daily_steps`), `stat_snapshot_service.dart` (`avg_steps_7d`)
+- **What's wrong**: every sync reads "midnight to now" and writes `step_<today>`. A day keeps the number of its last sync: an app opened at 10:00 and not again leaves that day at its 10:00 count for good, on the phone and in the cloud. Nothing re-reads a day that is over, so any average over past days reads too low.
+- **Fix shape**: a sync also re-reads recent days that are over and not yet final. Built as `StepsReread` (plan `docs/plans/athlete-state-as2d2-steps.md`).

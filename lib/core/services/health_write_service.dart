@@ -8,6 +8,8 @@ import '../utils/ist_date.dart';
 import '../utils/readiness.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
+import 'hive_user_session.dart';
+import 'steps_reread.dart' show StepsReread;
 import 'sync_service.dart';
 import 'write_result.dart';
 
@@ -472,6 +474,66 @@ class HealthWriteService {
       return WriteResult.fail(e.toString());
     } finally {
       _releaseLock(lockKey, c);
+    }
+  }
+
+  /// OI-724: raises the step count of a day that is over; the caller is
+  /// [StepsReread]. Never lowers it and never stores 0 (Health Connect answers
+  /// 0 for "no data" too): such a call succeeds and writes nothing.
+  ///
+  /// No lock: nothing is awaited between the checks and the put, and a Hive put
+  /// is readable at once. No sync and no snapshot push of its own: the next
+  /// full sync sends the row, as it sends today's.
+  Future<WriteResult> raisePastSteps({
+    required String dayKey,
+    required int steps,
+    required String owner,
+  }) async {
+    final key = 'step_$dayKey';
+    try {
+      if (HiveUserSession.currentOwnerFullId != owner) {
+        return WriteResult.fail('raisePastSteps: another account');
+      }
+      final box = HiveService.instance.healthBox;
+      final raw = box.get(key);
+      final stored = raw is Map ? raw['steps'] : null;
+      if (steps <= 0 || (stored is num && stored >= steps)) {
+        return WriteResult.ok(key);
+      }
+      await box.put(key, {
+        'type': 'step_log',
+        'date': dayKey,
+        'steps': steps,
+        'source': WriteSource.healthConnect.code,
+        'created_at': nowWall().toUtc().toIso8601String(),
+      });
+      return WriteResult.ok(key);
+    } catch (e, st) {
+      debugPrint('[HealthWriteService.raisePastSteps] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'health_write_service_raise_past_steps'));
+      return WriteResult.fail(e.toString());
+    }
+  }
+
+  /// OI-724: [dayKey] is the last IST day on which every past day of the window
+  /// was answered.
+  Future<WriteResult> markStepsReread({
+    required String dayKey,
+    required String owner,
+  }) async {
+    const key = StepsReread.markerKey;
+    try {
+      if (HiveUserSession.currentOwnerFullId != owner) {
+        return WriteResult.fail('markStepsReread: another account');
+      }
+      await HiveService.instance.healthBox.put(key, dayKey);
+      return WriteResult.ok(key);
+    } catch (e, st) {
+      debugPrint('[HealthWriteService.markStepsReread] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'health_write_service_mark_steps_reread'));
+      return WriteResult.fail(e.toString());
     }
   }
 

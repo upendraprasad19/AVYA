@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
+import 'package:icanbefitter/core/services/steps_reread.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 
 /// Wraps the `health` package to sync data from Google Fit / Health Connect
@@ -109,18 +110,18 @@ class HealthSyncService {
     }
   }
 
-  /// Fetch total steps for today from Health Connect.
-  Future<int?> fetchStepsToday() async {
+  /// Fetch total steps for today from Health Connect: from the IST midnight of
+  /// [wall] to [wall]. The caller names the row's day from the same instant.
+  Future<int?> fetchStepsToday(DateTime wall) async {
     if (kIsWeb) return null; // Unit 3 obs 2b — native-only
     if (_health == null || !_permissionsGranted) {
       debugPrint('[HealthSync] fetchStepsToday skipped: health=${_health != null}, perms=$_permissionsGranted');
       return null;
     }
     try {
-      final now = DateTime.now();
-      final midnight = DateTime(now.year, now.month, now.day);
-      final steps = await _health!.getTotalStepsInInterval(midnight, now);
-      debugPrint('[HealthSync] fetchStepsToday: $steps (midnight=$midnight, now=$now)');
+      final midnight = istMidnightUtc(wall);
+      final steps = await _health!.getTotalStepsInInterval(midnight, wall);
+      debugPrint('[HealthSync] fetchStepsToday: $steps (midnight=$midnight, now=$wall)');
       return steps;
     } catch (e, st) {
       debugPrint('[HealthSync] fetchStepsToday error: $e');
@@ -128,6 +129,14 @@ class HealthSyncService {
           reason: 'health_sync_fetch_steps_today'));
       return null;
     }
+  }
+
+  /// The steps between two instants, for [StepsReread]; null when there is no
+  /// answer. An error is left to the caller, which tells it once a pass.
+  Future<int?> fetchStepsBetween(DateTime from, DateTime to) async {
+    if (kIsWeb) return null; // native-only
+    if (_health == null || !_permissionsGranted) return null;
+    return _health!.getTotalStepsInInterval(from, to);
   }
 
   /// Total slept hours for LAST NIGHT, or null when unavailable.
@@ -353,7 +362,6 @@ class HealthSyncService {
     // each other in EITHER direction.
     final hive = HiveService.instance;
     final now = DateTime.now();
-    final todayStr = istTodayStr();
 
     // -- Sleep --------------------------------------------------
     // Feeds the readiness check-in's SLEEP axis. Runs BEFORE the steps/weight
@@ -398,7 +406,12 @@ class HealthSyncService {
     }
 
     // ── Steps ────────────────────────────────────────────────
-    final steps = await fetchStepsToday();
+    // ONE instant for the day's name and its interval, read after the waits
+    // above: a sync that crosses midnight must not write into yesterday's row.
+    // The weight below goes under the same day.
+    final stepsWall = nowWall();
+    final todayStr = istDateStr(stepsWall);
+    final steps = await fetchStepsToday(stepsWall);
     if (steps != null) {
       // Write as a proper map entry so TodayStepsNotifier can find it
       // (it scans healthBox.values for maps with type == 'step_log').
@@ -439,6 +452,10 @@ class HealthSyncService {
         debugPrint('[HealthSync] weight entry already exists for $todayStr, skipping');
       }
     }
+
+    // OI-724: past days again, once a day. Not awaited: the splash waits for
+    // this method. It never throws.
+    unawaited(StepsReread.instance.run(fetchStepsBetween));
   }
 
   /// Whether health sync is enabled in user config.
