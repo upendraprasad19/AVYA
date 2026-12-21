@@ -9,7 +9,6 @@ import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
-import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/captains_log_provider.dart';
@@ -67,10 +66,7 @@ class CaptainsLogScreen extends ConsumerWidget {
                   key: const Key('captains_log_retry'),
                   label: CaptainsLogCopy.tryAgain,
                   variant: WardButtonVariant.outline,
-                  onPressed: () {
-                    ref.invalidate(nutritionHistoryProvider);
-                    ref.invalidate(captainsLogProvider);
-                  },
+                  onPressed: () => retryCaptainsLog(ref),
                 ),
               ),
           ],

@@ -202,8 +202,8 @@ const _viewsHome =
 const _mealsForDayHome =
     'lib/features/nutrition/repositories/nutrition_repository.dart';
 
-/// The names AS1b4 adds. Until AS2 adds the first reader, none may occur in
-/// `lib/` outside the two files that define them. Three field names are
+/// The names AS1b4 adds. In `lib/`, outside the two files that define them,
+/// only the Captain's Log (AS2b1) may use one. Three field names are
 /// ordinary words and are left out: `weeks` (a field of a record that only
 /// `loggingConsistency` gives, so a reader of it names something in this
 /// list), and `favourites` and `days` (fields of `TopFoods` and `FoodStat`,
@@ -593,8 +593,8 @@ List<String> deviceZoneHourFiles(Map<String, String> sources) {
 
 const _patternHome = 'lib/features/train/services/training_pattern.dart';
 
-/// The names the pattern file hands out. No file in lib/ but the home may
-/// mention one until AS2 adds the first reader.
+/// The names the pattern file hands out. In lib/, outside the home, only the
+/// Captain's Log (AS2b1) may use one.
 const _patternNames = <String>[
   'TrainingPattern',
   'trainingPattern',

@@ -7,6 +7,7 @@ review_rounds: 2
 ground_truth_verified: true
 verdict: converged
 bpass: pending
+bpass_review: docs/reviews/e3326113a-review.md
 ---
 
 # Plan-review record: AS2b1, the Captain's Log screen (OI-299, device half, training and food entries), platform, ship dark

@@ -307,7 +307,12 @@ void main() {
       ];
       expect(readers, [_captainsLogFile]);
       final log = lib[_captainsLogFile]!;
-      expect('goalForecastProvider'.allMatches(log).length, 1);
+      expect(
+          RegExp(r'(\w+)\(goalForecastProvider\)')
+              .allMatches(log)
+              .map((m) => m[1]),
+          ['watch', 'invalidate']);
+      expect('goalForecastProvider'.allMatches(log).length, 2);
       expect([
         for (final m in RegExp(r'\bview\b[.!?]*(\w*)').allMatches(log)) m[1],
       ], ['', '', '', 'trend'],

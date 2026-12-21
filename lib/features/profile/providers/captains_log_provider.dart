@@ -11,7 +11,7 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
-    show calendarWeekProvider, restoreCompletedTickProvider;
+    show calendarWeekProvider, weightHistoryProvider;
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
@@ -39,17 +39,18 @@ CaptainsLogKind? debugFailCaptainsLogKind;
 /// Null when signed out or while the session is closing.
 ///
 /// Nothing is stored: the provider is the cache and lives while a reader
-/// watches it. It follows the food history (meals, targets, restore, day
-/// rollover), the weight trend of `goalForecastProvider` (weigh-ins, goal, day
-/// rollover), the units setting, the calendar week (a new list after every
-/// workout write; the streak number is no signal, it often stays equal) and the
-/// restore tick.
+/// watches it. It follows the food history (meals, targets, a restore, the day
+/// rollover), the weight trend of `goalForecastProvider` (weigh-ins, goal, a
+/// restore, the day rollover), the units setting and the calendar week (a new
+/// list after every workout write; the streak number is no signal, it often
+/// stays equal). The weight entry takes its today with the trend, the others
+/// theirs from the food history, so those speak of one day; when that history
+/// cannot be read, all but the weight are `failed`.
 final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
   final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
   if (token == '<anon>') return null;
   if (HiveUserSession.currentOwnerFullId == null) return null;
   ref.watch(calendarWeekProvider);
-  ref.watch(restoreCompletedTickProvider);
 
   // Inside the guards: a failure here fails the entries that need it.
   late final history = ref.watch(nutritionHistoryProvider);
@@ -101,3 +102,12 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
         reason: 'captains_log_${kind.name}'));
   });
 });
+
+/// Reads everything the log is made from again. A provider that threw keeps its
+/// error until it is told to go, so refreshing the log alone would repeat it.
+void retryCaptainsLog(WidgetRef ref) {
+  ref.invalidate(weightHistoryProvider);
+  ref.invalidate(goalForecastProvider);
+  ref.invalidate(nutritionHistoryProvider);
+  ref.invalidate(captainsLogProvider);
+}

@@ -6,9 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
+import 'package:icanbefitter/features/profile/widgets/captains_log/captains_log_entry_card.dart';
 
 CaptainsLogEntry known(CaptainsLogKind kind, CaptainsLogReading reading,
         [FactConfidence c = FactConfidence.medium]) =>
@@ -198,6 +202,54 @@ void main() {
     expect(retry, findsNothing);
   });
 
+  // Each source on its own: its error is kept until it is told to go.
+  for (final source in ['food history', 'forecast', 'weigh-ins']) {
+    testWidgets('TRY AGAIN also re-reads a source that threw: $source',
+        (tester) async {
+      var broken = true;
+      T or<T>(String name, T value) =>
+          broken && name == source ? throw StateError(name) : value;
+      await tester.pumpWidget(ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          nutritionHistoryProvider.overrideWith((ref) => or(
+              'food history',
+              const NutritionHistoryData(
+                  todayKey: '2026-12-20', fromDay: '2026-12-20'))),
+          weightHistoryProvider.overrideWith(
+              () => _Weights(() => or('weigh-ins', const <WeightEntryData>[]))),
+          goalForecastProvider.overrideWith((ref) {
+            ref.watch(weightHistoryProvider);
+            return or('forecast', null);
+          }),
+          captainsLogProvider.overrideWith((ref) {
+            try {
+              ref.watch(nutritionHistoryProvider);
+              ref.watch(goalForecastProvider);
+              return full;
+            } catch (_) {
+              return CaptainsLog([
+                for (final k in CaptainsLogKind.values)
+                  CaptainsLogEntry.failed(k),
+              ]);
+            }
+          }),
+        ],
+        child: const MaterialApp(home: CaptainsLogScreen()),
+      ));
+      await tester.pump();
+      broken = false;
+      final retry = find.byKey(const Key('captains_log_retry'));
+      await tester.scrollUntilVisible(retry, 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(retry);
+      await tester.pump();
+      await tester.pump();
+      expect(retry, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('text scale 2.0 on a 320 px phone: nothing overflows',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -213,15 +265,23 @@ void main() {
     }
   });
 
-  testWidgets('a card is one semantics node, the chip in words',
-      (tester) async {
+  testWidgets('a card is one semantics node outside a list too, the chip in '
+      'words', (tester) async {
     final handle = tester.ensureSemantics();
-    await pump(tester, () => full);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Column(children: [
+      const Text('BEFORE'),
+      CaptainsLogEntryCard(
+          key: const ValueKey('captains_log_trainingDays'),
+          entry: full.entries.first),
+    ]))));
     final label =
         tester.getSemantics(card(CaptainsLogKind.trainingDays)).label;
     for (final part in ['TRAINING DAYS', 'Fri and Sat', '7 pm', 'STRONG READING']) {
       expect(label, contains(part));
     }
+    expect(label, isNot(contains('BEFORE')));
     handle.dispose();
   });
 
@@ -232,4 +292,11 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('PROFILE'), findsOneWidget);
   });
+}
+
+class _Weights extends WeightHistoryNotifier {
+  _Weights(this.read);
+  final List<WeightEntryData> Function() read;
+  @override
+  List<WeightEntryData> build() => read();
 }
