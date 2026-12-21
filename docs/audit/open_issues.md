@@ -7989,3 +7989,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause**: `actions/setup-java` builds the cache key from the repository's own Gradle files only (`.github/workflows/test.yml:779`, `cache: 'gradle'`). A Flutter plugin's Gradle file lives in the pub cache, so a plugin bump changes what is downloaded but not the key; a run with an exact key hit does not save the cache again. The missing files are therefore downloaded on every run. The order fits: the cache was saved on `main` at 04:50Z and the bump reached `main` at 05:08Z the same day (merge `eecb4360f`).
 - **Fix**: add `cache-dependency-path` to that step, listing the present Gradle patterns plus `pubspec.lock`, so a plugin bump makes a new cache. Proof: the first run on `main` saves a new cache, and a later run's log downloads nothing from `io/ktor`. It lowers the number of requests to Maven Central; it cannot rule out a 429 on the run that fills a new cache.
 - **Tier**: S (one CI step; no app code).
+
+## OI-724 — Step counts of past days stay at the number of the last sync that day: Health Connect is only ever read for midnight to now
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-21 (read in the code)
+- **Identified**: 2026-12-21 · filed via mint_oi.sh from branch `as2d1-health-days`
+- **Surfaces**: `lib/core/services/health_sync_service.dart` (`fetchStepsToday`, `_syncToHiveLocked`), read by `today_steps.dart` (today only), `sync_health.dart` (cloud `daily_steps`), `stat_snapshot_service.dart` (`avg_steps_7d`)
+- **What's wrong**: every sync reads "midnight to now" and writes `step_<today>`. A day keeps the number of its last sync: an app opened at 10:00 and not again leaves that day at its 10:00 count for good, on the phone and in the cloud. Nothing re-reads a day that is over, so any average over past days reads too low.
+- **Fix shape**: a sync also re-reads recent days that are over and not yet final. Plan `docs/plans/athlete-state-as2d2-steps.md` (being written; the first draft joined it with OI-695 and OI-725 and was split after its review).

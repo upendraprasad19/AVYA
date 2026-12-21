@@ -8799,3 +8799,12 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 - **Fix (to decide)**: either mount the card where intended, or delete the dead widgets + the user-facing-only detectors and correct both docs. Regression: a widget/source test that pins the chosen reader.
 - **Decision (2026-12-19, founder, in chat)**: "Yes, you can delete the two dead insight cards." AS2 deletes `lib/features/home/widgets/insight_card.dart` and `lib/features/ai_coach/widgets/deep_analysis_card.dart` (never the live `CoachDeepAnalysisCard`) and repoints or removes every citation: `purchase_literal_inventory_test.dart:55`, `signed_out_provider_rebuild_behavioral_test.dart:147`, `docs/sot_registry.yaml:10537` and `:13469` (the `bodyweight_trend_nudge` reader), the comments in `ai_coach_repository.dart:20` and `auth_invalidation_contract_test.dart:51`, `lib/features/ai_coach/CLAUDE.md:43`, `docs/architecture/ai-coach-detail.md:45`. `PatternDetector` stays: the coach reads it.
 - **Outcome**: closed 2026-12-21 on branch `as2-dead-insight-cards` (plan `docs/plans/athlete-state-as2a-dead-insight-cards.md`, two context-blind review rounds). Both widget files are deleted with `topInsightProvider` and both `getTopInsight` methods, which nothing else called; every live citation is corrected. `PatternDetector` stays: the coach snapshot reads it and drops `low` insights, so the `bodyweight_trend_nudge` still reaches no surface; the Captain's Log screen will show the weight trend, from `weightTrend`, not from this nudge (landing AS2b2). Regression: `test/contracts/dead_insight_cards_removed_test.dart`.
+
+## OI-725 — Reports readiness line says last 30 days but counts the last 30 check-ins, however old
+
+- **Status**: CLOSED 2026-12-21 (diagnose `8c1f5e`)
+- **Verified**: 2026-12-21 (read in the code)
+- **Identified**: 2026-12-21 · filed via mint_oi.sh from branch `as2d1-health-days`
+- **Surfaces**: `lib/features/profile/screens/reports_screen.dart` (`_buildReadinessTrend`)
+- **What's wrong**: `history.take(30)` takes the newest 30 check-ins whatever their dates; the line says "(last 30 days)". With a check-in every second day it covers two months, and a user who stopped months ago still reads as checked in this month.
+- **Fix shape**: one rule that counts check-ins by day, used by Reports and by the Captain's Log. Built as `readinessOfLastDays` in `lib/features/profile/widgets/readiness_trend_card.dart`; the Captain's Log uses it in the last step of AS2d.

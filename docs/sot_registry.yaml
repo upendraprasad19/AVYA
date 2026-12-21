@@ -14072,7 +14072,11 @@ concepts:
       - file: lib/core/services/health_read_service.dart
         method: readinessForDate + readinessHistory
         semantic: row-by-day + full-history
-        notes: readinessForDate(nowWall) drives re-entry + the session adjustment; readinessHistory feeds the W3.7 PRO trend
+        notes: readinessForDate(nowWall) drives re-entry + the session adjustment; readinessHistory feeds the Reports readiness card
+      - file: lib/features/profile/widgets/readiness_trend_card.dart
+        method: readinessOfLastDays (ReadinessTrendCard, mounted by reports_screen.dart)
+        semantic: display-only
+        notes: OI-725 (8c1f5e). The check-ins of the last 30 IST days, by date, never by count; no card when those days hold none. Test test/profile/readiness_trend_card_test.dart.
       - file: lib/features/train/providers/train_provider.dart
         method: startWorkout + _applyReadinessSetDrop + effectiveLoadFactor
         semantic: flag-gated session adjustment
