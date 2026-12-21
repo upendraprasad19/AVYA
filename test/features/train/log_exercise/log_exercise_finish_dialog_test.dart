@@ -218,10 +218,15 @@ void main() {
         .widget<Text>(find.byKey(const Key('finish_duration_label')))
         .style
         ?.color;
-    Future<void> complete(WidgetTester tester) async {
+    /// Taps COMPLETE, then waits in real time until [done] holds (up to 10 s):
+    /// the save writes to disk before it marks the workout complete, and a
+    /// fixed 100 ms was too short on a busy machine.
+    Future<void> complete(WidgetTester tester, bool Function() done) async {
       await tester.runAsync(() async {
         await tester.tap(completeButton);
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        for (var i = 0; i < 200 && !done(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
       });
       await tester.pumpAndSettle();
     }
@@ -262,7 +267,7 @@ void main() {
       await tester.pump();
       expect(completeEnabled(tester), isTrue);
       expect(labelColor(tester), AppColors.textDim);
-      await complete(tester);
+      await complete(tester, () => h.state.isComplete);
       expect(h.state.isComplete, isTrue);
       expect(h.state.elapsedSeconds, 750);
       await unmountScreen(tester);
@@ -291,7 +296,7 @@ void main() {
           seed: (b) => logged([0])(b).copyWith(elapsedSeconds: 60005));
       await openFinish(tester);
       expect(boxText(tester, 0), '1000');
-      await complete(tester);
+      await complete(tester, () => h.state.isComplete);
       expect(h.state.isComplete, isTrue);
       expect(h.state.elapsedSeconds, 60005, reason: 'was 999:05');
       await unmountScreen(tester);
@@ -369,7 +374,7 @@ void main() {
           restRemainingSecs: null));
       expect(HiveService.instance.workoutBox.get('active_session'), isNotNull);
       await openFinish(tester);
-      await complete(tester);
+      await complete(tester, () => h.state.isComplete);
       expect(h.state.isComplete, isTrue);
       expect(HiveService.instance.workoutBox.get('active_session'), isNull);
       await unmountScreen(tester);
