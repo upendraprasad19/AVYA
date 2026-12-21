@@ -211,6 +211,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // The log is a real disk write: on a loaded machine it can outlast the
+    // tap's 80 ms, so wait for the pop itself, for up to 4 seconds.
+    Future<void> sheetPopped() async {
+      for (var i = 0;
+          i < 50 && find.byType(LogFoodSheet).evaluate().isNotEmpty;
+          i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 80)));
+        await tester.pumpAndSettle();
+      }
+    }
+
     String subtitleOf(String name) {
       final tile = tester.widget<ListTile>(
           find.ancestor(of: find.text(name), matching: find.byType(ListTile)));
@@ -241,6 +253,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(name), findsOneWidget);
       await tapFirstResult();
+      await sheetPopped();
       expect(find.byType(LogFoodSheet), findsNothing, reason: 'the sheet popped');
       expect(notice, findsNothing, reason: '$name: nothing to say');
       await tester.tap(find.text('OPEN SHEET'));
@@ -275,6 +288,7 @@ void main() {
 
     // ── R3: the real thing: names the unknown values, above the page ──
     await tapFirstResult();
+    await sheetPopped();
     expect(find.byType(LogFoodSheet), findsNothing);
     expect(notice, findsOneWidget,
         reason: 'the snackbar is on screen once the sheet has popped');

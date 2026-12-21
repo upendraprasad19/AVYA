@@ -451,6 +451,8 @@ paths:
   - { glob: "lib/features/profile/services/goal_forecast_view.dart", tier: account }   # AS1b3: the ONE reader of the forecast rules (profile map + weigh-ins to the sentence)
   - { glob: "lib/features/profile/services/captains_log_flag.dart", tier: account }   # AS2b1: enable_captains_log (default OFF); deleted with the flag at the flip
   - { glob: "lib/features/profile/providers/captains_log_provider.dart", tier: account }   # AS2b1: the one provider of the learned facts' screen (sign-out and owner guards)
+  - { glob: "lib/features/profile/providers/captains_log_news_provider.dart", tier: account }   # AS2c: writes the user's announced map (token, owner and restore-marker guard)
+  - { glob: "lib/features/profile/services/captains_log_announced.dart", tier: account }   # AS2c: the one read and write of userBox captains_log_announced
   - { glob: "lib/features/profile/services/profile_write_service.dart", tier: account }   # f2c8a5: this named lib/core/services/profile_write_service.dart, a path that never existed, so the rule never fired
   - { glob: "lib/core/services/workout_schedule_service.dart", tier: account }
   - { glob: "lib/core/services/subscription_service.dart", tier: account }
