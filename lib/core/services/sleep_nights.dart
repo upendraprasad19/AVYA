@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../utils/day_key.dart';
 import '../utils/ist_date.dart';
 import 'health_write_service.dart';
@@ -37,10 +39,26 @@ double? sleptHoursOfNight(Iterable<SleepSession> sessions, DateTime dayEnd) {
   return slept == Duration.zero ? null : slept.inMinutes / 60;
 }
 
+/// Test seam (code review of PR 594): the phone's offset from UTC, so the
+/// abroad rule runs on a machine in any zone. Null in the app: the phone's own.
+@visibleForTesting
+Duration? debugPhoneUtcOffset;
+
+/// [t] on the phone's clock: its fields are the phone's wall time.
+DateTime _phoneWall(DateTime t) {
+  final offset = debugPhoneUtcOffset;
+  return offset == null ? t.toLocal() : t.toUtc().add(offset);
+}
+
 /// 18:00 on the phone's clock, [daysBack] calendar days before that of [t].
 DateTime _sixPm(DateTime t, {int daysBack = 0}) {
-  final local = t.toLocal();
-  return DateTime(local.year, local.month, local.day - daysBack, 18);
+  final local = _phoneWall(t);
+  final offset = debugPhoneUtcOffset;
+  if (offset == null) {
+    return DateTime(local.year, local.month, local.day - daysBack, 18);
+  }
+  return DateTime.utc(local.year, local.month, local.day - daysBack, 18)
+      .subtract(offset);
 }
 
 /// OI-695 (diagnose 7b3e90): stores last night's hours, and raises yesterday's
@@ -70,7 +88,7 @@ Future<bool> syncSleepNights(SleepReader read) async {
   final todayKey = sleepRowDateFor(wall);
   // Abroad the phone's day and the row's IST day differ for hours, and the
   // night before could then be raised to another night's hours.
-  if (dayKeyOf(wall.toLocal()) == todayKey) {
+  if (dayKeyOf(_phoneWall(wall)) == todayKey) {
     await keep(dayKeyOf(parseDayKey(todayKey)!.subtract(const Duration(days: 1))),
         _sixPm(wall, daysBack: 1),
         onlyRaise: true);

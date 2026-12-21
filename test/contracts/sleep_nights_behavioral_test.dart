@@ -3,7 +3,7 @@
 // the healthBox, the writer, the reader and the session are the real ones.
 //
 // The rule works on the phone's clock. The pass tests need a phone in India;
-// the last one needs a phone abroad: run also with TZ=America/New_York.
+// the last one sets the phone's offset itself (debugPhoneUtcOffset).
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -233,16 +233,31 @@ void main() {
 
     test('abroad: this morning by the phone, and yesterday left alone',
         () async {
-      // 20:00 in New York is 06:30 IST of the next day.
-      setTestClockTo(l(21, 20));
+      // A phone in New York (UTC-5), on any machine (code review of PR 594:
+      // this ran only under TZ=America/New_York, which CI never sets).
+      debugPhoneUtcOffset = const Duration(hours: -5);
+      addTearDown(() => debugPhoneUtcOffset = null);
+      DateTime ny(int day, int hour) =>
+          DateTime.utc(2026, 12, day, hour).add(const Duration(hours: 5));
+      // 20:00 in New York on the 21st is 06:30 IST on the 22nd.
+      setTestClockTo(ny(21, 20));
       await put(21, 4, 'health_connect');
-      answer = [s(l(19, 23), l(20, 9)), s(l(20, 23), l(21, 7))];
+      answer = [s(ny(19, 23), ny(20, 9)), s(ny(20, 23), ny(21, 7))];
       expect(await syncSleepNights(read), isTrue);
       expect(row(22)!['sleep_hours'], 8);
-      expect(row(21)!['sleep_hours'], 4);
-    },
-        skip: l(21, 12).timeZoneOffset == const Duration(hours: -5)
-            ? false
-            : 'needs TZ=America/New_York');
+      expect(row(21)!['sleep_hours'], 4,
+          reason: "the phone's day is not the row's: yesterday stays");
+      // The same pass at home raises yesterday's short night.
+      debugPhoneUtcOffset = const Duration(hours: 5, minutes: 30);
+      setTestClockTo(DateTime.utc(2026, 12, 22, 2, 30)); // 08:00 IST
+      await put(21, 4, 'health_connect');
+      answer = [
+        s(DateTime.utc(2026, 12, 20, 17, 30), DateTime.utc(2026, 12, 21, 1, 30)),
+        s(DateTime.utc(2026, 12, 21, 17, 30), DateTime.utc(2026, 12, 22, 2, 30)),
+      ];
+      expect(await syncSleepNights(read), isTrue);
+      expect(row(21)!['sleep_hours'], 8);
+      expect(row(22)!['sleep_hours'], 9);
+    });
   });
 }
