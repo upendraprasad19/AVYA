@@ -18,11 +18,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
+import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/ai_coach/repositories/ai_coach_repository.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -164,6 +166,67 @@ void main() {
       expect(biometric.sleepHours, isNull,
           reason:
               'yesterday\'s legacy entry must NOT appear as today\'s sleep hours');
+    });
+  });
+
+  // Diagnose 9e47d1: `_restoreSleepLogs` stores the cloud's row, which has
+  // `duration_hrs` and no `sleep_hours`. The coach read it as 0 hours, Profile
+  // as no sleep.
+  group('one row rule for every reader', () {
+    final now = DateTime.now();
+    String day(int ago) => istDateStr(now.subtract(Duration(days: ago)));
+    Future<void> put(int ago, Map<String, dynamic> fields) => HiveService
+        .instance.healthBox
+        .put('sleep_log_${day(ago)}', {'date': day(ago), ...fields});
+    List<dynamic> coachNights() {
+      final coach = AiCoachRepository.instance;
+      return coach.enrichContextForQuery('how has my sleep been this week',
+          coach.buildAiContext())['sleep_7d'] as List;
+    }
+
+    test('a restored night: the coach, Profile and the check-in read its hours',
+        () async {
+      await put(0, {'duration_hrs': 7.5, 'source': 'cloud_restore'});
+      await put(1, {'duration_hrs': 6, 'source': 'cloud_restore'});
+      expect(coachNights(), [
+        {'date': day(1), 'hours': 6.0},
+        {'date': day(0), 'hours': 7.5},
+      ]);
+      expect(HealthReadService.instance.sleepHoursForDate(now), 7.5);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(biometricProvider).sleepHours, 7.5);
+    });
+
+    test('a row without hours is no night: not 0, not counted', () async {
+      await put(0, {'quality': 'ok'});
+      await put(1, {'sleep_hours': 0, 'duration_hrs': 5});
+      await put(2, {'sleep_hours': 25});
+      await put(3, {'sleep_hours': 'seven'});
+      await put(4, {'sleep_hours': 24});
+      await put(30, {'sleep_hours': 8});
+      final box = HiveService.instance.healthBox;
+      await box.put('sleep_log_2026-13-45', {'sleep_hours': 8});
+      await box.put('sleep_logs', [
+        {'date': day(0), 'sleep_hours': 6.5}
+      ]);
+      expect(HealthReadService.instance.sleepHoursByDay(),
+          {day(30): 8.0, day(4): 24.0, day(1): 5.0});
+      expect(coachNights(), [
+        {'date': day(4), 'hours': 24.0},
+        {'date': day(1), 'hours': 5.0},
+      ]);
+      expect(
+          AiCoachRepository.instance.buildAiContext()['sleep_logs_count_7d'], 2);
+      expect(HealthReadService.instance.sleepHoursForDate(now), isNull);
+    });
+
+    test('the restore stores the cloud row as it is (source)', () {
+      final src = File('lib/core/services/sync/sync_health.dart')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      expect(src, contains("await healthBox.put(key, { ...map, "
+          "'source': 'cloud_restore', });"));
     });
   });
 }

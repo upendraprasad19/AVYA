@@ -8828,3 +8828,13 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 - **What's wrong**: found while fixing OI-595, read in the code. `fetchSleepHoursLastNight` sums the sleep sessions from 18:00 yesterday to NOW, and `shouldWriteSyncedSleep` writes only when today's `sleep_log_<date>` key is absent (`hours > 0 && existingRow == null`). A sync that runs while the user is still asleep (a 03:00 app open, a background sync) stores the hours slept so far under today's date, and no later sync that day replaces it. The readiness check-in and, since OI-595, the server's PR-after-bad-sleep callout both read that row, so a full night can read as a short one. Not a coach/app difference (both read the same row); an app-side writer weakness older than Batch 4.
 - **Fix shape**: let a later Health Connect reading replace an earlier Health Connect row of the same day when it is larger (the row carries `source`; a manual or coach entry still always wins), with a behavioural test at the pure decision (`shouldWriteSyncedSleep` gains the existing row's source and hours).
 - **Closed**: 2026-12-22, AS2d3 (diagnose `7b3e90`). A later, fuller reading replaces a shorter one that Health Connect wrote, today's and yesterday's; test `test/contracts/sleep_nights_behavioral_test.dart`.
+
+## OI-726 — The coach and Profile read a night restored after a reinstall as no sleep
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as2d3-sleep`
+- **Surfaces**: `lib/features/ai_coach/services/ai_snapshot_builder.dart` (`_getSleep7d`), `lib/features/profile/providers/profile_provider.dart` (`BiometricNotifier`), `lib/core/services/health_read_service.dart`
+- **What's wrong**: `_restoreSleepLogs` stores the cloud row, whose hours are `duration_hrs`; both readers asked for `sleep_hours`. The coach was told 0 hours for each restored night, Profile showed none for today.
+- **Closed**: 2026-12-22, AS2d3 (diagnose `9e47d1`). One row rule in `HealthReadService` for every reader; test `test/contracts/sleep_logs_behavioral_test.dart`.
