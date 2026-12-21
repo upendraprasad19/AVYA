@@ -160,6 +160,9 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/measurement_flag_provider.dart': 1,
   'lib/features/profile/providers/measurement_prompt_provider.dart': 1,
   'lib/features/profile/providers/notifications_inbox_provider.dart': 1,
+  // 2 = the watch in build() + the read in the guard; build() reads no box, so
+  // no `_cases()` entry (captains_log_announced_behavioral_test.dart).
+  'lib/features/profile/providers/captains_log_news_provider.dart': 2,
   'lib/features/profile/providers/captains_log_provider.dart': 1,
   'lib/features/profile/providers/goal_forecast_provider.dart': 1,
   // 2 = the watch in build() + the read in dismiss().
