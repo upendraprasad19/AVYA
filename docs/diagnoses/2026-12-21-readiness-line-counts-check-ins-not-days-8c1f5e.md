@@ -22,7 +22,7 @@ cloud_table: not_applicable
 cloud_columns: []
 contract_test_path: test/profile/readiness_trend_card_test.dart
 ist_handling:
-  - { file: lib/features/profile/screens/reports_screen.dart, line: 445, fn: istTodayStr }
+  - { file: lib/features/profile/screens/reports_screen.dart, line: 443, fn: istTodayStr }
 provider_invalidations: []
 telemetry_op_types:
   success: []
@@ -35,9 +35,9 @@ proposed_fix: |
 regression_test_planned: |
   test/profile/readiness_trend_card_test.dart: the window's two edges, a future, an empty and an impossible date; 40 check-ins on alternate days count 15; one check-in; only old ones draw nothing; Reports mounts the card with the whole history and the IST today.
 mutation_proof: |
-  Rule 21, seven mutants of readiness_trend_card.dart, each applied by an exact-match replace that hit once: 31 days, no upper bound, no lower bound, the strip not capped, the strip not reversed, the old take(30), the empty check on the whole history. All red.
+  Rule 21, seven mutants of readiness_trend_card.dart, each applied by an exact-match replace that hit once: 31 days, no upper bound, no lower bound, the strip not capped, the strip not reversed, the old take(30), the empty check on the whole history. All red. After the code review two more: a red day drawn green, a yellow one drawn red. Both red.
 impact_analysis: |
-  Display only. A user with check-ins older than 30 days sees fewer counted, or no card. No stored, synced or coach value changes.
+  Display only. A user with check-ins older than 30 days sees fewer counted, or no card. No stored, synced or coach value changes. The card now takes the full width, like the cards around it; it used to shrink to its content. A Reports screen left open past midnight keeps the window of the day it was built on until it is built again.
 touched_layers_checked:
   - { tier: 1, name: "Client code", status: fixed_in_this_batch, evidence: "readiness_trend_card.dart; 4 tests green, 7 mutants red." }
   - { tier: 2, name: "Hive (local state)", status: verified, evidence: "readiness_<date> rows are read as before; one row a day, the date inside it." }

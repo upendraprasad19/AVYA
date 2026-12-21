@@ -67,7 +67,6 @@ class ReadinessTrendCard extends StatelessWidget {
             children: [
               for (final c in recent.take(14).toList().reversed)
                 Container(
-                  key: ValueKey('readiness-${c.date}'),
                   width: 16,
                   height: 16,
                   decoration: BoxDecoration(

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/utils/readiness.dart';
 import 'package:icanbefitter/features/profile/widgets/readiness_trend_card.dart';
 
@@ -39,12 +40,12 @@ void main() {
           home: Scaffold(
               body: ReadinessTrendCard(history: history, todayKey: _today))));
 
-  int squares(WidgetTester tester) => find
-      .byWidgetPredicate((w) =>
-          w.key is ValueKey<String> &&
-          (w.key! as ValueKey<String>).value.startsWith('readiness-'))
-      .evaluate()
-      .length;
+  /// The squares' colours, in reading order.
+  List<Color?> squares(WidgetTester tester) => [
+        for (final c in tester.widgetList<Container>(find.descendant(
+            of: find.byType(Wrap), matching: find.byType(Container))))
+          (c.decoration! as BoxDecoration).color,
+      ];
 
   testWidgets('forty check-ins on every second day: the line counts 15',
       (tester) async {
@@ -53,20 +54,22 @@ void main() {
     ]);
     expect(find.text('15 check-ins · 13 green · 1 red (last 30 days)'),
         findsOneWidget);
-    expect(squares(tester), 14);
-    // Oldest first.
-    expect(
-        tester.getTopLeft(find.byKey(const ValueKey('readiness-2026-12-21'))).dx,
-        greaterThan(tester
-            .getTopLeft(find.byKey(const ValueKey('readiness-2026-12-19')))
-            .dx));
+    // The newest 14, oldest first.
+    expect(squares(tester), [
+      for (var n = 0; n < 12; n++) AppColors.ok,
+      AppColors.warn,
+      AppColors.bad,
+    ]);
   });
 
   testWidgets('one check-in; and only old ones draw nothing', (tester) async {
     await pump(tester, [_ago(3), _ago(60)]);
     expect(find.text('1 check-in · 1 green · 0 red (last 30 days)'),
         findsOneWidget);
-    expect(squares(tester), 1);
+    expect(squares(tester), [AppColors.ok]);
+    // Two rows with one date are two check-ins, not a crash.
+    await pump(tester, [_ago(3), _ago(3)]);
+    expect(squares(tester), hasLength(2));
     await pump(tester, [_ago(30), _ago(60)]);
     expect(find.text('Readiness'), findsNothing);
   });
