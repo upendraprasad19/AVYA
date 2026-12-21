@@ -3912,13 +3912,21 @@ concepts:
   # but it is registered so the drift audit can see it.
   - concept: daily_steps
     domain: health
-    behavioral_test_path: test/contracts/daily_steps_writer_to_reader_test.dart
-    presence_only: true  # audit-fixwave B-pass — source-grep drift detector; daily_steps is import-only
+    behavioral_test_path: test/contracts/steps_reread_behavioral_test.dart
     description: |
       Daily step totals imported from the native health source and pushed to
       the cloud daily_steps table; restored on reinstall. Import-only — no
-      manual UI writer.
+      manual UI writer. Today's row is "IST midnight to now" at each sync. Once a
+      day the last 14 days are read again and raised (OI-724, 5d2a7e): never
+      lowered, 0 never stored. `steps_reread_on` (healthBox) is the IST day of
+      the last pass in which every day was answered; local only.
     writers:
+      - file: lib/core/services/health_sync_service.dart
+        line_range: 1-9999
+        method: _syncToHiveLocked (today's row)
+      - file: lib/core/services/health_write_service.dart
+        line_range: 1-9999
+        method: raisePastSteps, markStepsReread (past days; the caller is StepsReread.run)
       - file: lib/core/services/sync/sync_health.dart
         line_range: 363-410
         method: _syncStepsLogs (push) — source is the native health import
@@ -3930,7 +3938,7 @@ concepts:
         semantic: cloud-restore
     hive:
       box: healthBox
-      key_prefix: "steps_"
+      key_prefix: "step_"
     cloud:
       table: daily_steps
       columns: [id, user_id, date, steps, source]
@@ -6698,7 +6706,7 @@ concepts:
         method: WaterIntakeNotifier.addWater + increment + decrement
         notes: Routes through HealthWriteService.setWaterMl (audit-2026-05-16 E.7).
       - file: lib/core/services/health_write_service.dart
-        line_range: 345-382
+        line_range: 347-384
         method: setWaterMl
         notes: |
           Sole canonical writer. Per-(date,water) mutex; IST baked into
@@ -6801,7 +6809,7 @@ concepts:
     restore_methods: [_restoreWaterLogs]
     ist_sites:
       - { file: lib/features/nutrition/providers/nutrition_provider.dart, line: 398, fn: WaterIntakeNotifier.build }
-      - { file: lib/core/services/health_write_service.dart, line: 345, fn: setWaterMl }
+      - { file: lib/core/services/health_write_service.dart, line: 347, fn: setWaterMl }
     telemetry:
       failure_op_types: [upsert_water_log]
     class_constraints: |
@@ -6922,7 +6930,7 @@ concepts:
       # the source of truth — it just calls HealthWriteService.instance.logWeight
       # (plus a companion profile current_weight_kg write).
       - file: lib/core/services/health_write_service.dart
-        line_range: 174-210
+        line_range: 176-212
         method: HealthWriteService.logWeight
         canonical: true
       - file: lib/features/home/providers/home_provider.dart
@@ -6938,7 +6946,7 @@ concepts:
           7-day mean, the recomputed targets and targets_basis_weight_kg (concept
           weigh_in_target_refresh).
       - file: lib/core/services/health_sync_service.dart
-        line_range: 304-394
+        line_range: 313-403
         method: _syncToHiveLocked
         notes: |
           Health Connect import (weight portion). Unit 3a (progress-map-
@@ -7014,7 +7022,7 @@ concepts:
     ist_sites:
       # F12 (2026-06-07): the IST key is built in the canonical writer, not the
       # home_provider delegate.
-      - { file: lib/core/services/health_write_service.dart, line: 182, fn: logWeight }
+      - { file: lib/core/services/health_write_service.dart, line: 184, fn: logWeight }
     telemetry:
       failure_op_types: [upsert_weight_log]
     class_constraints: |
@@ -7791,7 +7799,7 @@ concepts:
       conversational_log_handler). Both paths must be handled in sync/restore.
     writers:
       - file: lib/core/services/health_sync_service.dart
-        line_range: 304-394
+        line_range: 313-403
         method: _syncToHiveLocked
         notes: |
           The sleep block itself is :312-329; the range above is the enclosing
@@ -10758,7 +10766,7 @@ concepts:
       cloud sync via routed `SyncService.syncXxxNow()` per method.
     writers:
       - file: lib/core/services/health_write_service.dart
-        line_range: 70-481
+        line_range: 72-543
         method: logSleep + logWeight + logMeasurement + logMeasurements + setWaterMl + logUrine + logHydration
         notes: |
           logMeasurement (L2b Landing A, OI-297, diagnose 7c3e9a): the part is
@@ -10769,7 +10777,7 @@ concepts:
           part also emits measurement_value_rejected, tier=writer; an
           unregistered part emits nothing).
       - file: lib/core/services/health_write_service.dart
-        line_range: 499-532
+        line_range: 561-594
         method: measurementRecordWith
         notes: |
           The ONE definition of the measurement_<istDate> day record: copies the
@@ -21234,7 +21242,7 @@ concepts:
         method: logExercise
         notes: The exercise summary + set rows the scan reads (workout_log_exercises, workout_log_sets), pushed by the sync fan-out.
       - file: lib/core/services/health_write_service.dart
-        line_range: 127-166
+        line_range: 129-168
         method: logReadiness
         notes: readiness_daily, the fatigue gate's input.
       - file: supabase/migrations/198_exercise_library_types_cues_backfill.sql
@@ -22077,7 +22085,7 @@ concepts:
         method: kBodyMeasurementSpecs + isValidBodyMeasurementCm + roundMeasurementToTenth + measurementRejectionMessage
         notes: The only place the numbers live; a bound moves only here.
       - file: lib/core/services/health_write_service.dart
-        line_range: 222-337
+        line_range: 224-339
         method: logMeasurement + logMeasurements
         notes: Writer tier. Both validate the ROUNDED value and emit tier=writer. logMeasurements (L2b Landing B) is the sheet's batch writer - all-or-nothing, one put, one fan-out, one event per call.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
