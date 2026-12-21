@@ -42,8 +42,10 @@ void main() {
     return answers.containsKey(day) ? answers[day] : 0;
   }
 
-  Future<void> run([StepsReader? r]) => StepsReread.instance
-      .run(r ?? read, limit: const Duration(milliseconds: 100));
+  /// A long limit: a test that opens a session inside [r] is slow on a busy
+  /// machine. Only the test of the limit itself sets a short one.
+  Future<void> run([StepsReader? r, int limitMs = 30000]) => StepsReread.instance
+      .run(r ?? read, limit: Duration(milliseconds: limitMs));
 
   setUp(() async {
     tmp = await setUpHiveForTests();
@@ -172,7 +174,7 @@ void main() {
         return Future.error(StateError('plugin'));
       }
       return Future.value(day == '2026-12-17' ? 1234 : 0);
-    });
+    }, 100);
     expect(told, ['steps_reread']);
     expect(row('2026-12-17')!['steps'], 1234);
     expect(marker(), isNull);
@@ -196,6 +198,20 @@ void main() {
     asked.clear();
     await run();
     expect(asked, hasLength(14));
+  });
+
+  test("another account's first call does not join a pass that still runs",
+      () async {
+    final hold = Completer<int?>();
+    final first = run((from, to) => hold.future);
+    await Future<void>.delayed(Duration.zero);
+    await HiveUserSession.openForUser(_otherUser);
+    await run();
+    expect(asked, hasLength(14));
+    expect(marker(), '2026-12-21');
+    hold.complete(9000);
+    await first;
+    expect(row('2026-12-20'), isNull);
   });
 
   test('another account does not inherit the wait', () async {
@@ -253,8 +269,10 @@ void main() {
         r'fetchStepsBetween\(DateTime from, DateTime to\) async \{\s*if \(kIsWeb\) return null;')));
     // Today: one instant names the day and ends the interval.
     expect(src, matches(RegExp(
-        r'final stepsWall = nowWall\(\);\s*final steps = await fetchStepsToday\(stepsWall\);\s*'
-        r'if \(steps != null\) \{\s*final todayStr = istDateStr\(stepsWall\);')));
+        r'final stepsWall = nowWall\(\);\s*final todayStr = istDateStr\(stepsWall\);\s*'
+        r'final steps = await fetchStepsToday\(stepsWall\);')));
+    expect('final todayStr ='.allMatches(src.substring(src.indexOf('_syncToHiveLocked() async {'))).length, 1,
+        reason: 'steps and weight of one sync go under one day');
     expect(src, contains('final midnight = istMidnightUtc(wall);'));
     expect(src, contains('getTotalStepsInInterval(midnight, wall)'));
   });

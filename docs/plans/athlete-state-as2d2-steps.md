@@ -32,6 +32,7 @@ Written row: `{type: 'step_log', date, steps, source: 'health_connect', created_
 
 ## Stated limits
 
+- West of India today's row starts at the IST midnight, in the phone's afternoon or evening: it shows part of the phone's own day. The app's days are IST days everywhere.
 - The cloud row is last-writer-wins on (user, day). A second phone with a lower count can lower it; the first phone keeps its own number and only a reinstall would read the lower one. As today.
 - Days older than 14 days keep what they have. Health Connect gives an app without the history permission the 30 days before its first grant, so 14 are inside it.
 - A count that Health Connect itself later lowers (a deleted record) stays at the higher number.

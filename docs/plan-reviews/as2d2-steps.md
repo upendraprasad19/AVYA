@@ -6,7 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/fc7af7f90-review.md
 ---
 
 # Plan-review record: AS2d2, past days get their full step count (OI-724), account

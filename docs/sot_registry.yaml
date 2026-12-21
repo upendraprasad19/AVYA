@@ -6946,7 +6946,7 @@ concepts:
           7-day mean, the recomputed targets and targets_basis_weight_kg (concept
           weigh_in_target_refresh).
       - file: lib/core/services/health_sync_service.dart
-        line_range: 273-341
+        line_range: 316-397
         method: _syncToHiveLocked
         notes: |
           Health Connect import (weight portion). Unit 3a (progress-map-
