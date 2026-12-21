@@ -26,7 +26,7 @@ enum InsightSeverity { high, medium, low }
 /// - [coachNotice] is injected into the AI system prompt so the coach
 ///   can proactively address the issue.
 /// - [userMessage] is the same finding in words for the user. No screen shows
-///   it today; the parity tests of the server pushes compare their words with it.
+///   it today; the parity tests of the server pushes read it.
 class CoachingInsight {
   final String patternId;
   final InsightSeverity severity;

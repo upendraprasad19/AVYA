@@ -4893,7 +4893,7 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 ## OI-299 — No computed athlete-state digest: the coach has no deterministic multi-month view (weight trend, e1RM, sets per muscle, adherence, coverage, safety flags) to reason over
 
 - **Status**: OPEN
-- **Blocked on**: landings AS2b (device half) and AS6a (coach half) of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, each with its own §4.12 ×2 plan review before code
+- **Blocked on**: landings AS2b1 and AS2b2 (device half) and AS6a (coach half) of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, each with its own §4.12 ×2 plan review before code
 - **Verified**: 2026-10-03: the coach assembles history from 5 raw-row read tools in ≤ 3 rounds (`tool-loop.ts:70`) on a thinking-off model; weight is reported only as a first→last delta (`getProgressSummary.ts:149-157`); no tool reads sleep, steps, water, readiness or measurements.
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `coach-progress-review`
 - **Why**: an LLM eyeballing hundreds of rows is the wrong tool. The industry pattern (e.g. Google's Personal Health Agent: a data-science agent computes, a coach agent explains) is to compute trends deterministically and have the model explain them.
@@ -7858,7 +7858,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-705 — Captain's Log AS3: no proposal engine, card or synced decision log (accept, decline, revert, outcome)
 
 - **Status**: OPEN
-- **Blocked on**: AS2b and AS2c of the design (OI-299 device half) landing first; the decision table's migration apply needs its own founder go and waits on OI-310's code half
+- **Blocked on**: AS2b1, AS2b2 and AS2c of the design (OI-299 device half) landing first; the decision table's migration apply needs its own founder go and waits on OI-310's code half
 - **Verified**: 2026-12-19 (design row G18): the only outcome store is the coach-card outbox (`coach_card_outcome_outbox.dart`), built for one first-write-wins event
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: the loop "propose, one tap, measure" (founder decisions 12, 14, 17) has no home, and a decision made on one device must not apply twice on another.

@@ -28,7 +28,7 @@ AS2 of the design holds a deletion, a screen and a Home card. They share no code
 4. The two test tables lose their row; the comment in the third names no deleted file.
 5. The comments and both documents of F6 say what is true after the deletion and name neither a deleted file nor a deleted class or method.
 6. Close and archive OI-304; OI-705's "Blocked on" names AS2b and AS2c instead of OI-304. Historical records (`docs/plans`, `docs/plan-reviews`, `docs/diagnoses`, `docs/audit`, `docs/reviews`, `docs/superpowers`) stay as written (design criterion 13).
-7. The design's §5 AS2 gains one line that names the three landings.
+7. The design's §5 AS2 gains one line that names the landings (five since AS2b's own plan review cut that step).
 
 `PatternDetector` and its nudge stay: the coach reads the detector. Whether the nudge itself should reach the user is not decided here; the Captain's Log screen (AS2b) shows the weight trend from `weightTrend`, not from this nudge.
 

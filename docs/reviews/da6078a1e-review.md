@@ -5,7 +5,8 @@ blast_radius: account
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, secrets_in_tree, unawaited_no_error_sink, guard_without_its_mirror, moved_reads, inserted_lines_cites, asserted_fixture_value]
 findings_count: 7
-verdict: pending
+verdict: accepted
+verdict_note: accepted by the author under the founder's delegation (2026-12-16), after every finding was answered and CI was green on db726545e
 ---
 
 # Code Review — da6078a1e (PR 587, AS2a, OI-304)
@@ -56,7 +57,7 @@ No P0, no P1. One P2 (prose that still describes a deleted card), six P3. Code d
 - **status:** fixed: the Outcome says "will show" and names the landing; OI-299 names AS2b
 
 ## Founder triage notes
-Pending: decided once CI is green on the fixes.
+Accepted by the author under the founder's delegation (2026-12-16). The seat re-read the fixes at `db726545e`: accept, no P0 to P2; its mutants A and B are red now; it did not run the gates. Its two P3 notes are folded: the comment on `userMessage` no longer says that every push's words are compared, and the board and the design use the final landing names (AS2b1, AS2b2). CI was green on `db726545e`, the plan-generator sweeps included.
 
 ## Tuning entry
 - **2026-12-21** - blast-radius account - 7 findings; 0 false_alarm; tuning: add to the writer_reader_drift lens a deletion sub-check: when a diff deletes a UI surface, grep the live prose for the surface described without its name ("the card", "coach card", "dashboard card") and for tests/gates pinned on a rule "of the card"; a name-matching deletion test cannot see them (OI-304: seven places still said "the app's streak at risk coach card"). Also: a text-walk test must decode with allowMalformed, not skip a file on a decode error.
