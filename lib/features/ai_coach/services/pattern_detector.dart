@@ -22,10 +22,11 @@ enum InsightSeverity { high, medium, low }
 
 /// A single coaching insight detected from local Hive data.
 ///
-/// Used in two places:
+/// Carries two texts:
 /// - [coachNotice] is injected into the AI system prompt so the coach
 ///   can proactively address the issue.
-/// - [userMessage] is shown on the dashboard insight card.
+/// - [userMessage] is the same finding in words for the user. No screen shows
+///   it today; the parity tests of the server pushes read it.
 class CoachingInsight {
   final String patternId;
   final InsightSeverity severity;
@@ -33,7 +34,7 @@ class CoachingInsight {
   /// Injected into the AI coach system prompt.
   final String coachNotice;
 
-  /// Shown on the dashboard insight card to the user.
+  /// The finding in words for the user (no screen shows it today).
   final String userMessage;
 
   /// Whether this insight should trigger a push notification.
@@ -598,10 +599,10 @@ class PatternDetector {
   String _formatDate(DateTime date) => istDateStr(date);
 }
 
-/// The "streak at risk" coach card (OI-598): pure, so the rule is testable.
+/// The "streak at risk" coach notice (OI-598): pure, so the rule is testable.
 /// [streakDays] is read only when the day itself qualifies (a planned,
 /// unfinished `workout` day, after 19:00), so the walk is not run for nothing.
-/// The card names the DAYS number: a 7-day streak may have counted 0 finished
+/// The notice names the DAYS number: a 7-day streak may have counted 0 finished
 /// weeks.
 @visibleForTesting
 CoachingInsight? streakRiskInsightFor({

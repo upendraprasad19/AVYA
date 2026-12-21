@@ -146,7 +146,6 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/home/providers/home_provider.dart': 18,
   'lib/features/home/providers/pr_series_provider.dart': 1,
   'lib/features/home/widgets/home_weight_trend_card.dart': 1,
-  'lib/features/home/widgets/insight_card.dart': 1,
   'lib/features/nutrition/providers/diet_plan_provider.dart': 1,
   'lib/features/nutrition/providers/diet_serving_view_provider.dart': 1,
   'lib/features/nutrition/providers/diet_supplements_active_provider.dart': 1,

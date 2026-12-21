@@ -52,7 +52,6 @@ const Map<String, int> kExpected = {
   // OI-538 Landing 3b: + the `purchase_mode` key (data the coach reads;
   // classified in section 5.2).
   'lib/features/ai_coach/services/ai_snapshot_builder.dart': 4,
-  'lib/features/ai_coach/widgets/deep_analysis_card.dart': 1,
   'lib/features/nutrition/widgets/diet_supplements_section.dart': 1,
   'lib/features/profile/models/referrer_summary.dart': 1,
   'lib/features/profile/providers/profile_completeness_provider.dart': 1,
