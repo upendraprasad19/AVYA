@@ -5,7 +5,7 @@ blast_radius: platform
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, unawaited_no_error_sink, guard_without_its_mirror, blast_radius_mismatch]
 findings_count: 4
-verdict: pending
+verdict: accepted
 ---
 
 # Code Review — 351b5b118 (AS2c, PR 591)
@@ -38,7 +38,7 @@ verdict: pending
 
 ## Founder triage notes
 
-Pending: the delta pass on the fixes.
+Accepted by the author under the founder's delegation (2026-12-16). The seat's delta pass on the fixes advises accept: no P0, P1 or P2, three P3. D-1 and D-2 are fixed (one sentence each); D-3 stands as the plan's limit: a refused call is made again with the next change of the screen. GitHub was green on f517074e, the reviewed head.
 
 ## Tuning entry
 - **2026-12-22** - blast-radius platform - 4 findings (1 P2, 3 P3); 0 false_alarm; tuning: none (a candidate: for a "told once" call, ask whether the set it tells can grow while the screen is open).
@@ -63,3 +63,20 @@ Pending: the delta pass on the fixes.
 - F1 reproduced by reading, not by a test run.
 - docs/blast_radius.yaml, naming_conventions, ship-dark yaml, athlete-state.md, functionality-flow.md, train-detail.md, open_issues.md, both CLAUDE.md: read by diffstat only, not checked line by line.
 - Midnight foreground tick and `_liveUserId` null case unverified (above).
+
+## Delta pass (commit f8cdb6c8b, read-only; 2026-12-22)
+
+### Findings
+- **D-1 — P3 — docs.** test/helpers/real_screen_boot.dart:213 still says "A Hive write shows only after its disk write" (the same false class F2 named; the fix commit corrected four notes and missed this one). Verified by grep of `disk write` over lib, test, docs/architecture. No behaviour effect.
+- **D-2 — P3 — docs.** docs/architecture/functionality-flow.md (PROF-23 line) says "never for entries that came with the user's restored data"; the plan's own stated limit (a food or weight restore that failed alone while the marker is set) can announce one once. Say "normally never".
+- **D-3 — P3 — behaviour, minor.** captains_log_screen.dart `_tellHome`: when `opened()` refuses (marker not set, unreadable map), `_told` stays empty and the call is retried only on the next build of the screen (a log change or rebuild), not on a timer or on the marker. A screen that stays unchanged keeps the entries unmarked. Rare (the marker is normally set before Home can mount the log) and bounded to one false "new" card. No loop: the screen does not watch the news provider, and the extra post-frame callbacks per build are idempotent.
+
+### Results
+- D1: F1 closed: captains_log_screen.dart:28-45 (`_told` is a set; the callback runs on every frame that shows an unlisted known entry; `_told.addAll` only when `opened` returned true). F2 closed in the four places named (progress_photo_index.dart:28-33, goal_reached_provider.dart:34, profile/CLAUDE.md photo row, progress_photo_index_writer_to_reader_test.dart:97-98) but see D-1. F3 closed: captains_log_news_provider.dart:97-100 (unreadable map clears the card) and :108-111 (the catch clears it; the first failure is still reported once). F4 closed: sot_registry "(line 558)" matches home_screen.dart:558; `530-530` is the MeasurementDueSlot line; the train-detail cite 982 is `isInProgress` (it was stale at 899 on main).
+- D2: `_told` as a set: no loop, no lost mark; `opened` returning true when nothing was to add is right (readable map, nothing new). A refused call leaves `_told` untouched, retried per D-3. A failed look or unreadable map clears the card and returns false (a refused `opened` is right then: nothing was stored). `check()` and `markRead()` now return the bool and nobody reads it (harmless). Nothing broken.
+- D3: new tests are not green for the wrong reason. Mutants on my copy, all RED: (1) screen `_told.addAll(known);` removed: slot test red 1 (`+7 -1`); (2) screen `if (_told.containsAll(known)) return;` -> `if (_told.isNotEmpty) return;` (the old once-per-opening): slot test red 1; (3) provider catch `_show(const [])` line deleted: announced test red 1 (`+16 -1`); (4) provider unreadable branch `_show(const [])` deleted: announced test red 1. Last time's two survivors are now killed.
+- D4: the corrected notes are true (readable at once; the revision moves after the awaited put; the dismissed-card note "honoured also when its write fails" is true). The registry lines are right. The one false sentence left is D-1 (not in the commit's diff).
+- D5: read `git diff origin/main...HEAD` for blast_radius.yaml (two account rows, match the file paths), naming_conventions, ship-dark yaml (OFF clause true: the slot is conditional and the screen asks the flag first; deletion list names the right three sites), athlete-state.md ("once a day at most" holds except a null log or exception, which retry; accepted wording), functionality-flow (D-2), train-detail (cite right now), open_issues (blocker text), home and profile CLAUDE.md (true; "a new CaptainsLogKind needs a title only" is about this feature's side). Only D-2 is false-ish.
+
+### Advice
+Counts: P0 0, P1 0, P2 0, P3 3. **Accept.** D-1 and D-2 are one-line doc edits worth taking in the same commit; D-3 can stay as stated. Not run: full suite, analyze, device.
