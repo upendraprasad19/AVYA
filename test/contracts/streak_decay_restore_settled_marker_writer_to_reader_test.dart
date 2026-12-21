@@ -120,6 +120,11 @@ void main() {
         // weekly credit never lands before last week's rows (a ninth deciding
         // reader, on purpose; `StreakSettle.historyReady`).
         'lib/core/services/streak_settle.dart',
+        // Home's Captain's Log news (AS2c, 2026-12-21): no look, and no note of
+        // what was announced, before the restore for THIS account settled, so
+        // entries that came with the user's data are never called new (a tenth
+        // deciding reader, on purpose).
+        'lib/features/profile/providers/captains_log_news_provider.dart',
       },
           reason: 'a new file deciding on the marker must be added here on '
               'purpose (the dev simulator only MENTIONS it, in a comment)');

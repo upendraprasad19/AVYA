@@ -31,8 +31,7 @@ class GoalReachedNotifier extends Notifier<GoalReached?> {
   /// The token of the previous build: a change clears [_dismissed].
   String? _lastToken;
 
-  /// The card dismissed in this session, honoured until its write has landed
-  /// (a Hive put shows in the box only after its disk write).
+  /// The card dismissed in this session, honoured also when its write fails.
   (String, String)? _dismissed;
 
   @override
