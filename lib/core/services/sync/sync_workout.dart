@@ -3113,11 +3113,11 @@ extension SyncServiceWorkout on SyncService {
     );
     final liveKeys = <String>{};
     for (final key in workoutBox.keys.toList()) {
-      if (index.aborted) break;
+      // Before the read: after an account switch this box is closed.
+      if (index.aborted || ownerChangedSince(userId)) return;
       if (key is! String || !key.startsWith(kSessionChangesPrefix)) continue;
       final istDate = key.substring(kSessionChangesPrefix.length);
       for (final session in readSessions(workoutBox.get(key))) {
-        if (index.aborted) break;
         final id = session['id'] as String;
         liveKeys.add(id);
         final built =
@@ -3150,12 +3150,13 @@ extension SyncServiceWorkout on SyncService {
           orderBy: 'session_date', tieBreak: const ['id']);
 
   /// Reads the cloud rows and merges them into the store. True when nothing is
-  /// left to do: the read completed for [userId] and every day was merged. A
-  /// failed read throws.
-  Future<bool> _restoreSessionChanges(String userId) async {
+  /// left to do: the read completed before [ownerGone] and every day was
+  /// merged. A failed read throws.
+  Future<bool> _restoreSessionChanges(
+      String userId, bool Function() ownerGone) async {
     await _supabase.ensureFreshToken();
     final rows = await _fetchSessionChangesRows(userId);
-    if (_sessionChangesOwnerGone(userId)) return false;
+    if (ownerGone()) return false;
 
     final byDay = <String, List<Map<String, dynamic>>>{};
     var skipped = 0;
@@ -3196,7 +3197,7 @@ extension SyncServiceWorkout on SyncService {
           _hive.workoutBox,
           SyncSkipDomain.sessionChanges,
           fingerprints,
-          ownerChangedNow: () => _sessionChangesOwnerGone(userId),
+          ownerChangedNow: ownerGone,
         );
       } catch (e, st) {
         debugPrint('[SyncService._restoreSessionChanges] fingerprints: $e');
@@ -3207,10 +3208,6 @@ extension SyncServiceWorkout on SyncService {
     return allMerged;
   }
 
-  bool _sessionChangesOwnerGone(String userId) =>
-      ownerChangedSince(userId) ||
-      HiveUserSession.currentOwnerFullId != userId;
-
   /// Runs [_restoreSessionChanges] while it is OWED: until it succeeded once
   /// (the marker holds the shape version it restored). One launch call site:
   /// `checkAndSync`, unawaited. Never throws.
@@ -3218,12 +3215,19 @@ extension SyncServiceWorkout on SyncService {
   Future<void> restoreSessionChangesIfOwed(String userId) async {
     if (SyncService.pausedForSimulation) return;
     if (!SyncFlags.sessionChangesSyncEnabled) return;
+    // The generation sees a switch away and back during the read, whose later
+    // pages would have been read as the other account.
+    final session = HiveUserSession.sessionOpenGeneration;
+    bool ownerGone() =>
+        ownerChangedSince(userId) ||
+        HiveUserSession.currentOwnerFullId != userId ||
+        HiveUserSession.sessionOpenGeneration != session;
     try {
-      if (_sessionChangesOwnerGone(userId)) return;
+      if (ownerGone()) return;
       final done = _hive.workoutBox.get(_kSessionChangesRestoredKey);
       if (done is int && done >= kSessionChangesVersion) return;
-      if (!await _restoreSessionChanges(userId)) return;
-      if (_sessionChangesOwnerGone(userId)) return;
+      if (!await _restoreSessionChanges(userId, ownerGone)) return;
+      if (ownerGone()) return;
       await _hive.workoutBox
           .put(_kSessionChangesRestoredKey, kSessionChangesVersion);
     } catch (e, st) {

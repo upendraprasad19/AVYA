@@ -172,6 +172,45 @@ void main() {
       expect(nameHits, {...allowed, ...names});
     });
 
+    // A phone in IST cannot show this by behaviour: a parsed date is the day
+    // before only on a device ahead of IST (Pacific/Kiritimati).
+    test('the restored day stays a string: no DateTime on its path', () {
+      final writer = stripDartComments(File(_writer).readAsStringSync());
+      final merge = _method(writer, 'mergeRestoredSessionChanges(');
+      final sync = stripDartComments(
+          File('lib/core/services/sync/sync_workout.dart').readAsStringSync());
+      final restore = _method(sync, 'Future<bool> _restoreSessionChanges(');
+      expect(merge.contains('sessionChangesKey(istDate)'), isTrue);
+      expect(restore.contains('istDate: day.key'), isTrue);
+      for (final body in [merge, restore]) {
+        expect(RegExp(r'DateTime|istDateStr|istMidnight').hasMatch(body), isFalse);
+      }
+    });
+
+    // Outside the rule and its writers the words may appear only this often:
+    // one more is a new use of the store.
+    test('the named files mention the store a fixed number of times', () {
+      int count(String path) => 'session_changes'
+          .allMatches(stripDartComments(File(path).readAsStringSync()))
+          .length;
+      expect({
+        for (final f in [
+          'lib/core/services/sync/sync_skip_index.dart',
+          'lib/core/services/sync_flags.dart',
+          'lib/core/services/sync_service.dart',
+          'lib/features/dev/simulation_service.dart',
+          'lib/core/services/sync/sync_workout.dart',
+        ])
+          f.split('/').last: count(f),
+      }, {
+        'sync_skip_index.dart': 3,
+        'sync_flags.dart': 1,
+        'sync_service.dart': 3,
+        'simulation_service.dart': 1,
+        'sync_workout.dart': 9,
+      });
+    });
+
     test('the matcher sees a reader', () {
       expect('final s = readSessions(box.get(k));'.contains('readSessions('),
           isTrue);

@@ -21306,7 +21306,7 @@ concepts:
         line_range: 320-551
         method: _buildExlogPushBundle (sends 'is_pr' from its required isPr argument)
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 3327-3386
+        line_range: 3331-3390
         method: _maybeFireExlogFollowUp / _runExlogFollowUp (the follow-up pass)
       - file: lib/features/train/services/exercise_pr_flags.dart
         line_range: 25-311

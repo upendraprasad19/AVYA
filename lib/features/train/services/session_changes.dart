@@ -265,13 +265,14 @@ final RegExp _uuidShape = RegExp(
     r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
 final RegExp _dayShape = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
-/// True for a real calendar day written `yyyy-MM-dd`.
+/// True for a real calendar day written `yyyy-MM-dd` (year 1 on: a Postgres
+/// `date` has no year 0).
 bool _isRealDay(Object? s) {
   if (s is! String || !_dayShape.hasMatch(s)) return false;
   final month = int.parse(s.substring(5, 7));
   final day = int.parse(s.substring(8, 10));
   final d = DateTime.utc(int.parse(s.substring(0, 4)), month, day);
-  return d.month == month && d.day == day;
+  return d.year >= 1 && d.month == month && d.day == day;
 }
 
 /// Thrown inside [_jsonbSafe] for a value JSON or `jsonb` cannot carry.

@@ -189,3 +189,11 @@ Client: `disable_session_changes_sync`, or revert the merge. Server: `DROP TABLE
 **Confirming pass (2026-12-21, the round 2 seat on v3, `as1cy/review_r3.md`).** `converged`: C-1 to C-9 closed, no new false sentence, no risk to existing data or the launch path. Four P3 notes folded into v3.1.
 
 **Code review of the draft SQL (2026-12-21, one seat, `as1cy/review_sql.md`): `accepted`, no P0 to P2, six P3.** F1 (a look-alike table would pass the self-check), F2 (the lock cap outside a transaction) and F5 (the self-check text depended on `search_path`): the file is now one block with a plain `CREATE TABLE`, and the text comparisons are gone. F3 (exponent-form numbers break the size bound): part of the `encode` refusal in D2. F4 (`.select()` after the upsert): D2. F6 (missing mutants): trigger timing, the default and the lock cap added. **Delta review of the changed file (`as1cy/review_sql_delta.md`): `accepted`**, F1, F2 and F5 closed, two P3: G1 (the flat limit alone does not close F3) and G2 (a comment), both fixed.
+
+**Code review of the client (2026-12-21, two seats on `fbefbb935`; findings and answers in `docs/reviews/fbefbb935-review.md`).** No P0 and no path that loses a record or mixes two accounts. What changed after it:
+
+- The restore's owner check also compares `HiveUserSession.sessionOpenGeneration`, so a switch to another account and back during a read of several pages leaves the restore owed.
+- The push checks the account before each read of the box: after a refused write the pass is not aborted, and the box of the previous account is closed.
+- `_isRealDay` refuses year 0, which a Postgres `date` cannot hold.
+- `weeklyFullSync` takes its user from `_liveUserId` (in production the same value as before), which the plan had not named.
+- New tests for guarantees that had none: the Hive half of the owner check, the token refresh before the read, the kill switch when its read throws, the day as a string, the shape of the date, no write when nothing was added, the wired sync domain, and a count of the store's mentions per file.

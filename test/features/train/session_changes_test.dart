@@ -4,6 +4,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/features/train/services/session_changes.dart';
 
 Map<String, dynamic> _session(String id, String completedAt,
@@ -331,7 +333,8 @@ void _cloudCopyTests() {
     test('refuses a date that is not a real yyyy-MM-dd day', () {
       for (final d in [
         '2026-02-30', '2026-13-01', '2026-1-05', '20261220', '', 'x',
-        '2026-12-20T00:00', '2026-00-10',
+        '2026-12-20T00:00', '2026-00-10', 'x2026-12-20', '2026-12-20x',
+        '0000-01-01',
       ]) {
         final r = _row(_session(_u1, _at(1)), istDate: d);
         expect(r.row, isNull, reason: d);
@@ -427,12 +430,19 @@ void _cloudCopyTests() {
           'payload': {'id': _u1}
         }),
         'impossible date': _cloudRow(s, over: {'session_date': '2026-02-30'}),
+        'text before the date': _cloudRow(s, over: {'session_date': 'x$_day'}),
         'no date': _cloudRow(s, over: {'session_date': null}),
         'not a map': 'x',
         'null': null,
       };
       bad.forEach((why, row) => expect(restoredSessionOf(row), isNull, reason: why));
     });
+  });
+
+  test('the kill switch: a read that throws keeps the copy ON (no Hive here)',
+      () {
+    expect(() => HiveService.instance.configBox, throwsA(anything));
+    expect(SyncFlags.sessionChangesSyncEnabled, isTrue);
   });
 
   group('withRestoredSessions (a restore never replaces or evicts)', () {
@@ -456,6 +466,36 @@ void _cloudCopyTests() {
       expect(r.addedIds, ['b']);
       expect(readSessions(r.value).first, held);
       expect(idsOf(r.value), ['a', 'b']);
+    });
+
+    test('the stored list itself is in order, an unreadable incoming one is '
+        'ignored, and a non-String top-level key is dropped', () {
+      final r = withRestoredSessions({
+        'type': kSessionChangesType,
+        'v': 1,
+        7: 'x',
+        'sessions': [_session('b', _at(5))],
+      }, [
+        {'completed_at': _at(1)},
+        _session('c', _at(9)),
+        _session('a', _at(1)),
+      ]);
+      expect((r.value!['sessions'] as List).map((s) => (s as Map)['id']),
+          ['a', 'b', 'c']);
+      expect(r.value!.keys.toSet(), {'type', 'v', 'sessions'});
+    });
+
+    test('an unreadable entry with the incoming id stays, beside the good copy',
+        () {
+      const junk = {'id': 'a'};
+      final r = withRestoredSessions({
+        'type': kSessionChangesType,
+        'v': 1,
+        'sessions': [junk],
+      }, [_session('a', _at(1))]);
+      expect(r.addedIds, ['a']);
+      expect((r.value!['sessions'] as List).first, junk);
+      expect(idsOf(r.value), ['a']);
     });
 
     test('two incoming of one id add one', () {

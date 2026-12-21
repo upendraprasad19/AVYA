@@ -110,7 +110,7 @@ After `markCompleted` returned success and BEFORE `afterCompletion` (round 2 ask
 - **A session reset by an auth event.** `build()` watches `authUserIdTokenProvider` (:1718), which re-emits on token refreshes; its value is the user id string, and a Riverpod `Provider` notifies its dependents only when the new value differs, so only an account change resets a session (then no record: "not recorded"). The build reads this rule against the Riverpod version in `pubspec.lock` before relying on it.
 - **A retry after a failed save.** A failed `logExercise` does not throw (the loop logs it and continues, :2634-2641). If the save throws (an exception out of a writer, or the bookkeeping after the record), `_completing` is reset (:2503) and the user can finish again; a second record with the same id replaces the first; its `sent` can differ from the first one's, because `logExercise` drops a set inside its 60 s duplicate window.
 - **Other doors (F5).** Write nothing: "not recorded", never inferred from rows.
-- **Until OI-718 lands** the store is on this device only; a reinstall in between loses it.
+- **Until OI-718 lands** (it has: `docs/plans/athlete-state-as1c-session-changes-sync.md`) the store is on this device only; a reinstall in between loses it.
 
 ## Tests (tests first)
 

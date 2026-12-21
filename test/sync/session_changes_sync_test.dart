@@ -13,7 +13,9 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
+import 'package:icanbefitter/core/services/sync_domains/workouts_sync_domain.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -234,6 +236,24 @@ void main() {
       expect(ids(), hasLength(3), reason: 'the device keeps them');
     });
 
+    test('a write that fails while another account opens ends the pass '
+        'quietly (its box is closed)', () async {
+      await box().put(sessionChangesKey(_day), _dayValue([_session(1)]));
+      await box().put(
+        sessionChangesKey('2026-12-21'),
+        _dayValue([_session(2, day: '2026-12-21')]),
+      );
+      h.server.failWritesTo.add(_table);
+      final hold = h.server.hold(_table);
+      final run = push();
+      await hold.arrived;
+      await HiveUserSession.openForUser(_otherUser);
+      HiveUserSession.debugCurrentUidResolverForTests = () => _otherUser;
+      hold.release();
+      await expectLater(run, completes);
+      expect(h.server.writesTo(_table), hasLength(1));
+    });
+
     test('an account change during a push writes no fingerprint', () async {
       await box().put(
         sessionChangesKey(_day),
@@ -442,6 +462,81 @@ void main() {
       expect(index(), isEmpty);
     });
 
+    // The live user stays the same in the next three: only the open Hive
+    // session tells them apart.
+    test('another Hive session open: no read', () async {
+      h.server.pagedTables[_table] = [_cloud(_session(1))];
+      await HiveUserSession.openForUser(_otherUser);
+      await restore();
+      expect(reads(), isEmpty);
+    });
+
+    test('the Hive session changes during an EMPTY read: no marker in the '
+        'new box', () async {
+      h.server.pagedTables[_table] = [];
+      final hold = h.server.hold(_table, method: 'GET');
+      final run = restore();
+      await hold.arrived;
+      await HiveUserSession.openForUser(_otherUser);
+      hold.release();
+      await run;
+      HiveUserSession.debugCurrentUidResolverForTests = () => _otherUser;
+      expect(box().containsKey(_marker), isFalse);
+    });
+
+    test('a switch away and back during the read leaves it owed', () async {
+      h.server.pagedTables[_table] = [];
+      final hold = h.server.hold(_table, method: 'GET');
+      final run = restore();
+      await hold.arrived;
+      await HiveUserSession.openForUser(_otherUser);
+      await HiveUserSession.openForUser(kTestUserId);
+      hold.release();
+      await run;
+      expect(box().containsKey(_marker), isFalse);
+    });
+
+    test('a marker of a later build is respected', () async {
+      await box().put(_marker, kSessionChangesVersion + 1);
+      await restore();
+      expect(reads(), isEmpty);
+    });
+
+    test('a token about to expire is refreshed before the read', () async {
+      h.server.pagedTables[_table] = [];
+      String part(Object o) =>
+          base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
+      // Inside ensureFreshToken's five minutes, outside the SDK's own margin.
+      final exp =
+          DateTime.now()
+              .add(const Duration(minutes: 3))
+              .millisecondsSinceEpoch ~/
+          1000;
+      await SupabaseService.instance.client.auth.setInitialSession(
+        jsonEncode({
+          'access_token':
+              '${part({'alg': 'none', 'typ': 'JWT'})}.'
+              '${part({'sub': kTestUserId, 'exp': exp})}.sig',
+          'token_type': 'bearer',
+          'expires_in': 180,
+          'refresh_token': 'r',
+          'user': {
+            'id': kTestUserId,
+            'aud': 'authenticated',
+            'created_at': '2026-01-01T00:00:00Z',
+            'app_metadata': <String, dynamic>{},
+            'user_metadata': <String, dynamic>{},
+          },
+        }),
+      );
+      await restore();
+      final paths = h.server.requests.map((r) => r.path).toList();
+      final refresh = paths.indexWhere((p) => p.contains('/auth/v1/token'));
+      final read = paths.indexWhere((p) => p.contains(_table));
+      expect(refresh, greaterThanOrEqualTo(0), reason: '$paths');
+      expect(read, greaterThan(refresh), reason: '$paths');
+    });
+
     test(
       'a day a newer build owns counts as done and is not touched',
       () async {
@@ -459,10 +554,16 @@ void main() {
       },
     );
 
-    test('the no-argument entry of the sync domain runs the same op', () async {
+    test('the workouts sync domain restores and pushes it', () async {
       h.server.pagedTables[_table] = [_cloud(_session(1))];
-      await SyncService.instance.restoreSessionChangesForSyncDomain();
+      await WorkoutsSyncDomain().restore();
       expect(ids(), [_id(1)]);
+      await box().put(
+        sessionChangesKey('2026-12-21'),
+        _dayValue([_session(2, day: '2026-12-21')]),
+      );
+      await WorkoutsSyncDomain().push();
+      expect(sent().map((r) => r['id']), contains(_id(2)));
     });
 
     test('nothing is read during a simulation', () async {
@@ -476,7 +577,7 @@ void main() {
 
   group('T6 the merge', () {
     test(
-      'a record that holds the lock first is kept beside the cloud one',
+      'a record made while the read is out is kept beside the cloud one',
       () async {
         h.server.pagedTables[_table] = [_cloud(_session(1))];
         final hold = h.server.hold(_table, method: 'GET');
@@ -540,6 +641,24 @@ void main() {
       );
       await Future.wait([merge, rec, rec2]);
       expect(ids(), [_id(1), _id(2), _id(3)]);
+    });
+
+    test('nothing to add writes nothing', () async {
+      await box().put(sessionChangesKey(_day), _dayValue([_session(1)]));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      var puts = 0;
+      final sub = box()
+          .watch(key: sessionChangesKey(_day))
+          .listen((_) => puts++);
+      addTearDown(sub.cancel);
+      final r = await WorkoutWriteService.instance.mergeRestoredSessionChanges(
+        istDate: _day,
+        sessions: [_session(1)],
+        expectedOwner: kTestUserId,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(r.merged, isTrue);
+      expect(puts, 0);
     });
 
     test('another owner writes nothing and is not a merge', () async {

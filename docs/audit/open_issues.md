@@ -7965,16 +7965,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Why**: a `Row` never wraps and an unflexed `Text` in it never shrinks. Same class as OI-714 (diagnose `4d9a2f`) and the diagnoses `c9e0a4`, `7e3c91`, `e5c1a2`; this one is a plain sentence with no action inside it
 - **Fix**: make the sentence wrap (`Flexible` around the `Text`, centred, no `maxLines`: a sentence wraps, it is not cut; the rule is in the bug-class entry OI-714 adds). Regression test: pump `PrSnapshot` with no PRs at 320 px wide and text size x1.3 and expect no overflow and the whole sentence drawn; mutate the `Flexible` away and see it redden. While there, grep for other one-line sentences that are an unflexed `Text` in a `Row` (this one was found by pumping a real screen narrow, not by a grep). Tier S by path if it stays in `lib/features/home/**`, but a recurrence class, so the full diagnose template. Next step: its own fix, taken before or with OI-715's sweep (both are the layout class of OI-714)
 
-## OI-718 — Captain's Log AS1c: sync the session-changes store so learned exercise preferences survive a reinstall (OQ-AS1; a schema change with its own go)
-
-- **Status**: OPEN
-- **Blocked on**: none (OI-717, the store, landed 2026-12-21). OQ-AS1 answered YES by the founder 2026-12-20, so this is built. Its plan is written next, starting from the section "Carried to the OI-718 plan" of `docs/plans/athlete-state-as1c-session-changes.md` (every cloud finding of that plan's two review rounds). The stored shape it pushes and restores is fixed there (D1). The migration apply needs its own founder go (CLAUDE.md §4.3)
-- **Verified**: 2026-12-21: the store exists on the device only (`session_changes_<istdate>`, OI-717); no push, no restore, no table
-- **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `as1c-session-changes-training-hour` (split out of OI-704 by its plan review, CLAUDE.md §4.12.1)
-- **Why**: a store kept only on the device is lost on a reinstall or a new phone, and everything learned from it (AS5, AS6) starts again.
-- **Fix**: design §5 AS1c "plan must" item (1): define push and restore for the session-changes store: a table or a column (a migration through `scripts/mint_migration.sh`, the ledger and the schema snapshot in the same commit), RLS, the sync fan-out and the restore step with the restore-completeness test, the account-switch guard, and what a second device does with a day both devices completed.
-- **Tier**: L (schema and sync): full ×2 plan review, a code review, and a separate explicit go for the live migration apply.
-
 ## OI-720 — Streak warning banner: rounded corners with two border colours trip Flutter's paint assertion in debug builds
 
 - **Status**: OPEN
