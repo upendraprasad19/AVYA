@@ -11,6 +11,7 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/dart_source_scan.dart';
 import '../contracts/_sync_service_source.dart';
 
 /// Extract the body of a private method by finding its `Future<void>` definition
@@ -65,6 +66,20 @@ void main() {
       expect(calls >= 3, isTrue,
           reason: 'readiness restore must be wired on legacy ×2 + the C3 '
               'fast-path (before its success return) — found $calls');
+    });
+  });
+
+  group('session changes restore: one owed op, one call site (OI-718)', () {
+    test('checkAndSync runs it right after _restoreIfNeeded, unawaited and '
+        'wrapped', () {
+      final src = stripDartComments(syncSrc).replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+          src,
+          contains('await _restoreIfNeeded(userId); '
+              "unawaited(_safeRestoreOp( 'session_changes', "
+              'restoreSessionChangesIfOwed(userId)));'));
+      // The declaration, this call and the sync-domain entry.
+      expect('restoreSessionChangesIfOwed('.allMatches(src), hasLength(3));
     });
   });
 

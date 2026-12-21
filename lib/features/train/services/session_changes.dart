@@ -6,8 +6,14 @@
 // "removed / cut / added" rule lives here: the first step that reads the facts
 // writes that rule against them.
 //
-// Pure: no Flutter, no Hive, no clock. The writer
-// (`WorkoutWriteService.recordSessionChanges`) and every reader go through it.
+// The cloud copy (OI-718, plan docs/plans/athlete-state-as1c-session-changes-sync.md)
+// uses the rules at the end: the pushed row, a cloud row read back, and the
+// merge of restored sessions into a day.
+//
+// Pure: no Flutter, no Hive, no clock. The writers
+// (`WorkoutWriteService.recordSessionChanges`, `mergeRestoredSessionChanges`)
+// and every reader go through it.
+import 'dart:convert';
 
 /// The Hive key prefix in the user-scoped `workoutBox`.
 const String kSessionChangesPrefix = 'session_changes_';
@@ -246,4 +252,184 @@ Map<String, dynamic> withSession(
   base['v'] = kSessionChangesVersion;
   base['sessions'] = <Object?>[...unreadable, ...kept];
   return base;
+}
+
+// ── The cloud copy (OI-718) ───────────────────────────────────────────────
+
+/// A session whose JSON is longer than this many UTF-8 bytes is not pushed.
+/// The server refuses 65,536 bytes of `jsonb::text`, which adds at most one
+/// space per separator to this text.
+const int kSessionChangesMaxPayloadBytes = 32000;
+
+final RegExp _uuidShape = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+final RegExp _dayShape = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+/// True for a real calendar day written `yyyy-MM-dd` (year 1 on: a Postgres
+/// `date` has no year 0).
+bool _isRealDay(Object? s) {
+  if (s is! String || !_dayShape.hasMatch(s)) return false;
+  final month = int.parse(s.substring(5, 7));
+  final day = int.parse(s.substring(8, 10));
+  final d = DateTime.utc(int.parse(s.substring(0, 4)), month, day);
+  return d.year >= 1 && d.month == month && d.day == day;
+}
+
+/// Thrown inside [_jsonbSafe] for a value JSON or `jsonb` cannot carry.
+class _NotSendable implements Exception {
+  const _NotSendable();
+}
+
+/// [s] with U+0000 and every unpaired surrogate replaced by U+FFFD: Postgres
+/// `jsonb` refuses them. Works on the code units, never on encoded text.
+String _jsonbSafeText(String s) {
+  StringBuffer? out;
+  for (var i = 0; i < s.length; i++) {
+    final c = s.codeUnitAt(i);
+    var bad = c == 0;
+    if (c >= 0xD800 && c <= 0xDBFF) {
+      final next = i + 1 < s.length ? s.codeUnitAt(i + 1) : 0;
+      if (next >= 0xDC00 && next <= 0xDFFF) {
+        out?.writeCharCode(c);
+        out?.writeCharCode(next);
+        i++;
+        continue;
+      }
+      bad = true;
+    } else if (c >= 0xDC00 && c <= 0xDFFF) {
+      bad = true;
+    }
+    if (bad) out ??= StringBuffer(s.substring(0, i));
+    out?.writeCharCode(bad ? 0xFFFD : c);
+  }
+  return out?.toString() ?? s;
+}
+
+/// A copy of [v] that `jsonb` accepts; throws [_NotSendable] otherwise. A
+/// number that prints with an exponent is refused: `jsonb` stores it as
+/// hundreds of digits, which breaks the size bound. (NaN and the infinities
+/// are refused by `jsonEncode` right after.)
+Object? _jsonbSafe(Object? v) {
+  if (v == null || v is bool) return v;
+  if (v is String) return _jsonbSafeText(v);
+  if (v is num) {
+    if (v.toString().contains('e')) throw const _NotSendable();
+    return v;
+  }
+  if (v is List) return <Object?>[for (final e in v) _jsonbSafe(e)];
+  if (v is Map) {
+    final out = <String, dynamic>{};
+    for (final e in v.entries) {
+      final key = e.key;
+      if (key is! String) throw const _NotSendable();
+      out[_jsonbSafeText(key)] = _jsonbSafe(e.value);
+    }
+    return out;
+  }
+  throw const _NotSendable();
+}
+
+/// The `user_session_changes` row of [session] on the day [istDate], or why it
+/// cannot be sent: `id` (not a lower-case uuid), `date` (not a real day),
+/// `encode` (a value JSON or `jsonb` cannot carry), `size`. The session given
+/// is never changed; `created_at` is the server's and never sent.
+({Map<String, dynamic>? row, String? refusal}) sessionChangesRow({
+  required String userId,
+  required String istDate,
+  required Map<String, dynamic> session,
+}) {
+  final id = session['id'];
+  if (id is! String || !_uuidShape.hasMatch(id)) {
+    return (row: null, refusal: 'id');
+  }
+  if (!_isRealDay(istDate)) return (row: null, refusal: 'date');
+  final Object? payload;
+  final int bytes;
+  try {
+    payload = _jsonbSafe(session);
+    bytes = utf8.encode(jsonEncode(payload)).length;
+  } catch (_) {
+    return (row: null, refusal: 'encode');
+  }
+  if (bytes > kSessionChangesMaxPayloadBytes) {
+    return (row: null, refusal: 'size');
+  }
+  return (
+    row: <String, dynamic>{
+      'user_id': userId,
+      'id': id,
+      'session_date': istDate,
+      'shape_version': kSessionChangesVersion,
+      'payload': payload,
+    },
+    refusal: null,
+  );
+}
+
+/// The day and session of a cloud [row], or null when this build cannot use it
+/// (another shape version, not a real day, a payload that is not a readable
+/// session, or one whose `id` is not the row's). The day stays the STRING: a
+/// parsed date is the day before on a device ahead of IST.
+({String istDate, Map<String, dynamic> session})? restoredSessionOf(
+    Object? row) {
+  if (row is! Map) return null;
+  if (row['shape_version'] != kSessionChangesVersion) return null;
+  final day = row['session_date'];
+  if (!_isRealDay(day)) return null;
+  final payload = row['payload'];
+  if (payload is! Map || !isReadableSession(payload)) return null;
+  if (payload['id'] != row['id']) return null;
+  return (
+    istDate: day as String,
+    session: Map<String, dynamic>.from(payload),
+  );
+}
+
+/// The value to store after merging the restored [incoming] sessions into
+/// [stored], and the ids added. The caller refuses a [isNewerVersion] value.
+///
+/// A held session is left exactly as it is, and none is ever removed: absent
+/// ones are added newest first, only while the day holds fewer than [cap].
+/// With nothing to add the value is [stored] itself (null when it is no Map).
+({Map<dynamic, dynamic>? value, List<String> addedIds}) withRestoredSessions(
+  Object? stored,
+  List<Map<String, dynamic>> incoming, {
+  int cap = kSessionChangesPerDayCap,
+}) {
+  final old = stored is Map && stored['sessions'] is List
+      ? List<Object?>.from(stored['sessions'] as List)
+      : const <Object?>[];
+  final readable = <Map<dynamic, dynamic>>[
+    for (final e in old)
+      if (e is Map && isReadableSession(e)) e,
+  ];
+  final ids = {for (final e in readable) e['id'] as String};
+  final added = <String>[];
+  for (final s in incoming.where(isReadableSession).toList()
+    ..sort((a, b) => compareSessions(b, a))) {
+    if (readable.length >= cap) break;
+    final id = s['id'] as String;
+    if (!ids.add(id)) continue;
+    readable.add(Map<String, dynamic>.from(s));
+    added.add(id);
+  }
+  if (added.isEmpty) {
+    return (value: stored is Map ? stored : null, addedIds: const []);
+  }
+  readable.sort(compareSessions);
+  return (
+    value: <String, dynamic>{
+      if (stored is Map)
+        for (final e in stored.entries)
+          if (e.key is String) e.key as String: e.value,
+      'type': kSessionChangesType,
+      'v': kSessionChangesVersion,
+      'sessions': <Object?>[
+        for (final e in old)
+          if (e is! Map || !isReadableSession(e)) e,
+        ...readable,
+      ],
+    },
+    addedIds: added,
+  );
 }

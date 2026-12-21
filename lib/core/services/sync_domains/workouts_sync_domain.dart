@@ -8,13 +8,14 @@
 // scaffold proof-of-pattern (`StreaksSyncDomain`) ships separately
 // because streaks is the smallest pair and was migrated first.
 //
-// Sub-surfaces covered here (six pairs, excluding streaks):
+// Sub-surfaces covered here (seven pairs, excluding streaks):
 //   - workout_logs           : _syncWorkoutLogs           ↔ _restoreWorkoutLogs
 //   - exercise_logs          : _syncExerciseLogs          ↔ _restoreExerciseLogs
 //   - schedule_completions   : _syncScheduleCompletions   ↔ _restoreScheduleCompletions
 //   - workout_plan           : _syncWorkoutPlan           ↔ _restoreScheduleWeeksReported
 //   - workout_templates      : _syncWorkoutTemplates      ↔ _restoreWorkoutTemplates
 //   - scheduled_workouts     : _syncScheduledWorkouts     ↔ _restoreScheduledWorkouts
+//   - session_changes        : _syncSessionChanges        ↔ restoreSessionChangesIfOwed (OI-718)
 //
 // The matched-pair invariant for this domain is enforced by
 // `test/contracts/sync_domain_interface_test.dart` (exhaustiveness
@@ -54,6 +55,7 @@ class WorkoutsSyncDomain extends SyncDomainBase {
       _syncService.pushScheduleCompletionsForSyncDomain(),
       _syncService.pushWorkoutPlanForSyncDomain(),
       _syncService.pushScheduledWorkoutsForSyncDomain(),
+      _syncService.pushSessionChangesForSyncDomain(),
     ], eagerError: false);
   }
 
@@ -68,6 +70,7 @@ class WorkoutsSyncDomain extends SyncDomainBase {
       _syncService.restoreExerciseLogsForSyncDomain(),
       _syncService.restoreScheduleCompletionsForSyncDomain(),
       _syncService.restoreScheduledWorkoutsForSyncDomain(),
+      _syncService.restoreSessionChangesForSyncDomain(),
     ], eagerError: false);
   }
 }

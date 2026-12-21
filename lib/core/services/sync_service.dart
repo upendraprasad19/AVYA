@@ -87,6 +87,7 @@ import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/services/notification_prefs_repository.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
+import 'package:icanbefitter/features/train/services/session_changes.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_supplements_flags.dart';
@@ -1291,6 +1292,11 @@ class SyncService {
       // pull everything from Supabase first.
       await _restoreIfNeeded(userId);
 
+      // OI-718: the session changes store is restored by its own op, owed until
+      // it succeeded once. Unawaited: it must not hold back the launch.
+      unawaited(_safeRestoreOp(
+          'session_changes', restoreSessionChangesIfOwed(userId)));
+
       // Self-heal path for the silent onboarding-sync failures observed
       // 2026-04-17 on icanbefitter@gmail.com. If `completeOnboarding`
       // couldn't land the first two upserts (user_profile + user_progress),
@@ -1611,7 +1617,7 @@ class SyncService {
     final retryableFailuresBefore =
         SyncRetryController.instance.retryableFailureSeq;
     try {
-      final userId = _supabase.currentUser?.id;
+      final userId = _liveUserId; // = currentUser?.id in production
       if (userId == null) return;
 
       // APK Test #14 / Bug B.1 — `_syncWorkoutTemplates` MUST complete
@@ -1645,6 +1651,7 @@ class SyncService {
           // ⑥ 6 B-pass P2-3 — periodic backstop: an offline-failed readiness
           // check-in push otherwise only retried on the NEXT check-in.
           _safeRestoreOp('sync_readiness', _syncReadiness(userId)),
+          _safeRestoreOp('sync_session_changes', _syncSessionChanges(userId)),
         ],
         eagerError: false,
       );

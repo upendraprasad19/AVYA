@@ -110,6 +110,8 @@ void main() {
         'upsert_weight_log',
         'upsert_workout_log',
         'sync_workout_plan',
+        'upsert_session_changes', // OI-718
+        'restore_sync_session_changes',
         'restore_sync_weight', // a PUSH op that hit the 45s ceiling in weeklyFullSync
         'weekly_full_sync',
       ]) {
@@ -120,6 +122,7 @@ void main() {
         'sync_custom_items', // pushed by checkAndSync / writers — the sweep does not re-send it
         'restore_workout_logs',
         'restore_weight_logs',
+        'restore_session_changes', // OI-718: a READ, owed until it succeeds
         'push_snapshot',
         'check_and_sync',
         'onboarding_sync',

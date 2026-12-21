@@ -182,6 +182,7 @@ class SimulationService {
     // WriteServices key by date; without this a re-drive double-logs).
     await _clearKeysWithPrefixes(HiveService.instance.workoutBox, const [
       'exlog_', 'wlog_', 'schedule_', 'displaced_', 'exercise_log_index_',
+      'session_changes_',
     ]);
     await _clearKeysWithPrefixes(HiveService.instance.healthBox,
         const ['weight_', 'sleep_log_', 'water_ml_', 'hydration_', 'step_']);
@@ -199,7 +200,7 @@ class SimulationService {
     // and nlog's index deletes above (previously a raw literal for sched and
     // symbolic SyncSkipDomain.<x>.indexKey references for exlog/nlog, Tasks
     // 13/15) are replaced by this ONE call, which walks every one of the
-    // (now 18) SyncSkipDomain values and deletes its index wherever it
+    // SyncSkipDomain values and deletes its index wherever it
     // lives — a survivor here mis-skips its domain's re-drive push once
     // resetJourney wipes cloud data out-of-band.
     await SyncSkipIndex.clearAll((box) => switch (box) {

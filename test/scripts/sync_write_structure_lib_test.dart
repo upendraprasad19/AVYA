@@ -262,7 +262,8 @@ void main() {
     }
 
     // OI-530 Landing B added user_schedule_weeks and user_workout_plan (migration 192; _pushScheduleWeeks).
-    test('writes exactly the 28 known tables (spec §13 #6 source list + OI-530)', () {
+    // AS1c session changes sync (OI-718) added user_session_changes (migration 216).
+    test('writes exactly the 29 known tables (spec §13 #6 source list + OI-530 + OI-718)', () {
       expect(enumerateSyncWriteTables(realSources()), {
         'ai_coach_interactions', 'body_measurements', 'coach_memory',
         'daily_steps', 'notifications_inbox', 'nutrition_log_items',
@@ -272,7 +273,7 @@ void main() {
         'user_profile', 'user_progress', 'user_saved_meals', 'water_logs',
         'weight_logs', 'workout_log_exercises', 'workout_log_sets',
         'workout_logs', 'workout_schedule_completions', 'workout_templates',
-        'user_schedule_weeks', 'user_workout_plan',
+        'user_schedule_weeks', 'user_workout_plan', 'user_session_changes',
       });
     });
 

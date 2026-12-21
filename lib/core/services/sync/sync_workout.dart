@@ -7,13 +7,14 @@ part of '../sync_service.dart';
 /// (per-exercise summaries), workout_log_sets (per-set rows),
 /// workout_schedule_completions, scheduled_workouts, workout_templates
 /// (+ template_exercises), streaks, user_schedule_weeks + user_workout_plan
-/// (the workout plan by week row; OI-530, user_progress.plan_json before Landing C).
+/// (the workout plan by week row; OI-530, user_progress.plan_json before Landing C),
+/// user_session_changes (what the user changed in a session; OI-718).
 ///
 /// `syncWorkoutData()` is the SoT fan-out entry point pinned by
 /// `test/contracts/sync_fanout_contract_test.dart` (docs/architecture/sync.md) — it
-/// MUST keep calling all 6 helpers: _syncWorkoutLogs, _syncExerciseLogs,
+/// MUST keep calling all 7 helpers: _syncWorkoutLogs, _syncExerciseLogs,
 /// _syncScheduleCompletions, _syncWorkoutTemplates, _syncScheduledWorkouts,
-/// _syncStreaks.
+/// _syncStreaks, _syncSessionChanges.
 ///
 /// Domain-specific helpers `_resolveCompletedAt` + `_dateFromKey` co-extracted.
 /// Static helpers (_deterministicId, etc.) stay on SyncService class; this
@@ -39,7 +40,7 @@ extension SyncServiceWorkout on SyncService {
   /// Non-coalesced workout-domain push — runs the full fan-out NOW. Called by
   /// awaited callers (boot migrators, the sim harness) and internally by
   /// [syncWorkoutData]'s coalescer. Pinned by `sync_fanout_contract_test` +
-  /// `sync_template_before_schedule_order_test`: MUST call all 6 helpers with
+  /// `sync_template_before_schedule_order_test`: MUST call all 7 helpers with
   /// `_syncWorkoutTemplates` BEFORE the parallel `Future.wait` (FK-23503 / Bug B.1).
   Future<void> syncWorkoutDataNow() async {
     try {
@@ -68,6 +69,7 @@ extension SyncServiceWorkout on SyncService {
           // (templates run sequentially above per APK Test #14 / Bug B.1)
           _safeRestoreOp('sync_scheduled_workouts', _syncScheduledWorkouts(userId)),
           _safeRestoreOp('sync_streaks', _syncStreaks(userId)),
+          _safeRestoreOp('sync_session_changes', _syncSessionChanges(userId)),
         ],
         eagerError: false,
       );
@@ -3084,6 +3086,171 @@ extension SyncServiceWorkout on SyncService {
     final userId = await _ensureSessionOpen();
     if (userId == null) return;
     await _restoreScheduleCompletions(userId, since ?? _kSyncDomainRestoreSince);
+  }
+
+  // ── AS1c session changes: the cloud copy (OI-718) ──────────────────────
+  // Plan: docs/plans/athlete-state-as1c-session-changes-sync.md (D2, D3).
+
+  /// The marker of a finished restore: the shape version it restored. In the
+  /// per-user box, so a sign-out takes it away with the data.
+  static const String _kSessionChangesRestoredKey =
+      'cloud_restored_session_changes';
+
+  /// Session ids already reported as not sendable in this app run.
+  static final Set<String> _sessionChangesNotPushed = <String>{};
+
+  /// Pushes every stored session to `user_session_changes`, one row each.
+  Future<void> _syncSessionChanges(String userId) async {
+    if (!SyncFlags.sessionChangesSyncEnabled) return;
+    final workoutBox = _hive.workoutBox;
+    final index = SyncSkipIndex(
+      box: workoutBox,
+      domain: SyncSkipDomain.sessionChanges,
+      disabled: _hashSkipKillSwitchOn(SyncSkipDomain.sessionChanges),
+      ownerChangedNow: () => ownerChangedSince(userId),
+      reportFailure: (op, e, st) =>
+          unawaited(_reportSyncFailure(opType: op, error: e)),
+    );
+    final liveKeys = <String>{};
+    for (final key in workoutBox.keys.toList()) {
+      // Before the read: after an account switch this box is closed.
+      if (index.aborted || ownerChangedSince(userId)) return;
+      if (key is! String || !key.startsWith(kSessionChangesPrefix)) continue;
+      final istDate = key.substring(kSessionChangesPrefix.length);
+      for (final session in readSessions(workoutBox.get(key))) {
+        final id = session['id'] as String;
+        liveKeys.add(id);
+        final built =
+            sessionChangesRow(userId: userId, istDate: istDate, session: session);
+        final row = built.row;
+        if (row == null) {
+          if (_sessionChangesNotPushed.add(id)) {
+            unawaited(ErrorTelemetry.logEvent('session_changes_not_pushed',
+                message: built.refusal));
+          }
+          continue;
+        }
+        await index.pushIfChanged(
+          id,
+          () => SyncFingerprint.of(row),
+          () async {
+            await _supabase.client
+                .from('user_session_changes')
+                .upsert(row, onConflict: 'user_id,id');
+            return true;
+          },
+        );
+      }
+    }
+    await index.commit(liveKeys: liveKeys);
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchSessionChangesRows(String userId) =>
+      _fetchAllRows('user_session_changes', userId,
+          orderBy: 'session_date', tieBreak: const ['id']);
+
+  /// Reads the cloud rows and merges them into the store. True when nothing is
+  /// left to do: the read completed before [ownerGone] and every day was
+  /// merged. A failed read throws.
+  Future<bool> _restoreSessionChanges(
+      String userId, bool Function() ownerGone) async {
+    await _supabase.ensureFreshToken();
+    final rows = await _fetchSessionChangesRows(userId);
+    if (ownerGone()) return false;
+
+    final byDay = <String, List<Map<String, dynamic>>>{};
+    var skipped = 0;
+    for (final row in rows) {
+      final r = restoredSessionOf(row);
+      if (r == null) {
+        skipped++;
+      } else {
+        (byDay[r.istDate] ??= []).add(r.session);
+      }
+    }
+    if (skipped > 0) {
+      unawaited(ErrorTelemetry.logEvent('session_changes_restore_skipped',
+          message: '$skipped'));
+    }
+
+    var allMerged = true;
+    final fingerprints = <String, String>{};
+    for (final day in byDay.entries) {
+      final r = await WorkoutWriteService.instance.mergeRestoredSessionChanges(
+          istDate: day.key, sessions: day.value, expectedOwner: userId);
+      if (!r.merged) allMerged = false;
+      for (final session in day.value) {
+        if (!r.addedIds.contains(session['id'])) continue;
+        final row = sessionChangesRow(
+                userId: userId, istDate: day.key, session: session)
+            .row;
+        if (row != null) {
+          fingerprints[row['id'] as String] = SyncFingerprint.of(row);
+        }
+      }
+    }
+    // Only the ADDED sessions: their content is the cloud's. A held one that
+    // differs from the cloud must still be pushed.
+    if (!_hashSkipKillSwitchOn(SyncSkipDomain.sessionChanges)) {
+      try {
+        await SyncSkipIndex.recordConfirmedAll(
+          _hive.workoutBox,
+          SyncSkipDomain.sessionChanges,
+          fingerprints,
+          ownerChangedNow: ownerGone,
+        );
+      } catch (e, st) {
+        debugPrint('[SyncService._restoreSessionChanges] fingerprints: $e');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'sync_restore_session_changes_fingerprint'));
+      }
+    }
+    return allMerged;
+  }
+
+  /// Runs [_restoreSessionChanges] while it is OWED: until it succeeded once
+  /// (the marker holds the shape version it restored). One launch call site:
+  /// `checkAndSync`, unawaited. Never throws.
+  @visibleForTesting
+  Future<void> restoreSessionChangesIfOwed(String userId) async {
+    if (SyncService.pausedForSimulation) return;
+    if (!SyncFlags.sessionChangesSyncEnabled) return;
+    // The generation sees a switch away and back during the read, whose later
+    // pages would have been read as the other account.
+    final session = HiveUserSession.sessionOpenGeneration;
+    bool ownerGone() =>
+        ownerChangedSince(userId) ||
+        HiveUserSession.currentOwnerFullId != userId ||
+        HiveUserSession.sessionOpenGeneration != session;
+    try {
+      if (ownerGone()) return;
+      final done = _hive.workoutBox.get(_kSessionChangesRestoredKey);
+      if (done is int && done >= kSessionChangesVersion) return;
+      if (!await _restoreSessionChanges(userId, ownerGone)) return;
+      if (ownerGone()) return;
+      await _hive.workoutBox
+          .put(_kSessionChangesRestoredKey, kSessionChangesVersion);
+    } catch (e, st) {
+      debugPrint('[SyncService.restoreSessionChangesIfOwed] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'sync_service_restore_session_changes',
+          skipServerPost: true));
+      try {
+        await _reportSyncFailure(opType: 'restore_session_changes', error: e);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> pushSessionChangesForSyncDomain() async {
+    final userId = await _ensureSessionOpen();
+    if (userId == null) return;
+    await _syncSessionChanges(userId);
+  }
+
+  Future<void> restoreSessionChangesForSyncDomain() async {
+    final userId = await _ensureSessionOpen();
+    if (userId == null) return;
+    await restoreSessionChangesIfOwed(userId);
   }
 
   Future<void> pushWorkoutPlanForSyncDomain() async {

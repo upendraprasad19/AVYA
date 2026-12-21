@@ -157,6 +157,8 @@ const _engine = <String>[
   // PR value rule it applies.
   'lib/features/train/services/exercise_pr_flags.dart',
   'lib/features/train/services/exercise_pr_series.dart',
+  // OI-718: the pushed row and the restore merge of the session changes store.
+  'lib/features/train/services/session_changes.dart',
   // Programme step 6d-i (B-pass fold): the logged-unknown marker rules; the legacy
   // restore merge (nutritionMergedSlotRow) derives the merged row's entry key through them.
   // Step 6d-ii: the slot sync engine, merge and remote files also import them (the

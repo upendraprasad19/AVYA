@@ -178,15 +178,20 @@ void main() {
     expect(stored(), isNull);
   });
 
-  test('fires no sync', () async {
-    // The writer is device-only until OI-718: its source never names a sync.
+  test('fires the workout push once, after its put (OI-718)', () async {
+    // What it sends is proven in test/sync/session_changes_sync_test.dart (T3).
     final src = File('lib/core/services/workout_write_service.dart')
         .readAsStringSync();
     final start = src.indexOf('Future<WriteResult> recordSessionChanges(');
-    final end = src.indexOf('Future<WriteResult> upsertScheduled(', start);
+    final end = src.indexOf('debugFailSessionMergeForTests', start);
     expect(start, greaterThan(0));
     final body = src.substring(start, end);
-    expect(body.contains('SyncService'), isFalse);
+    final put = body.indexOf('await box.put(key, withSession(stored, session))');
+    final fire =
+        body.indexOf('unawaited(SyncService.instance.syncWorkoutData());');
+    expect(put, greaterThan(0));
+    expect(fire, greaterThan(put));
+    expect('SyncService'.allMatches(body), hasLength(1));
     expect(body.contains('_acquireLock(dateStr)'), isTrue);
   });
 }

@@ -289,6 +289,35 @@ void main() {
     });
   });
 
+  test('session changes (OI-718): 2,500 rows, three to a date, are read once each in a stable order', () async {
+    h.server.reshuffleTies = true;
+    h.server.pagedTables['user_session_changes'] = [
+      for (var k = 0; k < 2500; k++)
+        {
+          'id': _id(k),
+          'user_id': kTestUserId,
+          'session_date': _day(k ~/ 3),
+          'shape_version': 1,
+          'payload': {
+            'id': _id(k),
+            'completed_at': '2026-09-01T10:00:00.000Z',
+            'planned': <Object?>[],
+            'final': <Object?>[],
+          },
+          'created_at': _sameInstant,
+        },
+    ];
+    await _within(() => SyncService.instance.restoreSessionChangesForSyncDomain());
+    final gets = _gets(h, 'user_session_changes');
+    expect(gets.map((r) => r.query['offset']).toList(), ['0', '1000', '2000']);
+    for (final r in gets) {
+      expect(r.query['user_id'], 'eq.$kTestUserId');
+      expect(r.query['order'], 'session_date.desc.nullslast,id.desc.nullslast');
+    }
+    _expectEachServedOnce(h, 'user_session_changes', 2500);
+    expect(_keysWithPrefix(HiveService.instance.workoutBox, 'session_changes_'), 834);
+  });
+
   group('custom exercises and foods (item 3): 1,500 each all land', () {
     test('both tables page through _fetchAllRows with the id tie-break, no since', () async {
       h.server.reshuffleTies = true;
