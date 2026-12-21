@@ -42,8 +42,10 @@ void main() {
     return answers.containsKey(day) ? answers[day] : 0;
   }
 
-  Future<void> run([StepsReader? r]) => StepsReread.instance
-      .run(r ?? read, limit: const Duration(milliseconds: 100));
+  /// A long limit: a test that opens a session inside [r] is slow on a busy
+  /// machine. Only the test of the limit itself sets a short one.
+  Future<void> run([StepsReader? r, int limitMs = 30000]) => StepsReread.instance
+      .run(r ?? read, limit: Duration(milliseconds: limitMs));
 
   setUp(() async {
     tmp = await setUpHiveForTests();
@@ -172,7 +174,7 @@ void main() {
         return Future.error(StateError('plugin'));
       }
       return Future.value(day == '2026-12-17' ? 1234 : 0);
-    });
+    }, 100);
     expect(told, ['steps_reread']);
     expect(row('2026-12-17')!['steps'], 1234);
     expect(marker(), isNull);
