@@ -8,7 +8,7 @@
 // is a UTC calendar date built by `parseDayKey`: day arithmetic on it has no
 // daylight-saving hour, in any device zone.
 //
-// No reader in lib/ yet: the Captain's Log screen (AS2) is the first.
+// One reader in lib/: the Captain's Log (`captainsLogProvider`, AS2b1).
 import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 

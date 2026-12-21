@@ -58,10 +58,23 @@ const _ruleFileImporters = <String, Set<String>>{
   'goal_forecast.dart': {_viewHome},
   // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
   // AS1c pattern (OI-719): the usual training weekdays state a fact too.
-  'fact_confidence.dart': {_trendHome, _historyHome, _viewsHome, _patternHome},
-  // ... and nothing in lib/ reads that file until AS2.
-  'training_pattern.dart': <String>{},
+  'fact_confidence.dart': {
+    _trendHome,
+    _historyHome,
+    _viewsHome,
+    _patternHome,
+    _logHome,
+    _logTextHome,
+  },
+  // ... and the Captain's Log is their one reader (AS2b1, OI-299).
+  'training_pattern.dart': {_logHome, _logProviderHome},
 };
+
+/// The Captain's Log (AS2b1): the entries (pure), their words, the provider.
+const _logHome = 'lib/features/profile/services/captains_log.dart';
+const _logTextHome = 'lib/features/profile/services/captains_log_text.dart';
+const _logProviderHome =
+    'lib/features/profile/providers/captains_log_provider.dart';
 
 /// Every quoted mention of a rule file (an `import`, `export`, `part` or any
 /// other string that ends in its name) in a file that may not have it, as
@@ -187,8 +200,8 @@ const _viewsHome =
 const _mealsForDayHome =
     'lib/features/nutrition/repositories/nutrition_repository.dart';
 
-/// The names AS1b4 adds. Until AS2 adds the first reader, none may occur in
-/// `lib/` outside the two files that define them. Three field names are
+/// The names AS1b4 adds. In `lib/`, outside the two files that define them,
+/// only the Captain's Log (AS2b1) may use one. Three field names are
 /// ordinary words and are left out: `weeks` (a field of a record that only
 /// `loggingConsistency` gives, so a reader of it names something in this
 /// list), and `favourites` and `days` (fields of `TopFoods` and `FoodStat`,
@@ -578,8 +591,8 @@ List<String> deviceZoneHourFiles(Map<String, String> sources) {
 
 const _patternHome = 'lib/features/train/services/training_pattern.dart';
 
-/// The names the pattern file hands out. No file in lib/ but the home may
-/// mention one until AS2 adds the first reader.
+/// The names the pattern file hands out. In lib/, outside the home, only the
+/// Captain's Log (AS2b1) may use one.
 const _patternNames = <String>[
   'TrainingPattern',
   'trainingPattern',
@@ -1041,7 +1054,8 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
   });
   // ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ─
 
-  test('the logging facts have no reader in lib/ yet (AS2 adds the first)', () {
+  test('the logging facts have ONE reader in lib/: the Captain\'s Log (AS2b1)',
+      () {
     final lib = _dartSources('lib');
     // Each name is defined where the registry says.
     final home = _strip(lib[_historyHome]!) + _strip(lib[_viewsHome]!);
@@ -1051,12 +1065,19 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
           reason: '$name is no longer defined in the two nutrition-history '
               'files: fix the registry row and this list');
     }
-    expect(loggingFactMentionsOutsideHomes(lib), isEmpty,
+    expect(loggingFactMentionsOutsideHomes(lib), [
+      '$_logProviderHome: loggingConsistency',
+      '$_logProviderHome: proteinShortFact',
+      '$_logHome: LoggingConsistency',
+      '$_logHome: ProteinShortFact',
+      '$_logHome: favouriteFoodsConfidence',
+    ],
         reason: 'a reader of a logging fact appeared: add it to the registry '
             'row (docs/architecture/athlete-state.md) and to this test');
-    // topFoods has its one caller, with no `slot:` (the all-slots list).
-    expect(topFoodsSlotUses(lib), isEmpty);
-    // The scan is empty because that call is plain, not because it reads
+    // topFoods: the History data calls it with no `slot:` (the all-slots list),
+    // the Captain's Log once a meal.
+    expect(topFoodsSlotUses(lib), ['$_logProviderHome: slot']);
+    // The scan leaves the History call out because that call is plain, not because it reads
     // nothing: the code-only text still holds the call, and the data's days.
     const provider =
         'lib/features/nutrition/providers/nutrition_history_provider.dart';
@@ -1072,7 +1093,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         isTrue);
     // The widget that draws the food lists holds a TopFoods and its FoodStats:
     // it reads neither new field.
-    expect(foodFieldReaders(lib), isEmpty,
+    expect(foodFieldReaders(lib), ['$_logHome: favourites'],
         reason: 'a reader of TopFoods.favourites or FoodStat.days appeared: '
             'add it to the registry row and to this test');
   });
@@ -1317,7 +1338,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         '`mealRowSlot`',
         '`meetsLoggingAsk`',
         '(`$_historyHome`)',
-        'none until AS2',
+        '`captainsLogProvider`',
         t2,
       ],
       '| Favourite foods per meal: the list |': [
@@ -1325,7 +1346,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         '`slot`',
         '`TopFoods.favourites`',
         '(`$_historyHome`)',
-        'none until AS2',
+        '`captainsLogProvider`',
         t1,
         t2,
       ],
@@ -1641,13 +1662,18 @@ class B {
     expect(code.contains('dayKeyOf('), isTrue);
   });
 
-  test('the usual training weekdays have no reader in lib/ yet (AS2 adds the '
-      'first)', () {
+  test('the usual training weekdays have ONE reader in lib/: the Captain\'s Log '
+      '(AS2b1)', () {
     final sources = _dartSources('lib');
     expect(sources.containsKey(_patternHome), isTrue);
-    expect(patternMentionsOutsideHome(sources), isEmpty);
-    // No file imports, exports or parts the pattern file.
-    expect(_ruleFileImporters['training_pattern.dart'], isEmpty);
+    expect(patternMentionsOutsideHome(sources), [
+      '$_logProviderHome: sessionDaysOf',
+      '$_logProviderHome: trainingPattern',
+      '$_logHome: TrainingPattern',
+      '$_logHome: kPatternUsableSessions',
+      '$_logHome: kPatternUsableSpanDays',
+    ]);
+    // No other file imports, exports or parts the pattern file.
     expect(
         ruleFileImportsOutsideAllowlist(sources)
             .where((h) => h.endsWith(': training_pattern.dart')),
@@ -1760,7 +1786,7 @@ class B {
         '`sessionDaysOf`',
         '`sessionDayOf`',
         '(`$_patternHome`)',
-        'none until AS2',
+        '`captainsLogProvider`',
         t1,
         tz,
         t2,

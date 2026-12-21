@@ -36,6 +36,8 @@ import 'package:icanbefitter/features/profile/screens/edit_profile_screen.dart';
 import 'package:icanbefitter/features/profile/screens/rank_ladder_screen.dart';
 import 'package:icanbefitter/features/profile/screens/submissions_screen.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
+import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/screens/progress_comparison_screen.dart';
 import 'package:icanbefitter/features/profile/screens/progress_photos_screen.dart';
 import 'package:icanbefitter/features/profile/screens/saved_coach_photos_screen.dart';
@@ -558,6 +560,14 @@ class AppRouter {
                     name: 'progressComparison',
                     builder: (context, state) =>
                         const ProgressComparisonScreen(),
+                  ),
+                  GoRoute(
+                    // AS2b1 (OI-299): dark behind `enable_captains_log`.
+                    path: 'captains-log',
+                    name: 'captainsLog',
+                    redirect: (context, state) =>
+                        CaptainsLogFlag.enabled ? null : '/profile',
+                    builder: (context, state) => const CaptainsLogScreen(),
                   ),
                   // audit-2026-05-16 E.8 — legacy `/profile/my-submissions`
                   // route + `MySubmissionsScreen` widget deleted. The
