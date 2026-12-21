@@ -1,5 +1,6 @@
 // AS2b1 (OI-299): the Captain's Log of the signed-in user. Plan
-// docs/plans/athlete-state-as2b-captains-log-screen.md, D4, D5.
+// docs/plans/athlete-state-as2b-captains-log-screen.md, D4, D5; the weight entry:
+// athlete-state-as2b2-weight-direction.md, D1, D4.
 
 import 'dart:async';
 
@@ -7,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show calendarWeekProvider, restoreCompletedTickProvider;
@@ -17,8 +19,11 @@ import 'package:icanbefitter/features/nutrition/services/nutrition_history_views
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/training_hour.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
+import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/captains_log.dart';
+import 'goal_forecast_provider.dart';
+import 'profile_provider.dart';
 
 /// Kinds already reported in this app run: the provider rebuilds on every log,
 /// and one broken fact must not send a report each time.
@@ -35,8 +40,10 @@ CaptainsLogKind? debugFailCaptainsLogKind;
 ///
 /// Nothing is stored: the provider is the cache and lives while a reader
 /// watches it. It follows the food history (meals, targets, restore, day
-/// rollover), the calendar week (a new list after every workout write; the
-/// streak number is no signal, it often stays equal) and the restore tick.
+/// rollover), the weight trend of `goalForecastProvider` (weigh-ins, goal, day
+/// rollover), the units setting, the calendar week (a new list after every
+/// workout write; the streak number is no signal, it often stays equal) and the
+/// restore tick.
 final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
   final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
   if (token == '<anon>') return null;
@@ -59,6 +66,13 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
               sessionDaysOf(workouts.getWorkoutLogs()), history.todayKey),
           usualTrainingHour(workouts.getRecentWorkoutCompletionHours()),
         );
+      case CaptainsLogKind.weightDirection:
+        // Watched on its own: a change of unit leaves the forecast view equal.
+        ref.watch(userProfileProvider.select((p) => p[kUnitsSystemKey]));
+        final view = ref.watch(goalForecastProvider);
+        if (view == null) throw StateError('weight trend: no forecast view');
+        return weightDirectionEntry(view.trend,
+            metric: UserRepository.instance.getUnitsMetric());
       case CaptainsLogKind.loggingDays:
         return loggingDaysEntry(logging);
       case CaptainsLogKind.proteinMeal:

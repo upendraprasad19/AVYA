@@ -440,8 +440,11 @@ List<_Case> _cases() => <_Case>[
     // Two weeks of history: the food-logging entry leaves "needs more".
     isSeeded: (v) =>
         v is CaptainsLog &&
-        v.entries.length == 4 &&
-        v.entries[1].state == CaptainsLogState.noPattern,
+        v.entries.length == 5 &&
+        v.entries
+                .singleWhere((e) => e.kind == CaptainsLogKind.loggingDays)
+                .state ==
+            CaptainsLogState.noPattern,
     listen: (c, onError) => c.listen(captainsLogProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(captainsLogProvider),

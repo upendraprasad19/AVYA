@@ -458,4 +458,49 @@ void main() {
       expect((past.days, past.beyondHorizon), (729, true));
     });
   });
+
+  // AS2b2 (OI-299): the Captain's Log names the same rates without a goal. Both
+  // read the two numbers of weight_trend.dart; toward the goal they agree.
+  test('toward the goal, the forecast and weightMovementOf agree', () {
+    var seen = <WeightMovement>{};
+    for (final cut in [true, false]) {
+      for (var i = 0; i <= 200; i++) {
+        final toward = i / 100; // 0 to 2 kg a week; the cap at 80 kg is 1.2
+        final t = _trend(rate: cut ? -toward : toward, now: 80);
+        final kind = _f(
+          goal: cut ? 'lose_fat' : 'build_muscle',
+          target: cut ? 60 : 100,
+          trend: t,
+        ).kind;
+        final movement = weightMovementOf(t);
+        seen.add(movement);
+        final expected = switch (movement) {
+          WeightMovement.steady => [ForecastKind.notMoving],
+          WeightMovement.fastDown ||
+          WeightMovement.fastUp =>
+            [ForecastKind.planOnly],
+          WeightMovement.down ||
+          WeightMovement.up =>
+            [ForecastKind.onTrack, ForecastKind.behind],
+          WeightMovement.unknown => <ForecastKind>[],
+        };
+        expect(expected, contains(kind), reason: '$cut $toward $movement');
+      }
+    }
+    expect(seen.length, 5, reason: 'every named movement was compared');
+
+    // A trend that is not usable: no movement, and the plan's date.
+    final low = _trend(rate: -0.5, now: 80, confidence: FactConfidence.low);
+    expect(weightMovementOf(low), WeightMovement.unknown);
+    expect(_f(trend: low).kind, ForecastKind.planOnly);
+    // The trend line already at the target: dated a week out.
+    final there = _trend(rate: -0.5, now: 72);
+    expect(weightMovementOf(there), WeightMovement.down);
+    expect(_f(trend: there).days, 7);
+    // Away from the goal the forecast has one word for every rate, the Log
+    // names the direction.
+    final away = _trend(rate: 1.3, now: 80);
+    expect(weightMovementOf(away), WeightMovement.fastUp);
+    expect(_f(trend: away).kind, ForecastKind.notMoving);
+  });
 }

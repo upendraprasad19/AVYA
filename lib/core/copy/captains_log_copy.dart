@@ -47,6 +47,34 @@ class CaptainsLogCopy {
       'You usually log the finish around ${hour % 12 == 0 ? 12 : hour % 12} '
       '${hour < 12 ? 'am' : 'pm'}.';
 
+  // ── Weight direction ──
+  // The rate alone: no target, no date, no verdict.
+  static const String weightTitle = 'WEIGHT DIRECTION';
+  static const String weightSteady = 'Holding steady';
+  static String weightDown(double perWeek, {required bool metric}) =>
+      'Going down about ${_rate(perWeek, metric)} a week';
+  static String weightUp(double perWeek, {required bool metric}) =>
+      'Going up about ${_rate(perWeek, metric)} a week';
+  static String _rate(double perWeek, bool metric) =>
+      '${perWeek.toStringAsFixed(1)} ${metric ? 'kg' : 'lbs'}';
+  static String weightDetail(int windowDays) =>
+      'The middle of your later weigh-ins against the middle of your earlier '
+      'ones, over the last $windowDays days.';
+  static const String weightFastDown =
+      'Down more than 1.5% of your weight a week.';
+  static const String weightFastDownDetail =
+      'Often water or a change of scale. If it goes on, check that you are '
+      'eating enough.';
+  static const String weightFastUp = 'Up more than 1.5% of your weight a week.';
+  static const String weightFastUpDetail =
+      'Often water or a change of scale.';
+  static const String weightNeedsTime =
+      'Counts from the day your goal was last set. Shows after about three '
+      'weeks of regular weigh-ins.';
+  static String weightNeedsMore(int windowDays) =>
+      'Needs weigh-ins spread over the last $windowDays days: four days in the '
+      'first half, four in the second, one in the last week.';
+
   // ── Food logging ──
   static const String loggingTitle = 'FOOD LOGGING';
   static const String loggingDetail =

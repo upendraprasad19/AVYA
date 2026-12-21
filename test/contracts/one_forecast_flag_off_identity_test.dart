@@ -57,6 +57,9 @@ int _closeOf(String s, int open) {
 }
 
 const _p = 'lib/features/profile';
+// AS2b2 (OI-299): behind its own flag, `enable_captains_log`.
+const _captainsLogFile =
+    'lib/features/profile/providers/captains_log_provider.dart';
 const _flagFile = '$_p/services/one_forecast_flag.dart';
 const _providerFile = '$_p/providers/goal_forecast_provider.dart';
 const _devPanel = 'lib/features/dev/dev_panel_screen.dart';
@@ -288,9 +291,28 @@ void main() {
           ..._exprSites,
           ..._ifSites,
           _providerFile,
+          _captainsLogFile,
           '$_p/widgets/one_forecast_line.dart',
         ]..sort(),
       );
+    });
+
+    test('the Captain\'s Log takes the trend of the view and nothing else, and '
+        'no forecast place reads the trend (AS2b2)', () {
+      final trend = RegExp(r'\.trend\b');
+      final readers = [
+        for (final path
+            in _filesNaming(lib, RegExp(r'\bgoalForecastProvider\b')))
+          if (trend.hasMatch(lib[path]!)) path,
+      ];
+      expect(readers, [_captainsLogFile]);
+      final log = lib[_captainsLogFile]!;
+      expect('goalForecastProvider'.allMatches(log).length, 1);
+      expect([
+        for (final m in RegExp(r'\bview\b[.!?]*(\w*)').allMatches(log)) m[1],
+      ], ['', '', '', 'trend'],
+          reason: 'its declaration, its null check, that error text, .trend');
+      expect(log.contains('OneForecastFlag'), isFalse);
     });
 
     test('the pace sheet reads no flag and no provider', () {

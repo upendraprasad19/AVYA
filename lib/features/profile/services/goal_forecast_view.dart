@@ -24,10 +24,15 @@ export 'goal_forecast.dart' show ForecastKind, GoalForecast;
 /// else the profile weight (`forecastWeightKg`). A `planOnly` date counts from
 /// that weight; an `onTrack` / `behind` date counts from the trend line, which
 /// is not carried here.
+///
+/// [trend] is the weight trend the forecast was made from, unchanged. The
+/// Captain's Log reads it and nothing else of the view (AS2b2); no forecast
+/// place reads it.
 typedef GoalForecastView = ({
   GoalForecast forecast,
   String? sentence,
   double? weightKg,
+  WeightTrend trend,
 });
 
 /// The view of [profile] and [ins] as of [now].
@@ -74,7 +79,12 @@ GoalForecastView goalForecastViewOf({
               ? ''
               : maintainAsOfSuffix(lastDateKey: asOfDayKey, now: now),
         );
-  return (forecast: forecast, sentence: sentence, weightKg: latest?.kg);
+  return (
+    forecast: forecast,
+    sentence: sentence,
+    weightKg: latest?.kg,
+    trend: trend,
+  );
 }
 
 /// The kinds for which the pace sheet has something to explain: a Cut or
