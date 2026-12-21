@@ -182,6 +182,28 @@ pending:
       `enable_one_forecast` (AS1b3, OI-711), whose trend restarts on the day
       this stamp records. Tracked on OI-306.
 
+  - flag: enable_captains_log
+    branch: as2b-captains-log-screen
+    build_commit: 3f624bbef
+    build_date: 2026-12-21
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      Captain's Log AS2b1 (OI-299), plan
+      docs/plans/athlete-state-as2b-captains-log-screen.md. This build took the
+      full plan review (two rounds and a confirming pass) and a B-pass, NOT the
+      one-round ship_dark_build tier. OFF (default): the Reports card has its
+      three rows, /profile/captains-log answers /profile and captainsLogProvider
+      is never created (test/profile/captains_log_profile_row_test.dart). The
+      only writer is the debug-only dev panel; sign-out clears configBox.
+      FLIP: its own commit with the full x2 review, bpass: accepted and the
+      founder's go on the words and the bars (OQ-AS2). ORDER: after AS2b2 (the
+      weight entry), AS2c (the Home card) and AS2d (the bonus signals) are
+      merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
+      captains_log_flag.dart, the route's redirect, the condition and Photos'
+      conditional border in profile_content.dart, the dev-panel row and toggle,
+      the OFF half of the test above.
+
   - flag: enable_one_forecast
     branch: as1b3-one-forecast-sentence
     build_commit: e28c25f81

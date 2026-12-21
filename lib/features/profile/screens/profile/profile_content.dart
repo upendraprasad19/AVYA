@@ -353,9 +353,18 @@ extension _ProfileContent on _ProfileScreenState {
                     title: 'Photos',
                     subtitle: 'Progress timeline and photos saved from AI Coach',
                     trailing: const ProfileRowChevron(),
-                    showBorder: false,
+                    showBorder: CaptainsLogFlag.enabled,
                     onTap: () => context.go('/profile/photos'),
                   ),
+                  if (CaptainsLogFlag.enabled) // AS2b1 (OI-299), default OFF
+                    ProfileRow(
+                      icon: Icons.menu_book_outlined,
+                      title: CaptainsLogCopy.title,
+                      subtitle: CaptainsLogCopy.rowSubtitle,
+                      trailing: const ProfileRowChevron(),
+                      showBorder: false,
+                      onTap: () => context.go('/profile/captains-log'),
+                    ),
                 ]);
               }),
               const SizedBox(height: 8),

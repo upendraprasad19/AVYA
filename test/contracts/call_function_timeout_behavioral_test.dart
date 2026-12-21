@@ -34,7 +34,7 @@ void main() {
   // What the loopback server does with the next request: 'hang', '403',
   // '502_plain' (a gateway body that is not the handler's), '502_handler',
   // 'slow200' (answers 200 after 700 ms), 'seq' (the FIRST request answers a
-  // plain 502 after 300 ms, every later one hangs).
+  // plain 502 after 1 s, every later one hangs).
   var mode = 'hang';
   final held = <HttpRequest>[];
 
@@ -57,7 +57,7 @@ void main() {
           !req.uri.path.contains('log-client-error');
       switch (isCall && mode == 'seq' ? (hits == 1 ? 'seq_first' : 'hang') : mode) {
         case 'seq_first':
-          await Future<void>.delayed(const Duration(milliseconds: 300));
+          await Future<void>.delayed(const Duration(seconds: 1));
           req.response.statusCode = 502;
           req.response.headers.contentType = ContentType.json;
           req.response.write('{"message":"bad gateway"}');
@@ -137,21 +137,24 @@ void main() {
     expect(hits, 1);
   });
 
-  test('the limit is PER ATTEMPT: a 502 answered after 300 ms, then a hanging '
-      're-send, ends at about 300 + 500 ms with 2 requests', () async {
+  test('the limit is PER ATTEMPT: a 502 answered after 1 s, then a hanging '
+      're-send, ends at about 1 + 2.5 s with 2 requests', () async {
+    // Wide on both sides: a loaded machine once delivered a 300 ms answer after
+    // a 500 ms limit. Here the answer has 1.5 s to spare, and a limit around the
+    // whole loop would end 1 s before the right one.
     mode = 'seq';
     final sw = Stopwatch()..start();
     await expectLater(
       SupabaseService.instance
-          .callFunction('x', timeout: const Duration(milliseconds: 500))
+          .callFunction('x', timeout: const Duration(milliseconds: 2500))
           .timeout(const Duration(seconds: 8)),
       throwsA(isA<TimeoutException>()),
     );
     sw.stop();
     expect(hits, 2, reason: 'the 502 was re-sent once, the hang was not');
-    expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(650),
-        reason: 'a limit around the whole loop would end at about 500 ms');
-    expect(sw.elapsedMilliseconds, lessThan(4000));
+    expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(3000),
+        reason: 'a limit around the whole loop would end at about 2500 ms');
+    expect(sw.elapsedMilliseconds, lessThan(7000));
   });
 
   test('the DEFAULT limit clips a plain call but never a coach-budget call',
