@@ -200,6 +200,20 @@ void main() {
     expect(asked, hasLength(14));
   });
 
+  test("another account's first call does not join a pass that still runs",
+      () async {
+    final hold = Completer<int?>();
+    final first = run((from, to) => hold.future);
+    await Future<void>.delayed(Duration.zero);
+    await HiveUserSession.openForUser(_otherUser);
+    await run();
+    expect(asked, hasLength(14));
+    expect(marker(), '2026-12-21');
+    hold.complete(9000);
+    await first;
+    expect(row('2026-12-20'), isNull);
+  });
+
   test('another account does not inherit the wait', () async {
     answers = {'2026-12-20': null};
     await run();
@@ -255,8 +269,10 @@ void main() {
         r'fetchStepsBetween\(DateTime from, DateTime to\) async \{\s*if \(kIsWeb\) return null;')));
     // Today: one instant names the day and ends the interval.
     expect(src, matches(RegExp(
-        r'final stepsWall = nowWall\(\);\s*final steps = await fetchStepsToday\(stepsWall\);\s*'
-        r'if \(steps != null\) \{\s*final todayStr = istDateStr\(stepsWall\);')));
+        r'final stepsWall = nowWall\(\);\s*final todayStr = istDateStr\(stepsWall\);\s*'
+        r'final steps = await fetchStepsToday\(stepsWall\);')));
+    expect('final todayStr ='.allMatches(src.substring(src.indexOf('_syncToHiveLocked() async {'))).length, 1,
+        reason: 'steps and weight of one sync go under one day');
     expect(src, contains('final midnight = istMidnightUtc(wall);'));
     expect(src, contains('getTotalStepsInInterval(midnight, wall)'));
   });

@@ -362,7 +362,6 @@ class HealthSyncService {
     // each other in EITHER direction.
     final hive = HiveService.instance;
     final now = DateTime.now();
-    final todayStr = istTodayStr();
 
     // -- Sleep --------------------------------------------------
     // Feeds the readiness check-in's SLEEP axis. Runs BEFORE the steps/weight
@@ -409,10 +408,11 @@ class HealthSyncService {
     // ── Steps ────────────────────────────────────────────────
     // ONE instant for the day's name and its interval, read after the waits
     // above: a sync that crosses midnight must not write into yesterday's row.
+    // The weight below goes under the same day.
     final stepsWall = nowWall();
+    final todayStr = istDateStr(stepsWall);
     final steps = await fetchStepsToday(stepsWall);
     if (steps != null) {
-      final todayStr = istDateStr(stepsWall);
       // Write as a proper map entry so TodayStepsNotifier can find it
       // (it scans healthBox.values for maps with type == 'step_log').
       final stepKey = 'step_$todayStr';
