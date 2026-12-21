@@ -5,7 +5,8 @@ blast_radius: platform
 reviewer: claude-sonnet-via-skill
 lens_set: [guard_without_its_mirror, dead_code, contract_test_coverage, ist_throughout, sot_registry_completeness]
 findings_count: 11
-verdict: pending
+verdict: accepted
+verdict_note: accepted by the author under the founder's delegation (2026-12-16), after every finding was answered and CI was green on c464ae123
 ---
 
 # Code Review (seat B) - fbefbb935
@@ -108,8 +109,19 @@ A second seat on the same commit gave `accept`: no P0, no P1. Its findings and t
 
 The author ran 21 mutants on the fixes, among them the seat's unrun A17, A19, A20, A22, A23 and A24: all red (one survived first, the check of CR-A6, and got its test). A16 is the removed inner break.
 
+## Delta review of the fixes (a third seat, `c464ae123` against `fbefbb935`)
+
+`accept`: no P0 to P2. It read every "fixed" answer above against the code and found none false, and ran 10 mutants of its own (8 red, 2 survived, both explained here). It did not re-run the author's 21 mutants. Its four P3 notes:
+
+| Note | Answer |
+|---|---|
+| The owner check right after the read has no test that fails without it | no change: it only saves work. The merge refuses another owner under its lock, and the last check withholds the marker |
+| The owner check of the restored fingerprints is caught by the marker test only | no change: the mutant is red |
+| After an abort the rest of that day can still log `session_changes_not_pushed` | no change: an event about a session that cannot be sent, true for that session; nothing is written |
+| The plan-review record says `bpass: pending` | set with this verdict |
+
 ## Founder triage notes
-Pending: decided once CI is green on the fixes.
+Accepted by the author under the founder's delegation (2026-12-16): every finding is fixed or answered with its reason, and CI was green on `c464ae123` (the plan-generator sweeps included).
 
 ## Tuning entry
 - **2026-12-21** - blast-radius platform - 11 findings; 0 false_alarm; tuning: a guarantee about a zone ahead of IST is proven only by a run or scan for it; mutate the date path and run it at Pacific/Kiritimati.

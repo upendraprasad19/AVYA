@@ -6,7 +6,7 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
 bpass_review: docs/reviews/fbefbb935-review.md
 ---
 
@@ -22,4 +22,4 @@ Written from the plan's Review log and the seats' reports; it states only what t
 
 **SQL review of the draft and its delta (separate seats).** `accepted`, no P0 to P2, six P3 (look-alike table passing the self-check, lock cap outside a transaction, search_path dependence, exponent-form numbers, `.select()` after the upsert, missing mutants); the changed file was re-read: `accepted`, two P3 (flat limit alone does not close exponent numbers; a header sentence), both fixed. The seats' local-docker mutant runs: 32 and 25 runs, none survived.
 
-**B-pass.** Pending: `docs/reviews/fbefbb935-review.md`.
+**B-pass.** Accepted 2026-12-21 by the author under the founder's delegation: `docs/reviews/fbefbb935-review.md` (two seats on `fbefbb935`, a delta seat on the fixes, no P0; every finding fixed or answered).
