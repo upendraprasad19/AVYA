@@ -151,10 +151,13 @@ int? _instantMicros(Object? stamp) => stamp is String
     ? DateTime.tryParse(stamp)?.toUtc().microsecondsSinceEpoch
     : null;
 
-/// A session entry a reader can use: a Map with a non-empty String `id`, a
-/// `completed_at` that parses to an instant, and `planned` and `final` lists.
+/// A session entry a reader can use: a Map with String keys only, a non-empty
+/// String `id`, a `completed_at` that parses to an instant, and `planned` and
+/// `final` lists. (A non-String key would make the copy to a
+/// `Map<String, dynamic>` throw and hide every other session of the day.)
 bool isReadableSession(Object? entry) {
   if (entry is! Map) return false;
+  if (entry.keys.any((k) => k is! String)) return false;
   final id = entry['id'];
   if (id is! String || id.isEmpty) return false;
   if (_instantMicros(entry['completed_at']) == null) return false;
@@ -198,20 +201,23 @@ List<Map<String, dynamic>> readSessions(Object? raw) {
 /// [stored]. The caller refuses a [isNewerVersion] value before calling.
 ///
 /// - A session with the same `id` is replaced (its keys this code does not
-///   write are kept); a new `id` is added.
+///   write are kept; a second stored copy of that `id` is dropped); a new
+///   `id` is added.
 /// - Readable sessions are ordered ([compareSessions]) and the newest
 ///   [cap] are kept.
 /// - Entries that are not readable are carried through unchanged, ahead of
 ///   the readable ones, and are not counted by the cap.
-/// - Top-level keys this code does not write are kept.
+/// - Top-level String keys this code does not write are kept.
 Map<String, dynamic> withSession(
   Object? stored,
   Map<String, dynamic> session, {
   int cap = kSessionChangesPerDayCap,
 }) {
-  final base = stored is Map
-      ? Map<String, dynamic>.from(stored)
-      : <String, dynamic>{};
+  final base = <String, dynamic>{
+    if (stored is Map)
+      for (final e in stored.entries)
+        if (e.key is String) e.key as String: e.value,
+  };
   final oldSessions = base['sessions'] is List
       ? List<Object?>.from(base['sessions'] as List)
       : <Object?>[];
@@ -225,6 +231,7 @@ Map<String, dynamic> withSession(
     }
     final m = Map<String, dynamic>.from(e);
     if (m['id'] == session['id']) {
+      if (replaced) continue;
       readable.add(<String, dynamic>{...m, ...session});
       replaced = true;
     } else {

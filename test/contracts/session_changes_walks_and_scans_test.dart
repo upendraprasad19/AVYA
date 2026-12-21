@@ -130,6 +130,7 @@ void main() {
       expect(RegExp(r'^\s*import ', multiLine: true).hasMatch(src), isFalse);
     });
 
+    // Limit: a key assembled from pieces is not seen by a text scan.
     test('only the writer and the save touch the store', () {
       final allowed = {_rule, _writer, _train};
       final hits = <String>[];
@@ -139,6 +140,8 @@ void main() {
         final src = stripDartComments(f.readAsStringSync());
         if (src.contains('session_changes') ||
             src.contains('kSessionChangesPrefix') ||
+            src.contains('sessionChangesKey(') ||
+            src.contains('withSession(') ||
             src.contains('readSessions(') ||
             src.contains('recordSessionChanges(')) {
           hits.add(path);
@@ -158,11 +161,14 @@ void main() {
         'plannedSlot null', () {
       final train = stripDartComments(File(_train).readAsStringSync());
       final copyWith = _method(train, 'ExerciseData copyWith({');
-      final calls = <String, List<({int line, String args})>>{
-        _train: _constructorCalls(train),
-        _swapSheets:
-            _constructorCalls(stripDartComments(File(_swapSheets).readAsStringSync())),
-      };
+      // Every file of lib/, so a call in a new file is seen too.
+      final calls = <String, List<({int line, String args})>>{};
+      for (final f in Directory('lib').listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        final found = _constructorCalls(stripDartComments(f.readAsStringSync()));
+        if (found.isNotEmpty) calls[f.path.replaceAll('\\', '/')] = found;
+      }
+      expect(calls.keys.toSet(), {_train, _swapSheets});
       var count = 0;
       for (final e in calls.entries) {
         for (final c in e.value) {

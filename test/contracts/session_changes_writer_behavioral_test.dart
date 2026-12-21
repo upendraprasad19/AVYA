@@ -110,6 +110,23 @@ void main() {
     expect(events, contains('session_changes_newer_version'));
   });
 
+  test('the record waits for a markCompleted of the same day (one date lock)',
+      () async {
+    final order = <String>[];
+    final mark = WorkoutWriteService.instance
+        .markCompleted(date: day(), workoutName: 'Push', durationSec: 60)
+        .then((r) {
+      expect(r.success, isTrue, reason: r.errorMessage);
+      order.add('mark');
+    });
+    final rec = record(_session('a', _at(1))).then((ok) {
+      expect(ok, isTrue);
+      order.add('record');
+    });
+    await Future.wait([mark, rec]).timeout(const Duration(seconds: 10));
+    expect(order, ['mark', 'record']);
+  });
+
   test('an unreadable entry is carried through and not counted', () async {
     const junk = {'id': 'broken'};
     await HiveService.instance.workoutBox.put(sessionChangesKey(_date), {

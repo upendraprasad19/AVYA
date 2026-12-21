@@ -84,6 +84,7 @@ void main() {
       expect(storedSetCount('3-4'), isNull);
       expect(storedSetCount('AMRAP'), isNull);
       expect(storedSetCount('5'), 5);
+      expect(storedSetCount(' 3 '), 3, reason: 'as the app itself parses it');
       expect(
           plannedEntry(slot: 0, name: 'X', exerciseId: null, setsText: 'max')['sets'],
           isNull);
@@ -230,8 +231,41 @@ void main() {
       expect(((r['planned'] as List)[1] as Map)['extra_k'], isTrue);
     });
 
+    test('two stored copies of the added id become one', () {
+      final v = withSession({
+        'type': 'session_changes',
+        'v': 1,
+        'sessions': [
+          _session('a', _at(1), extra: {'first': 1}),
+          _session('b', _at(2)),
+          _session('a', _at(3)),
+        ],
+      }, _session('a', _at(4)));
+      expect(readSessions(v).map((s) => s['id']), ['b', 'a']);
+      expect(readSessions(v).last['completed_at'], _at(4));
+      expect(readSessions(v).last['first'], 1);
+    });
+
+    test('a non-String key: the entry is carried and hides no other session; '
+        'at the top level it never throws', () {
+      final bad = <Object, Object?>{..._session('bad', _at(1)), 7: 1};
+      final stored = <Object, Object?>{
+        'type': 'session_changes',
+        'v': 1,
+        'kept': 'x',
+        9: 'dropped',
+        'sessions': [bad, _session('good', _at(2))],
+      };
+      expect(readSessions(stored).map((s) => s['id']), ['good']);
+      final v = withSession(stored, _session('new', _at(3)));
+      expect(readSessions(v).map((s) => s['id']), ['good', 'new']);
+      expect((v['sessions'] as List).first, bad);
+      expect(v['kept'], 'x');
+    });
+
     test('a newer version is detected so the writer never rewrites it', () {
       expect(isNewerVersion({'v': 2}), isTrue);
+      expect(isNewerVersion({'v': 2.0}), isTrue);
       expect(isNewerVersion({'v': 1}), isFalse);
       expect(isNewerVersion({'v': '2'}), isFalse);
       expect(isNewerVersion(null), isFalse);
