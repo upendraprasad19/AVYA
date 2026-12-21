@@ -179,6 +179,24 @@ void main() {
       expect(hour(), 6);
     });
 
+    test('a second workout on a day that has one, and one the coach logged',
+        () async {
+      // Two rows of one day, each written with the refresh of its own door
+      // (the coach's log goes through the same one).
+      final streak = c.read(streakProvider);
+      for (final key in ['wlog_${daysAgo(3)}_2', 'wlog_${daysAgo(3)}_coach']) {
+        for (var n = 0; n < 6; n++) {
+          await hive().workoutBox.put(
+              '${key}_$n', workoutRow(daysAgo(3), at: '23:59:0$n'));
+        }
+      }
+      invalidateWorkoutSurfaces(c.invalidate, source: 'test');
+      await settle();
+      expect(c.read(streakProvider), streak);
+      expect(calls, 1);
+      expect(hour(), 23);
+    });
+
     test('a restore', () async {
       await hive()
           .nutritionBox

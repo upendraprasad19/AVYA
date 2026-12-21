@@ -51,7 +51,9 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dar
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
+import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
+import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
@@ -60,6 +62,7 @@ import 'package:icanbefitter/features/profile/providers/weekly_report_data_provi
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import '../helpers/captains_log_fixture.dart';
 import '../helpers/legacy_freeze_path.dart';
 
 class _FakePathProvider extends PathProviderPlatform
@@ -794,6 +797,48 @@ void main() {
       // Control: a read does create it.
       c.read(goalForecastProvider);
       expect(c.exists(goalForecastProvider), isTrue);
+    });
+
+    // ── Test K: captainsLogProvider (AS2b1) ──
+    //
+    // It is not in the rollover's list: it follows two providers that are.
+    testWidgets('the rollover rebuilds a watched Captain\'s Log from the boxes',
+        (tester) async {
+      final rows = eightWeeks();
+      await tester.runAsync(() async {
+        await HiveUserSession.openForUser(testUser);
+        await HiveService.instance.nutritionBox.putAll(rows.food);
+        await HiveService.instance.workoutBox.putAll(rows.workouts);
+      });
+      final refCompleter =
+          Completer<({WidgetRef ref, ProviderContainer container})>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authUserIdTokenProvider.overrideWithValue(testUser)],
+          child: _RefCaptureWidget(onCapture: refCompleter.complete),
+        ),
+      );
+      await tester.pump();
+      final captured = await tester.runAsync(() => refCompleter.future);
+      final c = captured!.container;
+      final sub = c.listen(captainsLogProvider, (_, _) {});
+      addTearDown(sub.close);
+      int goodDays() => (sub
+              .read()!
+              .entries
+              .singleWhere((e) => e.kind == CaptainsLogKind.loggingDays)
+              .reading! as LoggingDaysReading)
+          .goodDays;
+      expect(goodDays(), 11);
+      await tester.runAsync(() async {
+        await HiveService.instance.nutritionBox
+            .put('nlog_late', mealRow(daysAgo(12), 'dinner', ['Dal']));
+      });
+      expect(goodDays(), 11, reason: 'nothing has told it yet');
+      await tester.runAsync(() async {
+        await DayRolloverObserver.instance.runRolloverNow(captured.ref);
+      });
+      expect(goodDays(), 12);
     });
 
     // ── Test G: bodyMeasurementsProvider (L2b Landing B) ────────────────

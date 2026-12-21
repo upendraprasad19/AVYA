@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
+import 'package:icanbefitter/features/nutrition/services/nutrition_history_views.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
@@ -228,6 +229,42 @@ void main() {
       final hours = {0: '12 am', 11: '11 am', 12: '12 pm', 23: '11 pm'};
       hours.forEach((h, text) => expect(CaptainsLogCopy.trainingHour(h),
           'You usually log the finish around $text.'));
+    });
+
+    // The bars are proposals (OQ-AS2). Change one, and its sentence must follow.
+    test('every number in the words is the bar of its rule', () {
+      const words = {2: 'two', 3: 'three', 6: '6', 7: 'a week', 14: 'two weeks', 21: 'three weeks'};
+      String w(int n) => words[n]!;
+      expect(CaptainsLogCopy.trainingNeedsMore,
+          'Shows from ${w(kPatternUsableSessions)} training days spread over '
+          '${w(kPatternUsableSpanDays)}.');
+      expect(CaptainsLogCopy.trainingIdle,
+          startsWith('No session in the last ${w(kPatternRecentDays)}.'));
+      expect(CaptainsLogCopy.loggingDetail,
+          contains('at ${w(kGoodLoggingDaySlots)} or more different meals'));
+      expect(CaptainsLogCopy.loggingNone(28),
+          contains('Food at ${w(kGoodLoggingDaySlots)} different meals'));
+      expect(CaptainsLogCopy.proteinNeedsMore,
+          startsWith('Needs ${w(kSlotMinDays)} full days of food'));
+      expect(CaptainsLogCopy.foodsNeedsMore,
+          contains('has ${w(kFavouriteMediumDays)} of days'));
+      expect(CaptainsLogCopy.foodsDetail(28),
+          startsWith('Each logged on ${w(kFavouriteMinDays)} or more'));
+    });
+
+    // "two weeks of history" is a literal of `loggingConsistency`, not a named
+    // bar: asked of the rule itself.
+    test('food logging needs two weeks of history, no more and no less', () {
+      FactConfidence after(int days) => loggingConsistency([
+            for (var n = days; n >= 0; n--)
+              NutritionDay(
+                  date: dayKeyOf(parseDayKey('2026-12-20')!
+                      .subtract(Duration(days: n)))),
+          ], '2026-12-20')
+              .confidence;
+      expect(after(13).usable, isFalse);
+      expect(after(14).usable, isTrue);
+      expect(CaptainsLogCopy.loggingNeedsMore, contains('two weeks of history'));
     });
 
     test('no price, no PRO, no upgrade, no exclamation mark', () {

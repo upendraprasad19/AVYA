@@ -184,7 +184,7 @@ pending:
 
   - flag: enable_captains_log
     branch: as2b-captains-log-screen
-    build_commit: null
+    build_commit: 3f624bbef
     build_date: 2026-12-21
     flip_reviewed: false
     flip_commit: null
