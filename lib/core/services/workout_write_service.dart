@@ -796,7 +796,8 @@ class WorkoutWriteService {
   ///   `session_changes_newer_version`).
   /// - Carries a stored session entry it cannot read; keeps the newest
   ///   [kSessionChangesPerDayCap] readable sessions; keeps unknown keys.
-  /// - Fires no sync (the cloud copy is OI-718). Never throws.
+  /// - Fires the workout push after its put (OI-718): the pass that
+  ///   [markCompleted] started may already have read the box. Never throws.
   Future<WriteResult> recordSessionChanges({
     required DateTime date,
     required Map<String, dynamic> session,
@@ -821,6 +822,7 @@ class WorkoutWriteService {
         return WriteResult.fail('session_changes_newer_version');
       }
       await box.put(key, withSession(stored, session));
+      unawaited(SyncService.instance.syncWorkoutData());
       return WriteResult.ok(key);
     } catch (e, st) {
       // audit-2026-05-11 H-42 — telemetry pair (the caller adds its LOW event).
@@ -830,6 +832,53 @@ class WorkoutWriteService {
       return WriteResult.fail('session_changes_write_failed:${e.runtimeType}');
     } finally {
       _releaseLock(dateStr, c);
+    }
+  }
+
+  /// Test seam: the IST dates whose [mergeRestoredSessionChanges] fails.
+  @visibleForTesting
+  static Set<String> debugFailSessionMergeForTests = const <String>{};
+
+  /// AS1c session changes sync (OI-718, plan
+  /// `docs/plans/athlete-state-as1c-session-changes-sync.md` D3): merges the
+  /// restored [sessions] into the day [istDate], under the same date lock as
+  /// [recordSessionChanges]. A session the device holds is never replaced and
+  /// never removed ([withRestoredSessions]).
+  ///
+  /// `merged` is false when nothing may be concluded (another Hive owner, a
+  /// failed write); a day of a newer shape version is left alone and counts as
+  /// merged. [istDate] is the date STRING of the cloud row, never a `DateTime`.
+  /// Fires no sync. Never throws.
+  Future<({bool merged, List<String> addedIds})> mergeRestoredSessionChanges({
+    required String istDate,
+    required List<Map<String, dynamic>> sessions,
+    required String expectedOwner,
+  }) async {
+    final c = await _acquireLock(istDate);
+    try {
+      if (HiveUserSession.currentOwnerFullId != expectedOwner) {
+        return (merged: false, addedIds: const <String>[]);
+      }
+      if (debugFailSessionMergeForTests.contains(istDate)) {
+        throw StateError('debugFailSessionMergeForTests');
+      }
+      final box = HiveService.instance.workoutBox;
+      final key = sessionChangesKey(istDate);
+      final stored = box.get(key);
+      if (isNewerVersion(stored)) {
+        return (merged: true, addedIds: const <String>[]);
+      }
+      final next = withRestoredSessions(stored, sessions);
+      if (next.addedIds.isNotEmpty) await box.put(key, next.value);
+      return (merged: true, addedIds: next.addedIds);
+    } catch (e, st) {
+      debugPrint(
+          '[WorkoutWriteService.mergeRestoredSessionChanges] ${e.runtimeType}');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'workout_write_service_merge_restored_session_changes'));
+      return (merged: false, addedIds: const <String>[]);
+    } finally {
+      _releaseLock(istDate, c);
     }
   }
 

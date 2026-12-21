@@ -307,12 +307,13 @@ void main() {
         // per-entry catch and its outer catch (+2), both flagged from the start.
         // 80 with the custom-exercise delete plan: `_drainPendingCustomExercise
         // Deletes` adds the same two pairs (+2), flagged from the start.
+        // 81 with OI-718: restoreSessionChangesIfOwed's catch, flagged.
         expect(
           pairedSiteCount,
-          equals(80),
-          reason: 'expected exactly 80 caller-level H-42 telemetry-pair '
+          equals(81),
+          reason: 'expected exactly 81 caller-level H-42 telemetry-pair '
               'sites across sync_service.dart + lib/core/services/sync/ '
-              '(verified live 2026-09-28) — if this count changes, a new '
+              '(verified live 2026-12-21, OI-718 added one) — if this count changes, a new '
               'pair was added (it needs skipServerPost:true from the '
               'start) or an existing one was removed/refactored (update '
               'this count deliberately, don\'t let it drift silently)',

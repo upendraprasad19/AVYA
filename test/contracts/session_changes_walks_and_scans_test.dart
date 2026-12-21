@@ -125,31 +125,51 @@ void main() {
   });
 
   group('T5 scans', () {
-    test('the rule file imports nothing', () {
+    test('the rule file is pure: it imports dart:convert only', () {
       final src = File(_rule).readAsStringSync();
-      expect(RegExp(r'^\s*import ', multiLine: true).hasMatch(src), isFalse);
+      expect(
+          RegExp(r'^\s*import .*$', multiLine: true)
+              .allMatches(src)
+              .map((m) => m.group(0)!.trim()),
+          ["import 'dart:convert';"]);
     });
 
     // Limit: a key assembled from pieces is not seen by a text scan.
-    test('only the writer and the save touch the store', () {
-      final allowed = {_rule, _writer, _train};
+    // OI-718 split the scan: the store's own functions and prefix, and the
+    // words `session_changes` (the cloud copy's table, switch, marker and
+    // reset prefix), each with its own file list.
+    test('only the writer, the save and the sync touch the store', () {
+      const sync = 'lib/core/services/sync/sync_workout.dart';
+      const names = {
+        'lib/core/services/sync/sync_skip_index.dart', // the skip domain
+        'lib/core/services/sync_flags.dart', // the kill switch
+        'lib/core/services/sync_service.dart', // the import, two op labels
+        'lib/features/dev/simulation_service.dart', // the reset prefix
+      };
+      final allowed = {_rule, _writer, _train, sync};
       final hits = <String>[];
+      final nameHits = <String>{};
       for (final f in Directory('lib').listSync(recursive: true)) {
         if (f is! File || !f.path.endsWith('.dart')) continue;
         final path = f.path.replaceAll('\\', '/');
         final src = stripDartComments(f.readAsStringSync());
-        if (src.contains('session_changes') ||
-            src.contains('kSessionChangesPrefix') ||
+        if (src.contains('session_changes')) nameHits.add(path);
+        if (src.contains('kSessionChangesPrefix') ||
             src.contains('sessionChangesKey(') ||
             src.contains('withSession(') ||
             src.contains('readSessions(') ||
-            src.contains('recordSessionChanges(')) {
+            src.contains('recordSessionChanges(') ||
+            src.contains('mergeRestoredSessionChanges(') ||
+            src.contains('withRestoredSessions(') ||
+            src.contains('restoredSessionOf(') ||
+            src.contains('sessionChangesRow(')) {
           hits.add(path);
         }
       }
       expect(hits.toSet().difference(allowed), isEmpty,
           reason: 'a reader of the store needs a plan step');
       expect(hits.toSet(), allowed);
+      expect(nameHits, {...allowed, ...names});
     });
 
     test('the matcher sees a reader', () {

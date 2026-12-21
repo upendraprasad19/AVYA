@@ -702,6 +702,20 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for the cloud copy of the session changes store (OI-718).
+  /// `configBox['disable_session_changes_sync'] = true` stops its push and its
+  /// restore; the store on the device is unaffected, and the restore stays owed
+  /// until it is switched back. With the box not open the copy stays ON.
+  static bool get sessionChangesSyncEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_session_changes_sync') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Test-only setter. Production callers MUST NOT toggle flags in
   /// code — they flip via `configBox.put` from a one-shot migration
   /// or remote-config write only.

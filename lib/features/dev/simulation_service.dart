@@ -182,6 +182,7 @@ class SimulationService {
     // WriteServices key by date; without this a re-drive double-logs).
     await _clearKeysWithPrefixes(HiveService.instance.workoutBox, const [
       'exlog_', 'wlog_', 'schedule_', 'displaced_', 'exercise_log_index_',
+      'session_changes_',
     ]);
     await _clearKeysWithPrefixes(HiveService.instance.healthBox,
         const ['weight_', 'sleep_log_', 'water_ml_', 'hydration_', 'step_']);

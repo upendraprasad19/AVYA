@@ -98,6 +98,7 @@ void main() {
         'pushSavedMealsForSyncDomain',
         'pushScheduleCompletionsForSyncDomain',
         'pushScheduledWorkoutsForSyncDomain',
+        'pushSessionChangesForSyncDomain', // OI-718
         'pushSleepLogsForSyncDomain',
         'pushStepsLogsForSyncDomain',
         'pushStreaksForSyncDomain',
@@ -145,6 +146,9 @@ void main() {
         // terminal-row restore-merge arm (preFetched injection sentinel);
         // delegates to _restoreScheduledWorkouts, production path unchanged.
         'restoreScheduledWorkoutsForTest',
+        // OI-718: the owed restore op (checkAndSync) and its domain entry.
+        'restoreSessionChangesForSyncDomain',
+        'restoreSessionChangesIfOwed',
         'restoreSleepLogsForSyncDomain',
         'restoreStepsLogsForSyncDomain',
         'restoreStreaksForSyncDomain',

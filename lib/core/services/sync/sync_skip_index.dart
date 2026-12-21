@@ -77,7 +77,12 @@ enum SyncSkipDomain {
   schedWeek('sync_sched_week_payload_hash_index', 'disable_sched_week_hash_skip',
       'upsert_schedule_week', SyncSkipBox.workout),
   planRow('sync_plan_row_payload_hash_index', 'disable_plan_row_hash_skip',
-      'upsert_workout_plan_row', SyncSkipBox.workout);
+      'upsert_workout_plan_row', SyncSkipBox.workout),
+  // AS1c session changes (OI-718): one row per Active Workout session
+  // (`user_session_changes`, row key = the session's id).
+  sessionChanges('sync_session_changes_payload_hash_index',
+      'disable_session_changes_hash_skip', 'upsert_session_changes',
+      SyncSkipBox.workout);
 
   const SyncSkipDomain(this.indexKey, this.killSwitchKey, this.opType, this.box);
 

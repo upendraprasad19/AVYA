@@ -171,7 +171,7 @@ the sync layer now goes through `SyncSkipIndex.pushIfChanged(rowKey, fingerprint
   single-row steps and the coach loop, which skips by its own stamped cloud id), and no code
   outside `sync_skip_index.dart` may write a `*_payload_hash_index` key.
 
-**2. The domain table.** 18 `SyncSkipDomain` values (`lib/core/services/sync/sync_skip_index.dart`),
+**2. The domain table.** The `SyncSkipDomain` values (`lib/core/services/sync/sync_skip_index.dart`),
 each `(indexKey, killSwitchKey, opType, box)`:
 
 | Domain | Hive index key | box | Kill switch | Wraps |
@@ -191,6 +191,7 @@ each `(indexKey, killSwitchKey, opType, box)`:
 | `weight` | `sync_weight_payload_hash_index` | health | `disable_weight_hash_skip` | `_syncWeightLogs` (`sync_health.dart`) — SoT `sync_weight_log_payload_hash_index` |
 | `measurement` | `sync_measurement_payload_hash_index` | health | `disable_measurement_hash_skip` | `_syncMeasurements` (`sync_health.dart`) — SoT `sync_body_measurement_payload_hash_index`; wire body merge-safe, fingerprint of the legacy-shape content (point 3 exception), second switch `disable_measurement_merge_safe_push` |
 | `readiness` | `sync_readiness_payload_hash_index` | health | `disable_readiness_hash_skip` | `_syncReadiness` (`sync_health.dart`) — SoT `sync_readiness_daily_payload_hash_index` |
+| `sessionChanges` | `sync_session_changes_payload_hash_index` | workout | `disable_session_changes_hash_skip` | `_syncSessionChanges` (`sync_workout.dart`, OI-718): row key = the session id. `_restoreSessionChanges` also WRITES it, for the sessions it ADDED only (a held one that differs from the cloud must still be pushed) |
 | `savedMeal` | `sync_saved_meal_payload_hash_index` | nutrition | `disable_saved_meal_hash_skip` | `_syncSavedMeals` (`sync_nutrition.dart`) |
 | `customItem` | `sync_custom_item_payload_hash_index` | custom | `disable_custom_item_hash_skip` | `_syncCustomItems` (`sync_community.dart`, one shared index for `user_custom_exercises` + `user_custom_foods`, split by `opType` override). Since OI-579 `_restoreCustomFoods` also WRITES it (a first-time restored food, put-if-absent; an adopted edit, the written row's fingerprint) and `NutritionWriteService.adoptCloudFoodEdits` READS it inside the writer lock (a held food adopts another device's edit only when it still projects to the stored fingerprint) |
 
@@ -230,7 +231,8 @@ Three independent fixes, one file:
    `nutrition_log_items`, `water_logs`, `user_saved_meals`, `readiness_daily`, `sleep_logs`,
    `weight_logs`, `body_measurements`, `daily_steps`, `user_custom_exercises`,
    `user_custom_foods`, `ai_coach_interactions`. An identical UPDATE payload then creates no new
-   row version at all — a backstop for app versions already installed. `user_profile` is
+   row version at all — a backstop for app versions already installed. (`user_session_changes`, OI-718,
+   gets the same trigger from its own migration 216.) `user_profile` is
    deliberately excluded (its sole writer chains `.upsert(...).select()`, and a `RETURN NULL`
    trigger would make PostgREST see zero rows and throw PGRST116 on `.single()`).
 2. **`scheduled_workouts` never demotes a completed day.** A dedicated `SECURITY INVOKER`
@@ -694,7 +696,7 @@ Two domain entry points are the contract for "everything in the
 - `SyncService.syncWorkoutData()` MUST fan out to every workoutBox
   prefix and the workout-domain healthBox keys. Currently:
   `_syncWorkoutLogs`, `_syncExerciseLogs`, `_syncScheduleCompletions`,
-  `_syncWorkoutTemplates`, `_syncScheduledWorkouts`, `_syncStreaks`.
+  `_syncWorkoutTemplates`, `_syncScheduledWorkouts`, `_syncStreaks`, `_syncSessionChanges` (OI-718).
 - `SyncService.syncNutritionData()` MUST fan out to every nutritionBox
   prefix. Currently: `_syncNutritionLogs`, `_syncWaterLogs`,
   `_syncSavedMeals`.
@@ -849,3 +851,19 @@ requires (1) a cloud column/table, (2) a `syncX()` method on SyncService,
 (3) a `_restoreX()` method called from `restoreFromCloudForUser`, AND
 (4) a contract test in `test/contracts/restore_completeness_writes_test.dart`
 (currently 7 tests).
+
+## Session changes: a restore that is owed until it succeeded (OI-718)
+
+`user_session_changes` (migration 216) holds one row per Active Workout session: `payload` is the session map of
+`session_changes_<date>` as stored on the device. Plan: `docs/plans/athlete-state-as1c-session-changes-sync.md`.
+
+- **Push**: `_syncSessionChanges`, in `syncWorkoutDataNow` and `weeklyFullSync`; `recordSessionChanges` fires the
+  workout push itself, because the pass `markCompleted` started may already have read the box. The pushed copy goes
+  through `sessionChangesRow` (pure): text `jsonb` refuses is replaced by U+FFFD, a row that cannot be sent is
+  reported once per app run and stays on the device.
+- **Restore**: NOT part of the sign-in restore. `restoreSessionChangesIfOwed` runs at every launch, unawaited, right
+  after `_restoreIfNeeded` in `checkAndSync`, until the marker `workoutBox['cloud_restored_session_changes']` holds
+  this build's shape version. A failed read, a failed day or an account change leaves it owed; a skipped row does not.
+- **Merge**: `WorkoutWriteService.mergeRestoredSessionChanges` under the day's lock; the date is the row's STRING,
+  never a `DateTime`. It only adds sessions, never replaces or evicts one.
+- **Switch**: `configBox['disable_session_changes_sync']` stops both; the restore stays owed.

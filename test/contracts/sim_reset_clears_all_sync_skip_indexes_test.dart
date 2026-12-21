@@ -25,6 +25,7 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 import 'package:icanbefitter/features/dev/simulation_service.dart';
+import 'package:icanbefitter/features/train/services/session_changes.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -63,5 +64,15 @@ void main() {
       expect(HiveService.instance.workoutBox.containsKey(k), isFalse,
           reason: '$k (a retired index) survived clearJourneyLocalState');
     }
+  });
+
+  test('clearJourneyLocalState wipes the stored session changes and keeps the '
+      'restore marker (OI-718 D5)', () async {
+    final box = HiveService.instance.workoutBox;
+    await box.put(sessionChangesKey('2026-12-20'), {'v': 1});
+    await box.put('cloud_restored_session_changes', 1);
+    await SimulationService.instance.clearJourneyLocalState();
+    expect(box.containsKey(sessionChangesKey('2026-12-20')), isFalse);
+    expect(box.get('cloud_restored_session_changes'), 1);
   });
 }

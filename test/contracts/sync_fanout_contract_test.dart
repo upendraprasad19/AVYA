@@ -40,7 +40,7 @@ void main() {
   }
 
   group('F5 · sync fan-out contract', () {
-    test('syncWorkoutDataNow() fans out to all 6 workout-domain helpers', () {
+    test('syncWorkoutDataNow() fans out to all 7 workout-domain helpers', () {
       // Unit H / H1a — the fan-out body moved to the non-coalesced
       // syncWorkoutDataNow(); syncWorkoutData() is the coalesced entry that
       // delegates to it.
@@ -53,6 +53,7 @@ void main() {
         '_syncWorkoutTemplates',
         '_syncScheduledWorkouts',
         '_syncStreaks',
+        '_syncSessionChanges', // OI-718
       };
 
       for (final helper in expectedHelpers) {

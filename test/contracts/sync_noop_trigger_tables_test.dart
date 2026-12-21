@@ -52,6 +52,12 @@ const _ownTouchTriggerTables = <String, String>{
 };
 const _weekRowsMigrationPath = 'supabase/migrations/192_schedule_week_rows.sql';
 
+/// Tables created after migration 149 that get the SAME built-in trigger from
+/// their own migration (OI-718: `user_session_changes`, migration 216).
+const _builtInTriggerInOwnMigration = <String, String>{
+  'user_session_changes': 'supabase/migrations/216_user_session_changes.sql',
+};
+
 /// Strips the commented rollback block, then strips `--` line comments, so a
 /// table name mentioned only in header prose or the commented rollback
 /// cannot satisfy a `contains`/regex assertion below (CLAUDE.md: strip
@@ -138,6 +144,12 @@ void main() {
       }
     });
 
+    test('a table of its own later migration has the built-in trigger there', () {
+      _builtInTriggerInOwnMigration.forEach((table, path) {
+        expect(_triggerTablesInMigration(_activeSql(File(path).readAsStringSync())), {table});
+      });
+    });
+
     test('sync_epoch column is added to user_progress with default 0', () {
       expect(
         active,
@@ -162,6 +174,7 @@ void main() {
           'scheduled_workouts',
           ..._deliberatelyUntriggered.keys,
           ..._ownTouchTriggerTables.keys,
+          ..._builtInTriggerInOwnMigration.keys,
         }),
       );
       // The three sets must not overlap: a table in two classes is a
@@ -173,7 +186,7 @@ void main() {
       );
       expect(_deliberatelyUntriggered.containsKey('scheduled_workouts'),
           isFalse);
-      for (final t in _ownTouchTriggerTables.keys) {
+      for (final t in [..._ownTouchTriggerTables.keys, ..._builtInTriggerInOwnMigration.keys]) {
         expect(_expectedGenericTriggerTables.contains(t) || _deliberatelyUntriggered.containsKey(t), isFalse, reason: t);
       }
     });

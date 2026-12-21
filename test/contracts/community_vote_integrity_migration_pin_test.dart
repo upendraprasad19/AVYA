@@ -147,6 +147,10 @@ List<String> offendingItemTypeChecks(String sql) {
   return out;
 }
 
+/// `REFERENCES [public.]users`: a new table's owner foreign key recreates nothing
+/// (OI-718, migration 216). Only this phrase is ignored.
+final _foreignKeyToUsers = RegExp(r'\breferences\s+(public\s*\.\s*)?users\b');
+
 /// Statements of [sql] that disable, drop or replace the objects migration 203 created, or
 /// recreate the two tables (a fresh table gets the default ACL, which grants ALL to the client
 /// roles). A later migration that needs to change them must change this pin on purpose.
@@ -160,7 +164,7 @@ List<String> offendingProtectionChanges(String sql) {
       out.add(st);
     } else if (RegExp(
       r'\b(drop|create) table\b[^;]*\b(community_reviews|users)\b',
-    ).hasMatch(st)) {
+    ).hasMatch(st.replaceAll(_foreignKeyToUsers, ' '))) {
       out.add(st);
     }
   }
@@ -412,6 +416,26 @@ void main() {
         hasLength(1),
       );
     });
+  });
+
+  group('a foreign key to users is not a new users table (OI-718)', () {
+    test('allows: a new table that references public.users', () {
+      expect(
+          offendingProtectionChanges(
+              'CREATE TABLE public.t (u uuid REFERENCES public.users(id) ON DELETE CASCADE);'),
+          isEmpty);
+    });
+    for (final bad in const [
+      'CREATE TABLE public.users (id uuid);',
+      'CREATE TABLE public.users (id uuid, by_user uuid REFERENCES public.users(id));',
+      'DROP TABLE public.t, public.users;',
+      'CREATE TABLE public.t (LIKE public.users);',
+      'CREATE TABLE public.community_reviews (u uuid REFERENCES public.users(id));',
+    ]) {
+      test('flags: $bad', () {
+        expect(offendingProtectionChanges(bad), hasLength(1));
+      });
+    }
   });
 
   group('the unknown-type branch stays safe', () {
