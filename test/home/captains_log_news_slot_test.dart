@@ -30,13 +30,17 @@ class _News extends CaptainsLogNewsNotifier {
   final List<CaptainsLogKind> initial;
   int checks = 0, reads = 0;
   final opens = <Set<CaptainsLogKind>>[];
+  bool accepts = true;
 
   @override
   List<CaptainsLogKind> build() => initial;
   @override
   void check() => checks++;
   @override
-  void opened(Set<CaptainsLogKind> known) => opens.add(known);
+  bool opened(Set<CaptainsLogKind> known) {
+    opens.add(known);
+    return accepts;
+  }
   @override
   void markRead() {
     reads++;
@@ -48,14 +52,17 @@ const _card = ValueKey('captains-log-news');
 const _open = ValueKey('captains-log-news-open');
 const _dismiss = ValueKey('captains-log-news-dismiss');
 
-/// Every entry failed, the protein one in the state given.
-CaptainsLog _log(CaptainsLogState protein) => CaptainsLog([
+/// Every entry failed, but [also], and the protein one in the state given.
+CaptainsLog _log(CaptainsLogState protein, {CaptainsLogKind? also}) =>
+    CaptainsLog([
       for (final k in CaptainsLogKind.values)
         CaptainsLogEntry(
             kind: k,
             state: k == CaptainsLogKind.proteinMeal
                 ? protein
-                : CaptainsLogState.failed,
+                : k == also
+                    ? CaptainsLogState.known
+                    : CaptainsLogState.failed,
             reading: const ProteinMealReading(sentence: null)),
     ]);
 final _oneKnown = _log(CaptainsLogState.known);
@@ -227,16 +234,21 @@ void main() {
         captainsLogProvider.overrideWith((ref) => log),
       ]);
       addTearDown(c.dispose);
-      Future<void> open() async {
+      // One scope for the whole test, as in the app; only the screen goes.
+      Future<void> show(Widget screen) async {
         await tester.pumpWidget(UncontrolledProviderScope(
-            container: c, child: const MaterialApp(home: CaptainsLogScreen())));
-        await tester.pump();
+            container: c, child: MaterialApp(home: screen)));
+        await tester.pump(const Duration(milliseconds: 20));
       }
+
+      Future<void> open() => show(const CaptainsLogScreen(key: ValueKey('log')));
+      Future<void> close() => show(const SizedBox());
 
       Future<void> again() async {
         c.invalidate(captainsLogProvider);
-        await tester.pump(const Duration(milliseconds: 20));
-        await tester.pump();
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 20));
+        }
       }
 
       await open();
@@ -248,17 +260,38 @@ void main() {
       ]);
       log = _log(CaptainsLogState.failed);
       await again();
+      log = _log(CaptainsLogState.known);
+      await again();
       expect(news.opens, hasLength(1), reason: 'the same opening');
-      log = _oneKnown;
-      await tester.pumpWidget(const SizedBox());
+      await close();
+      // An entry that becomes known while the log is open, on a call Home
+      // could not take yet: said again with the next change.
+      news.accepts = false;
+      log = _log(CaptainsLogState.failed);
+      c.invalidate(captainsLogProvider);
       await open();
+      expect(news.opens, hasLength(1), reason: 'nothing known');
+      log = _oneKnown;
+      await again();
       expect(news.opens, hasLength(2), reason: 'a new opening');
+      news.accepts = true;
+      log = _log(CaptainsLogState.known);
+      await again();
+      expect(news.opens, hasLength(3), reason: 'it was not taken');
+      log = _log(CaptainsLogState.known);
+      await again();
+      expect(news.opens, hasLength(3), reason: 'it was taken');
+      // A retry brings a second entry back while the log is open.
+      log = _log(CaptainsLogState.known, also: CaptainsLogKind.loggingDays);
+      await again();
+      expect(news.opens.last,
+          {CaptainsLogKind.proteinMeal, CaptainsLogKind.loggingDays});
 
-      await tester.pumpWidget(const SizedBox());
+      await close();
       await tester.runAsync(() => CaptainsLogFlag.debugSet(false));
       await open();
-      expect(news.opens, hasLength(2), reason: 'switched off');
-      await tester.pumpWidget(const SizedBox());
+      expect(news.opens, hasLength(4), reason: 'switched off');
+      await close();
       await tester.pump(const Duration(milliseconds: 20));
     });
   });

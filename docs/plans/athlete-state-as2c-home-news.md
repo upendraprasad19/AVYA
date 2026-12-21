@@ -49,7 +49,7 @@ Eyebrow `NEW IN YOUR CAPTAIN'S LOG` (wraps), then one line: `Your logs now show:
 
 Tap: `markRead()`, then `context.go('/profile/captains-log')`. The user is then in the Profile tab, where the log lives; its back arrow goes to Profile, as when any Home card opens another tab.
 
-The screen becomes a stateful consumer and calls `opened(...)` once, after its first frame with a log.
+The screen becomes a stateful consumer and calls `opened(...)` after a frame that shows a known entry Home has not been told of in this opening (code review: a retry, or a meal logged meanwhile, can bring one while the log is open).
 
 ## D4. Copy
 

@@ -25,17 +25,22 @@ class CaptainsLogScreen extends ConsumerStatefulWidget {
 }
 
 class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
-  bool _told = false;
+  /// The entries Home has been told of in this opening.
+  final _told = <CaptainsLogKind>{};
 
-  /// Once per opening, after the first frame with a log: what is on it is not
-  /// news on Home any more (AS2c). The switch is asked first, so the notifier
-  /// is not even created while it is off.
+  /// After a frame that shows an entry Home has not been told of: it is not
+  /// news there any more (AS2c). Also one that becomes known while the log is
+  /// open (a retry, a meal logged from another screen). The switch is asked
+  /// first, so the notifier is not even created while it is off.
   void _tellHome(CaptainsLog log) {
-    if (_told || !CaptainsLogFlag.enabled) return;
-    _told = true;
+    if (!CaptainsLogFlag.enabled) return;
+    final known = knownKindsOf(log);
+    if (_told.containsAll(known)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(captainsLogNewsProvider.notifier).opened(knownKindsOf(log));
+      if (ref.read(captainsLogNewsProvider.notifier).opened(known)) {
+        _told.addAll(known);
+      }
     });
   }
 

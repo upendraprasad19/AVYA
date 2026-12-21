@@ -70,8 +70,9 @@ class CaptainsLogNewsNotifier extends Notifier<List<CaptainsLogKind>> {
   /// The X, or a tap on the card.
   void markRead() => _guarded((map, _) => _readEntries(map, state));
 
-  /// The log was opened with [known] on it.
-  void opened(Set<CaptainsLogKind> known) =>
+  /// [known] are on the open log. False when nothing could be stored now (the
+  /// restore has not settled, say): the screen then says it again later.
+  bool opened(Set<CaptainsLogKind> known) =>
       _guarded((map, _) => _readEntries(map, known));
 
   Map<String, String>? _readEntries(
@@ -86,14 +87,17 @@ class CaptainsLogNewsNotifier extends Notifier<List<CaptainsLogKind>> {
   /// Runs [change] on the map as it is now, stores what it adds, and sets the
   /// state from the result. A Hive put is readable at once, before its disk
   /// write, so two calls in one stretch build on each other.
-  void _guarded(
+  bool _guarded(
       Map<String, String>? Function(Map<dynamic, dynamic>? map, String today)
           change) {
-    if (!_mayTouch) return;
+    if (!_mayTouch) return false;
     try {
       final today = istDateStr(nowWall());
       final stored = CaptainsLogAnnounced.read();
-      if (!stored.readable) return _show(const []);
+      if (!stored.readable) {
+        _show(const []);
+        return false;
+      }
       var map = stored.map;
       final add = change(map, today);
       if (add != null) {
@@ -101,12 +105,16 @@ class CaptainsLogNewsNotifier extends Notifier<List<CaptainsLogKind>> {
         unawaited(CaptainsLogAnnounced.write(map));
       }
       _show(captainsLogAnnouncedOn(map, today));
+      return true;
     } catch (e, st) {
       debugPrint('[captainsLogNewsProvider] $e');
-      if (_reported) return;
-      _reported = true;
-      unawaited(
-          ErrorTelemetry.recordNonFatal(e, st, reason: 'captains_log_news'));
+      _show(const []); // yesterday's card must not outlive a failed look
+      if (!_reported) {
+        _reported = true;
+        unawaited(
+            ErrorTelemetry.recordNonFatal(e, st, reason: 'captains_log_news'));
+      }
+      return false;
     }
   }
 

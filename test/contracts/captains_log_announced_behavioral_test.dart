@@ -292,12 +292,42 @@ void main() {
     expect(box(), isNull);
   });
 
+  test("yesterday's card goes when today's look fails or cannot read the map",
+      () async {
+    for (final fail in [
+      () async => broken = true,
+      () => HiveService.instance.userBox.put(CaptainsLogAnnounced.key, 'junk'),
+    ]) {
+      broken = false;
+      day(0);
+      await HiveService.instance.userBox
+          .put(CaptainsLogAnnounced.key, <String, String>{});
+      known = {_training};
+      final c = container();
+      expect(look(c), [_training]);
+      await c.pump(); // the log is let go once nobody reads it
+      day(1);
+      await fail();
+      expect(look(c), isEmpty);
+    }
+  });
+
+  test('opened says whether it could store', () async {
+    final c = container();
+    final news = c.read(captainsLogNewsProvider.notifier);
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+    expect(news.opened({_training}), isFalse);
+    settled(kTestUserId);
+    expect(news.opened({_training}), isTrue);
+    expect(news.opened({_training}), isTrue, reason: 'nothing to add');
+  });
+
   test('a stored value of another shape: no card and no write', () async {
     await HiveService.instance.userBox.put(CaptainsLogAnnounced.key, 'junk');
     known = {_training};
     final c = container();
     expect(look(c), isEmpty);
-    c.read(captainsLogNewsProvider.notifier).opened({_training});
+    expect(c.read(captainsLogNewsProvider.notifier).opened({_training}), isFalse);
     await disk();
     expect(box(), 'junk');
     expect(looks, 0);

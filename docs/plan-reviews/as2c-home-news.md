@@ -7,6 +7,7 @@ review_rounds: 2
 ground_truth_verified: true
 verdict: converged
 bpass: pending
+bpass_review: docs/reviews/351b5b118-review.md
 ---
 
 # Plan-review record: AS2c, the Home card "new in your Captain's Log", platform by its documents, dark

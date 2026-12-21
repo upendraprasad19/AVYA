@@ -25,10 +25,10 @@ import '../repositories/progress_photo_repository.dart'
 /// Writers and [read] never throw. A successful write bumps [revision]; a
 /// refused one bumps nothing.
 ///
-/// ONE WRITE AT A TIME. A Hive `put` shows in the box only once its disk
-/// write has finished, so two writers that both read the list first would
-/// each drop the other's change, and a refresh could pass its revision check
-/// while a capture's `put` was still in flight and then overwrite it. Every
+/// ONE WRITE AT A TIME. [revision] moves only after a writer's awaited `put`
+/// has ended, so a refresh could pass its revision check while a capture's
+/// `put` was still in flight and then overwrite it. (The `put` itself is
+/// readable at once: Hive fills the key store before it awaits the disk.) Every
 /// writer therefore queues behind the previous one, and reads the list, checks
 /// the owner and (for a refresh) the revision INSIDE its turn.
 class ProgressPhotoIndex {
