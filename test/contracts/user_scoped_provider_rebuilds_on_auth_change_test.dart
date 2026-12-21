@@ -19,6 +19,9 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
+import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
+import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -167,5 +170,24 @@ void main() {
       authUserIdTokenProvider.overrideWithValue(_userB),
     ]);
     expect(container.read(measurementsEnabledProvider), isTrue);
+  });
+
+  test('proposalDecisionsProvider (AS3a) empties when the token changes',
+      () async {
+    await HiveService.instance.configBox.put('enable_captains_log', true);
+    await HiveService.instance.configBox.put('enable_proposals', true);
+    final container = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWithValue(_userA),
+    ]);
+    addTearDown(container.dispose);
+    final sub = container.listen(proposalDecisionsProvider, (_, _) {});
+    addTearDown(sub.close);
+    container.read(proposalDecisionsProvider.notifier).decide(
+        ProposalCode.fixture, 'fixture', ProposalDecisionKind.stop);
+    expect(container.read(proposalDecisionsProvider), hasLength(1));
+    container.updateOverrides([
+      authUserIdTokenProvider.overrideWithValue(_userB),
+    ]);
+    expect(container.read(proposalDecisionsProvider), isEmpty);
   });
 }

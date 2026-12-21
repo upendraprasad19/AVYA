@@ -1,0 +1,78 @@
+// AS3a (design §4): which proposals are open today. Plan
+// docs/plans/athlete-state-as3a-proposals.md, D3. PURE: values in, list out;
+// it never writes.
+
+import 'package:icanbefitter/core/utils/day_key.dart';
+
+import 'proposal_catalogue.dart';
+
+enum ProposalDecisionKind { accepted, notNow, tooMuch, stop, resume }
+
+enum ProposalVariant { full, gentle }
+
+/// What the user did with a proposal. The engine reads [code], [kind], [day]
+/// and [seq]; AS3b adds what it stores without changing these.
+class ProposalDecision {
+  const ProposalDecision({
+    required this.code,
+    required this.key,
+    required this.kind,
+    required this.day,
+    required this.seq,
+    this.variant,
+  });
+
+  final ProposalCode code;
+  final String key;
+  final ProposalDecisionKind kind;
+
+  /// Full or Gentle, for [ProposalDecisionKind.accepted] only.
+  final ProposalVariant? variant;
+
+  /// The IST day (`yyyy-MM-dd`) it was made on.
+  final String day;
+
+  /// The order the user tapped in. AS3b's server order replaces it.
+  final int seq;
+}
+
+/// The most proposals open at once.
+const int kMaxOpenProposals = 3;
+
+/// The open proposals: [candidates] less what the user's last decision per
+/// code holds back, one per code, in catalogue order, at most three.
+List<Proposal> openProposals({
+  required List<Proposal> candidates,
+  required List<ProposalDecision> decisions,
+  required String todayKey,
+}) {
+  final last = <ProposalCode, ProposalDecision>{};
+  for (final d in [...decisions]..sort((a, b) => a.seq.compareTo(b.seq))) {
+    last[d.code] = d;
+  }
+  final today = parseDayKey(todayKey);
+  final seen = <ProposalCode>{};
+  final open = [
+    for (final p in candidates)
+      if (seen.add(p.code) && !_heldBack(last[p.code], today)) p,
+  ]..sort((a, b) => a.code.index.compareTo(b.code.index));
+  return open.take(kMaxOpenProposals).toList();
+}
+
+bool _heldBack(ProposalDecision? d, DateTime? today) {
+  if (d == null) return false;
+  switch (d.kind) {
+    case ProposalDecisionKind.resume:
+      return false;
+    case ProposalDecisionKind.stop:
+      return true;
+    case ProposalDecisionKind.accepted:
+    case ProposalDecisionKind.notNow:
+    case ProposalDecisionKind.tooMuch:
+      final day = parseDayKey(d.day);
+      // An unreadable day, or one after today (a clock set back), holds
+      // nothing back: the card may come back early, never stay away for good.
+      if (day == null || today == null || day.isAfter(today)) return false;
+      return today.difference(day).inDays < returnDaysOf(d.code);
+  }
+}

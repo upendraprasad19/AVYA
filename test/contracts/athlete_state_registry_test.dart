@@ -72,6 +72,11 @@ const _ruleFileImporters = <String, Set<String>>{
   'training_pattern.dart': {_logHome, _logProviderHome},
 };
 
+/// AS3a: the proposal catalogue and the engine (both pure).
+const _proposalCatalogueHome =
+    'lib/features/profile/services/proposal_catalogue.dart';
+const _proposalEngineHome = 'lib/features/profile/services/proposal_engine.dart';
+
 /// The Captain's Log (AS2b1): the entries (pure), their words, the provider.
 const _logHome = 'lib/features/profile/services/captains_log.dart';
 const _logTextHome = 'lib/features/profile/services/captains_log_text.dart';
@@ -1665,6 +1670,47 @@ class B {
     ]) {
       expect(home.contains(fn), isTrue, reason: fn);
     }
+  });
+
+  // ── AS3a: the proposal catalogue and engine ──────────────────────────────
+
+  test('the proposal files are pure: no Flutter, no clock, no local date, no '
+      'Hive', () {
+    const bans = [
+      'DateTime(',
+      'DateTime.now(',
+      'DateTime.parse(',
+      'tryParse(',
+      'fromMillisecondsSinceEpoch(',
+      '.toLocal(',
+      'Hive',
+      'nowWall(',
+      'istTodayStr(',
+    ];
+    final catalogue = File(_proposalCatalogueHome).readAsStringSync();
+    expect(importsOf(catalogue), isEmpty);
+    expect(bannedIn(catalogue, bans), isEmpty);
+    final engine = File(_proposalEngineHome).readAsStringSync();
+    expect(importsOf(engine), [
+      'package:icanbefitter/core/utils/day_key.dart',
+      'proposal_catalogue.dart',
+    ]);
+    expect(bannedIn(engine, bans), isEmpty);
+    // Its days come from the one day-key parser.
+    expect(codeOnly(engine).contains('parseDayKey('), isTrue);
+  });
+
+  test('ONE engine: openProposals is defined in its home and called only by '
+      'the proposals provider', () {
+    final callers = [
+      for (final MapEntry(:key, :value) in _dartSources('lib').entries)
+        if (key != _proposalEngineHome &&
+            codeOnly(value).contains('openProposals('))
+          key,
+    ];
+    expect(callers, ['lib/features/profile/providers/proposals_provider.dart']);
+    expect(codeOnly(File(_proposalEngineHome).readAsStringSync())
+        .contains('List<Proposal> openProposals('), isTrue);
   });
 
   // ── AS1c pattern (OI-719) ─────────────────────────────────────────────────
