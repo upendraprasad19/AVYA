@@ -9,10 +9,8 @@ extension _DailyCompletion on _ProfileScreenState {
     final hive = HiveService.instance;
     final todayStr = istTodayStr();
 
-    final workoutSchedule = hive.workoutBox.values.where((raw) {
-      if (raw is! Map) return false;
-      return raw['date'] == todayStr && raw['status'] == 'completed';
-    });
+    final workoutSchedule = hive.workoutBox.values
+        .where((raw) => isCompletedWorkoutRowFor(raw, todayStr));
     final workoutDone = workoutSchedule.isNotEmpty;
 
     final nutritionToday = ref.watch(nutritionSummaryProvider);

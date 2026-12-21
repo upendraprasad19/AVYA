@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -15,6 +16,7 @@ import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/template_names.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
+import 'package:icanbefitter/core/services/custom_food_rules.dart' show utcInstantStamp;
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
@@ -45,6 +47,7 @@ import '../services/chat_logged_exercises.dart';
 import '../services/coach_day_completion.dart';
 import '../services/log_exercise_flags.dart';
 import '../services/past_week_days.dart';
+import '../services/session_changes.dart';
 import '../services/exercise_pr_flags.dart';
 import '../services/finish_pr_lines.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -180,6 +183,12 @@ class ExerciseData {
   /// slow`). Set only on finisher rows; a renderer shows it before its timed / reps branch. Null everywhere else.
   final String? detailText;
 
+  /// AS1c session changes (OI-717): the position this exercise fills in the session's planned list
+  /// (`ActiveWorkoutData.plannedSnapshot`). Set only by `startWorkout` (through `copyWith`) and carried
+  /// by `swapExercise` to the incoming exercise; null for an exercise the user added and for every
+  /// exercise built anywhere else. Session-only: never shown, never written to the schedule row.
+  final int? plannedSlot;
+
   const ExerciseData({
     required this.name,
     this.sets = '3',
@@ -194,6 +203,7 @@ class ExerciseData {
     this.muscleLabel,
     this.exerciseId,
     this.detailText,
+    this.plannedSlot,
   });
 
   /// Shape-tolerant parse of a raw library `equipment_needed` value. It is a List
@@ -221,6 +231,7 @@ class ExerciseData {
     String? Function()? muscleLabel,
     String? exerciseId,
     String? Function()? detailText,
+    int? Function()? plannedSlot,
   }) {
     return ExerciseData(
       name: name ?? this.name,
@@ -238,6 +249,7 @@ class ExerciseData {
       // the id is always correct; dropping it would ship the WRITE largely inert.
       exerciseId: exerciseId ?? this.exerciseId,
       detailText: detailText != null ? detailText() : this.detailText,
+      plannedSlot: plannedSlot != null ? plannedSlot() : this.plannedSlot,
     );
   }
 
@@ -1438,6 +1450,21 @@ class ActiveWorkoutData {
   // MUST be threaded through copyWith (the 1x/sec timer).
   final Map<String, ChatLoggedExercise> loggedInChat;
 
+  // AS1c session changes (OI-717, docs/plans/athlete-state-as1c-session-changes.md D3):
+  // session-only facts set ONCE by `startWorkout` and never changed after; the
+  // save records them (`WorkoutWriteService.recordSessionChanges`). Carried by
+  // copyWith (the 1x/sec timer rebuilds the state every second). A state with no
+  // [sessionId] (one not made by `startWorkout`) records nothing.
+  final String? sessionId;
+  final DateTime? sessionStartedAt;
+
+  /// The planned list (`session_changes.dart` `plannedEntry`): after the
+  /// duplicate-name drop and BEFORE the Red-readiness set drop.
+  final List<Map<String, dynamic>> plannedSnapshot;
+
+  /// The Red-readiness set drop (`readinessDropEntry`), or null.
+  final Map<String, dynamic>? readinessDrop;
+
   const ActiveWorkoutData({
     this.workoutDay,
     this.exercises = const [],
@@ -1455,6 +1482,10 @@ class ActiveWorkoutData {
     this.suggestedInputs = const {},
     this.reopenedExercises = const {},
     this.loggedInChat = const {},
+    this.sessionId,
+    this.sessionStartedAt,
+    this.plannedSnapshot = const [],
+    this.readinessDrop,
   });
 
   ActiveWorkoutData copyWith({
@@ -1495,6 +1526,11 @@ class ActiveWorkoutData {
       suggestedInputs: suggestedInputs ?? this.suggestedInputs,
       reopenedExercises: reopenedExercises ?? this.reopenedExercises,
       loggedInChat: loggedInChat ?? this.loggedInChat,
+      // AS1c (OI-717): set once by startWorkout, carried unchanged.
+      sessionId: sessionId,
+      sessionStartedAt: sessionStartedAt,
+      plannedSnapshot: plannedSnapshot,
+      readinessDrop: readinessDrop,
     );
   }
 
@@ -1713,6 +1749,23 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
           List<MapEntry<String, Map<String, dynamic>>> rows)
       debugFinishPrScan = prFlagDetailsOfYielding;
 
+  /// AS1c session changes (OI-717): mints the session id at [startWorkout]. A
+  /// test sets it to fix the id. Uuid v4 in production.
+  @visibleForTesting
+  static String Function() debugSessionIdSource = _newSessionId;
+  static String _newSessionId() => const Uuid().v4();
+
+  /// Test seam (OI-717): awaited after each `logExercise` of the save loop, so
+  /// a test can act between two exercises. Null in production.
+  @visibleForTesting
+  static Completer<void>? debugBetweenExerciseSavesGate;
+
+  /// Test seam (OI-717): called inside the record step's `try`, before the
+  /// record is built; a test makes it throw to prove the bookkeeping still
+  /// runs. Null in production.
+  @visibleForTesting
+  static void Function()? debugBeforeSessionChangesRecord;
+
   @override
   ActiveWorkoutData build() {
     ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
@@ -1755,9 +1808,35 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
       unawaited(ErrorTelemetry.logEvent('active_workout_duplicate_name_dropped',
           message: 'dropped=${day.exercises.length - distinct.length}'));
     }
-    var exercises = List<ExerciseData>.from(distinct);
+    // AS1c session changes (OI-717, D2/D3): each exercise's slot is its place
+    // in this list (after the duplicate-name drop), and the planned list is
+    // taken here, BEFORE the Red-readiness set drop (the app's cut is never
+    // the user's).
+    var exercises = <ExerciseData>[
+      for (var i = 0; i < distinct.length; i++)
+        distinct[i].copyWith(plannedSlot: () => i),
+    ];
+    final plannedSnapshot = <Map<String, dynamic>>[
+      for (var i = 0; i < exercises.length; i++)
+        plannedEntry(
+          slot: i,
+          name: exercises[i].name,
+          exerciseId: exercises[i].exerciseId,
+          setsText: exercises[i].sets,
+        ),
+    ];
+    Map<String, dynamic>? readinessDrop;
     if (level == ReadinessLevel.red) {
+      final before = exercises;
       exercises = _applyReadinessSetDrop(exercises);
+      for (var i = 0; i < exercises.length; i++) {
+        if (exercises[i].sets != before[i].sets) {
+          // The count the drop used (it parses with `?? 3`).
+          final from = int.tryParse(before[i].sets) ?? 3;
+          readinessDrop = readinessDropEntry(slot: i, from: from, to: from - 1);
+          break;
+        }
+      }
     }
 
     // Coach workout parity 1c (C2): the one chat snapshot, after the Red-day
@@ -1773,6 +1852,10 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
       sessionDetrainingFactor: sessionFactor,
       readinessLevel: level,
       loggedInChat: loggedInChat,
+      sessionId: debugSessionIdSource(),
+      sessionStartedAt: nowWall(),
+      plannedSnapshot: plannedSnapshot,
+      readinessDrop: readinessDrop,
     );
 
     // Use wall-clock elapsed time so the timer survives phone lock / app pause.
@@ -2160,9 +2243,12 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     }
 
     final newExercises = List<ExerciseData>.from(state.exercises);
-    newExercises[exerciseIndex] = incomingSets == resolved.sets
-        ? resolved
-        : resolved.copyWith(sets: incomingSets);
+    // AS1c session changes (OI-717, D3): the incoming exercise fills the
+    // outgoing one's planned slot, whichever branch built it.
+    newExercises[exerciseIndex] = (incomingSets == resolved.sets
+            ? resolved
+            : resolved.copyWith(sets: incomingSets))
+        .copyWith(plannedSlot: () => outgoing.plannedSlot);
 
     // APK Test #12 / Theme A-4 — wipe per-slot ephemeral state so the
     // new exercise starts clean.
@@ -2195,8 +2281,11 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     return SessionExerciseChange.applied;
   }
 
-  SessionExerciseChange addExercise(ExerciseData exercise) {
-    if (_nameInSession(exercise.name)) return SessionExerciseChange.nameTaken;
+  SessionExerciseChange addExercise(ExerciseData picked) {
+    if (_nameInSession(picked.name)) return SessionExerciseChange.nameTaken;
+    // AS1c session changes (OI-717, D3): an added exercise fills no planned
+    // slot, whatever the picker passed.
+    final exercise = picked.copyWith(plannedSlot: () => null);
     // Coach workout parity 1c (C4): see swapExercise.
     var loggedInChat = state.loggedInChat;
     var added = exercise;
@@ -2567,6 +2656,17 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
       now: now,
     );
 
+    // AS1c session changes (OI-717, D5): the session's facts, read before the
+    // first await. A state with no session id (not made by startWorkout)
+    // records nothing. The final entries are collected FROM the loop below,
+    // so the record lists what the loop visited and sent.
+    final sessionId = state.sessionId;
+    final sessionStartedAt = state.sessionStartedAt;
+    final sessionReadiness = state.readinessLevel?.name;
+    final sessionPlanned = state.plannedSnapshot;
+    final sessionDrop = state.readinessDrop;
+    final sessionFinals = <Map<String, dynamic>>[];
+
     // Plan A Task A-13: route per-exercise saves through WorkoutWriteService.
     // The service handles exlog_<date>_<hash> Hive write, exercise_log_index_<date>
     // append and fire-and-forget sync (no stored PR flag, OI-538 4e-i-b3-ii-b). The
@@ -2610,6 +2710,11 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         exerciseSets.add(exerciseSetFromInput(vals, slotType, nowMs + s * 1000));
       }
 
+      // AS1c session changes (OI-717, D5): this exercise's final entry, from
+      // the same synchronous read, skipped exercises included.
+      final finalIndex = sessionFinals.length;
+      sessionFinals.add(_sessionFinalEntry(exIdx, exerciseSets.length));
+
       // Skip exercises with no completed working sets — service rejects
       // empty sets[] anyway.
       if (exerciseSets.isEmpty) continue;
@@ -2632,6 +2737,8 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         prSaved.add((key: savedKey, name: exercise.name));
       }
       if (!result.success) {
+        sessionFinals[finalIndex] =
+            finalEntryWithWriteFailed(sessionFinals[finalIndex]);
         // Non-fatal: log and continue. The user has still seen the success
         // state via `state.isComplete=true` below; a stuck save would be
         // recoverable via their next workout.
@@ -2639,6 +2746,8 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         debugPrint(
             '[completeWorkout] logExercise failed for ${exercise.name}: ${result.errorMessage}');
       }
+      final betweenGate = debugBetweenExerciseSavesGate;
+      if (betweenGate != null) await betweenGate.future;
     }
 
     final markGate = debugBeforeMarkGate;
@@ -2657,6 +2766,37 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // badges, rank) is the ONE shared step every completion door calls. A
     // failed markCompleted recorded nothing, so nothing is counted.
     if (mark.success) {
+      // AS1c session changes (OI-717, D5): recorded after the mark and BEFORE
+      // the bookkeeping, in its own try, so it can never skip the streak,
+      // badges and rank, and a throwing bookkeeping step cannot lose it.
+      if (sessionId != null && sessionStartedAt != null) {
+        try {
+          debugBeforeSessionChangesRecord?.call();
+          if (HiveUserSession.currentOwnerFullId == owner) {
+            final recorded =
+                await WorkoutWriteService.instance.recordSessionChanges(
+              date: workoutDate,
+              session: buildSession(
+                id: sessionId,
+                startedAt: utcInstantStamp(sessionStartedAt),
+                completedAt: utcInstantStamp(nowWall()),
+                readiness: sessionReadiness,
+                planned: sessionPlanned,
+                readinessDrop: sessionDrop,
+                finals: sessionFinals,
+              ),
+              expectedOwner: owner,
+            );
+            if (!recorded.success) {
+              unawaited(ErrorTelemetry.logEvent('session_changes_write_failed',
+                  message: recorded.errorMessage ?? ''));
+            }
+          }
+        } catch (e) {
+          unawaited(ErrorTelemetry.logEvent('session_changes_write_failed',
+              message: 'throw:${e.runtimeType}'));
+        }
+      }
       await WorkoutCompletionBookkeeping.instance.afterCompletion(
         workoutDate: workoutDate,
         newlyCompleted: mark.newlyCompleted,
@@ -2706,6 +2846,30 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     ref.invalidate(aiInsightProvider);  // F5 — refresh home insight after complete
     // Note: weightHistoryProvider not invalidated — workout completion
     // doesn't change weight data (weight is logged separately).
+  }
+
+  /// AS1c session changes (OI-717, D1): the final entry of the exercise at
+  /// [exIdx] as the save loop sees it now; [sent] = the sets the loop sends.
+  Map<String, dynamic> _sessionFinalEntry(int exIdx, int sent) {
+    final exercise = state.exercises[exIdx];
+    final counts = rowCountsOf(exIdx, state.checkedSets, state.warmUpSets);
+    final chat = state.chatEntry(exIdx);
+    return finalEntry(
+      slot: exercise.plannedSlot,
+      name: exercise.name,
+      exerciseId: exercise.exerciseId,
+      setsText: exercise.sets,
+      checked: counts.checked,
+      warmups: counts.warmups,
+      warmupRows: counts.warmupRows,
+      sent: sent,
+      writeFailed: false,
+      chat: chat == null
+          ? kChatNone
+          : (state.isChatLoggedDone(exIdx) ? kChatDone : kChatReopened),
+      chatSets: chat?.coachCount,
+      chatPlanned: chat?.plannedSets,
+    );
   }
 
   void cancelWorkout() {
