@@ -8817,3 +8817,14 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 - **Surfaces**: `lib/core/services/health_sync_service.dart` (`fetchStepsToday`, `_syncToHiveLocked`), read by `today_steps.dart` (today only), `sync_health.dart` (cloud `daily_steps`), `stat_snapshot_service.dart` (`avg_steps_7d`)
 - **What's wrong**: every sync reads "midnight to now" and writes `step_<today>`. A day keeps the number of its last sync: an app opened at 10:00 and not again leaves that day at its 10:00 count for good, on the phone and in the cloud. Nothing re-reads a day that is over, so any average over past days reads too low.
 - **Fix shape**: a sync also re-reads recent days that are over and not yet final. Built as `StepsReread` (plan `docs/plans/athlete-state-as2d2-steps.md`).
+
+## OI-695 — Health Connect sleep sync before waking stores a partial night that is never replaced that day
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b4`
+- **Surfaces**: `lib/core/services/health_sync_service.dart` (`fetchSleepHoursLastNight`, `shouldWriteSyncedSleep`, `syncSleepOnly`, `_syncToHiveLocked`)
+- **What's wrong**: found while fixing OI-595, read in the code. `fetchSleepHoursLastNight` sums the sleep sessions from 18:00 yesterday to NOW, and `shouldWriteSyncedSleep` writes only when today's `sleep_log_<date>` key is absent (`hours > 0 && existingRow == null`). A sync that runs while the user is still asleep (a 03:00 app open, a background sync) stores the hours slept so far under today's date, and no later sync that day replaces it. The readiness check-in and, since OI-595, the server's PR-after-bad-sleep callout both read that row, so a full night can read as a short one. Not a coach/app difference (both read the same row); an app-side writer weakness older than Batch 4.
+- **Fix shape**: let a later Health Connect reading replace an earlier Health Connect row of the same day when it is larger (the row carries `source`; a manual or coach entry still always wins), with a behavioural test at the pure decision (`shouldWriteSyncedSleep` gains the existing row's source and hours).
+- **Closed**: 2026-12-22, AS2d3 (diagnose `7b3e90`). A later, fuller reading replaces a shorter one that Health Connect wrote, today's and yesterday's; test `test/contracts/sleep_nights_behavioral_test.dart`.

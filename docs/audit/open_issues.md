@@ -7802,16 +7802,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What's wrong**: PR 538 replaced the Train row's "⇄ MOVED" chip with a small ⇄ mark beside the name, so `DaySwapCopy.movedTag` has no reader. It was kept only because `lib/core/services/` is account tier: deleting it would have put the whole branch under the plan-review record (two reviews plus the founder's B-pass verdict).
 - **Fix shape**: delete the constant and the line `expect(DaySwapCopy.movedTag, '⇄ MOVED');` in `day_swap_copy_test.dart`, in the next change that touches `lib/core/services/day_swap/` for a real reason (it then carries its own review), and drop the comment about it in `test/contracts/train_moved_mark_beside_name_test.dart`.
 
-## OI-695 — Health Connect sleep sync before waking stores a partial night that is never replaced that day
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b4`
-- **Surfaces**: `lib/core/services/health_sync_service.dart` (`fetchSleepHoursLastNight`, `shouldWriteSyncedSleep`, `syncSleepOnly`, `_syncToHiveLocked`)
-- **What's wrong**: found while fixing OI-595, read in the code. `fetchSleepHoursLastNight` sums the sleep sessions from 18:00 yesterday to NOW, and `shouldWriteSyncedSleep` writes only when today's `sleep_log_<date>` key is absent (`hours > 0 && existingRow == null`). A sync that runs while the user is still asleep (a 03:00 app open, a background sync) stores the hours slept so far under today's date, and no later sync that day replaces it. The readiness check-in and, since OI-595, the server's PR-after-bad-sleep callout both read that row, so a full night can read as a short one. Not a coach/app difference (both read the same row); an app-side writer weakness older than Batch 4.
-- **Fix shape**: let a later Health Connect reading replace an earlier Health Connect row of the same day when it is larger (the row carries `source`; a manual or coach entry still always wins), with a behavioural test at the pure decision (`shouldWriteSyncedSleep` gains the existing row's source and hours).
-
 ## OI-696 — Workout badges count completed days held on the device while the lifetime total (rank, morning push milestones) is a stored monotonic counter
 
 - **Status**: OPEN
