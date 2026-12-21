@@ -599,10 +599,10 @@ class PatternDetector {
   String _formatDate(DateTime date) => istDateStr(date);
 }
 
-/// The "streak at risk" coach card (OI-598): pure, so the rule is testable.
+/// The "streak at risk" coach notice (OI-598): pure, so the rule is testable.
 /// [streakDays] is read only when the day itself qualifies (a planned,
 /// unfinished `workout` day, after 19:00), so the walk is not run for nothing.
-/// The card names the DAYS number: a 7-day streak may have counted 0 finished
+/// The notice names the DAYS number: a 7-day streak may have counted 0 finished
 /// weeks.
 @visibleForTesting
 CoachingInsight? streakRiskInsightFor({

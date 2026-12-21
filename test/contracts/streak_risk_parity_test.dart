@@ -3,7 +3,7 @@
 // streak_risk_rule.dart`, on `supabase/functions/_shared/testdata/
 // streak_risk_fixture.json`; the Deno test `_shared/streak_risk_test.ts` runs
 // the push's port `supabase/functions/_shared/streak_risk.ts` on the same file.
-// Then the coach card itself (`streakRiskInsightFor`): a 7-day live streak is
+// Then the coach notice itself (`streakRiskInsightFor`): a 7-day live streak is
 // warned whatever its finished weeks, a 6-day one is not.
 library;
 
@@ -32,7 +32,7 @@ void main() {
     });
   }
 
-  group('streakRiskInsightFor (the coach card)', () {
+  group('streakRiskInsightFor (the coach notice)', () {
     final evening = DateTime(2026, 12, 16, 19, 30);
     final planned = {'type': 'workout', 'status': 'planned'};
 
@@ -93,7 +93,7 @@ void main() {
         .readAsStringSync();
     expect(src, contains('streakDays: _workouts.currentStreak,'));
     expect(src.contains("progress['current_streak_weeks']"), isFalse,
-        reason: 'OI-598: the card used 3+ finished weeks, the push 2+; both '
+        reason: 'OI-598: the notice used 3+ finished weeks, the push 2+; both '
             'now use a 7-day live streak');
   });
 }

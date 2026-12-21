@@ -3,6 +3,7 @@
 // live file or document names them. Reads files only.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -17,15 +18,15 @@ final _dead = RegExp(
 
 const _self = 'test/contracts/dead_insight_cards_removed_test.dart';
 
-/// Each folder with the least number of files its walk must read, so a wrong
-/// path or an empty walk cannot pass.
+/// Each folder with the least number of files its walk must read (about nine in
+/// ten of what it held on 2026-12-21), so a wrong path or a cut walk cannot pass.
 const _roots = <String, int>{
-  'lib': 500,
-  'test': 1000,
-  'integration_test': 5,
-  'supabase': 200,
-  'scripts': 100,
-  'docs/architecture': 10,
+  'lib': 750,
+  'test': 1900,
+  'integration_test': 30,
+  'supabase': 670,
+  'scripts': 250,
+  'docs/architecture': 16,
 };
 
 const _files = <String>[
@@ -34,25 +35,15 @@ const _files = <String>[
   'CLAUDE.md',
 ];
 
+/// A stray byte that is not UTF-8 must not hide the rest of a file; only a
+/// binary file (a NUL byte) is left out.
 String? _text(File f) {
-  try {
-    return f.readAsStringSync();
-  } on FileSystemException {
-    return null; // not UTF-8
-  }
+  final bytes = f.readAsBytesSync();
+  return bytes.contains(0) ? null : utf8.decode(bytes, allowMalformed: true);
 }
 
 void main() {
-  test('neither widget file exists', () {
-    for (final path in [
-      'lib/features/home/widgets/insight_card.dart',
-      'lib/features/ai_coach/widgets/deep_analysis_card.dart',
-    ]) {
-      expect(File(path).existsSync(), isFalse, reason: path);
-    }
-  });
-
-  test('no live file or document names them', () {
+  test('no live file or document names them or carries their name', () {
     final hits = <String>[];
     void scan(String path, String text) {
       final lines = text.split('\n');
@@ -69,6 +60,7 @@ void main() {
           .whereType<File>()) {
         final path = f.path.replaceAll(r'\', '/');
         if (path == _self) continue;
+        if (_dead.hasMatch(path)) hits.add('$path: the file itself');
         final text = _text(f);
         if (text == null) continue;
         read++;

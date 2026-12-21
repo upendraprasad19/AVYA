@@ -25639,7 +25639,7 @@ concepts:
     behavioral_test_path: test/contracts/streak_risk_parity_test.dart
     description: |
       OI-598 (rule 25, founder 2026-12-16, diagnose c1e598): who is warned that a streak is at
-      risk. A live streak of 7+ days, the same for the app's coach card (streak_risk_rule.dart,
+      risk. A live streak of 7+ days, the same for the app's coach notice (streak_risk_rule.dart,
       read by PatternDetector._streakRisk over WorkoutRepository.currentStreak()) and the 8 pm
       streak-guardian push (_shared/streak_risk.ts over user_progress.current_streak_days). One
       fixture, supabase/functions/_shared/testdata/streak_risk_fixture.json. Weeks no longer decide.

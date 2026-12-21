@@ -1,5 +1,5 @@
 {
-  "_comment": "OI-598 (rule 25; founder 2026-12-16): who is warned that a streak is at risk. The app's coach card (lib/features/ai_coach/services/streak_risk_rule.dart) and the 8 pm streak-guardian push (supabase/functions/_shared/streak_risk.ts) both start at a live streak of 7 days.",
+  "_comment": "OI-598 (rule 25; founder 2026-12-16): who is warned that a streak is at risk. The app's coach notice (lib/features/ai_coach/services/streak_risk_rule.dart) and the 8 pm streak-guardian push (supabase/functions/_shared/streak_risk.ts) both start at a live streak of 7 days.",
   "min_days": 7,
   "cases": [
     { "days": 0, "eligible": false },

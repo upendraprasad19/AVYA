@@ -4893,7 +4893,7 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 ## OI-299 — No computed athlete-state digest: the coach has no deterministic multi-month view (weight trend, e1RM, sets per muscle, adherence, coverage, safety flags) to reason over
 
 - **Status**: OPEN
-- **Blocked on**: landings AS2 (device half) and AS6a (coach half) of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, each with its own §4.12 ×2 plan review before code
+- **Blocked on**: landings AS2b (device half) and AS6a (coach half) of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, each with its own §4.12 ×2 plan review before code
 - **Verified**: 2026-10-03: the coach assembles history from 5 raw-row read tools in ≤ 3 rounds (`tool-loop.ts:70`) on a thinking-off model; weight is reported only as a first→last delta (`getProgressSummary.ts:149-157`); no tool reads sleep, steps, water, readiness or measurements.
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `coach-progress-review`
 - **Why**: an LLM eyeballing hundreds of rows is the wrong tool. The industry pattern (e.g. Google's Personal Health Agent: a data-science agent computes, a coach agent explains) is to compute trends deterministically and have the model explain them.
