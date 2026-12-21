@@ -201,6 +201,12 @@ void main() {
       expect(c.read(streakProvider), streak);
       expect(calls, 1);
       expect(hour(), 23);
+      expect(
+          (entry(sub.read(), CaptainsLogKind.trainingDays).reading!
+                  as TrainingDaysReading)
+              .weekdays,
+          eightWeeksWeekdays(),
+          reason: 'one day trained twice is one training day');
     });
 
     test('a restore', () async {
@@ -280,7 +286,7 @@ void main() {
       c.invalidate(goalForecastProvider);
       await c.pump();
       expect(lines(sub.read()).single,
-          startsWith('Needs weigh-ins spread over the last 28 days'));
+          startsWith('Needs weigh-ins spread well over the last 28 days'));
     });
 
     test('a change of unit alone changes the words; another profile write does '

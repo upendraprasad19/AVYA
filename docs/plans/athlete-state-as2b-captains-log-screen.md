@@ -146,3 +146,5 @@ Tests that pin the Reports card and move with the row: `reports_section_consolid
 | P3 intro, failed chip, two clocks, two meals, none-short words, promise, allow-lists, T7 files, autoDispose | D4, D5, D6, D9, T3, T6, T7 |
 
 **Confirming pass (2026-12-21, the round 2 seat on v3, `as2b/review_r3.md`).** `converged`: every round 2 finding is answered in the text, no new false or unbuildable sentence, no P0 to P2. Three P3 notes folded into v3.1.
+
+**After the code review.** The provider no longer watches `restoreCompletedTickProvider` itself (F5, D4 and the round 1 row above name it): `nutritionHistoryProvider`, which every entry reads, follows that tick. A deliberate breakage showed the second watch did nothing.
