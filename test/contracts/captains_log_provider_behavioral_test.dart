@@ -201,6 +201,12 @@ void main() {
       expect(c.read(streakProvider), streak);
       expect(calls, 1);
       expect(hour(), 23);
+      expect(
+          (entry(sub.read(), CaptainsLogKind.trainingDays).reading!
+                  as TrainingDaysReading)
+              .weekdays,
+          eightWeeksWeekdays(),
+          reason: 'one day trained twice is one training day');
     });
 
     test('a restore', () async {

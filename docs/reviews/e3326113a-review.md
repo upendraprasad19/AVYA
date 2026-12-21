@@ -5,7 +5,8 @@ blast_radius: platform
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, guard_without_its_mirror, unawaited_no_error_sink]
 findings_count: 8
-verdict: pending
+verdict: accepted
+verdict_note: accepted by the author under the founder's delegation, after the delta pass and green CI on ce7a88134
 ---
 
 # Code Review: AS2b1 Captain's Log (base 796ff6a5f, head e3326113a)
@@ -31,7 +32,7 @@ No P0, no P1. Two P2 test gaps, one P2 copy-drift risk, five P3. Flag-off behavi
 - **claim:** Plan T3 lists, while the provider is watched: a meal, a second workout on the same day, a coach-logged workout, a template or plan change (calls only), a restore and a day rollover. The file has four watched cases: a meal for an earlier day, workouts rewritten with the streak unchanged, a restore, disposal. A second workout on the same day, a coach-logged workout, the plan change and the day rollover are absent. The rollover is the case that moves `todayKey` (and with it the logging window, the favourites window and the training pattern); the plan says T3 holds it ("the rollover case is in T3"). Acceptance 4 and C1 rest on it.
 - **verification:** `grep -n "rollover\|coach\|second" test/contracts/captains_log_provider_behavioral_test.dart` (no hit in a test body).
 - **suggested-fix:** add the missing cases, with a fake clock for the rollover (`day_rollover_service` invalidation) and literal expected readings.
-- **status:** fixed. Added: a second workout of one day and a coach-logged one (one refresh, streak unchanged; red without the calendar watch) and the day rollover through the real `runRolloverNow`. The rollover reaches the food data by three invalidates; the test is red only with all three gone (measured). A template or plan change alone alters no entry (the entries read completed sessions and food), so no test was added for it.
+- **status:** fixed. Added: a second workout of one day and a coach-logged one (one refresh, streak unchanged; red without the calendar watch) and the day rollover through the real `runRolloverNow`. The rollover reaches the food data by three invalidates; the test is red only with all three gone (measured). A template or plan change alone rebuilds the log (the calendar moves) and alters no entry (they read completed sessions and food): a cost of about 19 ms, not a wrong text, so no test was added for it.
 
 ## Finding 4 - P3 - redundant_dependency (mutant survives)
 - **file:line:** lib/features/profile/providers/captains_log_provider.dart:41
@@ -80,7 +81,7 @@ C7 docs: registry line ranges map correctly through the diff (app_router.dart +2
 C8 rule 25 / repository / setState / fonts / IST: OK except the number-in-copy drift (Finding 2). Provider reads the repositories; the dev-panel `setState` is local; text uses `AppTypography`; no clock in the pure files, IST key comes from `nutritionHistoryProvider`.
 
 ## Founder triage notes
-<filled in by founder during triage>
+Every finding has its status above. The delta pass (the same seat, on `ce7a88134`) found all eight closed and advised to accept; three mutants of its own were red. Its three P3 notes: the second-workout test now also asserts the training days; the plan-change note says it rebuilds; the plan says the restore watch is gone. Not done by the seat: no unmutated baseline, no rerun of the rollover test, no device check.
 
 ## Tuning entry
 - **2026-12-21** - blast-radius platform - 8 findings; 0 false_alarm; tuning: none (new check suggested: a copy sentence that states a bar must be tied to its constant by a test).
