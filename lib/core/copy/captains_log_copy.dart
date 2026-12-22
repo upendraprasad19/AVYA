@@ -136,7 +136,7 @@ class CaptainsLogCopy {
   static const String stepsTitle = 'USUAL STEPS';
   static const String stepsNeedsMore =
       'Shows from 10 days with steps in two weeks, one of them in the last 7 '
-      'days, once those days have been read again from your phone.';
+      'days, checked against your phone.';
   static String stepsUsual(int steps) => 'About ${_grouped(steps)} a day';
   static String stepsDetail(int days) =>
       'The middle of $days days with steps, out of 14.';

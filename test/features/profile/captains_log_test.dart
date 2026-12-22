@@ -426,8 +426,7 @@ void main() {
       expect(kUsualSleepDays, 28, reason: 'the words say 28 and four weeks');
       expect(steps(7000, none).lines, [
         'Shows from $kUsualStepsMedium days with steps in two weeks, one of '
-            'them in the last 7 days, once those days have been read again '
-            'from your phone.'
+            'them in the last 7 days, checked against your phone.'
       ]);
       expect(kUsualStepsDays, 14, reason: 'the words say 14 and two weeks');
       expect(kUsualFreshDays, 7, reason: 'the words say the last 7 days');

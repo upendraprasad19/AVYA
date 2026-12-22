@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/02f06a7a1-review.md
 ---
 
 # Plan-review record: AS2d4, usual sleep and usual steps in the Captain's Log, platform by its documents, dark
@@ -22,3 +23,5 @@ It states what the seats reported. All read the code; none ran a test.
 **Founder.** That readiness and measurements are not entries departs from the examples of design §3's bonus row ("never required"); it was told to the founder on 2026-12-22. The bars and the words are on the list the flag's flip waits for (OQ-AS2).
 
 **Tier.** Platform by the classifier, from the documents the landing edits; the code is account. Behind `enable_captains_log`, default OFF. Nothing server-side changes and nothing is deployed.
+
+**B-pass.** A Sonnet seat on acb6761d1 (0 P0/P1, 1 P2: the steps marker vouched for restored counts, diagnose 3c8e1f; 4 P3), fixed in 02f06a7a1; a delta pass by the same seat (1 P3, the steps sentence), fixed in the acceptance commit. Accepted by the author under the founder's delegation: `docs/reviews/02f06a7a1-review.md`.

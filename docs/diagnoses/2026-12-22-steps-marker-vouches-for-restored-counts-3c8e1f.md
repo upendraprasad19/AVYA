@@ -11,7 +11,7 @@ symptom: |
 concept: daily_steps
 sot_registry_entry: daily_steps
 writers:
-  - { file: lib/core/services/steps_reread.dart, method_or_widget: "StepsReread._pass counted raisePastSteps' ok for a 0 answer (nothing written) as an answered day, then wrote the marker", line: 98 }
+  - { file: lib/core/services/steps_reread.dart, method_or_widget: "StepsReread._pass counted raisePastSteps' ok for a 0 answer (nothing written) as an answered day, then wrote the marker", line: 101 }
   - { file: lib/core/services/sync/sync_health.dart, method_or_widget: "_restoreStepsLogs writes the cloud's count and source (usually health_connect) into an absent step_<date>", line: 588 }
 readers:
   - { file: lib/core/services/health_read_service.dart, method_or_widget: "stepsByDay / stepsCheckedOn", line: 261 }
