@@ -5,7 +5,7 @@ SET check_function_bodies = off;
 SET client_min_messages = warning;
 SELECT pg_catalog.set_config('search_path', 'public, extensions', false);
 
--- newest migrations on live when taken: 216_user_session_changes, 217_client_error_batches, 218_user_proposal_decisions
+-- includes migrations through: 218
 
 -- ===== schemas (1) =====
 CREATE SCHEMA IF NOT EXISTS private;
@@ -5665,6 +5665,22 @@ GRANT EXECUTE ON FUNCTION public.workout_templates_delete_final_rename() TO PUBL
 GRANT EXECUTE ON FUNCTION public.workout_templates_delete_final_rename() TO anon;
 GRANT EXECUTE ON FUNCTION public.workout_templates_delete_final_rename() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.workout_templates_delete_final_rename() TO service_role;
+
+-- ===== default grants (9) =====
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLES TO anon;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLES TO authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLES TO service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT, UPDATE, USAGE ON SEQUENCES TO anon;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT, UPDATE, USAGE ON SEQUENCES TO authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT, UPDATE, USAGE ON SEQUENCES TO service_role;
+
+-- ===== role settings (3) =====
+-- role anon: statement_timeout=3s
+-- role authenticated: statement_timeout=8s
+-- role authenticator: session_preload_libraries=supautils, safeupdate | statement_timeout=8s | lock_timeout=8s
 
 -- ===== realtime (0) =====
 

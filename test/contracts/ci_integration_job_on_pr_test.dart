@@ -1,256 +1,188 @@
-// OI-527. The integration job (`Supabase Integration Tests`) ran only on a push to main, so a break was found
-// after the merge (PR #328: main red for 14 hours across six merges). It now runs on every pull request of this
-// repository, one job at a time across ALL pull requests and main, because every step signs in as one shared QA
-// account and deletes its rows. Plan: docs/plans/2026-11-25-ci-integration-on-pr.md.
-//
-// This file pins the five properties that make that safe, in the workflow text and in the merge wrapper's lists.
-// The judgement itself (missing / cancelled / skipped) is tested in test/scripts/safe_pr_merge_lib_test.dart.
+// OI-632 (before: OI-527). `Supabase Integration Tests` runs on a throwaway Supabase that the runner builds from
+// supabase/local/live_structure.sql. It holds no secret, is required, and can never skip itself or pass with nothing
+// tested. The tests of the DEPLOYED backend live in live-integration.yml. Plan: docs/plans/oi632-ci-local-supabase.md.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../scripts/safe_pr_merge_lib.dart';
+import 'runbook_deploy_verify_jwt_test.dart' show expectedVerifyJwt;
 
-const jobKey = 'supabase-tests';
-const jobName = 'Supabase Integration Tests';
+const _liveRef = 'dedsavbjuwgarrhphgnl';
+const _jobName = 'Supabase Integration Tests';
 
-/// The only step-level `if:` the job may carry: the four-secret guard of its two test steps.
-const stepGuard = "if: env.SUPABASE_URL != '' && env.SUPABASE_ANON_KEY != '' && env.SUPABASE_TEST_EMAIL != '' && "
-    "env.SUPABASE_TEST_PASSWORD != ''";
+String _read(String path) => File(path).readAsStringSync().replaceAll('\r\n', '\n');
 
-const secretNames = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_TEST_EMAIL', 'SUPABASE_TEST_PASSWORD'];
+String _noComments(String text) =>
+    text.split('\n').where((l) => !l.trimLeft().startsWith('#')).join('\n');
 
-/// The one `if:` the job may carry (single spaces).
-const wantedIf = "(github.event_name == 'push' && github.ref == 'refs/heads/main') || "
-    "(github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && "
-    'github.event.pull_request.head.repo.full_name == github.repository)';
-
-/// The lines of top-level job [key] (indent 2), comment-only lines dropped; empty when absent.
-List<String> jobBlock(String workflow, String key) {
+/// The lines of top-level job [key] (indent 2), comment lines dropped.
+String _job(String workflow, String key) {
   final out = <String>[];
   var inside = false;
-  for (final line in workflow.split(RegExp(r'\r\n|\r|\n'))) {
-    if (RegExp(r'^  [A-Za-z0-9_-]+:\s*$').hasMatch(line)) {
-      inside = line == '  $key:';
-      continue;
-    }
-    if (inside && RegExp(r'^\S').hasMatch(line)) inside = false;
-    if (inside && !line.trimLeft().startsWith('#')) out.add(line);
+  for (final line in _noComments(workflow).split('\n')) {
+    if (RegExp(r'^  [A-Za-z0-9_-]+:\s*$').hasMatch(line)) inside = line == '  $key:';
+    if (inside) out.add(line);
   }
-  return out;
+  return out.join('\n');
 }
 
-String _uncommented(String workflow) => [
-      for (final l in workflow.split(RegExp(r'\r\n|\r|\n')))
-        if (!l.trimLeft().startsWith('#')) l,
-    ].join('\n');
-
-/// The value of the job-level scalar `    <name>: value` (indent 4), or null.
-String? _scalar(List<String> block, String name) {
-  final hits = [
-    for (final l in block)
-      if (l.startsWith('    $name:')) l.substring('    $name:'.length).trim(),
-  ];
-  return hits.length == 1 ? hits.single : null;
-}
-
-/// The `key: value` pairs directly under the job-level `concurrency:` (indent 6); null when there is no such map.
-Map<String, String>? _concurrency(List<String> block) {
-  final at = block.indexOf('    concurrency:');
-  if (at < 0) return null;
-  final out = <String, String>{};
-  for (final l in block.skip(at + 1)) {
-    final m = RegExp(r'^      ([a-z-]+):\s*(.*?)\s*$').firstMatch(l);
-    if (m == null) break;
-    // A repeated key is reported under its own name, so the caller refuses it (B-pass finding 2).
-    final key = out.containsKey(m.group(1)!) ? 'duplicate ${m.group(1)!}' : m.group(1)!;
-    out[key] = m.group(2)!;
-  }
-  return out;
-}
-
-/// Every problem with the integration job; empty when it is as the plan says.
-List<String> integrationJobProblems(
-  String workflow, {
-  required List<String> required,
-  required List<String> pushOnly,
-  required List<String> prTime,
-}) {
+/// Every way the job could stop proving something; empty when it is as planned.
+List<String> localJobProblems(String workflow) {
+  final job = _job(workflow, 'supabase-tests');
   final problems = <String>[];
-  final block = jobBlock(workflow, jobKey);
-  if (block.isEmpty) return ['[job] no top-level job `$jobKey`'];
-  if (_scalar(block, 'name') != jobName) problems.add('[name] the job is not named "$jobName"');
-
-  final cond = _scalar(block, 'if')?.replaceAll(RegExp(r'\s+'), ' ');
-  if (cond != wantedIf) problems.add('[if] the job-level `if:` is not the pinned expression: $cond');
-
-  final c = _concurrency(block);
-  if (c == null) {
-    problems.add('[concurrency] no job-level `concurrency:` map');
-  } else {
-    final group = c['group'] ?? '';
-    if (group.isEmpty || group.contains(r'${{') || group.contains(r'$')) {
-      problems.add('[group] the group must be ONE literal shared by every pull request and main: "$group"');
-    } else if (group.allMatches(_uncommented(workflow)).length != 1) {
-      // Counted as plain text, so a quoted spelling in another job is seen too (B-pass finding 2).
-      problems.add('[group] "$group" is used by more than one job');
-    }
-    if (c['cancel-in-progress'] != 'false') problems.add('[cancel] `cancel-in-progress` must be the literal false');
-    if (c['queue'] != 'max') problems.add('[queue] `queue` must be max (the default cancels the waiting job)');
-    if (c.keys.toSet().difference({'group', 'cancel-in-progress', 'queue'}).isNotEmpty) {
-      problems.add('[concurrency] unexpected key(s): ${c.keys.toList()}');
+  if (!job.contains('    name: $_jobName\n')) problems.add('[name]');
+  if (job.contains('secrets.') || job.contains(_liveRef)) problems.add('[live]');
+  if (RegExp(r'^\s*(- )?if:', multiLine: true).hasMatch(job)) problems.add('[if]');
+  if (job.contains('continue-on-error') || job.contains('||')) problems.add('[soft]');
+  final order = [
+    'local_supabase.sh up',
+    'local_supabase.sh compare',
+    'local_supabase.sh migrate',
+    'local_supabase.sh user',
+    'flutter test test/supabase/ ',
+    'check_test_report.py /tmp/supabase.json 38',
+    'flutter test test/edge_functions/ ',
+    'check_test_report.py /tmp/functions.json 29',
+  ].map(job.indexOf).toList();
+  for (var i = 0; i < order.length; i++) {
+    if (order[i] < 0 || (i > 0 && order[i] < order[i - 1])) {
+      problems.add('[order]');
+      break;
     }
   }
-
-  // The announce step must FAIL on a pull request with a missing secret, before the guarded test steps.
-  final text = block.join('\n');
-  // Line for line (comment lines are already gone): the branch, its one message, `exit 1`, the old warning branch.
-  final failAt = text.indexOf(RegExp(r'\n +if \[ -n "\$MISSING" \] && \[ "\$GITHUB_EVENT_NAME" = "pull_request" \]; then\n'
-      r' +echo "::error [^\n]*\n +exit 1\n +elif \[ -n "\$MISSING" \]; then\n'));
-  final firstTestStep = text.indexOf('flutter test ');
-  if (failAt < 0 || firstTestStep < 0 || failAt > firstTestStep) {
-    problems.add('[secrets] the announce step does not `exit 1` on a pull request with a missing secret');
-  }
-
-  // A job that gates merges must not be able to pass with a failing test (B-pass finding 1).
-  if (text.contains('continue-on-error')) problems.add('[soft] `continue-on-error` in the job');
-  final ors = [
-    for (final l in block)
-      if (l.contains('||') && !l.startsWith('    if:')) l.trim(),
-  ];
-  if (ors.isNotEmpty) problems.add('[soft] a `||` outside the job-level `if:` can swallow a failure: $ors');
-  final stepIfs = [
-    for (final l in block)
-      if (RegExp(r'^ {6,}(- )?if:').hasMatch(l)) l.trim().replaceFirst(RegExp(r'^- '), ''),
-  ];
-  if (stepIfs.length != 2 || stepIfs.any((s) => s != stepGuard)) {
-    problems.add('[steps] the only step-level `if:` allowed is the four-secret guard, on the two test steps: $stepIfs');
-  }
-  if ('flutter test '.allMatches(text).length != 2 ||
-      !text.contains('flutter test test/supabase/ ') ||
-      !text.contains('flutter test test/edge_functions/ ')) {
-    problems.add('[steps] the job must run exactly `flutter test test/supabase/` and `flutter test test/edge_functions/`');
-  }
-  for (final s in secretNames) {
-    if (!block.contains('      $s: \${{ secrets.$s }}')) problems.add('[env] $s is not mapped from secrets.$s');
-  }
-
-  if (!prTime.contains(jobName)) problems.add('[lists] "$jobName" is not in prTimeSkippableJobs');
-  if (pushOnly.contains(jobName)) problems.add('[lists] "$jobName" is in skippedOkJobs (a missing run would be tolerated)');
-  if (required.contains(jobName)) problems.add('[lists] "$jobName" is in requiredSuccessJobs (a Dependabot skip would refuse)');
+  if ('REQUIRE_SUPABASE_TESTS=true'.allMatches(job).length != 2) problems.add('[require]');
+  if ('--concurrency=1'.allMatches(job).length != 2) problems.add('[concurrency]');
   return problems;
 }
 
-void main() {
-  final workflow = File('.github/workflows/test.yml').readAsStringSync();
-  List<String> problems(String wf, {List<String>? required, List<String>? pushOnly, List<String>? prTime}) =>
-      integrationJobProblems(wf,
-          required: required ?? requiredSuccessJobs,
-          pushOnly: pushOnly ?? skippedOkJobs,
-          prTime: prTime ?? prTimeSkippableJobs);
+/// Runs the report check; null when this machine has no Python.
+Future<ProcessResult?> _report(Directory dir, List<String> lines, int least) async {
+  final file = File('${dir.path}/r.json')..writeAsStringSync(lines.join('\n'));
+  for (final python in ['python3', 'python']) {
+    try {
+      final r = await Process.run(python, ['scripts/ci/check_test_report.py', file.path, '$least'], runInShell: Platform.isWindows);
+      if (r.exitCode == 0 || r.exitCode == 1) return r;
+    } on ProcessException {
+      continue;
+    }
+  }
+  return null;
+}
 
-  test('the real workflow and the real lists are as planned', () {
-    expect(problems(workflow), isEmpty);
+void main() {
+  final workflow = _read('.github/workflows/test.yml');
+  final live = _read('.github/workflows/live-integration.yml');
+
+  group('the throwaway-database job', () {
+    test('is as planned', () => expect(localJobProblems(workflow), isEmpty));
+    test('is required for a merge', () => expect(requiredSuccessJobs, contains(_jobName)));
+
+    final mutants = <String, (String, String)>{
+      '[name]': ('    name: $_jobName\n', '    name: Renamed\n'),
+      '[live]': ('run: bash scripts/ci/local_supabase.sh compare', r'run: echo ${{ secrets.SUPABASE_URL }}; bash scripts/ci/local_supabase.sh compare'),
+      '[if]': ('      - name: Create the test user\n', '      - name: Create the test user\n        if: false\n'),
+      '[soft]': ('python3 scripts/ci/check_test_report.py /tmp/supabase.json 38', 'python3 scripts/ci/check_test_report.py /tmp/supabase.json 38 || true'),
+      '[order]': ('        run: bash scripts/ci/local_supabase.sh compare\n', '        run: echo no\n'),
+      '[require]': ('            --dart-define=REQUIRE_SUPABASE_TESTS=true \\\n            --dart-define=SUPABASE_URL="\$SUPABASE_URL" \\\n', '            --dart-define=SUPABASE_URL="\$SUPABASE_URL" \\\n'),
+      '[concurrency]': ('--concurrency=1 --reporter expanded --file-reporter json:/tmp/supabase.json', '--reporter expanded --file-reporter json:/tmp/supabase.json'),
+    };
+    mutants.forEach((token, change) {
+      test('a broken copy is caught: $token', () {
+        expect(workflow, contains(change.$1), reason: 'the mutation must apply');
+        expect(localJobProblems(workflow.replaceFirst(change.$1, change.$2)), contains(token));
+      });
+    });
   });
 
-  group('each property is load-bearing', () {
-    String sub(String from, String to) {
-      // Runs while the group is being declared, where neither expect nor a throw is usable (a throw would fail
-      // the whole file to LOAD and hide which property broke). A missing anchor yields a text with no job, so
-      // that mutant's own test fails with `[job]` and names itself.
-      if (from.allMatches(workflow).length != 1) return 'mutation anchor not found exactly once: $from';
-      return workflow.replaceFirst(from, to);
-    }
+  group('a run that proved nothing fails', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('report'));
+    tearDown(() => dir.deleteSync(recursive: true));
+    String start(int id) => '{"type":"testStart","test":{"id":$id,"name":"t$id"}}';
+    String end(int id, {String result = 'success', bool skipped = false}) =>
+        '{"type":"testDone","testID":$id,"result":"$result","skipped":$skipped,"hidden":false}';
+    const ok = '{"type":"done","success":true}';
 
-    const ifLine = '    if: $wantedIf\n';
-    final mutants = <String, (String token, String wf)>{
-      'push-only again': ('[if]', sub(ifLine, "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n")),
-      'pull requests only (main lost)': (
-        '[if]',
-        sub("(github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request'",
-            "(github.event_name == 'pull_request'")
-      ),
-      'Dependabot not excluded': ('[if]', sub(" && github.actor != 'dependabot[bot]'", '')),
-      'the PR author instead of the actor': (
-        '[if]',
-        sub("github.actor != 'dependabot[bot]'", "github.event.pull_request.user.login != 'dependabot[bot]'")
-      ),
-      'forks not excluded': ('[if]', sub(' && github.event.pull_request.head.repo.full_name == github.repository', '')),
-      'no if at all': ('[if]', sub(ifLine, '')),
-      'no concurrency': (
-        '[concurrency]',
-        sub('    concurrency:\n      group: supabase-integration-shared-qa-account\n      cancel-in-progress: false\n      queue: max\n', '')
-      ),
-      'a group per ref': (
-        '[group]',
-        sub('      group: supabase-integration-shared-qa-account\n', '      group: supabase-\${{ github.ref }}\n')
-      ),
-      'cancel in progress': (
-        '[cancel]',
-        sub('      group: supabase-integration-shared-qa-account\n      cancel-in-progress: false\n',
-            '      group: supabase-integration-shared-qa-account\n      cancel-in-progress: true\n')
-      ),
-      'cancel in progress dropped': (
-        '[cancel]',
-        sub('      group: supabase-integration-shared-qa-account\n      cancel-in-progress: false\n',
-            '      group: supabase-integration-shared-qa-account\n')
-      ),
-      'the default queue': ('[queue]', sub('      queue: max\n', '')),
-      'queue single': ('[queue]', sub('      queue: max\n', '      queue: single\n')),
-      'missing secrets only warn on a pull request': (
-        '[secrets]',
-        sub('            exit 1\n          elif [ -n "\$MISSING" ]; then', '          elif [ -n "\$MISSING" ]; then')
-      ),
-      'the pull-request branch is gone': (
-        '[secrets]',
-        sub('if [ -n "\$MISSING" ] && [ "\$GITHUB_EVENT_NAME" = "pull_request" ]; then', 'if false; then')
-      ),
-      'a duplicate queue key (the last one would win)': (
-        '[concurrency]',
-        sub('      queue: max\n', '      queue: single\n      queue: max\n')
-      ),
-      'the test step may fail softly': (
-        '[soft]',
-        sub('      - name: Run Supabase tests\n', '      - name: Run Supabase tests\n        continue-on-error: true\n')
-      ),
-      'the job may fail softly': ('[soft]', sub('    timeout-minutes: 15\n    if: (', '    continue-on-error: true\n    timeout-minutes: 15\n    if: (')),
-      'a swallowed test failure': ('[soft]', sub('          flutter test test/supabase/ \\\n', '          true || flutter test test/supabase/ \\\n')),
-      'the announce step disabled': (
-        '[steps]',
-        sub('      - name: Announce whether this job verifies anything\n', '      - name: Announce whether this job verifies anything\n        if: false\n')
-      ),
-      'a test step no longer runs the tests': ('[steps]', sub('          flutter test test/edge_functions/ \\\n', '          echo test/edge_functions/ \\\n')),
-      'a secret no longer mapped': ('[env]', sub('      SUPABASE_TEST_PASSWORD: \${{ secrets.SUPABASE_TEST_PASSWORD }}\n', "      SUPABASE_TEST_PASSWORD: ''\n")),
-      'exit 1 behind another branch': (
-        '[secrets]',
-        sub('            exit 1\n          elif [ -n "\$MISSING" ]; then', '            true\n          elif false; then\n            exit 1\n          elif [ -n "\$MISSING" ]; then')
-      ),
-      'the job renamed': ('[name]', sub('    name: $jobName\n', '    name: Supabase Tests\n')),
+    final cases = <String, (List<String>, int, int)>{
+      'enough tests passed': ([start(1), end(1), ok], 1, 0),
+      'no test ran': ([ok], 1, 1),
+      'one test skipped itself': ([start(1), end(1), start(2), end(2, skipped: true), ok], 1, 1),
+      'one test failed': ([start(1), end(1), start(2), end(2, result: 'error'), '{"type":"done","success":false}'], 1, 1),
+      'the run was cut off': ([start(1), end(1)], 1, 1),
+      'too few passed': ([start(1), end(1), ok], 2, 1),
     };
-    for (final e in mutants.entries) {
-      test(e.key, () {
-        final p = problems(e.value.$2);
-        expect(p.where((x) => x.startsWith(e.value.$1)), isNotEmpty, reason: 'got: $p');
+    cases.forEach((name, c) {
+      test(name, () async {
+        final r = await _report(dir, c.$1, c.$2);
+        if (r == null) return markTestSkipped('no Python on this machine');
+        expect(r.exitCode, c.$3, reason: '${r.stdout}${r.stderr}');
       });
-    }
+    });
+  });
 
-    test('a second job in the same group', () {
-      for (final g in ['supabase-integration-shared-qa-account', '"supabase-integration-shared-qa-account"']) {
-        final wf = '$workflow\n  other-job:\n    concurrency:\n      group: $g\n';
-        expect(problems(wf).single, startsWith('[group]'), reason: g);
+  group('the live job keeps the old protection', () {
+    test('it runs for a change of the backend contract, at night and by hand', () {
+      for (final path in [
+        'supabase/migrations/**',
+        'supabase/functions/**',
+        'backups/applied_migrations.json',
+        'backups/live_schema_columns.json',
+      ]) {
+        expect(live, contains("      - '$path'\n"));
+      }
+      expect(live, contains('    paths: &contract\n'));
+      expect(live, contains('  pull_request:\n    branches: [main, develop]\n    paths: *contract\n'));
+      expect(live, contains('  schedule:\n    - cron: '));
+      expect(live, contains('  workflow_dispatch:\n'));
+    });
+    test('one run at a time (one shared QA account), and a missing secret is red', () {
+      final job = _job(live, 'live-tests');
+      expect(job, contains('      group: supabase-integration-shared-qa-account\n      cancel-in-progress: false\n      queue: max\n'));
+      expect(job, contains('if [ -n "\$MISSING" ]; then'));
+      expect(job, contains('exit 1'));
+      expect(job, isNot(contains('continue-on-error')));
+      expect(job, contains('flutter test test/supabase/ '));
+      expect(job, contains('flutter test test/edge_functions/ '));
+    });
+    test('no other workflow holds the live test account', () {
+      for (final f in Directory('.github/workflows').listSync().whereType<File>()) {
+        if (f.path.endsWith('live-integration.yml')) continue;
+        expect(_noComments(f.readAsStringSync()), isNot(contains('SUPABASE_TEST_PASSWORD }}')), reason: f.path);
       }
     });
-    test('the job removed', () {
-      expect(problems(workflow.replaceFirst('  $jobKey:\n', '  supabase-tests-old:\n')).single, startsWith('[job]'));
+    test('a red night opens an issue', () {
+      final job = _job(live, 'report');
+      expect(job, contains("if: always() && github.event_name == 'schedule'"));
+      expect(job, contains('issues: write'));
+      expect(job, contains('gh issue create'));
+      expect(job, contains('gh issue close'));
     });
-    test('the lists', () {
-      expect(problems(workflow, prTime: const []).single, contains('not in prTimeSkippableJobs'));
-      expect(problems(workflow, pushOnly: const [jobName]).single, contains('is in skippedOkJobs'));
-      expect(problems(workflow, required: const [jobName]).single, contains('is in requiredSuccessJobs'));
-    });
-    test('a commented-out line is not read as the setting', () {
-      final wf = sub('      queue: max\n', '      # queue: max\n');
-      expect(problems(wf).where((x) => x.startsWith('[queue]')), isNotEmpty);
-    });
+  });
+
+  test('no test holds the live address, so a local run cannot reach the live project', () {
+    for (final dir in ['test/supabase', 'test/edge_functions']) {
+      for (final f in Directory(dir).listSync().whereType<File>()) {
+        expect(f.readAsStringSync(), isNot(contains('$_liveRef.supabase.co')), reason: f.path);
+      }
+    }
+  });
+
+  test('the local functions check the sign-in exactly as live does', () {
+    final found = {
+      for (final m in RegExp(r'\[functions\.([a-z-]+)\]\nverify_jwt = (true|false)').allMatches(_read('supabase/local/config.toml')))
+        m.group(1)!: m.group(2) == 'true',
+    };
+    expect(found.keys, unorderedEquals(['ai-proxy', 'razorpay-webhook', 'redeem-referral']));
+    found.forEach((name, value) => expect(value, expectedVerifyJwt[name], reason: name));
+  });
+
+  test('the structure file holds no user rows and no key', () {
+    final sql = _read('supabase/local/live_structure.sql');
+    expect(sql, matches(RegExp(r'^-- includes migrations through: \d+$', multiLine: true)));
+    final outside = sql.replaceAll(RegExp(r'\$(\w*)\$.*?\$\1\$', dotAll: true), '');
+    final tables = {for (final m in RegExp(r'^INSERT INTO ([a-z_.]+)', multiLine: true).allMatches(outside)) m.group(1)};
+    expect(tables, {'storage.buckets', 'public.rank_ladder'});
+    expect(sql, isNot(matches(RegExp(r'eyJ[A-Za-z0-9_-]{15,}|sbp_[a-z0-9]{10,}|rzp_(live|test)_|AIza[0-9A-Za-z_-]{20,}'))));
   });
 }

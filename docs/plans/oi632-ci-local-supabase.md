@@ -1,6 +1,6 @@
 # OI-632: run CI's integration tests on a throwaway Supabase, not the live project
 
-Status: v2, after review round 1. Tier: platform (CI). Execution: inline. No live migration, no Edge Function deploy, no app code.
+Status: v3, after review round 2. Tier: platform (CI). Execution: inline. No live migration, no Edge Function deploy, no app code.
 
 ## 1. Why
 `Supabase Integration Tests` signs in to the LIVE project on every pull request and every push to `main`: about 310 requests a
@@ -23,10 +23,11 @@ indexes, views, triggers, RLS, policies, grants, bucket definitions and the `ran
 jobs, no Vault content. It names the newest
 migration it includes. A pull request's own migration files that are newer than that are applied on top, in number order.
 The founder approved using the saved access token for this read (chat, 2026-12-22).
-### 3.2 Compare
-CI dumps the throwaway database with the same queries and fails on any difference that is not on a short list with a reason. This proves the
-file loads completely. It does not prove the file is current: whoever applies a migration regenerates it in the same commit, like
-`live_schema_columns.json`; a gate checks that the newest ledger entry is named in the file.
+### 3.2 Compare, then migrate
+CI dumps the throwaway database with the same queries and fails on any difference. The dump refuses an object kind, trigger mode or owner it does
+not write, so both sides cannot be blind to the same thing. Then the repository's migrations numbered above the file's own mark are applied, and
+every column in `live_schema_columns.json` must exist (an independent list). The file therefore need not be regenerated for a migration, and two
+migration branches do not conflict in it. It is never hand-merged. A number at or below the mark that live does not have shows up as missing columns.
 ### 3.3 No calls out of the database
 `net.http_*` is made uncallable right after the load, there is no `cron_secret`, and no cron job is created.
 ### 3.4 The job
@@ -40,19 +41,17 @@ The run is read from the JSON reporter: at least N passed, no skip outside a nam
 ### 3.6 AI tests
 T15, T18 and T19 stay on pull requests with a key that cannot work. The function then answers its own "could not reach the model" reply, which
 exercises sign-in, quota, the stored row and the reply's shape, on the pull request's own code. A real reply is checked at night.
-### 3.7 "Is it live yet?" (replaces what the red job proved until now)
-Today a pull request that needs an unapplied additive migration stays red (OI-527). The throwaway database would be green. So
-`safe_pr_merge` refuses a pull request that adds a file under `supabase/migrations/` unless live's `schema_migrations` names it, read through
-the read-only endpoint. No answer means no merge. A migration applied by raw SQL leaves no row: then it must be registered first.
+### 3.7 "Is it live yet?" (changed after round 2)
+The old live job stays, in `live-integration.yml`, for pull requests that change the backend contract: migrations, functions, the ledger or the column
+list. That is the protection of today, unchanged, without a token at merge time. Every other pull request stays off live.
 ### 3.8 Nightly live check
-A scheduled workflow (also by hand) runs today's live tests with today's secrets and concurrency group, once a night. On failure it opens, or
-comments on, one GitHub issue. The merge script warns when the last nightly run is older than 36 hours or red.
+The same workflow, each night and by hand. A red night opens or updates one GitHub issue assigned to the owner; a green one closes it.
 ### 3.9 Not in this change
 The Windows layout test (OI-729), Deno tests that hold the live address with a dummy key (own entry), a from-zero replay, the 067 drift (own entry).
 
 ## 4. Steps
 1. Trial on the branch: load, block, compare, user, functions, both folders. No live contact.
-2. Guards (3.5), merge rules (3.4, 3.7), the gate (3.2), the nightly workflow (3.8), each with a test that fails without it.
+2. Guards (3.5), merge rules (3.4), the live and nightly workflow (3.7, 3.8), each with a test that fails without it.
 3. Switch the job in `test.yml`; remove the branch workflow; update `ci_integration_job_on_pr_test.dart`, `supabase/migrations/CLAUDE.md`,
    root CLAUDE.md, `docs/architecture/hooks.md`, `docs/sot_registry.yaml` if it cites the job.
 4. After the merge: count test-client requests at the live gateway for a day, against 18,679 before.
@@ -61,3 +60,10 @@ The Windows layout test (OI-729), Deno tests that hold the live address with a d
 **Round 1 (2026-12-22, two seats, needs changes).** Accepted: start from live's structure; the lost "apply before merge" protection (3.7);
 `verify_jwt` per function; calls out of the database; a run with no tests must fail; required, never skippable; failure of the nightly run must
 reach someone; the referral test's fixed live address; offline AI tests. The runner made no call to live in the first measurement (gateway logs).
+
+**Round 2 (2026-12-22, one fresh seat, needs changes).** Accepted: which migrations count as newer; no regeneration inside a migration's pull request;
+a coverage check in the dump, default grants and role settings; masks and a retry; an empty skip list; the swallowed errors; `scripts/ci/` and
+`supabase/local/` as CI configuration; an honest sentence about the coach tests; one CLI version. Replaced: a merge-time read of live's migration list
+(needs the account token at every merge, does not see function deploys) by keeping the live job for backend changes. Not taken: a warning when the nightly
+run is old (GitHub disables schedules only in a repository without activity); a network allow-list for the functions (dummy keys only, stated).
+The founder was told that the repository is public and that the structure file adds the hand-made objects to what is already in the migrations.

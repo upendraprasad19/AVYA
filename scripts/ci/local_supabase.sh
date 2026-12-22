@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # OI-632: a throwaway Supabase on a CI runner, with the live project's structure.
 #   local_supabase.sh up        start it, load supabase/local/live_structure.sql, block outside calls
-#   local_supabase.sh compare   dump it with the live queries and show every difference
+#   local_supabase.sh compare   dump it with the live queries; any difference fails
+#   local_supabase.sh migrate   apply the repository's migrations that are newer than the structure file, then
+#                               check the columns against backups/live_schema_columns.json
 #   local_supabase.sh user      create the QA user and print KEY=value lines for the tests
 # Holds no live secret and needs no login.
 set -euo pipefail
@@ -19,11 +21,18 @@ up() {
   # Dummy values. A key that cannot work makes the coach answer its own "could not reach the model" reply.
   printf '%s\n' GEMINI_API_KEY=ci-dummy RAZORPAY_KEY_ID=ci-dummy RAZORPAY_KEY_SECRET=ci-dummy CRON_SECRET=ci-dummy \
     DISABLE_GEMINI_FAILURE_ALERT=true > "$WORK/supabase/functions/.env"
-  (cd "$WORK" && supabase start -x studio,imgproxy,vector,logflare,supavisor)
+  # The registry sometimes answers "rate exceeded"; the output holds the throwaway keys, so it goes to a file.
+  local try
+  for try in 1 2 3; do
+    if (cd "$WORK" && supabase start -x studio,imgproxy,vector,logflare,supavisor) > "$WORK/start.log" 2>&1; then break; fi
+    if [ "$try" = 3 ]; then tail -30 "$WORK/start.log" | grep -viE 'key|secret'; return 1; fi
+    echo "start failed (try $try), again in 20 s"; sleep 20
+  done
   echo "== load the structure"
   psql "$DB" -X -q -v ON_ERROR_STOP=0 -f "$ROOT/supabase/local/live_structure.sql" 2>&1 \
     | grep -E "ERROR|FATAL" | sed 's/^psql:[^:]*live_structure.sql://' | tee "$WORK/load_errors.txt" || true
   echo "load errors: $(wc -l < "$WORK/load_errors.txt")"
+  [ ! -s "$WORK/load_errors.txt" ] || return 1
   echo "== block outside calls from the database"
   psql "$ADMIN" -X -q -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
@@ -44,7 +53,7 @@ SQL
 
 compare() {
   python3 "$ROOT/scripts/ci/dump_live_structure.py" --local "$DB" "$WORK/local_structure.sql" > /dev/null
-  strip() { grep -vE '^-- (newest migrations|=====)' "$1"; }
+  strip() { grep -vE '^-- (includes migrations|=====)' "$1"; }
   if diff <(strip "$ROOT/supabase/local/live_structure.sql") <(strip "$WORK/local_structure.sql") > "$WORK/diff.txt"; then
     echo "same structure as live"
   else
@@ -54,10 +63,42 @@ compare() {
   fi
 }
 
+migrate() {
+  local through file number applied=0
+  through=$(sed -n 's/^-- includes migrations through: \([0-9]*\)$/\1/p' "$ROOT/supabase/local/live_structure.sql")
+  [ -n "$through" ] || { echo "the structure file does not say which migrations it includes"; return 1; }
+  for file in "$ROOT"/supabase/migrations/[0-9][0-9][0-9]_*.sql "$ROOT"/supabase/migrations/[0-9][0-9][0-9][a-z]_*.sql; do
+    number=$(basename "$file" | cut -c1-3)
+    if [ "$((10#$number))" -gt "$through" ]; then
+      echo "apply $(basename "$file")"
+      psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "$file"
+      applied=$((applied + 1))
+    fi
+  done
+  echo "structure through $through, $applied newer migration(s) applied"
+  psql "$DB" -X -q -c "NOTIFY pgrst, 'reload schema'"
+  psql "$DB" -X -At -F, -c "select table_name, column_name from information_schema.columns where table_schema = 'public'" > "$WORK/columns.csv"
+  python3 - "$ROOT/backups/live_schema_columns.json" "$WORK/columns.csv" <<'PY'
+import json, sys
+snapshot = json.load(open(sys.argv[1], encoding="utf-8"))
+tables = next(v for k, v in snapshot.items() if k != "_meta" and isinstance(v, dict) and "client_errors" in v)
+have = {tuple(line.strip().split(",")) for line in open(sys.argv[2])}
+missing = sorted((t, c) for t, cols in tables.items() for c in cols if (t, c) not in have)
+extra = sorted(t for t in {t for t, _ in have} - set(tables))
+if extra:
+    print("tables on live that this branch does not know yet:", ", ".join(extra))
+if missing:
+    sys.exit(f"columns in live_schema_columns.json that this database lacks: {missing}")
+print("every column in live_schema_columns.json is here")
+PY
+}
+
 user() {
   eval "$(cd "$WORK" && supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
   case "$ANON_KEY" in eyJ*) ;; *) echo "ANON_KEY is not a JWT" >&2; return 1 ;; esac
   local password; password=$(openssl rand -hex 16)
+  # Worthless after this run, but the log is public.
+  printf '::add-mask::%s\n' "$password" "$ANON_KEY" "$SERVICE_ROLE_KEY" >&2
   curl -sS --fail-with-body -X POST "$API_URL/auth/v1/admin/users" -H "apikey: $SERVICE_ROLE_KEY" \
     -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H 'Content-Type: application/json' \
     -d "{\"id\":\"$QA_ID\",\"email\":\"$QA_EMAIL\",\"password\":\"$password\",\"email_confirm\":true}" >&2

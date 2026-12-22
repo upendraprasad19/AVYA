@@ -17,7 +17,7 @@
       "id": 113913896294,
       "name": "Supabase Integration Tests",
       "status": "completed",
-      "conclusion": "skipped",
+      "conclusion": "success",
       "head_sha": "691d826bacba47c8872900055d60d7c9e8061c68",
       "started_at": "2026-10-09T16:18:34Z",
       "completed_at": "2026-10-09T16:18:33Z",
