@@ -1,0 +1,49 @@
+# OI-632, step 1 (a measurement): can supabase/migrations/ build the database from
+# zero? Uses a throwaway Supabase on the runner. No secret, no login, no live project.
+name: Local Supabase
+
+on:
+  push:
+    branches: [oi632-ci-local-supabase]
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Replay migrations from zero
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start an empty Supabase
+        run: |
+          supabase --version
+          mkdir -p /tmp/project/supabase
+          cp supabase/config.toml /tmp/project/supabase/config.toml
+          cp -r supabase/functions /tmp/project/supabase/functions
+          cd /tmp/project
+          time supabase start -x studio,imgproxy,vector,logflare,supavisor,mailpit
+      - name: Replay
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          psql "$DB" -c "select version()" -c "select extname, extversion from pg_extension order by 1"
+          time python3 scripts/ci/replay_migrations.py "$DB"
+      - name: Compare with the live column list
+        if: always()
+        run: |
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -At -F, \
+            -c "select table_name, column_name from information_schema.columns where table_schema='public' order by 1,2" > /tmp/local.csv
+          python3 - <<'P'
+          import json
+          snap = json.load(open('backups/live_schema_columns.json'))
+          tables = next(v for k, v in snap.items() if k != '_meta' and isinstance(v, dict) and 'client_errors' in v)
+          live = {(t, c) for t, cols in tables.items() for c in cols}
+          local = {tuple(l.strip().split(',')) for l in open('/tmp/local.csv') if l.strip()}
+          print('live', len(live), 'local', len(local))
+          print('only live:', sorted(live - local))
+          print('only local:', sorted(local - live))
+          P
