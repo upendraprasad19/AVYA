@@ -197,6 +197,10 @@ void main() {
 /// Spec §5.10 rule 1 scopes the generic trigger to tables a HISTORY LOOP
 /// writes; these are single-row or one-shot writes.
 const _deliberatelyUntriggered = <String, String>{
+  // AS3b-1: the client inserts with ON CONFLICT DO NOTHING and cannot update;
+  // migration 218 has its own touch trigger for owner-side changes
+  // (user_proposal_decisions_migration_test.dart).
+  'user_proposal_decisions': 'insert-ignore, never updated by the client',
   // Chains .upsert().select().single(): a suppressed no-op returns 0 rows
   // and .single() would throw (sync_profile.dart:300-304,
   // sync_service.dart:913-917).

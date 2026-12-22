@@ -83,6 +83,25 @@ void main() {
     });
   });
 
+  group('the decision log: one op both ways, its call sites (AS3b-1)', () {
+    test('the launch leg, the sign-in restore and the sweep', () {
+      final src = stripDartComments(syncSrc).replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+          src,
+          contains('restoreSessionChangesIfOwed(userId))); '
+              'unawaited(syncProposalDecisionsAtLaunch(userId));'));
+      expect(
+          src,
+          contains('_settleRestoreMarker(uid, result, failures); '
+              'if (result.succeeded && uid != null) { '
+              'unawaited(syncProposalDecisions(uid)); }'));
+      expect(
+          src,
+          contains("_safeRestoreOp('sync_proposal_decisions', "
+              'syncProposalDecisions(userId)),'));
+    });
+  });
+
   group('restoreFromCloudForUser — 5 restore surfaces wired', () {
     test('calls _restoreFreezes', () {
       expect(

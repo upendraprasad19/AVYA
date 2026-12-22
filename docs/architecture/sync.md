@@ -867,3 +867,18 @@ requires (1) a cloud column/table, (2) a `syncX()` method on SyncService,
 - **Merge**: `WorkoutWriteService.mergeRestoredSessionChanges` under the day's lock; the date is the row's STRING,
   never a `DateTime`. It only adds sessions, never replaces or evicts one.
 - **Switch**: `configBox['disable_session_changes_sync']` stops both; the restore stays owed.
+
+## The decision log: one op both ways (AS3b-1)
+
+`user_proposal_decisions` (migration 218) holds one row per answer to a suggestion card. Plan:
+`docs/plans/athlete-state-as3b1-decision-log.md`. `syncProposalDecisions` (`sync/sync_proposals.dart`):
+
+- **Send**: each event without `server_at`, one insert-ignore each, in order. A refusal of the event itself
+  (`isDecisionRefusal`: SQLSTATE 22 / 23, PGRST102, 400) counts against it and the loop goes on; anything else ends the
+  sending, not the pass, and is reported as `sync_proposal_decisions` (the sweep re-sends).
+- **Read**: all of the user's rows, which confirms what was sent and brings another device's.
+- **Call sites**: after a tap; the end of a succeeded `restoreFromCloudForUser`; `weeklyFullSync`; `checkAndSync` through
+  `syncProposalDecisionsAtLaunch`, only while something is owed or the box has never read the cloud, so an ordinary
+  app opening sends nothing.
+- **Off**: with `enable_proposals` (or the Captain's Log) off, no request and no write. It has no skip index:
+  `server_at` is the receipt.

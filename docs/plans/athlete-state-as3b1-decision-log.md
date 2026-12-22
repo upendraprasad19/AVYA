@@ -35,7 +35,7 @@ The design's "catalogue version" is not stored: nothing defines or reads one, an
 
 `lib/features/profile/services/proposal_decision_store.dart`: `userBox['proposal_decisions'] = {'v': 1, 'pulled': bool, 'events': [...]}`. The user's own box: a sign-out takes it away.
 
-- Writers `append`, `mergeCloudRows`, `countRefusal`: one queue, each step re-reads the box, checks the owner directly before the put, and refuses a value of a newer `v`. None throws; a failure is recorded.
+- Writers `append`, `mergeCloudRows`, `countRefusal`: each reads the box, checks the owner and puts with no await in between (Hive 2.2.3 shows a put at once, so two calls cannot lose each other's change; the queue of v3 protected nothing, no mutant could tell, and it went at the build), and refuses a value of a newer `v`. None throws; a failure is recorded.
 - `append` refuses what the table would refuse (the checks of D3, mirrored in one pure function; one test reads both lists; also U+0000 and a lone surrogate, which `jsonb` and `text` refuse; the payload at 2,000 bytes of Dart JSON, because `jsonb` text adds spaces), and the `fixture` code (debug only, in memory as today). An id the store holds is not added again.
 - An event carries `server_at` (the server's text, compared as an instant, then `seq`, then `id`) once the cloud confirmed it. Without it the event is owed. That is the whole outbox.
 - `mergeCloudRows`: a row of another user is ignored; an unknown id is added; a known id takes the cloud's content (they differ only for an outcome two devices wrote); a row with `deleted_at` leaves the store.
@@ -98,7 +98,7 @@ Plan review twice; the draft SQL and its rehearsal reviewed in round 2; the foun
 
 ## Docs
 
-`athlete-state.md`, `sync.md`, `database.md`, `naming_conventions.md`, `sot_registry.yaml` (concept `proposal_decisions`), profile and core services `CLAUDE.md`, the ship-dark note, functionality-flow, `blast_radius.yaml` (the store: account), the design's AS3b line, the plan-review record.
+`athlete-state.md`, `sync.md`, `database.md`, `naming_conventions.md`, `sot_registry.yaml` (concept `proposal_decisions`), profile and core services `CLAUDE.md`, the ship-dark note, functionality-flow, `blast_radius.yaml` (the store: platform, its rows are pushed), the design's AS3b line, the plan-review record.
 
 ## Review log
 

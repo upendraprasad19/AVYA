@@ -8,12 +8,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
+import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
@@ -51,6 +53,7 @@ void main() {
     late ProviderContainer container;
     setUp(() async {
       tmp = await setUpHiveForTests();
+      ProposalDecisionStore.resetForTests();
       setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30));
       await CaptainsLogFlag.debugSet(true);
       await ProposalsFlag.debugSet(true);
@@ -82,6 +85,21 @@ void main() {
           tester.element(find.byType(ProposalCards)));
     }
 
+    /// A decision writes the log: real disk work, started inside the widget
+    /// test's fake clock (the reason sheet answers there). Let the disk and the
+    /// fake clock take turns until the write is done: a flush waits for it.
+    Future<void> written(WidgetTester tester) async {
+      for (var i = 0; i < 100; i++) {
+        await tester.pump();
+        final done = await tester.runAsync(() => HiveService.instance.userBox
+            .flush()
+            .then((_) => true)
+            .timeout(const Duration(milliseconds: 100), onTimeout: () => false));
+        if (done == true) return;
+      }
+      fail('the write never finished');
+    }
+
     List<String> shown() => [
           for (final c in ProposalCode.values)
             if (find.text('reason ${c.name}').evaluate().isNotEmpty) c.name,
@@ -92,7 +110,7 @@ void main() {
       await pump(tester, 1);
       expect(shown(), ['n1']);
       await tester.tap(find.byKey(const Key('proposal_full')));
-      await tester.pump();
+      await written(tester);
       final d = container.read(proposalDecisionsProvider).single;
       expect([d.code, d.key, d.kind, d.variant, d.day], [
         ProposalCode.n1,
@@ -113,7 +131,7 @@ void main() {
       await tester.tap(find.descendant(
           of: find.byKey(const ValueKey('proposal_n3')),
           matching: find.byKey(const Key('proposal_gentle'))));
-      await tester.pump();
+      await written(tester);
       expect(shown(), ['n1', 't1', 'r1']);
       await tester.tap(find.descendant(
           of: find.byKey(const ValueKey('proposal_t1')),
@@ -121,6 +139,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('proposal_reason_tooMuch')));
       await tester.pumpAndSettle();
+      await written(tester);
       expect(
           [
             for (final d in container.read(proposalDecisionsProvider))

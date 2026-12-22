@@ -550,6 +550,8 @@ void main() {
         () {
       const armed = <String>{
         'sync_measurements_now', 'sync_nutrition_data', 'sync_progress_now',
+        // AS3b-1: a leg of the sweep, which re-sends what is owed.
+        'sync_proposal_decisions',
         'sync_readiness_now', 'sync_saved_meals_now', 'sync_sleep_now',
         'sync_user_profile_marker', 'sync_user_progress', 'sync_weight_now',
         'sync_workout_data', 'sync_workout_plan', 'weekly_full_sync',
