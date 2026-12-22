@@ -346,7 +346,12 @@ class ErrorTelemetry {
 
     final queue = batcher;
     if (queue != null) {
-      final raw = redactRowValues(error.toString());
+      var raw = '';
+      try {
+        raw = redactRowValues(error.toString());
+      } catch (_) {
+        // A `toString` that throws must not reach the caller.
+      }
       if (queue.offer(
         opType: reason,
         kind: TelemetryKind.error,

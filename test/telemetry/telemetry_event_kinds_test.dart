@@ -10,7 +10,7 @@ import 'package:icanbefitter/core/services/telemetry/telemetry_event_kinds.dart'
 /// can take. A name built from a value (`tool_dispatch_...`) is unknown, so it
 /// is an error by design.
 const _runtimeSites = <String, List<String>>{
-  'lib/features/profile/widgets/paywall_sheet.dart': [
+  'lib/shared/widgets/paywall_sheet.dart': [
     'paywall_play_shown',
     'play_billing_key_missing',
   ],
@@ -66,6 +66,8 @@ void main() {
   test('signals of a silent fault are still sent', () {
     for (final n in [
       'restore_started',
+      'restore_op_done',
+      'edge_function_storage_race_retry',
       'restore_completed',
       'phase_reconcile_skipped_advance_busy',
       'splash_late_tail_skipped',

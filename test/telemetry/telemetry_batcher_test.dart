@@ -88,6 +88,54 @@ void main() {
         expect(r.queued.map((e) => e['op_type']), ['a', 'b']);
       }));
 
+  test('a timer that fires while switched off does not block later ones', () => _run((r) {
+        r.offer('a', kind: TelemetryKind.error);
+        r.offer('p');
+        r.enabled = false;
+        r.async.elapse(const Duration(minutes: 16));
+        expect(r.sends, isEmpty);
+        r.enabled = true;
+        r.offer('b', kind: TelemetryKind.error);
+        r.async.elapse(const Duration(seconds: 31));
+        expect(r.sends, hasLength(1));
+        expect(r.ops(0), ['a', 'p', 'b']);
+      }));
+
+  test('sign-out waits at most 2 s for a hung send', () => _run((r) {
+        final hung = Completer<void>();
+        r.onSend = (_) => hung.future;
+        r.offer('a');
+        var done = false;
+        unawaited(r.batcher.flushBeforeWipe().then((_) => done = true));
+        r.async.elapse(const Duration(milliseconds: 1900));
+        expect(r.sends, hasLength(1));
+        expect(done, isFalse);
+        r.async.elapse(const Duration(milliseconds: 200));
+        expect(done, isTrue);
+        hung.complete();
+        r.async.flushMicrotasks();
+      }));
+
+  test('a failure is filed under the account it happened to', () => _run((r) {
+        r.uid = 'user-b';
+        r.batcher.offer(
+          opType: 'late',
+          kind: TelemetryKind.error,
+          errorCode: 'E',
+          message: null,
+          retryCount: 0,
+          clientVersion: '1',
+          platform: 'web',
+          uid: 'user-a',
+        );
+        r.async.elapse(const Duration(minutes: 1));
+        expect(r.queued.single['uid'], 'user-a');
+        expect(r.sends, isEmpty);
+        r.uid = 'user-a';
+        r.flush(force: true);
+        expect(r.sends.single.single['user_id'], 'user-a');
+      }));
+
   test('50 entries go as one send', () => _run((r) {
         for (var i = 0; i < 50; i++) {
           r.offer('op$i');

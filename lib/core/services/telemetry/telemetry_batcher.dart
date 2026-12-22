@@ -57,6 +57,7 @@ class TelemetryBatcher {
   static const Duration productDelay = Duration(minutes: 15);
   static const Duration flushFloor = Duration(seconds: 5);
   static const Duration sendTimeout = Duration(seconds: 20);
+  static const Duration signOutLimit = Duration(seconds: 2);
   static const Duration firstBackoff = Duration(seconds: 30);
   static const Duration maxBackoff = Duration(minutes: 15);
 
@@ -74,6 +75,7 @@ class TelemetryBatcher {
 
   /// Queues one row. False means "not taken": the caller runs its old path.
   /// Synchronous and total. A row dropped by a budget still returns true.
+  /// [uid]: whose failure it is, when the caller awaited since it happened.
   bool offer({
     required String opType,
     required TelemetryKind kind,
@@ -82,12 +84,14 @@ class TelemetryBatcher {
     required int retryCount,
     required String clientVersion,
     required String platform,
+    String? uid,
   }) {
     try {
       if (!enabled()) return false;
-      final uid = liveUserId();
-      if (uid == null) return false;
-      _noteUser(uid);
+      final live = liveUserId();
+      if (live == null) return false;
+      _noteUser(live);
+      final owner = uid ?? live;
 
       final now = _now().toUtc();
       final state = _read();
@@ -110,7 +114,7 @@ class TelemetryBatcher {
       high ? state.usedHigh++ : state.used++;
 
       state.entries.add(_entry(
-        uid: uid,
+        uid: owner,
         kind: kind,
         opType: _cut(clean(opType), 64),
         errorCode: _cut(clean(errorCode), 64),
@@ -122,7 +126,7 @@ class TelemetryBatcher {
       ));
       _enforceCaps(state);
       _write(state);
-      if (_inFlight == null) _arm(kind, state, uid);
+      if (_inFlight == null && owner == live) _arm(kind, state, live);
       return true;
     } catch (e, st) {
       onInternalError(e, st);
@@ -163,6 +167,11 @@ class TelemetryBatcher {
       onInternalError(e, st);
     }
   }
+
+  /// Sign-out: the wipe clears this queue, so send first, but never hold the
+  /// sign-out longer than [signOutLimit].
+  Future<void> flushBeforeWipe() =>
+      flush(force: true).timeout(signOutLimit, onTimeout: () {});
 
   void dispose() {
     _cancelTimers();
@@ -302,7 +311,12 @@ class TelemetryBatcher {
     }
   }
 
-  void _onTimer() => unawaited(flush());
+  /// Clears the fired timers first: a flush that returns early (switched off,
+  /// paused) would leave them set, and `??=` in [_arm] would never arm again.
+  void _onTimer() {
+    _cancelTimers();
+    unawaited(flush());
+  }
 
   void _cancelTimers() {
     _errorTimer?.cancel();

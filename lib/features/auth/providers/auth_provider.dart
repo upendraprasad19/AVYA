@@ -1264,9 +1264,7 @@ class AuthNotifier extends Notifier<AuthState2> {
       }
     }
     // The wipe below clears the telemetry queue too. `flush` never throws.
-    await ErrorTelemetry.batcher
-        ?.flush(force: true)
-        .timeout(const Duration(seconds: 2), onTimeout: () {});
+    await ErrorTelemetry.batcher?.flushBeforeWipe();
     await debugTeardownStepHook?.call('clearAllData');
     if (_stepMayRun(gate, 'clearAllData')) {
       try {

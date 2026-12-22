@@ -14,12 +14,11 @@ AppLifecycleListener? _lifecycle;
 /// Wires the batch queue to the app. Called once, after Hive is open.
 void startTelemetryBatching() {
   if (_lifecycle != null) return;
-  final batcher = buildTelemetryBatcher();
-  ErrorTelemetry.batcher = batcher;
+  ErrorTelemetry.batcher = buildTelemetryBatcher();
   // `hide` as well as `pause`: web does not report `pause` reliably.
   _lifecycle = AppLifecycleListener(
-    onHide: () => batcher.flush(force: true),
-    onPause: () => batcher.flush(force: true),
+    onHide: () => ErrorTelemetry.batcher?.flush(force: true),
+    onPause: () => ErrorTelemetry.batcher?.flush(force: true),
   );
 }
 

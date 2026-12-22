@@ -3994,7 +3994,7 @@ concepts:
       defect this concept exists to fix.
     writers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1631-1636
+        line_range: 1629-1634
         method: terms-write block inside _ensureLocalUser (not itself a named method)
         semantic: hive-write
         notes: |
@@ -4890,7 +4890,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3524-3595
+        line_range: 3533-3604
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -7398,7 +7398,7 @@ concepts:
           a stale failure from the aborted attempt cannot hold the marker closed
           (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3337-3426
+        line_range: 3345-3435
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -8711,7 +8711,7 @@ concepts:
           failure -> upsert_coach_chat_cleared_at (a swept push), except
           fromSignOut, which only logs coach_chat_cleared_at_push_failed.
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1222-1301
+        line_range: 1222-1299
         method: _teardown
         notes: |
           2 s best-effort push (fromSignOut) BEFORE clearAllData wipes userBox.
@@ -9756,7 +9756,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3355-3355
+        line_range: 3363-3363
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -9811,7 +9811,7 @@ concepts:
       one-call-per-row bodies. Plan docs/plans/scale1-telemetry-batching.md.
     writers:
       - file: lib/core/services/telemetry/telemetry_batcher.dart
-        line_range: 76-130
+        line_range: 77-134
         method: offer
         notes: |
           The only way in. Callers: ErrorTelemetry.logEvent / recordNonFatal and
@@ -9820,7 +9820,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/telemetry/telemetry_batcher.dart
-        line_range: 172-219
+        line_range: 181-228
         method: _flushOnce
         semantic: send-then-remove-by-id
         fields_read: [id, uid, op_type, error_code, error_message, retry_count, client_version, platform, event_at]
@@ -9851,12 +9851,12 @@ concepts:
       UI errors. All calls are fire-and-forget (unawaited or void).
     writers:
       - file: lib/core/services/error_telemetry.dart
-        line_range: 22-499
+        line_range: 22-504
         method: ErrorTelemetry (whole class)
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3337-3426
+        line_range: 3345-3435
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -10144,7 +10144,7 @@ concepts:
         notes: Bumped only where a NEW owner is assigned, never on the same-owner early return.
     readers:
       - file: lib/features/auth/providers/auth_provider.dart
-        line_range: 1222-1301
+        line_range: 1222-1299
         method: _teardown
         semantic: pass-through
         fields_read: []

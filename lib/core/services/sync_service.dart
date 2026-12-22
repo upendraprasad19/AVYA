@@ -3334,6 +3334,14 @@ class SyncService {
     await _hive.syncBox.put(_telemetryQueueKey, remaining);
   }
 
+  @visibleForTesting
+  Future<void> debugReportSyncFailure(String opType, Object error) =>
+      _reportSyncFailure(opType: opType, error: error);
+
+  @visibleForTesting
+  Future<void> debugSendDeadLetterTelemetry(PendingSyncOp op) =>
+      _sendDeadLetterTelemetry(op);
+
   /// Fire-and-forget telemetry for a sync failure. Sends one row to
   /// `client_errors` via the `log-client-error` Edge Function so we stop
   /// being blind to payload-rejection failures in prod.
@@ -3400,6 +3408,7 @@ class SyncService {
             retryCount: retryCount,
             clientVersion: _currentClientVersion(),
             platform: _currentPlatform(),
+            uid: origin.uid,
           ) ??
           false) {
         return;
