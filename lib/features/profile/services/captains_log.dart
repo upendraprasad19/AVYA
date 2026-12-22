@@ -2,7 +2,10 @@
 // facts. Pure: values in, values out, no clock, no Hive, no widget. It computes
 // no fact of its own (design decision 25; docs/architecture/athlete-state.md).
 // Plans docs/plans/athlete-state-as2b-captains-log-screen.md, D1, D2, D5;
-// athlete-state-as2b2-weight-direction.md, D3 (the weight entry).
+// athlete-state-as2b2-weight-direction.md, D3 (the weight entry);
+// athlete-state-as2d4-bonus-entries.md (usual sleep, usual steps).
+
+import 'dart:math' show max;
 
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart' show roundChange;
@@ -17,6 +20,8 @@ import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
 import 'package:icanbefitter/features/nutrition/services/nutrition_history_views.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
 
+import 'health_habits.dart' show UsualFact;
+
 /// The entries, in the order they are shown.
 enum CaptainsLogKind {
   trainingDays,
@@ -24,6 +29,10 @@ enum CaptainsLogKind {
   loggingDays,
   proteinMeal,
   favouriteFoods,
+
+  /// The last two are there only for a user who has the data.
+  usualSleep,
+  usualSteps,
 }
 
 enum CaptainsLogState {
@@ -105,6 +114,24 @@ class FavouriteFoodsReading extends CaptainsLogReading {
   final int windowDays;
 }
 
+class UsualSleepReading extends CaptainsLogReading {
+  const UsualSleepReading({required this.minutes, required this.nights});
+
+  /// The middle night, to the nearest ten minutes from ten.
+  final int minutes;
+  final int nights;
+}
+
+class UsualStepsReading extends CaptainsLogReading {
+  const UsualStepsReading({required this.steps, required this.days});
+
+  /// The middle day, to the nearest hundred from 1,000.
+  final int steps;
+
+  /// The days with steps among those checked.
+  final int days;
+}
+
 class CaptainsLogEntry {
   const CaptainsLogEntry({
     required this.kind,
@@ -146,17 +173,19 @@ class CaptainsLog {
 /// At most this many foods a meal.
 const int kCaptainsLogFoodsPerMeal = 3;
 
-/// Every kind once, in order. [build] makes one entry and may throw: the entry
-/// is then `failed`, [onError] hears it and the others are still built.
+/// Every kind once, in order. [build] makes one entry, or null for one the user
+/// has no data for: it is left out. It may throw: the entry is then `failed`,
+/// [onError] hears it and the others are still built.
 CaptainsLog captainsLogOf(
-  CaptainsLogEntry Function(CaptainsLogKind kind) build, {
+  CaptainsLogEntry? Function(CaptainsLogKind kind) build, {
   required void Function(CaptainsLogKind kind, Object error, StackTrace stack)
       onError,
 }) {
   final entries = <CaptainsLogEntry>[];
   for (final kind in CaptainsLogKind.values) {
     try {
-      entries.add(build(kind));
+      final entry = build(kind);
+      if (entry != null) entries.add(entry);
     } catch (e, st) {
       onError(kind, e, st);
       entries.add(CaptainsLogEntry.failed(kind));
@@ -304,5 +333,42 @@ CaptainsLogEntry favouriteFoodsEntry(
     state:
         sample.usable ? CaptainsLogState.noPattern : CaptainsLogState.needsMore,
     confidence: sample,
+  );
+}
+
+/// Null without any night to count.
+CaptainsLogEntry? usualSleepEntry(UsualFact? fact) => _usualEntry(
+      CaptainsLogKind.usualSleep,
+      fact,
+      (f) {
+        final minutes = max(1, (f.middle * 60).round());
+        return UsualSleepReading(
+          minutes: minutes < 10 ? minutes : (minutes / 10).round() * 10,
+          nights: f.count,
+        );
+      },
+    );
+
+/// Null without any day to count.
+CaptainsLogEntry? usualStepsEntry(UsualFact? fact) => _usualEntry(
+      CaptainsLogKind.usualSteps,
+      fact,
+      (f) => UsualStepsReading(
+        steps: f.middle < 1000
+            ? f.middle.round()
+            : (f.middle / 100).round() * 100,
+        days: f.count,
+      ),
+    );
+
+CaptainsLogEntry? _usualEntry(CaptainsLogKind kind, UsualFact? fact,
+    CaptainsLogReading Function(UsualFact fact) read) {
+  if (fact == null) return null;
+  final usable = fact.confidence.usable;
+  return CaptainsLogEntry(
+    kind: kind,
+    state: usable ? CaptainsLogState.known : CaptainsLogState.needsMore,
+    confidence: fact.confidence,
+    reading: usable ? read(fact) : null,
   );
 }

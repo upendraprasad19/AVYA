@@ -4,6 +4,7 @@ import '../constants/body_measurement_specs.dart';
 import '../utils/ist_date.dart';
 import '../utils/readiness.dart';
 import 'health_write_service.dart' show sleepRowDateFor;
+import 'steps_reread.dart' show StepsReread;
 import 'hive_service.dart';
 
 /// Canonical READ service for health-domain Hive surfaces.
@@ -253,6 +254,31 @@ class HealthReadService {
     }
     return out;
   }
+
+  /// Every past or present day with steps above 0: the IST day -> the count.
+  /// One pass over the `step_<istDate>` rows (`type` `step_log`), the ones
+  /// `todayStepLogOf` reads for today.
+  Map<String, double> stepsByDay() {
+    const prefix = 'step_';
+    final box = HiveService.instance.healthBox;
+    final out = <String, double>{};
+    for (final key in box.keys) {
+      if (key is! String || !key.startsWith(prefix)) continue;
+      final raw = box.get(key);
+      if (raw is! Map || raw['type'] != 'step_log') continue;
+      final steps = raw['steps'];
+      final day = key.substring(prefix.length);
+      if (steps is num && steps > 0 && _isRealIstDateKey(day)) {
+        out[day] = steps.toDouble();
+      }
+    }
+    return out;
+  }
+
+  /// The stored [StepsReread.markerKey] as it is: the day of the last pass that
+  /// had every past day answered. Null before the first.
+  Object? stepsCheckedOn() =>
+      HiveService.instance.healthBox.get(StepsReread.markerKey);
 }
 
 /// One valid body-measurement day as [HealthReadService.measurementHistory]

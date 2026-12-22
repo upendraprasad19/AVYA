@@ -57,6 +57,10 @@ final full = CaptainsLog([
           ]
         ),
       ])),
+  known(CaptainsLogKind.usualSleep,
+      const UsualSleepReading(minutes: 410, nights: 19)),
+  known(CaptainsLogKind.usualSteps,
+      const UsualStepsReading(steps: 7400, days: 12), FactConfidence.high),
 ]);
 
 final empty = CaptainsLog([for (final k in CaptainsLogKind.values) more(k)]);

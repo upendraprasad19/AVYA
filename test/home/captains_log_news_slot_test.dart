@@ -97,6 +97,10 @@ void main() {
   // First on purpose: it draws every font of this file before the Hive helper
   // mocks path_provider, after which a font that is not there throws.
   testWidgets('the fonts of the log and the notice', (tester) async {
+    // Tall: the whole log is drawn, down to TRY AGAIN.
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         captainsLogProvider.overrideWith((ref) => _oneKnown),
@@ -169,8 +173,8 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
         find.bySemanticsLabel("NEW IN YOUR CAPTAIN'S LOG. Your logs now show: "
-            'training days, weight direction, food logging, protein by meal '
-            'and usual foods.'),
+            'training days, weight direction, food logging, protein by meal, '
+            'usual foods, usual sleep and usual steps.'),
         findsOneWidget);
     expect(find.bySemanticsLabel('Dismiss'), findsOneWidget);
     expect(tester.getSize(find.byKey(_dismiss)), const Size(44, 44));

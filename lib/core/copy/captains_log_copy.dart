@@ -118,4 +118,29 @@ class CaptainsLogCopy {
       '${slot[0].toUpperCase()}${slot.substring(1)}: ${foods.join(', ')}';
   static String foodsDetail(int windowDays) =>
       'Each logged on three or more of the $windowDays days before today.';
+
+  // ── Usual sleep, usual steps ──
+  // Counts and middles: no target and no verdict. The numbers of the bars are
+  // those of health_habits.dart.
+  static const String sleepTitle = 'USUAL SLEEP';
+  static const String sleepNeedsMore =
+      'Shows from 14 nights in four weeks, one of them in the last 7 days.';
+  static String sleepUsual(int minutes) {
+    final h = minutes ~/ 60, m = minutes % 60;
+    if (h == 0) return 'About ${m}m';
+    return m == 0 ? 'About ${h}h' : 'About ${h}h ${m}m';
+  }
+  static String sleepDetail(int nights) =>
+      'The middle of $nights nights in the last 28 days.';
+
+  static const String stepsTitle = 'USUAL STEPS';
+  static const String stepsNeedsMore =
+      'Shows from 10 days with steps in two weeks, one of them in the last 7 '
+      'days, checked against your phone.';
+  static String stepsUsual(int steps) => 'About ${_grouped(steps)} a day';
+  static String stepsDetail(int days) =>
+      'The middle of $days days with steps, out of 14.';
+  static String _grouped(int n) => n < 1000
+      ? '$n'
+      : '${n ~/ 1000},${(n % 1000).toString().padLeft(3, '0')}';
 }

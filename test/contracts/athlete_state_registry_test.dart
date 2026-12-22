@@ -67,6 +67,7 @@ const _ruleFileImporters = <String, Set<String>>{
     _patternHome,
     _logHome,
     _logTextHome,
+    _habitsHome, // usual sleep and steps (AS2d4)
   },
   // ... and the Captain's Log is their one reader (AS2b1, OI-299).
   'training_pattern.dart': {_logHome, _logProviderHome},
@@ -80,6 +81,7 @@ const _proposalEngineHome = 'lib/features/profile/services/proposal_engine.dart'
 /// The Captain's Log (AS2b1): the entries (pure), their words, the provider.
 const _logHome = 'lib/features/profile/services/captains_log.dart';
 const _logTextHome = 'lib/features/profile/services/captains_log_text.dart';
+const _habitsHome = 'lib/features/profile/services/health_habits.dart';
 const _logProviderHome =
     'lib/features/profile/providers/captains_log_provider.dart';
 
@@ -1670,6 +1672,16 @@ class B {
     ]) {
       expect(home.contains(fn), isTrue, reason: fn);
     }
+  });
+
+  test('usual sleep and steps are pure: two imports, no clock, no local date',
+      () {
+    final src = File(_habitsHome).readAsStringSync();
+    expect(importsOf(src), [
+      'package:icanbefitter/core/utils/day_key.dart',
+      'package:icanbefitter/core/utils/fact_confidence.dart',
+    ]);
+    expect(bannedIn(src, _patternBans), isEmpty);
   });
 
   // ── AS3a: the proposal catalogue and engine ──────────────────────────────

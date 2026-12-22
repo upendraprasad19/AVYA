@@ -22,6 +22,8 @@ String captainsLogTitleOf(CaptainsLogKind kind) => switch (kind) {
       CaptainsLogKind.loggingDays => CaptainsLogCopy.loggingTitle,
       CaptainsLogKind.proteinMeal => CaptainsLogCopy.proteinTitle,
       CaptainsLogKind.favouriteFoods => CaptainsLogCopy.foodsTitle,
+      CaptainsLogKind.usualSleep => CaptainsLogCopy.sleepTitle,
+      CaptainsLogKind.usualSteps => CaptainsLogCopy.stepsTitle,
     };
 
 CaptainsLogText captainsLogTextOf(CaptainsLogEntry entry) {
@@ -60,6 +62,8 @@ String _needsMore(CaptainsLogEntry entry) => switch (entry.kind) {
       CaptainsLogKind.loggingDays => CaptainsLogCopy.loggingNeedsMore,
       CaptainsLogKind.proteinMeal => CaptainsLogCopy.proteinNeedsMore,
       CaptainsLogKind.favouriteFoods => CaptainsLogCopy.foodsNeedsMore,
+      CaptainsLogKind.usualSleep => CaptainsLogCopy.sleepNeedsMore,
+      CaptainsLogKind.usualSteps => CaptainsLogCopy.stepsNeedsMore,
     };
 
 (List<String>, String?) _noPattern(CaptainsLogEntry entry) =>
@@ -95,6 +99,9 @@ String _needsMore(CaptainsLogEntry entry) => switch (entry.kind) {
           [CaptainsLogCopy.foodsNoPattern],
           null,
         ),
+      // `usualSleepEntry` and `usualStepsEntry` never answer noPattern.
+      CaptainsLogKind.usualSleep => ([CaptainsLogCopy.sleepNeedsMore], null),
+      CaptainsLogKind.usualSteps => ([CaptainsLogCopy.stepsNeedsMore], null),
     };
 
 (List<String>, String?) _known(CaptainsLogReading reading) => switch (reading) {
@@ -131,5 +138,13 @@ String _needsMore(CaptainsLogEntry entry) => switch (entry.kind) {
       FavouriteFoodsReading(:final meals, :final windowDays) => (
           [for (final m in meals) CaptainsLogCopy.foodsMeal(m.slot, m.foods)],
           CaptainsLogCopy.foodsDetail(windowDays),
+        ),
+      UsualSleepReading(:final minutes, :final nights) => (
+          [CaptainsLogCopy.sleepUsual(minutes)],
+          CaptainsLogCopy.sleepDetail(nights),
+        ),
+      UsualStepsReading(:final steps, :final days) => (
+          [CaptainsLogCopy.stepsUsual(steps)],
+          CaptainsLogCopy.stepsDetail(days),
         ),
     };
