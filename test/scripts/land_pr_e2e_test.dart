@@ -279,10 +279,12 @@ void main() {
       expect(fx.calls, isNot(contains('merge')));
     });
 
-    test('OI-527: the integration job skipped by its own `if:` (a Dependabot run) is green', () {
+    test('OI-632: the integration job skipped refuses', () {
       final fx = LandFixture.create();
       fx.q('check-runs', 1, checkRunsBody({...allGreen(), 'Supabase Integration Tests': 'completed/skipped'}));
-      expectResult(fx.land(pollMs: 5, ciTimeoutMs: 60000), 0, 'merged');
+      final r = fx.land(pollMs: 5, ciTimeoutMs: 60000);
+      expect(r.exitCode, isNot(0));
+      expect(fx.calls, isNot(contains('merge')));
     });
 
     test('OI-527: the integration job red refuses', () {
