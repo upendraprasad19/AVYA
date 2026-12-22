@@ -440,10 +440,10 @@ void main() {
 
   test('isDecisionRefusal: the event\'s data only', () {
     bool r(String? c) => isDecisionRefusal(PostgrestException(message: 'm', code: c));
-    for (final c in ['23514', '23505', '23503', '22P02', '22003', 'PGRST102', '400']) {
+    for (final c in ['23514', '23505', '22P02', '22003', 'PGRST102', '400']) {
       expect(r(c), isTrue, reason: c);
     }
-    for (final c in ['42501', '42P01', 'PGRST205', 'PGRST301', '401', '404', '500',
+    for (final c in ['23503', '42501', '42P01', 'PGRST205', 'PGRST301', '401', '404', '500',
         '503', 'P0001', '230', '', null]) {
       expect(r(c), isFalse, reason: '$c');
     }

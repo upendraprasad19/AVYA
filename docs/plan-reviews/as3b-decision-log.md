@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/6ee939f21-review.md
 ---
 
 # Plan-review record: AS3b-1, the decision log and its cloud copy, dark
@@ -20,6 +21,8 @@ It states what the seats reported.
 **Confirming pass (the round-2 seat, on v3).** Plan `converged`, 8 P3, folded in v3.1. SQL: one comment word, fixed before the apply.
 
 **After the reviews.** v3.2: an ordinary app opening sends no request (asked for on the scale programme's board). The code review covers it.
+
+**Code review** (one seat, on 6ee939f21): 0 P0, 0 P1, 1 P2, 8 P3. The P2: a pass past its 60 s limit ran on beside the next one; it now ends at its next await.
 
 **Migration 218** applied live 2026-12-22 18:16 IST after the founder's go in chat; stored statement equal to the file.
 

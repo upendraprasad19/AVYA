@@ -333,6 +333,97 @@ void main() {
     expect(sent(), hasLength(2), reason: 'none twice');
   });
 
+  group('a pass past its limit', () {
+    setUp(() => ProposalsSync.flightLimit = const Duration(milliseconds: 150));
+    tearDown(() => ProposalsSync.flightLimit = const Duration(seconds: 60));
+
+    test('a hung send: the call returns, the next pass works, and the old one '
+        'does nothing more when its answer comes', () async {
+      await tap(_n1, ProposalDecisionKind.stop);
+      await tap(_n2, ProposalDecisionKind.stop);
+      final hold = h.server.hold(_table);
+      await pass(); // returns although the answer never came
+      expect(h.server.writesTo(_table), hasLength(1));
+      expect(reads(), isEmpty);
+      hold.release();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(h.server.writesTo(_table), hasLength(1), reason: 'n2 not sent');
+      expect(reads(), isEmpty);
+      ProposalsSync.flightLimit = const Duration(seconds: 60);
+      await pass();
+      expect(cloud.map((r) => r['code']), ['n1', 'n2']);
+      expect(ProposalDecisionStore.owed(), isEmpty);
+    });
+
+    test('a hung send that ends in a refusal is not counted', () async {
+      await tap(_n1, ProposalDecisionKind.stop);
+      h.server.writeFailers[_table] = (_) => {'code': '23514', 'message': 'c'};
+      final hold = h.server.hold(_table);
+      await pass();
+      hold.release();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(ProposalDecisionStore.owed().single.containsKey('tries'), isFalse);
+      ProposalsSync.flightLimit = const Duration(seconds: 60);
+      await pass();
+      expect(ProposalDecisionStore.owed().single['tries'], 1,
+          reason: 'the control');
+    });
+  });
+
+  group('the sign-in restore', () {
+    setUp(() {
+      for (final t in [
+        'user_progress', 'user_profile', 'user_custom_exercises', //
+        'user_custom_foods', 'workout_templates', 'user_preferences',
+      ]) {
+        h.server.getResponders[t] = (_) => [];
+      }
+    });
+    Future<bool> restore() async {
+      final r = await SyncService.instance.restoreFromCloudForUser();
+      await pass(); // joins the pass the restore started, if any
+      return r.succeeded;
+    }
+
+    test('succeeded: the decisions are read', () async {
+      expect(await restore(), isTrue);
+      // The restore's own pass and the joined one.
+      expect(reads(), hasLength(2));
+      expect(ProposalDecisionStore.pulled, isTrue);
+    });
+    test('the flag OFF: no request and no write', () async {
+      await ProposalsFlag.debugSet(false);
+      expect(await restore(), isTrue);
+      expect(touching(), isEmpty);
+      expect(raw(), isNull);
+    });
+    test('cancelled: no pass', () async {
+      final run = SyncService.instance.restoreFromCloudForUser();
+      SyncService.instance.cancelInflightRestore();
+      final r = await run;
+      expect(r.cancelled, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(touching(), isEmpty);
+    });
+  });
+
+  test('a cloud row with an unreadable server time is not taken over',
+      () async {
+    cloud.add({
+      ...ProposalDecisionStore.rowOf(
+          ProposalDecisionStore.add(_n1, 'k', ProposalDecisionKind.stop),
+          kTestUserId),
+      'created_at': 'soon',
+      'updated_at': 'soon',
+      'deleted_at': null,
+    });
+    ProposalDecisionStore.resetForTests();
+    await pass();
+    expect(ProposalDecisionStore.pulled, isTrue);
+    expect(ProposalDecisionStore.owed(), isEmpty);
+    expect(log(), isEmpty);
+  });
+
   group('the launch leg', () {
     Future<void> launch() =>
         SyncService.instance.syncProposalDecisionsAtLaunch(kTestUserId);

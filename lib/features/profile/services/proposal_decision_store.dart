@@ -128,11 +128,12 @@ bool _unsendable(Object? v) {
 }
 
 /// True when the server refused THIS event (its data: SQLSTATE class 22 or 23,
-/// a body PostgREST cannot read, a bare 400). A missing table, a missing right
-/// or an outage says nothing about the event and is false.
+/// a body PostgREST cannot read, a bare 400). A missing table, a missing right,
+/// an outage or no `users` row yet (23503, the only foreign key) says nothing
+/// about the event and is false.
 bool isDecisionRefusal(PostgrestException e) {
   final code = e.code;
-  if (code == null) return false;
+  if (code == null || code == '23503') return false;
   return RegExp(r'^2[23][0-9A-Z]{3}$').hasMatch(code) ||
       code == 'PGRST102' ||
       code == '400';
@@ -140,7 +141,8 @@ bool isDecisionRefusal(PostgrestException e) {
 
 /// The order of the log (plan D1.3): what the server holds, by its time, then
 /// `seq`, then id; then what only this device holds, by `seq`, then id. No
-/// device clock takes part.
+/// device clock takes part. On web a server time keeps milliseconds only; two
+/// events in one of them fall to `seq` there.
 int compareProposalEvents(Map<String, dynamic> a, Map<String, dynamic> b) {
   final at = _serverAt(a), bt = _serverAt(b);
   if ((at == null) != (bt == null)) return at == null ? 1 : -1;

@@ -14,9 +14,9 @@ const String kProposalsFlag = 'enable_proposals';
 /// Captain's Log draws a card.
 ///
 /// The debug-only dev panel is the only writer; sign-out clears `configBox`.
-/// It must not flip before AS3b (the decision log) has merged: until then a
-/// decision lasts until the app is closed. The flip is its own commit and
-/// DELETES this file (`docs/ship_dark_pending_review.yaml`).
+/// It must not flip before AS3b-2 (the PRO key and the list of stopped
+/// suggestions) has merged. The flip is its own commit and DELETES this file
+/// (`docs/ship_dark_pending_review.yaml`).
 class ProposalsFlag {
   ProposalsFlag._();
 

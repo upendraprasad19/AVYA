@@ -413,9 +413,10 @@ const _declined = <String, String>{
       'the file. If it ever decides WHAT is pushed, it stops being '
       'declined-eligible (AS3b-1)',
   'lib/features/profile/services/proposal_catalogue.dart':
-      'the names of the proposals: proposal_decision_store.dart (engine file) '
-      'uses the ProposalCode enum to write a code and to skip one it does not '
-      'know. The raising rules and texts of the cards are not the engine\'s; '
+      'the closed list of proposals and which may be raised: '
+      'proposal_decision_store.dart (engine file) uses only its ProposalCode '
+      'enum, to write a code and to skip one it does not know. returnDaysOf '
+      'and raisable decide what the card shows, never what is pushed; '
       'renaming a code would orphan stored events, so that edit takes the '
       'platform pipeline by hand (AS3b-1)',
   'lib/features/profile/services/proposal_engine.dart':

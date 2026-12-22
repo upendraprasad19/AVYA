@@ -12,8 +12,9 @@ extension ProposalsSync on SyncService {
   /// Users whose call arrived while a pass ran: one more pass each.
   static final Set<String> _again = <String>{};
 
-  /// How long one pass may hold the flight.
-  static const Duration _flightLimit = Duration(seconds: 60);
+  /// How long one pass may hold the flight. A test shortens it.
+  @visibleForTesting
+  static Duration flightLimit = const Duration(seconds: 60);
 
   /// At a cold launch: only while something is owed or this box has never read
   /// the cloud, so an ordinary app opening sends nothing.
@@ -42,8 +43,12 @@ extension ProposalsSync on SyncService {
         String? next = userId;
         while (next != null) {
           _again.remove(next);
-          await _proposalDecisionsPass(next)
-              .timeout(_flightLimit, onTimeout: () {});
+          // Past the limit the pass is over: it ends at its next await, so it
+          // never runs on beside the next one. The one request it still waits
+          // for may land late; that event is the first the next pass sends.
+          var over = false;
+          await _proposalDecisionsPass(next, () => over)
+              .timeout(flightLimit, onTimeout: () => over = true);
           next = _again.isEmpty ? null : _again.first;
         }
       } finally {
@@ -55,10 +60,12 @@ extension ProposalsSync on SyncService {
     return flight;
   }
 
-  Future<void> _proposalDecisionsPass(String userId) async {
+  Future<void> _proposalDecisionsPass(
+      String userId, bool Function() over) async {
     // The generation sees a switch away and back during a request.
     final session = HiveUserSession.sessionOpenGeneration;
     bool gone() =>
+        over() ||
         ownerChangedSince(userId) ||
         HiveUserSession.currentOwnerFullId != userId ||
         HiveUserSession.sessionOpenGeneration != session;
