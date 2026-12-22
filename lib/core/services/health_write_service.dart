@@ -92,18 +92,8 @@ class HealthWriteService {
     final c = await _acquireLock(lockKey);
     try {
       final box = HiveService.instance.healthBox;
-      final payload = <String, dynamic>{
-        'date': dateStr,
-        'sleep_hours': hours,
-        // Legacy alias kept for sync_health.dart pre-existing readers that
-        // accept either field name on the list-key path. Same value.
-        'duration_hrs': hours,
-        'quality': quality,
-        'source': source.code,
-        'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
-        'created_at': DateTime.now().toIso8601String(),
-      };
-      await box.put(key, payload);
+      await box.put(
+          key, _sleepRow(dateStr, hours, quality: quality, source: source));
 
       unawaited(SyncService.instance.syncSleepNow());
       unawaited(SyncService.instance.pushSnapshot());
@@ -116,6 +106,69 @@ class HealthWriteService {
       return WriteResult.fail(e.toString());
     } finally {
       _releaseLock(lockKey, c);
+    }
+  }
+
+  static Map<String, dynamic> _sleepRow(
+    String dateStr,
+    double hours, {
+    required String quality,
+    required WriteSource source,
+  }) =>
+      {
+        'date': dateStr,
+        'sleep_hours': hours,
+        // Legacy alias kept for sync_health.dart pre-existing readers that
+        // accept either field name on the list-key path. Same value.
+        'duration_hrs': hours,
+        'quality': quality,
+        'source': source.code,
+        'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
+        'created_at': DateTime.now().toIso8601String(),
+      };
+
+  /// OI-695: stores a night read from Health Connect; the caller is
+  /// `syncSleepNights`. It replaces only a shorter night of the same source: a
+  /// manual, coach or restored row always stays. With [onlyRaise] a night
+  /// without a row stays without one. True when it wrote.
+  ///
+  /// No lock, for the reason [raisePastSteps] gives: nothing is awaited between
+  /// the checks and the put, and a Hive put is readable at once.
+  Future<bool> keepFullerSleep({
+    required String dayKey,
+    required double hours,
+    required String owner,
+    required bool onlyRaise,
+  }) async {
+    if (hours <= 0 || hours > 24) return false;
+    final key = 'sleep_log_$dayKey';
+    try {
+      if (HiveUserSession.currentOwnerFullId != owner) return false;
+      final box = HiveService.instance.healthBox;
+      final raw = box.get(key);
+      if (raw == null) {
+        if (onlyRaise) return false;
+      } else {
+        if (raw is! Map) return false;
+        final stored = raw['sleep_hours'];
+        if (raw['source'] != WriteSource.healthConnect.code ||
+            stored is! num ||
+            stored >= hours) {
+          return false;
+        }
+      }
+      await box.put(
+          key,
+          _sleepRow(dayKey, hours,
+              quality: 'auto', source: WriteSource.healthConnect));
+      unawaited(SyncService.instance.syncSleepNow());
+      unawaited(SyncService.instance.pushSnapshot());
+      return true;
+    } catch (e, st) {
+      debugPrint('[HealthWriteService.keepFullerSleep] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'health_write_service_keep_fuller_sleep'));
+      return false;
     }
   }
 

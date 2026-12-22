@@ -15,6 +15,7 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/repositories/ai_coach_repository.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -106,14 +107,21 @@ void main() {
 
     test('sleep_logs_count_7d counts only sleep logs in last 7 days',
         () async {
-      for (int i = 0; i < 5; i++) {
-        final d = DateTime.now().subtract(Duration(days: i));
-        final dateStr = d.toIso8601String().substring(0, 10);
-        await HiveService.instance.healthBox.put(
-          'sleep_log_${d.millisecondsSinceEpoch}',
-          {'date': dateStr, 'hours': 7.5},
-        );
+      // Rows as the app writes them (OI-726, diagnose 9e47d1): the key holds
+      // the IST day; a logged night has `sleep_hours`, a restored one has
+      // `duration_hrs` only. The old fixture used a millisecond key and an
+      // `hours` field that no writer has ever stored.
+      final box = HiveService.instance.healthBox;
+      String day(int back) =>
+          istDateStr(DateTime.now().subtract(Duration(days: back)));
+      for (int i = 0; i < 4; i++) {
+        await box.put('sleep_log_${day(i)}',
+            {'date': day(i), 'sleep_hours': 7.5, 'source': 'manual'});
       }
+      await box.put('sleep_log_${day(4)}',
+          {'date': day(4), 'duration_hrs': 6.0, 'source': 'cloud_restore'});
+      await box.put('sleep_log_${day(9)}',
+          {'date': day(9), 'sleep_hours': 8.0, 'source': 'manual'});
 
       final ctx = AiCoachRepository.instance.buildAiContext();
 

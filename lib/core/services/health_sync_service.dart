@@ -5,9 +5,8 @@ import 'package:health/health.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
-import 'package:icanbefitter/core/services/health_write_service.dart';
+import 'package:icanbefitter/core/services/sleep_nights.dart';
 import 'package:icanbefitter/core/services/steps_reread.dart';
-import 'package:icanbefitter/core/services/write_result.dart';
 
 /// Wraps the `health` package to sync data from Google Fit / Health Connect
 /// (Android) or Apple HealthKit (iOS) into local Hive storage.
@@ -139,7 +138,8 @@ class HealthSyncService {
     return _health!.getTotalStepsInInterval(from, to);
   }
 
-  /// Total slept hours for LAST NIGHT, or null when unavailable.
+  /// The sleep sessions between two instants, for [syncSleepNights]; null when
+  /// there is no answer.
   ///
   /// WARNING: NEVER requests permission -- it only READS an already-granted
   /// one. Requesting here would fire a Health Connect dialog at cold launch
@@ -147,7 +147,8 @@ class HealthSyncService {
   /// in-memory on a singleton, so it resets each cold start); Android throttles
   /// repeated requests and then silently refuses, burning the grant. The ASK
   /// lives on an explicit user action -- see [requestSleepPermission].
-  Future<double?> fetchSleepHoursLastNight() async {
+  Future<List<SleepSession>?> fetchSleepSessions(
+      DateTime from, DateTime to) async {
     if (kIsWeb) return null; // native-only, mirrors steps/weight
     try {
       // Idempotent and dialog-free. Needed because this runs ABOVE the
@@ -164,43 +165,19 @@ class HealthSyncService {
           return null;
         }
       }
-      // 18:00 yesterday -> now, with each interval CLAMPED to the window so a
-      // session starting before it is not counted whole.
-      final now = DateTime.now();
-      final windowStart = DateTime(now.year, now.month, now.day)
-          .subtract(const Duration(hours: 6));
       final points = await _health!.getHealthDataFromTypes(
-        startTime: windowStart,
-        endTime: now,
+        startTime: from,
+        endTime: to,
         types: _sleepTypes,
       );
-      if (points.isEmpty) return null;
-      var minutes = 0.0;
-      for (final pt in points) {
-        final from =
-            pt.dateFrom.isBefore(windowStart) ? windowStart : pt.dateFrom;
-        final to = pt.dateTo.isAfter(now) ? now : pt.dateTo;
-        final mins = to.difference(from).inMinutes;
-        if (mins > 0) minutes += mins.toDouble();
-      }
-      if (minutes <= 0) return null;
-      return minutes / 60.0;
+      return [for (final p in points) (from: p.dateFrom, to: p.dateTo)];
     } catch (e, st) {
-      debugPrint('[HealthSync] fetchSleepHoursLastNight error: $e');
+      debugPrint('[HealthSync] fetchSleepSessions error: $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'health_sync_fetch_sleep'));
       return null;
     }
   }
-
-  /// Whether a Health-Connect sleep reading should be written for today.
-  ///
-  /// Pure so the decision is testable and mutation-provable on its own -- the
-  /// enclosing sync method needs a live plugin and cannot be exercised in this
-  /// suite. A manual / AI-coach entry ALWAYS wins: [existingRow] non-null means
-  /// somebody already logged today and the sync must not overwrite them.
-  static bool shouldWriteSyncedSleep(double? hours, Object? existingRow) =>
-      hours != null && hours > 0 && existingRow == null;
 
   /// Fetches sleep ONLY, without touching the steps/weight permission path.
   ///
@@ -213,24 +190,7 @@ class HealthSyncService {
   Future<bool> syncSleepOnly() async {
     if (kIsWeb) return false;
     try {
-      final hours = await fetchSleepHoursLastNight();
-      final hive = HiveService.instance;
-      // ONE instant for the guard and the write (OI-595): the night is stored
-      // under `sleepRowDateFor(wall)`, the morning it ended.
-      final wall = nowWall();
-      final todayStr = sleepRowDateFor(wall);
-      if (!shouldWriteSyncedSleep(
-          hours, hive.healthBox.get('sleep_log_$todayStr'))) {
-        return false;
-      }
-      await HealthWriteService.instance.logSleep(
-        date: wall,
-        hours: hours!,
-        quality: 'auto',
-        source: WriteSource.healthConnect,
-      );
-      debugPrint('[HealthSync] synced sleep (sleep-only): ${hours}h for $todayStr');
-      return true;
+      return await syncSleepNights(fetchSleepSessions);
     } catch (e, st) {
       debugPrint('[HealthSync] syncSleepOnly error: $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
@@ -366,30 +326,8 @@ class HealthSyncService {
     // -- Sleep --------------------------------------------------
     // Feeds the readiness check-in's SLEEP axis. Runs BEFORE the steps/weight
     // gate: a steps denial must not kill sleep, just as a sleep denial must not
-    // kill steps. A manual / AI-coach entry ALWAYS wins, matching Weight below.
-    final sleepHours = await fetchSleepHoursLastNight();
-    // ONE instant for the guard and the write (OI-595), read after the fetch.
-    final sleepWall = nowWall();
-    if (shouldWriteSyncedSleep(sleepHours,
-        hive.healthBox.get('sleep_log_${sleepRowDateFor(sleepWall)}'))) {
-      // Through the WriteService, not a raw put: it stamps `duration_hrs`
-      // alongside `sleep_hours` (the cloud push reads duration_hrs with NO
-      // fallback, so a raw put would upsert NULL over a good row), takes the
-      // per-day lock, and fires the cloud sync.
-      await HealthWriteService.instance.logSleep(
-        // The guard's own instant, NOT `now` (raw DateTime.now()): the wall
-        // clock honours the dev-panel test clock. Passing the raw clock lets
-        // the guard check one date and the write land on another under
-        // time-travel -- which is exactly the surface used to verify this
-        // feature on-device.
-        date: sleepWall,
-        hours: sleepHours!,
-        quality: 'auto',
-        source: WriteSource.healthConnect,
-      );
-      debugPrint(
-          '[HealthSync] synced sleep: ${sleepHours}h for ${sleepRowDateFor(sleepWall)}');
-    }
+    // kill steps.
+    await syncSleepOnly();
 
     if (_health == null || !_permissionsGranted) {
       // First try the quiet path (no dialog). On a relaunch where the user

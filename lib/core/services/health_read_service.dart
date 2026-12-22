@@ -39,16 +39,39 @@ class HealthReadService {
   /// null if no `sleep_log_<istDate>` entry exists.
   ///
   /// Reads both `sleep_hours` (canonical, written by HealthWriteService)
-  /// and `duration_hrs` (legacy alias preserved by the writer for
-  /// `sync_health.dart` list-key compat).
+  /// and `duration_hrs` (the cloud's name, the only one a restored row has).
   double? sleepHoursForDate(DateTime date) {
     final box = HiveService.instance.healthBox;
     final key = 'sleep_log_${sleepRowDateFor(date)}';
-    final raw = box.get(key);
-    if (raw is! Map) return null;
-    final map = Map<String, dynamic>.from(raw);
-    return (map['sleep_hours'] as num?)?.toDouble() ??
-        (map['duration_hrs'] as num?)?.toDouble();
+    return sleepHoursOfRow(box.get(key));
+  }
+
+  /// Every night with hours: the IST day of its row -> hours, oldest first.
+  /// One pass over the `sleep_log_<istDate>` keys [sleepHoursForDate] reads one
+  /// at a time, by the same row rule.
+  Map<String, double> sleepHoursByDay() {
+    const prefix = 'sleep_log_';
+    final box = HiveService.instance.healthBox;
+    final out = <String, double>{};
+    for (final key in box.keys) {
+      if (key is! String || !key.startsWith(prefix)) continue;
+      final day = key.substring(prefix.length);
+      final hours = sleepHoursOfRow(box.get(key));
+      if (hours != null && _isRealIstDateKey(day)) out[day] = hours;
+    }
+    return {for (final day in out.keys.toList()..sort()) day: out[day]!};
+  }
+
+  /// The hours of a stored night, or null. A restored row holds `duration_hrs`
+  /// only (diagnose 9e47d1); hours outside a day are no hours. The ONE row
+  /// rule: every reader of a `sleep_log_*` row's hours calls it.
+  static double? sleepHoursOfRow(Object? row) {
+    if (row is! Map) return null;
+    for (final field in ['sleep_hours', 'duration_hrs']) {
+      final v = row[field];
+      if (v is num && v > 0 && v <= 24) return v.toDouble();
+    }
+    return null;
   }
 
   /// Returns total water (ml) logged for the IST date containing [date].
