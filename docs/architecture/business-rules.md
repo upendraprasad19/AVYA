@@ -42,6 +42,7 @@ status: scaffold
 - AI coach photo / video analysis — **10 image reads + 5 video reads per IST day** (OI-153, founder decision 2026-09-12; lowered from 50/10 by Part B, founder 2026-10-01; enforced atomically server-side, reset at midnight IST, an in-app coach reply at the ceiling — not the paywall). ⚠ Not "unlimited": every copy string that promised unlimited media reads was reworded the same day, and `test/contracts/coach_replies_test.dart` pins the word absent
 - Morning alert — AI-personalised message with yesterday's data
 - Adaptive workout recommendations from biometric data (Phase 2)
+- Weekly check: suggestion cards from the user's own log (built, switched off behind `enable_proposals`). Free users get two of them: calories back toward the formula, and the workout reminder time
 
 ## Phase Unlock Formula
 ```

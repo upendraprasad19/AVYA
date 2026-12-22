@@ -32,6 +32,42 @@ void main() {
   const tooMuch = ProposalDecisionKind.tooMuch, stop = ProposalDecisionKind.stop;
   const resume = ProposalDecisionKind.resume;
 
+  test('stoppedProposals: the last word per code is a stop, in catalogue order',
+      () {
+    List<String> stopped(List<ProposalDecision> ds) =>
+        [for (final x in stoppedProposals(ds)) '${x.code.name}:${x.key}'];
+    expect(stopped([]), isEmpty);
+    expect(stopped([d(t1, stop, today), d(n1, stop, today, key: 'a')]),
+        ['n1:a', 't1:k']);
+    expect(stopped([d(n1, stop, today), d(n1, resume, today)]), isEmpty);
+    expect(
+        stopped([
+          d(n1, stop, today, key: 'a'),
+          d(n1, resume, today, key: 'a'),
+          d(n1, stop, today, key: 'b'),
+        ]),
+        ['n1:b']);
+    // The seq decides, not the place in the list; on a tie the later one.
+    expect(stopped([d(n1, stop, today, seq: 9), d(n1, notNow, today, seq: 8)]),
+        ['n1:k']);
+    expect(stopped([d(n1, stop, today, seq: 9), d(n1, resume, today, seq: 9)]),
+        isEmpty);
+    for (final k in [acc, notNow, tooMuch, resume]) {
+      expect(stopped([d(n1, k, today)]), isEmpty, reason: '$k');
+    }
+  });
+
+  test('the weekly check is PRO but for n5, r1 and the fixture', () {
+    expect([
+      for (final c in ProposalCode.values)
+        if (!needsWeeklyCheck(c)) c,
+    ], [ProposalCode.n5, r1, fx]);
+    for (final c in ProposalCode.values) {
+      expect(availableTo(c, pro: true), isTrue);
+      expect(availableTo(c, pro: false), !needsWeeklyCheck(c));
+    }
+  });
+
   test('no decision: every candidate, in catalogue order, at most three', () {
     expect(open([p(r1), p(t1), p(n3), p(n1), p(fx)], []), [n1, n3, t1]);
     expect(kMaxOpenProposals, 3);

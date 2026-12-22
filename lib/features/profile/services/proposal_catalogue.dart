@@ -43,12 +43,38 @@ class Proposal {
   final String? gentleChange;
 }
 
-/// The [candidates] that may be raised: a real one only once the user's own
-/// decisions have been read from the cloud ([pulled]), so on a new phone a
-/// declined card does not flash up before its decision arrives.
-List<Proposal> raisable(List<Proposal> candidates, {required bool pulled}) => [
+/// True for a card of the PRO weekly check. Open to everyone: `n5` (a move back
+/// toward the formula is never locked) and `r1` (founder decisions 14 and 21),
+/// and the debug fixture.
+bool needsWeeklyCheck(ProposalCode code) => switch (code) {
+      ProposalCode.n5 || ProposalCode.r1 || ProposalCode.fixture => false,
+      ProposalCode.n1 ||
+      ProposalCode.n2 ||
+      ProposalCode.n6 ||
+      ProposalCode.n3 ||
+      ProposalCode.n4 ||
+      ProposalCode.t1 ||
+      ProposalCode.t2 ||
+      ProposalCode.t3 ||
+      ProposalCode.t4 =>
+        true,
+    };
+
+/// Whether a user can get [code] at all.
+bool availableTo(ProposalCode code, {required bool pro}) =>
+    pro || !needsWeeklyCheck(code);
+
+/// The [candidates] that may be raised: one this user can get ([pro]), and a
+/// real one only once the user's own decisions have been read from the cloud
+/// ([pulled]), so on a new phone a declined card does not flash up before its
+/// decision arrives.
+List<Proposal> raisable(List<Proposal> candidates,
+        {required bool pulled, required bool pro}) =>
+    [
       for (final p in candidates)
-        if (pulled || p.code == ProposalCode.fixture) p,
+        if (availableTo(p.code, pro: pro) &&
+            (pulled || p.code == ProposalCode.fixture))
+          p,
     ];
 
 /// The debug fixture: changes nothing. Raised only when [debug] (the provider

@@ -18,6 +18,7 @@ import '../services/captains_log_flag.dart';
 import '../services/proposals_flag.dart';
 import '../widgets/captains_log/captains_log_entry_card.dart';
 import '../widgets/proposal_cards.dart';
+import '../widgets/stopped_proposals.dart';
 
 class CaptainsLogScreen extends ConsumerStatefulWidget {
   const CaptainsLogScreen({super.key});
@@ -101,6 +102,8 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
                   onPressed: () => retryCaptainsLog(ref),
                 ),
               ),
+            // AS3b-2: the suggestions turned off (dark).
+            if (ProposalsFlag.enabled) const StoppedProposals(),
           ],
         ),
       ),

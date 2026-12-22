@@ -111,6 +111,16 @@ void main() {
       expect(src, contains('feature: kDietSupplementsPaywallLabel'));
     });
 
+    test('AS3b-2: the suggestion cards have their own subtitle and the call '
+        'site passes the display label', () {
+      expect(File(_paywall).readAsStringSync(),
+          contains('case ProposalCopy.paywallFeature:'));
+      expect(
+          File('lib/features/profile/widgets/proposal_cards.dart')
+              .readAsStringSync(),
+          contains('feature: ProposalCopy.paywallFeature'));
+    });
+
     test('the locked rows are the labels the screen actually sends', () {
       final notifSrc = File(_notifSettings).readAsStringSync();
 

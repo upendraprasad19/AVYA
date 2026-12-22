@@ -98,6 +98,8 @@ void main() {
       final off = await pumpLog(tester);
       expect(off.saw(proposalsProvider), isFalse);
       expect(off.saw(proposalDecisionsProvider), isFalse);
+      expect(off.saw(stoppedProposalsProvider), isFalse);
+      expect(off.saw(proposalCandidatesProvider), isFalse);
       expect(find.text('SUGGESTION'), findsNothing);
 
       await tester.runAsync(() => ProposalsFlag.debugSet(true));
@@ -105,6 +107,8 @@ void main() {
       final on = await pumpLog(tester);
       expect(on.saw(proposalsProvider), isTrue);
       expect(on.saw(proposalDecisionsProvider), isTrue);
+      expect(on.saw(stoppedProposalsProvider), isTrue);
+      expect(on.saw(proposalCandidatesProvider), isTrue);
       expect(find.text('SUGGESTION'), findsOneWidget);
     });
 
@@ -184,6 +188,16 @@ void main() {
             .length,
         1);
     expect('ProposalCards('.allMatches(log).length, 1);
+    // AS3b-2: the stopped ones, last on the same screen, behind the same flag.
+    expect(_libFilesContaining('StoppedProposals('), [
+      'lib/features/profile/screens/captains_log_screen.dart',
+      'lib/features/profile/widgets/stopped_proposals.dart',
+    ]);
+    expect(
+        RegExp(r'if \(ProposalsFlag\.enabled\) const StoppedProposals\(\),\s*\],')
+            .allMatches(log)
+            .length,
+        1);
   });
 
   test('the fixture is raised only in a debug build', () {

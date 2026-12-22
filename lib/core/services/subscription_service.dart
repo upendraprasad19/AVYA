@@ -132,6 +132,7 @@ class SubscriptionService {
     AppConstants.featureAdaptiveWorkouts,
     AppConstants.featureDietStrategy,
     AppConstants.featureDietSupplements,
+    AppConstants.featureWeeklyCheck,
   ];
 
   // ── Hive Keys ───────────────────────────────────────────────
