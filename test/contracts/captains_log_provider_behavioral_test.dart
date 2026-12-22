@@ -104,13 +104,17 @@ void main() {
         reason: 'dinner has 11 days, lunch 14');
   });
 
-  test('nothing logged: five entries that each need more, and none for sleep '
-      'and steps', () {
+  test('nothing logged: five entries that each need more, and none for lifts, '
+      'sleep and steps', () {
     final log = container().read(captainsLogProvider)!;
     expect([for (final e in log.entries) e.state],
         List.filled(5, CaptainsLogState.needsMore));
     expect([for (final e in log.entries) e.kind],
-        CaptainsLogKind.values.take(5));
+        CaptainsLogKind.values.where((k) => !const {
+              CaptainsLogKind.liftProgress,
+              CaptainsLogKind.usualSleep,
+              CaptainsLogKind.usualSteps,
+            }.contains(k)));
   });
 
   test('signed out, and a token with no open session: null, and no source is '

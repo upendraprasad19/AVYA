@@ -3,7 +3,8 @@
 // no fact of its own (design decision 25; docs/architecture/athlete-state.md).
 // Plans docs/plans/athlete-state-as2b-captains-log-screen.md, D1, D2, D5;
 // athlete-state-as2b2-weight-direction.md, D3 (the weight entry);
-// athlete-state-as2d4-bonus-entries.md (usual sleep, usual steps).
+// athlete-state-as2d4-bonus-entries.md (usual sleep, usual steps);
+// athlete-state-as5a2-lift-progress.md, D4 (lift progress).
 
 import 'dart:math' show max;
 
@@ -19,18 +20,22 @@ import 'package:icanbefitter/core/utils/weight_units.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history_views.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
 
 import 'health_habits.dart' show UsualFact;
 
 /// The entries, in the order they are shown.
 enum CaptainsLogKind {
   trainingDays,
+
+  /// Left out, like the last two, for a user without the data.
+  liftProgress,
   weightDirection,
   loggingDays,
   proteinMeal,
   favouriteFoods,
 
-  /// The last two are there only for a user who has the data.
+  /// These two are there only for a user who has the data.
   usualSleep,
   usualSteps,
 }
@@ -62,6 +67,13 @@ class TrainingDaysReading extends CaptainsLogReading {
 
   /// The usual hour (IST) of a stored completion; null without one.
   final int? hour;
+}
+
+class LiftProgressReading extends CaptainsLogReading {
+  const LiftProgressReading({required this.lifts});
+
+  /// The lifts shown, the most logged first; each one is usable.
+  final List<({String name, LiftProgress progress})> lifts;
 }
 
 /// The direction of the user's weight: a rate, never a target or a verdict.
@@ -173,6 +185,9 @@ class CaptainsLog {
 /// At most this many foods a meal.
 const int kCaptainsLogFoodsPerMeal = 3;
 
+/// At most this many lifts.
+const int kCaptainsLogLifts = 3;
+
 /// Every kind once, in order. [build] makes one entry, or null for one the user
 /// has no data for: it is left out. It may throw: the entry is then `failed`,
 /// [onError] hears it and the others are still built.
@@ -219,6 +234,35 @@ CaptainsLogEntry trainingDaysEntry(TrainingPattern pattern, int? usualHour) {
     confidence: pattern.confidence,
     reading:
         TrainingDaysReading(weekdays: pattern.usualWeekdays, hour: usualHour),
+  );
+}
+
+/// [lifts] is `liftsProgress`: null without any. The usable lifts with the most
+/// days, never those that moved best; as sure as the least sure one shown.
+CaptainsLogEntry? liftProgressEntry(Map<String, LiftProgress> lifts) {
+  const kind = CaptainsLogKind.liftProgress;
+  if (lifts.isEmpty) return null;
+  final usable = [
+    for (final MapEntry(key: name, value: progress) in lifts.entries)
+      if (progress.confidence.usable) (name: name, progress: progress),
+  ]..sort((a, b) {
+      final byDays = b.progress.loggedDays.compareTo(a.progress.loggedDays);
+      if (byDays != 0) return byDays;
+      final byLast = b.progress.lastDay!.compareTo(a.progress.lastDay!);
+      return byLast != 0 ? byLast : a.name.compareTo(b.name);
+    });
+  if (usable.isEmpty) {
+    return const CaptainsLogEntry(
+        kind: kind, state: CaptainsLogState.needsMore);
+  }
+  final shown = usable.take(kCaptainsLogLifts).toList();
+  return CaptainsLogEntry(
+    kind: kind,
+    state: CaptainsLogState.known,
+    confidence: shown.every((l) => l.progress.confidence == FactConfidence.high)
+        ? FactConfidence.high
+        : FactConfidence.medium,
+    reading: LiftProgressReading(lifts: List.unmodifiable(shown)),
   );
 }
 

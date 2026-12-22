@@ -68,7 +68,11 @@ const _ruleFileImporters = <String, Set<String>>{
     _logHome,
     _logTextHome,
     _habitsHome, // usual sleep and steps (AS2d4)
+    _liftHome, // how a lift moves (AS5a-2)
   },
+  // AS5a-2: the lift rule, its one reader of the box, and the log.
+  'lift_progress.dart': {_liftReaderHome, _logHome, _logTextHome},
+  'lift_progress_reader.dart': {_logProviderHome},
   // ... and the Captain's Log is their one reader (AS2b1, OI-299).
   'training_pattern.dart': {_logHome, _logProviderHome},
 };
@@ -82,6 +86,9 @@ const _proposalEngineHome = 'lib/features/profile/services/proposal_engine.dart'
 const _logHome = 'lib/features/profile/services/captains_log.dart';
 const _logTextHome = 'lib/features/profile/services/captains_log_text.dart';
 const _habitsHome = 'lib/features/profile/services/health_habits.dart';
+const _liftHome = 'lib/shared/repositories/plan_engine/lift_progress.dart';
+const _liftReaderHome =
+    'lib/shared/repositories/plan_engine/lift_progress_reader.dart';
 const _logProviderHome =
     'lib/features/profile/providers/captains_log_provider.dart';
 
@@ -1925,6 +1932,35 @@ class B {
       '`$home`',
       'test/contracts/next_load_rule_test.dart',
       'test/contracts/next_load_resolver_parity_test.dart',
+    ]) {
+      expect(row, contains(n));
+    }
+  });
+
+  test('how a lift moves is one pure rule with one reader (AS5a-2)', () {
+    final lib = _dartSources('lib');
+    List<String> callers(String name) => [
+          for (final MapEntry(key: path, value: src) in lib.entries)
+            if (RegExp('\\b$name\\(').hasMatch(_strip(src))) path,
+        ]..sort();
+    expect(callers('liftProgressOf'), [_liftHome, _liftReaderHome]);
+    expect(callers('liftsProgress'), [_logProviderHome, _liftReaderHome]);
+    // One history loop and one Epley for sets: the reader has neither.
+    expect(callers('buildBestSetByDate'), [
+      'lib/shared/repositories/plan_engine/e1rm_history.dart',
+      _liftReaderHome,
+    ]);
+    expect(_strip(lib[_liftHome]!), isNot(contains('hive')));
+    expect(_strip(lib[_liftHome]!), isNot(matches(RegExp(r'DateTime|nowWall'))));
+    final row = File(_registry).readAsLinesSync().firstWhere(
+        (l) => l.startsWith('| How a lift moves |'),
+        orElse: () => fail('no registry row for how a lift moves'));
+    for (final n in [
+      '`liftProgressOf` (`$_liftHome`)',
+      '`liftsProgress` (`$_liftReaderHome`)',
+      'test/plan_engine_v4/lift_progress_test.dart',
+      'test/contracts/captains_log_lift_progress_behavioral_test.dart',
+      'test/contracts/best_set_history_parity_test.dart',
     ]) {
       expect(row, contains(n));
     }

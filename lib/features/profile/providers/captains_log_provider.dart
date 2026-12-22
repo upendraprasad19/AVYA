@@ -1,7 +1,8 @@
 // AS2b1 (OI-299): the Captain's Log of the signed-in user. Plan
 // docs/plans/athlete-state-as2b-captains-log-screen.md, D4, D5; the weight entry:
 // athlete-state-as2b2-weight-direction.md, D1, D4; usual sleep and steps:
-// athlete-state-as2d4-bonus-entries.md, D3.
+// athlete-state-as2d4-bonus-entries.md, D3; lift progress:
+// athlete-state-as5a2-lift-progress.md, D5.
 
 import 'dart:async';
 
@@ -9,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
@@ -22,6 +24,7 @@ import 'package:icanbefitter/features/nutrition/services/nutrition_history_views
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/training_hour.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress_reader.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/captains_log.dart';
@@ -51,7 +54,8 @@ CaptainsLogKind? debugFailCaptainsLogKind;
 /// theirs from the food history, so those speak of one day; when that history
 /// cannot be read, the four that need it are `failed`. Usual sleep and steps
 /// have no signal: they are read anew each time the log is built, which is when
-/// it opens and when Home looks. They take today from the clock, not from the
+/// it opens and when Home looks. They and lift progress (which follows the
+/// calendar week) take today from the clock, not from the
 /// food history, so they do not fail with it; between midnight and the day
 /// rollover (which rebuilds every entry) a build can see them a day ahead of
 /// the others. That moves the edges of their windows only: no entry names a
@@ -77,6 +81,9 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
               sessionDaysOf(workouts.getWorkoutLogs()), history.todayKey),
           usualTrainingHour(workouts.getRecentWorkoutCompletionHours()),
         );
+      case CaptainsLogKind.liftProgress:
+        return liftProgressEntry(
+            liftsProgress(HiveService.instance.workoutBox, istTodayStr()));
       case CaptainsLogKind.weightDirection:
         // Watched on its own: a change of unit leaves the forecast view equal.
         ref.watch(userProfileProvider.select((p) => p[kUnitsSystemKey]));

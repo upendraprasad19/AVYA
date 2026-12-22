@@ -13,6 +13,8 @@ import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.d
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/widgets/captains_log/captains_log_entry_card.dart';
+import 'package:icanbefitter/core/utils/e1rm.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
 
 CaptainsLogEntry known(CaptainsLogKind kind, CaptainsLogReading reading,
         [FactConfidence c = FactConfidence.medium]) =>
@@ -32,11 +34,34 @@ CaptainsLogEntry more(CaptainsLogKind kind) => CaptainsLogEntry(
         ? weight(WeightMovement.unknown)
         : null);
 
+/// From 102.25 kg × 12 to 101.25 kg × 15, called [movement].
+({String name, LiftProgress progress}) _lift(
+        String name, LiftMovement movement) =>
+    (
+      name: name,
+      progress: (
+        confidence: FactConfidence.medium,
+        early: _set(102.25, 12),
+        late: _set(101.25, 15),
+        movement: movement,
+        change: 0,
+        loggedDays: 4,
+        lastDay: '2026-12-20',
+      ),
+    );
+BestSet _set(double kg, int reps) =>
+    (weight: kg, reps: reps, e1rm: kg, heaviest: kg, fromSets: true);
+
 final full = CaptainsLog([
   known(
       CaptainsLogKind.trainingDays,
       const TrainingDaysReading(weekdays: [1, 2, 3, 4, 5, 6], hour: 19),
       FactConfidence.high),
+  known(CaptainsLogKind.liftProgress, LiftProgressReading(lifts: [
+    _lift('Dumbbell Over Bench Single Arm Neutral Wrist Curl', LiftMovement.up),
+    _lift('Dumbbell Over Bench Single Arm Reverse Wrist Curl', LiftMovement.down),
+    _lift('Kettlebell Bottoms Up Clean From the Hang Position', LiftMovement.steady),
+  ])),
   known(CaptainsLogKind.weightDirection, weight(WeightMovement.down)),
   known(CaptainsLogKind.loggingDays,
       const LoggingDaysReading(goodDays: 11, windowDays: 28)),
@@ -128,6 +153,15 @@ void main() {
       'Mon, Tue, Wed, Thu, Fri and Sat',
       'You usually log the finish around 7 pm.',
       'STRONG READING',
+    ]);
+    expect(await textsOf(tester, CaptainsLogKind.liftProgress), [
+      'LIFT PROGRESS',
+      'Dumbbell Over Bench Single Arm Neutral Wrist Curl: up, from 102.25 kg × 12 to 101.25 kg × 15',
+      'Dumbbell Over Bench Single Arm Reverse Wrist Curl: down, from 102.25 kg × 12 to 101.25 kg × 15',
+      'Kettlebell Bottoms Up Clean From the Hang Position: steady, 102.25 kg × 12 then 101.25 kg × 15',
+      'Up to three lifts. Your best set, weight and reps together, of the last '
+          'four weeks beside the four weeks before.',
+      'GOOD READING',
     ]);
     expect(await textsOf(tester, CaptainsLogKind.weightDirection), [
       'WEIGHT DIRECTION',
@@ -245,6 +279,8 @@ void main() {
       final retry = find.byKey(const Key('captains_log_retry'));
       await tester.scrollUntilVisible(retry, 200,
           scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(retry); // built is not yet on screen
+      await tester.pump();
       await tester.tap(retry);
       await tester.pump();
       await tester.pump();

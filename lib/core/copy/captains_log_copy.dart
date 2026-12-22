@@ -58,6 +58,29 @@ class CaptainsLogCopy {
       'You usually log the finish around ${hour % 12 == 0 ? 12 : hour % 12} '
       '${hour < 12 ? 'am' : 'pm'}.';
 
+  // ── Lift progress ──
+  // Two sets the user logged and one word: no percentage (it misleads for
+  // added weight, bands and light dumbbells), no praise, no verdict. The
+  // numbers of the bar are those of lift_progress.dart.
+  static const String liftsTitle = 'LIFT PROGRESS';
+  static const String liftsNeedsMore =
+      'Shows once you log a weighted lift about as often in each of the last '
+      'two four-week blocks, two days or more in each.';
+  static const String liftsDetail =
+      'Up to three lifts. Your best set, weight and reps together, of the last '
+      'four weeks beside the four weeks before.';
+  static String liftUp(String name, String from, String to) =>
+      '$name: up, from $from to $to';
+  static String liftDown(String name, String from, String to) =>
+      '$name: down, from $from to $to';
+  static String liftSteady(String name, String from, String to) =>
+      from == to ? '$name: steady at $to' : '$name: steady, $from then $to';
+
+  /// `62.5 kg × 10`; the weight alone for a set without reps.
+  static String liftSet(double kg, int reps) =>
+      '${kg.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')} kg'
+      '${reps > 0 ? ' × $reps' : ''}';
+
   // ── Weight direction ──
   // The rate alone: no target, no date, no verdict.
   static const String weightTitle = 'WEIGHT DIRECTION';
