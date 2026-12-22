@@ -23,11 +23,15 @@ jobs:
         id: start
         run: |
           supabase --version
-          mkdir -p /tmp/project/supabase
-          cp supabase/config.toml /tmp/project/supabase/config.toml
-          cp -r supabase/functions /tmp/project/supabase/functions
-          cd /tmp/project
-          time supabase start -x studio,imgproxy,vector,logflare,supavisor,mailpit
+          # The CLI's own fresh settings: the repository's config.toml is older than this CLI.
+          # No migrations and no functions are copied in; the next step replays the SQL.
+          mkdir -p /tmp/project && cd /tmp/project
+          supabase init < /dev/null
+          grep -n -A8 '^\[db\]' supabase/config.toml
+          time (supabase start -x studio,imgproxy,vector,logflare,supavisor,edge-runtime || supabase start)
+          docker ps --format '{{.Names}} {{.Image}}'
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -c 'select 1'
+
       - name: Replay
         run: |
           DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
