@@ -1,11 +1,15 @@
 // OI-632 (before: OI-527). `Supabase Integration Tests` runs on a throwaway Supabase that the runner builds from
 // supabase/local/live_structure.sql. It holds no secret, is required, and can never skip itself or pass with nothing
 // tested. The tests of the DEPLOYED backend live in live-integration.yml. Plan: docs/plans/oi632-ci-local-supabase.md.
+@Timeout(Duration(minutes: 2))
+library;
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../scripts/safe_pr_merge_lib.dart';
+import '../helpers/spawn.dart';
 import 'runbook_deploy_verify_jwt_test.dart' show expectedVerifyJwt;
 
 const _liveRef = 'dedsavbjuwgarrhphgnl';
@@ -61,7 +65,9 @@ Future<ProcessResult?> _report(Directory dir, List<String> lines, int least) asy
   final file = File('${dir.path}/r.json')..writeAsStringSync(lines.join('\n'));
   for (final python in ['python3', 'python']) {
     try {
-      final r = await Process.run(python, ['scripts/ci/check_test_report.py', file.path, '$least'], runInShell: Platform.isWindows);
+      final r = await runSpawnAsync(python, ['scripts/ci/check_test_report.py', file.path, '$least'],
+          why: 'the report check is a Python script', runInShell: Platform.isWindows, report: (_) {})
+          .timeout(const Duration(seconds: 30));
       if (r.exitCode == 0 || r.exitCode == 1) return r;
     } on ProcessException {
       continue;

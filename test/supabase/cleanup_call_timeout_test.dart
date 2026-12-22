@@ -65,6 +65,14 @@ void main() {
       throw StateError('relation does not exist');
     };
 
+    // OI-632: on the throwaway database nothing may be missing, so there the
+    // first such error is loud.
+    if (requireSupabaseTests) {
+      await expectLater(SupabaseTestHelper.cleanup(), throwsStateError);
+      expect(calls, hasLength(1));
+      return;
+    }
+
     await SupabaseTestHelper.cleanup();
 
     expect(calls.length, 13, reason: 'no retry, no abort on a non-timeout');
