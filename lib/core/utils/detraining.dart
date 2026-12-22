@@ -1,7 +1,7 @@
 /// Detraining decay factor by the day-gap since the last logged session.
 ///
 /// ONE band table, shared (no 2nd copy of the constants — #1 bug class):
-/// - ⑦(a) phase-generation decay — `ProgressionResolver._detrainingFactor`
+/// - ⑦(a) phase-generation decay — `ProgressionResolver.detrainingFactorSince`
 ///   converts an IST date-STRING to a day-gap, then calls this.
 /// - ⑦(b) session-time resume cut — `ActiveWorkoutNotifier.startWorkout` passes
 ///   `WorkoutRepository.getDaysSinceLastWorkout()` (an int) directly.

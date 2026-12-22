@@ -18,6 +18,27 @@ double _next(
   List<LoggedTopSet>? sessions,
   String? range = '8-12',
   bool beginner = false,
+  bool needsReps = false,
+  bool graded = true,
+  double decay = 1.0,
+}) =>
+    _ask(last,
+            name: name,
+            sessions: sessions,
+            range: range,
+            beginner: beginner,
+            needsReps: needsReps,
+            graded: graded,
+            decay: decay)
+        .weight;
+
+NextLoad _ask(
+  LoggedTopSet last, {
+  String name = 'Bench Press',
+  List<LoggedTopSet>? sessions,
+  String? range = '8-12',
+  bool beginner = false,
+  bool needsReps = false,
   bool graded = true,
   double decay = 1.0,
 }) =>
@@ -27,6 +48,7 @@ double _next(
         sessions: sessions ?? [last],
         repRange: range,
         beginnerLinear: beginner,
+        beginnerNeedsReps: needsReps,
         graded: graded,
         decayFactor: decay);
 
@@ -98,6 +120,42 @@ void main() {
   test('a beginner always adds weight', () {
     expect(_next(_s(60, 9), beginner: true), 62.5);
     expect(_next(_s(60, 6), beginner: true, name: 'Back Squat'), 65);
+  });
+
+  test('AS5a-1b: a beginner who must reach the range first, else holds', () {
+    double at(int reps, {String? range = '8-12'}) => _next(_s(60, reps),
+        beginner: true,
+        needsReps: true,
+        range: range,
+        sessions: [_s(60, reps), _s(60, reps, 3)]);
+    expect(at(7), 60, reason: 'two days below: no back-off either');
+    expect(at(8), 62.5);
+    expect(at(4, range: null), 60);
+    expect(at(5, range: null), 62.5);
+    expect(_next(_s(60, 9), needsReps: true), 60, reason: 'not a beginner');
+    expect(_next(_s(60, 4), needsReps: true, beginner: true, graded: false),
+        58.8);
+  });
+
+  test('AS5a-1b: the step is the branch that ran, not the weight', () {
+    const p = NextLoadStep.progress, h = NextLoadStep.hold;
+    const b = NextLoadStep.backOff;
+    expect(_ask(_s(60, 12)).step, p);
+    expect(_ask(_s(60, 9)).step, h);
+    expect(_ask(_s(60, 7)).step, h);
+    expect(_ask(_s(60, 7), sessions: [_s(60, 7), _s(60, 7, 3)]).step, b);
+    expect(_ask(_s(1, 7), sessions: [_s(1, 7), _s(1, 7, 3)]),
+        (weight: 1.0, step: b),
+        reason: 'floored at the base, still a back-off');
+    expect(_ask(_s(60, 0), beginner: true), (weight: 60.0, step: p),
+        reason: 'capped at the old weight, still progress');
+    expect(_ask(_s(60, 12), decay: 0.5), (weight: 32.5, step: p));
+    expect(_ask(_s(22.25, 9)), (weight: 22.3, step: h),
+        reason: 'rounding up is not progress');
+    expect(_ask(_s(60, 7), beginner: true, needsReps: true).step, h);
+    expect(_ask(_s(60, 10), range: null).step, p);
+    expect(_ask(_s(60, 9), range: null).step, h);
+    expect(_ask(_s(60, 4), range: null).step, b);
   });
 
   test('a back-off never reaches zero: it stays at the start', () {
@@ -188,6 +246,29 @@ void main() {
         expect(_top(row(t))!.weight, 40, reason: '$t');
       }
     });
+  });
+
+  test('a hold is always below the top, so one more rep never passes it', () {
+    // The TRY line asks top reps + 1 on a hold, with no cap of its own.
+    for (final (range, hi) in [
+      ('8-12', 12), ('5-5', 5), ('12-20', 20), (null, 10), ('AMRAP', 10), //
+    ]) {
+      for (final graded in [true, false]) {
+        for (final beginner in [true, false]) {
+          for (var reps = 0; reps <= 25; reps++) {
+            final step = _ask(_s(60, reps),
+                    range: range,
+                    beginner: beginner && graded,
+                    needsReps: true,
+                    graded: graded)
+                .step;
+            if (step != NextLoadStep.hold) continue;
+            expect(reps, lessThan(graded ? hi : 10),
+                reason: '$range graded=$graded beginner=$beginner');
+          }
+        }
+      }
+    }
   });
 
   test('beginnerLinearOf: a beginner for 119 days, not 120', () {

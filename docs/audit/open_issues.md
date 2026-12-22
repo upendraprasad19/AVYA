@@ -2654,6 +2654,8 @@ Unit 2's blocked question — what a regeneration does when the plan window is E
 - **Blast radius**: `lib/shared/repositories/plan_engine/**` is `platform` (`docs/blast_radius.yaml:67`); touching `progression_resolver.dart` or the decay bands lands there ⇒ `feature_flag` + `bpass: accepted`
 - **Full research record**: `docs/research/returning-user-reentry.md` — 21-app table with per-row evidence grading, detraining timelines, UX patterns with verbatim copy, and an explicit list of what the evidence does NOT settle
 - **Related**: OI-166 (regen scope), OI-60 (hold-weeks flip — hold weeks are the *other* answer to the same moment; closed 2026-11-16, holds always on), OI-53 (ship-dark flag flips, incl. `sessionDetrainingCutEnabled`; closed 2026-11-16, all 13 flipped)
+
+- **2026-12-22 (AS5a-1b)**: the Train screen's learned TRY line (behind `enable_learned_next_load`, OFF) shows nothing from day 22 of a lift's OWN gap, so it prescribes no load after a long break; it picks no re-entry rule, and this entry stays open. For 8 to 21 days it builds on the undecayed weight, while the plan's resolver takes 7.5% off (⑦a).
 ## OI-190 — Unit 1's §4.11 gate `check_single_schedule_row_builder.dart` is WARN-only past its window because the shared builder it guards was never built: the 2026-09-07 "one implementation" decision has no owner (P2, process/gate)
 
 - **Status**: OPEN

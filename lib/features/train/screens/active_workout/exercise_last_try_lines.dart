@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
 
 import '../../providers/train_provider.dart';
 import '../../services/log_exercise_logic.dart';
@@ -85,20 +86,36 @@ class ExerciseLastTryLines extends ConsumerWidget {
     }
 
     // "Try: 52.5kg × 10" suggestion line, suppressed by [showTry].
-    if (lastPerf.suggestedWeight != null &&
-        lastPerf.suggestedWeight! > 0 &&
-        showTry) {
+    // AS5a-1b: a value the learned rule built shows that rule's answer or
+    // nothing; it never falls back to the old number.
+    final learned = lastPerf.learnedTry;
+    final tryWeight =
+        lastPerf.learned ? learned?.weight : lastPerf.suggestedWeight;
+    if (tryWeight != null && tryWeight > 0 && showTry) {
+      final tryReps = learned != null
+          ? tryRepsOf(learned, fallbackReps)
+          : triedRepsText(
+              lastReps: lastPerf.lastReps,
+              planReps: fallbackReps,
+              loggingType: loggingType);
       children.add(Padding(
         key: const Key('exercise-try-line'),
         padding: const EdgeInsets.only(top: 2),
         child: Row(
           mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
           children: [
-            const Icon(Icons.arrow_upward, size: 10, color: AppColors.accent),
+            Icon(
+                switch (learned?.step) {
+                  NextLoadStep.hold => Icons.arrow_forward,
+                  NextLoadStep.backOff => Icons.arrow_downward,
+                  _ => Icons.arrow_upward,
+                },
+                size: 10,
+                color: AppColors.accent),
             const SizedBox(width: 3),
             Flexible(
               child: Text(
-                'TRY: ${lastPerf.suggestedWeight!.toStringAsFixed(1)}KG × ${triedRepsText(lastReps: lastPerf.lastReps, planReps: fallbackReps, loggingType: loggingType)}',
+                'TRY: ${tryWeight.toStringAsFixed(1)}KG × $tryReps',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.monoXs.copyWith(

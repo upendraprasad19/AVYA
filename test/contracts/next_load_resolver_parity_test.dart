@@ -9,6 +9,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/progression_resolver.dart';
 
 import '../helpers/frozen_progression_resolver.dart';
@@ -282,6 +283,36 @@ void main() {
     expect(m.keys.where((k) => k.contains('bad dates')), isEmpty);
     expect(m.keys.where((k) => k.contains('never logged')), isEmpty);
     expect(m.keys.where((k) => k.contains('id only')), hasLength(1));
+  });
+
+  test('AS5a-1b switch ON: the same map for everyone but a beginner, and '
+      'for a beginner with the graded rule off', () async {
+    await PlanEngineFlags.debugSetLearnedNextLoad(true);
+    for (final entry in _profiles.entries) {
+      entry.value == null
+          ? await HiveService.instance.userBox.delete('profile')
+          : await HiveService.instance.userBox.put('profile', entry.value);
+      final linear = const {
+        'beginner 30d', 'beginner 119d', 'beginner in the future', //
+      }.contains(entry.key);
+      final want = _old(2);
+      final got = _new(2);
+      if (!linear) {
+        expect(got, want, reason: entry.key);
+        continue;
+      }
+      // Below the range the beginner holds: never above the old number, equal
+      // from the bottom of the range up.
+      expect(got.keys, want.keys);
+      expect(got, isNot(want));
+      for (final n in got.keys) {
+        expect(got[n]!, lessThanOrEqualTo(want[n]!), reason: n);
+      }
+      await HiveService.instance.configBox
+          .put('disable_graded_progression', true);
+      expect(_new(2), _old(2), reason: '${entry.key}, graded off');
+      await HiveService.instance.configBox.delete('disable_graded_progression');
+    }
   });
 
   test('one row whose date is not text: both give up on every lift', () async {

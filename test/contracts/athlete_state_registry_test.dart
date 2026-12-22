@@ -1890,10 +1890,12 @@ class B {
     expect(row('| Usual training hour |').contains('gives it one'), isFalse);
   });
 
-  test('the next-load rule is one pure file with one caller (AS5a-1a)', () {
+  test('the next-load rule is one pure file with two callers (AS5a-1a, 1b)', () {
     const home = 'lib/shared/repositories/plan_engine/next_load.dart';
-    const caller =
-        'lib/shared/repositories/plan_engine/progression_resolver.dart';
+    const wanted = {
+      'lib/shared/repositories/plan_engine/progression_resolver.dart',
+      'lib/features/train/providers/train_provider.dart',
+    };
     expect(importsOf(File(home).readAsStringSync()), ['models.dart']);
     final callers = <String>[
       for (final f in Directory('lib').listSync(recursive: true))
@@ -1903,7 +1905,16 @@ class B {
             RegExp(r'\bnextLoad\(').hasMatch(f.readAsStringSync()))
           f.path,
     ];
-    expect(callers, [caller]);
+    expect(callers.toSet(), wanted);
+    expect(callers, hasLength(2));
+    // The switch's key is spelled in one file; everyone else asks the getter.
+    expect([
+      for (final f in Directory('lib').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            f.readAsStringSync().contains("'enable_learned_next_load'"))
+          f.path,
+    ], ['lib/shared/repositories/plan_engine/plan_engine_flags.dart']);
     final row = File(_registry)
         .readAsStringSync()
         .split('\n')

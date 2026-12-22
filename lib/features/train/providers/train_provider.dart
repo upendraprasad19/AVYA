@@ -35,7 +35,9 @@ import 'package:icanbefitter/core/utils/readiness.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_safety.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_show_context.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/progression_resolver.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_estimate.dart';
 import '../repositories/workout_repository.dart';
@@ -57,6 +59,22 @@ import 'package:icanbefitter/core/constants/equipment_defaults.dart';
 
 // ── Last Performance Data ────────────────────────────────────────
 
+/// AS5a-1b: what the load rule says for a lift's next session. The card turns it
+/// into the TRY line's reps with `tryRepsOf` (the plan's reps are the card's).
+class NextTry {
+  const NextTry({
+    required this.weight,
+    required this.step,
+    required this.topReps,
+  });
+
+  final double weight;
+  final NextLoadStep step;
+
+  /// The reps of the last session's heaviest set.
+  final int topReps;
+}
+
 class LastPerformanceData {
   final double? lastWeight;
   final int? lastReps;
@@ -64,12 +82,20 @@ class LastPerformanceData {
   final DateTime? lastDate;
   final double? suggestedWeight; // lastWeight + 2.5 (or null for bodyweight/timed/cardio)
 
+  /// AS5a-1b: true when the learned rule (`enable_learned_next_load`) built this
+  /// value. The TRY line then shows [learnedTry], or nothing when it is null,
+  /// and never [suggestedWeight].
+  final bool learned;
+  final NextTry? learnedTry;
+
   const LastPerformanceData({
     this.lastWeight,
     this.lastReps,
     this.lastSets,
     this.lastDate,
     this.suggestedWeight,
+    this.learned = false,
+    this.learnedTry,
   });
 
   bool get hasData => lastWeight != null || lastReps != null;
@@ -87,13 +113,7 @@ LastPerformanceData _getLastPerformance(String exerciseName) {
   final logs = WorkoutReadService.instance.logsForExercise(
       exerciseName, exactNameOnly: true);
   if (logs.isEmpty) {
-    return const LastPerformanceData(
-      lastWeight: null,
-      lastReps: null,
-      lastSets: null,
-      lastDate: null,
-      suggestedWeight: null,
-    );
+    return LastPerformanceData(learned: PlanEngineFlags.learnedNextLoadEnabled);
   }
   // logsForExercise returns chronologically sorted (oldest first); last
   // is most recent.
@@ -130,13 +150,76 @@ LastPerformanceData _getLastPerformance(String exerciseName) {
     suggested = lastWeight + 2.5;
   }
 
+  final learned = PlanEngineFlags.learnedNextLoadEnabled;
   return LastPerformanceData(
     lastWeight: lastWeight,
     lastReps: lastReps,
     lastSets: lastSets,
     lastDate: latestDate,
     suggestedWeight: suggested,
+    learned: learned,
+    learnedTry: learned ? _learnedTry(exerciseName, logs) : null,
   );
+}
+
+/// AS5a-1b: the load rule over [logs] (this lift's rows, oldest first, not
+/// empty), from the SAME row as the LAST line; never an older session. Null (no
+/// TRY line) when that row has no sets, no load or no load type, or is 22 days
+/// old or more: the re-entry rule after a break is the founder's (OI-188). Not 8
+/// days: weeks alternate variants, so a lift can be 14 days apart in normal
+/// training.
+NextTry? _learnedTry(String exerciseName, List<Map<String, dynamic>> logs) {
+  try {
+    final latest = logs.last;
+    final type = latest['logging_type'];
+    if (type != 'weight_reps' && type != 'weighted_bodyweight') return null;
+    final sets = latest['sets'];
+    if (sets is! List || sets.isEmpty) return null;
+    if (ProgressionResolver.detrainingFactorSince(latest['date'] as String?) <
+        0.925) {
+      return null;
+    }
+    final sessions = <LoggedTopSet>[];
+    LoggedTopSet? last;
+    for (final log in logs) {
+      final date = DateTime.tryParse(log['date'] as String? ?? '');
+      last = date == null ? null : topSetOf(log, date);
+      if (last != null) sessions.add(last);
+    }
+    // [last] is now the latest row's own top set.
+    if (last == null) return null;
+
+    final graded = PlanEngineFlags.gradedProgressionEnabled;
+    final next = nextLoad(
+      exerciseName: exerciseName,
+      last: last,
+      sessions: sessions,
+      repRange: _libraryRepRange(exerciseName),
+      beginnerLinear: graded && ProgressionResolver.beginnerLinearNow(),
+      beginnerNeedsReps: true,
+      graded: graded,
+      decayFactor: 1.0,
+    );
+    return NextTry(
+      weight: next.weight,
+      step: next.step,
+      topReps: last.reps,
+    );
+  } catch (e, st) {
+    unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'learned_try'));
+    return null;
+  }
+}
+
+/// The library `rep_range` of [name], the value the plan's resolver reads; null
+/// for a custom exercise or an unreadable library (then the 10 / 5 rule).
+String? _libraryRepRange(String name) {
+  try {
+    return ExerciseRepository.instance.getByExactName(name)?['rep_range']
+        as String?;
+  } catch (_) {
+    return null;
+  }
 }
 
 /// AS5a-0 (diagnose 9c4e7a): the LAST line's data. Rebuilds on an account

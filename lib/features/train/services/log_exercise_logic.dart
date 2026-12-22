@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 
+import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
 import '../providers/train_provider.dart';
 
 /// The input field a set's validation failed on.
@@ -512,6 +513,18 @@ String triedRepsText({
       loggingType: loggingType,
       fallback: none);
   return kept == none ? planReps : kept.toString();
+}
+
+/// AS5a-1b: the reps on the learned TRY line. Hold: one more than the last top
+/// set, the way to the next weight (never past the range's top: at the top the
+/// rule progresses, it does not hold). A new weight (progress, back-off) and a
+/// set stored without reps: the reps the card prescribes ([planRepsPrefill]), or
+/// its text when that is no number.
+String tryRepsOf(NextTry next, String planReps) {
+  if (next.step == NextLoadStep.hold && next.topReps > 0) {
+    return '${next.topReps + 1}';
+  }
+  return planRepsPrefill(planReps)?.toString() ?? planReps;
 }
 
 // ── Faded prefill (flip batch, docs/plans/log-exercise-flip.md §2) ─────────

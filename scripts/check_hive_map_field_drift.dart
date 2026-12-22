@@ -339,6 +339,10 @@ const _alwaysOk = <String>{
   // (`pre_onboarding`) read by `lapseFacts`; neither is a field of the map the
   // file-wide heuristic matched them against.
   'last_workout_date', 'reason',
+  // AS5a-1b: `rep_range` is a column of an EXERCISE LIBRARY row (read off
+  // `ExerciseRepository.getByExactName(...)` in train_provider.dart
+  // `_libraryRepRange`), never an exlog_ field; the file also reads exlog_ rows.
+  'rep_range',
   // JSON request/response bodies for Edge Functions:
   // restore-user-snapshot (C3) bundle ENVELOPE — read off the EF JSON response
   // (data['schema_version'] / data['tables']), NOT off any exlog_/wlog_ Hive map.

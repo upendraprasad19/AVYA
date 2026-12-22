@@ -113,26 +113,9 @@ class ProgressionResolver {
       // which widens at phase≥3, silently closing the window) + training-age from
       // `onboarding_completed_at`. `DateTime.tryParse` (NOT parse): a null/malformed
       // ts ⇒ not-linear (realistically null on restored phase-2+ profiles).
-      bool beginnerLinear = false;
-      if (graded) {
-        // OWN try/catch (W2.1 F6, matching the flag getter): getProfile() reads
-        // the GuardedBox-wrapped userBox, which can throw on a session-state
-        // desync. Left un-guarded the throw hits the OUTER catch and empties the
-        // WHOLE progression map — nuking suggested weights for users whose
-        // workout logs are perfectly readable. Localize it: a profile-read
-        // failure only closes the beginner window.
-        try {
-          // nowWall() (the clock seam), NOT raw DateTime.now(): training-age is
-          // a "how long since onboarding" read, so the dev-panel time-travel +
-          // year-sim harness must fast-forward it in one place (ist_date.dart
-          // :59-64). Release-identical to DateTime.now(); raw now() also makes
-          // the beginner-window test a time-bomb (setTestClockTo can't reach it).
-          beginnerLinear =
-              beginnerLinearOf(UserRepository.instance.getProfile(), nowWall());
-        } catch (_) {
-          beginnerLinear = false;
-        }
-      }
+      final beginnerLinear = graded && beginnerLinearNow();
+      // AS5a-1b: the founder's beginner rule, read once per call.
+      final beginnerNeedsReps = PlanEngineFlags.learnedNextLoadEnabled;
 
       // Match exercise names from the new plan to logged history + autoregulate.
       for (final exerciseName in exerciseNames) {
@@ -166,13 +149,14 @@ class ProgressionResolver {
           ],
           repRange: repRanges[exerciseName],
           beginnerLinear: beginnerLinear,
+          beginnerNeedsReps: beginnerNeedsReps,
           graded: graded,
           // ⑦(a) detraining decay (Batch 3b-i): a user resuming after a
           // training gap restarts lighter.
           decayFactor: PlanEngineFlags.detrainingDecayEnabled
-              ? _detrainingFactor(last.dateStr)
+              ? detrainingFactorSince(last.dateStr)
               : 1.0,
-        );
+        ).weight;
       }
     } catch (e, st) {
       // H-42 (audit-2026-05-11) — silent failure here means the plan
@@ -187,11 +171,27 @@ class ProgressionResolver {
     return weights;
   }
 
+  /// Whether the profile is in the beginner window today. OWN try/catch (W2.1 F6,
+  /// matching the flag getter): getProfile() reads the GuardedBox-wrapped
+  /// userBox, which can throw on a session-state desync, and a stored value of
+  /// another type fails its cast. Left un-guarded the throw would empty the
+  /// WHOLE progression map; localized, it only closes the beginner window.
+  /// nowWall() (the clock seam), NOT raw DateTime.now(): training-age is a "how
+  /// long since onboarding" read, so the dev-panel time-travel + year-sim harness
+  /// must fast-forward it in one place (ist_date.dart :59-64).
+  static bool beginnerLinearNow() {
+    try {
+      return beginnerLinearOf(UserRepository.instance.getProfile(), nowWall());
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// ⑦(a) detraining decay factor by the IST day-gap since [dateStr] (the raw
   /// `exlog_*` date-only string, already written via `istDateStr`). Reduce-only:
   /// ≤7d → 1.0 · 8–21d → 0.925 (−7.5%) · 22–35d → 0.825 (−17.5%) · >35d → 0.5.
   /// Returns 1.0 (no decay) when the date is missing/unparseable (safe default).
-  static double _detrainingFactor(String? dateStr) {
+  static double detrainingFactorSince(String? dateStr) {
     if (dateStr == null) return 1.0;
     final last = DateTime.tryParse(dateStr);
     // istTodayStr() is a date-only IST string; parsing both date-only makes the

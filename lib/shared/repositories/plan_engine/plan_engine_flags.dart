@@ -140,6 +140,26 @@ class PlanEngineFlags {
     }
   }
 
+  /// AS5a-1b: the learned next load. ON: the Train screen's TRY line follows the
+  /// load rule of `next_load.dart`, and a beginner adds weight only from the
+  /// bottom of the rep range (the plan's starting weights too). Default OFF,
+  /// also on a read error; `docs/ship_dark_pending_review.yaml`.
+  static bool get learnedNextLoadEnabled {
+    try {
+      return HiveService.instance.configBox.get(_learnedNextLoad) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static const _learnedNextLoad = 'enable_learned_next_load';
+
+  /// The write beside the read. Its only caller is the debug dev panel's
+  /// `setLearnedNextLoad`, which also refreshes the Train screen's values.
+  static Future<void> debugSetLearnedNextLoad(bool on) => on
+      ? HiveService.instance.configBox.put(_learnedNextLoad, true)
+      : HiveService.instance.configBox.delete(_learnedNextLoad);
+
   /// ④ (Batch 3a) goal-aware cardio finisher default. Default ON: when no
   /// `cardioPreference` is stored (always, today — there is no preference UI),
   /// the finisher shape is keyed to the goal (lose_fat→hiit, general_fitness→
