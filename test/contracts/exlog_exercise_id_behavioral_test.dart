@@ -9,7 +9,7 @@
 //
 // Sessions are seeded at a ≤7d gap so the ⑦a detraining decay factor is 1.0
 // (base == logged weight) and the progression math is clean. Upper-body names
-// ("Bench…") → +2.5 on progress / −1.25 on back-off (per `_isLowerBody`).
+// ("Bench…") → +2.5 on progress / −1.25 on back-off (per `_isLowerBody`, next_load.dart).
 
 import 'dart:io';
 

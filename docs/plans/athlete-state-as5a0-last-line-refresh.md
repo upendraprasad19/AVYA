@@ -1,6 +1,6 @@
 # AS5a-0: the LAST line follows new logs, a restore and an account change
 
-Split out of the AS5a plan (`docs/plans/athlete-state-as5a-next-weight.md`, D3) by plan-review round 1 (both seats: the fix is a bug fix with no switch, so it cannot ride in a ship-dark landing whose switch-OFF output must be byte-identical). Founder go for AS5a: 2026-12-22. Related: OI-376 (open: hand-written copies of the workout invalidation batch; "decide what LAST means mid-session"), diagnose `e2a418` (the coach chat log left Train stale; the fix added `lastPerformanceProvider` to the coach paths' helper). Recurrence class: a provider a writer forgets to refresh (OI-370, `e2a418`). Execution mode: inline, worktree `as5a-next-weight`.
+Split out of the AS5a plan (`docs/plans/athlete-state-as5a1b-learned-try.md`, D3) by plan-review round 1 (both seats: the fix is a bug fix with no switch, so it cannot ride in a ship-dark landing whose switch-OFF output must be byte-identical). Founder go for AS5a: 2026-12-22. Related: OI-376 (open: hand-written copies of the workout invalidation batch; "decide what LAST means mid-session"), diagnose `e2a418` (the coach chat log left Train stale; the fix added `lastPerformanceProvider` to the coach paths' helper). Recurrence class: a provider a writer forgets to refresh (OI-370, `e2a418`). Execution mode: inline, worktree `as5a-next-weight`.
 
 ## The bug (read from the code; confirmed by a probe test in round 1, seat A)
 

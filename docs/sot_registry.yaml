@@ -176,7 +176,7 @@ concepts:
         fields_read: [date, exercise_name, sets, weight_kg, reps_completed, logging_type]
         notes: Reads exlog_* rows for the AI snapshot's recent_logs section.
       - file: lib/shared/repositories/plan_engine/progression_resolver.dart
-        line_range: 40-90
+        line_range: 72-117
         method: ProgressionResolver weight scan
         semantic: max
         fields_read: [date, exercise_name, weight_kg, logging_type]
@@ -321,7 +321,7 @@ concepts:
         semantic: aggregated
         fields_read: [date]
       - file: lib/shared/repositories/plan_engine/progression_resolver.dart
-        line_range: 40-90
+        line_range: 72-117
         method: ProgressionResolver weight scan
         semantic: max
         fields_read: [date, exercise_name, weight_kg]
@@ -2880,7 +2880,7 @@ concepts:
         semantic: per-set
         fields_read: [sets (canonical) OR sets_detail (legacy)]
       - file: lib/shared/repositories/plan_engine/progression_resolver.dart
-        line_range: 30-234
+        line_range: 35-187
         method: ProgressionResolver.resolve
         semantic: max
         fields_read: [date, exercise_name, exercise_id, logging_type, weight_kg]
@@ -6357,7 +6357,7 @@ concepts:
         semantic: flag-check
         fields_read: [date]
       - file: lib/shared/repositories/plan_engine/progression_resolver.dart
-        line_range: 40-90
+        line_range: 72-117
         method: ProgressionResolver.resolve (28d best-weight scan)
         semantic: max
         fields_read: [date, exercise_name, weight_kg, logging_type]
@@ -14066,7 +14066,7 @@ concepts:
     writers:
       - file: lib/shared/repositories/plan_engine/progression_resolver.dart
         method: resolve (decay seam) + _detrainingFactor
-        notes: base = top.weight × _detrainingFactor(top.dateStr); replaces top.weight in all 4 reps-rule refs; Epley from original; behind detrainingDecayEnabled
+        notes: resolve passes decayFactor = _detrainingFactor(last.dateStr) (1.0 when detrainingDecayEnabled is OFF) to nextLoad (next_load.dart), where base = last.weight × decayFactor and the Epley cap is from the original weight
       - file: lib/shared/repositories/plan_engine/plan_engine_flags.dart
         method: detrainingDecayEnabled
         notes: kill-switch disable_detraining_decay, safe-default ON when Hive absent
@@ -15329,9 +15329,9 @@ concepts:
       periodization_wave_reps_invariant_test.dart). training-age via DateTime.tryParse
       (null onboarding_completed_at ⇒ not-linear, never throws).
     writers:
-      - file: lib/shared/repositories/plan_engine/progression_resolver.dart
-        method: resolve (graded branch) + _gradedSuggestion + _top2DistinctDays + _backOff
-        notes: ON-branch rep-range banding + 2-consecutive gate + beginner-linear; OFF = verbatim fixed-10/5; top-2 is ADDITIVE (never feeds base/est1rm)
+      - file: lib/shared/repositories/plan_engine/next_load.dart
+        method: nextLoad (graded branch) + _gradedSuggestion + _top2DistinctDays + _backOff + beginnerLinearOf
+        notes: AS5a-1a moved the rule here unchanged from ProgressionResolver, which still reads the switches, profile and clock and calls it. ON-branch rep-range banding + 2-consecutive gate + beginner-linear; OFF = fixed 10/5 (_fixedSuggestion); top-2 is ADDITIVE (never feeds base/est1rm)
       - file: lib/shared/repositories/plan_engine/models.dart
         method: parseRepRange
         notes: shared "lo-hi" → (int,int)? parser (both positive, lo≤hi, else null); one parser for resolve + periodization
@@ -15725,9 +15725,9 @@ concepts:
         line_range: 120-128
         method: last-weight suggestion reads the LOGGED row's logging_type (weight_reps or weighted_bodyweight) before it suggests a load
         semantic: C2c — an E230 history row logged as weight_reps (cable era) still reads as a loaded row; new logs are bodyweight_reps, so no load is suggested for them
-      - file: lib/shared/repositories/plan_engine/progression_resolver.dart
-        line_range: 239-243
-        method: _topSet skips a log whose logging_type is a bodyweight type; reached from periodization_engine.dart:108-112, whose weightCue reads "N kg (from last phase + progression)"
+      - file: lib/shared/repositories/plan_engine/next_load.dart
+        line_range: 54-58
+        method: topSetOf skips a log whose logging_type is a bodyweight type; reached from periodization_engine.dart:108-112, whose weightCue reads "N kg (from last phase + progression)"
         semantic: C2c — a cable-era E230 log can still seed a "N kg" cue on a phase carried over; accepted for testing accounts (diagnose 2026-11-06-library-batch-c2c-e230-d8ac69, accepted (c))
       - file: lib/features/train/screens/active_workout/exercise_last_try_lines.dart
         method: LAST / TRY lines built from the logged rows

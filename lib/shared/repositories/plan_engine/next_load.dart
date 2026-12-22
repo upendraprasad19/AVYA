@@ -1,0 +1,237 @@
+import 'models.dart';
+
+/// AS5a-1a (`docs/plans/athlete-state-as5a1a-next-load-rule.md`): the ONE rule
+/// for the next load of a lift, from the user's own logged sessions. Pure: no
+/// Hive, no clock, no switch read here; the caller passes them in.
+/// Caller: `ProgressionResolver.resolve` (a new phase's starting weights).
+
+/// Lower-body muscle/category keywords for +5 kg progression.
+const _lowerBodyKeywords = {
+  'legs',
+  'leg',
+  'quad',
+  'hamstring',
+  'glute',
+  'calf',
+  'calves',
+  'squat',
+  'deadlift',
+  'lunge',
+  'hip thrust',
+  'leg press',
+  'romanian deadlift',
+  'leg curl',
+  'leg extension',
+};
+
+/// Logging types that use bodyweight (no weight suggestion).
+const _bodyweightTypes = {
+  'bodyweight_reps',
+  'timed',
+  'cardio',
+  'distance',
+  'reps_only',
+};
+
+/// One logged session's heaviest set. [date] is the row's `date` parsed with
+/// `DateTime.tryParse`; the distinct-day step reads its year, month and day.
+class LoggedTopSet {
+  const LoggedTopSet({
+    required this.date,
+    required this.weight,
+    required this.reps,
+  });
+
+  final DateTime date;
+  final double weight;
+  final int reps;
+}
+
+/// The heaviest set in a logged exercise entry + the reps achieved at it.
+/// Returns null for bodyweight/timed/cardio types (no load progression) or
+/// when no positive weight is found. [date] is the row's own day, parsed by the
+/// caller.
+LoggedTopSet? topSetOf(Map log, DateTime date) {
+  final loggingType = log['logging_type'] as String?;
+  if (loggingType != null && _bodyweightTypes.contains(loggingType)) {
+    return null;
+  }
+
+  double bestW = 0;
+  int bestReps = 0;
+  final setsRaw = log['sets'];
+  if (setsRaw is List) {
+    for (final s in setsRaw) {
+      if (s is! Map) continue;
+      final w = _toDouble(s['weight_kg']);
+      if (w == null || w <= bestW) continue;
+      bestW = w;
+      bestReps = _toInt(s['reps_completed'] ?? s['reps']) ?? 0;
+    }
+  }
+
+  if (bestW <= 0) {
+    // Older rows without a `sets` array — fall back to top-level fields.
+    final w = _extractWeight(log);
+    if (w == null || w <= 0) return null;
+    bestW = w;
+    // `reps_completed` here is cumulative (Σ set reps); a rough proxy.
+    bestReps = _toInt(log['reps_completed']) ?? 0;
+  }
+
+  return LoggedTopSet(date: date, weight: bestW, reps: bestReps);
+}
+
+/// Extract weight from an exercise log entry (top-level fallback).
+double? _extractWeight(Map log) {
+  final loggingType = log['logging_type'] as String?;
+  if (loggingType != null && _bodyweightTypes.contains(loggingType)) {
+    return null; // No weight suggestion for bodyweight exercises
+  }
+  return _toDouble(log['weight_kg']);
+}
+
+double? _toDouble(Object? v) {
+  if (v is double) return v;
+  if (v is int) return v.toDouble();
+  if (v is String) return double.tryParse(v);
+  return null;
+}
+
+int? _toInt(Object? v) {
+  if (v is int) return v;
+  if (v is double) return v.round();
+  if (v is String) return int.tryParse(v);
+  return null;
+}
+
+/// True in a beginner's first 120 days: RAW `fitness_experience` (NOT
+/// effectiveExp, which widens at phase≥3, silently closing the window) and the
+/// training age from `onboarding_completed_at`. A null or malformed date is not
+/// linear. A value of another type throws: the caller owns that.
+bool beginnerLinearOf(Map? profile, DateTime now) {
+  final exp = (profile?['fitness_experience'] as String?) ?? '';
+  final onboardedAt = DateTime.tryParse(
+    (profile?['onboarding_completed_at'] as String?) ?? '',
+  );
+  if (exp != 'beginner' || onboardedAt == null) return false;
+  return now.difference(onboardedAt).inDays < 120;
+}
+
+/// The next load for [exerciseName] in kg, rounded to 0.1, from its [last]
+/// session's top set. [sessions] (any order, [last] included) feed only the
+/// two-bad-days back-off. [decayFactor] scales the start, never the cap.
+double nextLoad({
+  required String exerciseName,
+  required LoggedTopSet last,
+  required List<LoggedTopSet> sessions,
+  required String? repRange,
+  required bool beginnerLinear,
+  required bool graded,
+  required double decayFactor,
+}) {
+  // est-1RM (Epley) — safety ceiling on the LAST-DEMONSTRATED top set,
+  // computed from the ORIGINAL (pre-decay) weight: detraining decay lowers
+  // the STARTING weight, never the true single-rep-max cap.
+  final est1rm = last.reps > 0
+      ? last.weight * (1 + last.reps / 30.0)
+      : last.weight;
+
+  // The decayed `base` REPLACES the logged weight in EVERY branch below —
+  // INCLUDING the <=0 floor — so decay only ever reduces (a floor reset to the
+  // ORIGINAL weight would invert "reduce-only").
+  final base = last.weight * decayFactor;
+
+  // W2.1 (Batch 3b-ii): rep-range-aware graded rule when [graded]; else the
+  // fixed 10/5 rule.
+  var suggested = graded
+      ? _gradedSuggestion(
+          exerciseName,
+          base: base,
+          reps: last.reps,
+          repRange: repRange,
+          beginnerLinear: beginnerLinear,
+          sessions: sessions,
+        )
+      : _fixedSuggestion(exerciseName, base: base, reps: last.reps);
+
+  // Never exceed est-1RM (the pre-decay demonstrated max).
+  if (est1rm > 0 && suggested > est1rm) suggested = est1rm;
+
+  return double.parse(suggested.toStringAsFixed(1));
+}
+
+/// The fixed 10/5 rule: 10 reps or more → progress; 5 to 9 → hold (consolidate
+/// before adding load); below 5 → a small back-off to rebuild quality.
+double _fixedSuggestion(
+  String exerciseName, {
+  required double base,
+  required int reps,
+}) {
+  if (reps >= 10) return base + (_isLowerBody(exerciseName) ? 5.0 : 2.5);
+  if (reps >= 5) return base;
+  return _backOff(exerciseName, base);
+}
+
+/// W2.1 rep-range-aware graded rule (ON-branch only), from the ⑦a [base]:
+/// beginner-linear → always progress; else parse the range and progress at
+/// `hi`, hold within, and back off ONLY on 2 consecutive distinct days below
+/// `lo`. No/invalid range → the fixed 10/5 rule. The Epley clamp is applied by
+/// [nextLoad].
+double _gradedSuggestion(
+  String exerciseName, {
+  required double base,
+  required int reps,
+  required String? repRange,
+  required bool beginnerLinear,
+  required List<LoggedTopSet> sessions,
+}) {
+  final increment = _isLowerBody(exerciseName) ? 5.0 : 2.5;
+  if (beginnerLinear) return base + increment; // linear ramp for true newbies
+
+  final parsed = parseRepRange(repRange);
+  if (parsed == null) {
+    // No/invalid range → verbatim fixed-10/5 semantics.
+    return _fixedSuggestion(exerciseName, base: base, reps: reps);
+  }
+
+  final (lo, hi) = parsed;
+  // Hit the top of the range → progress.
+  if (reps >= hi) return base + increment;
+  if (reps >= lo) return base; // within range → hold
+  // Below the range → back off ONLY if the top-2 most-recent DISTINCT days are
+  // BOTH below `lo` (2-consecutive) — one off day never backs off.
+  final recent = _top2DistinctDays(sessions);
+  final twoConsecutiveBelow =
+      recent.length == 2 && recent.every((s) => s.reps < lo);
+  return twoConsecutiveBelow ? _backOff(exerciseName, base) : base;
+}
+
+/// Back-off magnitude (same as today's fixed rule): −2.5 lower / −1.25 upper,
+/// floored to the (decayed) [base] so it never resets upward.
+double _backOff(String exerciseName, double base) {
+  final backoff = _isLowerBody(exerciseName) ? 2.5 : 1.25;
+  final s = base - backoff;
+  return s <= 0 ? base : s;
+}
+
+/// The 2 most-recent DISTINCT CALENDAR DAYS' top sets (heaviest per day),
+/// newest first — for W2.1's 2-consecutive gate. De-dupes by (y,m,d), NOT
+/// instant, so a same-day re-log (or a legacy full-timestamp row) can't fill
+/// both slots and trip the gate on ONE bad day.
+List<LoggedTopSet> _top2DistinctDays(List<LoggedTopSet> sessions) {
+  final byDay = <String, LoggedTopSet>{};
+  for (final s in sessions) {
+    final ymd = '${s.date.year}-${s.date.month}-${s.date.day}';
+    final ex = byDay[ymd];
+    if (ex == null || s.weight > ex.weight) byDay[ymd] = s;
+  }
+  final days = byDay.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+  return days.take(2).toList();
+}
+
+/// Check if exercise targets lower body (for +5 kg vs +2.5 kg increment).
+bool _isLowerBody(String exerciseName) {
+  final lower = exerciseName.toLowerCase();
+  return _lowerBodyKeywords.any((kw) => lower.contains(kw));
+}
