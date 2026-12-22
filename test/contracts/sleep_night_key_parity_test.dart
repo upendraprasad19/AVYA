@@ -134,21 +134,24 @@ void main() {
           reason: 'no sleep key is built from istDateStr directly');
     });
 
-    test('each sync writer passes ONE instant to its guard and to logSleep',
-        () {
-      // syncSleepOnly
-      expect(sync.contains('final wall = nowWall();'), isTrue);
-      expect(sync.contains('final todayStr = sleepRowDateFor(wall);'), isTrue);
-      expect(
-          RegExp(r"logSleep\(\s*date: wall,").hasMatch(sync), isTrue);
-      // _syncToHiveLocked
-      expect(sync.contains('final sleepWall = nowWall();'), isTrue);
-      expect(
-          sync.contains(r"'sleep_log_${sleepRowDateFor(sleepWall)}'"), isTrue);
-      expect(RegExp(r"logSleep\(\s*date: sleepWall,").hasMatch(sync), isTrue);
-      // No sleep write takes a second clock read.
-      expect(RegExp(r"logSleep\(\s*date: nowWall\(\)").hasMatch(sync), isFalse);
-      expect('logSleep('.allMatches(sync).length, 2);
+    test('the sync has one writer, and it reads the clock once', () {
+      // The permission rules of the read live behind the plugin: source only.
+      expect('logSleep('.allMatches(sync).length, 0);
+      expect('syncSleepNights(fetchSleepSessions)'.allMatches(sync).length, 1);
+      final locked =
+          sync.substring(sync.indexOf('Future<void> _syncToHiveLocked()'));
+      expect('await syncSleepOnly();'.allMatches(locked).length, 1);
+      expect(locked.indexOf('await syncSleepOnly();'),
+          lessThan(locked.indexOf('_checkPermissionsQuietly()')));
+      final fetch = sync.substring(sync.indexOf('fetchSleepSessions('),
+          sync.indexOf('Future<bool> syncSleepOnly()'));
+      expect(fetch.contains('if (kIsWeb) return null;'), isTrue);
+      expect(fetch.contains('requestAuthorization'), isFalse);
+
+      final nights = _stripComments(
+          File('lib/core/services/sleep_nights.dart').readAsStringSync());
+      expect('nowWall()'.allMatches(nights).length, 1);
+      expect(nights.contains('final todayKey = sleepRowDateFor(wall);'), isTrue);
     });
   });
 }

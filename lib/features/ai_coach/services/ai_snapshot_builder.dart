@@ -266,7 +266,7 @@ class AiSnapshotBuilder {
 
       ..._computeDataWindowGrounding(),
       'nutrition_logs_count_7d': _countNutritionLogsLast7Days(),
-      'sleep_logs_count_7d': _countSleepLogsLast7Days(),
+      'sleep_logs_count_7d': _getSleep7d().length,
 
       'today_workout': _getTodayWorkout(prFlags),
       'yesterday_workout': _getYesterdayWorkout(prFlags),
@@ -1174,22 +1174,6 @@ class AiSnapshotBuilder {
     return count;
   }
 
-  int _countSleepLogsLast7Days() {
-    final cutoff = DateTime.now().subtract(const Duration(days: 7));
-    int count = 0;
-    for (final key in _hive.healthBox.keys) {
-      if (!key.toString().startsWith('sleep_log_')) continue;
-      final log = _hive.healthBox.get(key);
-      if (log is! Map) continue;
-      final dateStr = log['date'] as String?;
-      if (dateStr == null) continue;
-      final date = DateTime.tryParse(dateStr);
-      if (date == null || date.isBefore(cutoff)) continue;
-      count++;
-    }
-    return count;
-  }
-
   // ── Workout schedule snapshot helpers ────────────────────────────────────
 
   Map<String, dynamic>? _getTodayWorkout(DevicePrFlags prFlags) {
@@ -1592,20 +1576,11 @@ class AiSnapshotBuilder {
 
   List<Map<String, dynamic>> _getSleep7d() {
     final cutoff = DateTime.now().subtract(const Duration(days: 7));
-    final results = <Map<String, dynamic>>[];
-    for (final key in _hive.healthBox.keys) {
-      if (!key.toString().startsWith('sleep_log_')) continue;
-      final log = _hive.healthBox.get(key);
-      if (log is! Map) continue;
-      final dateStr = log['date'] as String?;
-      if (dateStr == null) continue;
-      final date = DateTime.tryParse(dateStr);
-      if (date == null || date.isBefore(cutoff)) continue;
-      final h = (log['sleep_hours'] as num?) ?? (log['hours'] as num?) ?? 0;
-      results.add({'date': dateStr, 'hours': h.toDouble()});
-    }
-    results.sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
-    return results;
+    return [
+      for (final MapEntry(key: day, value: hours)
+          in HealthReadService.instance.sleepHoursByDay().entries)
+        if (!DateTime.parse(day).isBefore(cutoff)) {'date': day, 'hours': hours},
+    ];
   }
 
   List<Map<String, dynamic>> _getWater7d() {

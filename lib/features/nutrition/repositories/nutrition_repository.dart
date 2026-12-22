@@ -325,9 +325,9 @@ class NutritionRepository {
       if (raw is! Map) continue;
       final log = Map<String, dynamic>.from(raw);
 
-      // Only match sleep entries.
-      final hours = (log['duration_hrs'] as num?)?.toDouble() ??
-          (log['sleep_hours'] as num?)?.toDouble();
+      // Only match sleep entries, by the one row rule (code review of PR 594:
+      // this read `duration_hrs ?? sleep_hours` itself, with no (0, 24] bound).
+      final hours = HealthReadService.sleepHoursOfRow(log);
       if (hours == null) continue;
 
       final dateStr = log['date'] as String?;
