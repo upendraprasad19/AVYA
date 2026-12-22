@@ -51,7 +51,7 @@ class ExerciseLastTryLines extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lastPerf = ref.watch(lastPerformanceProvider(exerciseName));
+    final lastPerf = ref.watch(sessionLastPerformanceProvider(exerciseName));
     if (!lastPerf.hasData) return const SizedBox.shrink();
 
     final children = <Widget>[];

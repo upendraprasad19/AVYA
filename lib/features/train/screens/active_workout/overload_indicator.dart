@@ -21,7 +21,7 @@ class _OverloadIndicator extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lastPerf = ref.watch(lastPerformanceProvider(exerciseName));
+    final lastPerf = ref.watch(sessionLastPerformanceProvider(exerciseName));
     final lastWeight = lastPerf.lastWeight;
 
     // No history or no weight entered — don't show indicator
