@@ -88,6 +88,8 @@ import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/services/notification_prefs_repository.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
+import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
+import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/train/services/session_changes.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
@@ -110,6 +112,7 @@ part 'sync/sync_community.dart';
 part 'sync/sync_health.dart';
 part 'sync/sync_nutrition.dart';
 part 'sync/sync_profile.dart';
+part 'sync/sync_proposals.dart';
 part 'sync/sync_restore_completeness.dart';
 part 'sync/sync_restore_failure_collector.dart';
 part 'sync/sync_resilience.dart';
@@ -1311,6 +1314,9 @@ class SyncService {
       unawaited(_safeRestoreOp(
           'session_changes', restoreSessionChangesIfOwed(userId)));
 
+      // AS3b-1: sends nothing at an ordinary launch (flag off, or nothing owed).
+      unawaited(syncProposalDecisionsAtLaunch(userId));
+
       // Self-heal path for the silent onboarding-sync failures observed
       // 2026-04-17 on icanbefitter@gmail.com. If `completeOnboarding`
       // couldn't land the first two upserts (user_profile + user_progress),
@@ -1666,6 +1672,7 @@ class SyncService {
           // check-in push otherwise only retried on the NEXT check-in.
           _safeRestoreOp('sync_readiness', _syncReadiness(userId)),
           _safeRestoreOp('sync_session_changes', _syncSessionChanges(userId)),
+          _safeRestoreOp('sync_proposal_decisions', syncProposalDecisions(userId)),
         ],
         eagerError: false,
       );
@@ -2287,6 +2294,11 @@ class SyncService {
         await LegacyGoalHealer.run(uid, liveUid: () => _liveUserId);
       }
       _settleRestoreMarker(uid, result, failures);
+      // AS3b-1: a new phone gets the user's decisions right after the sign-in;
+      // no suggestion card shows before they arrived.
+      if (result.succeeded && uid != null) {
+        unawaited(syncProposalDecisions(uid));
+      }
       return result;
     } finally {
       // OI-287: the swap count is part of the sign-in restore too (a sign-out

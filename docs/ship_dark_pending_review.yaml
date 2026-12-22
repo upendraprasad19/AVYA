@@ -232,16 +232,19 @@ pending:
       enable_captains_log OFF: neither proposals provider is created, Home and
       the Captain's Log draw no card (test/contracts/proposals_flag_off_identity_test.dart).
       The only writer is the debug-only dev panel; sign-out clears configBox.
-      ORDER: must not flip before AS3b (the decision log, its outbox and
-      table) has merged: until then a decision lasts until the app is closed.
-      AS3b's writer must refuse the debug `fixture` code. FLIP: its own commit
+      ORDER: must not flip before AS3b-2 (the PRO key, the list of stopped
+      cards) has merged. AS3b-1 (docs/plans/athlete-state-as3b1-decision-log.md)
+      stores and syncs the decisions behind this flag: OFF means no request and
+      no write (test/sync/proposal_decisions_sync_test.dart); after the flip the
+      op always runs, one read per sweep. FLIP: its own commit
       with the full x2 review, bpass: accepted and the founder's go on the
       words (lib/core/copy/proposal_copy.dart) and the return days; an ask
       (n6, r1: no Gentle) shows a lone FULL button and a "Full: ..." line,
       so the landing that first proposes an ask brings its own label.
       DELETION LIST: proposals_flag.dart, the dev-panel row and toggle, the
       condition of the two mount lines (home_screen.dart, captains_log_screen.dart),
-      the flag's clause in proposal_decisions_provider.dart, the OFF half of
+      the flag's clause in proposal_decisions_provider.dart and in
+      sync/sync_proposals.dart (two), the OFF half of
       the tests above.
 
   - flag: enable_learned_next_load

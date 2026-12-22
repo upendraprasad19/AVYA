@@ -159,6 +159,8 @@ const _engine = <String>[
   'lib/features/train/services/exercise_pr_series.dart',
   // OI-718: the pushed row and the restore merge of the session changes store.
   'lib/features/train/services/session_changes.dart',
+  // AS3b-1: the decision log: the pushed row, the merge, the refusal rule.
+  'lib/features/profile/services/proposal_decision_store.dart',
   // Programme step 6d-i (B-pass fold): the logged-unknown marker rules; the legacy
   // restore merge (nutritionMergedSlotRow) derives the merged row's entry key through them.
   // Step 6d-ii: the slot sync engine, merge and remote files also import them (the
@@ -197,6 +199,11 @@ const _declined = <String, String>{
       'ever normalises or rewrites diet_preference through this file, it '
       'stops being declined-eligible',
   // --- lib/core/utils/ ---
+  'lib/core/utils/day_key.dart':
+      'parses and writes a yyyy-MM-dd key (parseDayKey, dayKeyOf): '
+      'proposal_decision_store.dart checks with it that an event\'s day is a '
+      'real date before it is stored; the day itself comes from istTodayStr. '
+      'A pure date helper of many screens, pinned by its own tests (AS3b-1)',
   'lib/core/utils/nutrition_targets_resolver.dart':
       'computes the shown nutrition targets. target_history_service.dart '
       '(engine file, for the restore merge of the target history) imports it '
@@ -399,6 +406,23 @@ const _declined = <String, String>{
       'so platform would turn them all into full pipeline runs; it keeps its '
       'feature-tier rule. If the engine ever calls anything else from it, or it '
       'starts writing cloud rows, it stops being declined-eligible',
+  'lib/features/profile/services/proposals_flag.dart':
+      'the switch of the suggestion card: sync_proposals.dart reads '
+      'ProposalsFlag.enabled and does nothing at all while it is off. It can '
+      'only stop the pass, never choose a value or a row, and the flip deletes '
+      'the file. If it ever decides WHAT is pushed, it stops being '
+      'declined-eligible (AS3b-1)',
+  'lib/features/profile/services/proposal_catalogue.dart':
+      'the closed list of proposals and which may be raised: '
+      'proposal_decision_store.dart (engine file) uses only its ProposalCode '
+      'enum, to write a code and to skip one it does not know. returnDaysOf '
+      'and raisable decide what the card shows, never what is pushed; '
+      'renaming a code would orphan stored events, so that edit takes the '
+      'platform pipeline by hand (AS3b-1)',
+  'lib/features/profile/services/proposal_engine.dart':
+      'which cards are open today: proposal_decision_store.dart uses only its '
+      'types (ProposalDecision, its kind and variant) to hand the events over; '
+      'openProposals runs after the log is read and pushes nothing (AS3b-1)',
   'lib/features/profile/services/profile_target_recompute.dart':
       'a computation applied to the merge winners: sync_profile.dart gates the '
       'restore recompute with derivedTargetInputsChanged and calls '

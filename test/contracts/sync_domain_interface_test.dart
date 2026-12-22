@@ -251,6 +251,10 @@ void main() {
         'ProfileNow',
         'ProgressNow',
         'NotificationsInboxEntry',
+        // AS3b-1: one op sends the owed decisions and reads all rows back; the
+        // second name is its launch condition.
+        'ProposalDecisions',
+        'ProposalDecisionsAtLaunch',
         // Slice C2: @visibleForTesting entry point that runs the push half of
         // user_progress (_syncUserProgress) for the week-marker behavioral test;
         // restore is _restoreUserProgress.

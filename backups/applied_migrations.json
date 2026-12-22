@@ -1753,5 +1753,14 @@
     "diagnose": "n/a",
     "slug": "client_error_batches",
     "note": "Scale and cost Phase 1 (founder go in chat 2026-12-22, PR 590). Adds the nullable client_errors.event_at and alters ops_alerts_30min (jobid 43) so the spike rule counts moments on coalesce(event_at, created_at). Reviewed as the draft test/sql/client_error_batches_draft.sql (plan reviewed three times, B-pass docs/reviews/9d6d0f970-review.md), copied byte for byte and rehearsed on this exact file on PGlite 0.6.4 (14 checks; two mutants caught). Before the apply the live job was byte-equal to migration 147's body without its comment lines (md5 2e7d5b65633caedacd3760e86268ab8d), so nothing unrecorded was overwritten. Applied via MCP apply_migration (schema_migrations version 20261222071146); the sent statement is this file without its trailing comment block (post-apply checks and rollback). Live read after: event_at timestamptz nullable, column 10; job 43 active, */30 schedule, command md5 b2e71d557b6f24988dacfb727b401efa = this file's body; both policies unchanged; authenticated can insert event_at. Rollback: inline (revert the app first)."
+  },
+  {
+    "migration": "218",
+    "applied_at": "2026-12-22T18:16:37+05:30",
+    "hash": "sha256:53f2e5e101d652125831d31ca668f9453509be5198d17426003fd89e6c5f311b",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "n/a",
+    "slug": "user_proposal_decisions",
+    "note": "AS3b-1 (founder go in chat 2026-12-22). New empty table public.user_proposal_decisions: one row per tap on a suggestion card, per change taken back, per measured outcome. Own-row select and insert for authenticated, no update or delete for clients, FK cascade from users, updated_at / deleted_at / index (user_id, updated_at) for the later incremental pull, one outcome per accept (partial unique index), touch trigger function in private (SECURITY INVOKER, no client execute), one DO block with lock_timeout 5s and a privilege self-check. Reviewed as the draft test/sql/user_proposal_decisions_draft.sql (two review rounds and a confirming pass), copied byte for byte (cmp identical; the file keeps the draft's DRAFT header line), rehearsed on these exact bytes in local docker (test/sql/user_proposal_decisions_local.sh: 52 red mutant runs, 0 survived). Applied via MCP apply_migration (schema_migrations version 20261222124637, stored statement 5945 bytes, md5 equal to the file). Live read after: 13 columns, primary key, foreign key, 7 checks, 3 indexes, RLS on, relacl {postgres=arwdDxtm,service_role=arwdDxtm,authenticated=ar}, no anon entry, 2 policies, 1 trigger, 0 rows, 60 public tables (59 before). Rollback: inline (drop the table, then the function)."
   }
 ]
