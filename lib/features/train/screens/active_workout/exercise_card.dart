@@ -276,7 +276,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
   void _initControllers() {
     final n = _numSets;
     final exercise = widget.exercise;
-    final lastPerf = ref.read(lastPerformanceProvider(exercise.name));
+    final lastPerf = ref.read(sessionLastPerformanceProvider(exercise.name));
 
     // Reps: prefer last session's reps, then parse range to midpoint, then default 8
     // Diagnose 7c3e91: a last-session value above twice the plan's top reps is

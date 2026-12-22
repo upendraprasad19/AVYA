@@ -139,9 +139,27 @@ LastPerformanceData _getLastPerformance(String exerciseName) {
   );
 }
 
+/// AS5a-0 (diagnose 9c4e7a): the LAST line's data. Rebuilds on an account
+/// change (c4055a; `'<anon>'` returns the empty data before any box read,
+/// a2d9f4) and on a finished restore. A workout finished in the app
+/// (`_persistCompletion`) and an edit-sheet save invalidate it.
 final lastPerformanceProvider =
     Provider.family<LastPerformanceData, String>((ref, exerciseName) {
+  final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
+  ref.watch(restoreCompletedTickProvider); // AS5a-0: a finished restore
+  if (token == '<anon>') return const LastPerformanceData();
   return _getLastPerformance(exerciseName);
+});
+
+/// AS5a-0 code review: the LAST the active-workout screen shows. While the
+/// session holds [ActiveWorkoutData.lastBeforeSave] for [exerciseName] (taken
+/// at FINISH), that value: REVIEW WORKOUT compares with the session before
+/// this one. Otherwise [lastPerformanceProvider].
+final sessionLastPerformanceProvider =
+    Provider.family<LastPerformanceData, String>((ref, exerciseName) {
+  final kept = ref.watch(
+      activeWorkoutProvider.select((s) => s.lastBeforeSave[exerciseName]));
+  return kept ?? ref.watch(lastPerformanceProvider(exerciseName));
 });
 
 /// OI-39 (audit-2026-05-17 Hermes C5) — delegates to
@@ -1465,6 +1483,13 @@ class ActiveWorkoutData {
   /// The Red-readiness set drop (`readinessDropEntry`), or null.
   final Map<String, dynamic>? readinessDrop;
 
+  /// AS5a-0 code review (diagnose 9c4e7a): each exercise's LAST as it stood
+  /// before FINISH wrote this session's rows, taken ONCE at the first save
+  /// attempt. REVIEW WORKOUT (and a session whose save failed after writing)
+  /// keeps comparing with the session before this one through
+  /// [sessionLastPerformanceProvider]. Session-only; carried by copyWith.
+  final Map<String, LastPerformanceData> lastBeforeSave;
+
   const ActiveWorkoutData({
     this.workoutDay,
     this.exercises = const [],
@@ -1486,6 +1511,7 @@ class ActiveWorkoutData {
     this.sessionStartedAt,
     this.plannedSnapshot = const [],
     this.readinessDrop,
+    this.lastBeforeSave = const {},
   });
 
   ActiveWorkoutData copyWith({
@@ -1505,6 +1531,7 @@ class ActiveWorkoutData {
     Set<String>? suggestedInputs,
     Set<String>? reopenedExercises,
     Map<String, ChatLoggedExercise>? loggedInChat,
+    Map<String, LastPerformanceData>? lastBeforeSave,
   }) {
     return ActiveWorkoutData(
       workoutDay: workoutDay ?? this.workoutDay,
@@ -1531,6 +1558,7 @@ class ActiveWorkoutData {
       sessionStartedAt: sessionStartedAt,
       plannedSnapshot: plannedSnapshot,
       readinessDrop: readinessDrop,
+      lastBeforeSave: lastBeforeSave ?? this.lastBeforeSave,
     );
   }
 
@@ -2602,6 +2630,29 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
   /// own try: on a disposed notifier (an account switch mid-completion) the
   /// invalidate throws and must not replace the original exception.
   Future<void> _persistCompletion() async {
+    // AS5a-0 code review: keep each exercise's LAST from before this save, so
+    // REVIEW WORKOUT compares with the previous session, not with itself.
+    // A name already kept is never replaced: a retry after a failed save
+    // keeps the first copy (its rows may already be in the box), and only a
+    // lift added or swapped in since is read now (second review pass).
+    final kept = state.lastBeforeSave;
+    final missing = [
+      for (final ex in state.exercises)
+        if (!kept.containsKey(ex.name)) ex.name,
+    ];
+    if (missing.isNotEmpty) {
+      try {
+        state = state.copyWith(lastBeforeSave: {
+          ...kept,
+          for (final name in missing)
+            name: ref.read(lastPerformanceProvider(name)),
+        });
+      } catch (e, st) {
+        // Never blocks the save; review then shows the saved session.
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'persist_completion_last_snapshot'));
+      }
+    }
     try {
       await _persistCompletionWrites();
     } finally {
@@ -2610,6 +2661,14 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
       } catch (e, st) {
         unawaited(ErrorTelemetry.recordNonFatal(e, st,
             reason: 'persist_completion_pr_invalidate'));
+      }
+      // AS5a-0: the LAST line follows the rows just written, also when the
+      // mark failed after them. Its own try, like the PR list above.
+      try {
+        ref.invalidate(lastPerformanceProvider);
+      } catch (e, st) {
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'persist_completion_last_invalidate'));
       }
     }
   }

@@ -5498,6 +5498,8 @@ To do: build the FC2 line from the rank in scope (or drop the address), make the
 
 To do: delete the dead hook (platform-tier file), route the copies through the helper (decide `aiInsightProvider` once), and decide what "LAST" means mid-session.
 
+- **2026-12-22 (AS5a-0, diagnose `9c4e7a`)**: two copies now also invalidate `lastPerformanceProvider`: `_persistCompletion` in `train_provider.dart` (in its `finally`, its own try next to `allExercisePRsProvider`, so a failed mark after the rows were written still refreshes it) and the edit sheet's batch (`edit_workout_log_sheet.dart`). The provider itself watches `authUserIdTokenProvider` (empty on `'<anon>'`) and `restoreCompletedTickProvider`; the launch restore on a device with no workout history does not bump that tick (OI-728); REVIEW WORKOUT keeps comparing with the session before (`sessionLastPerformanceProvider`, code review). Decided there: "LAST" means the latest SAVED session, today's included once saved; in the app no exercise row is written before FINISH. The rest of this entry stays open (the dead hook, routing the copies through the helper, `aiInsightProvider`).
+
 ## OI-377 — Train: WorkoutRepository.getExerciseLogsForDate duplicates the canonical exlog reader WorkoutReadService.exerciseLogsForIstDate
 
 - **Status**: OPEN
@@ -7990,6 +7992,16 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: none seen. A `sleep_logs` row with 0 or more than 24 hours would be "0.0h" or "30h" of sleep to the callout, and no night to the app's screens and coach (CLAUDE.md rule 25: one rule).
 - **Fix**: port the row rule to `_shared/` (values in (0, 24], `duration_hrs` then `sleep_hours`), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; `sleepHoursOf` calls it; deploy with the founder's go.
 - **Tier**: M (Edge Function and a parity fixture).
+
+## OI-728 — The launch restore on a device with no workout history does not bump the restore tick, so a LAST read before it stays empty until a refresh
+
+- **Status**: OPEN
+- **Blocked on**: the order with the other session: `lib/core/services/sync_service.dart` is in the scale and cost hardening programme's phases 1, 2 and 4 (ask the founder who goes first)
+- **Verified**: 2026-12-22, from the code (corrected by the code review of PR 597): `lastPerformanceProvider` (`lib/features/train/providers/train_provider.dart`) watches `restoreCompletedTickProvider` since AS5a-0 (diagnose `9c4e7a`). The tick is bumped only by `SyncService.bumpRestoreCompleted()` (`sync_service.dart:2160`), from the day rollover's `reckonAndNotifyAfterRestore` (`day_rollover_service.dart:202`, also the bump of the restoring screen's heal in `heal_after_restore.dart`, after `restoreFromCloudForUser`), the streak settle (`streak_settle.dart:680`) and the phase advance (`pro_phase_advance.dart:840`, `:853`). One restore writes exercise rows and bumps nothing: `_restoreIfNeeded` (`sync_service.dart:1918`) calls `restoreFromCloud` (`:2077`, exercise logs at `:2100`) when the device has NO local workout history. With history it calls `restoreLightweightAlways` (`:1963`), which writes no exercise rows. The sync-domain restores (`restoreExerciseLogsForSyncDomain`) run only from tests (their flags default off). Not run on a device
+- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a-next-weight` (AS5a-0 plan, the named limit; the founder's 2026-11-12 rule: a finding becomes an OI)
+- **Symptom**: on a device with no workout history whose launch restore brings rows in (not through the restoring screen), a lift whose LAST was read before that restore finished shows no LAST until the next workout finished in the app, a tick bump or a restart. Rare; not seen.
+- **Fix**: bump the tick at the end of a launch `restoreFromCloud` that wrote rows, with a test that restores a row after LAST was read and reads it back. Check every other watcher of the tick (`home_provider.dart`) for the extra rebuild.
+- **Tier**: M (`sync_service.dart` is `account` tier).
 
 ## OI-723 — Remove the unbatched telemetry path and the disable_telemetry_batching switch
 

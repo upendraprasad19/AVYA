@@ -188,7 +188,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/train/providers/day_swap_provider.dart': 2,
   'lib/features/train/providers/phase_build_running_provider.dart': 1,
   'lib/features/train/providers/preview_plan_provider.dart': 1,
-  'lib/features/train/providers/train_provider.dart': 6,
+  'lib/features/train/providers/train_provider.dart': 7,
   'lib/features/train/providers/video_render_provider.dart': 1,
   'lib/features/train/widgets/swap_confirm_sheet.dart': 1,
   'lib/shared/mixins/hive_tab_scaffold.dart': 1,
@@ -523,6 +523,25 @@ List<_Case> _cases() => <_Case>[
       'logging_type': 'weight_reps',
     }),
     isSeeded: (v) => v is List && v.isNotEmpty,
+  ),
+  _Case(
+    // AS5a-0: the LAST line's data; '<anon>' returns the empty data before
+    // the exlog read.
+    "lastPerformanceProvider('Deadlift')",
+    lastPerformanceProvider('Deadlift'),
+    isEmpty: (v) => v is LastPerformanceData && !v.hasData,
+    seed: () => HiveService.instance.workoutBox.put('exlog_${_today}_aaaa0005', {
+      'exercise_name': 'Deadlift',
+      'weight_kg': 120.0,
+      'reps_completed': 5,
+      'set_number': 1,
+      'date': _today,
+      'logging_type': 'weight_reps',
+      'sets': [
+        {'weight_kg': 120.0, 'reps': 5},
+      ],
+    }),
+    isSeeded: (v) => v is LastPerformanceData && v.lastWeight == 120.0,
   ),
   _Case(
     // Reads nutritionBox / healthBox / workoutBox / userBox in one pass; its
