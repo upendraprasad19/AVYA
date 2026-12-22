@@ -5498,6 +5498,8 @@ To do: build the FC2 line from the rank in scope (or drop the address), make the
 
 To do: delete the dead hook (platform-tier file), route the copies through the helper (decide `aiInsightProvider` once), and decide what "LAST" means mid-session.
 
+- **2026-12-22 (AS5a-0, diagnose `9c4e7a`)**: two copies now also invalidate `lastPerformanceProvider`: `_persistCompletion` in `train_provider.dart` (in its `finally`, its own try next to `allExercisePRsProvider`, so a failed mark after the rows were written still refreshes it) and the edit sheet's batch (`edit_workout_log_sheet.dart`). The provider itself watches `authUserIdTokenProvider` (empty on `'<anon>'`) and `restoreCompletedTickProvider`; the launch restore does not bump that tick (OI-728). Decided there: "LAST" means the latest SAVED session, today's included once saved; in the app no exercise row is written before FINISH. The rest of this entry stays open (the dead hook, routing the copies through the helper, `aiInsightProvider`).
+
 ## OI-377 — Train: WorkoutRepository.getExerciseLogsForDate duplicates the canonical exlog reader WorkoutReadService.exerciseLogsForIstDate
 
 - **Status**: OPEN
@@ -7990,3 +7992,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: none seen. A `sleep_logs` row with 0 or more than 24 hours would be "0.0h" or "30h" of sleep to the callout, and no night to the app's screens and coach (CLAUDE.md rule 25: one rule).
 - **Fix**: port the row rule to `_shared/` (values in (0, 24], `duration_hrs` then `sleep_hours`), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; `sleepHoursOf` calls it; deploy with the founder's go.
 - **Tier**: M (Edge Function and a parity fixture).
+
+## OI-728 — The launch restore does not bump the restore tick, so LAST misses another device's workout until a refresh
+
+- **Status**: OPEN
+- **Blocked on**: the order with the other session: `lib/core/services/sync_service.dart` is in the scale and cost hardening programme's phases 1, 2 and 4 (ask the founder who goes first)
+- **Verified**: 2026-12-22, from the code: `lastPerformanceProvider` (`lib/features/train/providers/train_provider.dart`) watches `restoreCompletedTickProvider` since AS5a-0 (diagnose `9c4e7a`). The tick is bumped only by `SyncService.bumpRestoreCompleted()` (`sync_service.dart:2160`), called from the restoring screen's heal (`heal_after_restore.dart`), the day rollover (`day_rollover_service.dart:202`), the streak settle (`streak_settle.dart:680`) and the phase advance (`pro_phase_advance.dart:840`, `:853`). The launch restore (`_restoreIfNeeded`, `sync_service.dart:1918`, which calls `restoreFromCloud`, `:2077`) and `restoreLightweightAlways` (`:1963`) write rows and never bump it. Not run on a device
+- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a-next-weight` (AS5a-0 plan, the named limit; the founder's 2026-11-12 rule: a finding becomes an OI)
+- **Symptom**: a workout logged on ANOTHER device and pulled in by the launch restore shows in the Train LAST line only after the next workout finished in the app, a tick bump or a restart (the provider is cached per lift until then).
+- **Fix**: bump the tick at the end of a launch restore that wrote rows (or have `lastPerformanceProvider` watch a signal the restore already raises), with a test that restores a newer row and reads LAST. Check every other watcher of the tick (`home_provider.dart`) for the extra rebuild.
+- **Tier**: M (`sync_service.dart` is `account` tier).

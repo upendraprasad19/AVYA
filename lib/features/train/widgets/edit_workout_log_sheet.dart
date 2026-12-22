@@ -156,6 +156,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     container.invalidate(streakProvider);
     container.invalidate(todayWorkoutProvider);
     container.invalidate(allExercisePRsProvider);
+    container.invalidate(lastPerformanceProvider); // AS5a-0: the LAST line
 
     if (!mounted) return;
 
