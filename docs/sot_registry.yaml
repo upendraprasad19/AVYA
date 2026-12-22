@@ -176,8 +176,8 @@ concepts:
         fields_read: [date, exercise_name, sets, weight_kg, reps_completed, logging_type]
         notes: Reads exlog_* rows for the AI snapshot's recent_logs section.
       - file: lib/shared/repositories/plan_engine/progression_resolver.dart
-        line_range: 72-117
-        method: ProgressionResolver weight scan
+        line_range: 72-109
+        method: ProgressionResolver weight scan (weight, reps and type through topSetOf, next_load.dart)
         semantic: max
         fields_read: [date, exercise_name, weight_kg, logging_type]
         notes: Walks the last 28 days of exlog_* rows to seed starting weights for the next phase.
@@ -321,8 +321,8 @@ concepts:
         semantic: aggregated
         fields_read: [date]
       - file: lib/shared/repositories/plan_engine/progression_resolver.dart
-        line_range: 72-117
-        method: ProgressionResolver weight scan
+        line_range: 72-109
+        method: ProgressionResolver weight scan (weight, reps and type through topSetOf, next_load.dart)
         semantic: max
         fields_read: [date, exercise_name, weight_kg]
     reader_allow_files:
@@ -2881,7 +2881,7 @@ concepts:
         fields_read: [sets (canonical) OR sets_detail (legacy)]
       - file: lib/shared/repositories/plan_engine/progression_resolver.dart
         line_range: 35-187
-        method: ProgressionResolver.resolve
+        method: ProgressionResolver.resolve (weight, reps and type through topSetOf, next_load.dart)
         semantic: max
         fields_read: [date, exercise_name, exercise_id, logging_type, weight_kg]
         notes: >-
@@ -6357,8 +6357,8 @@ concepts:
         semantic: flag-check
         fields_read: [date]
       - file: lib/shared/repositories/plan_engine/progression_resolver.dart
-        line_range: 72-117
-        method: ProgressionResolver.resolve (28d best-weight scan)
+        line_range: 72-109
+        method: ProgressionResolver.resolve (best-weight scan; weight, reps and type through topSetOf, next_load.dart)
         semantic: max
         fields_read: [date, exercise_name, weight_kg, logging_type]
         notes: Reads exlog_* over the last 28 days for next-phase starting weights — not strictly "is_pr" but uses the same prefix.

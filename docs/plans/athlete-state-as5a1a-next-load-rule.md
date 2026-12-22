@@ -9,7 +9,7 @@ Why now: AS5a-1b shows this rule on the Train screen. Without the move the Train
 New `lib/shared/repositories/plan_engine/next_load.dart`: no Hive, no clock, no Flutter; imports `models.dart` only.
 
 - `LoggedTopSet {DateTime date; double weight; int reps}`.
-- `LoggedTopSet? topSetOf(Map log, DateTime date)`: `_topSet` with `_extractWeight`, `_toDouble`, `_toInt`, `_bodyweightTypes`, the lines unchanged; the date is the row's, parsed by the caller (today a placeholder is replaced by the caller).
+- `LoggedTopSet? topSetOf(Map log, DateTime date)`: `_topSet` with `_toDouble`, `_toInt`, `_bodyweightTypes`, the lines unchanged (`_extractWeight`'s second type check could never run and is gone); the date is the row's, parsed by the caller (today a placeholder is replaced by the caller).
 - `bool beginnerLinearOf(Map? profile, DateTime now)`: the profile lines unchanged, casts included. A wrong type throws as today and the caller catches it.
 - `double nextLoad({required String exerciseName, required LoggedTopSet last, required List<LoggedTopSet> sessions, required String? repRange, required bool beginnerLinear, required bool graded, required double decayFactor})`: est-1RM of the undecayed set, base = weight x decayFactor, the graded rule or the fixed 10/5 rule, the cap, 0.1 rounding; with `_gradedSuggestion`, `_backOff`, `_top2DistinctDays`, `_isLowerBody` and its keywords.
 

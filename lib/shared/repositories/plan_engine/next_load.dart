@@ -72,7 +72,7 @@ LoggedTopSet? topSetOf(Map log, DateTime date) {
 
   if (bestW <= 0) {
     // Older rows without a `sets` array — fall back to top-level fields.
-    final w = _extractWeight(log);
+    final w = _toDouble(log['weight_kg']);
     if (w == null || w <= 0) return null;
     bestW = w;
     // `reps_completed` here is cumulative (Σ set reps); a rough proxy.
@@ -80,15 +80,6 @@ LoggedTopSet? topSetOf(Map log, DateTime date) {
   }
 
   return LoggedTopSet(date: date, weight: bestW, reps: bestReps);
-}
-
-/// Extract weight from an exercise log entry (top-level fallback).
-double? _extractWeight(Map log) {
-  final loggingType = log['logging_type'] as String?;
-  if (loggingType != null && _bodyweightTypes.contains(loggingType)) {
-    return null; // No weight suggestion for bodyweight exercises
-  }
-  return _toDouble(log['weight_kg']);
 }
 
 double? _toDouble(Object? v) {

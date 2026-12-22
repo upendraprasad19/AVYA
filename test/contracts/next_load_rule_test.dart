@@ -164,6 +164,8 @@ void main() {
     test('no usable set falls back to the row; no weight is null', () {
       final t = _top({'weight_kg': 50, 'reps_completed': 24.0})!;
       expect((t.weight, t.reps), (50, 24));
+      expect(_top({'weight_kg': 50, 'reps_completed': 11.6})!.reps, 12,
+          reason: 'a stored fraction rounds, it is not cut');
       expect(_top({'weight_kg': 0, 'sets': <dynamic>[]}), isNull);
       expect(_top({'weight_kg': -5}), isNull);
       expect(_top(const {}), isNull);

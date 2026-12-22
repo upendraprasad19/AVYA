@@ -157,6 +157,8 @@ Future<void> _writeFixtures() async {
   // 6. Ids: newer than the name row, older, same day, duplicated, id only.
   for (final (label, nameAgo, idAgo) in [
     ('id newer', 6, 2), ('id older', 2, 6), ('id same day', 3, 3), //
+    // The two rows sit in different decay bands: the chosen row's date counts.
+    ('id newer, other band', 9, 3), ('id older, other band', 3, 30),
   ]) {
     for (final reps in [4, 9, 12]) {
       final id = 'E$label$reps';
@@ -280,6 +282,13 @@ void main() {
     expect(m.keys.where((k) => k.contains('bad dates')), isEmpty);
     expect(m.keys.where((k) => k.contains('never logged')), isEmpty);
     expect(m.keys.where((k) => k.contains('id only')), hasLength(1));
+  });
+
+  test('one row whose date is not text: both give up on every lift', () async {
+    await HiveService.instance.workoutBox.put('exlog_zzz_bad',
+        {'exercise_name': _names.first, 'date': 20260701, ..._sets(60, 12)});
+    expect(_new(2), _old(2));
+    expect(_new(2), isEmpty, reason: 'the cast throws; the outer catch owns it');
   });
 
   test('phase 1 answers nothing, and a closed box answers nothing', () async {

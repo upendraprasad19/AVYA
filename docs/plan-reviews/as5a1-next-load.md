@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/93659d568-review.md
 ---
 
 # Plan-review record: AS5a-1a, the next-weight rule becomes one pure function
@@ -20,3 +21,5 @@ It states what the seats reported.
 **Confirming pass (the same two seats, on the split plans).** This plan: converged, 0 P0 to P2, 3 P3 each, folded.
 
 **Tier.** L: live plan-engine code with no switch and no intended change of output. Nothing server-side, nothing deployed.
+
+**B-pass.** A Sonnet seat on `93659d568`: no difference between the old and the new resolver found; 0 P0 to P2, 6 P3 (two unpinned choices, one unreachable line, coverage limits, registry wording), fixed in the acceptance commit. Accepted by the author under the founder's delegation.
