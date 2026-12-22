@@ -119,7 +119,7 @@ write `app_metadata`. Read from `currentUser.appMetadata`, so it costs no query 
 refresh (about an hour) or sign-in. Until then debug events are queued as product events. The SQL merges with
 `||`, never replaces. Missing or unreadable means off. Sampling stays at 0 % and is not built.
 
-### 3.6 Migration (draft `test/sql/client_error_batches_draft.sql`; number 217 is reserved)
+### 3.6 Migration (`supabase/migrations/217_client_error_batches.sql`, applied live 2026-12-22 12:41 IST)
 1. `ALTER TABLE client_errors ADD COLUMN event_at timestamptz` (nullable).
 2. `cron.alter_job` for `ops_alerts_30min`, in migration 147's exact shape: both
    `date_trunc('second', created_at)` become `date_trunc('second', coalesce(event_at, created_at))`. The one-hour

@@ -23,4 +23,4 @@ twice; the column is nullable timestamptz; the job keeps its id and schedule; th
 insert works as the user, a resent id is ignored, another user's row is refused (42501), a bad `event_at` is 22007; 40
 errors in one batch raise the spike alert and 40 old-style rows in one second do not; the rollback restores the old command
 and drops the column. Two deliberate breaks (alert back on `created_at`; `ADD COLUMN` without `IF NOT EXISTS`) were caught.
-Not run on the live database.
+Applied live as migration 217 on 2026-12-22 at 12:41 IST with the founder's go.

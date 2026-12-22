@@ -53,7 +53,7 @@ void main() {
       '— the d2c9f4 recurrence-class defect', () {
     expect(
       body.contains(
-        "COUNT(DISTINCT (coalesce(user_id::text, 'anon'), left(coalesce(error_message, ''), 200), date_trunc('second', created_at)))",
+        "COUNT(DISTINCT (coalesce(user_id::text, 'anon'), left(coalesce(error_message, ''), 200), date_trunc('second', coalesce(event_at, created_at))))",
       ),
       isTrue,
       reason: 'a bare COUNT(*) or COUNT(DISTINCT user_id) would let one '
@@ -87,7 +87,7 @@ void main() {
     // widen users/server_events back open) without discussion — that
     // decision is independent of any one op_type's name.
     final cntDef =
-        "COUNT(DISTINCT (coalesce(user_id::text, 'anon'), left(coalesce(error_message, ''), 200), date_trunc('second', created_at))) AS cnt,";
+        "COUNT(DISTINCT (coalesce(user_id::text, 'anon'), left(coalesce(error_message, ''), 200), date_trunc('second', coalesce(event_at, created_at)))) AS cnt,";
     expect(body.contains(cntDef), isTrue,
         reason: 'cnt column definition drifted from its expected form');
     expect(body.contains('$cntDef FILTER'), isFalse,
@@ -199,7 +199,7 @@ void main() {
     // cannot bleed into a neighboring clause.
     expect(
       body.contains(
-        "COUNT(DISTINCT (coalesce(user_id::text, 'anon'), left(coalesce(error_message, ''), 200), date_trunc('second', created_at))) FILTER ( WHERE coalesce(error_code, '') NOT IN ('event', 'info') AND error_message ~* '(PGRST00[0-9]|57014|canceling statement due to statement timeout|WORKER_RESOURCE_LIMIT|status(Code)?: ?5[0-9]{2})' ) AS server_events",
+        "COUNT(DISTINCT (coalesce(user_id::text, 'anon'), left(coalesce(error_message, ''), 200), date_trunc('second', coalesce(event_at, created_at)))) FILTER ( WHERE coalesce(error_code, '') NOT IN ('event', 'info') AND error_message ~* '(PGRST00[0-9]|57014|canceling statement due to statement timeout|WORKER_RESOURCE_LIMIT|status(Code)?: ?5[0-9]{2})' ) AS server_events",
       ),
       isTrue,
       reason: 'server_events FILTER must also require exception-shaped rows '

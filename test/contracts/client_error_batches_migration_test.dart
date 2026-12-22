@@ -1,5 +1,4 @@
-// The batched-telemetry migration (plan scale1-telemetry-batching 3.6). Reads
-// the applied migration once it exists, else its draft.
+// The batched-telemetry migration 217 (plan scale1-telemetry-batching 3.6).
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,12 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/cron_job_body_reader.dart';
 
 void main() {
-  final applied = numberedMigrations()
-      .where((f) => f.path.endsWith('_client_error_batches.sql'));
-  final sql = stripSqlLineComments((applied.isNotEmpty
-          ? applied.first
-          : File('test/sql/client_error_batches_draft.sql'))
-      .readAsStringSync());
+  final sql = stripSqlLineComments(
+      File('supabase/migrations/217_client_error_batches.sql')
+          .readAsStringSync());
   final before = stripSqlLineComments(
       File('supabase/migrations/147_alert_client_errors_spike_breadth.sql')
           .readAsStringSync());
