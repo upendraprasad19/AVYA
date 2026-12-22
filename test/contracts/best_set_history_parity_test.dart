@@ -167,7 +167,14 @@ void main() {
       });
       for (final cutoff in ['2026-01-01', '2026-03-15', '2026-07-11', '2027']) {
         final old = _oldByDate(box(), cutoff: cutoff);
-        expect(buildE1rmByDate(box(), cutoff: cutoff), old, reason: cutoff);
+        final now = buildE1rmByDate(box(), cutoff: cutoff);
+        expect(now, old, reason: cutoff);
+        // Map equality ignores the order, and the scans walk it.
+        expect(now.keys.toList(), old.keys.toList(), reason: cutoff);
+        for (final name in old.keys) {
+          expect(now[name]!.keys.toList(), old[name]!.keys.toList(),
+              reason: '$cutoff $name');
+        }
       }
       expect(_oldByDate(box(), cutoff: '2026-01-01').keys,
           {'Bench', 'bench', 'Squat', 'Row'});

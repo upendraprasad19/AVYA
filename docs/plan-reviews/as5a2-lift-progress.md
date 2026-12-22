@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/950864d44-review.md
 ---
 
 # Plan-review record: AS5a-2, lift progress in the Captain's Log, dark
@@ -20,3 +21,5 @@ It states what the seats reported.
 **Confirming pass (the round-2 seat, on v3).** 0 P0 and 0 P1, 1 P2, 4 P3, plan wording and one signature. Folded in v3.1.
 
 **Tier.** L: plan-engine code. The entry is behind `enable_captains_log`, default OFF. The refactor of the history loop is live and proven identical against the frozen old bodies. Nothing server-side, nothing deployed.
+
+**B-pass (one fresh seat, on `950864d44`, CI green).** 0 P0 to P2, 2 P3, both closed in the next commit.
