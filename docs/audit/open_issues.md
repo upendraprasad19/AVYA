@@ -7511,15 +7511,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: nobody has used the app with Android's screen reader on, or with the system font size at its largest. The dark theme, gold-on-dark text and fixed-size Wardroom cards are where a large font clips or overflows and where an icon-only button has no spoken name. This entry is the MEASUREMENT; what it finds becomes its own entries (founder rule 2026-11-12).
 - **Done when**: one pass with TalkBack on, and one with the font size at maximum, over the five tabs, onboarding, the paywall and the active workout; every control that is not announced, every clipped or overflowing text and every unreachable action is listed with its screen; each finding is fixed or filed.
 
-## OI-632 — CI integration job runs against the live deployed backend, never the pull request's own migrations and Edge Functions: a disposable Supabase per backend-changing pull request
-
-- **Status**: OPEN
-- **Blocked on**: none technical; a founder scheduling call (the largest of the 2026-12-06 filings, ranked after the launch blockers)
-- **Verified**: 2026-12-06 · read at `main` `2bba0ee`: the `Supabase Integration Tests` job in `.github/workflows/test.yml` signs in as ONE shared QA account against the project in the `SUPABASE_URL` secret (the live project) and ran both test steps green on run 47664192678; the Deno job tests function code with no backend; 23 `test/sql/*_local.sh` scripts rehearse single migrations in a throwaway `supabase/postgres` container, by hand, and none is called from the workflow; `supabase/config.toml` exists.
-- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `review-board-filings` (the external review of `2bba0ee`, tests section; founder: "Yes, file the five entries")
-- **What**: a pull request that changes a migration or an Edge Function is tested against the backend that is ALREADY deployed, so CI proves the new app still works with the old server, never that the new app, the new functions and the new migration work together. That is first seen after the live apply. The per-migration docker rehearsals cover one migration's SQL, not the app against it.
-- **Done when**: a pull request that touches `supabase/migrations/` or `supabase/functions/` runs the integration tests against a backend built from THAT pull request (migrations replayed from zero, its functions served), with no live secret; a pull request that touches neither says "skipped", not green; the first step is a measurement, whether the migrations replay from zero at all, and what it finds becomes its own entries. The `supabase` CLI is signed in to the wrong account on the founder's machines (CLAUDE.md 2a): the job must not need a login.
-
 ## OI-666 — 43 tests in 9 files fail on the founder's Windows laptop and pass in Linux CI: path separators in contract tests, land_pr.sh cannot listen for SIGTERM, and sync_with_main e2e expectations; CI cannot see any of it
 
 - **Status**: OPEN
@@ -7981,6 +7972,26 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause**: the expected rects (`test/contracts/your_foods_empty_line_no_overflow_test.dart:100-101`) were measured on Linux; the Windows test host lays out the same text about 0.24 px wider.
 - **Fix** (the plan chooses): measure the 'before the fix' picture in the same run instead of pinning numbers, or keep per-platform values. Never widen the tolerance alone: the test exists to see a small shift.
 - **Tier**: S (one test file).
+
+## OI-732 — Migration 067 is recorded as applied but the columns it drops are still on live
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-22 · live `information_schema` read: 6 of the 17 columns checked, all 6 present; the replay from zero lacked all 17
+- **Identified**: 2026-12-22 · plan review of OI-632, branch `oi632-ci-local-supabase`
+- **What**: `backups/applied_migrations.json` says 067 (`drop_dead_columns`) was applied on 2026-05-16. Migration 097 later indexes two of the columns, so something still uses them or brought them back. Same class as OI-272 (nothing checks the ledger against live).
+- **Fix**: find out which of the 17 are read or written today; then either drop the dead ones with a new migration or correct the record. Never edit 067.
+- **Tier**: L (schema), after a read-only look.
+
+## OI-733 — Two Deno test files hold the live project address with a dummy key
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-22 · grep: `alert-critical-notify/index_test.ts` and `telegram-admin-bot/index_test.ts`; not run
+- **Identified**: 2026-12-22 · branch `oi632-ci-local-supabase`
+- **What**: `SUPABASE_URL` is set to the live address in Deno tests that run with network access. A client that a test forgets to replace would call the live project (the key is a dummy, so it would get a 401).
+- **Fix**: use an address that cannot answer (`http://127.0.0.1:9`), and a test that refuses the live address under `supabase/functions/**/*_test.ts`.
+- **Tier**: S.
 
 ## OI-721 — A workout log's duration_seconds has two meanings (Active Workout: the session's elapsed time; coach chat card: the sum of timed and cardio exercise durations), stored the same way: no usual session length can be learned from it
 

@@ -26,6 +26,8 @@ const List<String> requiredSuccessJobs = <String>[
   'Deno Edge-Function tests',
   'Audit Gates',
   'Build Check (APK)',
+  // Runs on a throwaway database without secrets, so it has no reason to skip (OI-632).
+  'Supabase Integration Tests',
 ];
 
 /// Jobs that run only on a push to main (`if: github.event_name == 'push' &&
@@ -36,18 +38,8 @@ const List<String> skippedOkJobs = <String>[
   'Plan-review record (>=account merge-to-main)',
 ];
 
-/// Jobs that run on EVERY pull request but may be `skipped` by their own `if:`
-/// (the integration job skips a Dependabot or fork run, which gets no secrets;
-/// OI-527). `success` or `skipped` pass. Unlike [skippedOkJobs] a MISSING
-/// check-run and a job with ONLY cancelled runs refuse, as "not finished": the
-/// job waits its turn in a concurrency group shared by every pull request, and
-/// a head with no result for it has not been tested against the live backend.
-const List<String> prTimeSkippableJobs = <String>[
-  'Supabase Integration Tests',
-];
-
 /// Every job name that has its own rule in [evaluateCheckRuns].
-const List<String> _namedJobs = <String>[...requiredSuccessJobs, ...skippedOkJobs, ...prTimeSkippableJobs];
+const List<String> _namedJobs = <String>[...requiredSuccessJobs, ...skippedOkJobs];
 
 /// Matrix jobs, listed by the `name:` TEMPLATE they carry in test.yml. A matrix
 /// leg's check-run is named after the expanded template (`Unit Tests shard 1/4`),
@@ -261,19 +253,6 @@ CiJudgement classifyCheckRuns(List<Map<String, dynamic>>? runs) {
     }
   }
 
-  for (final n in prTimeSkippableJobs) {
-    final r = latest[n];
-    if (r == null) {
-      add(
-          onlyCancelled.contains(n)
-              ? '"$n" has only cancelled runs'
-              : '"$n" has no check-run (it runs on every pull request: sync the branch or re-run the job)',
-          isRed: false);
-    } else if (!_completed(r) || (_conclusion(r) != 'success' && _conclusion(r) != 'skipped')) {
-      add('"$n" ${describe(r)} (allowed: success or skipped)', isRed: _completed(r));
-    }
-  }
-
   // Any OTHER GitHub-Actions check (a matrix shard, a job added later) must not
   // be red or still running either -- the five names above are a floor, not a
   // ceiling.
@@ -301,7 +280,9 @@ CiJudgement classifyCheckRuns(List<Map<String, dynamic>>? runs) {
 /// `.github/workflows/test.yml`, so a PR that edits it can make a required job
 /// green without proving anything. Merging such a PR needs a deliberate
 /// acknowledgement (`--allow-workflow-change`) after its diff has been read.
-bool isCiConfigPath(String path) => path.startsWith('.github/');
+/// `scripts/ci/` and `supabase/local/` build the integration job's database: the same reason.
+bool isCiConfigPath(String path) =>
+    path.startsWith('.github/') || path.startsWith('scripts/ci/') || path.startsWith('supabase/local/');
 
 /// Judges the changed-file list. [files] null (unreadable) refuses.
 MergeDecision evaluateChangedFiles(List<String>? files, {required bool allowWorkflowChange}) {
@@ -312,7 +293,7 @@ MergeDecision evaluateChangedFiles(List<String>? files, {required bool allowWork
   final ci = files.where(isCiConfigPath).toSet().toList()..sort();
   if (ci.isEmpty) return const MergeDecision(true, []);
   const why = 'the green checks ran THIS PR\'s own version of the workflow, so they may prove '
-      'nothing about the jobs they cover. Read the .github/ diff, then re-run with '
+      'nothing about the jobs they cover. Read the diff of those files, then re-run with '
       '--allow-workflow-change.';
   if (!allowWorkflowChange) {
     return MergeDecision(false, ['the PR changes CI configuration (${ci.join(', ')}): $why']);

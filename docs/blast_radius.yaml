@@ -420,6 +420,10 @@ paths:
   - { glob: "scripts/check_blast_radius_coverage.dart", tier: platform }
   - { glob: "docs/blast_radius.yaml", tier: platform }
   - { glob: ".github/workflows/test.yml", tier: platform }
+  # OI-632: the files that build the integration job's database, and the live job.
+  - { glob: ".github/workflows/live-integration.yml", tier: platform }
+  - { glob: "scripts/ci/**", tier: platform }
+  - { glob: "supabase/local/**", tier: platform }
   - { glob: ".claude/settings.json", tier: platform }
   # A2 (merge-conflict-treadmill): the two generated indexes are local build products. These six decide
   # what the strict CI build, the pre-commit validation and the SessionStart nudge accept, so an edit

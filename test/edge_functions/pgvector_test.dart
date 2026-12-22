@@ -168,8 +168,9 @@ void main() {
             'User prefers morning workouts before 7 AM');
         expect(rows.first['source_type'], 'conversation');
       } catch (e) {
-        if (e.toString().contains('relation') ||
-            e.toString().contains('does not exist')) {
+        if (!requireSupabaseTests &&
+            (e.toString().contains('relation') ||
+                e.toString().contains('does not exist'))) {
           markTestSkipped('memory_embeddings table not deployed');
         } else {
           rethrow;

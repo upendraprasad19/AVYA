@@ -17,6 +17,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 ///   setUpAll(() => SupabaseTestHelper.init());
 ///   setUp(() => SupabaseTestHelper.cleanup());
 ///   tearDownAll(() => SupabaseTestHelper.dispose());
+/// Set by the CI job that builds its own database (OI-632): nothing may be
+/// missing there, so what the live run tolerates is a failure.
+const bool requireSupabaseTests =
+    bool.fromEnvironment('REQUIRE_SUPABASE_TESTS');
+
 class SupabaseTestHelper {
   SupabaseTestHelper._();
 
@@ -409,7 +414,9 @@ class SupabaseTestHelper {
       } on TimeoutException {
         rethrow; // twice-stuck: loud, never a silent skip (see _deleteBounded)
       } catch (_) {
-        // Table might not exist or have no matching rows — skip.
+        // Table might not exist or have no matching rows — skip. Not on the
+        // throwaway database (OI-632): there a missing table is a fault.
+        if (requireSupabaseTests) rethrow;
       }
     }
   }
