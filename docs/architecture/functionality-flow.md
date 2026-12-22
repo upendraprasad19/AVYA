@@ -200,6 +200,7 @@ Section prefixes: `ONB-`/`AUTH-` onboarding & auth · `HOME-` home dashboard ·
 - **`TRAIN-45`** — The server `evaluate-rank-promotions` cron mirrors the same sequential + monotonic logic as the client (`_shared/rank_engine.ts` in lockstep with `rank_ladder_data.dart`). **Verify:** needs test (server/client ladder parity) + Edge Function deploy smoke.
 - **`TRAIN-46`** — "Days to next rank" (`daysUntilNextRank`) is always non-negative (clamped `[0,365]`) and shares one value between the chip header and the profile RANK card. **Verify:** `test/profile/rank_card_eta_test.dart`.
 - **`TRAIN-47`** — (Landing 2a, `7c2e91`) WHEN a template is scheduled from Train SCHEDULE or saved with days in Template Builder and a day is refused (already completed, template deleted, the write failed) THEN that day is not announced as scheduled and one shared line says why (`TemplateAssignCopy`); removing a template never deletes the backup of the workout it displaced unless that workout was written back. **Verify:** `test/contracts/template_assign_write_result_test.dart`.
+- **`TRAIN-48`** — (AS5a-1b, behind `enable_learned_next_load`, default OFF) WHEN the switch is on THEN the TRY line shows the plan's own next-load rule for that lift (up, hold with one more rep up to the range's top, or down), and nothing from day 22 of the lift's own gap; WHEN it is off THEN TRY is last + 2.5 kg, as before. **Verify:** `test/contracts/learned_try_behavioral_test.dart`, `test/features/train/log_exercise/learned_try_line_test.dart`.
 
 ---
 

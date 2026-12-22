@@ -3,7 +3,9 @@ import 'models.dart';
 /// AS5a-1a (`docs/plans/athlete-state-as5a1a-next-load-rule.md`): the ONE rule
 /// for the next load of a lift, from the user's own logged sessions. Pure: no
 /// Hive, no clock, no switch read here; the caller passes them in.
-/// Caller: `ProgressionResolver.resolve` (a new phase's starting weights).
+/// Callers: `ProgressionResolver.resolve` (a new phase's starting weights) and
+/// the Train screen's TRY line (`train_provider.dart`, AS5a-1b, behind
+/// `enable_learned_next_load`).
 
 /// Lower-body muscle/category keywords for +5 kg progression.
 const _lowerBodyKeywords = {
@@ -46,6 +48,13 @@ class LoggedTopSet {
   final double weight;
   final int reps;
 }
+
+/// What the rule did. Set by the branch that ran, never read back from the
+/// weight: a floored back-off, the one-rep-max cap and the decay can each leave
+/// a weight that looks like another step.
+enum NextLoadStep { progress, hold, backOff }
+
+typedef NextLoad = ({double weight, NextLoadStep step});
 
 /// The heaviest set in a logged exercise entry + the reps achieved at it.
 /// Returns null for bodyweight/timed/cardio types (no load progression) or
@@ -112,12 +121,15 @@ bool beginnerLinearOf(Map? profile, DateTime now) {
 /// The next load for [exerciseName] in kg, rounded to 0.1, from its [last]
 /// session's top set. [sessions] (any order, [last] included) feed only the
 /// two-bad-days back-off. [decayFactor] scales the start, never the cap.
-double nextLoad({
+/// [beginnerNeedsReps] (founder, 2026-12-22): a beginner adds weight only from
+/// the bottom of the range (5 with no range), else holds; false adds always.
+NextLoad nextLoad({
   required String exerciseName,
   required LoggedTopSet last,
   required List<LoggedTopSet> sessions,
   required String? repRange,
   required bool beginnerLinear,
+  required bool beginnerNeedsReps,
   required bool graded,
   required double decayFactor,
 }) {
@@ -135,52 +147,64 @@ double nextLoad({
 
   // W2.1 (Batch 3b-ii): rep-range-aware graded rule when [graded]; else the
   // fixed 10/5 rule.
-  var suggested = graded
+  final (start, step) = graded
       ? _gradedSuggestion(
           exerciseName,
           base: base,
           reps: last.reps,
           repRange: repRange,
           beginnerLinear: beginnerLinear,
+          beginnerNeedsReps: beginnerNeedsReps,
           sessions: sessions,
         )
       : _fixedSuggestion(exerciseName, base: base, reps: last.reps);
 
   // Never exceed est-1RM (the pre-decay demonstrated max).
-  if (est1rm > 0 && suggested > est1rm) suggested = est1rm;
+  final weight = est1rm > 0 && start > est1rm ? est1rm : start;
 
-  return double.parse(suggested.toStringAsFixed(1));
+  return (weight: double.parse(weight.toStringAsFixed(1)), step: step);
 }
 
 /// The fixed 10/5 rule: 10 reps or more → progress; 5 to 9 → hold (consolidate
 /// before adding load); below 5 → a small back-off to rebuild quality.
-double _fixedSuggestion(
+(double, NextLoadStep) _fixedSuggestion(
   String exerciseName, {
   required double base,
   required int reps,
 }) {
-  if (reps >= 10) return base + (_isLowerBody(exerciseName) ? 5.0 : 2.5);
-  if (reps >= 5) return base;
-  return _backOff(exerciseName, base);
+  if (reps >= 10) {
+    return (
+      base + (_isLowerBody(exerciseName) ? 5.0 : 2.5),
+      NextLoadStep.progress,
+    );
+  }
+  if (reps >= 5) return (base, NextLoadStep.hold);
+  return (_backOff(exerciseName, base), NextLoadStep.backOff);
 }
 
 /// W2.1 rep-range-aware graded rule (ON-branch only), from the ⑦a [base]:
-/// beginner-linear → always progress; else parse the range and progress at
+/// beginner-linear → progress (see [nextLoad]); else parse the range and progress at
 /// `hi`, hold within, and back off ONLY on 2 consecutive distinct days below
 /// `lo`. No/invalid range → the fixed 10/5 rule. The Epley clamp is applied by
 /// [nextLoad].
-double _gradedSuggestion(
+(double, NextLoadStep) _gradedSuggestion(
   String exerciseName, {
   required double base,
   required int reps,
   required String? repRange,
   required bool beginnerLinear,
+  required bool beginnerNeedsReps,
   required List<LoggedTopSet> sessions,
 }) {
   final increment = _isLowerBody(exerciseName) ? 5.0 : 2.5;
-  if (beginnerLinear) return base + increment; // linear ramp for true newbies
-
   final parsed = parseRepRange(repRange);
+  if (beginnerLinear) {
+    // Linear ramp for true newbies.
+    return beginnerNeedsReps && reps < (parsed?.$1 ?? 5)
+        ? (base, NextLoadStep.hold)
+        : (base + increment, NextLoadStep.progress);
+  }
+
   if (parsed == null) {
     // No/invalid range → verbatim fixed-10/5 semantics.
     return _fixedSuggestion(exerciseName, base: base, reps: reps);
@@ -188,14 +212,16 @@ double _gradedSuggestion(
 
   final (lo, hi) = parsed;
   // Hit the top of the range → progress.
-  if (reps >= hi) return base + increment;
-  if (reps >= lo) return base; // within range → hold
+  if (reps >= hi) return (base + increment, NextLoadStep.progress);
+  if (reps >= lo) return (base, NextLoadStep.hold); // within range → hold
   // Below the range → back off ONLY if the top-2 most-recent DISTINCT days are
   // BOTH below `lo` (2-consecutive) — one off day never backs off.
   final recent = _top2DistinctDays(sessions);
   final twoConsecutiveBelow =
       recent.length == 2 && recent.every((s) => s.reps < lo);
-  return twoConsecutiveBelow ? _backOff(exerciseName, base) : base;
+  return twoConsecutiveBelow
+      ? (_backOff(exerciseName, base), NextLoadStep.backOff)
+      : (base, NextLoadStep.hold);
 }
 
 /// Back-off magnitude (same as today's fixed rule): −2.5 lower / −1.25 upper,

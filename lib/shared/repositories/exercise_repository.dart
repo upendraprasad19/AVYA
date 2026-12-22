@@ -325,6 +325,11 @@ class ExerciseRepository {
     return _fieldContains(row['exercise_type'], 'compound');
   }
 
+  /// The library `rep_range` of [name] (exact-name), as the plan's resolver is
+  /// handed it; null when the library has no such row (AS5a-1b).
+  String? repRangeByExactName(String name) =>
+      getByExactName(name)?['rep_range'] as String?;
+
   /// Returns true if any element in [field] (String or List of String) contains [substring] (case-insensitive).
   static bool _fieldSubstringMatch(dynamic field, String substring) {
     final s = substring.toLowerCase();

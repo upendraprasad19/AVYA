@@ -968,6 +968,7 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - **canonical day key**: a day key that `parseDayKey` accepts and `dayKeyOf` writes back unchanged (`2026-12-05`, not `2026-12- 5`).
 - **usual training weekdays** (`trainingPattern`, `TrainingPattern.usualWeekdays`): the ISO weekdays with 2 or more session days in the last 56 days that were trained on at least half of their occurrences since the first session day. Not the skip rate of a SCHEDULED weekday (`getDayOfWeekCompletionStats`), and a separate fact from the **usual training hour**. No "usual session length" exists (OI-721).
 - **next load** (`nextLoad`, `LoggedTopSet`, `topSetOf`, `beginnerLinearOf`; `next_load.dart`, AS5a-1a): the weight the load rule gives for a lift's next session, from its own logged top sets. Not the LAST line (`LastPerformanceData`, the first set), not `LastPerformanceData.suggestedWeight` (the first set + 2.5 kg, the TRY line until AS5a-1b), not the plan row's stored `suggested_weight` (this number, frozen when the phase was built).
+- **learned TRY** (`NextTry`, `LastPerformanceData.learned` / `.learnedTry`, `tryRepsOf`, `NextLoadStep`, switch `enable_learned_next_load`, AS5a-1b): the TRY line's weight and reps from the load rule. `learned` says which rule built the value; `learned` with no `learnedTry` means no TRY line. Not `suggestedWeight` (the old first set + 2.5 kg), not a proposal (AS3a's card), not a learned fact of the Captain's Log.
 
 ### Session changes (AS1c, OI-717, 2026-12-20)
 

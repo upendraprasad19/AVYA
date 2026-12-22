@@ -25,6 +25,7 @@ import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.d
 import 'package:icanbefitter/features/train/services/log_exercise_flags.dart';
 import 'package:icanbefitter/features/dev/simulation_service.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
+import 'package:icanbefitter/features/dev/learned_next_load_toggle.dart';
 import 'package:icanbefitter/features/dev/plan_xls.dart';
 
 /// Debug-only developer panel — fast-forward the IST calendar, run the
@@ -333,6 +334,15 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
         '${ProposalsFlag.enabled ? 'ON' : 'OFF'}');
   }
 
+  /// AS5a-1b: the only door to `enable_learned_next_load` (default OFF).
+  Future<void> _toggleLearnedNextLoad() async {
+    final next = !PlanEngineFlags.learnedNextLoadEnabled;
+    await setLearnedNextLoad(next, ref.invalidate);
+    if (!mounted) return;
+    setState(() {});
+    _toast('enable_learned_next_load = ${next ? 'ON' : 'OFF'}');
+  }
+
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since
   /// 2026-10-16; this toggle stores `false` as the debug-build kill switch).
   ///
@@ -580,6 +590,12 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn suggestions OFF'
                         : 'Turn suggestions ON (needs the Captain\'s Log)',
                     () => _toggleProposals(),
+                  ),
+                  _btn(
+                    PlanEngineFlags.learnedNextLoadEnabled
+                        ? 'Turn learned TRY OFF'
+                        : 'Turn learned TRY ON',
+                    () => _toggleLearnedNextLoad(),
                   ),
                   // The sheet has no door on demand while the flag is OFF or the
                   // prompt is `none`; this debug-only button reaches it for the
