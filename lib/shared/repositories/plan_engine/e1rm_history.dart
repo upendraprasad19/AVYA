@@ -13,16 +13,18 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:icanbefitter/core/utils/e1rm.dart';
 
-/// Builds `exerciseName → (istDate → MAX Epley e1RM logged that day)` from the
-/// user's `exlog_*` rows in [workoutBox], counting only rows whose IST `date` is
-/// on/after [cutoff] (a `YYYY-MM-DD` string; lexical `>=`). A row with no positive
-/// load (bodyweight / timed) contributes nothing (`sessionMaxE1rm` returns null).
-/// Pure read — never mutates the box; crash-safe for a well-formed box.
-Map<String, Map<String, double>> buildE1rmByDate(
+/// Builds `exerciseName → (istDate → the day's best set)` from the user's
+/// `exlog_*` rows in [workoutBox], counting only rows whose IST `date` is on/after
+/// [cutoff] (a `YYYY-MM-DD` string; lexical `>=`). A row with no positive load
+/// (bodyweight / timed) contributes nothing (`sessionBestSet` returns null), nor
+/// does one [where] refuses. Pure read — never mutates the box; crash-safe for a
+/// well-formed box.
+Map<String, Map<String, BestSet>> buildBestSetByDate(
   Box workoutBox, {
   required String cutoff,
+  bool Function(Map row, BestSet best)? where,
 }) {
-  final byExercise = <String, Map<String, double>>{};
+  final byExercise = <String, Map<String, BestSet>>{};
   for (final key in workoutBox.keys) {
     final k = key.toString();
     if (!k.startsWith('exlog_')) continue;
@@ -32,11 +34,25 @@ Map<String, Map<String, double>> buildE1rmByDate(
     if (dateStr == null || dateStr.compareTo(cutoff) < 0) continue;
     final name = log['exercise_name'] as String?;
     if (name == null) continue;
-    final e = sessionMaxE1rm(log);
-    if (e == null) continue;
-    final dated = byExercise[name] ??= <String, double>{};
+    final best = sessionBestSet(log);
+    if (best == null) continue;
+    if (where != null && !where(log, best)) continue;
+    final dated = byExercise[name] ??= <String, BestSet>{};
     final prev = dated[dateStr];
-    if (prev == null || e > prev) dated[dateStr] = e;
+    if (prev == null || best.e1rm > prev.e1rm) dated[dateStr] = best;
   }
   return byExercise;
 }
+
+/// [buildBestSetByDate] as the bare estimates: `exerciseName → (istDate → MAX
+/// Epley e1RM logged that day)`. What the plan's three scans read.
+Map<String, Map<String, double>> buildE1rmByDate(
+  Box workoutBox, {
+  required String cutoff,
+}) =>
+    {
+      for (final lift in buildBestSetByDate(workoutBox, cutoff: cutoff).entries)
+        lift.key: {
+          for (final day in lift.value.entries) day.key: day.value.e1rm,
+        },
+    };

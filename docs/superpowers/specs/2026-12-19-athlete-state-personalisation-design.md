@@ -115,7 +115,7 @@ One pure Dart function per fact (values in, values out), one service that gather
 | Session changes | the Active Workout's planned and final lists | new store (G8) | from the store's landing onward | AS1c store (OI-717), its sync (OI-718) |
 | Daily energy burn | mean intake on good days + trend weight change × the formula's own kcal-per-kg constant ÷ days | weight trend, good-day rule, the one exported constant (G2) | 3 good days a week for 4 weeks, a weekend day included (the same 3 days the app asks for) | AS4a |
 | Hydration need | training day, steps when present, urine colour when logged | `WaterTargetService` | none (works from the schedule alone) | AS4b |
-| Progression rate per lift | exercise logs | the resolver's graded rule | 3 sessions of the lift | AS5a |
+| Progression rate per lift | exercise logs | the estimated one-rep max history the plateau, deload and titration scans read (`e1rm_history.dart`), and the plateau rule; not the resolver's rule, which says what to do next (AS5a-2 plan, 2026-12-22) | PROPOSED: 2 days in each of the last two 4-week blocks, about even; `high` from 4 | AS5a-2 |
 | Bonus, never required: sleep, steps, readiness taps, measurements | existing logs | existing readers (measurements through `HealthReadService`, which applies the L2b bounds) | shown when present. Built in AS2d4 (2026-12-22): sleep and steps are entries; readiness (`readinessOfLastDays`, the Reports card; the closed OI-725 still says the log will use it) and measurements (the Progress comparison card) are not, their cards show the same numbers | AS2 |
 
 AS2's screen shows the facts built by then; each later landing adds its fact's row.

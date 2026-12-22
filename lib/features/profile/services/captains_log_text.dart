@@ -3,6 +3,7 @@
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
+import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
 
 import 'captains_log.dart';
 
@@ -18,6 +19,7 @@ typedef CaptainsLogText = ({
 /// The title of an entry, as on its card.
 String captainsLogTitleOf(CaptainsLogKind kind) => switch (kind) {
       CaptainsLogKind.trainingDays => CaptainsLogCopy.trainingTitle,
+      CaptainsLogKind.liftProgress => CaptainsLogCopy.liftsTitle,
       CaptainsLogKind.weightDirection => CaptainsLogCopy.weightTitle,
       CaptainsLogKind.loggingDays => CaptainsLogCopy.loggingTitle,
       CaptainsLogKind.proteinMeal => CaptainsLogCopy.proteinTitle,
@@ -59,6 +61,7 @@ String _needsMore(CaptainsLogEntry entry) => switch (entry.kind) {
       CaptainsLogKind.trainingDays => entry.idle
           ? CaptainsLogCopy.trainingIdle
           : CaptainsLogCopy.trainingNeedsMore,
+      CaptainsLogKind.liftProgress => CaptainsLogCopy.liftsNeedsMore,
       CaptainsLogKind.loggingDays => CaptainsLogCopy.loggingNeedsMore,
       CaptainsLogKind.proteinMeal => CaptainsLogCopy.proteinNeedsMore,
       CaptainsLogKind.favouriteFoods => CaptainsLogCopy.foodsNeedsMore,
@@ -99,15 +102,32 @@ String _needsMore(CaptainsLogEntry entry) => switch (entry.kind) {
           [CaptainsLogCopy.foodsNoPattern],
           null,
         ),
-      // `usualSleepEntry` and `usualStepsEntry` never answer noPattern.
+      // `liftProgressEntry`, `usualSleepEntry` and `usualStepsEntry` never
+      // answer noPattern.
+      CaptainsLogKind.liftProgress => ([CaptainsLogCopy.liftsNeedsMore], null),
       CaptainsLogKind.usualSleep => ([CaptainsLogCopy.sleepNeedsMore], null),
       CaptainsLogKind.usualSteps => ([CaptainsLogCopy.stepsNeedsMore], null),
     };
+
+String _liftLine(String name, LiftProgress progress) {
+  final early = progress.early!, late = progress.late!;
+  final from = CaptainsLogCopy.liftSet(early.weight, early.reps);
+  final to = CaptainsLogCopy.liftSet(late.weight, late.reps);
+  return switch (progress.movement!) {
+    LiftMovement.up => CaptainsLogCopy.liftUp(name, from, to),
+    LiftMovement.down => CaptainsLogCopy.liftDown(name, from, to),
+    LiftMovement.steady => CaptainsLogCopy.liftSteady(name, from, to),
+  };
+}
 
 (List<String>, String?) _known(CaptainsLogReading reading) => switch (reading) {
       TrainingDaysReading(:final weekdays, :final hour) => (
           [CaptainsLogCopy.trainingDays(weekdays)],
           hour == null ? null : CaptainsLogCopy.trainingHour(hour),
+        ),
+      LiftProgressReading(:final lifts) => (
+          [for (final l in lifts) _liftLine(l.name, l.progress)],
+          CaptainsLogCopy.liftsDetail,
         ),
       WeightDirectionReading(
         :final movement,

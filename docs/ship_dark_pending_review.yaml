@@ -208,7 +208,11 @@ pending:
       created (test/home/captains_log_news_slot_test.dart). Its title and its
       sentence are on the founder's list of words. Usual sleep and usual steps
       (AS2d4, plan docs/plans/athlete-state-as2d4-bonus-entries.md) are two more
-      entries behind it; their words and bars are on the same list. ORDER: after
+      entries behind it; their words and bars are on the same list. So is lift
+      progress (AS5a-2, plan docs/plans/athlete-state-as5a2-lift-progress.md):
+      its lines, the 4% and 6% bars, two days a half as GOOD READING, and
+      whether "down" needs a line of context (a Cut, after a break, a deload
+      week); its shared history loop is live, not dark. ORDER: after
       AS2d is merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
       captains_log_flag.dart, the route's redirect, the condition and Photos'
       conditional border in profile_content.dart, the dev-panel row and toggle,

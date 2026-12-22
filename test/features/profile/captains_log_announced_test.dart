@@ -16,6 +16,7 @@ void main() {
   test('the stored names: a rename would announce an old entry again', () {
     expect([for (final k in CaptainsLogKind.values) k.name], [
       'trainingDays',
+      'liftProgress',
       'weightDirection',
       'loggingDays',
       'proteinMeal',
@@ -86,7 +87,7 @@ void main() {
         'Your logs now show: training days, weight direction and usual foods.');
     expect(
         line(CaptainsLogKind.values),
-        'Your logs now show: training days, weight direction, food logging, '
-        'protein by meal, usual foods, usual sleep and usual steps.');
+        'Your logs now show: training days, lift progress, weight direction, '
+        'food logging, protein by meal, usual foods, usual sleep and usual steps.');
   });
 }

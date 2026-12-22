@@ -320,6 +320,7 @@ void main() {
       final log = captainsLogOf(entry, onError: (_, _, _) => fail('no error'));
       expect([for (final e in log.entries) e.kind], [
         CaptainsLogKind.trainingDays,
+        CaptainsLogKind.liftProgress,
         CaptainsLogKind.weightDirection,
         CaptainsLogKind.loggingDays,
         CaptainsLogKind.proteinMeal,
@@ -356,7 +357,7 @@ void main() {
       ], [
         (CaptainsLogKind.loggingDays, CaptainsLogState.failed),
       ]);
-      expect(log.entries.length, 7);
+      expect(log.entries.length, 8);
       expect(log.hasKnown, isTrue);
       expect(log.hasFailed, isTrue);
       final t = captainsLogTextOf(log.entries
