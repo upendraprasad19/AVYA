@@ -7,7 +7,7 @@ import 'package:icanbefitter/core/utils/detraining.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 
 import '../user_repository.dart';
-import 'models.dart';
+import 'next_load.dart';
 import 'plan_engine_flags.dart';
 
 /// Stage 0: Reads exercise logs from Hive for Phase 2+ to suggest starting weights.
@@ -27,19 +27,11 @@ import 'plan_engine_flags.dart';
 /// starting weight above the user's estimated single-rep max. This is what lets
 /// a user keep progressing realistically across the open-ended post-phase-12
 /// deployment cycles all the way to Lieutenant.
+///
+/// AS5a-1a: the per-lift rule itself is the pure [nextLoad] in
+/// `next_load.dart`; this class finds the sessions, reads the switches, the
+/// profile and the clock, and calls it.
 class ProgressionResolver {
-  /// Lower-body muscle/category keywords for +5 kg progression.
-  static const _lowerBodyKeywords = {
-    'legs', 'leg', 'quad', 'hamstring', 'glute', 'calf', 'calves',
-    'squat', 'deadlift', 'lunge', 'hip thrust', 'leg press',
-    'romanian deadlift', 'leg curl', 'leg extension',
-  };
-
-  /// Logging types that use bodyweight (no weight suggestion).
-  static const _bodyweightTypes = {
-    'bodyweight_reps', 'timed', 'cardio', 'distance', 'reps_only',
-  };
-
   /// Resolve suggested starting weights from last phase's exercise logs.
   ///
   /// Returns a map of exerciseName → suggested weight (kg).
@@ -65,17 +57,17 @@ class ProgressionResolver {
       // Per exercise, the MOST RECENT logged session's top set (full history,
       // no 4-week window — an exercise reappearing after a gap still progresses
       // from where the user left off). SOLE source of base/est1rm/⑦a-decay.
-      final lastSession = <String, _SessionTop>{};
+      final lastSession = <String, _Session>{};
       // W3.3 (Batch 11-A): parallel id-keyed index (only non-empty ids) for the
       // INCLUSIVE id-OR-name match. Null when the flag is OFF → name-only (byte-identical).
-      final lastSessionById = idMatch ? <String, _SessionTop>{} : null;
+      final lastSessionById = idMatch ? <String, _Session>{} : null;
 
       // W2.1 (graded ON-only, ADDITIVE): all sessions per exercise → the top-2
       // distinct calendar days feed the 2-consecutive back-off gate. NEVER feeds
       // base/est1rm, so flag-OFF stays byte-identical + ⑦a is untouched.
-      final allByExercise = graded ? <String, List<_SessionTop>>{} : null;
+      final allByExercise = graded ? <String, List<LoggedTopSet>>{} : null;
       // W3.3: parallel id-keyed graded index (graded ∧ idMatch only).
-      final allById = (graded && idMatch) ? <String, List<_SessionTop>>{} : null;
+      final allById = (graded && idMatch) ? <String, List<LoggedTopSet>>{} : null;
 
       for (final key in workoutBox.keys) {
         final keyStr = key.toString();
@@ -92,27 +84,26 @@ class ProgressionResolver {
         final name = log['exercise_name'] as String?;
         if (name == null) continue;
 
-        final top = _topSet(log);
+        final top = topSetOf(log, date);
         if (top == null) continue;
 
-        final row = _SessionTop(
-            date: date, dateStr: dateStr, weight: top.weight, reps: top.reps);
+        final _Session row = (top: top, dateStr: dateStr);
         final existing = lastSession[name];
-        if (existing == null || date.isAfter(existing.date)) {
+        if (existing == null || date.isAfter(existing.top.date)) {
           lastSession[name] = row; // verbatim first-seen tie-break, UNCHANGED
         }
         if (allByExercise != null) {
-          (allByExercise[name] ??= <_SessionTop>[]).add(row);
+          (allByExercise[name] ??= <LoggedTopSet>[]).add(top);
         }
         // W3.3 (Batch 11-A): mirror into the id-keyed indices (only non-empty ids).
         final logId = log['exercise_id'] as String?;
         if (logId != null && logId.isNotEmpty) {
           if (lastSessionById != null) {
             final exId = lastSessionById[logId];
-            if (exId == null || date.isAfter(exId.date)) lastSessionById[logId] = row;
+            if (exId == null || date.isAfter(exId.top.date)) lastSessionById[logId] = row;
           }
           if (allById != null) {
-            (allById[logId] ??= <_SessionTop>[]).add(row);
+            (allById[logId] ??= <LoggedTopSet>[]).add(top);
           }
         }
       }
@@ -131,18 +122,13 @@ class ProgressionResolver {
         // workout logs are perfectly readable. Localize it: a profile-read
         // failure only closes the beginner window.
         try {
-          final profile = UserRepository.instance.getProfile();
-          final exp = (profile?['fitness_experience'] as String?) ?? '';
-          final onboardedAt = DateTime.tryParse(
-              (profile?['onboarding_completed_at'] as String?) ?? '');
-          if (exp == 'beginner' && onboardedAt != null) {
-            // nowWall() (the clock seam), NOT raw DateTime.now(): training-age is
-            // a "how long since onboarding" read, so the dev-panel time-travel +
-            // year-sim harness must fast-forward it in one place (ist_date.dart
-            // :59-64). Release-identical to DateTime.now(); raw now() also makes
-            // the beginner-window test a time-bomb (setTestClockTo can't reach it).
-            beginnerLinear = nowWall().difference(onboardedAt).inDays < 120;
-          }
+          // nowWall() (the clock seam), NOT raw DateTime.now(): training-age is
+          // a "how long since onboarding" read, so the dev-panel time-travel +
+          // year-sim harness must fast-forward it in one place (ist_date.dart
+          // :59-64). Release-identical to DateTime.now(); raw now() also makes
+          // the beginner-window test a time-bomb (setTestClockTo can't reach it).
+          beginnerLinear =
+              beginnerLinearOf(UserRepository.instance.getProfile(), nowWall());
         } catch (_) {
           beginnerLinear = false;
         }
@@ -160,65 +146,33 @@ class ProgressionResolver {
             (lastSessionById != null && planId != null && planId.isNotEmpty)
                 ? lastSessionById[planId]
                 : null;
-        final top = byId == null
+        final last = byId == null
             ? byName
             : (byName == null
                 ? byId
-                : (byId.date.isAfter(byName.date) ? byId : byName));
-        if (top == null) continue;
+                : (byId.top.date.isAfter(byName.top.date) ? byId : byName));
+        if (last == null) continue;
 
-        // est-1RM (Epley) — safety ceiling on the LAST-DEMONSTRATED top set,
-        // computed from the ORIGINAL (pre-decay) weight: detraining decay lowers
-        // the STARTING weight, never the true single-rep-max cap.
-        final est1rm =
-            top.reps > 0 ? top.weight * (1 + top.reps / 30.0) : top.weight;
-
-        // ⑦(a) detraining decay (Batch 3b-i): a user resuming after a training
-        // gap restarts lighter. The decayed `base` REPLACES top.weight in EVERY
-        // branch below — INCLUDING the <=0 floor — so decay only ever reduces
-        // (a floor reset to the ORIGINAL weight would invert "reduce-only").
-        final base = PlanEngineFlags.detrainingDecayEnabled
-            ? top.weight * _detrainingFactor(top.dateStr)
-            : top.weight;
-
-        // W2.1 (Batch 3b-ii): rep-range-aware graded rule when the flag is ON;
-        // else the VERBATIM fixed-10/5 rule (flag-OFF is byte-identical — this
-        // must never regress the shipped ⑦a decay + 10/5 for live users).
-        double suggested;
-        if (graded) {
-          suggested = _gradedSuggestion(
-            exerciseName,
-            base: base,
-            reps: top.reps,
-            repRange: repRanges[exerciseName],
-            beginnerLinear: beginnerLinear,
-            // W3.3 (Batch 11-A): union name-matched + id-matched sessions (the
-            // graded rule's top-2-DISTINCT-days de-dup collapses any overlap).
-            sessions: [
-              ...(allByExercise?[exerciseName] ?? const <_SessionTop>[]),
-              if (allById != null && planId != null && planId.isNotEmpty)
-                ...(allById[planId] ?? const <_SessionTop>[]),
-            ],
-          );
-        } else if (top.reps >= 10) {
-          // Strong session → progress.
-          final increment = _isLowerBody(exerciseName) ? 5.0 : 2.5;
-          suggested = base + increment;
-        } else if (top.reps >= 5) {
-          // Moderate → hold (consolidate before adding load).
-          suggested = base;
-        } else {
-          // Struggled (<5 reps) → small back-off to rebuild movement quality.
-          final backoff = _isLowerBody(exerciseName) ? 2.5 : 1.25;
-          suggested = base - backoff;
-          if (suggested <= 0) suggested = base;
-        }
-
-        // Never exceed est-1RM (the pre-decay demonstrated max).
-        if (est1rm > 0 && suggested > est1rm) suggested = est1rm;
-
-        weights[exerciseName] =
-            double.parse(suggested.toStringAsFixed(1));
+        weights[exerciseName] = nextLoad(
+          exerciseName: exerciseName,
+          last: last.top,
+          // W3.3 (Batch 11-A): union name-matched + id-matched sessions (the
+          // graded rule's top-2-DISTINCT-days de-dup collapses any overlap).
+          // Empty when not graded: only the graded rule reads them.
+          sessions: [
+            ...(allByExercise?[exerciseName] ?? const <LoggedTopSet>[]),
+            if (allById != null && planId != null && planId.isNotEmpty)
+              ...(allById[planId] ?? const <LoggedTopSet>[]),
+          ],
+          repRange: repRanges[exerciseName],
+          beginnerLinear: beginnerLinear,
+          graded: graded,
+          // ⑦(a) detraining decay (Batch 3b-i): a user resuming after a
+          // training gap restarts lighter.
+          decayFactor: PlanEngineFlags.detrainingDecayEnabled
+              ? _detrainingFactor(last.dateStr)
+              : 1.0,
+        );
       }
     } catch (e, st) {
       // H-42 (audit-2026-05-11) — silent failure here means the plan
@@ -231,122 +185,6 @@ class ProgressionResolver {
     }
 
     return weights;
-  }
-
-  /// The heaviest set in a logged exercise entry + the reps achieved at it.
-  /// Returns null for bodyweight/timed/cardio types (no load progression) or
-  /// when no positive weight is found.
-  static _SessionTop? _topSet(Map log) {
-    final loggingType = log['logging_type'] as String?;
-    if (loggingType != null && _bodyweightTypes.contains(loggingType)) {
-      return null;
-    }
-
-    double bestW = 0;
-    int bestReps = 0;
-    final setsRaw = log['sets'];
-    if (setsRaw is List) {
-      for (final s in setsRaw) {
-        if (s is! Map) continue;
-        final w = _toDouble(s['weight_kg']);
-        if (w == null || w <= bestW) continue;
-        bestW = w;
-        bestReps = _toInt(s['reps_completed'] ?? s['reps']) ?? 0;
-      }
-    }
-
-    if (bestW <= 0) {
-      // Older rows without a `sets` array — fall back to top-level fields.
-      final w = _extractWeight(log);
-      if (w == null || w <= 0) return null;
-      bestW = w;
-      // `reps_completed` here is cumulative (Σ set reps); a rough proxy.
-      bestReps = _toInt(log['reps_completed']) ?? 0;
-    }
-
-    return _SessionTop(date: DateTime(0), weight: bestW, reps: bestReps);
-  }
-
-  /// Extract weight from an exercise log entry (top-level fallback).
-  static double? _extractWeight(Map log) {
-    final loggingType = log['logging_type'] as String?;
-    if (loggingType != null && _bodyweightTypes.contains(loggingType)) {
-      return null; // No weight suggestion for bodyweight exercises
-    }
-    return _toDouble(log['weight_kg']);
-  }
-
-  static double? _toDouble(Object? v) {
-    if (v is double) return v;
-    if (v is int) return v.toDouble();
-    if (v is String) return double.tryParse(v);
-    return null;
-  }
-
-  static int? _toInt(Object? v) {
-    if (v is int) return v;
-    if (v is double) return v.round();
-    if (v is String) return int.tryParse(v);
-    return null;
-  }
-
-  /// W2.1 rep-range-aware graded rule (ON-branch only), from the ⑦a [base]:
-  /// beginner-linear → always progress; else parse the range and progress at
-  /// `hi`, hold within, and back off ONLY on 2 consecutive distinct days below
-  /// `lo`. No/invalid range → the verbatim fixed-10/5 semantics. The Epley clamp
-  /// is applied by the caller.
-  static double _gradedSuggestion(
-    String exerciseName, {
-    required double base,
-    required int reps,
-    required String? repRange,
-    required bool beginnerLinear,
-    required List<_SessionTop> sessions,
-  }) {
-    final increment = _isLowerBody(exerciseName) ? 5.0 : 2.5;
-    if (beginnerLinear) return base + increment; // linear ramp for true newbies
-
-    final parsed = parseRepRange(repRange);
-    if (parsed == null) {
-      // No/invalid range → verbatim fixed-10/5 semantics.
-      if (reps >= 10) return base + increment;
-      if (reps >= 5) return base;
-      return _backOff(exerciseName, base);
-    }
-
-    final (lo, hi) = parsed;
-    if (reps >= hi) return base + increment; // hit the top of the range → progress
-    if (reps >= lo) return base; // within range → hold
-    // Below the range → back off ONLY if the top-2 most-recent DISTINCT days are
-    // BOTH below `lo` (2-consecutive) — one off day never backs off.
-    final recent = _top2DistinctDays(sessions);
-    final twoConsecutiveBelow =
-        recent.length == 2 && recent.every((s) => s.reps < lo);
-    return twoConsecutiveBelow ? _backOff(exerciseName, base) : base;
-  }
-
-  /// Back-off magnitude (same as today's fixed rule): −2.5 lower / −1.25 upper,
-  /// floored to the (decayed) [base] so it never resets upward.
-  static double _backOff(String exerciseName, double base) {
-    final backoff = _isLowerBody(exerciseName) ? 2.5 : 1.25;
-    final s = base - backoff;
-    return s <= 0 ? base : s;
-  }
-
-  /// The 2 most-recent DISTINCT CALENDAR DAYS' top sets (heaviest per day),
-  /// newest first — for W2.1's 2-consecutive gate. De-dupes by (y,m,d), NOT
-  /// instant, so a same-day re-log (or a legacy full-timestamp row) can't fill
-  /// both slots and trip the gate on ONE bad day.
-  static List<_SessionTop> _top2DistinctDays(List<_SessionTop> sessions) {
-    final byDay = <String, _SessionTop>{};
-    for (final s in sessions) {
-      final ymd = '${s.date.year}-${s.date.month}-${s.date.day}';
-      final ex = byDay[ymd];
-      if (ex == null || s.weight > ex.weight) byDay[ymd] = s;
-    }
-    final days = byDay.values.toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
-    return days.take(2).toList();
   }
 
   /// ⑦(a) detraining decay factor by the IST day-gap since [dateStr] (the raw
@@ -365,28 +203,10 @@ class ProgressionResolver {
     // Shared band table (⑦b reuses it from an int gap) — one copy, #1 bug class.
     return detrainingFactorForGap(gapDays);
   }
-
-  /// Check if exercise targets lower body (for +5 kg vs +2.5 kg increment).
-  static bool _isLowerBody(String exerciseName) {
-    final lower = exerciseName.toLowerCase();
-    return _lowerBodyKeywords.any((kw) => lower.contains(kw));
-  }
 }
 
-/// The top (heaviest) set of an exercise's most recent logged session.
-class _SessionTop {
-  final DateTime date;
-
-  /// The RAW `exlog_*` `date` string (already an IST date-only value written via
-  /// `istDateStr`). Used for the ⑦(a) gap so we NEVER re-zone an already-IST
-  /// date (which would double-shift east-of-IST devices — Test #11.1 class).
-  final String? dateStr;
-  final double weight;
-  final int reps;
-  const _SessionTop({
-    required this.date,
-    this.dateStr,
-    required this.weight,
-    required this.reps,
-  });
-}
+/// One logged session's top set and its RAW `exlog_*` `date` string (already an
+/// IST date-only value written via `istDateStr`). The string is used for the
+/// ⑦(a) gap so we NEVER re-zone an already-IST date (which would double-shift
+/// east-of-IST devices — Test #11.1 class).
+typedef _Session = ({LoggedTopSet top, String dateStr});
