@@ -16,4 +16,10 @@ bpass: pending
 - Round 3: the round 2 seat on the corrections: two short items, both taken, each with a named test.
 
 Every accepted and rejected finding is in section 6 of the plan. The event lists were checked against live row counts per
-name (7 days, read-only). The migration is a draft: it has not been run on any database.
+name (7 days, read-only). The migration draft was rehearsed on PGlite 0.6.4 (Postgres 17 in Node), with stand-ins for
+`auth.uid()`, the `authenticated` role, the two `client_errors` policies and `cron.alter_job`. 14 checks passed: it applies
+twice; the column is nullable timestamptz; the job keeps its id and schedule; the app's `ON CONFLICT (id) DO NOTHING`
+insert works as the user, a resent id is ignored, another user's row is refused (42501), a bad `event_at` is 22007; 40
+errors in one batch raise the spike alert and 40 old-style rows in one second do not; the rollback restores the old command
+and drops the column. Two deliberate breaks (alert back on `created_at`; `ADD COLUMN` without `IF NOT EXISTS`) were caught.
+Not run on the live database.
