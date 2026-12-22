@@ -1734,7 +1734,7 @@ class B {
     expect([
       for (final MapEntry(:key, :value) in _dartSources('lib').entries)
         if (codeOnly(value).contains('stoppedProposals(')) key,
-    ], [
+    ]..sort(), [
       'lib/features/profile/providers/proposals_provider.dart',
       _proposalEngineHome,
     ]);
