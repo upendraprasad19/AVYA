@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/dev/learned_next_load_toggle.dart';
+import 'package:icanbefitter/features/train/providers/preview_plan_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
@@ -285,6 +286,12 @@ void main() {
     await setLearnedNextLoad(true, invalidate);
     expect(_line(read(), '10'), '62.5 x 10 progress');
     expect(read().suggestedWeight, 22.5, reason: 'unchanged, and not shown');
+  });
+
+  test('the toggle drops every cached value the rule feeds', () async {
+    final dropped = <ProviderOrFamily>[];
+    await setLearnedNextLoad(true, dropped.add);
+    expect(dropped, [lastPerformanceProvider, previewPlanProvider]);
   });
 
   test('default OFF, and OFF for any stored value but true', () async {

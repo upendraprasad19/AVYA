@@ -112,9 +112,7 @@ LastPerformanceData _getLastPerformance(String exerciseName) {
   // "Push Up"'s last reps through the fuzzy contains-match.
   final logs = WorkoutReadService.instance.logsForExercise(
       exerciseName, exactNameOnly: true);
-  if (logs.isEmpty) {
-    return LastPerformanceData(learned: PlanEngineFlags.learnedNextLoadEnabled);
-  }
+  if (logs.isEmpty) return const LastPerformanceData();
   // logsForExercise returns chronologically sorted (oldest first); last
   // is most recent.
   final latest = logs.last;
@@ -215,8 +213,7 @@ NextTry? _learnedTry(String exerciseName, List<Map<String, dynamic>> logs) {
 /// for a custom exercise or an unreadable library (then the 10 / 5 rule).
 String? _libraryRepRange(String name) {
   try {
-    return ExerciseRepository.instance.getByExactName(name)?['rep_range']
-        as String?;
+    return ExerciseRepository.instance.repRangeByExactName(name);
   } catch (_) {
     return null;
   }

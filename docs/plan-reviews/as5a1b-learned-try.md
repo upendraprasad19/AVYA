@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/45e2ae31b-review.md
 ---
 
 # Plan-review record: AS5a-1b, the learned TRY line, dark
@@ -22,3 +23,5 @@ It states what the seats reported.
 **Confirming pass (the round-3 seat, on v4).** Converged; 4 P3, folded in the build.
 
 **Tier.** L: plan-engine code. The visible change is behind `enable_learned_next_load`, default OFF. Nothing server-side, nothing deployed.
+
+**B-pass (one fresh seat, on `45e2ae31b`, CI green).** 0 P0 to P2, 7 P3, all closed in the next commit.

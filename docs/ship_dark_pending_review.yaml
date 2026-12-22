@@ -242,7 +242,7 @@ pending:
 
   - flag: enable_learned_next_load
     branch: as5a1b-learned-try
-    build_commit: null
+    build_commit: 45e2ae31b
     build_date: 2026-12-22
     flip_reviewed: false
     flip_commit: null
@@ -260,9 +260,13 @@ pending:
       down arrows, a deload's lower base, +5 kg on lower body, no 7.5% cut
       between 8 and 21 days, the 22-day limit, a beginner's long hold, the Cut
       accessory's 10 above its range, the ramping lifter's back-off; raise
-      OI-730 (the plan's own stall) at the same time. DELETION LIST: the getter
-      and debugSetLearnedNextLoad (plan_engine_flags.dart),
-      learned_next_load_toggle.dart, the dev-panel button, `learned` and
+      OI-730 (the plan's own stall) at the same time. For the
+      device check restart the app after the toggle: an open session keeps its
+      old TRY, and stored plan rows keep their weights until the next build.
+      DELETION LIST: the getter, its key _learnedNextLoad and
+      debugSetLearnedNextLoad (plan_engine_flags.dart),
+      learned_next_load_toggle.dart, the dev-panel button and import, the pin
+      on the key's one file (athlete_state_registry_test.dart), `learned` and
       `suggestedWeight` with the old arm of exercise_last_try_lines.dart and
       triedRepsText, `beginnerNeedsReps`, the OFF half of the tests above.
 
