@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/f2f6046b7-review.md
 ---
 
 # Plan-review record: CI's integration tests on a throwaway Supabase (OI-632)

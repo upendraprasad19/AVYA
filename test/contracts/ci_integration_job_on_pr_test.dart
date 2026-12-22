@@ -184,6 +184,7 @@ void main() {
     expect(sh, contains(r'  [ ! -s "$WORK/load_errors.txt" ] || return 1' '\n'));
     expect(sh, contains('RENAME TO blocked_in_ci'));
     expect(sh, contains(r'''2>&1) && { echo "the database can still call out"; return 1; }'''));
+    expect(sh, contains(r'''*"does not exist"*) echo "calls out of the database are blocked" ;; *) echo "unexpected: $answer"; return 1 ;;'''));
     expect(sh, contains('list=\$(python3 "\$ROOT/scripts/ci/pick_migrations.py"'));
     final dump = _read('scripts/ci/dump_live_structure.py');
     expect(dump, contains('    missed = [row["what"] for row in ask(UNSUPPORTED)]\n    if missed:\n        raise SystemExit('));

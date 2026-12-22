@@ -4,7 +4,8 @@ project_id = "avya-ci"
 [db]
 major_version = 17
 
-# verify_jwt equals the live value of every function: test/contracts/runbook_deploy_verify_jwt_test.dart.
+# verify_jwt equals the live value of every function in test/contracts/runbook_deploy_verify_jwt_test.dart. A function that
+# is not in that map is served with the default, true: add it there and here before testing it.
 [functions.admin-dashboard-data]
 verify_jwt = true
 

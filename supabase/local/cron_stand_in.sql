@@ -11,7 +11,8 @@ CREATE FUNCTION cron.schedule(job_name text, schedule text, command text) RETURN
   ON CONFLICT (jobname) DO UPDATE SET schedule = $2, command = $3 RETURNING jobid $$;
 CREATE FUNCTION cron.schedule(schedule text, command text) RETURNS bigint LANGUAGE sql AS $$
   INSERT INTO cron.job (schedule, command) VALUES ($1, $2) RETURNING jobid $$;
--- The live jobs are not here, so removing or changing one that is absent is accepted.
+-- The live jobs are not here, so removing or changing one that is absent is accepted, where live would refuse it.
+-- A wrong job name is therefore seen by the live job (a pull request with a migration runs there too), not here.
 CREATE FUNCTION cron.unschedule(job_name text) RETURNS boolean LANGUAGE sql AS $$ DELETE FROM cron.job WHERE jobname = $1; SELECT true $$;
 CREATE FUNCTION cron.unschedule(job_id bigint) RETURNS boolean LANGUAGE sql AS $$ DELETE FROM cron.job WHERE jobid = $1; SELECT true $$;
 CREATE FUNCTION cron.alter_job(job_id bigint, schedule text DEFAULT NULL, command text DEFAULT NULL, database text DEFAULT NULL,

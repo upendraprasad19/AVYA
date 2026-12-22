@@ -5,12 +5,13 @@ blast_radius: platform
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, secrets_in_tree, unawaited_no_error_sink, guard_without_its_mirror, missing_input, asserted_fixture_value]
 findings_count: 15
-verdict: pending
+verdict: accepted
 ---
 
 # Code Review: f2f6046b7 (integration tests on a throwaway Supabase, OI-632, PR 601)
 
 No P0 or P1. Four P2 to fix, one P2 suspected, ten P3. Seat verdict: accept after fixes. 14 mutations; 7 survived.
+Confirm round on the fixes (9c0e69220, same seat): accept, no new P0, P1 or P2; three P3, taken below.
 
 - **F1 P2 - some newer migrations were skipped or misordered** (`local_supabase.sh` `migrate`). Fixed: `scripts/ci/pick_migrations.py`, one order by
   number and letter; a name it cannot place, or a number used twice, stops the job. Six tests.
@@ -27,9 +28,13 @@ No P0 or P1. Four P2 to fix, one P2 suspected, ten P3. Seat verdict: accept afte
 - **F8, F9 P3 - gaps in the workflow test.** Fixed: whole lines are pinned, and the fork rule.
 - **F10 P3 - the issue was found by its title.** Fixed: by its own label; a cancelled night reports nothing. The owner is a person, so assigning works.
 - **F11 P3 - the merge rules.** No change. A contract pull request whose live run never starts could merge; the merge itself then starts one on `main`.
-- **F12 P3 - sign-in rules of three functions only.** Fixed: every function, equal to the deploy test's map.
+- **F12 P3 - sign-in rules of three functions only.** Fixed: every function in the deploy test's map. Five newer functions are in neither (the
+  config file says what to do before testing one).
 - **F13 P3 - an ambiguous sentence.** Fixed. **F14 P3 - a registry outage blocks merges.** Written down.
 - **F15 P3 - a public repository.** No secret and no personal data in the files. The founder was told what the structure file shows.
+
+- **Confirm round, P3** - the stand-in for `cron` accepts an unknown job, where live refuses it (written into the file; the live job sees it); the proof that
+  calls out are blocked was pinned by half its text (now whole).
 
 ## Author's mutations of the fixes
 Nine breaks (a pipe behind `compare`, the test user's output lost, the fork rule, no newer migration, an unknown name, the order, load errors, the way out,
