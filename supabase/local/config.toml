@@ -1,0 +1,15 @@
+# Settings for the throwaway Supabase in CI (OI-632). Not the live project's settings.
+project_id = "avya-ci"
+
+[db]
+major_version = 17
+
+# verify_jwt must equal the live value: test/contracts/runbook_deploy_verify_jwt_test.dart.
+[functions.ai-proxy]
+verify_jwt = false
+
+[functions.razorpay-webhook]
+verify_jwt = false
+
+[functions.redeem-referral]
+verify_jwt = true

@@ -39,8 +39,8 @@ import 'package:http/http.dart' as http;
 /// NOTE: Tests that require valid JWT and code redemption are covered
 /// in the integration test suite on device (auth_flow_test.dart).
 
-const _functionUrl =
-    'https://dedsavbjuwgarrhphgnl.supabase.co/functions/v1/redeem-referral';
+const _supabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: '');
+const _functionUrl = '$_supabaseUrl/functions/v1/redeem-referral';
 const _anonKey = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
 
 /// Relative to the package root, which is `flutter test`'s cwd. RR-src-0 is the
@@ -49,7 +49,7 @@ const _efSourcePath = 'supabase/functions/redeem-referral/index.ts';
 
 void main() {
   // Gates ONLY the live-endpoint group below (see the skip: at its close).
-  final bool hasKey = _anonKey.isNotEmpty;
+  final bool hasKey = _anonKey.isNotEmpty && _supabaseUrl.isNotEmpty;
 
   group('redeem-referral Edge Function', () {
     test('RR-1: Missing auth returns 401', () async {
@@ -163,7 +163,7 @@ void main() {
     // Scoped to THIS group on purpose: the RR-local-* group below needs no
     // network and must keep running in the dart-define-less `Unit Tests` CI
     // job, so an early `return` from main() would silently drop that coverage.
-  }, skip: hasKey ? null : 'SUPABASE_ANON_KEY not set — live-endpoint tests skipped');
+  }, skip: hasKey ? null : 'SUPABASE_URL / SUPABASE_ANON_KEY not set — live-endpoint tests skipped');
 
   // ─────────────────────────────────────────────────────────────────────────
   // Source pins — no network, no credentials, so these keep running in the

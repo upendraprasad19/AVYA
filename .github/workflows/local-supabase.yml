@@ -1,5 +1,5 @@
-# OI-632, step 1 (a measurement): can supabase/migrations/ build the database from
-# zero? Uses a throwaway Supabase on the runner. No secret, no login, no live project.
+# OI-632, measurement on the branch only: the integration tests against a throwaway Supabase that
+# has the live project's structure. No secret, no login, no live project.
 name: Local Supabase
 
 on:
@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  replay:
-    name: Replay migrations from zero (CLI ${{ matrix.cli }})
+  tests:
+    name: Integration tests, throwaway Supabase (CLI ${{ matrix.cli }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -23,36 +23,46 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: ${{ matrix.cli }}
-      - name: Start an empty Supabase
-        id: start
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+      - name: Start, load the structure, block outside calls
+        id: up
+        run: time bash scripts/ci/local_supabase.sh up
+      - name: Compare with live
+        if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        run: bash scripts/ci/local_supabase.sh compare
+      - name: Create the QA user
+        id: user
+        if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        run: bash scripts/ci/local_supabase.sh user >> "$GITHUB_ENV"
+      - name: Probe the functions
+        if: ${{ !cancelled() && steps.user.outcome == 'success' }}
         run: |
-          supabase --version
-          # The CLI's own fresh settings: the repository's config.toml is older than this CLI.
-          # No migrations and no functions are copied in; the next step replays the SQL.
-          mkdir -p /tmp/project && cd /tmp/project
-          supabase init < /dev/null
-          ls supabase
-          time (supabase start -x studio,imgproxy,vector,logflare,supavisor,edge-runtime || supabase start --debug)
-          docker ps --format '{{.Names}} {{.Image}}'
-          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -c 'select 1'
-
-      - name: Replay
-        run: |
-          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
-          psql "$DB" -c "select version()" -c "select extname, extversion from pg_extension order by 1"
-          time python3 scripts/ci/replay_migrations.py "$DB"
-      - name: Compare with the live column list
-        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
-        run: |
-          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -At -F, \
-            -c "select table_name, column_name from information_schema.columns where table_schema='public' order by 1,2" > /tmp/local.csv
-          python3 - <<'P'
-          import json
-          snap = json.load(open('backups/live_schema_columns.json'))
-          tables = next(v for k, v in snap.items() if k != '_meta' and isinstance(v, dict) and 'client_errors' in v)
-          live = {(t, c) for t, cols in tables.items() for c in cols}
-          local = {tuple(l.strip().split(',')) for l in open('/tmp/local.csv') if l.strip()}
-          print('live', len(live), 'local', len(local))
-          print('only live:', sorted(live - local))
-          print('only local:', sorted(local - live))
-          P
+          for f in ai-proxy razorpay-webhook redeem-referral; do
+            for i in $(seq 1 12); do
+              code=$(curl -s -o /tmp/body -w '%{http_code}' -m 60 -X POST "$SUPABASE_URL/functions/v1/$f" -H 'Content-Type: application/json' -d '{}')
+              echo "$f try $i: $code $(head -c 160 /tmp/body)"
+              case "$code" in 000|502|503|504) sleep 5 ;; *) break ;; esac
+            done
+          done
+      - name: Install dependencies
+        if: ${{ !cancelled() && steps.user.outcome == 'success' }}
+        run: flutter pub get
+      - name: Supabase tests
+        if: ${{ !cancelled() && steps.user.outcome == 'success' }}
+        run: >
+          flutter test test/supabase/ --concurrency=1 --reporter expanded
+          --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          --dart-define=SUPABASE_TEST_EMAIL="$SUPABASE_TEST_EMAIL" --dart-define=SUPABASE_TEST_PASSWORD="$SUPABASE_TEST_PASSWORD"
+      - name: Edge Function tests
+        if: ${{ !cancelled() && steps.user.outcome == 'success' }}
+        run: >
+          flutter test test/edge_functions/ --concurrency=1 --reporter expanded
+          --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          --dart-define=SUPABASE_TEST_EMAIL="$SUPABASE_TEST_EMAIL" --dart-define=SUPABASE_TEST_PASSWORD="$SUPABASE_TEST_PASSWORD"
+      - name: Logs of the functions
+        if: always()
+        run: docker logs --tail 120 "$(docker ps --format '{{.Names}}' | grep edge_runtime | head -1)" 2>&1 | cut -c1-300 || true
