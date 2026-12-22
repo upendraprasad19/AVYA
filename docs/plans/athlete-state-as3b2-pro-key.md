@@ -1,7 +1,7 @@
 # AS3b-2: the PRO key of the weekly check, and the list of stopped suggestions (dark)
 
 Date: 2026-12-22 (v2, after the plan review). Design: `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md` ("Tiers" in section 4; AS3b). Follows AS3b-1 (`docs/plans/athlete-state-as3b1-decision-log.md`). No sync file, no migration, no Edge Function.
-Execution mode: inline, one worktree. Tier: account by path, `tier: ship_dark_build` (section 4.12.4): everything a user can see sits behind `enable_proposals` (default OFF), and a behavioural test proves OFF unchanged. One plan review, then the B-pass. The flip carries the full x2.
+Execution mode: inline, one worktree. Tier: platform by path (`app_constants.dart`), `tier: ship_dark_build` (section 4.12.4): everything a user can see sits behind `enable_proposals` (default OFF), and a behavioural test proves OFF unchanged. One plan review, then the B-pass. The flip carries the full x2.
 
 ## Problem
 Founder decision 14: the weekly check is PRO; N5 and R1 are open to everyone. Today every candidate is raised for every user. And "Don't suggest this" is for good: the engine reads a `resume`, but nothing on screen writes one.
@@ -15,7 +15,7 @@ Founder decision 14: the weekly check is PRO; N5 and R1 are open to everyone. To
 
 ## D2 The tap
 Accepting (Full, Gentle) a card that needs the weekly check goes through `gateAndVerify(featureWeeklyCheck)` (rule 5). `onPro` records the accept; `onFree` opens the PaywallSheet with the label `Advice From Your Log` (its own subtitle case; no word promises a weekly clock, and it cannot be mistaken for the Weekly AI Report) and records nothing, so the card can be tapped again. For a key outside `_highValueFeatures` the callback runs before `gateAndVerify` first suspends, so `onDecide` still returns its bool synchronously; a test holds that. It matters when PRO lapsed after the card was drawn: the provider reads the pure snapshot, `isPro()` enforces the expiry.
-Declining is never gated: not now, too much, stop. An open code (`n5`, `r1`, `fixture`) never asks the gate.
+Declining is never gated: not now, too much, stop. After a recorded stop one line says where the way back is (`Turned off. You can turn it on again in the Captain's Log.`), because Home does not show the list (code review). An open code (`n5`, `r1`, `fixture`) never asks the gate.
 
 ## D3 The list of stopped suggestions
 1. Engine (pure): `stoppedProposals(decisions)` returns the last decision of each code whose last decision is `stop`, in catalogue order. It shares the "last decision per code" step with `openProposals`, one function (by `seq`; on a tie the later in the list).

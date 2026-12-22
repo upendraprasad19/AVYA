@@ -13,6 +13,7 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -182,6 +183,28 @@ void main() {
       expect(stopped(), isEmpty);
     });
 
+    test('an account switch: nothing of the first user in the second, the '
+        'tier of the second, and all of it on the way back', () async {
+      const other = '7a1b2c3d-1111-2222-3333-444444444444';
+      c.listen(stoppedProposalsProvider, (_, _) {});
+      c.listen(proposalsProvider, (_, _) {});
+      decide(_r1, _stop);
+      await HiveService.instance.userBox.flush();
+      await HiveUserSession.openForUser(other);
+      expect(stopped(), [_r1], reason: 'the token has not changed yet');
+      c.read(token.notifier).set(other);
+      expect(stopped(), isEmpty);
+      expect(open(), isEmpty, reason: 'the second box never read its cloud');
+      await ProposalDecisionStore.mergeCloudRows(const [],
+          expectedOwner: other);
+      await Future<void>.delayed(Duration.zero);
+      expect(open(), [_n5, _r1], reason: 'the second user is free');
+      await HiveUserSession.openForUser(kTestUserId);
+      c.read(token.notifier).set(kTestUserId);
+      expect(stopped(), [_r1]);
+      expect(open(), [_n1, _n5, _n3]);
+    });
+
     Future<void> pump(WidgetTester tester, Widget child,
         {double scale = 1}) async {
       await tester.pumpWidget(UncontrolledProviderScope(
@@ -228,6 +251,7 @@ void main() {
       await written(tester);
       expect(log(), [(_n1, _accepted)]);
       expect(paywall, findsNothing);
+      expect(find.text(ProposalCopy.stopped), findsNothing);
     });
 
     testWidgets('PRO ran out after the card was drawn: the paywall, nothing '
@@ -252,6 +276,33 @@ void main() {
       await written(tester);
       expect(log(), [(_n1, _stop)]);
       expect(paywall, findsNothing);
+      expect(find.text(ProposalCopy.stopped), findsOneWidget);
+    });
+
+    testWidgets('PRO passed its end date after the card was drawn: the same, '
+        'and the app is told', (tester) async {
+      var told = 0;
+      final hook = SubscriptionService.onStateChanged;
+      SubscriptionService.onStateChanged = () {
+        told++;
+        c.invalidate(subscriptionInfoProvider);
+      };
+      addTearDown(() => SubscriptionService.onStateChanged = hook);
+      await pump(tester, const ProposalCards(limit: 3));
+      expect(find.byKey(const ValueKey('proposal_n1')), findsOneWidget);
+      await tester.runAsync(() => MigratedKey.write(
+          'expiresAt',
+          DateTime.now().subtract(const Duration(days: 1)).toIso8601String()));
+      await tester.tap(on(_n1, 'proposal_full'));
+      await written(tester);
+      await tester.pumpAndSettle();
+      expect(paywall, findsOneWidget);
+      expect(log(), isEmpty);
+      expect(told, greaterThan(0));
+      Navigator.of(tester.element(paywall)).pop();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('proposal_n1')), findsNothing);
+      expect(find.byKey(const ValueKey('proposal_n5')), findsOneWidget);
     });
 
     testWidgets('a card open to everyone never asks the gate', (tester) async {
@@ -263,6 +314,17 @@ void main() {
       expect(log(), [(_n5, _accepted)]);
       expect(gated(), isFalse);
       expect(paywall, findsNothing);
+    });
+
+    testWidgets('a stop that was not recorded says nothing', (tester) async {
+      await pump(tester, const ProposalCards(limit: 3));
+      await tester.runAsync(() => ProposalsFlag.debugSet(false));
+      await tester.tap(on(_n5, 'proposal_not_now'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('proposal_reason_stop')));
+      await tester.pumpAndSettle();
+      expect(log(), isEmpty);
+      expect(find.text(ProposalCopy.stopped), findsNothing);
     });
 
     testWidgets('the list: nothing while empty; names, one button each; two '
@@ -302,6 +364,8 @@ void main() {
       final node = tester.getSemantics(find.bySemanticsLabel(label));
       expect(node, matchesSemantics(
           label: label, isButton: true, hasTapAction: true));
+      expect(find.semantics.byLabel(RegExp('^${ProposalCopy.turnBackOn}\$')),
+          findsNothing, reason: 'one button, not two');
       tester.semantics.tap(find.semantics.byLabel(label));
       await written(tester);
       expect(log().last, (_n1, _resume));

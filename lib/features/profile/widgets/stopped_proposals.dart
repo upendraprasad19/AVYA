@@ -30,6 +30,16 @@ String proposalNameOf(ProposalCode code) => switch (code) {
       ProposalCode.fixture => ProposalCopy.nameFixture,
     };
 
+/// One line after a suggestion was turned off or on.
+void showProposalLine(BuildContext context, String line) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(line,
+        style: AppTypography.body.copyWith(color: AppColors.textPrimary)),
+    backgroundColor: AppColors.card,
+  ));
+}
+
 class StoppedProposals extends ConsumerWidget {
   const StoppedProposals({super.key});
 
@@ -42,11 +52,7 @@ class StoppedProposals extends ConsumerWidget {
           .read(proposalDecisionsProvider.notifier)
           .decide(code, d.key, ProposalDecisionKind.resume);
       if (!recorded) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ProposalCopy.backOn,
-            style: AppTypography.body.copyWith(color: AppColors.textPrimary)),
-        backgroundColor: AppColors.card,
-      ));
+      showProposalLine(context, ProposalCopy.backOn);
     }
   }
 

@@ -47,6 +47,10 @@ class ProposalCopy {
   static const String nameR1 = 'Workout reminder time';
   static const String nameFixture = 'Test suggestion';
 
+  // ── After "Don't suggest this" ──
+  static const String stopped =
+      "Turned off. You can turn it on again in the Captain's Log.";
+
   // ── The debug fixture (never in a release build) ──
   static const String fixtureReason =
       'A test suggestion, shown only in a debug build.';

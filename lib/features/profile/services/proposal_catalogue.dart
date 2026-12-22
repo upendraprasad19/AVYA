@@ -45,7 +45,8 @@ class Proposal {
 
 /// True for a card of the PRO weekly check. Open to everyone: `n5` (a move back
 /// toward the formula is never locked) and `r1` (founder decisions 14 and 21),
-/// and the debug fixture.
+/// and the debug fixture. A rule that moves the correction back toward 0 must
+/// raise it as `n5`, whatever found it, or a free user is locked out of it.
 bool needsWeeklyCheck(ProposalCode code) => switch (code) {
       ProposalCode.n5 || ProposalCode.r1 || ProposalCode.fixture => false,
       ProposalCode.n1 ||

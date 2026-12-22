@@ -17,6 +17,7 @@ import '../providers/proposals_provider.dart';
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_engine.dart';
 import 'proposal_card.dart';
+import 'stopped_proposals.dart' show showProposalLine;
 
 class ProposalCards extends ConsumerWidget {
   const ProposalCards({
@@ -47,8 +48,16 @@ class ProposalCards extends ConsumerWidget {
                 proposal: p,
                 variant: variant,
                 onDecide: (code, key, kind, {variant}) {
-                  bool record() =>
-                      decisions.decide(code, key, kind, variant: variant);
+                  bool record() {
+                    final done =
+                        decisions.decide(code, key, kind, variant: variant);
+                    if (done && kind == ProposalDecisionKind.stop) {
+                      // The way back is on another screen than Home.
+                      showProposalLine(context, ProposalCopy.stopped);
+                    }
+                    return done;
+                  }
+
                   // A no is never gated, nor is a card open to everyone.
                   if (kind != ProposalDecisionKind.accepted ||
                       !needsWeeklyCheck(code)) {
