@@ -10,6 +10,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show calendarWeekProvider;
 
 import '../services/proposal_catalogue.dart';
+import '../services/proposal_decision_store.dart';
 import '../services/proposal_engine.dart';
 import 'proposal_decisions_provider.dart';
 
@@ -21,12 +22,17 @@ final proposalsProvider = Provider.autoDispose<List<Proposal>>((ref) {
   final token = ref.watch(authUserIdTokenProvider);
   if (token == '<anon>') return const [];
   ref.watch(calendarWeekProvider);
+  final decisions = ref.watch(proposalDecisionsProvider);
   return openProposals(
-    candidates: fixtureProposals(
-        debug: kDebugMode,
-        reason: ProposalCopy.fixtureReason,
-        fullChange: ProposalCopy.fixtureFull),
-    decisions: ref.watch(proposalDecisionsProvider),
+    candidates: raisable(
+        fixtureProposals(
+            debug: kDebugMode,
+            reason: ProposalCopy.fixtureReason,
+            fullChange: ProposalCopy.fixtureFull),
+        // Read after the watch: every change of the log in the box, the first
+        // read of an empty cloud too, rebuilds this provider.
+        pulled: ProposalDecisionStore.pulled),
+    decisions: decisions,
     todayKey: istTodayStr(),
   );
 });

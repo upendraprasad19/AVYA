@@ -46,6 +46,8 @@ const Set<String> kSyncWriteAllowlist = {
   'syncFreezes',
   'syncNotificationsInboxEntry',
   'syncSavedDietPlan',
+  // AS3b-1: an append-only log; an event is sent until the cloud confirms it.
+  '_proposalDecisionsPass',
 };
 
 /// One Supabase write call in the sync layer.

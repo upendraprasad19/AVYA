@@ -60,6 +60,7 @@ import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.
 import 'package:icanbefitter/features/profile/providers/profile_completeness_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/promotion_history_provider.dart';
+import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/referral_eligibility_provider.dart';
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
@@ -170,7 +171,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/photo_check_in_provider.dart': 1,
   'lib/features/profile/providers/photo_timeline_provider.dart': 1,
   // AS3a: 2 = the watch in build() + the read in decide(); 1 = the watch.
-  // Neither build() reads a box (proposal_decisions_behavioral_test.dart).
+  // The first reads userBox since AS3b-1 (a case below).
   'lib/features/profile/providers/proposal_decisions_provider.dart': 2,
   'lib/features/profile/providers/proposals_provider.dart': 1,
   'lib/features/profile/screens/photo_then_vs_now_screen.dart': 1,
@@ -215,6 +216,27 @@ List<_Case> _cases() => <_Case>[
     },
     isSeeded: (v) =>
         v is BiometricData && v.isSyncEnabled && v.stepsToday == 4321,
+  ),
+  _Case(
+    'proposalDecisionsProvider (AS3b-1)',
+    proposalDecisionsProvider,
+    isEmpty: (v) => v is List && v.isEmpty,
+    seed: () => HiveService.instance.userBox.put('proposal_decisions', {
+      'v': 1,
+      'pulled': true,
+      'events': [
+        {
+          'id': '3f2b8c1e-0a4d-4e6f-9b7a-000000000001',
+          'code': 'n1',
+          'proposal_key': 'k',
+          'kind': 'stop',
+          'ist_day': '2026-12-22',
+          'seq': 1,
+          'payload': <String, dynamic>{},
+        },
+      ],
+    }),
+    isSeeded: (v) => v is List && v.length == 1,
   ),
   _Case(
     'todayWeightLoggedProvider',

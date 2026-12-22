@@ -69,6 +69,9 @@ void main() {
         // outbox; called by CoachCardOutcomeOutbox.record, the coach sync pass
         // and the sign-out teardown.
         'pushCoachCardOutcomes',
+        // AS3b-1: the decision log, both ways, and its launch condition.
+        'syncProposalDecisions',
+        'syncProposalDecisionsAtLaunch',
         // Target history cloud backup (docs/plans/target-history-cloud.md):
         // called by _syncUserProfile and the sign-out teardown.
         'pushTargetHistory',

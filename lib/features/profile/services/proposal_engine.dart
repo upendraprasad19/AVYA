@@ -11,7 +11,7 @@ enum ProposalDecisionKind { accepted, notNow, tooMuch, stop, resume }
 enum ProposalVariant { full, gentle }
 
 /// What the user did with a proposal. The engine reads [code], [kind], [day]
-/// and [seq]; AS3b adds what it stores without changing these.
+/// and [seq]; the log (`proposal_decision_store.dart`) holds the rest.
 class ProposalDecision {
   const ProposalDecision({
     required this.code,
@@ -20,7 +20,12 @@ class ProposalDecision {
     required this.day,
     required this.seq,
     this.variant,
+    this.id = '',
+    this.payload = const {},
   });
+
+  /// The event's id in the log (AS3b); empty for a decision built by hand.
+  final String id;
 
   final ProposalCode code;
   final String key;
@@ -29,11 +34,15 @@ class ProposalDecision {
   /// Full or Gentle, for [ProposalDecisionKind.accepted] only.
   final ProposalVariant? variant;
 
-  /// The IST day (`yyyy-MM-dd`) it was made on.
+  /// The IST day (`yyyy-MM-dd`) it was made on, never later than the server's
+  /// day for one the cloud confirmed.
   final String day;
 
-  /// The order the user tapped in. AS3b's server order replaces it.
+  /// The place in the log (`compareProposalEvents`).
   final int seq;
+
+  /// What an accept set and what was there before (AS4a on); else empty.
+  final Map<String, dynamic> payload;
 }
 
 /// The most proposals open at once.

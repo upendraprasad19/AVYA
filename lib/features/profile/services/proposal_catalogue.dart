@@ -30,7 +30,7 @@ class Proposal {
   final ProposalCode code;
 
   /// Built by the proposing rule (the code and its evidence window). Carried
-  /// into the decision; AS3b's applied-marker rule reads it.
+  /// into the decision and stored with it.
   final String key;
 
   /// The one line that says why.
@@ -42,6 +42,14 @@ class Proposal {
   /// What Gentle changes; null for an ask (no step to halve).
   final String? gentleChange;
 }
+
+/// The [candidates] that may be raised: a real one only once the user's own
+/// decisions have been read from the cloud ([pulled]), so on a new phone a
+/// declined card does not flash up before its decision arrives.
+List<Proposal> raisable(List<Proposal> candidates, {required bool pulled}) => [
+      for (final p in candidates)
+        if (pulled || p.code == ProposalCode.fixture) p,
+    ];
 
 /// The debug fixture: changes nothing. Raised only when [debug] (the provider
 /// passes `kDebugMode`), so a release build never shows it.

@@ -33,6 +33,12 @@ const _syncOnlyAllowlist = <String, String>{
       'cross-domain orchestrator; restore happens via _restoreNutritionLogs / _restoreWaterLogs / etc.',
   'syncNutritionDataNow':
       'H1a (Unit H) non-coalesced fan-out variant of syncNutritionData; same restore-via-_restoreNutritionLogs pairing',
+  'syncProposalDecisions':
+      'AS3b-1: one op does both ways, it sends the owed events and then reads all '
+      'rows back and merges them; the round trip (device A, cloud, empty device B) is '
+      'test/sync/proposal_decisions_sync_test.dart',
+  'syncProposalDecisionsAtLaunch':
+      'AS3b-1: the launch condition in front of syncProposalDecisions',
   'syncFreezes':
       'restore lives in _restoreFreezes (private); shape verified by '
       'restore_completeness_writes_test',

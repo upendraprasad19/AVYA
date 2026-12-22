@@ -208,6 +208,7 @@ const Set<String> kErrorEvents = {
   'progress_restore_demotion_declined',
   'progress_restore_field_malformed',
   'progress_restore_phase_delta_refused',
+  'proposal_decision_dropped',
   'razorpay_checkout_record_unmatched',
   'razorpay_checkout_refused_mode',
   'razorpay_poll_timeouts',
