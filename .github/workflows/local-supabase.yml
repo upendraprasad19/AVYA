@@ -18,8 +18,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0
       - name: Start an empty Supabase
+        id: start
         run: |
           supabase --version
           mkdir -p /tmp/project/supabase
@@ -33,7 +34,7 @@ jobs:
           psql "$DB" -c "select version()" -c "select extname, extversion from pg_extension order by 1"
           time python3 scripts/ci/replay_migrations.py "$DB"
       - name: Compare with the live column list
-        if: always()
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: |
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -At -F, \
             -c "select table_name, column_name from information_schema.columns where table_schema='public' order by 1,2" > /tmp/local.csv
