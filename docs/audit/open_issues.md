@@ -7979,3 +7979,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause**: `actions/setup-java` builds the cache key from the repository's own Gradle files only (`.github/workflows/test.yml:779`, `cache: 'gradle'`). A Flutter plugin's Gradle file lives in the pub cache, so a plugin bump changes what is downloaded but not the key; a run with an exact key hit does not save the cache again. The missing files are therefore downloaded on every run. The order fits: the cache was saved on `main` at 04:50Z and the bump reached `main` at 05:08Z the same day (merge `eecb4360f`).
 - **Fix**: add `cache-dependency-path` to that step, listing the present Gradle patterns plus `pubspec.lock`, so a plugin bump makes a new cache. Proof: the first run on `main` saves a new cache, and a later run's log downloads nothing from `io/ktor`. It lowers the number of requests to Maven Central; it cannot rule out a 429 on the run that fills a new cache.
 - **Tier**: S (one CI step; no app code).
+
+## OI-727 — i-see-you-callout sleepHoursOf accepts 0 and above 24 hours; the app's sleep row rule reads them as no night
+
+- **Status**: OPEN
+- **Blocked on**: an Edge Function deploy of `i-see-you-callout`, which needs the founder's go
+- **Verified**: 2026-12-22, from the code: `supabase/functions/i-see-you-callout/pr_moment.ts:45` `sleepHoursOf` returns any finite `duration_hrs` ("a logged 0 is 0", B-pass seat C of its own landing); the app's one row rule `HealthReadService.sleepHoursOfRow` (`lib/core/services/health_read_service.dart`, OI-726) reads a value outside (0, 24] as no night. No writer stores such a row today: `logSleep` and `keepFullerSleep` refuse them, and the restore copies a cloud row the app wrote.
+- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as2d3-sleep` (code review of PR 594, finding 4)
+- **Surfaces**: `fn:i-see-you-callout`
+- **Symptom**: none seen. A `sleep_logs` row with 0 or more than 24 hours would be "0.0h" or "30h" of sleep to the callout, and no night to the app's screens and coach (CLAUDE.md rule 25: one rule).
+- **Fix**: port the row rule to `_shared/` (values in (0, 24], `duration_hrs` then `sleep_hours`), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; `sleepHoursOf` calls it; deploy with the founder's go.
+- **Tier**: M (Edge Function and a parity fixture).

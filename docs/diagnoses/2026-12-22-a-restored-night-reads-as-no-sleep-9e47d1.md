@@ -13,7 +13,7 @@ sot_registry_entry: sleep_logs
 writers:
   - { file: lib/core/services/sync/sync_health.dart, method_or_widget: "_restoreSleepLogs stores the cloud row as it is: duration_hrs, no sleep_hours", line: 542 }
 readers:
-  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method_or_widget: "_getSleep7d read sleep_hours, else hours, else 0", line: 1577 }
+  - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method_or_widget: "_getSleep7d read sleep_hours, else hours, else 0 (main 0245588b7, before the fix)", line: 1593 }
   - { file: lib/features/profile/providers/profile_provider.dart, method_or_widget: "BiometricNotifier.build read sleep_hours only", line: 690 }
 hive_key_prefix: "sleep_log_"
 hive_key_formula: "sleep_log_ + sleepRowDateFor(instant)"

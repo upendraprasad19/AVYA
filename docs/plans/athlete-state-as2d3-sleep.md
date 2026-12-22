@@ -19,7 +19,7 @@ So 23:00 to 07:00 is this morning's; tonight's sleep from 21:00, read at 23:30, 
 
 ## D2. What may replace what
 
-`HealthWriteService.keepFullerSleep({dayKey, hours, owner, onlyRaise})`, hours in (0, 24] as in `logSleep`, a thrown error told and given back as a failed result. In one synchronous stretch: the owner is still `owner`; reads the row NOW; then
+`HealthWriteService.keepFullerSleep({dayKey, hours, owner, onlyRaise})`, hours in (0, 24] as in `logSleep`, a thrown error told and given back as `false`. In one synchronous stretch: the owner is still `owner`; reads the row NOW; then
 - no row: writes it, unless `onlyRaise`;
 - a row with `source == 'health_connect'` and fewer hours: replaced;
 - anything else (more or equal hours, a manual or coach entry, a `cloud_restore` row, a row with no source): left alone.
@@ -47,6 +47,9 @@ It needs no lock, for the reason `raisePastSteps` gives: nothing is awaited betw
 - A raised row is not announced: an open Profile screen shows the old hours until it reads again, and a server callout that already went out is not sent again. As with the first write today.
 - Nights older than yesterday keep what they have.
 - The cloud row is last-writer-wins between two phones, as today.
+- A nap counts toward that day's hours (D1), and a later sync can now raise a row to include it: a night of 7.5 h and a 40-minute nap read 8.2 h. Before, the first reading of the day stayed. On the founder's list with the other Captain's Log rules (code review of PR 594, finding 1).
+- A `health_connect` row an older build wrote with two apps' sessions summed is never lowered: the pass only raises. Pre-launch rows only.
+- A second fix rides in this landing: OI-726 (diagnose `9e47d1`), one row rule for every reader of a night's hours (`HealthReadService.sleepHoursOfRow`: the coach, Profile, the check-in and the coach's pattern finder). It was found while building and reviewed in the code review, not in the two plan rounds. The server's callout keeps its own reading until OI-727.
 
 ## No switch
 
@@ -55,8 +58,8 @@ It replaces only a synced row by a fuller reading from the same source. A switch
 ## Tests (each red before the code)
 
 - `test/contracts/sleep_nights_behavioral_test.dart`, the rule: every case named in D1; both sides of 18:00; overlap, one inside another, touching, back to front, no length.
-- The pass, over the real healthBox with an injected `read`: 03:00 stores 4 h, 08:00 raises it to 7; a shorter later reading changes nothing; manual, coach, restored and source-less rows stay; yesterday short is raised, missing stays missing, and is left alone when the phone's day is not the IST day (run with the machine in New York too); no open session: nothing read, nothing told; null and empty answers write nothing; a manual entry saved during the read stays; another account during the read: nothing written; two passes with 7 h and 5 h in both orders end at 7; the row has `duration_hrs` and `sleep_hours`; the read's two instants.
-- The writer: 0 and above 24 hours refused; a closed box gives a failed result, not a throw.
+- The pass, over the real healthBox with an injected `read`: 03:00 stores 4 h, 08:00 raises it to 7; a shorter later reading changes nothing; manual, coach, restored and source-less rows stay; yesterday short is raised, missing stays missing, and is left alone when the phone's day is not the IST day (the phone's offset is a test seam, `debugPhoneUtcOffset`, so CI runs it); no open session: nothing read, nothing told; null and empty answers write nothing; a manual entry saved during the read stays; another account during the read: nothing written; two passes with 7 h and 5 h in both orders end at 7; the row has `duration_hrs` and `sleep_hours`; the read's two instants.
+- The writer: 0 and above 24 hours refused; a closed box gives `false`, not a throw.
 - Source pins for what the plugin hides: `_syncToHiveLocked` awaits `syncSleepOnly()` once, before the steps permission; `fetchSleepSessions` guards the web and never asks for permission.
 - The row read back through `sleepHoursForDate`.
 - `sleep_night_key_parity_test.dart` and `readiness_sleep_axis_test.dart` pin the old shape (two `logSleep(` calls, `shouldWriteSyncedSleep`): repointed to the new one, each rule kept.

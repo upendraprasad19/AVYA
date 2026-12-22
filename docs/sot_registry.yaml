@@ -3937,7 +3937,7 @@ concepts:
         method: _restoreStepsLogs
         semantic: cloud-restore
       - file: lib/core/services/health_read_service.dart
-        line_range: 257-275
+        line_range: 258-276
         method: stepsByDay
         semantic: historical-series
         fields_read: [type, steps]
@@ -7846,8 +7846,10 @@ concepts:
         line_range: 688-754
         method: BiometricNotifier.build (biometricProvider)
         semantic: latest
-        fields_read: [type, sleep_hours, date]
+        fields_read: [type, sleep_hours, duration_hrs, date]
         notes: |
+          (2) goes through sleepHoursForDate, the one row rule (OI-726), so a
+          restored night's duration_hrs is read.
           Reads THREE sleep sources in priority order: (1) typed
           'sleep_log' entries via healthBox.values scan,
           (2) sleep_log_<istToday> singleton key,
@@ -7862,12 +7864,31 @@ concepts:
         fields_read: [sleep_hours, duration_hrs]
         notes: |
           Every night with hours, by the day in its key; the per-day path only,
-          never the legacy 'sleep_logs' list. One row rule (`_sleepHoursOf`,
+          never the legacy 'sleep_logs' list. One row rule (`sleepHoursOfRow`,
           OI-726) with `sleepHoursForDate`: sleep_hours, else duration_hrs (all a
           restored row has), above 0 and at most 24. Read by the coach snapshot
           (ai_snapshot_builder.dart `_getSleep7d`: sleep_7d and
           sleep_logs_count_7d) and by the Captain's Log's usual sleep (AS2d4).
           Test: sleep_logs_behavioral_test.dart.
+      - file: lib/core/services/health_read_service.dart
+        line_range: 39-48
+        method: sleepHoursForDate
+        semantic: latest
+        fields_read: [sleep_hours, duration_hrs]
+        notes: |
+          One night by the row of its IST day, by the same row rule
+          (`sleepHoursOfRow`). Read by Profile's biometricProvider and the
+          readiness sheet. Test: sleep_logs_behavioral_test.dart.
+      - file: lib/features/nutrition/repositories/nutrition_repository.dart
+        line_range: 312-361
+        method: getSleepStats
+        semantic: aggregated
+        fields_read: [sleep_hours, duration_hrs, date, quality]
+        notes: |
+          The coach's pattern finder (pattern_detector.dart). Scans healthBox
+          values; the hours by the one row rule (`sleepHoursOfRow`; code review
+          of PR 594: it read duration_hrs ?? sleep_hours with no bound). Test:
+          sleep_logs_behavioral_test.dart.
       - file: lib/core/services/sync/sync_health.dart
         line_range: 311-361
         method: _syncSleepLogs (push)

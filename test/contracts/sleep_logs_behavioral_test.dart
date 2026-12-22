@@ -25,6 +25,7 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/repositories/ai_coach_repository.dart';
+import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -219,6 +220,10 @@ void main() {
       expect(
           AiCoachRepository.instance.buildAiContext()['sleep_logs_count_7d'], 2);
       expect(HealthReadService.instance.sleepHoursForDate(now), isNull);
+      // The coach's pattern finder (code review of PR 594): the same rule.
+      final stats = NutritionRepository.instance.getSleepStats(days: 7);
+      expect(stats['avg_hours'], 14.5);
+      expect(stats['nights_below_7h'], 1);
     });
 
     test('the restore stores the cloud row as it is (source)', () {
