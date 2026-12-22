@@ -8,6 +8,7 @@ library;
 // the provider that watched nothing and was invalidated only by the coach.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,6 +75,9 @@ ActiveWorkoutData _session(double kg) {
 
 double? _last(ProviderContainer c) =>
     c.read(lastPerformanceProvider(_bench)).lastWeight;
+
+double? _sessionLast(ProviderContainer c) =>
+    c.read(sessionLastPerformanceProvider(_bench)).lastWeight;
 
 void main() {
   setUp(() async {
@@ -151,5 +155,60 @@ void main() {
     await _log(DateTime(2026, 1, 9, 9), 65);
     SyncService.instance.bumpRestoreCompleted();
     expect(_last(c), 65);
+  });
+
+  test('T6 (code review): REVIEW WORKOUT compares with the session before, '
+      'not with itself', () async {
+    await _log(_old, 55);
+    final c = _container(seed: _session(60));
+    expect(_sessionLast(c), 55);
+    final n = c.read(activeWorkoutProvider.notifier);
+    await n.completeWorkout().timeout(const Duration(minutes: 1));
+    n.reopenWorkout();
+    expect(c.read(activeWorkoutProvider).isSaved, isTrue);
+    expect(c.read(activeWorkoutProvider).isComplete, isFalse);
+    expect(_last(c), 60, reason: 'the Train screen shows the saved session');
+    expect(_sessionLast(c), 55,
+        reason: 'review keeps the LAST the session was compared with');
+    // A tick bump during review re-reads the box; review still holds 55.
+    SyncService.instance.bumpRestoreCompleted();
+    expect(_sessionLast(c), 55);
+  });
+
+  test('T7 (code review): a failed save keeps the pre-save LAST, also on '
+      'the retry', () async {
+    await _log(_old, 55);
+    final c = _container(seed: _session(62.5));
+    final gate = Completer<void>();
+    gate.future.ignore();
+    gate.completeError(StateError('test: the mark fails'));
+    ActiveWorkoutNotifier.debugBeforeMarkGate = gate;
+    final n = c.read(activeWorkoutProvider.notifier);
+    try {
+      await n.completeWorkout().timeout(const Duration(minutes: 1));
+    } catch (_) {}
+    expect(_last(c), 62.5);
+    expect(_sessionLast(c), 55);
+    ActiveWorkoutNotifier.debugBeforeMarkGate = null;
+    await n.completeWorkout().timeout(const Duration(minutes: 1));
+    expect(c.read(activeWorkoutProvider).isSaved, isTrue);
+    expect(_sessionLast(c), 55,
+        reason: 'the retry keeps the first copy, not the rows it wrote');
+  });
+
+  test('T8 (code review): every active-workout reader reads the session '
+      'LAST, never the plain provider', () {
+    final dir = Directory('lib/features/train/screens/active_workout');
+    final plain = RegExp(r'(?<![A-Za-z_])lastPerformanceProvider\(');
+    final hits = <String>[];
+    var session = 0;
+    for (final f in dir.listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart')) continue;
+      final src = f.readAsStringSync();
+      if (plain.hasMatch(src)) hits.add(f.path);
+      session += 'sessionLastPerformanceProvider('.allMatches(src).length;
+    }
+    expect(hits, isEmpty);
+    expect(session, 3, reason: 'LAST/TRY lines, overload arrow, prefill');
   });
 }

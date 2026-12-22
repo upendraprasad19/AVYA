@@ -151,6 +151,17 @@ final lastPerformanceProvider =
   return _getLastPerformance(exerciseName);
 });
 
+/// AS5a-0 code review: the LAST the active-workout screen shows. While the
+/// session holds [ActiveWorkoutData.lastBeforeSave] for [exerciseName] (taken
+/// at FINISH), that value: REVIEW WORKOUT compares with the session before
+/// this one. Otherwise [lastPerformanceProvider].
+final sessionLastPerformanceProvider =
+    Provider.family<LastPerformanceData, String>((ref, exerciseName) {
+  final kept = ref.watch(
+      activeWorkoutProvider.select((s) => s.lastBeforeSave[exerciseName]));
+  return kept ?? ref.watch(lastPerformanceProvider(exerciseName));
+});
+
 /// OI-39 (audit-2026-05-17 Hermes C5) — delegates to
 /// `WorkoutReadService.logsForExercise()`. Pre-fix iterated workoutBox
 /// inline; now reuses the canonical cross-date scan + name match.
@@ -1472,6 +1483,13 @@ class ActiveWorkoutData {
   /// The Red-readiness set drop (`readinessDropEntry`), or null.
   final Map<String, dynamic>? readinessDrop;
 
+  /// AS5a-0 code review (diagnose 9c4e7a): each exercise's LAST as it stood
+  /// before FINISH wrote this session's rows, taken ONCE at the first save
+  /// attempt. REVIEW WORKOUT (and a session whose save failed after writing)
+  /// keeps comparing with the session before this one through
+  /// [sessionLastPerformanceProvider]. Session-only; carried by copyWith.
+  final Map<String, LastPerformanceData> lastBeforeSave;
+
   const ActiveWorkoutData({
     this.workoutDay,
     this.exercises = const [],
@@ -1493,6 +1511,7 @@ class ActiveWorkoutData {
     this.sessionStartedAt,
     this.plannedSnapshot = const [],
     this.readinessDrop,
+    this.lastBeforeSave = const {},
   });
 
   ActiveWorkoutData copyWith({
@@ -1512,6 +1531,7 @@ class ActiveWorkoutData {
     Set<String>? suggestedInputs,
     Set<String>? reopenedExercises,
     Map<String, ChatLoggedExercise>? loggedInChat,
+    Map<String, LastPerformanceData>? lastBeforeSave,
   }) {
     return ActiveWorkoutData(
       workoutDay: workoutDay ?? this.workoutDay,
@@ -1538,6 +1558,7 @@ class ActiveWorkoutData {
       sessionStartedAt: sessionStartedAt,
       plannedSnapshot: plannedSnapshot,
       readinessDrop: readinessDrop,
+      lastBeforeSave: lastBeforeSave ?? this.lastBeforeSave,
     );
   }
 
@@ -2609,6 +2630,22 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
   /// own try: on a disposed notifier (an account switch mid-completion) the
   /// invalidate throws and must not replace the original exception.
   Future<void> _persistCompletion() async {
+    // AS5a-0 code review: keep each exercise's LAST from before this save, so
+    // REVIEW WORKOUT compares with the previous session, not with itself.
+    // Once per session: a retry after a failed save keeps the first copy
+    // (its rows may already be in the box).
+    if (state.lastBeforeSave.isEmpty) {
+      try {
+        state = state.copyWith(lastBeforeSave: {
+          for (final ex in state.exercises)
+            ex.name: ref.read(lastPerformanceProvider(ex.name)),
+        });
+      } catch (e, st) {
+        // Never blocks the save; review then shows the saved session.
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'persist_completion_last_snapshot'));
+      }
+    }
     try {
       await _persistCompletionWrites();
     } finally {
