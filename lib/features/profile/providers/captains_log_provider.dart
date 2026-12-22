@@ -51,7 +51,11 @@ CaptainsLogKind? debugFailCaptainsLogKind;
 /// theirs from the food history, so those speak of one day; when that history
 /// cannot be read, the four that need it are `failed`. Usual sleep and steps
 /// have no signal: they are read anew each time the log is built, which is when
-/// it opens and when Home looks.
+/// it opens and when Home looks. They take today from the clock, not from the
+/// food history, so they do not fail with it; between midnight and the day
+/// rollover (which rebuilds every entry) a build can see them a day ahead of
+/// the others. That moves the edges of their windows only: no entry names a
+/// day.
 final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
   final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
   if (token == '<anon>') return null;

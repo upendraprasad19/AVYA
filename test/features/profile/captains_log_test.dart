@@ -398,12 +398,13 @@ void main() {
 
     test('rounding: ten minutes from ten, a hundred steps from 1,000', () {
       String h(double hours) => sleep(hours).lines.single;
-      expect(h(7 + 4 / 60), 'About 7h 0m');
+      expect(h(7 + 4 / 60), 'About 7h');
       expect(h(7 + 5 / 60), 'About 7h 10m');
-      expect(h(7.96), 'About 8h 0m');
-      expect(h(11 / 60), 'About 0h 10m');
-      expect(h(9 / 60), 'About 0h 9m');
-      expect(h(0.001), 'About 0h 1m');
+      expect(h(7.96), 'About 8h');
+      expect(h(11 / 60), 'About 10m');
+      expect(h(9 / 60), 'About 9m');
+      expect(h(0.001), 'About 1m');
+      expect(h(1 + 50 / 60), 'About 1h 50m');
       String s(double count) => steps(count).lines.single;
       expect(s(4), 'About 4 a day');
       expect(s(999), 'About 999 a day');
@@ -420,14 +421,16 @@ void main() {
       expect(e.reading, isNull);
       expect(sleep(7, none).lines, [
         'Shows from $kUsualSleepMedium nights in four weeks, one of them in '
-            'the last week.'
+            'the last 7 days.'
       ]);
       expect(kUsualSleepDays, 28, reason: 'the words say 28 and four weeks');
       expect(steps(7000, none).lines, [
         'Shows from $kUsualStepsMedium days with steps in two weeks, one of '
-            'them in the last week.'
+            'them in the last 7 days, once those days have been read again '
+            'from your phone.'
       ]);
       expect(kUsualStepsDays, 14, reason: 'the words say 14 and two weeks');
+      expect(kUsualFreshDays, 7, reason: 'the words say the last 7 days');
       expect(steps(7000, none).chip, 'NOT ENOUGH DATA YET');
       expect(steps(7000, none).detail, isNull);
     });

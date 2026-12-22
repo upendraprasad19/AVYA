@@ -37,8 +37,8 @@ New pure file `lib/features/profile/services/health_habits.dart` (its own small 
 
 | Kind | Title | Known | Detail | Under the bar |
 |---|---|---|---|---|
-| sleep | USUAL SLEEP | About 6h 50m | The middle of 19 nights in the last 28 days. | Shows from 14 nights in four weeks, one of them in the last week. |
-| steps | USUAL STEPS | About 7,400 a day | The middle of 12 days with steps, out of 14. | Shows from 10 days with steps in two weeks, one of them in the last week. |
+| sleep | USUAL SLEEP | About 6h 50m | The middle of 19 nights in the last 28 days. | Shows from 14 nights in four weeks, one of them in the last 7 days. |
+| steps | USUAL STEPS | About 7,400 a day | The middle of 12 days with steps, out of 14. | Shows from 10 days with steps in two weeks, one of them in the last 7 days, once those days have been read again from your phone. |
 
 Hours and minutes as the readiness sheet prints them, to the nearest ten minutes from ten, below ten as they are. Steps to the nearest hundred from 1,000, below it as they are. That sheet's `_sleepHoursLabel` stays private: it prints to the minute. The counts are never 1 in a known line. No target, no "good", no advice, no word about a watch. The chip is the shared rule; under a number of hours it speaks of the reading, as for weight.
 

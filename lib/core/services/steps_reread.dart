@@ -91,6 +91,11 @@ class StepsReread {
         }
         if (HiveUserSession.currentOwnerFullId != owner) return;
         if (steps == null) continue;
+        // The plugin answers 0 for a day with no data. That backs no stored
+        // count: a restore onto a new phone (or deleted data) leaves rows this
+        // phone cannot confirm, and the marker would vouch for them (diagnose
+        // 3c8e1f). The day stays unanswered until it leaves the window.
+        if (steps == 0 && _storedSteps(day) > 0) continue;
         final stored = await HealthWriteService.instance
             .raisePastSteps(dayKey: day, steps: steps, owner: owner);
         if (stored.success) answered++;
@@ -111,5 +116,12 @@ class StepsReread {
       unawaited(
           ErrorTelemetry.recordNonFatal(e, st, reason: 'steps_reread_pass'));
     }
+  }
+
+  /// The steps the stored row of [day] holds; 0 without a row or a count.
+  static num _storedSteps(String day) {
+    final raw = HiveService.instance.healthBox.get('step_$day');
+    final steps = raw is Map ? raw['steps'] : null;
+    return steps is num ? steps : 0;
   }
 }

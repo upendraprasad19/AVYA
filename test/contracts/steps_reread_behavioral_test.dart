@@ -98,6 +98,7 @@ void main() {
       '2026-12-19': 4000, // no row
       '2026-12-18': 8999, // lower than stored
       '2026-12-17': 50, // a stored 0
+      '2026-12-16': 600, // lower than stored
       '2026-12-15': 0, // no data
     };
     await run();
@@ -116,6 +117,34 @@ void main() {
     expect(row('2026-12-15'), isNull);
     expect(marker(), '2026-12-21');
     expect(told, isEmpty);
+  });
+
+  test('a 0 answer backs no stored count: restored rows on a phone with no '
+      'steps leave the marker unwritten (diagnose 3c8e1f)', () async {
+    // A restore onto a new phone: the cloud's counts, this phone has none.
+    for (var d = 7; d <= 20; d++) {
+      final day = '2026-12-${d.toString().padLeft(2, '0')}';
+      await box().put('step_$day', {
+        'type': 'step_log', 'date': day, 'steps': 3000 + d, //
+        'source': 'health_connect',
+      });
+    }
+    await run();
+    expect(asked, hasLength(14));
+    expect(marker(), isNull);
+    expect(row('2026-12-20')!['steps'], 3020, reason: 'never lowered');
+    expect(told, isEmpty, reason: 'no data is not an error');
+    // A day with no row and a 0 answer is still answered: once the restored
+    // rows hold 0 or real answers back them, the pass finishes.
+    for (var d = 7; d <= 20; d++) {
+      answers['2026-12-${d.toString().padLeft(2, '0')}'] = 4000;
+    }
+    answers['2026-12-09'] = 0;
+    await box().delete('step_2026-12-09');
+    at(minutes: 61);
+    await run();
+    expect(marker(), '2026-12-21');
+    expect(row('2026-12-20')!['steps'], 4000);
   });
 
   test('once a day; the next day every day is asked again', () async {
@@ -158,7 +187,9 @@ void main() {
     await run();
     expect(asked, hasLength(14));
     at(minutes: 60);
-    answers = {};
+    // The phone still holds the day it answered before (a 0 would back
+    // nothing, diagnose 3c8e1f).
+    answers = {'2026-12-10': 6000};
     await run();
     expect(asked, hasLength(28));
     expect(marker(), '2026-12-21');
