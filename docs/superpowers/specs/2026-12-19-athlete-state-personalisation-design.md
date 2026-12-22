@@ -186,7 +186,7 @@ Scope: the pure engine, the catalogue type, the card widget in its three places,
 Flag: `enable_proposals` (OFF = no card); it cannot flip before AS3b has merged. Requires: `enable_captains_log`.
 
 ### AS3b — Decision log, outbox, table, PRO key
-Scope: the append-only event log (Hive-first), its outbox and cloud table, the new feature key.
+Scope: the append-only event log (Hive-first), its outbox and cloud table, the new feature key, and the list where a stopped ("don't suggest this") proposal is turned back on (added by the AS3a plan: AS3a's engine already reads a `resume`).
 The plan must settle: (1) an accept event carries the **absolute resulting value** and the before-state, and applying sets that value, never adds a step; (2) the proposal key is (code, evidence window), so two devices raising "the same" proposal on different days produce one key; (3) event order is the server `created_at` where known, then a per-key sequence, then the event id; device clocks never decide; (4) the event id is the primary key, pushed with ignore-duplicates; (5) the outcome event is unique per accept and written at or after day 28; (6) for each catalogue row, the rule when the log and the applied marker (§4) disagree, in both directions: a logged accept whose marker is missing, and a marker already at the proposed value with no event (the proposal is moot); (7) the cascade, restore and owner-check items of §2.8; (8) whether the feature key joins `_highValueFeatures`; (9) that a goal or target change voids or re-bases a pending outcome.
 Flag: `enable_proposals`. Requires: AS3a.
 

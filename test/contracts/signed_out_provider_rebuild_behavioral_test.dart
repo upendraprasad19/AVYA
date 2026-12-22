@@ -169,6 +169,10 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/goal_reached_provider.dart': 2,
   'lib/features/profile/providers/photo_check_in_provider.dart': 1,
   'lib/features/profile/providers/photo_timeline_provider.dart': 1,
+  // AS3a: 2 = the watch in build() + the read in decide(); 1 = the watch.
+  // Neither build() reads a box (proposal_decisions_behavioral_test.dart).
+  'lib/features/profile/providers/proposal_decisions_provider.dart': 2,
+  'lib/features/profile/providers/proposals_provider.dart': 1,
   'lib/features/profile/screens/photo_then_vs_now_screen.dart': 1,
   'lib/features/profile/screens/photo_timeline_viewer.dart': 1,
   // Two providers, no box read (nothing to serve stale): no `_cases()` entry.
