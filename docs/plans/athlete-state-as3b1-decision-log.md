@@ -1,4 +1,4 @@
-# AS3b-1: the decision log and its cloud copy (plan v3.1, converged)
+# AS3b-1: the decision log and its cloud copy (plan v3.2, converged)
 
 Design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md` §4 and §5 (AS3b, items 1 to 9). Branch and worktree `as3b-decision-log`, base `986721c9d`. Tier L (schema, sync); blast radius platform. Execution mode: inline. Dark behind `enable_proposals` (AS3a, default OFF). Order given by the founder 2026-12-22: before the scale programme's Phase 2. One migration, which needs its own founder go.
 
@@ -49,7 +49,7 @@ The design's "catalogue version" is not stored: nothing defines or reads one, an
 
 ## D3. The table
 
-Draft: `test/sql/user_proposal_decisions_draft.sql`. `public.user_proposal_decisions`, one row per event, PRIMARY KEY `(user_id, id)`:
+`supabase/migrations/218_user_proposal_decisions.sql`, applied 2026-12-22 18:16 IST after the founder's go (reviewed as a draft under `test/sql/`). `public.user_proposal_decisions`, one row per event, PRIMARY KEY `(user_id, id)`:
 `user_id uuid` (FK `public.users` ON DELETE CASCADE), `id uuid`, `code text`, `proposal_key text`, `kind text`, `variant text null`, `ist_day date`, `seq integer`, `accept_id uuid null`, `payload jsonb default '{}'`, `created_at`, `updated_at` (server `now()`, never sent by the client), `deleted_at null`.
 
 - One outcome per accept: a unique index on `(user_id, accept_id)` where the kind is `outcome`.
@@ -65,14 +65,14 @@ One op, `syncProposalDecisions(userId)`, in the new part file `lib/core/services
 2. `ensureFreshToken`, then each owed event alone, in order: `upsert(..., onConflict: 'user_id,id', ignoreDuplicates: true)`. After every await the owner and the session generation are checked first, and a change ends the whole pass, the read included. A refusal of the event (D2) counts against it and the loop goes on; anything else ends the sending, not the pass;
 3. read the user's rows (`_fetchAllRows`, tie-break `id`; a few dozen a year) and merge, also when the sending ended early, so one stuck event never keeps `pulled` false or hides the other devices' decisions.
 
-One pass at a time, with its OWN single flight (the coach outbox's is static and would run a coach pass instead); a call during a pass asks for one more for ITS user (a set of users, as the coach outbox has). A pass reports at most once. Callers: after `decide` (after its append), unawaited; `checkAndSync`, after the session-changes line, unawaited; `restoreFromCloudForUser`, after `_settleRestoreMarker`, only when the result succeeded, unawaited (so a new phone has its decisions right after the sign-in); and one awaited leg of `weeklyFullSync`. The op itself reports an outage as `sync_proposal_decisions`, which arms the retry (a `_safeRestoreOp` label would not); a refusal does not.
+One pass at a time, with its OWN single flight (the coach outbox's is static and would run a coach pass instead); a call during a pass asks for one more for ITS user (a set of users, as the coach outbox has). A pass reports at most once. Callers: after `decide` (after its append), unawaited; `checkAndSync`, after the session-changes line, unawaited, and only while something is owed or `pulled` is still false, so an ordinary app opening sends nothing (the scale programme asked for no new request at launch; the live server froze on 2026-12-22 under launch traffic); `restoreFromCloudForUser`, after `_settleRestoreMarker`, only when the result succeeded, unawaited (so a new phone has its decisions right after the sign-in); and one awaited leg of `weeklyFullSync`. The op itself reports an outage as `sync_proposal_decisions`, which arms the retry (a `_safeRestoreOp` label would not); a refusal does not.
 
 The design forbids a per-device flag to gate a value that syncs. Here no decision can be made while the flag is off, so there is nothing to disagree about; events owed when a tester switches it off wait for it to come back. The flip deletes the flag and the op then always runs (written in the ship-dark entry).
 
 ## Limits, stated
 
 - A decision not yet sent when the user signs out is lost (sign-out wipes the box; the sign-out code is auth and is not touched); the card comes back.
-- A second open device sees a decision at its next launch or sweep.
+- Another device sees a decision at its next daily sweep, not at each launch.
 - Two devices that decide the same card offline: both rows stay, the one that reaches the server last decides, whatever was tapped last.
 - A new phone shows no real card until it has been online once.
 - After a downgrade to a build older than the stored `v`, decisions last for the run only, and no real card shows (`pulled` cannot be read).
@@ -89,7 +89,7 @@ The design forbids a per-device flag to gate a value that syncs. Here no decisio
 - Provider (extends `proposal_decisions_behavioral_test.dart`): a decision survives a new container; another account sees none; `<anon>` is empty; a merged row shows without a restart; two quick taps get two `seq`; a failed write, and then a box event, keep the state; no real card before `pulled`.
 - Sync on the stub server (extends the pattern of `session_changes_sync_test.dart`; its `beforeWrite` hook copies rows into the paged tables with a `created_at` and skips a known id): owed events go once, in order, with exactly the live columns and no `created_at` or `updated_at`; a refusal does not stop its neighbour; an outage keeps all owed and a retry sends them; an event that cannot be sent does not stop the read; a coach-outcome pass in flight does not swallow a proposals call; device A to cloud to an empty device B gives the same order and open cards; an account switch during each await writes nothing; flag OFF: no request and no write from any of the four callers.
 - SQL in local docker (`test/sql/user_proposal_decisions_local.sh`): each check, own rows only, no update or delete by the client, anon refused, insert-ignore with INSERT and SELECT only, the trigger, the cascade, a second apply refused, the lock cap.
-- Pins that move: `sync_write_structure_lib_test` (30 tables; the op joins the allowlist), `sync_domain_interface_test` (`ProposalDecisions` joins its push-only list: one op does both ways), a new source pin of the migration (as `user_session_changes_migration_test`), `restore_completeness_test` (the `checkAndSync` line, `unawaited(syncProposalDecisions(userId));`, directly after the session-changes call), `sync_service_public_api_snapshot_test`, `sync_noop_trigger_tables_test`, `sync_retry_controller_test`, `telemetry_event_kinds.dart`, `signed_out_provider_rebuild_behavioral_test` (a `build()` now reads a box), `proposals_flag_off_identity_test`.
+- Pins that move: `sync_write_structure_lib_test` (30 tables; the op joins the allowlist), `sync_domain_interface_test` (`ProposalDecisions` joins its push-only list: one op does both ways), a new source pin of the migration (as `user_session_changes_migration_test`), `restore_completeness_test` (the `checkAndSync` line, `unawaited(syncProposalDecisionsAtLaunch(userId));`, which holds that condition, directly after the session-changes call), `sync_service_public_api_snapshot_test`, `sync_noop_trigger_tables_test`, `sync_retry_controller_test`, `telemetry_event_kinds.dart`, `signed_out_provider_rebuild_behavioral_test` (a `build()` now reads a box), `proposals_flag_off_identity_test`.
 - Mutants: each guard, each leg of the order, the clamp, each check of the table.
 
 ## Sequence
@@ -125,4 +125,5 @@ Round 1 (v1; A: 2 P1, 4 P2, 7 P3; B: 2 P1, 6 P2, 9 P3; both `needs-changes`):
 | P2 no non-ASCII case in the rehearsal | the rehearsal |
 | P3 | D1, D2, D4, Limits, Tests, the rehearsal |
 | Confirming pass (v3): plan `converged`, 8 P3; SQL: one comment word | folded here; the word is fixed |
+| After the review: no request at an ordinary launch (the other session's board, 2026-12-22) | D4 callers; a test counts the requests of a launch with nothing owed: none |
 | Round 1, the other P3 | F4, D1.2, D1.5, D3, D4, Limits, Tests |

@@ -3,7 +3,7 @@
 # D3), the pattern of user_session_changes_local.sh and its container. LOCAL ONLY: it creates and drops databases
 # inside ONE docker container and never connects to the live project.
 #
-#   sh test/sql/user_proposal_decisions_local.sh [migration-file]   # default: the draft
+#   sh test/sql/user_proposal_decisions_local.sh [migration-file]   # default: the applied migration
 #
 # Steps: (1) the container is started if absent; (2) a replica with public.users, `private`, the default grants of a
 # Supabase project and auth.uid() reading the request claim; (3) the file once, with no transaction around it; a second
@@ -13,7 +13,7 @@ set -eu
 
 CONTAINER=oi718-pgtest
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-FN="${1:-$ROOT/test/sql/user_proposal_decisions_draft.sql}"
+FN="${1:-$ROOT/supabase/migrations/218_user_proposal_decisions.sql}"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
