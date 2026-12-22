@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/68529c394-review.md
 ---
 
 # Plan-review record: AS3a, the proposal engine and the card, platform by its documents, dark
@@ -20,3 +21,5 @@ It states what the seats reported. All read the code; none ran a test.
 **Confirming pass (the round 2 seat, on v2.1).** Converged; six P3 notes, folded in v2.2.
 
 **Tier.** Platform by the documents it edits (`docs/blast_radius.yaml`); the code is account and feature. Behind `enable_proposals` (default OFF, also needs `enable_captains_log`), which must not flip before AS3b. Nothing stored, synced or deployed.
+
+**B-pass.** A Sonnet seat on a702ef1a7 (0 P0/P1, 1 P2, 8 P3), fixed or stated in 68529c394; a delta pass by the same seat (1 P3, a test of `ProposalsFlag.stored`), fixed in the acceptance commit. Accepted by the author under the founder's delegation: `docs/reviews/68529c394-review.md`.

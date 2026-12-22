@@ -329,7 +329,8 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     if (!mounted) return;
     ref.invalidate(userProfileProvider);
     setState(() {});
-    _toast('$kProposalsFlag = ${next ? 'ON' : 'OFF'}');
+    _toast('$kProposalsFlag stored ${next ? 'ON' : 'OFF'}, in effect '
+        '${ProposalsFlag.enabled ? 'ON' : 'OFF'}');
   }
 
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since

@@ -126,10 +126,30 @@ void main() {
       expect(box.containsKey(kProposalsFlag), isFalse);
       expect(ProposalsFlag.enabled, isFalse);
     });
+
+    test('stored: the switch alone, whatever the Captain\'s Log says (the dev '
+        'panel clears it by this)', () async {
+      final box = HiveService.instance.configBox;
+      expect(ProposalsFlag.stored, isFalse, reason: 'absent');
+      for (final v in [false, 'true', 1, null]) {
+        await box.put(kProposalsFlag, v);
+        expect(ProposalsFlag.stored, isFalse, reason: '$v');
+      }
+      await CaptainsLogFlag.debugSet(false);
+      await ProposalsFlag.debugSet(true);
+      expect(ProposalsFlag.stored, isTrue, reason: 'log OFF, key stored');
+      expect(ProposalsFlag.enabled, isFalse);
+      await CaptainsLogFlag.debugSet(true);
+      expect(ProposalsFlag.stored, isTrue);
+      expect(ProposalsFlag.enabled, isTrue);
+      await ProposalsFlag.debugSet(false);
+      expect(ProposalsFlag.stored, isFalse);
+    });
   });
 
   test('without Hive it reads OFF', () {
     expect(ProposalsFlag.enabled, isFalse);
+    expect(ProposalsFlag.stored, isFalse);
   });
 
   test('the key is named by one lib file; the dev panel is the only writer',
