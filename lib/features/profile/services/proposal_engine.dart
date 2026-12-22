@@ -55,10 +55,7 @@ List<Proposal> openProposals({
   required List<ProposalDecision> decisions,
   required String todayKey,
 }) {
-  final last = <ProposalCode, ProposalDecision>{};
-  for (final d in [...decisions]..sort((a, b) => a.seq.compareTo(b.seq))) {
-    last[d.code] = d;
-  }
+  final last = _lastPerCode(decisions);
   final today = parseDayKey(todayKey);
   final seen = <ProposalCode>{};
   final open = [
@@ -66,6 +63,25 @@ List<Proposal> openProposals({
       if (seen.add(p.code) && !_heldBack(last[p.code], today)) p,
   ]..sort((a, b) => a.code.index.compareTo(b.code.index));
   return open.take(kMaxOpenProposals).toList();
+}
+
+/// The stop of each code the user turned off and has not turned back on, in
+/// catalogue order.
+List<ProposalDecision> stoppedProposals(List<ProposalDecision> decisions) => [
+      for (final d in _lastPerCode(decisions).values)
+        if (d.kind == ProposalDecisionKind.stop) d,
+    ]..sort((a, b) => a.code.index.compareTo(b.code.index));
+
+/// The user's last decision per code, by [ProposalDecision.seq]; of two with
+/// one seq, the later in the list.
+Map<ProposalCode, ProposalDecision> _lastPerCode(
+    List<ProposalDecision> decisions) {
+  final last = <ProposalCode, ProposalDecision>{};
+  for (final d in decisions) {
+    final held = last[d.code];
+    if (held == null || d.seq >= held.seq) last[d.code] = d;
+  }
+  return last;
 }
 
 bool _heldBack(ProposalDecision? d, DateTime? today) {

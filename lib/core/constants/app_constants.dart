@@ -73,6 +73,9 @@ class AppConstants {
   // Diet plan Unit 4a: the Supplements switch. LOCAL PRO check only
   // (gateAndVerify), like the strategy; NOT a rule-19 server-verified feature.
   static const String featureDietSupplements = 'diet_supplements';
+  // AS3b-2: the suggestion cards of the PRO weekly check. LOCAL PRO check only
+  // (gateAndVerify): a card made on the device costs the server nothing.
+  static const String featureWeeklyCheck = 'weekly_check';
 
   // ── Free Tier Limits ──────────────────────────────────────
 

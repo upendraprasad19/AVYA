@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/payment_copy.dart';
 import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
+import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
@@ -197,6 +198,8 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
         return 'Low carb and keto targets, set for your goal.';
       case 'Diet Supplements':
         return 'A daily supplement card and a protein shake in your plan.';
+      case ProposalCopy.paywallFeature:
+        return ProposalCopy.paywallSubtitle;
       case 'Day Swaps':
         return 'Life happens. Move a workout to another day this week without losing your plan.';
       default:

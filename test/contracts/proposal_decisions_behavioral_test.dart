@@ -258,13 +258,14 @@ void main() {
     Proposal p(ProposalCode c) =>
         Proposal(code: c, key: 'k', reason: 'r', fullChange: 'f');
     final all = [p(ProposalCode.n1), p(_fx)];
-    expect(raisable(all, pulled: false).map((p) => p.code), [_fx]);
-    expect(raisable(all, pulled: true).map((p) => p.code),
+    expect(raisable(all, pulled: false, pro: true).map((p) => p.code), [_fx]);
+    expect(raisable(all, pulled: true, pro: true).map((p) => p.code),
         [ProposalCode.n1, _fx]);
+    expect(raisable(all, pulled: true, pro: false).map((p) => p.code), [_fx]);
     final src = File('lib/features/profile/providers/proposals_provider.dart')
         .readAsStringSync()
         .replaceAll(RegExp(r'\s+'), ' ');
     expect(src, contains('candidates: raisable('));
-    expect(src, contains('pulled: ProposalDecisionStore.pulled),'));
+    expect(src, contains('pulled: ProposalDecisionStore.pulled,'));
   });
 }

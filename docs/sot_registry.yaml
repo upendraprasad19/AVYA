@@ -1486,10 +1486,10 @@ concepts:
           deletes them. Gating never reads them. Behavioral:
           test/contracts/play_subscription_display_state_behavioral_test.dart.
       - file: lib/core/services/subscription_service.dart
-        line_range: 1229-1291
+        line_range: 1230-1292
         method: _downgradeLocally (the SINGLE downgrade sink — every path funnels here)
       - file: lib/core/services/subscription_service.dart
-        line_range: 471-527
+        line_range: 472-528
         method: _enforceEntitlementInvariants (cross-account guard + genuine-expiry downgrade)
         notes: |
           OI-44 Unit 6 (diagnose a9c4e1) — the MUTATING half extracted out of
@@ -1498,7 +1498,7 @@ concepts:
           never on the cross-account wipe; it survives the expiresAt wipe so the
           Home expiry banner can surface "PRO expired".
       - file: lib/core/services/subscription_service.dart
-        line_range: 529-571
+        line_range: 530-572
         method: evaluateEntitlement (explicit public enforcement entry point)
         notes: |
           Called at the two moments local state can BECOME cross-account:
@@ -1507,15 +1507,15 @@ concepts:
           refreshFromSupabase does NOT cover it (it decides from the SERVER
           response and never compares Hive profile.id against the session).
       - file: lib/core/services/subscription_service.dart
-        line_range: 309-388
+        line_range: 310-389
         method: writeSubscriptionState (atomic putAll; clears pro_lapsed_at on renewal)
       - file: lib/core/services/subscription_service.dart
-        line_range: 1027-1137
+        line_range: 1028-1138
         method: verifyFromServer (server-confirmed upgrade / anti-spoof downgrade)
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/subscription_service.dart
-        line_range: 392-421
+        line_range: 393-422
         method: isPro — the DECISION entry point
         semantic: flag-check
         fields_read: [isPro, expiresAt, plan]
@@ -1524,7 +1524,7 @@ concepts:
           byte-identical to the pre-split version, so all 32 decision callsites
           keep their defense-in-depth. Use this for an entitlement DECISION.
       - file: lib/core/services/subscription_service.dart
-        line_range: 423-449
+        line_range: 424-450
         method: proStateSnapshot — the PURE read
         semantic: flag-check
         fields_read: [isPro, expiresAt]
@@ -1535,7 +1535,7 @@ concepts:
           (build -> isPro -> _downgradeLocally -> onStateChanged -> app.dart:47
           ref.invalidate). Diagnose a9c4e1.
       - file: lib/core/services/subscription_service.dart
-        line_range: 742-865
+        line_range: 743-866
         method: gateAndVerify (gate() retained as a @Deprecated shim at :733)
         semantic: flag-check
         fields_read: [isPro, expiresAt, plan]
@@ -5554,7 +5554,7 @@ concepts:
           back to configBox (legacy). UserConfigMigrator one-shot
           copies legacy values on first authenticated launch.
       - file: lib/core/services/subscription_service.dart
-        line_range: 122-199
+        line_range: 122-200
         method: SubscriptionService (is_pro / expires_at / plan /
                 paymentInFlightOrder / paymentInFlightUntil)
         semantic: pass-through
@@ -5695,12 +5695,12 @@ concepts:
       seconds after a splash-time verify.
     writers:
       - file: lib/core/services/subscription_service.dart
-        line_range: 256-268
+        line_range: 257-269
         method: markPaymentInFlight
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/subscription_service.dart
-        line_range: 220-280
+        line_range: 221-281
         method: isPaymentInFlight / clearPaymentInFlight / paymentInFlightOrderId
         semantic: flag-check
         fields_read: [paymentInFlightOrder, paymentInFlightUntil]
@@ -5709,7 +5709,7 @@ concepts:
           ceiling as fallback safety cap). Legacy paymentInFlightUntil read
           once per device after upgrade until first event-based write.
       - file: lib/core/services/subscription_service.dart
-        line_range: 1027-1137
+        line_range: 1028-1138
         method: verifyFromServer (isPaymentInFlight guard; gateAndVerify at 780 and refreshFromSupabase at 908 also read it)
         semantic: flag-check
         fields_read: [paymentInFlightOrder]
@@ -9873,7 +9873,7 @@ concepts:
           Fires hive_session_opened / hive_session_closed /
           hive_session_reopen_noop events for every owner transition.
       - file: lib/core/services/subscription_service.dart
-        line_range: 236-1291
+        line_range: 237-1292
         method: subscription refresh + verify events
         semantic: pass-through
         fields_read: []
@@ -11820,7 +11820,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/subscription_service.dart
-        line_range: 296-296
+        line_range: 297-297
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []
@@ -18436,7 +18436,7 @@ concepts:
           — which is why ai-proxy's 60s dedup refresh does not burn a slot.
     readers:
       - file: lib/core/constants/app_constants.dart
-        line_range: 90-93
+        line_range: 93-96
         method: freeAiTextLogsPerDay
         semantic: client-constant
         notes: must equal the trigger's FREE arm; pinned by the behavioral_test_path above
@@ -24238,7 +24238,7 @@ concepts:
         semantic: cloud-write
     readers:
       - file: lib/shared/widgets/paywall_sheet.dart
-        line_range: 257-308
+        line_range: 260-311
         method: _validatePromoCode — valid == true, else shows data['reason']; the call passes spendsQuotaPerCall (OI-414), so a thrown gateway error reaches the catch after one attempt
         semantic: cloud-read
       - file: supabase/functions/_shared/founder_digest_content.ts
@@ -24670,7 +24670,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/widgets/paywall_sheet.dart
-        line_range: 467-477
+        line_range: 470-480
         method: _PaywallSheetState.build (none-mode branch)
         semantic: flag-check
         fields_read: [showsPurchaseUi]
@@ -26095,6 +26095,11 @@ concepts:
         method: proposalsProvider
         semantic: no-real-card-before-the-first-pull
         fields_read: [pulled]
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: stoppedProposalsProvider
+        semantic: the-codes-the-user-turned-off
+        fields_read: [events]
       - file: lib/core/services/sync/sync_proposals.dart
         line_range: 1-9999
         method: syncProposalDecisions

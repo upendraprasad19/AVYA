@@ -1730,6 +1730,14 @@ class B {
     expect(callers, ['lib/features/profile/providers/proposals_provider.dart']);
     expect(codeOnly(File(_proposalEngineHome).readAsStringSync())
         .contains('List<Proposal> openProposals('), isTrue);
+    // AS3b-2: the stopped ones come from the same file, for the same provider.
+    expect([
+      for (final MapEntry(:key, :value) in _dartSources('lib').entries)
+        if (codeOnly(value).contains('stoppedProposals(')) key,
+    ]..sort(), [
+      'lib/features/profile/providers/proposals_provider.dart',
+      _proposalEngineHome,
+    ]);
   });
 
   // ── AS1c pattern (OI-719) ─────────────────────────────────────────────────

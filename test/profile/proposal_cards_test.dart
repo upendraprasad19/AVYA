@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
@@ -57,6 +58,7 @@ void main() {
       setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30));
       await CaptainsLogFlag.debugSet(true);
       await ProposalsFlag.debugSet(true);
+      await MigratedKey.write('isPro', true); // an accept asks the PRO gate
     });
     tearDown(() async {
       resetTestClock();
