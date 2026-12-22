@@ -144,6 +144,7 @@ void main() {
         'lib/core/services/sync/sync_skip_index.dart', // the skip domain
         'lib/core/services/sync_flags.dart', // the kill switch
         'lib/core/services/sync_service.dart', // the import, two op labels
+        'lib/core/services/telemetry/telemetry_event_kinds.dart', // event names
         'lib/features/dev/simulation_service.dart', // the reset prefix
       };
       final allowed = {_rule, _writer, _train, sync};

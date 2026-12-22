@@ -15,6 +15,7 @@ import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/core/services/razorpay_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/router/app_router.dart';
+import 'package:icanbefitter/core/services/telemetry/telemetry_batching_start.dart';
 import 'package:icanbefitter/core/services/usage_counter_service.dart';
 import 'package:icanbefitter/core/utils/password_recovery_detector.dart';
 import 'package:icanbefitter/core/utils/confirm_link_detector.dart';
@@ -60,6 +61,9 @@ Future<void> main() async {
   // 1. Initialize Hive — registers adapters and opens all 10 boxes.
   //    Must complete before runApp() so Riverpod providers can read boxes.
   await HiveService.instance.init();
+
+  // Telemetry rows are queued in Hive and sent in batches from here on.
+  startTelemetryBatching();
 
   // coach_memory backfill RELOCATED to restoring_screen (Obs#3, dc52a4 class):
   // it touches the user-scoped coachBox/userBox and MUST run AFTER

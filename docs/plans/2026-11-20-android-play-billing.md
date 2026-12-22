@@ -181,6 +181,7 @@ The phase variant sheet (`showPaywallSheetPhaseVariant`) gets the same treatment
 | Play build (OI-519, +51) | `shared/widgets/paywall_play_body.dart`, `core/services/play_billing_service.dart`, the `play*` strings of `core/copy/purchase_copy.dart` | plan cards, `UPGRADE TO PRO`, Play terms, telemetry names | drawn ONLY when `PurchaseMode.showsPlayBilling` and the SDK key is present (`PaywallSheet._playBody`); a `none` build never builds them (`paywall_mode_none_behavioral_test.dart`, `paywall_play_body_behavioral_test.dart`) |
 | Play display keys (OI-519) | `core/services/subscription_service.dart`, `core/services/user_config_migrator.dart` | the Hive key name `pro_auto_renews` | a key name, never drawn |
 | Profile renewal line (OI-519) | `profile/screens/profile/subscription_section.dart` | `RENEWS` only when the row renews by itself, else `EXPIRES` | a PRO user's own plan line; the `trial` literal is gone (count 5 -> 4) |
+| Telemetry event names (scale and cost Phase 1) | `core/services/telemetry/telemetry_event_kinds.dart` | event names such as `paywall_upgrade_tapped`, `play_purchase_failed` in the lists that sort each event into error, product or debug | not a surface: names sent with telemetry, never drawn |
 
 ### 5.3 Where each suppression lives (single writer rule)
 

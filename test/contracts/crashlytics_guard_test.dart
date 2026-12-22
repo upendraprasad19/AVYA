@@ -123,11 +123,12 @@ void main() {
       }
     });
 
-    test('the number of sites is the five known ones', () {
+    test('the number of sites is the six known ones', () {
       final count = uses.values.fold<int>(0, (a, l) => a + l.length);
-      expect(count, 5,
+      expect(count, 6,
           reason: 'app.dart 1, auth_provider.dart 2 (unbind + bind), '
-              'error_telemetry.dart 2 (setCustomKey leg + recordError). A new '
+              'error_telemetry.dart 3 (breadcrumb, setCustomKey leg, '
+              'recordError). A new '
               'site must be guarded and counted here on purpose.');
     });
 

@@ -113,6 +113,7 @@ void main() {
         '144_split_vacuum_out_of_db_maintenance_nightly.sql',
         '147_alert_client_errors_spike_breadth.sql',
         '170_oi473_cron_dead_alert_edges.sql',
+        '217_client_error_batches.sql', // 147's thresholds, unchanged
       ]);
     });
   });

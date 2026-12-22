@@ -8,6 +8,8 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import '../constants/app_constants.dart';
 import '../utils/crashlytics_guard.dart';
 import 'supabase_service.dart';
+import 'telemetry/telemetry_batcher.dart';
+import 'telemetry/telemetry_event_kinds.dart';
 
 /// APK Test #12.6 — unified non-fatal error + event telemetry.
 ///
@@ -38,6 +40,40 @@ import 'supabase_service.dart';
 /// start retry budget for a row that was discarded server-side.
 class ErrorTelemetry {
   ErrorTelemetry._();
+
+  /// The batch queue (plan `docs/plans/scale1-telemetry-batching.md`). Null
+  /// until `startTelemetryBatching()` runs in `main`; while it is null or
+  /// switched off, every method below runs its original one-call-per-row body.
+  static TelemetryBatcher? batcher;
+
+  /// Test seam for the breadcrumb: Crashlytics is absent in tests.
+  @visibleForTesting
+  static void Function(String opType, Map<String, Object> keys)?
+      debugOnBreadcrumbForTests;
+
+  /// Leaves the event's NAME in the next crash report. Never the message: it
+  /// can hold user text and Crashlytics is a third party.
+  static void _breadcrumb(String opType, {required bool failed}) {
+    final keys = <String, Object>{
+      'last_event': opType,
+      if (failed) 'last_failed_op': opType,
+    };
+    debugOnBreadcrumbForTests?.call(opType, keys);
+    if (crashlyticsAvailable) {
+      try {
+        final crashlytics = FirebaseCrashlytics.instance;
+        keys['signed_in'] = SupabaseService.instance.currentUser != null;
+        unawaited(crashlytics.log(opType).catchError((_) {}));
+        for (final entry in keys.entries) {
+          unawaited(crashlytics
+              .setCustomKey(entry.key, entry.value)
+              .catchError((_) {}));
+        }
+      } catch (_) {
+        // Telemetry must never throw.
+      }
+    }
+  }
 
   /// Until-time of the current rate-limit cooldown (UTC).
   ///
@@ -305,7 +341,29 @@ class ErrorTelemetry {
       }
     }
 
+    _breadcrumb(reason, failed: true);
     if (skipServerPost) return;
+
+    final queue = batcher;
+    if (queue != null) {
+      var raw = '';
+      try {
+        raw = redactRowValues(error.toString());
+      } catch (_) {
+        // A `toString` that throws must not reach the caller.
+      }
+      if (queue.offer(
+        opType: reason,
+        kind: TelemetryKind.error,
+        errorCode: error.runtimeType.toString(),
+        message: raw.length > 500 ? raw.substring(0, 500) : raw,
+        retryCount: 0,
+        clientVersion: _currentClientVersion(),
+        platform: _currentPlatform(),
+      )) {
+        return;
+      }
+    }
 
     // log-client-error leg.
     //
@@ -380,6 +438,28 @@ class ErrorTelemetry {
       debugOnLogEventForTests!(opType, message: message);
       return;
     }
+    final kind = kindOf(opType, message: message);
+    _breadcrumb(opType, failed: kind == TelemetryKind.error);
+    final queue = batcher;
+    if (queue != null && queue.enabled()) {
+      if (kind == TelemetryKind.debug && !queue.fullLogging()) {
+        // Never in release: the message can hold user text.
+        if (kDebugMode) debugPrint('[event] $opType ${message ?? ''}');
+        return;
+      }
+      final raw = message ?? '';
+      if (queue.offer(
+        opType: opType,
+        kind: kind,
+        errorCode: 'event',
+        message: raw.length > 500 ? raw.substring(0, 500) : raw,
+        retryCount: 0,
+        clientVersion: _currentClientVersion(),
+        platform: _currentPlatform(),
+      )) {
+        return;
+      }
+    }
     // Cooldown gate — drop LOW-priority events without the network
     // round-trip. HIGH-priority events fall through and post normally.
     if (!isHighPriorityOpType(opType) && _isCooldownActive()) {
@@ -432,6 +512,9 @@ class ErrorTelemetry {
       // Swallow — events must never break the host flow.
     }
   }
+
+  static String get platform => _currentPlatform();
+  static String get clientVersion => _currentClientVersion();
 
   static String _currentPlatform() {
     if (kIsWeb) return 'web';

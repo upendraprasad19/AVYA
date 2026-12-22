@@ -1744,5 +1744,14 @@
     "diagnose": "n/a",
     "slug": "user_session_changes",
     "note": "OI-718 (founder go in chat 2026-12-21). New empty table public.user_session_changes (user_id, id, session_date, shape_version, payload, created_at): one row per Active Workout session with the facts of what the user changed, so the record survives a reinstall. Own-row select/insert/update policies, no delete for clients, FK cascade from users, trg_suppress_redundant_updates, one DO block with lock_timeout 5s and a privilege self-check. Reviewed as the draft test/sql/user_session_changes_draft.sql (plan reviewed three times, SQL review plus a delta review, all accepted), copied byte for byte (cmp identical; the file keeps the draft's DRAFT header line) and rehearsed on this exact file in local docker (test/sql/user_session_changes_local.sh: 23 mutants in 25 red runs, 0 survived). Applied via MCP apply_migration (schema_migrations version 20261221044001, stored statement 4576 bytes = the file) at 10:10 IST. Live read after: six columns, five constraints, RLS on, relacl {postgres=arwdDxtm,service_role=arwdDxtm,authenticated=arw}, no anon entry, three policies for authenticated, one trigger, 0 rows, 59 public tables (58 before). Rollback: inline (drop the table; stop the client first with disable_session_changes_sync)."
+  },
+  {
+    "migration": "217",
+    "applied_at": "2026-12-22T12:41:46+05:30",
+    "hash": "sha256:52fc455b2741952afd1b76e0e5b2d1422c769c8f0d80337594b17deb67b52e8a",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "n/a",
+    "slug": "client_error_batches",
+    "note": "Scale and cost Phase 1 (founder go in chat 2026-12-22, PR 590). Adds the nullable client_errors.event_at and alters ops_alerts_30min (jobid 43) so the spike rule counts moments on coalesce(event_at, created_at). Reviewed as the draft test/sql/client_error_batches_draft.sql (plan reviewed three times, B-pass docs/reviews/9d6d0f970-review.md), copied byte for byte and rehearsed on this exact file on PGlite 0.6.4 (14 checks; two mutants caught). Before the apply the live job was byte-equal to migration 147's body without its comment lines (md5 2e7d5b65633caedacd3760e86268ab8d), so nothing unrecorded was overwritten. Applied via MCP apply_migration (schema_migrations version 20261222071146); the sent statement is this file without its trailing comment block (post-apply checks and rollback). Live read after: event_at timestamptz nullable, column 10; job 43 active, */30 schedule, command md5 b2e71d557b6f24988dacfb727b401efa = this file's body; both policies unchanged; authenticated can insert event_at. Rollback: inline (revert the app first)."
   }
 ]

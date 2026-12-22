@@ -238,6 +238,9 @@ const _declined = <String, String>{
       'recordNonFatal and redacts row values with redactRowValues '
       '(sync_service.dart); it moves no user data and decides nothing about what '
       'is pushed or which copy wins',
+  '${_services}telemetry/telemetry_event_kinds.dart':
+      'the classification of event names (send or not): two fixed lists and a '
+      'lookup; it moves no user data and decides nothing about what is pushed',
   '${_services}health_sync_service.dart':
       'device health readings into Hive: SyncService.checkAndSync runs '
       'syncToHive() first, so the data is local before the push; it decides '
