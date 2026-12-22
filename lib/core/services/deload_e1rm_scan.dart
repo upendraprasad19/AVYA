@@ -4,8 +4,8 @@
 // 1RM is DECLINING across its two most-recent DISTINCT dated sessions. This is
 // the OBJECTIVE "no fatigue" evidence half of the deload trigger (readiness is
 // the subjective half). It is a genuine re-implementation of the progression
-// scan loop because the reusable primitives are date-discarding
-// (`ProgressionResolver._topSet` returns `DateTime(0)`) and pick the heaviest
+// scan loop because the reusable primitive (`topSetOf`, plan_engine's
+// `next_load.dart`) picks the heaviest
 // set by WEIGHT — which can MASK an e1RM decline (a high-rep set can out-e1RM
 // the heaviest-weight set). Here the per-session representative is the MAX Epley
 // e1RM over the session's sets.

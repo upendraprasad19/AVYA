@@ -1889,4 +1889,33 @@ class B {
     // The hour's row no longer promises that this fact gives it a confidence.
     expect(row('| Usual training hour |').contains('gives it one'), isFalse);
   });
+
+  test('the next-load rule is one pure file with one caller (AS5a-1a)', () {
+    const home = 'lib/shared/repositories/plan_engine/next_load.dart';
+    const caller =
+        'lib/shared/repositories/plan_engine/progression_resolver.dart';
+    expect(importsOf(File(home).readAsStringSync()), ['models.dart']);
+    final callers = <String>[
+      for (final f in Directory('lib').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            f.path != home &&
+            RegExp(r'\bnextLoad\(').hasMatch(f.readAsStringSync()))
+          f.path,
+    ];
+    expect(callers, [caller]);
+    final row = File(_registry)
+        .readAsStringSync()
+        .split('\n')
+        .firstWhere((l) => l.startsWith('| Next load of a lift |'),
+            orElse: () => fail('no registry row for the next load'));
+    for (final n in const [
+      '`nextLoad`',
+      '`$home`',
+      'test/contracts/next_load_rule_test.dart',
+      'test/contracts/next_load_resolver_parity_test.dart',
+    ]) {
+      expect(row, contains(n));
+    }
+  });
 }

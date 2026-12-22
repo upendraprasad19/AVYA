@@ -6,8 +6,8 @@
 // drift bug class). Behaviour is byte-identical — `DeloadE1rmScan` now calls this
 // and its `deload_eval_behavioral_test` pins the equivalence.
 //
-// NOTE: a THIRD Epley in `ProgressionResolver` (`progression_resolver.dart`) takes
-// a `_TopSet` record (not a `Map log`) — a different call shape — so it is
+// NOTE: a THIRD Epley in `nextLoad` (`plan_engine/next_load.dart`) takes
+// a `LoggedTopSet` (not a `Map log`) — a different call shape — so it is
 // intentionally NOT unified here.
 
 /// A logged session's max estimated 1RM: MAX over the session's sets of Epley
