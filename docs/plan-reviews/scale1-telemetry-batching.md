@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/9d6d0f970-review.md
 ---
 
 # Plan-review record: batched error telemetry (scale and cost, Phase 1)
