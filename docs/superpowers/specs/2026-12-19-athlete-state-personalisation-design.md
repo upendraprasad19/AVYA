@@ -206,13 +206,13 @@ The plan must: check OI-188 (returning-user deload) for overlap.
 Flag: `enable_learned_next_load` in `PlanEngineFlags` (the `enable_logged_counts_as_phase_training_day` precedent; a per-device flag is acceptable here because a suggested load is shown, not synced; OFF = `lastWeight + 2.5`). Requires: nothing.
 
 ### AS5b — Preferences over full history; T1, T2
-Scope: the analyzer windows read full history and session changes; T1 and T2.
-Flag: `enable_full_history_preferences` (OFF = the 84-day windows). Requires: `enable_proposals` for T1 and T2.
+Scope: T1 and T2. (Amended 2026-12-22: "the analyzer windows read full history and session changes" moved to AS5c. Its only effect is T4's retire signal, and decision 12 lets nothing but the next weight and the water target apply without a tap. `weakMuscles` stays at 84 days: a weak point is about now.)
+Flag: none of its own. Requires: `enable_proposals`; AS3b merged (an accept is stored by the decision log); T2 also OI-721.
 
 ### AS5c — Volume step and favoured lifts (T3, T4)
-Scope: T3 inside `resolveDeltas`; T4's retire signal in the analyzer; T4's favour signal ordering in `exercise_selector.dart`.
+Scope: T3 inside `resolveDeltas`; T4's retire signal: swaps made inside a workout, read from the session changes, raise a card, and only an accepted card moves the lift to the back of its slot (draft rule and two review rounds: `docs/plans/athlete-state-as5c-retire-signal.md`); a swap the coach makes keeps today's 84-day rule; T4's favour signal ordering in `exercise_selector.dart`.
 The plan must (rule 14, decision 22: "exactly one purpose"): enumerate the exact hunks allowed in `lib/shared/repositories/plan_engine/plan_generator.dart` (the favoured-lift set obtained in or passed into `generateV4`, and the argument at its `pickV4` call), carry a waiver line in `plan_engine/CLAUDE.md` in the form of the existing d36/d40 precedent, pin everything outside those hunks mechanically (a hash of the file with the enumerated hunks removed, recorded before the edit and asserted by a test, or a script gate against `origin/main`), and prove OFF is byte-identical on the generator golden hashes; the 5-line `lib/shared/repositories/plan_generator.dart` is not edited; check OI-487 for overlap. Plan-generator sweeps run in CI.
-Flags: `enable_learned_volume_step`, `enable_favoured_lifts`. Requires: `enable_proposals`, `enable_full_history_preferences`.
+Flags: `enable_learned_volume_step`, `enable_favoured_lifts`. Requires: `enable_proposals`; AS3b merged.
 
 ### AS7 — The reminder at the usual training time (R1)
 Scope (decisions 18, 21): for a user with `preferred_workout_time`, the workout reminder is sent 30 minutes before that time on a planned day with no log, with new "time to train" copy (psychology pass, Wardroom soul), and the 21:00 push is not sent to that user that day; a user without the field keeps the 21:00 nudge unchanged. R1 proposes filling the field from the learned usual hour (`usualTrainingHour`, AS1c1; none under 3 readable completion hours).
