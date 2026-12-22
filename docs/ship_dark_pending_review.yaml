@@ -214,6 +214,30 @@ pending:
       clause in captains_log_news_provider.dart and captains_log_screen.dart,
       the OFF half of the tests above.
 
+  - flag: enable_proposals
+    branch: as3a-proposals
+    build_commit: null
+    build_date: 2026-12-22
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS3a, plan docs/plans/athlete-state-as3a-proposals.md (full x2 plan review
+      and a confirming pass; B-pass before the merge). OFF (default) or with
+      enable_captains_log OFF: neither proposals provider is created, Home and
+      the Captain's Log draw no card (test/contracts/proposals_flag_off_identity_test.dart).
+      The only writer is the debug-only dev panel; sign-out clears configBox.
+      ORDER: must not flip before AS3b (the decision log, its outbox and
+      table) has merged: until then a decision lasts until the app is closed.
+      AS3b's writer must refuse the debug `fixture` code. FLIP: its own commit
+      with the full x2 review, bpass: accepted and the founder's go on the
+      words (lib/core/copy/proposal_copy.dart) and the return days; an ask
+      (n6, r1: no Gentle) shows a lone FULL button and a "Full: ..." line,
+      so the landing that first proposes an ask brings its own label.
+      DELETION LIST: proposals_flag.dart, the dev-panel row and toggle, the
+      condition of the two mount lines (home_screen.dart, captains_log_screen.dart),
+      the flag's clause in proposal_decisions_provider.dart, the OFF half of
+      the tests above.
+
   - flag: enable_one_forecast
     branch: as1b3-one-forecast-sentence
     build_commit: e28c25f81

@@ -15,7 +15,9 @@ import '../providers/captains_log_news_provider.dart';
 import '../providers/captains_log_provider.dart';
 import '../services/captains_log.dart';
 import '../services/captains_log_flag.dart';
+import '../services/proposals_flag.dart';
 import '../widgets/captains_log/captains_log_entry_card.dart';
+import '../widgets/proposal_cards.dart';
 
 class CaptainsLogScreen extends ConsumerStatefulWidget {
   const CaptainsLogScreen({super.key});
@@ -79,6 +81,8 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
                   .copyWith(color: AppColors.textDim, height: 1.4),
             ),
             const SizedBox(height: 14),
+            // AS3a: the open proposals (dark).
+            if (ProposalsFlag.enabled) const ProposalCards(limit: 3),
             for (final entry in log.entries)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),

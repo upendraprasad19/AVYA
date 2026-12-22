@@ -1,0 +1,58 @@
+// AS3a (design §4): the closed catalogue of proposals. Plan
+// docs/plans/athlete-state-as3a-proposals.md, D2. PURE: no Flutter, no clock.
+
+/// Every proposal the app can make, in the design's §4 order, plus the debug
+/// fixture. Each real code arrives with its landing (N1, N2, N5, N6: AS4a;
+/// N3, N4: AS4b; T1 to T4: AS5; R1: AS7). `fixture` is never stored or sent.
+enum ProposalCode { n1, n2, n5, n6, n3, n4, t1, t2, t3, t4, r1, fixture }
+
+/// IST days a declined (or accepted) proposal stays away (founder decision
+/// 17): 28 for the calorie and volume steps, 14 for the rest.
+int returnDaysOf(ProposalCode code) => switch (code) {
+      ProposalCode.n1 ||
+      ProposalCode.n2 ||
+      ProposalCode.n5 ||
+      ProposalCode.t3 =>
+        28,
+      _ => 14,
+    };
+
+/// One open proposal, as its rule raises it.
+class Proposal {
+  const Proposal({
+    required this.code,
+    required this.key,
+    required this.reason,
+    required this.fullChange,
+    this.gentleChange,
+  });
+
+  final ProposalCode code;
+
+  /// Built by the proposing rule (the code and its evidence window). Carried
+  /// into the decision; AS3b's applied-marker rule reads it.
+  final String key;
+
+  /// The one line that says why.
+  final String reason;
+
+  /// What Full changes, in one sentence.
+  final String fullChange;
+
+  /// What Gentle changes; null for an ask (no step to halve).
+  final String? gentleChange;
+}
+
+/// The debug fixture: changes nothing. Raised only when [debug] (the provider
+/// passes `kDebugMode`), so a release build never shows it.
+List<Proposal> fixtureProposals({required bool debug, required String reason,
+        required String fullChange}) =>
+    debug
+        ? [
+            Proposal(
+                code: ProposalCode.fixture,
+                key: 'fixture',
+                reason: reason,
+                fullChange: fullChange),
+          ]
+        : const [];

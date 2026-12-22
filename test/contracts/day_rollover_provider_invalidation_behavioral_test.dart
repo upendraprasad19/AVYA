@@ -52,6 +52,10 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
+import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
+import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
+import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
@@ -839,6 +843,44 @@ void main() {
         await DayRolloverObserver.instance.runRolloverNow(captured.ref);
       });
       expect(goodDays(), 12);
+    });
+
+    // ── Test L: proposalsProvider (AS3a) ──
+    //
+    // Not in the rollover's list either: it follows `calendarWeekProvider`.
+    // A "not now" made today is back after 14 IST days, with no write between.
+    testWidgets('the rollover brings a declined proposal back on its day',
+        (tester) async {
+      await tester.runAsync(() async {
+        await HiveUserSession.openForUser(testUser);
+        await HiveService.instance.configBox.put('enable_captains_log', true);
+        await HiveService.instance.configBox.put('enable_proposals', true);
+      });
+      setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30)); // noon IST
+      addTearDown(resetTestClock);
+      final refCompleter =
+          Completer<({WidgetRef ref, ProviderContainer container})>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authUserIdTokenProvider.overrideWithValue(testUser)],
+          child: _RefCaptureWidget(onCapture: refCompleter.complete),
+        ),
+      );
+      await tester.pump();
+      final captured = await tester.runAsync(() => refCompleter.future);
+      final c = captured!.container;
+      final sub = c.listen(proposalsProvider, (_, _) {});
+      addTearDown(sub.close);
+      expect(sub.read().map((p) => p.code), [ProposalCode.fixture]);
+      c.read(proposalDecisionsProvider.notifier).decide(
+          ProposalCode.fixture, 'fixture', ProposalDecisionKind.notNow);
+      expect(sub.read(), isEmpty);
+      setTestClockTo(DateTime.utc(2027, 1, 4, 6, 30)); // 14 IST days later
+      expect(sub.read(), isEmpty, reason: 'nothing has told it yet');
+      await tester.runAsync(() async {
+        await DayRolloverObserver.instance.runRolloverNow(captured.ref);
+      });
+      expect(sub.read().map((p) => p.code), [ProposalCode.fixture]);
     });
 
     // ── Test G: bodyMeasurementsProvider (L2b Landing B) ────────────────
