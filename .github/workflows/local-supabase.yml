@@ -11,14 +11,18 @@ permissions:
 
 jobs:
   replay:
-    name: Replay migrations from zero
+    name: Replay migrations from zero (CLI ${{ matrix.cli }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cli: ['3.7.0', '2.122.1']
     steps:
       - uses: actions/checkout@v7
       - uses: supabase/setup-cli@v1
         with:
-          version: 3.7.0
+          version: ${{ matrix.cli }}
       - name: Start an empty Supabase
         id: start
         run: |
@@ -27,8 +31,8 @@ jobs:
           # No migrations and no functions are copied in; the next step replays the SQL.
           mkdir -p /tmp/project && cd /tmp/project
           supabase init < /dev/null
-          grep -n -A8 '^\[db\]' supabase/config.toml
-          time (supabase start -x studio,imgproxy,vector,logflare,supavisor,edge-runtime || supabase start)
+          ls supabase
+          time (supabase start -x studio,imgproxy,vector,logflare,supavisor,edge-runtime || supabase start --debug)
           docker ps --format '{{.Names}} {{.Image}}'
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -c 'select 1'
 
