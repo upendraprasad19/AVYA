@@ -211,4 +211,60 @@ void main() {
     expect(hits, isEmpty);
     expect(session, 3, reason: 'LAST/TRY lines, overload arrow, prefill');
   });
+
+  test('T6b (second pass): the copy is taken before the rows are written, '
+      'with nothing read before FINISH', () async {
+    await _log(_old, 55);
+    final c = _container(seed: _session(60));
+    final n = c.read(activeWorkoutProvider.notifier);
+    await n.completeWorkout().timeout(const Duration(minutes: 1));
+    n.reopenWorkout();
+    expect(_sessionLast(c), 55);
+  });
+
+  test('T7b (second pass): a lift added after a failed save is kept from '
+      'before the retry, and the first copy is not replaced', () async {
+    await _log(_old, 55);
+    await WorkoutWriteService.instance.logExercise(
+        date: _old,
+        exerciseName: 'Squat',
+        sets: const [ExerciseSet(weightKg: 80, reps: 5)],
+        source: WriteSource.activeWorkout);
+    final c = _container(seed: _session(62.5));
+    final gate = Completer<void>();
+    gate.future.ignore();
+    gate.completeError(StateError('test: the mark fails'));
+    ActiveWorkoutNotifier.debugBeforeMarkGate = gate;
+    final n = c.read(activeWorkoutProvider.notifier);
+    try {
+      await n.completeWorkout().timeout(const Duration(minutes: 1));
+    } catch (_) {}
+    ActiveWorkoutNotifier.debugBeforeMarkGate = null;
+    expect(
+        n.addExercise(ExerciseData(
+            name: 'Squat', sets: '1', loggingType: 'weight_reps')),
+        SessionExerciseChange.applied);
+    n.recordSetValues(1, 0, SetInputValues(weight: 90, reps: 5));
+    n.logSets(1, {0});
+    await n.completeWorkout().timeout(const Duration(minutes: 1));
+    expect(c.read(activeWorkoutProvider).isSaved, isTrue);
+    expect(c.read(lastPerformanceProvider('Squat')).lastWeight, 90,
+        reason: 'the retry wrote the added lift');
+    expect(c.read(sessionLastPerformanceProvider('Squat')).lastWeight, 80,
+        reason: 'review compares the added lift with its session before');
+    expect(_sessionLast(c), 55, reason: 'the first copy is kept');
+  });
+
+  test('T9 (second pass): the next session starts with no kept copy',
+      () async {
+    await _log(_old, 55);
+    final c = _container(seed: _session(60));
+    final n = c.read(activeWorkoutProvider.notifier);
+    await n.completeWorkout().timeout(const Duration(minutes: 1));
+    n.reopenWorkout();
+    expect(c.read(activeWorkoutProvider).lastBeforeSave, isNotEmpty);
+    n.startWorkout(c.read(activeWorkoutProvider).workoutDay!);
+    expect(c.read(activeWorkoutProvider).lastBeforeSave, isEmpty);
+    expect(_sessionLast(c), 60, reason: 'the new session compares with today');
+  });
 }

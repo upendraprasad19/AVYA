@@ -2632,13 +2632,20 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
   Future<void> _persistCompletion() async {
     // AS5a-0 code review: keep each exercise's LAST from before this save, so
     // REVIEW WORKOUT compares with the previous session, not with itself.
-    // Once per session: a retry after a failed save keeps the first copy
-    // (its rows may already be in the box).
-    if (state.lastBeforeSave.isEmpty) {
+    // A name already kept is never replaced: a retry after a failed save
+    // keeps the first copy (its rows may already be in the box), and only a
+    // lift added or swapped in since is read now (second review pass).
+    final kept = state.lastBeforeSave;
+    final missing = [
+      for (final ex in state.exercises)
+        if (!kept.containsKey(ex.name)) ex.name,
+    ];
+    if (missing.isNotEmpty) {
       try {
         state = state.copyWith(lastBeforeSave: {
-          for (final ex in state.exercises)
-            ex.name: ref.read(lastPerformanceProvider(ex.name)),
+          ...kept,
+          for (final name in missing)
+            name: ref.read(lastPerformanceProvider(name)),
         });
       } catch (e, st) {
         // Never blocks the save; review then shows the saved session.

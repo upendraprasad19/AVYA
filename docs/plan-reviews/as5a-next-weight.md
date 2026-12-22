@@ -6,7 +6,8 @@ blast_radius: feature
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/8f9f70a57-review.md
 ---
 
 # Plan-review record: AS5a-0, the LAST line follows new logs, a restore and an account change
@@ -20,3 +21,5 @@ It states what the seats reported.
 **Confirming pass (seat C, on v2).** Converged; one new P3 (a mutant line), fixed.
 
 **Tier.** M by the S/M/L rule (the diff stays in `lib/features/train/**`, but the bug is of a recurrence class: a provider a writer forgets to refresh). No switch: it is a bug fix. Nothing server-side; nothing deployed. Blast radius `feature`, read from `scripts/blast_radius_from_diff.dart` over every path of the diff (the draft said `account` before it was run). The code review still runs, because tier M takes the full pipeline.
+
+**B-pass.** A Sonnet seat on `8b9cbe6a8` (0 P0/P1, 2 P2: REVIEW WORKOUT compared a session with itself; the OI-728 premise too wide; 3 P3), fixed in `8f9f70a57` (`docs/reviews/8b9cbe6a8-review.md`); a second seat on that fix (0 P0/P1, 5 P3: a lift added after a failed save, two unpinned orders, a false restart sentence, the OI-728 wording in some places only), fixed in the acceptance commit (`docs/reviews/8f9f70a57-review.md`). Accepted by the author under the founder's delegation.
