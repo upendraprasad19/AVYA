@@ -9,19 +9,48 @@ import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
-import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
+import '../providers/captains_log_news_provider.dart';
 import '../providers/captains_log_provider.dart';
 import '../services/captains_log.dart';
+import '../services/captains_log_flag.dart';
+import '../services/proposals_flag.dart';
 import '../widgets/captains_log/captains_log_entry_card.dart';
+import '../widgets/proposal_cards.dart';
 
-class CaptainsLogScreen extends ConsumerWidget {
+class CaptainsLogScreen extends ConsumerStatefulWidget {
   const CaptainsLogScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final log = ref.watch(captainsLogProvider) ?? const CaptainsLog([]);
+  ConsumerState<CaptainsLogScreen> createState() => _CaptainsLogScreenState();
+}
+
+class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
+  /// The entries Home has been told of in this opening.
+  final _told = <CaptainsLogKind>{};
+
+  /// After a frame that shows an entry Home has not been told of: it is not
+  /// news there any more (AS2c). Also one that becomes known while the log is
+  /// open (a retry, a meal logged from another screen). The switch is asked
+  /// first, so the notifier is not even created while it is off.
+  void _tellHome(CaptainsLog log) {
+    if (!CaptainsLogFlag.enabled) return;
+    final known = knownKindsOf(log);
+    if (_told.containsAll(known)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(captainsLogNewsProvider.notifier).opened(known)) {
+        _told.addAll(known);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final read = ref.watch(captainsLogProvider);
+    if (read != null) _tellHome(read);
+    final log = read ?? const CaptainsLog([]);
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -52,6 +81,8 @@ class CaptainsLogScreen extends ConsumerWidget {
                   .copyWith(color: AppColors.textDim, height: 1.4),
             ),
             const SizedBox(height: 14),
+            // AS3a: the open proposals (dark).
+            if (ProposalsFlag.enabled) const ProposalCards(limit: 3),
             for (final entry in log.entries)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -67,10 +98,7 @@ class CaptainsLogScreen extends ConsumerWidget {
                   key: const Key('captains_log_retry'),
                   label: CaptainsLogCopy.tryAgain,
                   variant: WardButtonVariant.outline,
-                  onPressed: () {
-                    ref.invalidate(nutritionHistoryProvider);
-                    ref.invalidate(captainsLogProvider);
-                  },
+                  onPressed: () => retryCaptainsLog(ref),
                 ),
               ),
           ],

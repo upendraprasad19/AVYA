@@ -197,12 +197,48 @@ pending:
       is never created (test/profile/captains_log_profile_row_test.dart). The
       only writer is the debug-only dev panel; sign-out clears configBox.
       FLIP: its own commit with the full x2 review, bpass: accepted and the
-      founder's go on the words and the bars (OQ-AS2). ORDER: after AS2b2 (the
-      weight entry), AS2c (the Home card) and AS2d (the bonus signals) are
-      merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
+      founder's go on the words and the bars (OQ-AS2), the two lines for a
+      weight that moves faster than 1.5% a week among them, and on whether
+      the quality chip may stand beside "Going down" for an underweight or
+      under-18 profile. The weight entry
+      (AS2b2, plan docs/plans/athlete-state-as2b2-weight-direction.md) creates
+      goalForecastProvider while this flag is on. The Home card (AS2c, plan
+      docs/plans/athlete-state-as2c-home-news.md) hangs on this flag too: OFF,
+      Home's list has the children it had and captainsLogNewsProvider is never
+      created (test/home/captains_log_news_slot_test.dart). Its title and its
+      sentence are on the founder's list of words. Usual sleep and usual steps
+      (AS2d4, plan docs/plans/athlete-state-as2d4-bonus-entries.md) are two more
+      entries behind it; their words and bars are on the same list. ORDER: after
+      AS2d is merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
       captains_log_flag.dart, the route's redirect, the condition and Photos'
       conditional border in profile_content.dart, the dev-panel row and toggle,
-      the OFF half of the test above.
+      the condition of the slot's one line in home_screen.dart, the flag's
+      clause in captains_log_news_provider.dart and captains_log_screen.dart,
+      the OFF half of the tests above.
+
+  - flag: enable_proposals
+    branch: as3a-proposals
+    build_commit: null
+    build_date: 2026-12-22
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS3a, plan docs/plans/athlete-state-as3a-proposals.md (full x2 plan review
+      and a confirming pass; B-pass before the merge). OFF (default) or with
+      enable_captains_log OFF: neither proposals provider is created, Home and
+      the Captain's Log draw no card (test/contracts/proposals_flag_off_identity_test.dart).
+      The only writer is the debug-only dev panel; sign-out clears configBox.
+      ORDER: must not flip before AS3b (the decision log, its outbox and
+      table) has merged: until then a decision lasts until the app is closed.
+      AS3b's writer must refuse the debug `fixture` code. FLIP: its own commit
+      with the full x2 review, bpass: accepted and the founder's go on the
+      words (lib/core/copy/proposal_copy.dart) and the return days; an ask
+      (n6, r1: no Gentle) shows a lone FULL button and a "Full: ..." line,
+      so the landing that first proposes an ask brings its own label.
+      DELETION LIST: proposals_flag.dart, the dev-panel row and toggle, the
+      condition of the two mount lines (home_screen.dart, captains_log_screen.dart),
+      the flag's clause in proposal_decisions_provider.dart, the OFF half of
+      the tests above.
 
   - flag: enable_one_forecast
     branch: as1b3-one-forecast-sentence

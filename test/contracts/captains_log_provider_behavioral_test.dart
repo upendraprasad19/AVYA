@@ -12,12 +12,18 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart' show resetTestClock, setTestClock;
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
+import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/train/providers/workout_surface_invalidation.dart';
 
 import '../helpers/captains_log_fixture.dart';
@@ -98,10 +104,13 @@ void main() {
         reason: 'dinner has 11 days, lunch 14');
   });
 
-  test('nothing logged: four entries that each need more', () {
+  test('nothing logged: five entries that each need more, and none for sleep '
+      'and steps', () {
     final log = container().read(captainsLogProvider)!;
     expect([for (final e in log.entries) e.state],
-        List.filled(4, CaptainsLogState.needsMore));
+        List.filled(5, CaptainsLogState.needsMore));
+    expect([for (final e in log.entries) e.kind],
+        CaptainsLogKind.values.take(5));
   });
 
   test('signed out, and a token with no open session: null, and no source is '
@@ -221,7 +230,129 @@ void main() {
     });
   });
 
-  test('one fact that throws: the other three stand, one report over two '
+  // AS2b2: the weight entry. Weigh-ins on 28 days, falling 0.4 kg a week.
+  group('weight direction', () {
+    Future<void> weighIns({double perWeek = -0.4, int skipLast = 0}) async {
+      for (var n = 27; n >= skipLast; n--) {
+        final day = daysAgo(n);
+        await hive().healthBox.put('weight_$day', {
+          'type': 'weight_log',
+          'date': day,
+          'weight_kg': 80 + perWeek * (27 - n) / 7,
+        });
+      }
+    }
+
+    Future<void> profile([Map<String, dynamic> more = const {}]) =>
+        hive().userBox.put('profile', {
+          'primary_goal': 'lose_fat',
+          'current_weight_kg': 80.0,
+          'target_weight_kg': 70.0,
+          'units_system': 'metric',
+          ...more,
+        });
+
+    List<String> lines(CaptainsLog? log) =>
+        captainsLogTextOf(entry(log, CaptainsLogKind.weightDirection)).lines;
+
+    test('the rate from the box, with the forecast switch off', () async {
+      expect(OneForecastFlag.enabled, isFalse);
+      await weighIns();
+      await profile();
+      final log = container().read(captainsLogProvider);
+      expect(lines(log), ['Going down about 0.4 kg a week']);
+      expect(entry(log, CaptainsLogKind.weightDirection).confidence,
+          FactConfidence.high);
+    });
+
+    test('a weigh-in, a restore and a day rollover reach a watched log', () async {
+      await weighIns(perWeek: 0);
+      await profile();
+      final c = container();
+      final sub = c.listen(captainsLogProvider, (_, _) {});
+      expect(lines(sub.read()), ['Holding steady']);
+      await weighIns(perWeek: 0.5);
+      c.invalidate(weightHistoryProvider);
+      await c.pump();
+      expect(lines(sub.read()), ['Going up about 0.5 kg a week']);
+      // Home refreshes the weigh-ins on a restore (home_screen.dart).
+      await weighIns(perWeek: -0.5);
+      c.invalidate(weightHistoryProvider);
+      c.read(tick.notifier).bump();
+      await c.pump();
+      expect(lines(sub.read()), ['Going down about 0.5 kg a week']);
+      // Nine days on with no weigh-in: the last one is over a week old. The
+      // rollover invalidates the forecast provider (day_rollover_service).
+      final later = DateTime.now().add(const Duration(days: 9));
+      setTestClock(() => later);
+      addTearDown(resetTestClock);
+      c.invalidate(goalForecastProvider);
+      await c.pump();
+      expect(lines(sub.read()).single,
+          startsWith('Needs weigh-ins spread well over the last 28 days'));
+    });
+
+    test('a change of unit alone changes the words; another profile write does '
+        'not rebuild', () async {
+      await weighIns();
+      await profile();
+      final c = container();
+      var calls = 0;
+      final sub = c.listen(captainsLogProvider, (_, _) => calls++);
+      expect(lines(sub.read()), ['Going down about 0.4 kg a week']);
+      await profile({'full_name': 'New Name'});
+      c.invalidate(userProfileProvider);
+      await c.pump();
+      expect(calls, 0);
+      await profile({'units_system': 'imperial'});
+      c.invalidate(userProfileProvider);
+      await c.pump();
+      expect(calls, 1);
+      expect(lines(sub.read()), ['Going down about 0.9 lbs a week']);
+    });
+
+    test('a goal day stored while its own switch is off still cuts the window, '
+        'and the words do not say the goal changed', () async {
+      expect(GoalChangeStampFlag.enabled, isFalse);
+      await weighIns();
+      await profile({'goal_changed_at': '${daysAgo(10)}T12:00:00.000'});
+      expect(lines(container().read(captainsLogProvider)), [
+        'Counts from the day your goal was last set. Shows after about three '
+            'weeks of regular weigh-ins.',
+      ]);
+    });
+
+    test('another account does not see the first one\'s weight', () async {
+      await weighIns();
+      await profile();
+      final c = container();
+      final sub = c.listen(captainsLogProvider, (_, _) {});
+      expect(entry(sub.read(), CaptainsLogKind.weightDirection).state,
+          CaptainsLogState.known);
+      await HiveUserSession.openForUser(_otherUser);
+      c.read(token.notifier).set(_otherUser);
+      expect(entry(sub.read(), CaptainsLogKind.weightDirection).state,
+          CaptainsLogState.needsMore);
+    });
+
+    test('no forecast view: this entry fails, the others stand', () async {
+      await seed();
+      final c = ProviderContainer(overrides: [
+        authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+        goalForecastProvider.overrideWith((ref) => null),
+      ]);
+      addTearDown(c.dispose);
+      final log = c.read(captainsLogProvider)!;
+      expect([
+        for (final e in log.entries)
+          if (e.state != CaptainsLogState.known) (e.kind, e.state),
+      ], [
+        (CaptainsLogKind.weightDirection, CaptainsLogState.failed),
+      ]);
+    });
+  });
+
+  test('one fact that throws: the other entries stand, one report over two '
       'rebuilds, and it is back once the cause is gone', () async {
     await seed();
     final reasons = <String>[];
@@ -233,6 +364,7 @@ void main() {
     for (var i = 0; i < 2; i++) {
       expect([for (final e in read().entries) e.state], [
         CaptainsLogState.known,
+        CaptainsLogState.needsMore, // no weigh-ins seeded
         CaptainsLogState.known,
         CaptainsLogState.failed,
         CaptainsLogState.known,

@@ -1,15 +1,20 @@
 // AS2b1 (OI-299): the Captain's Log of the signed-in user. Plan
-// docs/plans/athlete-state-as2b-captains-log-screen.md, D4, D5.
+// docs/plans/athlete-state-as2b-captains-log-screen.md, D4, D5; the weight entry:
+// athlete-state-as2b2-weight-direction.md, D1, D4; usual sleep and steps:
+// athlete-state-as2d4-bonus-entries.md, D3.
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
-    show calendarWeekProvider;
+    show calendarWeekProvider, weightHistoryProvider;
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
@@ -17,8 +22,12 @@ import 'package:icanbefitter/features/nutrition/services/nutrition_history_views
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/training_hour.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
+import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/captains_log.dart';
+import '../services/health_habits.dart';
+import 'goal_forecast_provider.dart';
+import 'profile_provider.dart';
 
 /// Kinds already reported in this app run: the provider rebuilds on every log,
 /// and one broken fact must not send a report each time.
@@ -35,10 +44,18 @@ CaptainsLogKind? debugFailCaptainsLogKind;
 ///
 /// Nothing is stored: the provider is the cache and lives while a reader
 /// watches it. It follows the food history (meals, targets, a restore, the day
-/// rollover) and the calendar week (a new list after every workout write; the
-/// streak number is no signal, it often stays equal). Every entry takes its
-/// today from the food history, so all of them speak of one day; when that
-/// history cannot be read, all of them are `failed`.
+/// rollover), the weight trend of `goalForecastProvider` (weigh-ins, goal, a
+/// restore, the day rollover), the units setting and the calendar week (a new
+/// list after every workout write; the streak number is no signal, it often
+/// stays equal). The weight entry takes its today with the trend, the others
+/// theirs from the food history, so those speak of one day; when that history
+/// cannot be read, the four that need it are `failed`. Usual sleep and steps
+/// have no signal: they are read anew each time the log is built, which is when
+/// it opens and when Home looks. They take today from the clock, not from the
+/// food history, so they do not fail with it; between midnight and the day
+/// rollover (which rebuilds every entry) a build can see them a day ahead of
+/// the others. That moves the edges of their windows only: no entry names a
+/// day.
 final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
   final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
   if (token == '<anon>') return null;
@@ -50,7 +67,7 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
   late final logging = loggingConsistency(
       [for (final j in history.days) j.day], history.todayKey);
 
-  CaptainsLogEntry build(CaptainsLogKind kind) {
+  CaptainsLogEntry? build(CaptainsLogKind kind) {
     if (debugFailCaptainsLogKind == kind) throw StateError('test: $kind');
     switch (kind) {
       case CaptainsLogKind.trainingDays:
@@ -60,6 +77,13 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
               sessionDaysOf(workouts.getWorkoutLogs()), history.todayKey),
           usualTrainingHour(workouts.getRecentWorkoutCompletionHours()),
         );
+      case CaptainsLogKind.weightDirection:
+        // Watched on its own: a change of unit leaves the forecast view equal.
+        ref.watch(userProfileProvider.select((p) => p[kUnitsSystemKey]));
+        final view = ref.watch(goalForecastProvider);
+        if (view == null) throw StateError('weight trend: no forecast view');
+        return weightDirectionEntry(view.trend,
+            metric: UserRepository.instance.getUnitsMetric());
       case CaptainsLogKind.loggingDays:
         return loggingDaysEntry(logging);
       case CaptainsLogKind.proteinMeal:
@@ -78,6 +102,13 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
           },
           windowDays: logging.windowDays,
         );
+      case CaptainsLogKind.usualSleep:
+        return usualSleepEntry(usualSleep(
+            HealthReadService.instance.sleepHoursByDay(), istTodayStr()));
+      case CaptainsLogKind.usualSteps:
+        final health = HealthReadService.instance;
+        return usualStepsEntry(usualSteps(health.stepsByDay(), istTodayStr(),
+            checkedOn: health.stepsCheckedOn()));
     }
   }
 
@@ -88,3 +119,12 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
         reason: 'captains_log_${kind.name}'));
   });
 });
+
+/// Reads everything the log is made from again. A provider that threw keeps its
+/// error until it is told to go, so refreshing the log alone would repeat it.
+void retryCaptainsLog(WidgetRef ref) {
+  ref.invalidate(weightHistoryProvider);
+  ref.invalidate(goalForecastProvider);
+  ref.invalidate(nutritionHistoryProvider);
+  ref.invalidate(captainsLogProvider);
+}

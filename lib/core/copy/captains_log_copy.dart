@@ -17,6 +17,14 @@ class CaptainsLogCopy {
   static const String chipStrong = 'STRONG READING';
   static const String chipNeedsMore = 'NOT ENOUGH DATA YET';
 
+  // ── Home's notice (AS2c): which entries are new, never a value ──
+  static const String newsTitle = "NEW IN YOUR CAPTAIN'S LOG";
+  static const String newsDismiss = 'Dismiss';
+
+  /// [titles] are entry titles; the sentence says them in lower case.
+  static String newsLine(List<String> titles) => 'Your logs now show: '
+      '${_and([for (final t in titles) t.toLowerCase()])}.';
+
   static const String failed = 'This entry could not be read.';
   static const String tryAgain = 'TRY AGAIN';
 
@@ -37,15 +45,47 @@ class CaptainsLogCopy {
   /// ISO weekdays, ascending: `Mon, Wed and Fri`; all seven: `Every day`.
   static String trainingDays(List<int> weekdays) {
     if (weekdays.length == 7) return 'Every day';
-    final names = [for (final w in weekdays) _days[w - 1]];
-    if (names.length < 2) return names.join();
-    return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+    return _and([for (final w in weekdays) _days[w - 1]]);
   }
+
+  /// `a`; `a and b`; `a, b and c`.
+  static String _and(List<String> names) => names.length < 2
+      ? names.join()
+      : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 
   /// [hour] 0 to 23, IST.
   static String trainingHour(int hour) =>
       'You usually log the finish around ${hour % 12 == 0 ? 12 : hour % 12} '
       '${hour < 12 ? 'am' : 'pm'}.';
+
+  // ── Weight direction ──
+  // The rate alone: no target, no date, no verdict.
+  static const String weightTitle = 'WEIGHT DIRECTION';
+  static const String weightSteady = 'Holding steady';
+  static String weightDown(double perWeek, {required bool metric}) =>
+      'Going down about ${_rate(perWeek, metric)} a week';
+  static String weightUp(double perWeek, {required bool metric}) =>
+      'Going up about ${_rate(perWeek, metric)} a week';
+  static String _rate(double perWeek, bool metric) =>
+      '${perWeek.toStringAsFixed(1)} ${metric ? 'kg' : 'lbs'}';
+  static String weightDetail(int windowDays) =>
+      'The middle of your later weigh-ins against the middle of your earlier '
+      'ones, over the last $windowDays days.';
+  // A fast reading rests on eight weigh-in days or more, so no line guesses at
+  // a harmless cause.
+  static const String weightFastDown =
+      'Down more than 1.5% of your weight a week.';
+  static const String weightFastDownDetail =
+      'If it goes on, check that you are eating enough.';
+  static const String weightFastUp = 'Up more than 1.5% of your weight a week.';
+  static const String weightFastUpDetail =
+      'Weigh-ins on the same scale, at the same time of day, compare best.';
+  static const String weightNeedsTime =
+      'Counts from the day your goal was last set. Shows after about three '
+      'weeks of regular weigh-ins.';
+  static String weightNeedsMore(int windowDays) =>
+      'Needs weigh-ins spread well over the last $windowDays days: at least '
+      'four days in the first half, four in the second, one in the last week.';
 
   // ── Food logging ──
   static const String loggingTitle = 'FOOD LOGGING';
@@ -78,4 +118,29 @@ class CaptainsLogCopy {
       '${slot[0].toUpperCase()}${slot.substring(1)}: ${foods.join(', ')}';
   static String foodsDetail(int windowDays) =>
       'Each logged on three or more of the $windowDays days before today.';
+
+  // ── Usual sleep, usual steps ──
+  // Counts and middles: no target and no verdict. The numbers of the bars are
+  // those of health_habits.dart.
+  static const String sleepTitle = 'USUAL SLEEP';
+  static const String sleepNeedsMore =
+      'Shows from 14 nights in four weeks, one of them in the last 7 days.';
+  static String sleepUsual(int minutes) {
+    final h = minutes ~/ 60, m = minutes % 60;
+    if (h == 0) return 'About ${m}m';
+    return m == 0 ? 'About ${h}h' : 'About ${h}h ${m}m';
+  }
+  static String sleepDetail(int nights) =>
+      'The middle of $nights nights in the last 28 days.';
+
+  static const String stepsTitle = 'USUAL STEPS';
+  static const String stepsNeedsMore =
+      'Shows from 10 days with steps in two weeks, one of them in the last 7 '
+      'days, checked against your phone.';
+  static String stepsUsual(int steps) => 'About ${_grouped(steps)} a day';
+  static String stepsDetail(int days) =>
+      'The middle of $days days with steps, out of 14.';
+  static String _grouped(int n) => n < 1000
+      ? '$n'
+      : '${n ~/ 1000},${(n % 1000).toString().padLeft(3, '0')}';
 }

@@ -54,7 +54,9 @@ List<String> ruleUsesOutsideHome(Map<String, String> sources) {
 // `import` / `export`, so a conditional import, a raw-string path, two
 // directives on one line and a `part` are all seen (B-pass delta, note 1).
 const _ruleFileImporters = <String, Set<String>>{
-  'weight_trend.dart': {_forecastHome, _viewHome},
+  // AS2b2 (OI-299): the Captain's Log names the rate (`_logHome`) and words it
+  // (`_logTextHome`); neither may call `weightTrend` (pinned below).
+  'weight_trend.dart': {_forecastHome, _viewHome, _logHome, _logTextHome},
   'goal_forecast.dart': {_viewHome},
   // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
   // AS1c pattern (OI-719): the usual training weekdays state a fact too.
@@ -65,14 +67,21 @@ const _ruleFileImporters = <String, Set<String>>{
     _patternHome,
     _logHome,
     _logTextHome,
+    _habitsHome, // usual sleep and steps (AS2d4)
   },
   // ... and the Captain's Log is their one reader (AS2b1, OI-299).
   'training_pattern.dart': {_logHome, _logProviderHome},
 };
 
+/// AS3a: the proposal catalogue and the engine (both pure).
+const _proposalCatalogueHome =
+    'lib/features/profile/services/proposal_catalogue.dart';
+const _proposalEngineHome = 'lib/features/profile/services/proposal_engine.dart';
+
 /// The Captain's Log (AS2b1): the entries (pure), their words, the provider.
 const _logHome = 'lib/features/profile/services/captains_log.dart';
 const _logTextHome = 'lib/features/profile/services/captains_log_text.dart';
+const _habitsHome = 'lib/features/profile/services/health_habits.dart';
 const _logProviderHome =
     'lib/features/profile/providers/captains_log_provider.dart';
 
@@ -888,6 +897,29 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     expect(ruleFileImportsOutsideAllowlist(lib), isEmpty);
   });
 
+  // AS2b2 (OI-299): naming a rate is a rule of the trend's file, not of the
+  // forecast, so it is not in [_ruleHomes].
+  test('the readers of weightMovementOf', () {
+    final readers = [
+      for (final e in _dartSources('lib').entries)
+        if (e.key != _trendHome &&
+            RegExp(r'\bweightMovementOf\b').hasMatch(_strip(e.value)))
+          e.key,
+    ]..sort();
+    expect(readers, [_logHome]);
+    final lib = _dartSources('lib');
+    String collapse(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+    String import(String path) => collapse(
+        RegExp(r"import '[^']*weight_trend\.dart'[^;]*;")
+            .firstMatch(_strip(lib[path]!))!
+            .group(0)!);
+    const from = "import 'package:icanbefitter/core/utils/weight_trend.dart'";
+    expect(import(_logHome),
+        '$from show WeightMovement, WeightTrend, kWeightTrendMinCentreGapDays, '
+        'weightMovementOf;');
+    expect(import(_logTextHome), '$from show WeightMovement;');
+  });
+
   test('the export chain hands a screen two types and the kind predicates, '
       'never a rule and never the view builder', () {
     final lib = _dartSources('lib');
@@ -1640,6 +1672,57 @@ class B {
     ]) {
       expect(home.contains(fn), isTrue, reason: fn);
     }
+  });
+
+  test('usual sleep and steps are pure: two imports, no clock, no local date',
+      () {
+    final src = File(_habitsHome).readAsStringSync();
+    expect(importsOf(src), [
+      'package:icanbefitter/core/utils/day_key.dart',
+      'package:icanbefitter/core/utils/fact_confidence.dart',
+    ]);
+    expect(bannedIn(src, _patternBans), isEmpty);
+  });
+
+  // ── AS3a: the proposal catalogue and engine ──────────────────────────────
+
+  test('the proposal files are pure: no Flutter, no clock, no local date, no '
+      'Hive', () {
+    const bans = [
+      'DateTime(',
+      'DateTime.now(',
+      'DateTime.parse(',
+      'tryParse(',
+      'fromMillisecondsSinceEpoch(',
+      '.toLocal(',
+      'Hive',
+      'nowWall(',
+      'istTodayStr(',
+    ];
+    final catalogue = File(_proposalCatalogueHome).readAsStringSync();
+    expect(importsOf(catalogue), isEmpty);
+    expect(bannedIn(catalogue, bans), isEmpty);
+    final engine = File(_proposalEngineHome).readAsStringSync();
+    expect(importsOf(engine), [
+      'package:icanbefitter/core/utils/day_key.dart',
+      'proposal_catalogue.dart',
+    ]);
+    expect(bannedIn(engine, bans), isEmpty);
+    // Its days come from the one day-key parser.
+    expect(codeOnly(engine).contains('parseDayKey('), isTrue);
+  });
+
+  test('ONE engine: openProposals is defined in its home and called only by '
+      'the proposals provider', () {
+    final callers = [
+      for (final MapEntry(:key, :value) in _dartSources('lib').entries)
+        if (key != _proposalEngineHome &&
+            codeOnly(value).contains('openProposals('))
+          key,
+    ];
+    expect(callers, ['lib/features/profile/providers/proposals_provider.dart']);
+    expect(codeOnly(File(_proposalEngineHome).readAsStringSync())
+        .contains('List<Proposal> openProposals('), isTrue);
   });
 
   // ── AS1c pattern (OI-719) ─────────────────────────────────────────────────

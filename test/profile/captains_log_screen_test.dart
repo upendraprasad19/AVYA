@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/widgets/captains_log/captains_log_entry_card.dart';
@@ -19,14 +22,22 @@ CaptainsLogEntry known(CaptainsLogKind kind, CaptainsLogReading reading,
         confidence: c,
         reading: reading);
 
-CaptainsLogEntry more(CaptainsLogKind kind) =>
-    CaptainsLogEntry(kind: kind, state: CaptainsLogState.needsMore);
+WeightDirectionReading weight(WeightMovement m) => WeightDirectionReading(
+    movement: m, perWeek: 0.9, metric: false, windowDays: 28);
+
+CaptainsLogEntry more(CaptainsLogKind kind) => CaptainsLogEntry(
+    kind: kind,
+    state: CaptainsLogState.needsMore,
+    reading: kind == CaptainsLogKind.weightDirection
+        ? weight(WeightMovement.unknown)
+        : null);
 
 final full = CaptainsLog([
   known(
       CaptainsLogKind.trainingDays,
       const TrainingDaysReading(weekdays: [1, 2, 3, 4, 5, 6], hour: 19),
       FactConfidence.high),
+  known(CaptainsLogKind.weightDirection, weight(WeightMovement.down)),
   known(CaptainsLogKind.loggingDays,
       const LoggingDaysReading(goodDays: 11, windowDays: 28)),
   known(
@@ -46,9 +57,25 @@ final full = CaptainsLog([
           ]
         ),
       ])),
+  known(CaptainsLogKind.usualSleep,
+      const UsualSleepReading(minutes: 410, nights: 19)),
+  known(CaptainsLogKind.usualSteps,
+      const UsualStepsReading(steps: 7400, days: 12), FactConfidence.high),
 ]);
 
 final empty = CaptainsLog([for (final k in CaptainsLogKind.values) more(k)]);
+
+/// [full] with a weight that moved too fast to be a pace.
+final fast = CaptainsLog([
+  for (final e in full.entries)
+    e.kind == CaptainsLogKind.weightDirection
+        ? CaptainsLogEntry(
+            kind: e.kind,
+            state: CaptainsLogState.noPattern,
+            confidence: FactConfidence.high,
+            reading: weight(WeightMovement.fastDown))
+        : e,
+]);
 
 void main() {
   Future<void> pump(WidgetTester tester, CaptainsLog? Function() log,
@@ -102,6 +129,13 @@ void main() {
       'You usually log the finish around 7 pm.',
       'STRONG READING',
     ]);
+    expect(await textsOf(tester, CaptainsLogKind.weightDirection), [
+      'WEIGHT DIRECTION',
+      'Going down about 0.9 lbs a week',
+      'The middle of your later weigh-ins against the middle of your earlier '
+          'ones, over the last 28 days.',
+      'GOOD READING',
+    ]);
     expect(await textsOf(tester, CaptainsLogKind.loggingDays), [
       'FOOD LOGGING',
       '11 good days out of 28',
@@ -129,6 +163,16 @@ void main() {
     }
   });
 
+  testWidgets('a fast change: the line, its detail and no quality chip',
+      (tester) async {
+    await pump(tester, () => fast);
+    expect(await textsOf(tester, CaptainsLogKind.weightDirection), [
+      'WEIGHT DIRECTION',
+      'Down more than 1.5% of your weight a week.',
+      'If it goes on, check that you are eating enough.',
+    ]);
+  });
+
   testWidgets('no log (the session is closing): the intro alone',
       (tester) async {
     await pump(tester, () => null);
@@ -144,7 +188,8 @@ void main() {
         () => broken
             ? CaptainsLog([
                 const CaptainsLogEntry.failed(CaptainsLogKind.trainingDays),
-                ...full.entries.skip(1),
+                for (final e in full.entries)
+                  if (e.kind != CaptainsLogKind.trainingDays) e,
               ])
             : full);
     expect(await textsOf(tester, CaptainsLogKind.trainingDays),
@@ -160,48 +205,60 @@ void main() {
     expect(retry, findsNothing);
   });
 
-  testWidgets('TRY AGAIN also re-reads a food history that threw: its error is '
-      'kept until it is told to go', (tester) async {
-    var broken = true;
-    await tester.pumpWidget(ProviderScope(
-      retry: (_, _) => null,
-      overrides: [
-        nutritionHistoryProvider.overrideWith((ref) =>
-            broken
-                ? throw StateError('history')
-                : const NutritionHistoryData(
-                    todayKey: '2026-12-20', fromDay: '2026-12-20')),
-        captainsLogProvider.overrideWith((ref) {
-          try {
-            ref.watch(nutritionHistoryProvider);
-            return full;
-          } catch (_) {
-            return CaptainsLog([
-              for (final k in CaptainsLogKind.values) CaptainsLogEntry.failed(k),
-            ]);
-          }
-        }),
-      ],
-      child: const MaterialApp(home: CaptainsLogScreen()),
-    ));
-    await tester.pump();
-    broken = false;
-    final retry = find.byKey(const Key('captains_log_retry'));
-    await tester.scrollUntilVisible(retry, 200,
-        scrollable: find.byType(Scrollable).first);
-    await tester.tap(retry);
-    await tester.pump();
-    await tester.pump();
-    expect(retry, findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+  // Each source on its own: its error is kept until it is told to go.
+  for (final source in ['food history', 'forecast', 'weigh-ins']) {
+    testWidgets('TRY AGAIN also re-reads a source that threw: $source',
+        (tester) async {
+      var broken = true;
+      T or<T>(String name, T value) =>
+          broken && name == source ? throw StateError(name) : value;
+      await tester.pumpWidget(ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          nutritionHistoryProvider.overrideWith((ref) => or(
+              'food history',
+              const NutritionHistoryData(
+                  todayKey: '2026-12-20', fromDay: '2026-12-20'))),
+          weightHistoryProvider.overrideWith(
+              () => _Weights(() => or('weigh-ins', const <WeightEntryData>[]))),
+          goalForecastProvider.overrideWith((ref) {
+            ref.watch(weightHistoryProvider);
+            return or('forecast', null);
+          }),
+          captainsLogProvider.overrideWith((ref) {
+            try {
+              ref.watch(nutritionHistoryProvider);
+              ref.watch(goalForecastProvider);
+              return full;
+            } catch (_) {
+              return CaptainsLog([
+                for (final k in CaptainsLogKind.values)
+                  CaptainsLogEntry.failed(k),
+              ]);
+            }
+          }),
+        ],
+        child: const MaterialApp(home: CaptainsLogScreen()),
+      ));
+      await tester.pump();
+      broken = false;
+      final retry = find.byKey(const Key('captains_log_retry'));
+      await tester.scrollUntilVisible(retry, 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(retry);
+      await tester.pump();
+      await tester.pump();
+      expect(retry, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('text scale 2.0 on a 320 px phone: nothing overflows',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    for (final log in [full, empty]) {
+    for (final log in [full, fast, empty]) {
       await pump(tester, () => log, scale: 2);
       for (final k in CaptainsLogKind.values) {
         await textsOf(tester, k);
@@ -238,4 +295,11 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('PROFILE'), findsOneWidget);
   });
+}
+
+class _Weights extends WeightHistoryNotifier {
+  _Weights(this.read);
+  final List<WeightEntryData> Function() read;
+  @override
+  List<WeightEntryData> build() => read();
 }

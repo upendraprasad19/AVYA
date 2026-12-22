@@ -8799,3 +8799,42 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 - **Fix (to decide)**: either mount the card where intended, or delete the dead widgets + the user-facing-only detectors and correct both docs. Regression: a widget/source test that pins the chosen reader.
 - **Decision (2026-12-19, founder, in chat)**: "Yes, you can delete the two dead insight cards." AS2 deletes `lib/features/home/widgets/insight_card.dart` and `lib/features/ai_coach/widgets/deep_analysis_card.dart` (never the live `CoachDeepAnalysisCard`) and repoints or removes every citation: `purchase_literal_inventory_test.dart:55`, `signed_out_provider_rebuild_behavioral_test.dart:147`, `docs/sot_registry.yaml:10537` and `:13469` (the `bodyweight_trend_nudge` reader), the comments in `ai_coach_repository.dart:20` and `auth_invalidation_contract_test.dart:51`, `lib/features/ai_coach/CLAUDE.md:43`, `docs/architecture/ai-coach-detail.md:45`. `PatternDetector` stays: the coach reads it.
 - **Outcome**: closed 2026-12-21 on branch `as2-dead-insight-cards` (plan `docs/plans/athlete-state-as2a-dead-insight-cards.md`, two context-blind review rounds). Both widget files are deleted with `topInsightProvider` and both `getTopInsight` methods, which nothing else called; every live citation is corrected. `PatternDetector` stays: the coach snapshot reads it and drops `low` insights, so the `bodyweight_trend_nudge` still reaches no surface; the Captain's Log screen will show the weight trend, from `weightTrend`, not from this nudge (landing AS2b2). Regression: `test/contracts/dead_insight_cards_removed_test.dart`.
+
+## OI-725 — Reports readiness line says last 30 days but counts the last 30 check-ins, however old
+
+- **Status**: CLOSED 2026-12-21 (diagnose `8c1f5e`)
+- **Verified**: 2026-12-21 (read in the code)
+- **Identified**: 2026-12-21 · filed via mint_oi.sh from branch `as2d1-health-days`
+- **Surfaces**: `lib/features/profile/screens/reports_screen.dart` (`_buildReadinessTrend`)
+- **What's wrong**: `history.take(30)` takes the newest 30 check-ins whatever their dates; the line says "(last 30 days)". With a check-in every second day it covers two months, and a user who stopped months ago still reads as checked in this month.
+- **Fix shape**: one rule that counts check-ins by day, used by Reports and by the Captain's Log. Built as `readinessOfLastDays` in `lib/features/profile/widgets/readiness_trend_card.dart`; the Captain's Log uses it in the last step of AS2d.
+
+## OI-724 — Step counts of past days stay at the number of the last sync that day: Health Connect is only ever read for midnight to now
+
+- **Status**: CLOSED 2026-12-21 (diagnose `5d2a7e`)
+- **Verified**: 2026-12-21 (read in the code)
+- **Identified**: 2026-12-21 · filed via mint_oi.sh from branch `as2d1-health-days`
+- **Surfaces**: `lib/core/services/health_sync_service.dart` (`fetchStepsToday`, `_syncToHiveLocked`), read by `today_steps.dart` (today only), `sync_health.dart` (cloud `daily_steps`), `stat_snapshot_service.dart` (`avg_steps_7d`)
+- **What's wrong**: every sync reads "midnight to now" and writes `step_<today>`. A day keeps the number of its last sync: an app opened at 10:00 and not again leaves that day at its 10:00 count for good, on the phone and in the cloud. Nothing re-reads a day that is over, so any average over past days reads too low.
+- **Fix shape**: a sync also re-reads recent days that are over and not yet final. Built as `StepsReread` (plan `docs/plans/athlete-state-as2d2-steps.md`).
+
+## OI-695 — Health Connect sleep sync before waking stores a partial night that is never replaced that day
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b4`
+- **Surfaces**: `lib/core/services/health_sync_service.dart` (`fetchSleepHoursLastNight`, `shouldWriteSyncedSleep`, `syncSleepOnly`, `_syncToHiveLocked`)
+- **What's wrong**: found while fixing OI-595, read in the code. `fetchSleepHoursLastNight` sums the sleep sessions from 18:00 yesterday to NOW, and `shouldWriteSyncedSleep` writes only when today's `sleep_log_<date>` key is absent (`hours > 0 && existingRow == null`). A sync that runs while the user is still asleep (a 03:00 app open, a background sync) stores the hours slept so far under today's date, and no later sync that day replaces it. The readiness check-in and, since OI-595, the server's PR-after-bad-sleep callout both read that row, so a full night can read as a short one. Not a coach/app difference (both read the same row); an app-side writer weakness older than Batch 4.
+- **Fix shape**: let a later Health Connect reading replace an earlier Health Connect row of the same day when it is larger (the row carries `source`; a manual or coach entry still always wins), with a behavioural test at the pure decision (`shouldWriteSyncedSleep` gains the existing row's source and hours).
+- **Closed**: 2026-12-22, AS2d3 (diagnose `7b3e90`). A later, fuller reading replaces a shorter one that Health Connect wrote, today's and yesterday's; test `test/contracts/sleep_nights_behavioral_test.dart`.
+
+## OI-726 — The coach and Profile read a night restored after a reinstall as no sleep
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as2d3-sleep`
+- **Surfaces**: `lib/features/ai_coach/services/ai_snapshot_builder.dart` (`_getSleep7d`), `lib/features/profile/providers/profile_provider.dart` (`BiometricNotifier`), `lib/core/services/health_read_service.dart`
+- **What's wrong**: `_restoreSleepLogs` stores the cloud row, whose hours are `duration_hrs`; both readers asked for `sleep_hours`. The coach was told 0 hours for each restored night, Profile showed none for today.
+- **Closed**: 2026-12-22, AS2d3 (diagnose `9e47d1`). One row rule in `HealthReadService` for every reader; test `test/contracts/sleep_logs_behavioral_test.dart`.

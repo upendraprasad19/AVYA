@@ -3,10 +3,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/core/utils/weight_trend.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history_views.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
+import 'package:icanbefitter/features/profile/services/health_habits.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
 
 const none = FactConfidence.notEnoughData;
@@ -45,6 +47,37 @@ TopFoods foods(int days, [List<String> favourites = const []]) => TopFoods(
           FoodStat(name: f, count: 3, protein: 0, calories: 0, days: 3),
       ],
     );
+
+const _today = '2026-12-20';
+
+/// The weigh-in day [index] days into a window of [length] days ending today.
+String _day(int index, int length) => dayKeyOf(
+    parseDayKey(_today)!.subtract(Duration(days: length - 1 - index)));
+
+/// The real trend of weigh-ins on [days] of a window of [length] days (28: no
+/// goal day), falling [kgPerWeek] from 80 kg.
+WeightTrend trendOf(Iterable<int> days,
+        {int length = 28, double kgPerWeek = -0.4}) =>
+    weightTrend(
+      [for (final d in days) (_day(d, length), 80 + kgPerWeek * d / 7)],
+      todayKey: _today,
+      sinceKey: length == 28 ? null : _day(0, length),
+    );
+
+/// A usable trend with a rate chosen by hand.
+WeightTrend rated(double rate, {FactConfidence c = medium}) => (
+      confidence: c,
+      kgPerWeek: rate,
+      nowKg: 80,
+      earlyDays: 7,
+      lateDays: 7,
+      centreGapDays: 14,
+      fromKey: '2026-11-23',
+      toKey: _today,
+    );
+
+CaptainsLogText weight(WeightTrend t, {bool metric = true}) =>
+    captainsLogTextOf(weightDirectionEntry(t, metric: metric));
 
 CaptainsLogEntry usual(Map<String, TopFoods> bySlot) =>
     favouriteFoodsEntry(bySlot, windowDays: 28);
@@ -90,6 +123,105 @@ void main() {
       expect(t.chip, 'GOOD READING');
       expect(captainsLogTextOf(trainingDaysEntry(pattern(high), null)).detail,
           isNull);
+    });
+  });
+
+  group('weight direction', () {
+    const daily = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, //
+      14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27];
+    const time = 'Counts from the day your goal was last set. Shows after about '
+        'three weeks of regular weigh-ins.';
+    String needs(int days) =>
+        'Needs weigh-ins spread well over the last $days days: at least '
+        'four days in the first half, four in the second, one in the last week.';
+
+    test('daily weigh-ins over 28 days, in kg and in lbs', () {
+      final e = weightDirectionEntry(trendOf(daily), metric: true);
+      expect(e.state, CaptainsLogState.known);
+      expect(e.confidence, high);
+      final t = captainsLogTextOf(e);
+      expect(t.title, 'WEIGHT DIRECTION');
+      expect(t.lines, ['Going down about 0.4 kg a week']);
+      expect(
+          t.detail,
+          'The middle of your later weigh-ins against the middle of your '
+          'earlier ones, over the last 28 days.');
+      expect(t.chip, 'STRONG READING');
+      expect(weight(trendOf(daily), metric: false).lines,
+          ['Going down about 0.9 lbs a week']);
+      expect(weight(trendOf(daily, kgPerWeek: 0.4)).lines,
+          ['Going up about 0.4 kg a week']);
+    });
+
+    test('steady says no number; just over the floor never prints a zero', () {
+      expect(weight(rated(-0.1)).lines, ['Holding steady']);
+      expect(weight(rated(0)).detail, contains('28 days'));
+      expect(weight(rated(-0.101)).lines, ['Going down about 0.1 kg a week']);
+      expect(weight(rated(0.101), metric: false).lines,
+          ['Going up about 0.2 lbs a week']);
+      expect(weight(rated(0.15)).lines, ['Going up about 0.2 kg a week']);
+      expect(weight(rated(-0.4)).chip, 'GOOD READING');
+    });
+
+    test('faster than 1.5% a week: said without a number to trust or a chip',
+        () {
+      final down = weightDirectionEntry(rated(-1.3, c: high), metric: true);
+      expect(down.state, CaptainsLogState.noPattern);
+      final d = captainsLogTextOf(down);
+      expect(d.lines, ['Down more than 1.5% of your weight a week.']);
+      expect(
+          d.detail, 'If it goes on, check that you are eating enough.');
+      expect(d.chip, isNull);
+      final u = weight(rated(1.3));
+      expect(u.lines, ['Up more than 1.5% of your weight a week.']);
+      expect(
+          u.detail,
+          'Weigh-ins on the same scale, at the same time of day, compare '
+          'best.');
+      expect(u.chip, isNull);
+    });
+
+    test('a window cut by the goal day: a daily weigher reads on day 20', () {
+      for (final length in [1, 13, 14, 19]) {
+        final e = weightDirectionEntry(
+            trendOf(daily.take(length), length: length),
+            metric: true);
+        expect(e.state, CaptainsLogState.needsMore, reason: '$length');
+        expect(lines(e), [time], reason: '$length');
+        expect(captainsLogTextOf(e).chip, 'NOT ENOUGH DATA YET');
+      }
+      final t = weight(trendOf(daily.take(20), length: 20));
+      expect(t.lines, ['Going down about 0.4 kg a week']);
+      expect(t.detail, endsWith('over the last 20 days.'));
+    });
+
+    test('weigh-ins that reach a reading in 14 days get it, not the line', () {
+      // Middles 1.5 and 11.5: ten days apart.
+      final t = trendOf([0, 1, 2, 3, 10, 11, 12, 13], length: 14);
+      expect(weight(t).lines, ['Going down about 0.4 kg a week']);
+      expect(weight(t).detail, endsWith('over the last 14 days.'));
+    });
+
+    test('a long enough window names what is missing, whatever it is', () {
+      for (final days in <List<int>>[
+        [], // nothing
+        [0, 4, 8, 14, 18, 22, 27], // three days in the first half
+        [0, 4, 8, 12, 18, 22, 27], // three in the second
+        [10, 11, 12, 13, 14, 15, 16, 21], // bunched in the middle
+        [0, 3, 6, 9, 14, 16, 18, 19], // the last one 8 days ago
+      ]) {
+        expect(weight(trendOf(days)).lines, [needs(28)], reason: '$days');
+      }
+      expect(weight(trendOf([0, 9], length: 20)).lines, [needs(20)]);
+    });
+
+    test('a goal day after today, and no window at all', () {
+      final future = weightTrend([(_today, 80)],
+          todayKey: _today, sinceKey: '2026-12-25');
+      expect(weight(future).lines, [time]);
+      final broken = weightTrend([(_today, 80)], todayKey: 'today');
+      expect(() => weightDirectionEntry(broken, metric: true),
+          throwsStateError);
     });
   });
 
@@ -188,12 +320,25 @@ void main() {
       final log = captainsLogOf(entry, onError: (_, _, _) => fail('no error'));
       expect([for (final e in log.entries) e.kind], [
         CaptainsLogKind.trainingDays,
+        CaptainsLogKind.weightDirection,
         CaptainsLogKind.loggingDays,
         CaptainsLogKind.proteinMeal,
         CaptainsLogKind.favouriteFoods,
+        CaptainsLogKind.usualSleep,
+        CaptainsLogKind.usualSteps,
       ]);
       expect(log.hasKnown, isFalse);
       expect(log.hasFailed, isFalse);
+    });
+
+    test('an entry the user has no data for is left out', () {
+      final log = captainsLogOf(
+          (k) => k == CaptainsLogKind.usualSleep ? null : entry(k),
+          onError: (_, _, _) => fail('no error'));
+      expect([for (final e in log.entries) e.kind], [
+        for (final k in CaptainsLogKind.values)
+          if (k != CaptainsLogKind.usualSleep) k,
+      ]);
     });
 
     test('one entry that throws is failed and told; the others stand', () {
@@ -205,17 +350,88 @@ void main() {
         onError: (k, _, _) => told.add(k),
       );
       expect(told, [CaptainsLogKind.loggingDays]);
-      expect([for (final e in log.entries) e.state], [
-        CaptainsLogState.known,
-        CaptainsLogState.failed,
-        CaptainsLogState.known,
-        CaptainsLogState.known,
+      expect([
+        for (final e in log.entries)
+          if (e.state != CaptainsLogState.known) (e.kind, e.state),
+      ], [
+        (CaptainsLogKind.loggingDays, CaptainsLogState.failed),
       ]);
+      expect(log.entries.length, 7);
       expect(log.hasKnown, isTrue);
       expect(log.hasFailed, isTrue);
-      final t = captainsLogTextOf(log.entries[1]);
+      final t = captainsLogTextOf(log.entries
+          .singleWhere((e) => e.state == CaptainsLogState.failed));
       expect(t.lines, ['This entry could not be read.']);
       expect(t.chip, isNull);
+    });
+  });
+
+  group('usual sleep and usual steps (AS2d4)', () {
+    UsualFact fact(double middle, FactConfidence c, [int days = 12]) =>
+        (count: days, middle: middle, confidence: c);
+    CaptainsLogText sleep(double hours, [FactConfidence c = medium]) =>
+        captainsLogTextOf(usualSleepEntry(fact(hours, c, 19))!);
+    CaptainsLogText steps(double count, [FactConfidence c = medium]) =>
+        captainsLogTextOf(usualStepsEntry(fact(count, c))!);
+
+    test('no fact, no entry', () {
+      expect(usualSleepEntry(null), isNull);
+      expect(usualStepsEntry(null), isNull);
+    });
+
+    test('the words, the chip and the count behind them', () {
+      final s = sleep(6.83);
+      expect([s.title, ...s.lines, s.detail, s.chip], [
+        'USUAL SLEEP',
+        'About 6h 50m',
+        'The middle of 19 nights in the last 28 days.',
+        'GOOD READING',
+      ]);
+      final w = steps(7431, high);
+      expect([w.title, ...w.lines, w.detail, w.chip], [
+        'USUAL STEPS',
+        'About 7,400 a day',
+        'The middle of 12 days with steps, out of 14.',
+        'STRONG READING',
+      ]);
+    });
+
+    test('rounding: ten minutes from ten, a hundred steps from 1,000', () {
+      String h(double hours) => sleep(hours).lines.single;
+      expect(h(7 + 4 / 60), 'About 7h');
+      expect(h(7 + 5 / 60), 'About 7h 10m');
+      expect(h(7.96), 'About 8h');
+      expect(h(11 / 60), 'About 10m');
+      expect(h(9 / 60), 'About 9m');
+      expect(h(0.001), 'About 1m');
+      expect(h(1 + 50 / 60), 'About 1h 50m');
+      String s(double count) => steps(count).lines.single;
+      expect(s(4), 'About 4 a day');
+      expect(s(999), 'About 999 a day');
+      expect(s(1000), 'About 1,000 a day');
+      expect(s(1049), 'About 1,000 a day');
+      expect(s(1050), 'About 1,100 a day');
+      expect(s(10040), 'About 10,000 a day');
+    });
+
+    test('under the bar: what it takes, no number, no reading', () {
+      const none = FactConfidence.notEnoughData;
+      final e = usualSleepEntry(fact(7, none, 3))!;
+      expect(e.state, CaptainsLogState.needsMore);
+      expect(e.reading, isNull);
+      expect(sleep(7, none).lines, [
+        'Shows from $kUsualSleepMedium nights in four weeks, one of them in '
+            'the last 7 days.'
+      ]);
+      expect(kUsualSleepDays, 28, reason: 'the words say 28 and four weeks');
+      expect(steps(7000, none).lines, [
+        'Shows from $kUsualStepsMedium days with steps in two weeks, one of '
+            'them in the last 7 days, checked against your phone.'
+      ]);
+      expect(kUsualStepsDays, 14, reason: 'the words say 14 and two weeks');
+      expect(kUsualFreshDays, 7, reason: 'the words say the last 7 days');
+      expect(steps(7000, none).chip, 'NOT ENOUGH DATA YET');
+      expect(steps(7000, none).detail, isNull);
     });
   });
 
@@ -240,6 +456,17 @@ void main() {
           '${w(kPatternUsableSpanDays)}.');
       expect(CaptainsLogCopy.trainingIdle,
           startsWith('No session in the last ${w(kPatternRecentDays)}.'));
+      const counts = {4: 'four'};
+      final four = counts[kWeightTrendUsableDaysPerHalf]!;
+      expect(CaptainsLogCopy.weightNeedsMore(28),
+          contains('$four days in the first half, $four in the second, one in '
+              'the last week'));
+      expect(kWeightTrendMaxLastWeighInAgeDays, 7, reason: 'the last week');
+      expect(2 * kWeightTrendMinCentreGapDays, 20,
+          reason: 'weightNeedsTime says about three weeks');
+      final share = '${(kTrendMaxSharePerWeek * 100).toStringAsFixed(1)}%';
+      expect(CaptainsLogCopy.weightFastDown, contains('more than $share'));
+      expect(CaptainsLogCopy.weightFastUp, contains('more than $share'));
       expect(CaptainsLogCopy.loggingDetail,
           contains('at ${w(kGoodLoggingDaySlots)} or more different meals'));
       expect(CaptainsLogCopy.loggingNone(28),
@@ -282,6 +509,17 @@ void main() {
         CaptainsLogCopy.trainingIdle,
         CaptainsLogCopy.trainingNeedsMore,
         CaptainsLogCopy.trainingHour(7),
+        CaptainsLogCopy.weightTitle,
+        CaptainsLogCopy.weightSteady,
+        CaptainsLogCopy.weightDown(0.4, metric: true),
+        CaptainsLogCopy.weightUp(0.4, metric: false),
+        CaptainsLogCopy.weightDetail(28),
+        CaptainsLogCopy.weightFastDown,
+        CaptainsLogCopy.weightFastDownDetail,
+        CaptainsLogCopy.weightFastUp,
+        CaptainsLogCopy.weightFastUpDetail,
+        CaptainsLogCopy.weightNeedsTime,
+        CaptainsLogCopy.weightNeedsMore(28),
         CaptainsLogCopy.loggingDetail,
         CaptainsLogCopy.loggingNeedsMore,
         CaptainsLogCopy.loggingNone(28),

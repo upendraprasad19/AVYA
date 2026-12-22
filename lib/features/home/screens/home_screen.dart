@@ -34,6 +34,7 @@ import '../widgets/quick_action_button.dart';
 import '../widgets/profile_nudge_card.dart';
 import '../widgets/phase_repeat_nudge_banner.dart';
 import '../widgets/measurement_due_slot.dart';
+import '../widgets/captains_log_news_slot.dart';
 import '../widgets/goal_reached_slot.dart';
 import '../widgets/referral_credit_slot.dart';
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
@@ -45,6 +46,9 @@ import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 import 'package:icanbefitter/features/profile/widgets/health_sync_sheet.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import '../services/home_today_slot.dart';
@@ -531,6 +535,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         const ReferralCreditSlot(),
         // Weight photo timeline 3b: the once-only "target reached" card.
         const GoalReachedSlot(),
+        // AS2c: which entries of the Captain's Log are new today (dark).
+        if (CaptainsLogFlag.enabled) const CaptainsLogNewsSlot(),
         // Unit 3 obs 6 — web-only "Add to Home Screen" prompt (kIsWeb-gated
         // inside the widget; SizedBox.shrink on Android/iOS + when not
         // installable). Below the safety banners, above the calendar.
@@ -572,6 +578,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         const SizedBox(height: 10),
         _buildQuickActions(context),
         const SizedBox(height: 10),
+        // AS3a: the first open proposal (dark; below the day's workout).
+        if (ProposalsFlag.enabled)
+          const ProposalCards(
+              limit: 1,
+              variant: WardCardVariant.hero,
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.gutter)),
         const ProfileNudgeCard(),  // V4: profile completeness nudge
         const SizedBox(height: 10),
         _buildAiCoachEyebrow(),

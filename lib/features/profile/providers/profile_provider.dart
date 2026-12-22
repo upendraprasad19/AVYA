@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/constants/food_types.dart';
 import 'package:icanbefitter/core/constants/subscription_plans.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_sync_service.dart';
+import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -724,11 +725,7 @@ class BiometricNotifier extends Notifier<BiometricData> {
     }
 
     // Also check explicit sleep_log_ key (written by manual logging + cloud restore)
-    final sleepLog = healthBox.get('sleep_log_$todayStr');
-    if (sleepLog is Map) {
-      final hrs = (sleepLog['sleep_hours'] as num?)?.toDouble();
-      if (hrs != null) sleepHours = hrs;
-    }
+    sleepHours = HealthReadService.instance.sleepHoursForDate(now) ?? sleepHours;
 
     // Also check the shared 'sleep_logs' list (written by AI chat handler).
     // Only applies if no manual/cloud sleep data exists for today.

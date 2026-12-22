@@ -8,6 +8,8 @@ import '../utils/ist_date.dart';
 import '../utils/readiness.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
+import 'hive_user_session.dart';
+import 'steps_reread.dart' show StepsReread;
 import 'sync_service.dart';
 import 'write_result.dart';
 
@@ -90,18 +92,8 @@ class HealthWriteService {
     final c = await _acquireLock(lockKey);
     try {
       final box = HiveService.instance.healthBox;
-      final payload = <String, dynamic>{
-        'date': dateStr,
-        'sleep_hours': hours,
-        // Legacy alias kept for sync_health.dart pre-existing readers that
-        // accept either field name on the list-key path. Same value.
-        'duration_hrs': hours,
-        'quality': quality,
-        'source': source.code,
-        'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
-        'created_at': DateTime.now().toIso8601String(),
-      };
-      await box.put(key, payload);
+      await box.put(
+          key, _sleepRow(dateStr, hours, quality: quality, source: source));
 
       unawaited(SyncService.instance.syncSleepNow());
       unawaited(SyncService.instance.pushSnapshot());
@@ -114,6 +106,69 @@ class HealthWriteService {
       return WriteResult.fail(e.toString());
     } finally {
       _releaseLock(lockKey, c);
+    }
+  }
+
+  static Map<String, dynamic> _sleepRow(
+    String dateStr,
+    double hours, {
+    required String quality,
+    required WriteSource source,
+  }) =>
+      {
+        'date': dateStr,
+        'sleep_hours': hours,
+        // Legacy alias kept for sync_health.dart pre-existing readers that
+        // accept either field name on the list-key path. Same value.
+        'duration_hrs': hours,
+        'quality': quality,
+        'source': source.code,
+        'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
+        'created_at': DateTime.now().toIso8601String(),
+      };
+
+  /// OI-695: stores a night read from Health Connect; the caller is
+  /// `syncSleepNights`. It replaces only a shorter night of the same source: a
+  /// manual, coach or restored row always stays. With [onlyRaise] a night
+  /// without a row stays without one. True when it wrote.
+  ///
+  /// No lock, for the reason [raisePastSteps] gives: nothing is awaited between
+  /// the checks and the put, and a Hive put is readable at once.
+  Future<bool> keepFullerSleep({
+    required String dayKey,
+    required double hours,
+    required String owner,
+    required bool onlyRaise,
+  }) async {
+    if (hours <= 0 || hours > 24) return false;
+    final key = 'sleep_log_$dayKey';
+    try {
+      if (HiveUserSession.currentOwnerFullId != owner) return false;
+      final box = HiveService.instance.healthBox;
+      final raw = box.get(key);
+      if (raw == null) {
+        if (onlyRaise) return false;
+      } else {
+        if (raw is! Map) return false;
+        final stored = raw['sleep_hours'];
+        if (raw['source'] != WriteSource.healthConnect.code ||
+            stored is! num ||
+            stored >= hours) {
+          return false;
+        }
+      }
+      await box.put(
+          key,
+          _sleepRow(dayKey, hours,
+              quality: 'auto', source: WriteSource.healthConnect));
+      unawaited(SyncService.instance.syncSleepNow());
+      unawaited(SyncService.instance.pushSnapshot());
+      return true;
+    } catch (e, st) {
+      debugPrint('[HealthWriteService.keepFullerSleep] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'health_write_service_keep_fuller_sleep'));
+      return false;
     }
   }
 
@@ -472,6 +527,66 @@ class HealthWriteService {
       return WriteResult.fail(e.toString());
     } finally {
       _releaseLock(lockKey, c);
+    }
+  }
+
+  /// OI-724: raises the step count of a day that is over; the caller is
+  /// [StepsReread]. Never lowers it and never stores 0 (Health Connect answers
+  /// 0 for "no data" too): such a call succeeds and writes nothing.
+  ///
+  /// No lock: nothing is awaited between the checks and the put, and a Hive put
+  /// is readable at once. No sync and no snapshot push of its own: the next
+  /// full sync sends the row, as it sends today's.
+  Future<WriteResult> raisePastSteps({
+    required String dayKey,
+    required int steps,
+    required String owner,
+  }) async {
+    final key = 'step_$dayKey';
+    try {
+      if (HiveUserSession.currentOwnerFullId != owner) {
+        return WriteResult.fail('raisePastSteps: another account');
+      }
+      final box = HiveService.instance.healthBox;
+      final raw = box.get(key);
+      final stored = raw is Map ? raw['steps'] : null;
+      if (steps <= 0 || (stored is num && stored >= steps)) {
+        return WriteResult.ok(key);
+      }
+      await box.put(key, {
+        'type': 'step_log',
+        'date': dayKey,
+        'steps': steps,
+        'source': WriteSource.healthConnect.code,
+        'created_at': nowWall().toUtc().toIso8601String(),
+      });
+      return WriteResult.ok(key);
+    } catch (e, st) {
+      debugPrint('[HealthWriteService.raisePastSteps] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'health_write_service_raise_past_steps'));
+      return WriteResult.fail(e.toString());
+    }
+  }
+
+  /// OI-724: [dayKey] is the last IST day on which every past day of the window
+  /// was answered.
+  Future<WriteResult> markStepsReread({
+    required String dayKey,
+    required String owner,
+  }) async {
+    const key = StepsReread.markerKey;
+    try {
+      if (HiveUserSession.currentOwnerFullId != owner) {
+        return WriteResult.fail('markStepsReread: another account');
+      }
+      await HiveService.instance.healthBox.put(key, dayKey);
+      return WriteResult.ok(key);
+    } catch (e, st) {
+      debugPrint('[HealthWriteService.markStepsReread] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'health_write_service_mark_steps_reread'));
+      return WriteResult.fail(e.toString());
     }
   }
 

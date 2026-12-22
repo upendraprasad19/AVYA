@@ -160,12 +160,19 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/measurement_flag_provider.dart': 1,
   'lib/features/profile/providers/measurement_prompt_provider.dart': 1,
   'lib/features/profile/providers/notifications_inbox_provider.dart': 1,
+  // 2 = the watch in build() + the read in the guard; build() reads no box, so
+  // no `_cases()` entry (captains_log_announced_behavioral_test.dart).
+  'lib/features/profile/providers/captains_log_news_provider.dart': 2,
   'lib/features/profile/providers/captains_log_provider.dart': 1,
   'lib/features/profile/providers/goal_forecast_provider.dart': 1,
   // 2 = the watch in build() + the read in dismiss().
   'lib/features/profile/providers/goal_reached_provider.dart': 2,
   'lib/features/profile/providers/photo_check_in_provider.dart': 1,
   'lib/features/profile/providers/photo_timeline_provider.dart': 1,
+  // AS3a: 2 = the watch in build() + the read in decide(); 1 = the watch.
+  // Neither build() reads a box (proposal_decisions_behavioral_test.dart).
+  'lib/features/profile/providers/proposal_decisions_provider.dart': 2,
+  'lib/features/profile/providers/proposals_provider.dart': 1,
   'lib/features/profile/screens/photo_then_vs_now_screen.dart': 1,
   'lib/features/profile/screens/photo_timeline_viewer.dart': 1,
   // Two providers, no box read (nothing to serve stale): no `_cases()` entry.
@@ -440,8 +447,11 @@ List<_Case> _cases() => <_Case>[
     // Two weeks of history: the food-logging entry leaves "needs more".
     isSeeded: (v) =>
         v is CaptainsLog &&
-        v.entries.length == 4 &&
-        v.entries[1].state == CaptainsLogState.noPattern,
+        v.entries.length == 5 &&
+        v.entries
+                .singleWhere((e) => e.kind == CaptainsLogKind.loggingDays)
+                .state ==
+            CaptainsLogState.noPattern,
     listen: (c, onError) => c.listen(captainsLogProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(captainsLogProvider),

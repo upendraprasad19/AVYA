@@ -9,7 +9,7 @@ import '_sync_service_source.dart';
 /// Writers: profile_provider.BiometricNotifier.logSleep (sleep_log_<date> key),
 ///          conversational_log_handler._logSleep (legacy 'sleep_logs' list key)
 /// Readers: profile_provider.biometricProvider (reads both paths),
-///          ai_coach_repository._getSleep7d,
+///          ai_snapshot_builder._getSleep7d (HealthReadService.sleepHoursByDay),
 ///          sync_service._syncSleepLogs (handles both paths)
 ///
 /// Two parallel write paths. _syncSleepLogs scans sleep_log_* FIRST,
@@ -43,31 +43,13 @@ void main() {
           reason: 'BiometricNotifier must define logSleep method');
     });
 
-    test('writer logSleep uses sleep_log_ key prefix (IST-anchored)', () {
-      expect(profileProvSrc.contains('sleep_log_'), isTrue,
-          reason:
-              'logSleep must write sleep_log_<IST-date> keys per sot_registry.hive.key_prefix; '
-              'not legacy sleep_logs list');
-    });
-
-    test('writer logSleep uses padLeft date formatting for the key', () {
-      // logSleep computes todayStr as 'YYYY-MM-DD' from DateTime.now() via padLeft(2,'0')
-      // (same device-local pattern used pre-Test-#12; IST sweep is a known tracked gap).
-      // We verify the key format is consistent — all 3 length fields must be zero-padded.
-      expect(
-          profileProvSrc.contains('sleep_log_\$todayStr') ||
-              profileProvSrc.contains("'sleep_log_\$"),
-          isTrue,
-          reason:
-              'logSleep must write sleep_log_<date> key using todayStr pattern; '
-              'must not hard-code a date literal');
-    });
-
-    test('reader biometricProvider reads sleep_log_ key', () {
-      expect(profileProvSrc.contains('sleep_log_'), isTrue,
-          reason:
-              'biometricProvider must read sleep_log_<IST-date> key (direct path); '
-              'falls back to sleep_logs list for legacy data');
+    test('Profile builds no sleep key of its own', () {
+      // The key has one writer-side and one reader-side home (diagnose 9e47d1:
+      // Profile's own read of the row knew one of its two hour fields).
+      expect(profileProvSrc, contains('HealthWriteService.instance.logSleep('));
+      expect(profileProvSrc,
+          contains('HealthReadService.instance.sleepHoursForDate('));
+      expect(profileProvSrc, isNot(contains("'sleep_log_")));
     });
 
     test('reader _getSleep7d exists in ai_coach_repository', () {

@@ -210,8 +210,7 @@ class RealScreenBoot {
 
   /// Replaces the stored profile and weigh-ins inside a running boot, so the
   /// health box holds EXACTLY [healthRows] (nothing of an earlier state is
-  /// left). A Hive write shows only after its disk write: clear, settle, put,
-  /// settle. The caller then invalidates the providers it wants refreshed.
+  /// left): clear, settle, put, settle. The caller then invalidates the providers it wants refreshed.
   Future<void> seedState(
     WidgetTester tester, {
     required Map<String, dynamic> profile,
