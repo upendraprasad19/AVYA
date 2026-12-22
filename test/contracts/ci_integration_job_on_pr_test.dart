@@ -55,18 +55,31 @@ List<String> localJobProblems(String workflow) {
       break;
     }
   }
+  // Whole lines: `bash -e` has no pipefail, so a pipe behind one of these would hide its failure.
+  for (final line in const [
+    'up',
+    'compare',
+    'migrate',
+    r'user >> "$GITHUB_ENV"',
+  ]) {
+    if (!job.contains('        run: bash scripts/ci/local_supabase.sh $line\n')) problems.add('[line]');
+  }
   if ('REQUIRE_SUPABASE_TESTS=true'.allMatches(job).length != 2) problems.add('[require]');
   if ('--concurrency=1'.allMatches(job).length != 2) problems.add('[concurrency]');
   return problems;
 }
 
 /// Runs the report check; null when this machine has no Python.
-Future<ProcessResult?> _report(Directory dir, List<String> lines, int least) async {
+Future<ProcessResult?> _report(Directory dir, List<String> lines, int least) {
   final file = File('${dir.path}/r.json')..writeAsStringSync(lines.join('\n'));
+  return _python(['scripts/ci/check_test_report.py', file.path, '$least']);
+}
+
+Future<ProcessResult?> _python(List<String> args) async {
   for (final python in ['python3', 'python']) {
     try {
-      final r = await runSpawnAsync(python, ['scripts/ci/check_test_report.py', file.path, '$least'],
-          why: 'the report check is a Python script', runInShell: Platform.isWindows, report: (_) {})
+      final r = await runSpawnAsync(python, args,
+          why: 'the CI scripts are Python', runInShell: Platform.isWindows, report: (_) {})
           .timeout(const Duration(seconds: 30));
       if (r.exitCode == 0 || r.exitCode == 1) return r;
     } on ProcessException {
@@ -89,6 +102,7 @@ void main() {
       '[live]': ('run: bash scripts/ci/local_supabase.sh compare', r'run: echo ${{ secrets.SUPABASE_URL }}; bash scripts/ci/local_supabase.sh compare'),
       '[if]': ('      - name: Create the test user\n', '      - name: Create the test user\n        if: false\n'),
       '[soft]': ('python3 scripts/ci/check_test_report.py /tmp/supabase.json 38', 'python3 scripts/ci/check_test_report.py /tmp/supabase.json 38 || true'),
+      '[line]': ('local_supabase.sh compare\n', 'local_supabase.sh compare | cat\n'),
       '[order]': ('        run: bash scripts/ci/local_supabase.sh compare\n', '        run: echo no\n'),
       '[require]': ('            --dart-define=REQUIRE_SUPABASE_TESTS=true \\\n            --dart-define=SUPABASE_URL="\$SUPABASE_URL" \\\n', '            --dart-define=SUPABASE_URL="\$SUPABASE_URL" \\\n'),
       '[concurrency]': ('--concurrency=1 --reporter expanded --file-reporter json:/tmp/supabase.json', '--reporter expanded --file-reporter json:/tmp/supabase.json'),
@@ -127,6 +141,54 @@ void main() {
     });
   });
 
+  group('which migrations are applied on top of the structure', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('pick'));
+    tearDown(() => dir.deleteSync(recursive: true));
+    final cases = <String, (List<String>, List<String>?)>{
+      'nothing newer': (['217_a.sql', '218_a.sql', '050b_a.sql', 'all_migrations_combined.sql'], []),
+      'newer ones in number and letter order': (
+        ['221_a.sql', '219b_a.sql', '219_a.sql', '218b_a.sql', '218_a.sql', '220_a.sql'],
+        ['218b_a.sql', '219_a.sql', '219b_a.sql', '220_a.sql', '221_a.sql'],
+      ),
+      'a name it cannot place stops the job': (['20261230000001_new.sql'], null),
+      'one number used twice stops the job': (['219_a.sql', '219_b.sql'], null),
+    };
+    cases.forEach((name, c) {
+      test(name, () async {
+        final sql = File('${dir.path}/structure.sql')..writeAsStringSync('-- x\n-- includes migrations through: 218\n');
+        final folder = Directory('${dir.path}/m')..createSync();
+        for (final f in c.$1) {
+          File('${folder.path}/$f').writeAsStringSync('');
+        }
+        final r = await _python(['scripts/ci/pick_migrations.py', sql.path, folder.path]);
+        if (r == null) return markTestSkipped('no Python on this machine');
+        expect(r.exitCode, c.$2 == null ? 1 : 0, reason: '${r.stderr}');
+        if (c.$2 != null) {
+          final got = '${r.stdout}'.split(RegExp(r'\r?\n')).where((l) => l.isNotEmpty).map((l) => l.split(RegExp(r'[/\\]')).last);
+          expect(got, c.$2);
+        }
+      });
+    });
+    test('the real folder can be placed', () async {
+      final r = await _python(['scripts/ci/pick_migrations.py', 'supabase/local/live_structure.sql', 'supabase/migrations']);
+      if (r == null) return markTestSkipped('no Python on this machine');
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+    });
+  });
+
+  // Text only: these need a real database, which the CI job itself is. Each line stops the job when its check fails.
+  test('the setup script stops on a load error, an open way out and an object the dump cannot write', () {
+    final sh = _read('scripts/ci/local_supabase.sh');
+    expect(sh, contains('set -euo pipefail\n'));
+    expect(sh, contains(r'  [ ! -s "$WORK/load_errors.txt" ] || return 1' '\n'));
+    expect(sh, contains('RENAME TO blocked_in_ci'));
+    expect(sh, contains(r'''2>&1) && { echo "the database can still call out"; return 1; }'''));
+    expect(sh, contains('list=\$(python3 "\$ROOT/scripts/ci/pick_migrations.py"'));
+    final dump = _read('scripts/ci/dump_live_structure.py');
+    expect(dump, contains('    missed = [row["what"] for row in ask(UNSUPPORTED)]\n    if missed:\n        raise SystemExit('));
+  });
+
   group('the live job keeps the old protection', () {
     test('it runs for a change of the backend contract, at night and by hand', () {
       for (final path in [
@@ -144,6 +206,10 @@ void main() {
     });
     test('one run at a time (one shared QA account), and a missing secret is red', () {
       final job = _job(live, 'live-tests');
+      expect(
+          job,
+          contains("    if: github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && "
+              'github.event.pull_request.head.repo.full_name == github.repository)\n'));
       expect(job, contains('      group: supabase-integration-shared-qa-account\n      cancel-in-progress: false\n      queue: max\n'));
       expect(job, contains('if [ -n "\$MISSING" ]; then'));
       expect(job, contains('exit 1'));
@@ -179,8 +245,7 @@ void main() {
       for (final m in RegExp(r'\[functions\.([a-z-]+)\]\nverify_jwt = (true|false)').allMatches(_read('supabase/local/config.toml')))
         m.group(1)!: m.group(2) == 'true',
     };
-    expect(found.keys, unorderedEquals(['ai-proxy', 'razorpay-webhook', 'redeem-referral']));
-    found.forEach((name, value) => expect(value, expectedVerifyJwt[name], reason: name));
+    expect(found, expectedVerifyJwt);
   });
 
   test('the structure file holds no user rows and no key', () {

@@ -139,12 +139,19 @@ jobs:
     steps:
       - name: Open, update or close the issue
         run: |
-          TITLE="Nightly live integration tests are failing"
-          OPEN=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
-          if [ "$RESULT" = "success" ]; then
-            if [ -n "$OPEN" ]; then gh issue close "$OPEN" --comment "Green again: $RUN_URL"; fi
-          elif [ -n "$OPEN" ]; then
-            gh issue comment "$OPEN" --body "Still not green ($RESULT): $RUN_URL"
-          else
-            gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "The live backend's nightly test ended with: $RESULT. $RUN_URL"
-          fi
+          # By our own label, never by title: a title search also finds other people's issues.
+          gh label create nightly-live --color B60205 --description "The nightly live integration tests" 2>/dev/null || true
+          OPEN=$(gh issue list --state open --label nightly-live --json number --jq '.[0].number // empty')
+          case "$RESULT" in
+            success)
+              if [ -n "$OPEN" ]; then gh issue close "$OPEN" --comment "Green again: $RUN_URL"; fi ;;
+            cancelled)
+              echo "cancelled: no result, nothing to report" ;;
+            *)
+              if [ -n "$OPEN" ]; then
+                gh issue comment "$OPEN" --body "Still not green ($RESULT): $RUN_URL"
+              else
+                gh issue create --title "Nightly live integration tests are failing" --label nightly-live \
+                  --assignee "$GITHUB_REPOSITORY_OWNER" --body "The live backend's nightly test ended with: $RESULT. $RUN_URL"
+              fi ;;
+          esac

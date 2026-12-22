@@ -42,12 +42,12 @@ BEGIN
            WHERE n.nspname = 'net' AND p.proname IN ('http_post', 'http_get', 'http_delete') LOOP
     EXECUTE format('ALTER FUNCTION %s RENAME TO blocked_in_ci', f.sig);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-             WHERE n.nspname = 'net' AND p.proname LIKE 'http\_%' AND p.prokind = 'f' AND p.proname IN ('http_post','http_get','http_delete')) THEN
-    RAISE EXCEPTION 'net.http_* is still callable';
-  END IF;
 END $$;
 SQL
+  # Prove it: a call must fail because the function is gone, not for another reason.
+  local answer
+  answer=$(psql "$DB" -X -At -c "select net.http_post(url := 'http://127.0.0.1:9')" 2>&1) && { echo "the database can still call out"; return 1; }
+  case "$answer" in *"does not exist"*) echo "calls out of the database are blocked" ;; *) echo "unexpected: $answer"; return 1 ;; esac
   psql "$DB" -X -q -c "NOTIFY pgrst, 'reload schema'"
 }
 
@@ -64,18 +64,17 @@ compare() {
 }
 
 migrate() {
-  local through file number applied=0
-  through=$(sed -n 's/^-- includes migrations through: \([0-9]*\)$/\1/p' "$ROOT/supabase/local/live_structure.sql")
-  [ -n "$through" ] || { echo "the structure file does not say which migrations it includes"; return 1; }
-  for file in "$ROOT"/supabase/migrations/[0-9][0-9][0-9]_*.sql "$ROOT"/supabase/migrations/[0-9][0-9][0-9][a-z]_*.sql; do
-    number=$(basename "$file" | cut -c1-3)
-    if [ "$((10#$number))" -gt "$through" ]; then
-      echo "apply $(basename "$file")"
-      psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "$file"
-      applied=$((applied + 1))
-    fi
-  done
-  echo "structure through $through, $applied newer migration(s) applied"
+  local list file
+  # Scheduled jobs are not part of the structure file, and must not run here. A stand-in takes what a migration does to them.
+  psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "$ROOT/supabase/local/cron_stand_in.sql"
+  # Into a variable first: an error in the list must stop the job, not read as "nothing to apply".
+  list=$(python3 "$ROOT/scripts/ci/pick_migrations.py" "$ROOT/supabase/local/live_structure.sql" "$ROOT/supabase/migrations")
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    echo "apply $(basename "$file")"
+    psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "$file"
+  done <<< "$list"
+  echo "newer migrations applied: $(grep -c . <<< "$list" || true)"
   psql "$DB" -X -q -c "NOTIFY pgrst, 'reload schema'"
   psql "$DB" -X -At -F, -c "select table_name, column_name from information_schema.columns where table_schema = 'public'" > "$WORK/columns.csv"
   python3 - "$ROOT/backups/live_schema_columns.json" "$WORK/columns.csv" <<'PY'
