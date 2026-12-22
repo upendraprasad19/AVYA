@@ -7961,6 +7961,27 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Tier**: S (one widget under `lib/shared/widgets/`; if the S filter's path rule excludes `lib/shared`, M).
 
 
+## OI-723 — Remove the unbatched telemetry path and the disable_telemetry_batching switch
+
+- **Status**: OPEN
+- **Blocked on**: the batched path running on `main` for 14 days with rows arriving
+- **Verified**: 2026-12-21, from the code on branch `scale1-telemetry-batching`
+- **Identified**: 2026-12-21 · filed via mint_oi.sh from branch `scale1-telemetry-batching`
+- **Symptom**: none; clean-up. `ErrorTelemetry.logEvent`/`recordNonFatal`, `_reportSyncFailure` and `_sendDeadLetterTelemetry` keep the one-call-per-row body behind `disable_telemetry_batching`.
+- **Fix**: delete those signed-in bodies, the switch and its tests. Keep the signed-out lane (`callFunctionAnonymous`, six allow-listed names) and `log-client-error` itself, which installed older versions still call.
+- **Tier**: M (platform blast radius: `sync_service.dart`).
+
+## OI-729 — your_foods_empty_line_no_overflow_test fails on Windows: pinned rects measured on Linux text layout
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-22, on the founder's Windows laptop (Flutter test host), branch `scale1-telemetry-batching` at `26bb7d496`; the test and the code it measures are unchanged from `main` `37e84ea70`
+- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `scale1-telemetry-batching` (the pre-commit regression catalog blocked a merge commit; the founder approved `--no-verify` for that one commit)
+- **Symptom**: `where the sentence fits, the picture is the one before the fix (800.0 px, text size x1.2)` fails on Windows: expected 396.16 (within 0.011), actual 396.3998. It passes on Linux CI. Any Windows commit whose regression catalog includes this test is blocked.
+- **Cause**: the expected rects (`test/contracts/your_foods_empty_line_no_overflow_test.dart:100-101`) were measured on Linux; the Windows test host lays out the same text about 0.24 px wider.
+- **Fix** (the plan chooses): measure the 'before the fix' picture in the same run instead of pinning numbers, or keep per-platform values. Never widen the tolerance alone: the test exists to see a small shift.
+- **Tier**: S (one test file).
+
 ## OI-721 — A workout log's duration_seconds has two meanings (Active Workout: the session's elapsed time; coach chat card: the sum of timed and cardio exercise durations), stored the same way: no usual session length can be learned from it
 
 - **Status**: OPEN

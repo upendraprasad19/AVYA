@@ -206,6 +206,10 @@ void main() {
         // OI-287 (diagnose 1e852c) - @visibleForTesting seam: runs the launch
         // restore so a test can see the swap count refresh in its finally.
         'restoreIfNeededForTest',
+        // Batched telemetry (PR 590) - @visibleForTesting seams: a sync failure
+        // and a dead letter each make one queued row and no old-path call.
+        'debugReportSyncFailure',
+        'debugSendDeadLetterTelemetry',
       };
 
       final files = <File>[

@@ -19,7 +19,8 @@
 #
 # Source of truth: this file is documentation. The actual thresholds are
 # embedded in the SQL of the cron jobs — client_errors_spike is now defined by
-# supabase/migrations/147_alert_client_errors_spike_breadth.sql (076→086→087→147).
+# supabase/migrations/217_client_error_batches.sql (076→086→087→147→217; 217 changes only the
+# moment of an event, coalesce(event_at, created_at)).
 # Any change here MUST be paired with a follow-up migration that re-schedules
 # the cron body (cron.unschedule + cron.schedule, OR cron.alter_job for a job
 # that keeps its jobid — see 147) in the same commit. The pair is pinned by
@@ -50,7 +51,7 @@ thresholds:
     cron_cadence:   "*/30 * * * *"
     dedup_window_hours: 1   # rank-based: an existing open alert of EQUAL-OR-HIGHER severity suppresses, so a lower severity never hides a higher one
     tuned_from: docs/audit/2026-06-03-alert-baseline.md
-    defined_in_migration: "147_alert_client_errors_spike_breadth.sql"
+    defined_in_migration: "217_client_error_batches.sql"
 
   edge_function_health:
     description: "non-2xx response rate across cron_call_log over 30min"
@@ -89,7 +90,7 @@ thresholds:
     # cron.schedule call, invisible to any test reading only 140). Migration 143 restores the
     # bound. Update this field EVERY TIME a migration re-schedules this job, or the sync test below
     # goes green forever while checking a file the live database no longer runs.
-    defined_in_migration: "147_alert_client_errors_spike_breadth.sql"   # 147 copies the alert_cron_failures block VERBATIM from 143 (byte-identical) into the same combined ops_alerts_30min job body, so it is now the LAST migration containing the `'alert_cron_failures', 'critical',` emitter literal — see alert_cron_failures_sync_test.dart's "defined_in_migration names the LATEST migration" test, which fails loudly if this pointer and that scan ever disagree again
+    defined_in_migration: "217_client_error_batches.sql"   # 217 copies this block unchanged from 147. 147 copies the alert_cron_failures block VERBATIM from 143 (byte-identical) into the same combined ops_alerts_30min job body, so it is now the LAST migration containing the `'alert_cron_failures', 'critical',` emitter literal — see alert_cron_failures_sync_test.dart's "defined_in_migration names the LATEST migration" test, which fails loudly if this pointer and that scan ever disagree again
 
   sql_job_failures:
     description: "pg_cron runs with status='failed' in cron.job_run_details whose END time falls in the last 65 min (OI-178; end, not start, because a row reads failed only once the run ends). pure-SQL jobs write no cron_call_log row, so before this NOTHING saw them fail (db_maintenance_nightly 5/5 nights, diagnose d6b2f9). ONE aggregated alert per run. critical (pages via trigger 133) only if any failure is NOT a pg_cron capacity failure; capacity alone = warn (DB saturation, e8b4a1). Dedup: an open alert of the same severity within 23 h suppresses — for critical only if it already names every job now failing with a REAL error (context key sql_jobs), so a NEW real failure always pages and a nightly failure re-pages once a night. 30-day hourly replay: 5 criticals (all jobid 41, real, from night one) + 4 warns."
