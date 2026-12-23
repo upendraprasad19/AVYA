@@ -8088,7 +8088,7 @@ concepts:
         notes: |
           Injected into AI snapshot's user.name; fallback empty string.
     reader_allow_files:
-      - lib/core/services/workout_schedule_write_service.dart   # AS5b-2: the hold week reads days_per_week, never full_name
+      - { file: lib/core/services/workout_schedule_write_service.dart, reason: "AS5b-2: the hold week reads days_per_week, never full_name" }
       - { file: lib/core/services/template_service.dart, reason: "reads profile.full_name (via userBox.get(profile)) for template attribution metadata; not a write surface" }
       - { file: lib/features/profile/screens/profile/export_data.dart, reason: "DPDP §17 export bundles full profile map verbatim — reads profile for export blob" }
       # Every callsite below reads `userBox.get('profile')` for DIFFERENT
