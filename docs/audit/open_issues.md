@@ -8063,17 +8063,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix** (the plan chooses): one named rule "this load is assistance" (a library field, or the three ids), read by the load rule (progress = less help), the PR value and the estimated-best history; or log these three as `bodyweight_reps`, like the other assisted rows, which drops the number. The coach's server twin of the plateau scan follows the same rule (CLAUDE.md rule 25).
 - **Tier**: L (plan engine; a library change if the field is chosen).
 
-## OI-734 — The hold week copies a session the coach moved to another day twice
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-23, from the code at `0c73d67a8`, not run on a device. The coach's reschedule leaves the old day as `status: moved` with its `type` and exercises (`tool_dispatcher.dart`, `movedOut`); `holdWeek` (`_holdWeekLocked`) copies the source week and sets `status` from `type` alone (`rest`, else `planned`), so the moved-out day comes back as a planned session beside the day it moved to
-- **Identified**: 2026-12-23 · filed via mint_oi.sh from branch `as5b2-training-days`
-- **Found**: the code review of AS5b-2 landing A (`docs/reviews/0c73d67a8-review.md`, finding 3)
-- **Symptom**: a hold week whose source week (week 3, or week 4 on every fourth hold) had a session the coach moved has that session on two days: one session more than the plan's days per week. The user's chosen training days are then not used for that hold (another number of sessions gives the straight copy). A `dropped` day coming back is right: the user dropped it for one week only.
-- **Fix** (the plan chooses): in the copy, a `moved` source row becomes a rest row of that date (or the session goes back to its first day and the day it moved to rests), and `_layoutOnChosenDays` counts the same way. Test: a hold after a coach reschedule has as many sessions as the plan's days per week.
-- **Tier**: M (`workout_schedule_write_service.dart`).
-
 ## OI-735 — A deleted saved meal is never deleted in the cloud, so a full restore brings it back
 
 - **Status**: OPEN
