@@ -216,9 +216,9 @@ final volumeStepCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
     final end = TrainingDaysMover.planEnd();
     if (phase == null || end == null) return null;
     final todayKey = istTodayStr();
-    final shorter = afterShorterPlan(
-        lastAcceptedOn(decisions, ProposalCode.t2, todayKey),
-        planStart: TrainingDaysMover.planStart(),
+    final acceptedOn = lastAcceptedOn(decisions, ProposalCode.t2, todayKey);
+    final shorter = afterShorterPlan(acceptedOn,
+        planStart: acceptedOn == null ? null : TrainingDaysMover.planStart(),
         todayKey: todayKey);
     if (shorter.wait) return null;
     final short = muscleDoneShort(

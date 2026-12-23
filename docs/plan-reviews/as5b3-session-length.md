@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/60ae22e51-review.md
 ---
 
 # Plan-review record: AS5b-3, a card that plans shorter workouts, dark

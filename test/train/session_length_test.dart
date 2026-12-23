@@ -102,6 +102,8 @@ void main() {
       expect(sets(of(lift(1, 0, chat: kChatReopened))), isNull);
       expect(sets(of(lift(null, 0, chat: kChatDone))), isNull);
       expect(sets(of(lift(1, 3, failed: true))), isNull);
+      expect(sets(of({...lift(1, 0), 'write_failed': null})), (6, 3, 3),
+          reason: 'failed only when it says so, as the rule about one muscle reads it');
       for (final key in ['sets', 'checked', 'warmups']) {
         expect(sets(of({...lift(1, 0), key: null})), isNull, reason: key);
       }

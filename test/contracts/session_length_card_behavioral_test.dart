@@ -531,6 +531,15 @@ void main() {
       expect(open(), contains(ProposalCode.t3), reason: 'four of the new one');
     });
 
+    test('with no accept of this one, the muscle card does not ask when the '
+        'plan started', () async {
+      await PlanEngineFlags.debugSetLearnedVolumeStep(true);
+      await chestHasRoom(0);
+      await chestLast([0, 2, 4, 7, 9]);
+      await MigratedKey.write('plan_start_date', 'no date');
+      expect(open(), contains(ProposalCode.t3));
+    });
+
     // ── The tap ──
 
     Future<void> pump(WidgetTester tester, List<Widget> children) async {

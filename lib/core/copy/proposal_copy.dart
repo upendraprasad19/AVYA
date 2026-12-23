@@ -97,7 +97,9 @@ class ProposalCopy {
       'Your current plan does not change now.';
 
   static const String saving = 'SAVING...';
-  static const String notSaved = 'Nothing was changed. Tap again to try again.';
+  /// True whether or not the length was stored before the failure.
+  static const String notSaved =
+      'That went wrong. Check your session length in Edit Profile.';
 
   // ── T4: a lift that is always swapped out (AS5c-1) ──
   static const String t4Ask = 'PLAN IT LAST';

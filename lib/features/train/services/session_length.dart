@@ -42,7 +42,7 @@ SessionSets? sessionSetsOf(Map<String, dynamic> session) {
   var didAnAddedLift = false;
   for (final f in finals) {
     if (f is! Map) return null;
-    if (f['chat'] != kChatNone || f['write_failed'] != false) return null;
+    if (f['chat'] != kChatNone || f['write_failed'] == true) return null;
     final slot = f['slot'], checked = f['checked'];
     if (slot is int) {
       bySlot[slot] = f;
@@ -85,8 +85,8 @@ SessionSets? sessionSetsOf(Map<String, dynamic> session) {
 }
 
 /// The undone share of the planned sets, in percent, from which [offer]
-/// minutes are offered: at least what the shorter plan leaves out, so the user
-/// whose plan fits is not asked (measured, D1 of the plan).
+/// minutes are offered: the more sets a step costs, the higher, and high enough
+/// that who does the whole plan is not asked (measured, D1 of the plan).
 int _shortPercent(int offer) => switch (offer) { 45 => 20, 30 => 30, _ => 25 };
 
 /// The shorter length to offer a user whose plan is made for [minutes], or null.
