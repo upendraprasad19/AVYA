@@ -128,14 +128,30 @@ for lim in ("", "SET statement_timeout = '25s'"):
     sql("-c", "NOTIFY pgrst, 'reload schema'"); time.sleep(4)
     print("sleep 12 s,", lim or "no own limit", "->", call("POST", "/rest/v1/rpc/lab_sleep", {}, ME)[:2], flush=True)
 
-for db_mb, iops, mbps in ((170, 3000, 125), (170, 500, 20), (130, 500, 20)):
-    print(f"\n===== database memory {db_mb} MB, disk {iops} operations and {mbps} MB a second")
+# What an opening asks for once steps 4a-2 and 4b are built: one reload, nothing twice, reports in one batch.
+FEW = [(0, get(t)) for t in ("subscriptions", "rank_promotions")] + [(1, get("readiness_daily")), (1.5, RELOAD), (3, get("user_profile")), (12, get("nutrition_logs"))]
+
+
+def rounds(title, db_mb, iops, mbps, quiet_hour, scenes, names, times):
+    print(f"\n===== {title}: database memory {db_mb} MB, disk {iops} operations and {mbps} MB a second")
     limit(db_mb, iops, mbps)
-    for scene, plan in (("web", WEB), ("phone", PHONE)):
-        for name in ("reads", "single 8s", "single 25s"):
+    table = {}
+    for n in range(times):  # in turn, so that no version always comes first
+        for name in names:
             mode(name)
-            for n in range(3):
-                cool(); faults = stat("db", "pgmajfault")
-                got = opening(plan); reload_ = next(r for r in got if r[0]); others = sorted(r[3] for r in got if not r[0])
-                print(f"{scene:5} | {name:10} | reload {reload_[3]/1000:6.1f} s  {reload_[2]} {reload_[4]} | others: middle {others[len(others)//2]/1000:5.1f} s, slowest {others[-1]/1000:5.1f} s,"
-                      f" failed {sum(1 for r in got if not r[0] and r[2] not in (200, 201, 206))} | all done {max(r[5] for r in got):5.1f} s | disk faults {stat('db', 'pgmajfault') - faults} | swap {int((scopes['db'] / 'memory.swap.current').read_text()) >> 20} MB", flush=True)
+            for scene, plan in scenes:
+                cool() if quiet_hour else time.sleep(5)
+                got = opening(plan); r = next(x for x in got if x[0]); others = sorted(x[3] for x in got if not x[0])
+                bad = {}
+                for x in got:
+                    if not x[0] and x[2] not in (200, 201, 206):
+                        bad[str(x[2])] = bad.get(str(x[2]), 0) + 1
+                table.setdefault((scene, name), []).append((r[3] / 1000, r[2] == 200, others[len(others) // 2] / 1000, others[-1] / 1000, sum(bad.values())))
+                print(f"{scene:9} | {name:10} | reload {r[3]/1000:6.1f} s  {r[2]} {r[4]} | others: middle {others[len(others)//2]/1000:5.1f} s, slowest {others[-1]/1000:5.1f} s, failed {bad or 0}", flush=True)
+    for (scene, name), rows in table.items():
+        ok = [r[0] for r in rows if r[1]]
+        print(f"SUM {title} | {scene:9} | {name:10} | reload average {sum(ok)/max(1,len(ok)):5.1f} s, worst {max(ok or [0]):5.1f} s, {len(ok)} of {len(rows)} worked | others: middle {sum(r[2] for r in rows)/len(rows):5.1f} s, slowest {max(r[3] for r in rows):5.1f} s, failed {sum(r[4] for r in rows)}", flush=True)
+
+
+rounds("today's server", 170, 500, 20, True, (("web", WEB), ("old phone", PHONE), ("few", FEW)), ("reads", "single 25s"), 5)
+rounds("twice the memory", 600, 500, 20, False, (("web", WEB), ("old phone", PHONE), ("few", FEW)), ("reads", "single 25s"), 4)
