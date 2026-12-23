@@ -22,6 +22,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
@@ -506,6 +507,24 @@ void main() {
       SyncService.instance.restoreCompletedTick.value++;
       await Future<void>.delayed(Duration.zero);
       expect(card(), isNotNull);
+    });
+
+    test('a workout write brings the card without a refresh; a free user has '
+        'none', () async {
+      final box = HiveService.instance.workoutBox;
+      final logs = {
+        for (final k in box.keys)
+          if ('$k'.startsWith('wlog_')) k: box.get(k),
+      };
+      await box.deleteAll(logs.keys);
+      c.listen(trainingDaysCandidateProvider, (_, _) {});
+      expect(card(), isNull);
+      await box.putAll(logs);
+      c.invalidate(calendarWeekProvider);
+      expect(card(), isNotNull);
+      await MigratedKey.write('isPro', false);
+      c.invalidate(subscriptionInfoProvider);
+      expect(card(), isNull);
     });
 
     test('the first week that differs is the one named; the weeks before it '

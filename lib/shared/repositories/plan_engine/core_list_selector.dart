@@ -128,6 +128,11 @@ class CoreListSelector {
     return _strs(row['core_levels']).any((l) => (_rank[l] ?? 99) <= rank);
   }
 
+  /// True when the core pool of [level] holds [row] (`rankedPool`'s own test,
+  /// before its emergency widening).
+  static bool isCoreAt(Map<String, dynamic> row, String level) =>
+      _strs(row['core_levels']).contains(level);
+
   /// R2: a jump row (high impact or plyometric discipline).
   static bool isJumpRow(Map<String, dynamic> r) =>
       r['high_impact'] == true || r['discipline'] == 'plyometric';

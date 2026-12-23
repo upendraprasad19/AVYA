@@ -45,6 +45,11 @@ class ExerciseRepository {
     return Map<String, dynamic>.from(raw as Map);
   }
 
+  /// True when a row is the loaded version of the row [id]
+  /// (`same_movement_as`).
+  bool hasLoadedVersion(String id) => _hive.exerciseBox.values
+      .any((raw) => raw is Map && raw['same_movement_as'] == id);
+
   /// Returns the library exercise whose `name` matches [name] EXACTLY
   /// (case-insensitive), or null if none.
   ///

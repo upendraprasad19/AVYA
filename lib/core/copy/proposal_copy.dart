@@ -82,6 +82,23 @@ class ProposalCopy {
       '${int.parse(date.substring(8, 10))} '
       '${_months[int.parse(date.substring(5, 7)) - 1]}';
 
+  // ── T4: a lift that is always swapped out (AS5c-1) ──
+  static const String t4Ask = 'PLAN IT LAST';
+
+  /// [swaps] days it was swapped out, [done] days it was done, both in the
+  /// last [weeks] weeks.
+  static String t4Reason(String lift, int weeks,
+          {required int swaps, required int done}) =>
+      'In the last $weeks weeks you swapped out $lift on $swaps days and '
+      '${done == 0 ? 'did not do it' : 'did it on $done ${done == 1 ? 'day' : 'days'}'}.';
+
+  /// [versions]: a loaded version of the lift is planned last with it.
+  static String t4Change(String lift, {required bool versions}) =>
+      'From your next phase $lift '
+      '${versions ? 'and its loaded versions are picked last for their place in the workout' : 'is picked last for its place in the workout'}'
+      ', for a year. It is still used when nothing else fits, and when you '
+      'repeat a phase. This plan stays as it is.';
+
   // ── The debug fixture (never in a release build) ──
   static const String fixtureReason =
       'A test suggestion, shown only in a debug build.';
