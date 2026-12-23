@@ -91,6 +91,18 @@ String? lastAcceptedOn(
   return last;
 }
 
+/// The user's last answer to [code], or null.
+ProposalDecision? lastAnswerTo(
+        ProposalCode code, List<ProposalDecision> decisions) =>
+    _lastPerCode(decisions)[code];
+
+/// Whether that answer still keeps the [code] card away on [todayKey]: for a
+/// rule whose evidence costs something to work out. [openProposals] asks it
+/// again.
+bool heldBack(ProposalCode code, List<ProposalDecision> decisions,
+        String todayKey) =>
+    _heldBack(lastAnswerTo(code, decisions), parseDayKey(todayKey));
+
 /// The user's last decision per code, by [ProposalDecision.seq]; of two with
 /// one seq, the later in the list.
 Map<ProposalCode, ProposalDecision> _lastPerCode(

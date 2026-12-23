@@ -9,6 +9,7 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/diet_plan_catalog.dart';
 import '../services/diet_plan_generator.dart';
+import '../services/diet_plan_strategy_state.dart';
 import '../services/diet_plan_supplements_state.dart';
 import '../services/diet_strategy_flags.dart';
 import '../services/diet_supplements_flags.dart';
@@ -205,6 +206,30 @@ class DietPlanNotifier extends Notifier<Map<String, PlannedSlot>> {
     return result;
   }
 }
+
+/// What the Diet Plan screen would build its next plan for (AS4b-2). Equal
+/// while the food type, the strategy and its carb target are.
+final dietPlanRequestProvider =
+    Provider.autoDispose<({FoodType foodType, DietPlanRequest request})>((ref) {
+  final token = ref.watch(authUserIdTokenProvider);
+  if (token == '<anon>') {
+    return (
+      foodType: kDefaultFoodType,
+      request: (strategy: DietStrategy.balanced, carbTarget: null),
+    );
+  }
+  final foodType =
+      ref.watch(userProfileProvider.select((p) => foodTypeOfProfile(p)));
+  return (
+    foodType: foodType,
+    request: dietPlanRequestFor(
+      targets: ref.watch(macroTargetsProvider),
+      foodType: foodType,
+      profile: UserRepository.instance.getProfile(),
+      enabled: DietStrategyFlags.enabled,
+    ),
+  );
+});
 
 final dietPlanProvider =
     NotifierProvider<DietPlanNotifier, Map<String, PlannedSlot>>(

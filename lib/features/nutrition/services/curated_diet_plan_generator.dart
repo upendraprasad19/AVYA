@@ -228,6 +228,39 @@ class _SizedSlot {
       this.fiber, this.carbs);
 }
 
+/// What still fits into one day: its role, no food twice, the family's cap for
+/// the day, no key ingredient twice in a meal.
+class _DayPicks {
+  _DayPicks(this._strategy, this._foodType);
+
+  final DietStrategy _strategy;
+  // Eggetarian and pescatarian days hold 2 egg / fish items
+  // (dietFamilyFoodTypeCapOverride).
+  final FoodType _foodType;
+  final _used = <String>{};
+  final _familyCount = <DietFamily, int>{};
+  final _mealTokens = <String>{};
+
+  void startMeal() => _mealTokens.clear();
+
+  bool fits(CuratedCandidate c, DietRole role) {
+    if (!c.entry.roles.contains(role)) return false;
+    if (_used.contains(c.id)) return false;
+    final cap =
+        dietFamilyCapFor(c.entry.family, _strategy, foodType: _foodType);
+    if (cap != null && (_familyCount[c.entry.family] ?? 0) >= cap) {
+      return false;
+    }
+    return c.tokens.intersection(_mealTokens).isEmpty;
+  }
+
+  void take(CuratedCandidate c) {
+    _used.add(c.id);
+    _familyCount[c.entry.family] = (_familyCount[c.entry.family] ?? 0) + 1;
+    _mealTokens.addAll(c.tokens);
+  }
+}
+
 class CuratedDietPlanGenerator {
   CuratedDietPlanGenerator._(this._repo, this._catalog, this._legacy);
 
@@ -260,6 +293,14 @@ class CuratedDietPlanGenerator {
   /// filling `mainProtein`); 10x also held but cost ~190 ms a plan against
   /// ~60 ms at 3x, and the plan is built on the phone.
   static const int _needSampleFactor = 5;
+
+  /// AS4b-2, measured (docs/plans/athlete-state-as4b2-usual-foods.md): how
+  /// many times more days a type without needs samples with usual foods, the
+  /// chance (per sample, in turn) that a place takes one of them, and what a
+  /// day without any costs. Taking one always cost up to 0.27 of the protein.
+  static const int _usualSampleFactor = 3;
+  static const List<double> _usualChances = [1.0, 0.6, 0.3];
+  static const double _usualWeight = 0.3;
 
   /// How many generate() calls fell back to the legacy generator (test seam;
   /// the archetype matrix asserts it stays 0).
@@ -306,7 +347,64 @@ class CuratedDietPlanGenerator {
       seed: i.seed,
       strategy: strategy,
       carbTarget: i.carbTarget,
+      usualFoods: i.usualFoods,
     );
+  }
+
+  /// The foods a plan for [foodType] and this request picks from, and the
+  /// strategy it is really built for.
+  (DietStrategy, List<CuratedCandidate>) _poolFor(
+      FoodType foodType, DietStrategy strategy, double? carbTarget) {
+    final inputs = _normalised(DietPlanInputs(
+      calorieTarget: 0,
+      proteinTarget: 0,
+      dietPreference: foodType.storageKey,
+      strategy: strategy,
+      carbTarget: carbTarget,
+    ));
+    return (
+      inputs.strategy,
+      _candidates(inputs.dietPreference, inputs.strategy),
+    );
+  }
+
+  /// The ids of those foods.
+  Set<String> foodIdsFor({
+    required FoodType foodType,
+    required DietStrategy strategy,
+    required double? carbTarget,
+  }) =>
+      {for (final c in _poolFor(foodType, strategy, carbTarget).$2) c.id};
+
+  /// AS4b-2: how many of the day's required places foods of [usualFoods] can
+  /// fill at once. One walk over the slots, the first that fits, no draw. A
+  /// place the food type keeps for egg, meat or fish counts too, so a plan can
+  /// hold fewer (docs/plans/athlete-state-as4b2-usual-foods.md, D4).
+  int usualPlaces({
+    required FoodType foodType,
+    required DietStrategy strategy,
+    required double? carbTarget,
+    required Set<String> usualFoods,
+  }) {
+    final (builtFor, all) = _poolFor(foodType, strategy, carbTarget);
+    final pool = [
+      for (final c in all)
+        if (usualFoods.contains(c.id)) c,
+    ];
+    final day = _DayPicks(builtFor, foodType);
+    var places = 0;
+    for (final t in curatedTemplatesFor(builtFor)) {
+      day.startMeal();
+      for (final role in t.required) {
+        for (final c in pool) {
+          if (!day.fits(c, role)) continue;
+          day.take(c);
+          places++;
+          break;
+        }
+      }
+    }
+    return places;
   }
 
   ({List<DietMealPlan> plans, bool fellBack}) _generate(DietPlanInputs inputs) {
@@ -323,11 +421,24 @@ class CuratedDietPlanGenerator {
     // snack first, a Keto pool of 3 egg dishes), so a type with needs samples
     // more days to keep the best-of choice as good as before. Veg and Vegan
     // have no needs and keep exactly _samples (byte-identical).
-    final samples = needs.isEmpty ? _samples : _samples * _needSampleFactor;
+    // Usual foods: only those of this pool, and more days for a type without
+    // needs, so the best-of choice still finds a day on target.
+    final usual = {
+      for (final c in pool)
+        if (inputs.usualFoods.contains(c.id)) c.id,
+    };
+    final samples = _samples *
+        (needs.isNotEmpty
+            ? _needSampleFactor
+            : usual.isNotEmpty
+                ? _usualSampleFactor
+                : 1);
     for (var i = 0; i < samples; i++) {
-      final day = _sampleDay(pool, inputs, rng, needs);
+      final day = _sampleDay(pool, inputs, rng, needs, usual,
+          _usualChances[i % _usualChances.length]);
       if (day == null) continue;
-      final score = _dayScore(day, inputs);
+      var score = _dayScore(day, inputs);
+      if (usual.isNotEmpty) score += _usualWeight * (1 - _shareOf(day, usual));
       if (score < bestScore) {
         bestScore = score;
         best = day;
@@ -378,38 +489,32 @@ class CuratedDietPlanGenerator {
     DietPlanInputs inputs,
     Random rng,
     SlotNeeds needs,
+    Set<String> usual,
+    double usualChance,
   ) {
-    final used = <String>{};
-    final familyCount = <DietFamily, int>{};
     // Slots are SIZED only after the whole day is picked: sizing is an
     // exhaustive portion walk with no random draw, so a sample that a need
     // discards at lunch or dinner (B-pass finding 1) no longer pays for the
     // slots before it, and the plan is byte-identical either way.
     final chosen = <(CuratedSlotTemplate, List<_Pick>)>[];
-    // Read once per sample, outside `fits` (eggetarian and pescatarian days
-    // hold 2 egg / fish items, dietFamilyFoodTypeCapOverride).
-    final foodType = foodTypeOf(inputs.dietPreference);
+    final day = _DayPicks(inputs.strategy, foodTypeOf(inputs.dietPreference));
 
-    bool fits(CuratedCandidate c, DietRole role, Set<String> mealTokens) {
-      if (!c.entry.roles.contains(role)) return false;
-      if (used.contains(c.id)) return false;
-      final cap =
-          dietFamilyCapFor(c.entry.family, inputs.strategy, foodType: foodType);
-      if (cap != null && (familyCount[c.entry.family] ?? 0) >= cap) {
-        return false;
-      }
-      return c.tokens.intersection(mealTokens).isEmpty;
-    }
-
-    void take(CuratedCandidate c, Set<String> mealTokens) {
-      used.add(c.id);
-      familyCount[c.entry.family] = (familyCount[c.entry.family] ?? 0) + 1;
-      mealTokens.addAll(c.tokens);
+    // Without usual foods this is the one draw it always was.
+    CuratedCandidate draw(List<CuratedCandidate> options) {
+      if (usual.isEmpty) return options[rng.nextInt(options.length)];
+      final eaten = [
+        for (final c in options)
+          if (usual.contains(c.id)) c,
+      ];
+      final from = eaten.isNotEmpty && rng.nextDouble() < usualChance
+          ? eaten
+          : options;
+      return from[rng.nextInt(from.length)];
     }
 
     for (final t in curatedTemplatesFor(inputs.strategy)) {
       final picks = <_Pick>[];
-      final mealTokens = <String>{};
+      day.startMeal();
       // A need applies to the slot's PROTEIN role only, keyed by role and not
       // by slot (the Balanced breakfast has two required roles), and only in
       // the required loop. A slot without a need builds `options` as before
@@ -419,26 +524,39 @@ class CuratedDietPlanGenerator {
           ? DietRole.breakfastProtein
           : DietRole.mainProtein;
       for (final role in t.required) {
-        var options = pool.where((c) => fits(c, role, mealTokens)).toList();
+        var options = pool.where((c) => day.fits(c, role)).toList();
         if (need != null && role == needRole) {
           options =
               options.where((c) => need.contains(c.entry.family)).toList();
         }
         if (options.isEmpty) return null; // a required role is exhausted
-        final c = options[rng.nextInt(options.length)];
-        take(c, mealTokens);
+        final c = draw(options);
+        day.take(c);
         picks.add(_Pick(c, role, false));
       }
       for (final role in t.optional) {
-        final options = pool.where((c) => fits(c, role, mealTokens)).toList();
+        final options = pool.where((c) => day.fits(c, role)).toList();
         if (options.isEmpty) continue;
-        final c = options[rng.nextInt(options.length)];
-        take(c, mealTokens);
+        final c = draw(options);
+        day.take(c);
         picks.add(_Pick(c, role, true));
       }
       chosen.add((t, picks));
     }
     return [for (final c in chosen) _sizeSlot(c.$1, c.$2, inputs)];
+  }
+
+  /// The share of the day's items, those with a portion, that are [usual].
+  static double _shareOf(List<_SizedSlot> day, Set<String> usual) {
+    var items = 0, eaten = 0;
+    for (final s in day) {
+      for (var i = 0; i < s.picks.length; i++) {
+        if (s.mults[i] <= 0) continue;
+        items++;
+        if (usual.contains(s.picks[i].cand.id)) eaten++;
+      }
+    }
+    return items == 0 ? 0 : eaten / items;
   }
 
   _SizedSlot _sizeSlot(

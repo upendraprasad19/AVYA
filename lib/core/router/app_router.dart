@@ -28,7 +28,7 @@ import 'package:icanbefitter/features/train/screens/graduation_screen.dart';
 import 'package:icanbefitter/features/train/screens/phase_roadmap_screen.dart';
 import 'package:icanbefitter/features/train/screens/preview_workout_screen.dart';
 import 'package:icanbefitter/features/nutrition/screens/nutrition_screen.dart';
-import 'package:icanbefitter/features/nutrition/screens/diet_plan_screen.dart';
+import 'package:icanbefitter/features/nutrition/screens/diet_plan_route.dart';
 import 'package:icanbefitter/features/nutrition/screens/nutrition_history_screen.dart';
 import 'package:icanbefitter/features/ai_coach/screens/ai_coach/screen.dart';
 import 'package:icanbefitter/features/profile/screens/profile/screen.dart';
@@ -490,7 +490,7 @@ class AppRouter {
                   GoRoute(
                     path: 'diet-plan',
                     name: 'dietPlan',
-                    builder: (context, state) => const DietPlanScreen(),
+                    builder: dietPlanRoute,
                   ),
                   GoRoute(
                     path: 'history',
