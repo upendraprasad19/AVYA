@@ -127,6 +127,14 @@ class _ProposalCardState extends State<ProposalCard> {
           if (gentle != null)
             Text(ProposalCopy.gentleLine(gentle),
                 style: text.copyWith(color: AppColors.textDim)),
+          if (_p.note case final note?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(note,
+                  key: const Key('proposal_note'),
+                  style: AppTypography.bodySm
+                      .copyWith(color: AppColors.textDim)),
+            ),
           const SizedBox(height: 4),
           // Full and Gentle weigh the same (decision 20): both outline.
           _button(

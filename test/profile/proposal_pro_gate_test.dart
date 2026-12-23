@@ -152,10 +152,12 @@ void main() {
       await setPro(false);
       expect(open(), [_n1, _n5, _n3], reason: 'nothing told the app yet');
       c.invalidate(subscriptionInfoProvider);
+      expect(open(), [_n1, _n5, _r1], reason: 'the first calorie card is free');
+      decide(_n1, _accepted);
       expect(open(), [_n5, _r1]);
       await setPro(true);
       c.invalidate(subscriptionInfoProvider);
-      expect(open(), [_n1, _n5, _n3]);
+      expect(open(), [_n5, _n3, _t1]);
       c.read(token.notifier).set('<anon>');
       expect(open(), isEmpty);
     });
@@ -170,9 +172,11 @@ void main() {
       decide(_n1, _stop);
       expect(stopped(), [_n1, _r1]);
       expect(open(), [_n5, _n3, _t1]);
+      decide(_t1, _stop);
       await setPro(false);
       c.invalidate(subscriptionInfoProvider);
-      expect(stopped(), [_r1]);
+      expect(stopped(), [_n1, _r1], reason: 'their first one is still to come');
+      decide(_t1, _resume);
       await setPro(true);
       c.invalidate(subscriptionInfoProvider);
       expect(stopped(), [_n1, _r1]);
@@ -198,7 +202,7 @@ void main() {
       await ProposalDecisionStore.mergeCloudRows(const [],
           expectedOwner: other);
       await Future<void>.delayed(Duration.zero);
-      expect(open(), [_n5, _r1], reason: 'the second user is free');
+      expect(open(), [_n1, _n5, _r1], reason: 'the second user is free');
       await HiveUserSession.openForUser(kTestUserId);
       c.read(token.notifier).set(kTestUserId);
       expect(stopped(), [_r1]);
@@ -207,6 +211,12 @@ void main() {
 
     Future<void> pump(WidgetTester tester, Widget child,
         {double scale = 1}) async {
+      // Tall: a card with a note puts its buttons below the usual 600.
+      if (scale == 1) {
+        tester.view.physicalSize = const Size(800, 4000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+      }
       await tester.pumpWidget(UncontrolledProviderScope(
         container: c,
         child: MaterialApp(
@@ -260,7 +270,7 @@ void main() {
       await pump(tester, const ProposalCards(limit: 3));
       await tester.runAsync(() => setPro(false));
       for (var i = 0; i < 2; i++) {
-        await tester.tap(on(_n1, 'proposal_full'));
+        await tester.tap(on(_n3, 'proposal_full'));
         await tester.pumpAndSettle();
         expect(paywall, findsOneWidget, reason: 'tap ${i + 1}');
         expect(find.text(ProposalCopy.paywallSubtitle), findsOneWidget);
@@ -269,12 +279,12 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(gated(), isTrue);
-      await tester.tap(on(_n1, 'proposal_not_now'));
+      await tester.tap(on(_n3, 'proposal_not_now'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('proposal_reason_stop')));
       await tester.pumpAndSettle();
       await written(tester);
-      expect(log(), [(_n1, _stop)]);
+      expect(log(), [(_n3, _stop)]);
       expect(paywall, findsNothing);
       expect(find.text(ProposalCopy.stopped), findsOneWidget);
     });
@@ -289,11 +299,11 @@ void main() {
       };
       addTearDown(() => SubscriptionService.onStateChanged = hook);
       await pump(tester, const ProposalCards(limit: 3));
-      expect(find.byKey(const ValueKey('proposal_n1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('proposal_n3')), findsOneWidget);
       await tester.runAsync(() => MigratedKey.write(
           'expiresAt',
           DateTime.now().subtract(const Duration(days: 1)).toIso8601String()));
-      await tester.tap(on(_n1, 'proposal_full'));
+      await tester.tap(on(_n3, 'proposal_full'));
       await written(tester);
       await tester.pumpAndSettle();
       expect(paywall, findsOneWidget);
@@ -301,17 +311,20 @@ void main() {
       expect(told, greaterThan(0));
       Navigator.of(tester.element(paywall)).pop();
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('proposal_n1')), findsNothing);
+      expect(find.byKey(const ValueKey('proposal_n3')), findsNothing);
       expect(find.byKey(const ValueKey('proposal_n5')), findsOneWidget);
     });
 
     testWidgets('a card open to everyone never asks the gate', (tester) async {
       await tester.runAsync(() => setPro(false));
       await pump(tester, const ProposalCards(limit: 3));
-      expect(find.byType(ProposalCard), findsNWidgets(2));
-      await tester.tap(on(_n5, 'proposal_gentle'));
+      expect(find.byType(ProposalCard), findsNWidgets(3));
+      await tester.tap(on(_r1, 'proposal_gentle'));
       await written(tester);
-      expect(log(), [(_n5, _accepted)]);
+      // Nor does the first calorie card.
+      await tester.tap(on(_n1, 'proposal_full'));
+      await written(tester);
+      expect(log(), [(_r1, _accepted), (_n1, _accepted)]);
       expect(gated(), isFalse);
       expect(paywall, findsNothing);
     });

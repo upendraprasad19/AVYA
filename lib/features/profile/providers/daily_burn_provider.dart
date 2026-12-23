@@ -15,9 +15,15 @@ import '../services/goal_change_stamp.dart' show goalChangeDayKey;
 import 'goal_forecast_provider.dart';
 import 'profile_provider.dart';
 
-/// This week's reading, and the least the app ever plans for this user: no
-/// number under it is printed.
-typedef DailyBurnView = ({DailyBurn reading, double floorKcal});
+/// This week's [reading], and the least the app ever plans for this user: no
+/// number under it is printed. [lastWeeks] is the 28-day window of the same day,
+/// for a change of the target (AS4a-4): a long window averages over what changed
+/// since. Null when the reading is no number or is that window itself.
+typedef DailyBurnView = ({
+  DailyBurn reading,
+  DailyBurn? lastWeeks,
+  double floorKcal,
+});
 
 /// Null when signed out, while the session is closing, and for a user the app
 /// shows no such number ([burnShownFromKg]).
@@ -42,13 +48,20 @@ final dailyBurnProvider = Provider.autoDispose<DailyBurnView?>((ref) {
   final kg = ref.watch(goalForecastProvider.select((v) => v?.weightKg));
   if (kg == null || kg < fromKg) return null;
   final history = ref.watch(nutritionHistoryProvider);
+  final days = [for (final j in history.days) j.day];
+  final ins = weighIns([for (final e in history.weights) (e.date, e.weight)]);
+  final reading = dailyBurnThisWeek(days, ins,
+      todayKey: history.todayKey, sinceKey: who.sinceKey);
+  final shortest = kBurnWindows.last;
   return (
-    reading: dailyBurnThisWeek(
-      [for (final j in history.days) j.day],
-      weighIns([for (final e in history.weights) (e.date, e.weight)]),
-      todayKey: history.todayKey,
-      sinceKey: who.sinceKey,
-    ),
+    reading: reading,
+    lastWeeks:
+        reading.state == DailyBurnState.known && reading.windowDays > shortest
+            ? dailyBurnOf(days, ins,
+                asOfKey: reading.asOfKey,
+                sinceKey: who.sinceKey,
+                windows: [shortest])
+            : null,
     floorKcal: who.floorKcal,
   );
 });

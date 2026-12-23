@@ -20672,7 +20672,11 @@ concepts:
       docs/plans/athlete-state-as4a3-burn-correction-input.md.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        method: setBurnCorrection (the one door; no caller before AS4a-4)
+        method: setBurnCorrection (the one door)
+      - file: lib/features/profile/widgets/proposal_cards.dart
+        method: _setCalories (AS4a-4; the accept of N2 and N5, before its record)
+      - file: lib/features/profile/widgets/burn_correction_line.dart
+        method: _useFormula (AS4a-4; back to 0, for every tier)
       - file: lib/features/profile/services/burn_correction.dart
         method: burnCorrectionPatch (pure; the pair and the six numbers of one write)
       - file: lib/core/services/sync/sync_profile.dart
@@ -20686,6 +20690,8 @@ concepts:
         method: derivedTargetInputsChanged, keepCorrectedTargets (the restore's merge)
       - file: lib/features/profile/services/profile_cloud_merge.dart
         method: mergeCloudProfileWithTargets (the first sign-in's merge)
+      - file: lib/features/profile/services/burn_proposal.dart
+        method: burnProposalOf (AS4a-4, dark; what the logs ask for next, through inputsOfStoredTargets)
     hive:
       box: userBox
       key_prefix: "profile"

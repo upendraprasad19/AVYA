@@ -28,7 +28,9 @@ class Proposal {
     required this.fullChange,
     this.gentleChange,
     this.askLabel,
+    this.note,
     this.payload = const {},
+    this.gentlePayload,
   });
 
   final ProposalCode code;
@@ -50,8 +52,14 @@ class Proposal {
   /// shows [fullChange] without the "Full:" in front.
   final String? askLabel;
 
+  /// What holds for every answer: what else moves, who it is not for.
+  final String? note;
+
   /// What an accept sets and what was there before, stored with it.
   final Map<String, dynamic> payload;
+
+  /// The same for Gentle, where that sets another value.
+  final Map<String, dynamic>? gentlePayload;
 }
 
 /// True for a card of the PRO weekly check. Open to everyone: `n5` (a move back
@@ -72,19 +80,28 @@ bool needsWeeklyCheck(ProposalCode code) => switch (code) {
         true,
     };
 
-/// Whether a user can get [code] at all.
-bool availableTo(ProposalCode code, {required bool pro}) =>
-    pro || !needsWeeklyCheck(code);
+/// Whether a user can get [code] at all. [firstCorrectionFree]
+/// (`firstCorrectionIsFree`, burn_correction_accepts.dart): a user without PRO gets
+/// their first calorie correction too, once (founder, 2026-12-23).
+bool availableTo(ProposalCode code,
+        {required bool pro, required bool firstCorrectionFree}) =>
+    pro ||
+    !needsWeeklyCheck(code) ||
+    (firstCorrectionFree &&
+        (code == ProposalCode.n1 || code == ProposalCode.n2));
 
 /// The [candidates] that may be raised: one this user can get ([pro]), and a
 /// real one only once the user's own decisions have been read from the cloud
 /// ([pulled]), so on a new phone a declined card does not flash up before its
 /// decision arrives.
 List<Proposal> raisable(List<Proposal> candidates,
-        {required bool pulled, required bool pro}) =>
+        {required bool pulled,
+        required bool pro,
+        required bool firstCorrectionFree}) =>
     [
       for (final p in candidates)
-        if (availableTo(p.code, pro: pro) &&
+        if (availableTo(p.code,
+                pro: pro, firstCorrectionFree: firstCorrectionFree) &&
             (pulled || p.code == ProposalCode.fixture))
           p,
     ];

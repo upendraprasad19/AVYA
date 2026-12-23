@@ -63,8 +63,12 @@ void main() {
         if (!needsWeeklyCheck(c)) c,
     ], [ProposalCode.n5, r1, fx]);
     for (final c in ProposalCode.values) {
-      expect(availableTo(c, pro: true), isTrue);
-      expect(availableTo(c, pro: false), !needsWeeklyCheck(c));
+      expect(availableTo(c, pro: true, firstCorrectionFree: false), isTrue);
+      expect(availableTo(c, pro: false, firstCorrectionFree: false),
+          !needsWeeklyCheck(c));
+      // The first calorie correction is everyone's.
+      expect(availableTo(c, pro: false, firstCorrectionFree: true),
+          !needsWeeklyCheck(c) || c == n1 || c == ProposalCode.n2);
     }
   });
 

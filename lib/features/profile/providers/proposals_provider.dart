@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -28,7 +29,7 @@ import 'package:icanbefitter/features/nutrition/repositories/nutrition_repositor
 import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_generator.dart';
 import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
-    show foodNameKey;
+    show foodNameKey, mondayOfDayKey;
 import 'package:icanbefitter/features/nutrition/services/protein_meal.dart';
 import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
@@ -50,9 +51,15 @@ import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
+import '../services/burn_correction.dart';
+import '../services/burn_correction_accepts.dart';
+import '../services/burn_correction_flag.dart';
+import '../services/burn_proposal.dart';
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_decision_store.dart';
 import '../services/proposal_engine.dart';
+import 'daily_burn_provider.dart';
+import 'goal_forecast_provider.dart';
 import 'profile_provider.dart' show subscriptionInfoProvider, userProfileProvider;
 import 'proposal_decisions_provider.dart';
 
@@ -60,6 +67,7 @@ import 'proposal_decisions_provider.dart';
 /// Each landing that brings a rule adds it here.
 final proposalCandidatesProvider =
     Provider.autoDispose<List<Proposal>>((ref) => [
+          ?ref.watch(burnCandidateProvider),
           ?ref.watch(proteinMealCandidateProvider),
           ?ref.watch(usualFoodsCandidateProvider),
           ?ref.watch(trainingDaysCandidateProvider),
@@ -93,13 +101,99 @@ bool _ownLogsAreBack(Ref ref) {
 /// logs are not walked for a card they cannot get.
 bool _mayAsk(Ref ref, ProposalCode code) =>
     availableTo(code,
-        pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro))) &&
+        pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro)),
+        firstCorrectionFree: ref.watch(
+            proposalDecisionsProvider.select(firstCorrectionIsFree))) &&
     _ownLogsAreBack(ref);
 
 /// The required places of a day that the usual foods must fill at once before
 /// the card comes: from four on a plan holds 1.25 to 5.3 times as many of them
 /// (measured, docs/plans/athlete-state-as4b2-usual-foods.md).
 const int kUsualFoodsMinPlaces = 4;
+
+/// N2 and N5, the calorie target the user's own logs ask for (AS4a-4, plan
+/// docs/plans/athlete-state-as4a4-burn-cards.md, D4). The reading behind it
+/// changes once a week; the day decides when a card may come again.
+final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
+  if (!BurnCorrectionFlag.enabled || !_mayAsk(ref, ProposalCode.n5)) {
+    return null;
+  }
+  ref.watch(calendarWeekProvider
+      .select((w) => w.where((d) => d.isToday).firstOrNull?.date));
+  final decisions = ref.watch(proposalDecisionsProvider);
+  try {
+    final today = istTodayStr();
+    if (calorieCardRests(ProposalCode.n5, decisions, today)) return null;
+    final burn = ref.watch(dailyBurnProvider);
+    final p = burnProposalOf(
+      ref.watch(userProfileProvider),
+      reading: burn?.reading,
+      lastWeeks: burn?.lastWeeks,
+      kg: ref.watch(goalForecastProvider.select((v) => v?.weightKg)),
+      floorKcal: burn?.floorKcal ?? 0,
+      now: nowWall(),
+      bodyFatCalcDisabled:
+          HiveService.instance.configBox.get('disable_bodyfat_calc') == true,
+    );
+    if (p == null || calorieCardRests(p.code, decisions, today)) return null;
+    return _calories(p, burn, today,
+        pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro)),
+        halfOnly: lastAnswerTo(p.code, decisions)?.kind ==
+            ProposalDecisionKind.tooMuch);
+  } catch (e, st) {
+    debugPrint('[burnCandidateProvider] $e');
+    unawaited(
+        ErrorTelemetry.recordNonFatal(e, st, reason: 'burn_candidate'));
+    return null;
+  }
+});
+
+/// [halfOnly]: the last one was "too much", so only the half of the step is
+/// offered, where there is one.
+Proposal _calories(BurnProposal p, DailyBurnView? view, String today,
+    {required bool pro, required bool halfOnly}) {
+  int fifties(num kcal) => (kcal / 50).round() * 50;
+  final reading = p.why == BurnProposalWhy.logs ? view!.reading : null;
+  final burn = p.burnKcal;
+  final half = p.gentle;
+  final onlyHalf = halfOnly && half != null;
+  final (pct, full) = onlyHalf ? (p.gentlePct!, half) : (p.pct, p.full);
+  final gentle = onlyHalf ? null : half;
+  final from = full.caloriesBefore!;
+  Map<String, dynamic> payload(int pct, BurnCorrectionChange change) => {
+        kProposalValueKey: pct,
+        kCorrectionBasisKey: change.patch[kBurnCorrectionBasisKey],
+        kWasPctKey: change.was?.pct ?? 0,
+        kWasBasisKey: change.was?.basis,
+        'kcal_before': from,
+        'kcal_after': change.caloriesAfter,
+        'why': p.why.name,
+        'window_days': ?reading?.windowDays,
+      };
+  return Proposal(
+    code: p.code,
+    key: '${p.code.name}:${reading?.asOfKey ?? mondayOfDayKey(today)}:$pct',
+    reason: reading == null
+        ? ProposalCopy.calorieNotForThem
+        : ProposalCopy.calorieReason(
+            weeks: (reading.windowDays / 7).round(),
+            higher: p.lower,
+            burn: burn! < view!.floorKcal ? null : fifties(burn),
+            assumed: fifties(p.assumedKcal)),
+    fullChange: ProposalCopy.calorieChange(from, full.caloriesAfter,
+        least: full.floorHeld),
+    gentleChange: gentle == null
+        ? null
+        : ProposalCopy.calorieChange(from, gentle.caloriesAfter,
+            least: gentle.floorHeld),
+    askLabel:
+        gentle == null ? ProposalCopy.calorieAsk(full.caloriesAfter) : null,
+    note: ProposalCopy.calorieNote(
+        lower: p.lower, free: !pro && needsWeeklyCheck(p.code)),
+    payload: payload(pct, full),
+    gentlePayload: gentle == null ? null : payload(p.gentlePct!, gentle),
+  );
+}
 
 /// N4, diet plans from the foods you eat often (AS4b-2, plan as above, D4). The
 /// foods come from the days before today, so it follows the day, not each meal.
@@ -395,7 +489,8 @@ final proposalsProvider = Provider.autoDispose<List<Proposal>>((ref) {
         // Read after the watch: every change of the log in the box, the first
         // read of an empty cloud too, rebuilds this provider.
         pulled: ProposalDecisionStore.pulled,
-        pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro))),
+        pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro)),
+        firstCorrectionFree: firstCorrectionIsFree(decisions)),
     decisions: decisions,
     todayKey: istTodayStr(),
   );
@@ -407,8 +502,10 @@ final proposalsProvider = Provider.autoDispose<List<Proposal>>((ref) {
 final stoppedProposalsProvider =
     Provider.autoDispose<List<ProposalDecision>>((ref) {
   final pro = ref.watch(subscriptionInfoProvider.select((s) => s.isPro));
+  final decisions = ref.watch(proposalDecisionsProvider);
+  final free = firstCorrectionIsFree(decisions);
   return [
-    for (final d in stoppedProposals(ref.watch(proposalDecisionsProvider)))
-      if (availableTo(d.code, pro: pro)) d,
+    for (final d in stoppedProposals(decisions))
+      if (availableTo(d.code, pro: pro, firstCorrectionFree: free)) d,
   ];
 });

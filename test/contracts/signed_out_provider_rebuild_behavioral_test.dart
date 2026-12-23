@@ -30,7 +30,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
+import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -394,6 +397,47 @@ Future<void> _shortBreakfast() async {
   }
 }
 
+/// Ten weeks at 2,100 kcal and a steady 80 kg, for a man the formula gives
+/// 2,564: the calorie card is his.
+Future<void> _burnUnderTheFormula() async {
+  HiveUserSession.debugCurrentUidResolverForTests =
+      () => HiveUserSession.currentOwnerFullId;
+  _restoreSettled();
+  await CaptainsLogFlag.debugSet(true);
+  await ProposalsFlag.debugSet(true);
+  await GoalChangeStampFlag.debugSet(true);
+  await BurnCorrectionFlag.debugSet(true);
+  const p = <String, dynamic>{
+    'current_weight_kg': 80.0,
+    'height_cm': 175.0,
+    'date_of_birth': '2000-06-01',
+    'gender': 'male',
+    'primary_goal': 'lose_fat',
+    'target_weight_kg': 74.0,
+    'lifestyle_activity': 'desk_job',
+    'days_per_week': 4,
+    'pace_preference': 'balanced',
+  };
+  await _profile({...p, ...?recomputeDerivedTargets(p, now: nowWall())});
+  final today = _today; // read once, as above
+  for (var back = 0; back <= 70; back++) {
+    final d = DaySwapRules.addDays(today, -back);
+    for (final meal in const ['lunch', 'dinner']) {
+      await HiveService.instance.nutritionBox.put('nlog_${meal}_$d', {
+        'type': 'food_log',
+        'date': d,
+        'meal_type': meal,
+        'total_calories': 1050,
+        'items': [
+          {'name': 'Rice', 'calories': 1050},
+        ],
+      });
+    }
+    await HiveService.instance.healthBox.put('weight_$d',
+        {'type': 'weight_log', 'date': d, 'weight_kg': 80.0});
+  }
+}
+
 const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 
 /// Mentions of `authUserIdTokenProvider` per file under lib/ (import and
@@ -572,6 +616,18 @@ List<_Case> _cases() => <_Case>[
         proteinMealCandidateProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(proteinMealCandidateProvider),
+    onSignedIn: _restoreSettled,
+  ),
+  _Case(
+    'burnCandidateProvider (AS4a-4, the calorie card)',
+    burnCandidateProvider,
+    isEmpty: (v) => v == null,
+    seed: _burnUnderTheFormula,
+    isSeeded: (v) => v is Proposal && v.code == ProposalCode.n2,
+    listen: (c, onError) => c.listen<Proposal?>(
+        burnCandidateProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(burnCandidateProvider),
     onSignedIn: _restoreSettled,
   ),
   _Case(

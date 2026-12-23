@@ -459,7 +459,10 @@ paths:
   - { glob: "lib/features/profile/providers/daily_burn_provider.dart", tier: account }   # AS4a-1: the one provider of what the user burns (sign-out and owner guards)
   - { glob: "lib/features/profile/services/daily_burn.dart", tier: account }   # AS4a-1: the rule behind it; AS4a-4 suggests a calorie target from it
   - { glob: "lib/features/profile/services/burn_correction.dart", tier: account }   # AS4a-3: what storing a burn correction writes
-  - { glob: "lib/features/profile/services/calorie_safety.dart", tier: account }   # AS4a-1: who is shown a learned calorie number (age, underweight)
+  - { glob: "lib/features/profile/services/calorie_safety.dart", tier: account }   # AS4a-1: who is shown a learned calorie number (age, underweight); AS4a-4: who may be asked to eat less
+  - { glob: "lib/features/profile/services/burn_proposal.dart", tier: account }   # AS4a-4: when a calorie card comes and what it sets
+  - { glob: "lib/features/profile/services/burn_correction_accepts.dart", tier: account }   # AS4a-4: the rest between cards; whose first one is free
+  - { glob: "lib/features/profile/widgets/burn_correction_line.dart", tier: account }   # AS4a-4: USE THE FORMULA writes the target
   - { glob: "lib/features/profile/services/proposals_flag.dart", tier: account }   # AS3a: enable_proposals (default OFF, needs enable_captains_log); since AS3b-1 it gates the decision log's push and pull; deleted with the flag at the flip
   - { glob: "lib/features/profile/providers/proposal_decisions_provider.dart", tier: account }   # AS3a: the user's proposal decisions (token and owner guard; durable from AS3b)
   - { glob: "lib/features/profile/services/proposal_decision_store.dart", tier: platform }   # AS3b-1: the decision log: the pushed row, the merge of the cloud rows, the refusal rule

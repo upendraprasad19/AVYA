@@ -25,11 +25,36 @@ const double _maxHeightCm = 250;
 /// The weight itself is the caller's: the newest one the app knows (the
 /// forecast's), which the profile's may lag behind.
 double? burnShownFromKg(Map<dynamic, dynamic> profile, DateTime now) {
+  final thin = _thinUnderKg(profile, now);
+  if (thin == null) return null;
+  final goal = storedGoalOf(profile);
+  return goal != null && FitnessGoals.of(goal).deltaMult > 0 ? 0 : thin;
+}
+
+/// AS4a-4 (plan docs/plans/athlete-state-as4a4-burn-cards.md, D1): from which
+/// body weight on a card may ask the owner of [profile] to eat less; null for no
+/// weight at all. As [burnShownFromKg], but a goal to gain does not help, and
+/// nobody is asked on the way to a target weight that is underweight.
+/// The least the app plans and the fastest pace stand in the formula itself.
+double? lessCaloriesFromKg(Map<dynamic, dynamic> profile, DateTime now) {
+  final thin = _thinUnderKg(profile, now);
+  if (thin == null) return null;
+  final goal = storedGoalOf(profile);
+  final target = profile['target_weight_kg'];
+  final toThin = goal != null &&
+      FitnessGoals.of(goal).deltaMult < 0 &&
+      target is num &&
+      target > 0 &&
+      target < thin;
+  return toThin ? null : thin;
+}
+
+/// The weight of a body mass index of [kUnderweightBmi] at this height; null
+/// without a readable date of birth, under 18, or without a height.
+double? _thinUnderKg(Map<dynamic, dynamic> profile, DateTime now) {
   final age = ageYearsOn(profile['date_of_birth'], now);
   if (age == null || age < _adultYears) return null;
   final cm = profile['height_cm'];
   if (cm is! num || !(cm >= _minHeightCm && cm <= _maxHeightCm)) return null;
-  final goal = storedGoalOf(profile);
-  if (goal != null && FitnessGoals.of(goal).deltaMult > 0) return 0;
   return kUnderweightBmi * (cm / 100) * (cm / 100);
 }
