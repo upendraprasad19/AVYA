@@ -328,19 +328,32 @@ void main() {
   });
 
   group('AI Proxy — Response Format', () {
-    // T18: Response has correct structure
-    test('T18: response has reply, model_used, tokens_used fields', () async {
-      final response = await callEdgeFunction(
-        'ai-proxy',
-        body: {
-          'message': 'hi',
-          'context': {},
-          'snapshot_json': {},
-        },
-      );
+    // T18: Response has correct structure. T20 rides on the same message, so it
+    // costs the shared account nothing: the same words 5 s later are answered
+    // from the first run, never by a second one (scale 2c, diagnose d7c41e).
+    // 5 s, not less: the row that marks a message as being answered is written
+    // about 2.5 s after the request (measured live 2026-12-23), and a repeat
+    // before that starts a run of its own.
+    test('T18 / T20: the reply has its fields; the same words again do not run twice', () async {
+      const body = {
+        'message': 'hi',
+        'context': <String, dynamic>{},
+        'snapshot_json': <String, dynamic>{},
+      };
+      final first = callEdgeFunction('ai-proxy', body: body);
+      await Future<void>.delayed(const Duration(seconds: 5));
+      final again = await callEdgeFunction('ai-proxy', body: body);
+      final response = await first;
 
       final data = chatBodyOrAssertCapped(response);
       if (data == null) return; // capped — the cap contract was asserted
+
+      // Still being answered: 503 in_progress. Already answered: the same reply.
+      expect(again.statusCode, anyOf(503, 200), reason: again.body);
+      final repeat = json.decode(again.body) as Map<String, dynamic>;
+      expect(repeat['deduplicated'], isTrue,
+          reason: 'a second run would take a second message: ${again.body}');
+      if (again.statusCode == 503) expect(repeat['error'], 'in_progress');
 
       // Must have these fields (matching AiChatResponse structure)
       expect(data.containsKey('reply') || data.containsKey('response'), isTrue,
