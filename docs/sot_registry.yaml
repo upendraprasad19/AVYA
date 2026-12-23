@@ -3087,15 +3087,15 @@ concepts:
           Tests test/contracts/training_hour_as1c1_characterisation_test.dart,
           test/contracts/training_hour_zone_probe_test.dart, test/features/train/training_hour_test.dart.
       - file: lib/features/train/services/training_pattern.dart
-        line_range: 78-91
+        line_range: 83-96
         method: sessionDayOf
         semantic: per-row
         fields_read: [type, date]
         notes: >-
           the session day of a stored row (AS1c pattern, OI-719): its `date` when the row's `type` is exactly
           workout_log and the date is a canonical day key, else null; never the date of `completed_at`.
-          sessionDaysOf and trainingPattern (the usual training weekdays) read only this; their one reader is
-          captainsLogProvider (AS2b1). Tests test/features/train/training_pattern_rows_test.dart (the real box),
+          sessionDaysOf and trainingPattern (the usual training weekdays) read only this; their readers are
+          captainsLogProvider (AS2b1) and trainingDaysCandidateProvider (AS5b-2). Tests test/features/train/training_pattern_rows_test.dart (the real box),
           test/features/train/training_pattern_test.dart, test/contracts/training_pattern_zone_probe_test.dart.
       - file: lib/core/services/badge_service.dart
         line_range: 111-114
@@ -7509,6 +7509,14 @@ concepts:
         notes: |
           AS2c: no look at the Captain's Log and no note of what was announced
           before the marker is set, so restored entries are never called new.
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: _ownLogsAreBack
+        semantic: flag-check
+        fields_read: [restoreSettledForCurrentUser]
+        notes: |
+          AS5b-2: a suggestion that counts the user's logs is not raised before
+          the marker is set, so half a history is never judged.
       - file: lib/core/services/rank_service.dart
         line_range: 512-576
         method: rankEvaluationInputs (the write path of evaluateAndPromote)
@@ -26185,8 +26193,13 @@ concepts:
       dev simulator build without it. The memory is the last t1 ACCEPT in the decision log whose
       payload value (distinct ISO weekdays) has as many days as the plan; else userBox['preferred_training_days']
       (0 = Monday) by the same test; else none, and each path lays the week out as before. Dark behind
-      enable_proposals: OFF reads the key only. No accept can be recorded before landing B.
+      enable_proposals: OFF reads the key only. The accept is recorded by the training-days card only after
+      TrainingDaysMover.move answered moved (landing B).
     writers:
+      - file: lib/features/profile/widgets/proposal_cards.dart
+        line_range: 1-9999
+        method: _moveDays
+        semantic: move-the-rows-then-record-the-accept
       - file: lib/features/profile/services/proposal_decision_store.dart
         line_range: 1-9999
         method: append
@@ -26231,3 +26244,43 @@ concepts:
     class_constraints: |
       1. A new path that builds or copies a week asks chosenTrainingDays, or is named in the description.
       2. The log counts from 1 = Monday, the generators and the key from 0 = Monday.
+
+  - concept: training_days_move
+    domain: train
+    behavioral_test_path: test/contracts/training_days_move_behavioral_test.dart
+    description: |
+      AS5b-2 landing B (plan docs/plans/athlete-state-as5b2-training-days.md, D1, D2): the accepted training-days
+      card moves the sessions of the coming whole weeks to the user's usual weekdays, one exchange of a session and
+      a rest day at a time, through WorkoutWriteService.swapScheduledDays. The content travels; week, phase and hold
+      stamps stay with the date; no is_swapped / original_date mark and no swap allowance. Dark behind
+      enable_proposals.
+    writers:
+      - file: lib/features/train/services/training_days_mover.dart
+        line_range: 1-9999
+        method: move
+        semantic: exchanges-from-the-rows-as-they-are
+        notes: under withPhaseAdvanceLock; the owner is checked in every exchange; one plan push at the end.
+    readers:
+      - file: lib/features/train/services/training_days_proposal.dart
+        line_range: 1-9999
+        method: trainingDaysProposal
+        semantic: the-plans-days-from-its-rows-never-from-a-key
+        fields_read: [type, status, exercises]
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: trainingDaysCandidateProvider
+        semantic: raises-the-card
+    hive:
+      box: workoutBox
+      key: "schedule_<date>, displaced_<date>"
+      shape: "a schedule row; arranged_at_ms is stamped on both dates"
+    cloud:
+      table: scheduled_workouts
+      columns: [status]
+    sync_methods: [syncWorkoutData, pushWorkoutPlanForSyncDomain]
+    restore_methods: [restoreWorkoutPlanForSyncDomain]
+    forbidden_legacy_patterns:
+      - "a rebuild of the coming weeks to change their weekdays"
+    class_constraints: |
+      1. Only weeks whose seven rows are planned or rest are moved.
+      2. The accept is recorded only for the answer moved.
