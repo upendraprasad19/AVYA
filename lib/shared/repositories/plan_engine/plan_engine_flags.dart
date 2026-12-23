@@ -125,6 +125,22 @@ class PlanEngineFlags {
     }
   }
 
+  /// OI-730 (founder go, 2026-12-23): doing the reps the plan asked for counts as
+  /// success, and a lift the plan's other week left out is not cut as if the user
+  /// had stopped. Default ON; needs [gradedProgressionEnabled]. Off
+  /// (`configBox['disable_prescribed_reps_progress'] = true`) = the weights as
+  /// before. Read by `ProgressionResolver.resolve` and the TRY line.
+  static bool get prescribedRepsProgressEnabled {
+    if (!gradedProgressionEnabled) return false;
+    try {
+      return HiveService.instance.configBox
+              .get('disable_prescribed_reps_progress') !=
+          true;
+    } catch (_) {
+      return true; // no Hive (pure unit test): the default
+    }
+  }
+
   /// ⑦(a) (Batch 3b-i) detraining WEIGHT decay in ProgressionResolver. Default
   /// ON: when a Phase-2+ user resumes after a training gap, their suggested
   /// starting weights are decayed by the gap (8–21d −7.5%, 22–35d −17.5%, >35d

@@ -52,9 +52,97 @@ NextLoad _ask(
         graded: graded,
         decayFactor: decay);
 
+/// [reps] in the first heaviest set, [low] the fewest of them, [asked] planned.
+NextLoad _askedOf(double w, int reps, int? low, int? asked,
+        {String name = 'Bench Press',
+        String? range = '8-12',
+        bool beginner = false,
+        bool graded = true,
+        double decay = 1.0}) =>
+    nextLoad(
+        exerciseName: name,
+        last: LoggedTopSet(date: _d, weight: w, reps: reps, lowReps: low),
+        sessions: [LoggedTopSet(date: _d, weight: w, reps: reps, lowReps: low)],
+        repRange: range,
+        beginnerLinear: beginner,
+        beginnerNeedsReps: true,
+        graded: graded,
+        decayFactor: decay,
+        askedReps: asked);
+
 LoggedTopSet? _top(Map log) => topSetOf(log, _d);
 
 void main() {
+  group("the plan's own reps (OI-730)", () {
+    const progress = NextLoadStep.progress, hold = NextLoadStep.hold;
+
+    test('asked 10 of 8-12 and done: a small step', () {
+      expect(_askedOf(20, 10, 10, 10), (weight: 22.0, step: progress));
+      expect(_askedOf(20, 11, 10, 10), (weight: 22.0, step: progress));
+      expect(_askedOf(20, 10, 10, null), (weight: 20.0, step: hold));
+    });
+
+    test('every set at the heaviest weight has to reach them', () {
+      expect(_askedOf(20, 10, 9, 10), (weight: 20.0, step: hold));
+      expect(_askedOf(20, 10, null, 10), (weight: 20.0, step: hold),
+          reason: 'a row without its sets');
+    });
+
+    test('the step: 10% up to a half kilo, never more than the full one', () {
+      double after(double w, [String name = 'Bench Press']) =>
+          _askedOf(w, 10, 10, 10, name: name).weight;
+      expect(after(4), 4.5);
+      expect(after(5), 5.5);
+      expect(after(5.5), 6.5);
+      expect(after(24), 26.5);
+      expect(after(60), 62.5);
+      expect(after(40, 'Back Squat'), 44);
+      expect(after(60, 'Back Squat'), 65);
+    });
+
+    test('the bar stays inside the range', () {
+      expect(_askedOf(20, 8, 8, 6), (weight: 22.0, step: progress));
+      expect(_askedOf(20, 7, 7, 6).step, hold, reason: 'below lo');
+      expect(_askedOf(20, 11, 11, 15).step, hold, reason: 'below hi');
+      expect(_askedOf(20, 5, 5, 4, range: null).step, progress);
+      expect(_askedOf(20, 4, 4, 3, range: null).step, NextLoadStep.backOff);
+      expect(_askedOf(20, 9, 9, 12, range: null).step, hold);
+      expect(_askedOf(20, 9, 9, 9, range: null).step, progress);
+    });
+
+    test('the top of the range keeps the full step', () {
+      expect(_askedOf(20, 12, 10, 10), (weight: 22.5, step: progress));
+      expect(_askedOf(20, 10, 10, 10, range: null).weight, 22.5);
+    });
+
+    test('after a gap the step starts from the lowered weight', () {
+      expect(_askedOf(40, 10, 10, 10, decay: 0.5).weight, 22);
+    });
+
+    test('not the fixed rule, and not the beginner rule', () {
+      expect(_askedOf(20, 9, 9, 9, graded: false).weight, 20);
+      expect(_askedOf(20, 8, 8, 8, beginner: true).weight, 22.5);
+      expect(_askedOf(20, 7, 7, 6, beginner: true).weight, 20);
+    });
+
+    test('the ceiling holds', () {
+      expect(_askedOf(1, 5, 5, 5, range: '5-8').weight, 1.2,
+          reason: '1 kg x (1 + 5/30), not 1.5');
+    });
+
+    test('topSetOf reads the fewest reps at the heaviest weight', () {
+      LoggedTopSet? of(List<(num, int)> sets) => _top({
+            'sets': [
+              for (final (w, r) in sets) {'weight_kg': w, 'reps': r}
+            ]
+          });
+      expect(of([(20, 12), (30, 10), (30, 8), (30, 9), (25, 3)])!.lowReps, 8);
+      expect(of([(20, 3), (30, 10)])!.lowReps, 10);
+      expect(of([(30, 8), (30, 10)])!.reps, 8, reason: 'the first one, as ever');
+      expect(_top({'weight_kg': 30, 'reps_completed': 30})!.lowReps, isNull);
+    });
+  });
+
   group('the range rule', () {
     test('the top of the range adds 2.5 kg, 5 kg on a lower-body lift', () {
       expect(_next(_s(60, 12)), 62.5);

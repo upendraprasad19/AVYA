@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/utils/detraining.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 
 import '../user_repository.dart';
+import 'asked_reps_reader.dart';
 import 'next_load.dart';
 import 'plan_engine_flags.dart';
 
@@ -58,6 +59,9 @@ class ProgressionResolver {
       // no 4-week window — an exercise reappearing after a gap still progresses
       // from where the user left off). SOLE source of base/est1rm/⑦a-decay.
       final lastSession = <String, _Session>{};
+      // OI-730: the plan's own reps, and the days with a loaded lift.
+      final prescribed = PlanEngineFlags.prescribedRepsProgressEnabled;
+      final loggedDays = <DateTime>{};
       // W3.3 (Batch 11-A): parallel id-keyed index (only non-empty ids) for the
       // INCLUSIVE id-OR-name match. Null when the flag is OFF → name-only (byte-identical).
       final lastSessionById = idMatch ? <String, _Session>{} : null;
@@ -87,7 +91,8 @@ class ProgressionResolver {
         final top = topSetOf(log, date);
         if (top == null) continue;
 
-        final _Session row = (top: top, dateStr: dateStr);
+        final _Session row = (top: top, dateStr: dateStr, log: log);
+        loggedDays.add(DateTime(date.year, date.month, date.day));
         final existing = lastSession[name];
         if (existing == null || date.isAfter(existing.top.date)) {
           lastSession[name] = row; // verbatim first-seen tie-break, UNCHANGED
@@ -153,9 +158,11 @@ class ProgressionResolver {
           graded: graded,
           // ⑦(a) detraining decay (Batch 3b-i): a user resuming after a
           // training gap restarts lighter.
-          decayFactor: PlanEngineFlags.detrainingDecayEnabled
+          decayFactor: PlanEngineFlags.detrainingDecayEnabled &&
+                  !(prescribed && _leftOutByThePlan(last.top.date, loggedDays))
               ? detrainingFactorSince(last.dateStr)
               : 1.0,
+          askedReps: prescribed ? askedRepsOf(last.log) : null,
         ).weight;
       }
     } catch (e, st) {
@@ -187,6 +194,20 @@ class ProgressionResolver {
     }
   }
 
+  /// OI-730: the lift's gap is the plan's, not the user's. In plans of up to 5
+  /// days the weeks alternate, so a lift of weeks 1 and 3 is 9 to 14 days old
+  /// when the next phase is built; 17 leaves room to open the app a few days
+  /// late. The user did train: loaded lifts on 2 different days of the last 7.
+  static bool _leftOutByThePlan(DateTime last, Set<DateTime> loggedDays) {
+    final today = DateTime.tryParse(istTodayStr());
+    if (today == null) return false;
+    int gap(DateTime d) =>
+        today.difference(DateTime(d.year, d.month, d.day)).inDays;
+    final lift = gap(last);
+    if (lift < 8 || lift > 17) return false;
+    return loggedDays.where((d) => gap(d) <= 7).length >= 2;
+  }
+
   /// ⑦(a) detraining decay factor by the IST day-gap since [dateStr] (the raw
   /// `exlog_*` date-only string, already written via `istDateStr`). Reduce-only:
   /// ≤7d → 1.0 · 8–21d → 0.925 (−7.5%) · 22–35d → 0.825 (−17.5%) · >35d → 0.5.
@@ -205,8 +226,8 @@ class ProgressionResolver {
   }
 }
 
-/// One logged session's top set and its RAW `exlog_*` `date` string (already an
+/// One logged session's top set, its row and its RAW `exlog_*` `date` string (already an
 /// IST date-only value written via `istDateStr`). The string is used for the
 /// ⑦(a) gap so we NEVER re-zone an already-IST date (which would double-shift
 /// east-of-IST devices — Test #11.1 class).
-typedef _Session = ({LoggedTopSet top, String dateStr});
+typedef _Session = ({LoggedTopSet top, String dateStr, Map log});

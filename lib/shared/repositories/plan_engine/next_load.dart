@@ -42,11 +42,18 @@ class LoggedTopSet {
     required this.date,
     required this.weight,
     required this.reps,
+    this.lowReps,
   });
 
   final DateTime date;
   final double weight;
+
+  /// Of the first set at [weight].
   final int reps;
+
+  /// The fewest reps of any set at [weight]; null for a row without its sets
+  /// (its reps are a sum).
+  final int? lowReps;
 }
 
 /// What the rule did. Set by the branch that ran, never read back from the
@@ -68,14 +75,21 @@ LoggedTopSet? topSetOf(Map log, DateTime date) {
 
   double bestW = 0;
   int bestReps = 0;
+  int? lowReps;
   final setsRaw = log['sets'];
   if (setsRaw is List) {
     for (final s in setsRaw) {
       if (s is! Map) continue;
       final w = _toDouble(s['weight_kg']);
-      if (w == null || w <= bestW) continue;
-      bestW = w;
-      bestReps = _toInt(s['reps_completed'] ?? s['reps']) ?? 0;
+      if (w == null || w <= 0 || w < bestW) continue;
+      final reps = _toInt(s['reps_completed'] ?? s['reps']) ?? 0;
+      if (w > bestW) {
+        bestW = w;
+        bestReps = reps;
+        lowReps = reps;
+      } else if (reps < lowReps!) {
+        lowReps = reps;
+      }
     }
   }
 
@@ -88,7 +102,8 @@ LoggedTopSet? topSetOf(Map log, DateTime date) {
     bestReps = _toInt(log['reps_completed']) ?? 0;
   }
 
-  return LoggedTopSet(date: date, weight: bestW, reps: bestReps);
+  return LoggedTopSet(
+      date: date, weight: bestW, reps: bestReps, lowReps: lowReps);
 }
 
 double? _toDouble(Object? v) {
@@ -123,6 +138,8 @@ bool beginnerLinearOf(Map? profile, DateTime now) {
 /// two-bad-days back-off. [decayFactor] scales the start, never the cap.
 /// [beginnerNeedsReps] (founder, 2026-12-22): a beginner adds weight only from
 /// the bottom of the range (5 with no range), else holds; false adds always.
+/// [askedReps] (OI-730): what the plan asked for in the [last] session
+/// (`askedRepsOf`); null, or not [graded], is the rule without it.
 NextLoad nextLoad({
   required String exerciseName,
   required LoggedTopSet last,
@@ -132,6 +149,7 @@ NextLoad nextLoad({
   required bool beginnerNeedsReps,
   required bool graded,
   required double decayFactor,
+  int? askedReps,
 }) {
   // est-1RM (Epley) — safety ceiling on the LAST-DEMONSTRATED top set,
   // computed from the ORIGINAL (pre-decay) weight: detraining decay lowers
@@ -152,6 +170,8 @@ NextLoad nextLoad({
           exerciseName,
           base: base,
           reps: last.reps,
+          lowReps: last.lowReps,
+          askedReps: askedReps,
           repRange: repRange,
           beginnerLinear: beginnerLinear,
           beginnerNeedsReps: beginnerNeedsReps,
@@ -183,7 +203,8 @@ NextLoad nextLoad({
 }
 
 /// W2.1 rep-range-aware graded rule (ON-branch only), from the ⑦a [base]:
-/// beginner-linear → progress (see [nextLoad]); else parse the range and progress at
+/// beginner-linear → progress (see [nextLoad]); else a small step when the plan's
+/// own reps were done (OI-730); else parse the range and progress at
 /// `hi`, hold within, and back off ONLY on 2 consecutive distinct days below
 /// `lo`. No/invalid range → the fixed 10/5 rule. The Epley clamp is applied by
 /// [nextLoad].
@@ -191,6 +212,8 @@ NextLoad nextLoad({
   String exerciseName, {
   required double base,
   required int reps,
+  required int? lowReps,
+  required int? askedReps,
   required String? repRange,
   required bool beginnerLinear,
   required bool beginnerNeedsReps,
@@ -203,6 +226,17 @@ NextLoad nextLoad({
     return beginnerNeedsReps && reps < (parsed?.$1 ?? 5)
         ? (base, NextLoadStep.hold)
         : (base + increment, NextLoadStep.progress);
+  }
+
+  // OI-730 (founder, 2026-12-23): every set at the heaviest weight reached the
+  // reps the plan asked for, held inside the range. The top of the range keeps
+  // the full step below.
+  final (barLo, barHi) = parsed ?? (5, 10);
+  if (askedReps != null &&
+      lowReps != null &&
+      reps < barHi &&
+      lowReps >= askedReps.clamp(barLo, barHi)) {
+    return (base + _smallStep(base, increment), NextLoadStep.progress);
   }
 
   if (parsed == null) {
@@ -222,6 +256,13 @@ NextLoad nextLoad({
   return twoConsecutiveBelow
       ? (_backOff(exerciseName, base), NextLoadStep.backOff)
       : (base, NextLoadStep.hold);
+}
+
+/// 10% of [base], rounded up to 0.5 kg, never more than the full [increment]: a
+/// full step every phase would take a 4 kg lateral raise to 30 kg in a year.
+double _smallStep(double base, double increment) {
+  final step = (base * 0.1 / 0.5).ceil() * 0.5;
+  return step < increment ? step : increment;
 }
 
 /// Back-off magnitude (same as today's fixed rule): −2.5 lower / −1.25 upper,
