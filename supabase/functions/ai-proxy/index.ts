@@ -112,10 +112,17 @@ import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
 import { validateAiProxyInput } from "../_shared/ai_proxy_input_limits.ts";
 import {
   dedupDecision,
+  FINISHED_REPLAY_WINDOW_MS,
+  IN_PROGRESS_BODY,
+  IN_PROGRESS_STATUS,
+  isPendingGuardDisabled,
   LEGACY_LOG_ACTIONS_MARKER,
+  PENDING_GUARD_WINDOW_MS,
+  recentRowVerdict,
   resolveKeyedReplay,
 } from "../_shared/chat_dedup.ts";
 import { sanitizeClientKey } from "../_shared/client_key.ts";
+import { chatDeadlineAt, isChatTurnLimitDisabled } from "../_shared/chat_turn_limit.ts";
 import { cartBodyFor, cartItemCount, cartPromptFor, isCartReplyShapeRuleDisabled } from "../_shared/cart_reply.ts";
 import {
   type AiTier,
@@ -157,7 +164,6 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const FOOD_TEXT_FREE_DAILY_CAP = 10;
 const FOOD_TEXT_PRO_DAILY_CAP = 200;
 
-const DEDUP_WINDOW_SECS = 30; // Ignore duplicate messages within 30 seconds
 
 // Human-readable labels for the ai_coach_interactions.model_used column come
 // from `labelForModel(<slug that actually answered>)` (gemini.ts); the chat turn
@@ -331,6 +337,8 @@ function err(status: number, message: string, extra: Record<string, unknown> = {
 }
 
 serve(async (req: Request) => {
+  // Scale 2c: a coach turn's limit counts from here (chatDeadlineAt).
+  const requestStartMs = Date.now();
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -1097,10 +1105,16 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     }
 
     // ── Deduplication: return cached response for same user+message in last 30s ──
-    const dedupCutoff = new Date(Date.now() - DEDUP_WINDOW_SECS * 1000).toISOString();
+    // Scale 2c: the window is 75 s so that a run still working is seen too
+    // (recentRowVerdict); a finished row still counts for 30 s only. Secret
+    // DISABLE_CHAT_PENDING_GUARD=true: 30 s and no guard, as before.
+    const pendingGuardOff = isPendingGuardDisabled();
+    const dedupCutoff = new Date(
+      Date.now() - (pendingGuardOff ? FINISHED_REPLAY_WINDOW_MS : PENDING_GUARD_WINDOW_MS),
+    ).toISOString();
     let { data: recentDup } = await supabaseClient
       .from("ai_coach_interactions")
-      .select("id, ai_response, model_used, tokens_used")
+      .select("id, ai_response, model_used, tokens_used, created_at")
       .eq("user_id", userId)
       .eq("channel", "app")
       .eq("user_message", message)
@@ -1108,6 +1122,20 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+
+    // Judges this query's own row, BEFORE the keyed row below may replace it (that
+    // one may be hours old).
+    if (!pendingGuardOff) {
+      const verdict = recentRowVerdict(recentDup, Date.now());
+      if (verdict === "in_progress" && keyed.kind !== "replay") {
+        console.log(`[ai-proxy] Same message while the first run is still working for user ${userId}`);
+        return new Response(JSON.stringify(IN_PROGRESS_BODY), {
+          status: IN_PROGRESS_STATUS,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (verdict === "ignore") recentDup = null;
+    }
 
     // OI-505 fix 4: a finished turn of the same key replaces the text dedup's row.
     if (keyed.kind === "replay") recentDup = keyed.row as unknown as typeof recentDup;
@@ -1477,6 +1505,11 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         mealItemsRule: mealOn,
         parityTextRules: parityTextOn,
         forceFirstTool: forceFirst,
+        // Scale 2c: the loop ends in time for the refund and the phone's 75 s.
+        // Secret DISABLE_CHAT_TURN_LIMIT=true: no limit, as before.
+        deadlineAtMs: isChatTurnLimitDisabled()
+          ? undefined
+          : chatDeadlineAt(requestStartMs, Date.now()),
       });
     } catch (loopErr) {
       console.error(
