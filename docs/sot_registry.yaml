@@ -16868,7 +16868,7 @@ concepts:
         fields_read: [streak_alerts.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 390-393
+        line_range: 430-433
         method: inline snapshot read
         semantic: flag-check
         fields_read: [workout_reminders.enabled]
@@ -21314,11 +21314,11 @@ concepts:
         fields_read: [type, status, completed_at, template_id]
         notes: Today strip-planned, not vetoed, not a ghost, AND fresh; users sorted by last_workout_date, 100-user chunks each read over [its own earliest last_workout_date .. today] (at most 57 days).
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 189-221
+        line_range: 214-251
         method: handler (listed users, today's planned rows, vetoes)
         semantic: flag-check
         fields_read: [type, status, completed_at, workout_name, template_id]
-        notes: Users whose plan lists this Monday (listUsersWithWeek); not vetoed, not a ghost; name from partialDayWorkoutName of today's row (422).
+        notes: Users whose plan lists this Monday (listUsersWithWeek); not vetoed, not a ghost; name from partialDayWorkoutName of today's row (463). The early run (AS7, server_workout_reminder_sends) lists its users from workout_reminder_due instead (216-219).
       - file: supabase/functions/morning-alert/today_facts.ts
         line_range: 76-197
         method: loadMorningFacts (stripDayStatusOf 145, streakIsCurrent 155)
@@ -22183,6 +22183,49 @@ concepts:
       2. A failed push releases the claim; a failed release leaves the lift silent (quiet direction).
       3. A row is deleted by its exact key (eq user_id, eq lift_key), never by an in.(...) list of names.
       4. plateau-alert never reads or writes coach_memory.last_proactive_type (proactive_dedup).
+  - concept: server_workout_reminder_sends
+    domain: ai_coach
+    behavioral_test_path: supabase/functions/workout-window-closing/index_test.ts
+    additional_tests:
+      - supabase/functions/_shared/send_notification_test.ts
+      - test/contracts/workout_reminder_sends_migration_test.dart
+    description: |
+      AS7 (OI-708; plan docs/plans/athlete-state-as7-server-reminder.md; founder decision 21 and three decisions of
+      2026-12-23). The workout reminder about 30 minutes before user_profile.preferred_workout_time, never at or before
+      the wake-up time; every other user keeps the 21:00 push. BUILT SWITCHED OFF: reminder_timing.ts
+      WORKOUT_REMINDER_TIMING_BUILT = false, no cron job, and the evening run makes none of these calls.
+      public.workout_reminder_sends (PK user_id, cascade from users, RLS on with no policy, service role only) holds the
+      last IST day a user's reminder was claimed. The time rule exists once, in the database function
+      workout_reminder_open; the pick (workout_reminder_due) and the claim (workout_reminder_claim) both ask it. The
+      claim is one INSERT ... ON CONFLICT DO UPDATE guarded by sent_day, so two runs cannot both remind.
+      test/sql/workout_reminder_sends_local.sh proves the rule, the claim, the grants and the cascade in docker.
+    writers:
+      - file: supabase/functions/workout-window-closing/index.ts
+        line_range: 470-523
+        method: handler (claim, send, release)
+        notes: The claim is last before the push; only "ok" sends; only a definite refusal ("refused") releases.
+      - file: supabase/functions/workout-window-closing/reminder_timing.ts
+        line_range: 54-96
+        method: claimReminder / releaseReminder
+        notes: rpc workout_reminder_claim and workout_reminder_release, the only writers of the table.
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/workout-window-closing/reminder_timing.ts
+        line_range: 25-52
+        method: dueUsers
+        semantic: derived
+        fields_read: [user_id, usual_minute]
+        notes: rpc workout_reminder_due, paged by the rows received until an empty page. It reads user_profile times, not the table; the table is read only inside the claim.
+    cloud:
+      table: workout_reminder_sends
+      columns: [user_id, sent_day, kind, claimed_at]
+      also_reads: "user_profile (preferred_workout_time, wake_up_time), inside the database functions"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. No server code outside workout_reminder_open decides when a reminder is due (workout_reminder_due also reads the minutes out of the stored time, for the title's clock).
+      2. A push that may have been delivered (timeout, 408, 5xx, a throw) never releases its claim.
+      3. The early run never reads or writes coach_memory.last_proactive_type (proactive_dedup).
   - concept: partial_day_reminder_count
     domain: ai_coach
     behavioral_test_path: supabase/functions/_shared/partial_day_loader_test.ts
@@ -22220,8 +22263,8 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 357-357
-        method: handler (safeLoad call; pd -> selectWindowClosingMessage at 425 and windowClosingScreen at 437)
+        line_range: 389-389
+        method: handler (safeLoad call; pd -> selectWindowClosingMessage at 468 and windowClosingScreen at 498)
         semantic: aggregated
         fields_read: [left, workoutName]
         notes: The 9 pm push; the screen is /train for a partial user, /ai_coach otherwise.
