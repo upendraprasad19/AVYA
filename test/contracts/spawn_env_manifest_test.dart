@@ -63,6 +63,8 @@ const _stripped = <String>{
   'RECORD_DIET_FILTER_FIXTURE',
   // OI-702: the target-derivation characterisation fixture's recorder (target_inputs_characterisation_test.dart)
   'RECORD_TARGET_INPUTS_FIXTURE',
+  // AS5c-2: every profile instead of the sample, and the shares in build/.
+  'RECORD_VOLUME_STEP_SHARE',
   // generator step 1A: the 2,304-plan audit's output directory (plan_audit_dump_test.dart); t108: its physique focus;
   // Unit 3A: the config keys it sets true (a kill switch's OFF world)
   'PLAN_AUDIT_OUT', 'PLAN_AUDIT_FOCUS', 'PLAN_AUDIT_DISABLE',

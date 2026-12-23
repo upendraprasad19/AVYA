@@ -15085,6 +15085,8 @@ concepts:
       at 3+ sets, most sets first, ties to the latest day then slot (d65), never below 2, the lead only when R2 still
       holds (every other non-focus row of the day, budgeted or not, R5's set); T3 a stash-less deload row is skipped; T4 _recovered() needs readinessEnabled. applyToWeeks(leadFirst:)
       (null reads disable_lead_first). Gate titration_plateau_gate_<goal>_test.dart (three per-goal files) over a simulated history.
+      AS5c-2 (dark, enable_learned_volume_step): resolveDeltas ends with _withAcceptedSteps: a group the user agreed to
+      plan a set less for gets one less than the answer, never under -1 (concept volume_step_accepts).
     writers:
       - file: lib/shared/repositories/plan_engine/volume_titration.dart
         method: VolumeTitration.resolveDeltas / applyToWeeks
@@ -19187,7 +19189,7 @@ concepts:
         fields_read: [type]
         notes: whitelist shape, widened to include 'logged' by this batch
       - file: lib/shared/repositories/plan_engine/plan_engine_flags.dart
-        line_range: 534-539
+        line_range: 552-557
         method: isRestDayConsideringLogged
         semantic: flag-check
         fields_read: [type]
@@ -26165,7 +26167,7 @@ concepts:
         fields_read: [type, v, sessions]
         notes: >-
           a malformed value, another type or version reads as no sessions; an unreadable entry is skipped. No
-          screen reads the store; the swap card does through liftsSwappedAway (AS5c-1; scan in test/contracts/session_changes_walks_and_scans_test.dart).
+          screen reads the store; two cards do: liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2; scan in test/contracts/session_changes_walks_and_scans_test.dart).
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
         method: _syncSessionChanges
@@ -26174,6 +26176,12 @@ concepts:
         notes: >-
           one upsert per session through sessionChangesRow; the restore side is _restoreSessionChanges behind
           restoreSessionChangesIfOwed. Test test/sync/session_changes_sync_test.dart.
+      - file: lib/features/train/services/volume_step_reader.dart
+        line_range: 1-9999
+        method: muscleDoneShort
+        semantic: the-sets-planned-and-done-of-35-days
+        fields_read: [sessions]
+        notes: planned, final and readiness_drop by slot (liftSetsOf in volume_step.dart), AS5c-2.
       - file: lib/features/train/services/swapped_away_reader.dart
         line_range: 1-9999
         method: liftsSwappedAway
@@ -26412,3 +26420,42 @@ concepts:
     class_constraints: |
       1. A lift put last is a soft avoid name, never an exclusion: it is picked when nothing else fits.
       2. The name is the library's name of today by id; the stored name only when the row is gone.
+
+  - concept: volume_step_accepts
+    domain: train
+    behavioral_test_path: test/contracts/volume_step_card_behavioral_test.dart
+    description: |
+      AS5c-2 (plan docs/plans/athlete-state-as5c2-volume-step.md): the muscles the user agreed to plan one set a week
+      less for. The memory is the T3 accepts of the decision log, for 84 days; there is no copy of it in another key.
+      Dark behind enable_learned_volume_step and enable_proposals: OFF changes no delta.
+    writers:
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: volumeStepCandidateProvider
+        semantic: the-payload-an-accept-stores
+        notes: the accept itself goes through ProposalDecisionsNotifier.decide.
+    readers:
+      - file: lib/features/train/services/volume_step_accepts.dart
+        line_range: 1-9999
+        method: acceptedVolumeSteps
+        semantic: accepts-in-force
+        fields_read: [code, kind, ist_day, payload]
+      - file: lib/shared/repositories/plan_engine/volume_titration.dart
+        line_range: 1-9999
+        method: _withAcceptedSteps
+        semantic: one-set-less-than-the-app-says
+        notes: in its own try, so a failure costs only the step; a stalled muscle's normal answer is +1.
+    hive:
+      box: userBox
+      key: proposal_decisions
+      shape: "a t3 event: payload {value: [group], step: -1, planned, done}"
+    cloud:
+      table: user_proposal_decisions
+      columns: [payload]
+    sync_methods: [syncProposalDecisions]
+    restore_methods: [syncProposalDecisions]
+    forbidden_legacy_patterns:
+      - "a t3: key spelled outside volume_step_accepts.dart"
+    class_constraints: |
+      1. The step is relative to what the app would plan, never to the last plan: it does not add up.
+      2. A 0 stays in the map, so the plateau rule adds nothing on top.

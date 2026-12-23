@@ -6,8 +6,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/constants/fitness_goals.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -25,8 +27,12 @@ import 'package:icanbefitter/features/train/services/swapped_away_reader.dart';
 import 'package:icanbefitter/features/train/services/training_days_mover.dart';
 import 'package:icanbefitter/features/train/services/training_days_proposal.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
+import 'package:icanbefitter/features/train/services/volume_step.dart';
+import 'package:icanbefitter/features/train/services/volume_step_accepts.dart';
+import 'package:icanbefitter/features/train/services/volume_step_reader.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/proposal_catalogue.dart';
@@ -40,6 +46,7 @@ import 'proposal_decisions_provider.dart';
 final proposalCandidatesProvider =
     Provider.autoDispose<List<Proposal>>((ref) => [
           ?ref.watch(trainingDaysCandidateProvider),
+          ?ref.watch(volumeStepCandidateProvider),
           ?ref.watch(swapAwayCandidateProvider),
           ...fixtureProposals(
               debug: kDebugMode,
@@ -145,6 +152,62 @@ final swapAwayCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
     debugPrint('[swapAwayCandidateProvider] $e');
     unawaited(ErrorTelemetry.recordNonFatal(e, st,
         reason: 'swap_away_candidate'));
+    return null;
+  }
+});
+
+/// T3, one set a week less for a muscle whose planned sets the user keeps not
+/// doing (AS5c-2, plan docs/plans/athlete-state-as5c2-volume-step.md, D3).
+final volumeStepCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
+  if (!volumeStepEnabled || !_mayAsk(ref, ProposalCode.t3)) return null;
+  ref.watch(calendarWeekProvider);
+  // The weekly minimum of the next phase follows both.
+  ref.watch(userProfileProvider
+      .select((p) => (p['primary_goal'], p['fitness_experience'])));
+  final decisions = ref.watch(proposalDecisionsProvider);
+  try {
+    final user = UserRepository.instance;
+    final profile = user.getProfile();
+    final phase = (user.getProgress()?['current_phase'] as num?)?.toInt();
+    final end = TrainingDaysMover.planEnd();
+    if (phase == null || end == null) return null;
+    final short = muscleDoneShort(
+      HiveService.instance.workoutBox,
+      todayKey: istTodayStr(),
+      nextPhase: phase + 1,
+      leastWeeklySets: SessionBudget.weeklyBand(
+        FitnessGoals.of(profile?['primary_goal'] as String? ?? 'general_fitness')
+            .planGoal,
+        PlanGenerator.effectiveLevel(
+            profile?['fitness_experience'] as String? ?? 'beginner', phase + 1),
+      ).bottom,
+      inForce: acceptedVolumeSteps(),
+      answeredOn: volumeStepAnswers(decisions),
+      // The plan's own rows; an earlier phase has another number.
+      planDays: () => [
+        for (var i = 0; i < 42; i++)
+          ?TrainingDaysMover.rowOf(DaySwapRules.addDays(end, -i)),
+      ].where((row) => row['phase'] == phase),
+    );
+    if (short == null) return null;
+    return Proposal(
+      code: ProposalCode.t3,
+      key: volumeStepKeyOf(short.group),
+      reason: ProposalCopy.t3Reason(short.group, kStepWindowDays ~/ 7,
+          planned: short.planned, done: short.done),
+      fullChange: ProposalCopy.t3Change(short.group, kStepHoldDays ~/ 7),
+      askLabel: ProposalCopy.t3Ask,
+      payload: {
+        kProposalValueKey: [short.group],
+        kStepKey: -1,
+        'planned': short.planned,
+        'done': short.done,
+      },
+    );
+  } catch (e, st) {
+    debugPrint('[volumeStepCandidateProvider] $e');
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'volume_step_candidate'));
     return null;
   }
 });
