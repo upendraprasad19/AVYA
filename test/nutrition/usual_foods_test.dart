@@ -139,6 +139,16 @@ void main() {
     expect(foodFamilyOf('Cow milk'), (true, 'Milk'));
   });
 
+  test('omelette and chaas: the words the log uses for egg and buttermilk', () {
+    for (final n in ['Omelette', '2 omelets', 'masala omelette']) {
+      expect(match(n), match('egg'), reason: n);
+      expect(match(n), contains('Egg Omelette (Indian)'));
+    }
+    expect(match('paneer omelette'), match('paneer'));
+    expect(match('Chaas'), {'Buttermilk (Chaas)'});
+    expect(match('masala chaas'), isEmpty);
+  });
+
   test('every catalog food finds itself', () {
     for (final MapEntry(key: id, value: name) in catalog.entries) {
       expect(usualCatalogFoods(name, catalog), contains(id), reason: name);

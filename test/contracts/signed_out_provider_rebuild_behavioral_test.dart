@@ -342,8 +342,9 @@ Future<void> _usualFoods() async {
         .readAsStringSync()) as List).whereType<Map>())
       r['id'] as String: r,
   });
+  final today = _today; // read once: midnight must not fall between two days
   for (var back = 1; back <= 7; back++) {
-    final d = DaySwapRules.addDays(_today, -back);
+    final d = DaySwapRules.addDays(today, -back);
     await HiveService.instance.nutritionBox.put('nlog_$d', {
       'type': 'food_log',
       'date': d,
