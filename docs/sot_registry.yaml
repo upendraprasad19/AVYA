@@ -1825,7 +1825,7 @@ concepts:
         semantic: display-only
         fields_read: [waterGoalMetProvider]
       - file: lib/features/nutrition/widgets/hydration_card.dart
-        line_range: 57-128
+        line_range: 57-140
         method: HydrationCard.build + _buildWaterRow (progress, one glass per 375 ml of the target)
         semantic: display-only
         fields_read: [waterTargetProvider]
@@ -4605,7 +4605,7 @@ concepts:
         semantic: latest
         fields_read: [user_id, date, meal_type, items, is_saved_meal, source]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 314-314
+        line_range: 315-315
         method: whole-box walk by date (the day total that doubled)
         semantic: latest
         fields_read: [date, total_calories]
@@ -4684,7 +4684,7 @@ concepts:
         semantic: latest
         fields_read: [id, date, meal_type, rev, legacy_rev, updated_at, created_at, entries, items]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 314-314
+        line_range: 315-315
         method: whole-box walk by date (day total; nslot_ store values carry no date/meal_type, so the walk is unaffected: store_readers test)
         semantic: latest
         fields_read: [date, total_calories]
@@ -6859,7 +6859,7 @@ concepts:
     sync_methods: [_syncWaterLogs]
     restore_methods: [_restoreWaterLogs]
     ist_sites:
-      - { file: lib/features/nutrition/providers/nutrition_provider.dart, line: 399, fn: WaterIntakeNotifier.build }
+      - { file: lib/features/nutrition/providers/nutrition_provider.dart, line: 401, fn: WaterIntakeNotifier.build }
       - { file: lib/core/services/health_write_service.dart, line: 400, fn: setWaterMl }
     telemetry:
       failure_op_types: [upsert_water_log]
@@ -6924,7 +6924,7 @@ concepts:
         semantic: flag-check
         fields_read: [is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1757-1757
+        line_range: 1787-1787
         method: WeeklyNutritionNotifier (skip is_saved_meal)
         semantic: flag-check
         fields_read: [is_saved_meal]

@@ -14,7 +14,7 @@ concept: >
   water_target: the addition for daily life is read in the words the profile stores.
 sot_registry_entry: water_target
 writers:
-  - { file: lib/features/onboarding/screens/plan_screen.dart, method: "_onReportForDuty (BmrCalculator.lifestyleFromActivityLevel)", line: 548 }
+  - { file: lib/features/onboarding/screens/plan_screen.dart, method: "_onReportForDuty (BmrCalculator.lifestyleFromActivityLevel)", line: 555 }
   - { file: lib/features/onboarding/providers/onboarding_provider.dart, method: "completeOnboarding (lifestyle_activity)", line: 464 }
   - { file: lib/features/profile/screens/edit_profile_screen.dart, method: "_buildLifestyleSelector / _save", line: 1170 }
   - { file: supabase/functions/daily-snapshot/index.ts, method: "mergeCoachingNotes (the coach's extraction, into user_profile)", line: 499 }
@@ -47,7 +47,9 @@ telemetry_op_types: >
   None for this defect.
 forbidden_patterns_checked: >
   grep "'very_active'" and "'active'" over lib/: left are the TDEE activity levels of
-  BmrCalculator, which are another vocabulary (activity_level).
+  BmrCalculator, which are another vocabulary (activity_level), and the word active as
+  a subscription's status (razorpay_service.dart, subscription_service.dart,
+  ai_snapshot_builder.dart).
 proposed_fix: >
   The rule maps the three stored words: desk_job 0, lightly_active 300 ml,
   very_active_job 800 ml (founder, 2026-12-23), any other word 0. It lands with the

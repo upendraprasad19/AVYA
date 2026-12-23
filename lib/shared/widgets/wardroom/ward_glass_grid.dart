@@ -104,12 +104,20 @@ class _Cell extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              '$index',
-              style: AppTypography.monoXs.copyWith(
-                color: filled ? AppColors.info : AppColors.textGhost,
-                letterSpacing: 1.2,
-                fontWeight: FontWeight.w700,
+            // One line, shrunk to the glass: from 10 on the number can be
+            // wider than it at a large text size.
+            SizedBox(
+              width: size * 0.72,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$index',
+                  style: AppTypography.monoXs.copyWith(
+                    color: filled ? AppColors.info : AppColors.textGhost,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           ],

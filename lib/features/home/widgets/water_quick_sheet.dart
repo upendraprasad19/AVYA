@@ -409,7 +409,8 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
         ),
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.gutter, 12, AppSpacing.gutter, 28),
-        child: Column(
+        // Scrolls on a low phone with the keyboard up.
+        child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Drag handle
@@ -545,7 +546,7 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
               ),
             ],
           ],
-        ),
+        )),
       ),
     );
   }

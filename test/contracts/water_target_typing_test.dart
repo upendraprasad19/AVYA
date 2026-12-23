@@ -123,6 +123,22 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     }
 
+    testWidgets('on a low phone with the keyboard up the sheet scrolls: SAVE '
+        'and RESET are reached', (tester) async {
+      await openTargetSheet(tester, own: 3000);
+      tester.view.physicalSize = const Size(390, 568);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final label in ['SAVE TARGET', 'Reset to recommended']) {
+        await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.text(label)).bottom,
+            lessThanOrEqualTo(568 - 280),
+            reason: '$label is above the keyboard');
+      }
+    });
+
     testWidgets('3, 30, 300, 3000 show exactly as typed; SAVE stores 3000',
         (tester) async {
       await openTargetSheet(tester);

@@ -127,7 +127,7 @@ void main() {
     }
     expect(at(8), eight);
     expect(at(9).dx, moreOrLessEquals(one.dx, epsilon: 0.01));
-    expect(at(9).dy, at(14).dy);
+    expect(at(9).dy, moreOrLessEquals(at(14).dy, epsilon: 0.01));
     expect(at(9).dy, greaterThan(one.dy + eightHigh / 2));
     expect(
       tester.getSize(find.byType(WardGlassGrid)).height,
@@ -143,6 +143,24 @@ void main() {
     await tester.tap(find.text('4'));
     await tester.tap(find.text('14'));
     expect((added, taken), (2, 1));
+  });
+
+  testWidgets('a two-digit number stays on one line in a narrow glass at a '
+      'large text size', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 288, child: WardGlassGrid(filled: 0, slots: 14)),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('14')).height,
+        tester.getSize(find.text('1')).height);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the LOG WATER sheet shows all of itself on a low screen', (
