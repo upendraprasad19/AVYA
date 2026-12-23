@@ -64,6 +64,9 @@ class SessionBudget {
   /// only.
   static const int maxMinutesBelowAdvanced = 60;
 
+  /// The session lengths the app offers, shortest first; below advanced those up to [maxMinutesBelowAdvanced].
+  static const List<int> sessionLengths = [30, 45, 60, 90];
+
   /// OI-488 (Unit 3B, founder d70): a STORED session length read for a user whose PROFILE level ([level], the stored
   /// `fitness_experience` token, not the generator's effective level) is not exactly `'advanced'` (null, absent or any
   /// other string included) is held to [maxMinutesBelowAdvanced] when it resolves above it; every other input is

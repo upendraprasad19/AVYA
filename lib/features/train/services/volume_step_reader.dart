@@ -36,7 +36,7 @@ Set<String> budgetGroupsOf(Map<String, dynamic>? row) {
 /// The muscle to ask about as of [todayKey], or null. [planDays] are the rows
 /// of the current plan. [leastWeeklySets] is the least a muscle gets a week in
 /// the next phase, [nextPhase] its number, [inForce] the groups with an accept
-/// that still holds.
+/// that still holds. No day before [firstDay] is read.
 GroupSets? muscleDoneShort(
   Box<dynamic> workoutBox, {
   required String todayKey,
@@ -45,6 +45,7 @@ GroupSets? muscleDoneShort(
   required Set<String> inForce,
   required Map<String, String> answeredOn,
   required Iterable<Map<String, dynamic>> Function() planDays,
+  String? firstDay,
 }) {
   final today = parseDayKey(todayKey);
   if (today == null ||
@@ -66,6 +67,7 @@ GroupSets? muscleDoneShort(
   final storedDays = <String>{}, windowDays = <String>{};
   for (var i = 0; i < kStepWindowDays; i++) {
     final day = dayKeyOf(today.subtract(Duration(days: i)));
+    if (firstDay != null && day.compareTo(firstDay) < 0) break;
     windowDays.add(day);
     final sessions = readSessions(workoutBox.get(sessionChangesKey(day)));
     if (sessions.isEmpty) continue;

@@ -49,7 +49,10 @@ class ProposalDecision {
 const int kMaxOpenProposals = 3;
 
 /// The open proposals: [candidates] less what the user's last decision per
-/// code holds back, one per code, in catalogue order, at most three.
+/// code holds back, one per code, in catalogue order, at most three. Beside an
+/// open T2 (the workouts are too long) there is no T3 (one muscle's sets are
+/// not done): the last lifts of a day are often one muscle, and one cause gets
+/// one card.
 List<Proposal> openProposals({
   required List<Proposal> candidates,
   required List<ProposalDecision> decisions,
@@ -62,6 +65,9 @@ List<Proposal> openProposals({
     for (final p in candidates)
       if (seen.add(p.code) && !_heldBack(last[p.code], today)) p,
   ]..sort((a, b) => a.code.index.compareTo(b.code.index));
+  if (open.any((p) => p.code == ProposalCode.t2)) {
+    open.removeWhere((p) => p.code == ProposalCode.t3);
+  }
   return open.take(kMaxOpenProposals).toList();
 }
 
@@ -71,6 +77,19 @@ List<ProposalDecision> stoppedProposals(List<ProposalDecision> decisions) => [
       for (final d in _lastPerCode(decisions).values)
         if (d.kind == ProposalDecisionKind.stop) d,
     ]..sort((a, b) => a.code.index.compareTo(b.code.index));
+
+/// The latest day, up to [todayKey], on which the user accepted a [code] card,
+/// whatever was answered after it. Null: never, or not readable.
+String? lastAcceptedOn(
+    List<ProposalDecision> decisions, ProposalCode code, String todayKey) {
+  String? last;
+  for (final d in decisions) {
+    if (d.code != code || d.kind != ProposalDecisionKind.accepted) continue;
+    if (parseDayKey(d.day) == null || d.day.compareTo(todayKey) > 0) continue;
+    if (last == null || d.day.compareTo(last) > 0) last = d.day;
+  }
+  return last;
+}
 
 /// The user's last decision per code, by [ProposalDecision.seq]; of two with
 /// one seq, the later in the list.

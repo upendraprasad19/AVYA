@@ -2,6 +2,8 @@
 // whose planned sets the user keeps not doing. PURE: no clock, no Hive. The
 // walk over the stored days is volume_step_reader.dart.
 
+import 'session_changes.dart' show doneOfPlanned;
+
 /// Today and the 34 days before it: about one phase, the stretch the app looks
 /// back over when it changes sets by itself (`VolumeTitration`).
 const int kStepWindowDays = 35;
@@ -61,14 +63,10 @@ List<LiftSets> liftSetsOf(
     final end = f == null ? null : _liftOf(f);
     if (f == null || end == null || !same(lift, end)) continue;
     if (f['write_failed'] == true || f['chat'] != noChat) continue;
-    final rows = f['sets'], checked = f['checked'], warmups = f['warmups'];
-    if (rows is! int || checked is! int || warmups is! int) continue;
-    final due = _afterDrop(sets, slot, drop);
     // The final sets are the dropped ones already.
-    final added = rows > due ? rows - due : 0;
-    final warmedUp = warmups > added ? warmups - added : 0;
-    final done = checked + warmedUp;
-    if (done <= 0 || due <= 0) continue;
+    final due = _afterDrop(sets, slot, drop);
+    final done = doneOfPlanned(f, due);
+    if (done == null || done <= 0) continue;
     final groups = groupsOf(lift);
     if (groups.isEmpty) continue;
     out.add((
@@ -76,7 +74,7 @@ List<LiftSets> liftSetsOf(
       name: lift.name,
       groups: groups,
       planned: due,
-      done: done < due ? done : due,
+      done: done,
     ));
   }
   return out;

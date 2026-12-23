@@ -38,7 +38,8 @@ void main() {
         reason: 'the plain label reads as a promise of N minutes');
     // OI-488 (Unit 3B, d70): the options follow the in-form level; 90 for advanced only.
     expect(picker.contains('final options = sessionDurationOptions(_fitnessExperience);'), isTrue);
-    expect(src.contains("experience == 'advanced' ? const [30, 45, 60, 90] : const [30, 45, 60];"), isTrue);
+    // The lengths themselves: `session_minutes_by_level_test.dart`, which calls it.
+    expect(src.contains('SessionBudget.sessionLengths.where('), isTrue);
 
     // The change-summary line the reschedule dialog shows is unchanged.
     expect(src.contains(r"d == null ? '—' : '$d min'"), isTrue);

@@ -15,10 +15,14 @@ import 'package:icanbefitter/features/train/providers/train_provider.dart'
     show currentPlanProvider;
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
     show kProposalValueKey;
+import 'package:icanbefitter/features/train/services/session_length.dart'
+    show kFromMinutesKey;
 import 'package:icanbefitter/features/train/services/training_days_mover.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
+import '../providers/profile_provider.dart' show userProfileProvider;
 import '../providers/proposal_decisions_provider.dart';
 import '../providers/proposals_provider.dart';
 import '../services/proposal_catalogue.dart';
@@ -54,6 +58,9 @@ class ProposalCards extends ConsumerWidget {
                 key: ValueKey('proposal_${p.code.name}'),
                 proposal: p,
                 variant: variant,
+                runningLabel: p.code == ProposalCode.t1
+                    ? ProposalCopy.moving
+                    : ProposalCopy.saving,
                 onDecide: (code, key, kind, {variant}) {
                   bool record() {
                     final done = decisions.decide(code, key, kind,
@@ -79,9 +86,11 @@ class ProposalCards extends ConsumerWidget {
                   FutureOr<bool> recorded = false;
                   unawaited(ref.read(subscriptionServiceProvider).gateAndVerify(
                         AppConstants.featureWeeklyCheck,
-                        onPro: () => recorded = code == ProposalCode.t1
-                            ? _moveDays(context, p, record)
-                            : record(),
+                        onPro: () => recorded = switch (code) {
+                          ProposalCode.t1 => _moveDays(context, p, record),
+                          ProposalCode.t2 => _planShorter(context, p, record),
+                          _ => record(),
+                        },
                         onFree: () {
                           if (!context.mounted) return;
                           showPaywallSheet(context,
@@ -98,6 +107,47 @@ class ProposalCards extends ConsumerWidget {
   }
 }
 
+/// Records an accept whose change took a wait. "Don't suggest this" on the
+/// card's other place, given meanwhile, must stay the last answer.
+bool _recordAfter(
+    ProviderContainer container, Proposal p, bool Function() record) {
+  final stopped = container
+      .read(stoppedProposalsProvider)
+      .any((d) => d.code == p.code);
+  final recorded = record();
+  if (recorded && stopped) {
+    container
+        .read(proposalDecisionsProvider.notifier)
+        .decide(p.code, p.key, ProposalDecisionKind.stop);
+  }
+  return recorded;
+}
+
+/// T2: the profile's session length first, then the record. Nothing happens
+/// when the length is no longer the one the card spoke of: changed by hand, or
+/// a tap on the card's other place came first.
+Future<bool> _planShorter(
+    BuildContext context, Proposal p, bool Function() record) async {
+  final owner = HiveUserSession.currentOwnerFullId;
+  if (owner == null) return false;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final from = p.payload[kFromMinutesKey], to = p.payload[kProposalValueKey];
+  final bool wrote;
+  try {
+    wrote = await container.read(userProfileProvider.notifier).updateProfileIf(
+          (profile) => SessionBudget.initialSessionDuration(profile) == from
+              ? {'session_duration_minutes': to}
+              : null,
+          stillOwner: () => HiveUserSession.currentOwnerFullId == owner,
+        );
+  } catch (_) {
+    // The write service reported it.
+    if (context.mounted) showProposalLine(context, ProposalCopy.notSaved);
+    return false;
+  }
+  return wrote && _recordAfter(container, p, record);
+}
+
 /// T1: the sessions move first, and only a finished move is recorded, so the
 /// log never names days the plan is not on. All that is needed after the wait
 /// is taken before it: the card may be gone by then.
@@ -111,17 +161,8 @@ Future<bool> _moveDays(
     fromMonday: p.payload['from'] as String,
     owner: owner,
   );
-  // "Don't suggest this" on the card's other place, given during the move, must
-  // stay the last answer.
-  final stopped = container
-      .read(stoppedProposalsProvider)
-      .any((d) => d.code == p.code);
-  final recorded = result == TrainingDaysMove.moved && record();
-  if (recorded && stopped) {
-    container
-        .read(proposalDecisionsProvider.notifier)
-        .decide(p.code, p.key, ProposalDecisionKind.stop);
-  }
+  final recorded =
+      result == TrainingDaysMove.moved && _recordAfter(container, p, record);
   if (result == TrainingDaysMove.moved || result == TrainingDaysMove.partly) {
     container
       ..invalidate(currentPlanProvider)

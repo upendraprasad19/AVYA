@@ -214,6 +214,48 @@ Future<void> _swappedAwayLift() async {
   }
 }
 
+/// AS5b-3: six workouts of this phase, the last of three lifts not done.
+Future<void> _lastSetsNotDone() async {
+  HiveUserSession.debugCurrentUidResolverForTests =
+      () => HiveUserSession.currentOwnerFullId;
+  _restoreSettled();
+  await CaptainsLogFlag.debugSet(true);
+  await ProposalsFlag.debugSet(true);
+  await MigratedKey.write('isPro', true); // PRO cards
+  await _profile({'session_duration_minutes': 60});
+  final start = DaySwapRules.addDays(_today, -20);
+  await MigratedKey.write('plan_start_date', '${start}T00:00:00.000');
+  await MigratedKey.write('last_phase_profile', {'session_minutes': 60});
+  for (var back = 1; back <= 6; back++) {
+    final d = DaySwapRules.addDays(_today, -back);
+    await HiveService.instance.workoutBox.put('session_changes_$d', {
+      'type': 'session_changes',
+      'v': 1,
+      'sessions': [
+        {
+          'id': 's$back',
+          'completed_at': '${d}T06:00:00.000Z',
+          'planned': [
+            for (var i = 0; i < 3; i++) {'slot': i, 'name': 'L$i', 'sets': 3},
+          ],
+          'final': [
+            for (var i = 0; i < 3; i++)
+              {
+                'slot': i,
+                'name': 'L$i',
+                'sets': 3,
+                'checked': i < 2 ? 3 : 0,
+                'warmups': 0,
+                'write_failed': false,
+                'chat': 'none',
+              },
+          ],
+        },
+      ],
+    });
+  }
+}
+
 /// Two of three chest sets done in four workouts, and a plan with room.
 Future<void> _chestSetsNotDone() async {
   HiveUserSession.debugCurrentUidResolverForTests =
@@ -421,6 +463,18 @@ List<_Case> _cases() => <_Case>[
         volumeStepCandidateProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(volumeStepCandidateProvider),
+    onSignedIn: _restoreSettled,
+  ),
+  _Case(
+    'sessionLengthCandidateProvider (AS5b-3)',
+    sessionLengthCandidateProvider,
+    isEmpty: (v) => v == null,
+    seed: _lastSetsNotDone,
+    isSeeded: (v) => v is Proposal && v.key == 't2:60:45',
+    listen: (c, onError) => c.listen<Proposal?>(
+        sessionLengthCandidateProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(sessionLengthCandidateProvider),
     onSignedIn: _restoreSettled,
   ),
   _Case(

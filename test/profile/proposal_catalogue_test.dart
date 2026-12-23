@@ -10,7 +10,7 @@ void main() {
     const days = {
       ProposalCode.n1: 28, ProposalCode.n2: 28, ProposalCode.n5: 28,
       ProposalCode.n6: 14, ProposalCode.n3: 14, ProposalCode.n4: 14,
-      ProposalCode.t1: 14, ProposalCode.t2: 14, ProposalCode.t3: 28,
+      ProposalCode.t1: 14, ProposalCode.t2: 28, ProposalCode.t3: 28,
       ProposalCode.t4: 14, ProposalCode.r1: 14, ProposalCode.fixture: 14,
     };
     for (final c in ProposalCode.values) {
