@@ -9339,7 +9339,7 @@ concepts:
         fields_read: [deviceWeighIns(healthBox.toMap())]
         notes: OI-538 4e-ii-a2-ii-a; the weight_change_rule over the last 28 IST days.
       - file: lib/shared/repositories/plan_engine/training_history_analyzer.dart
-        line_range: 418-462
+        line_range: 431-475
         method: bodyweightTrendSignal
         semantic: aggregated
         fields_read: [deviceWeighIns(healthBox.toMap())]
@@ -11286,7 +11286,7 @@ concepts:
         method: _restoreCustomExercises
         semantic: skips a cloud row whose id is queued or drained
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 546-567
+        line_range: 551-572
         method: getCustomExercises
         semantic: a deleted exercise's keys are gone; the pickers and the chip row no longer show it
   - concept: custom_exercise_approved_flag
@@ -11394,7 +11394,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 569-589
+        line_range: 574-594
         method: isNameTaken
         semantic: filter
         fields_read: [name, name_aliases, type]
@@ -11406,7 +11406,7 @@ concepts:
           found by search (founder 2026-11-28; the 2026-11-26 exception for a
           row no list could show is gone).
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 546-567
+        line_range: 551-572
         method: getCustomExercises
         semantic: filter
         fields_read: [name, category, logging_type, type]
@@ -13595,7 +13595,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 438-448
+        line_range: 443-453
         method: queryV4 injury match
         semantic: flag-check
         fields_read: [injury_contraindications]
@@ -15847,7 +15847,7 @@ concepts:
         semantic: a missing injury field = never excluded; muscle_primary was invisible
         notes: the E252 knee safety hole + muscle-invisibility
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 61-135
+        line_range: 66-140
         method: getByExactName / hasExactNameWhere (exact loop, then name_aliases) + search (name or alias substring)
         semantic: a retired name resolves to its kept twin; an exact name always wins over an alias
       - file: supabase/functions/_shared/tools/exercise/getFormCues.ts
@@ -15872,7 +15872,7 @@ concepts:
         method: case bodyweight_reps clears a bogus weight_kg from a logged row; one-shot per device, gated by migrationBox['logging_type_repair_v3_done'] (_flagKey at line 85; the header comment still says v1)
         semantic: C2c — it does NOT re-run on a device that already set the flag, so it does not repair E230 history logged under the cable row; on a device with the flag unset it zeroes weight_kg on such a row
       - file: lib/shared/repositories/plan_engine/core_list_selector.dart
-        line_range: 255
+        line_range: 260
         method: reads equipment_tier of the row
         semantic: C2c — the tier rule passes a row when its equipment_tier list holds the user's tier; E230 now lists all four, so it passes at every tier
     contract_test_path: test/contracts/exercise_library_schema_contract_test.dart
@@ -21383,7 +21383,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 48-76
+        line_range: 53-81
         method: getByExactName
         semantic: exact name, then name_aliases (the app's lookup; the reference)
         fields_read: [name, name_aliases]
@@ -21825,7 +21825,7 @@ concepts:
           (keyLength 10); fires on the ROUNDED change (lose_fat > 1.0, build_muscle < -1.0); coachNotice and userMessage
           "Weight <weightChangeLine>. ...". No longer calls getWeightHistory.
       - file: lib/shared/repositories/plan_engine/training_history_analyzer.dart
-        line_range: 418-462
+        line_range: 431-475
         method: bodyweightTrendSignal
         semantic: aggregated
         fields_read: [deviceWeighIns]
@@ -26082,7 +26082,7 @@ concepts:
         fields_read: [type, v, sessions]
         notes: >-
           a malformed value, another type or version reads as no sessions; an unreadable entry is skipped. No
-          screen reads the store (scan in test/contracts/session_changes_walks_and_scans_test.dart).
+          screen reads the store; the swap card does through liftsSwappedAway (AS5c-1; scan in test/contracts/session_changes_walks_and_scans_test.dart).
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
         method: _syncSessionChanges
@@ -26091,6 +26091,12 @@ concepts:
         notes: >-
           one upsert per session through sessionChangesRow; the restore side is _restoreSessionChanges behind
           restoreSessionChangesIfOwed. Test test/sync/session_changes_sync_test.dart.
+      - file: lib/features/train/services/swapped_away_reader.dart
+        line_range: 1-9999
+        method: liftsSwappedAway
+        semantic: the-swap-days-of-84-days
+        fields_read: [sessions]
+        notes: planned and final by slot (sessionSwaps in swapped_away.dart), AS5c-1.
       - file: lib/features/profile/services/workout_box_walks.dart
         line_range: 1-9999
         method: exportedWorkoutRows
@@ -26284,3 +26290,42 @@ concepts:
     class_constraints: |
       1. Only weeks whose seven rows are planned or rest are moved.
       2. The accept is recorded only for the answer moved.
+
+  - concept: put_last_exercises
+    domain: train
+    behavioral_test_path: test/contracts/swap_away_card_behavioral_test.dart
+    description: |
+      AS5c-1 (plan docs/plans/athlete-state-as5c1-swap-card.md, D1 to D3): the lifts the user agreed to plan last.
+      The memory is the T4 accepts of the decision log, for 365 days; there is no copy of it in another key. Dark
+      behind enable_proposals: OFF adds no name.
+    writers:
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: swapAwayCandidateProvider
+        semantic: the-payload-an-accept-stores
+        notes: value holds the name, ids the library id; the accept itself goes through ProposalDecisionsNotifier.decide.
+    readers:
+      - file: lib/features/train/services/put_last_exercises.dart
+        line_range: 1-9999
+        method: putLastById
+        semantic: accepts-in-force
+        fields_read: [code, kind, ist_day, payload]
+      - file: lib/shared/repositories/plan_engine/training_history_analyzer.dart
+        line_range: 1-9999
+        method: demotedExercises
+        semantic: names-a-new-phase-sorts-last
+        notes: in its own try, so a failure costs only these names.
+    hive:
+      box: userBox
+      key: proposal_decisions
+      shape: "a t4 event: payload {value: [name], ids: [library id], swaps, done}"
+    cloud:
+      table: user_proposal_decisions
+      columns: [payload]
+    sync_methods: [syncProposalDecisions]
+    restore_methods: [syncProposalDecisions]
+    forbidden_legacy_patterns:
+      - "a t4: key spelled outside put_last_exercises.dart"
+    class_constraints: |
+      1. A lift put last is a soft avoid name, never an exclusion: it is picked when nothing else fits.
+      2. The name is the library's name of today by id; the stored name only when the row is gone.

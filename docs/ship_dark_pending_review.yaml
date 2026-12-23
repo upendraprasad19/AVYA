@@ -242,15 +242,22 @@ pending:
       chosenTrainingDays reads preferred_training_days only
       (test/contracts/chosen_training_days_behavioral_test.dart). Landing B is
       the first real card, T1 (it moves schedule rows): its rule is evaluated
-      only while a proposals provider is watched. FLIP: its own commit
+      only while a proposals provider is watched. AS5c-1, T4
+      (docs/plans/athlete-state-as5c1-swap-card.md): OFF means demotedExercises
+      adds no name (test/contracts/swap_away_card_behavioral_test.dart); an accept
+      reaches the generator as a soft avoid name, never an exclusion. The accepts
+      sync and the switch is per device, which principle 6 allows only because the
+      debug dev panel is its one writer. FLIP: its own commit
       with the full x2 review, bpass: accepted and the founder's go on the
       words (lib/core/copy/proposal_copy.dart) and the return days, with T1's limits
       (a changed week shows after about 6 weeks; no card for more or fewer
-      days than planned); an ask (n6, r1) sets Proposal.askLabel as T1 does.
+      days than planned) and T4's (3 swap days, more than twice the done days,
+      12 weeks, held a year); an ask (n6, r1) sets Proposal.askLabel as T1 does.
       DELETION LIST: proposals_flag.dart, the dev-panel row and toggle, the
       condition of the three mount lines (home_screen.dart, captains_log_screen.dart twice),
       the flag's clause in proposal_decisions_provider.dart and in
-      sync/sync_proposals.dart (two) and in chosen_training_days.dart, the OFF half of
+      sync/sync_proposals.dart (two) and in chosen_training_days.dart and
+      put_last_exercises.dart, the OFF half of
       the tests above.
 
   - flag: enable_learned_next_load
