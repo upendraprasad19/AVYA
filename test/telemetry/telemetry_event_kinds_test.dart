@@ -87,6 +87,8 @@ void main() {
     expect(kindOf('never_seen_before'), TelemetryKind.error);
     expect(kindOf('restore_completed', message: 'status=failed total_ms=1'),
         TelemetryKind.error);
+    expect(kindOf('restore_completed', message: 'status=partial total_ms=1'),
+        TelemetryKind.error);
     expect(kindOf('restore_completed', message: 'status=success'),
         TelemetryKind.product);
   });

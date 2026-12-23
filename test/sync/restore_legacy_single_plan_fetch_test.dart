@@ -75,7 +75,7 @@ void main() {
     h.server.readReplies['user_progress'] =
         const StubReadReply(500, {'message': 'stub', 'code': 'XX000'});
     final r = await SyncService.instance.restoreFromCloudForUser();
-    expect(r.succeeded, isTrue, reason: 'error=${r.error}');
+    expect(r.failedOps, contains('restore_user_progress'));
     expect(SyncService.instance.restoreSettledForCurrentUser, isFalse);
     final why = SyncService.instance.lastRestoreWithheldReason ?? '';
     expect(why, contains('restore_user_progress'));
@@ -87,7 +87,7 @@ void main() {
     h.server.readReplies['user_workout_plan'] =
         const StubReadReply(500, {'message': 'stub', 'code': 'XX000'});
     final r = await SyncService.instance.restoreFromCloudForUser();
-    expect(r.succeeded, isTrue, reason: 'error=${r.error}');
+    expect(r.failedOps, contains('restore_workout_plan'));
     expect(SyncService.instance.restoreSettledForCurrentUser, isFalse);
     expect(SyncService.instance.lastRestoreWithheldReason ?? '',
         contains('restore_workout_plan'));

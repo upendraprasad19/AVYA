@@ -62,6 +62,16 @@ abstract final class RestoreFailureCollector {
     } catch (_) {}
   }
 
+  /// A copy of what the ACTIVE zone recorded so far; empty outside a zone. TOTAL.
+  static Set<String> get current {
+    try {
+      final sink = Zone.current[_zoneKey];
+      return sink is Set<String> ? {...sink} : const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// Empties the ACTIVE zone's sink (a no-op outside a collector zone). Called
   /// when the single-call attempt FAULTED and the caller runs the verbatim
   /// legacy fan-out: that fan-out re-runs every op and reports its own failures,

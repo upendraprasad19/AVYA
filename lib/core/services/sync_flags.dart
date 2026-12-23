@@ -138,6 +138,31 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for the honest reload result (plan `restore-honest-result`).
+  /// Opt-OUT: `configBox['disable_restore_honest_result'] = true` reports a
+  /// reload with failed critical steps as a success again, with no banner and no
+  /// retry. An unreadable box means ON.
+  static bool get restoreHonestResultEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_restore_honest_result') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Turns off ONLY the automatic retry of a failed reload:
+  /// `configBox['disable_restore_auto_retry'] = true`.
+  static bool get restoreAutoRetryEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_restore_auto_retry') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for batched telemetry (plan `scale1-telemetry-batching`).
   /// Opt-OUT: `configBox['disable_telemetry_batching'] = true` sends one
   /// `log-client-error` call per event again. An unreadable box means ON. It
