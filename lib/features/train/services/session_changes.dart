@@ -2,9 +2,9 @@
 // an Active Workout session, and the one rule that reads and adds to it.
 //
 // Plan: docs/plans/athlete-state-as1c-session-changes.md (D1). The store holds
-// FACTS only (the planned list, the final list, the Red-day drop); no derived
-// "removed / cut / added" rule lives here: the first step that reads the facts
-// writes that rule against them.
+// FACTS only (the planned list, the final list, the Red-day drop); each rule
+// that reads them lives in its own file. The one count two of them share is
+// [doneOfPlanned].
 //
 // The cloud copy (OI-718, plan docs/plans/athlete-state-as1c-session-changes-sync.md)
 // uses the rules at the end: the pushed row, a cloud row read back, and the
@@ -111,6 +111,19 @@ Map<String, dynamic> finalEntry({
 /// returned a failure.
 Map<String, dynamic> finalEntryWithWriteFailed(Map<String, dynamic> entry) =>
     <String, dynamic>{...entry, 'write_failed': true};
+
+/// How many of the [due] sets of a planned slot were done, from its final
+/// [entry]: the checked rows, and the warm-ups that took a planned row (one on
+/// a row the user added does not). Null when a count cannot be read.
+int? doneOfPlanned(Map entry, int due) {
+  final rows = entry['sets'];
+  final checked = entry['checked'];
+  final warmups = entry['warmups'];
+  if (rows is! int || checked is! int || warmups is! int) return null;
+  final added = rows > due ? rows - due : 0;
+  final done = checked + (warmups > added ? warmups - added : 0);
+  return done < due ? done : due;
+}
 
 /// The Red-day drop of `startWorkout`: the slot it cut and the counts.
 Map<String, dynamic> readinessDropEntry({

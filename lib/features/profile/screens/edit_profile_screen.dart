@@ -84,7 +84,7 @@ String goalChangeLabel(String token) => FitnessGoals.isKnown(token) ? FitnessGoa
 /// 60, and 90 for `advanced` only (the PROFILE level, as `SessionBudget.minutesForLevel` reads it).
 @visibleForTesting
 List<int> sessionDurationOptions(String experience) =>
-    experience == 'advanced' ? const [30, 45, 60, 90] : const [30, 45, 60];
+    SessionBudget.sessionLengths.where((m) => sessionDurationForExperience(m, experience) == m).toList();
 
 /// OI-488 (Unit 3B): the selected session length after the experience chip changes to [experience]: above 60 below
 /// advanced becomes [SessionBudget.maxMinutesBelowAdvanced] (the rule `SessionBudget.minutesForLevel` applies to the

@@ -22,6 +22,8 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
     show kProposalValueKey;
 import 'package:icanbefitter/features/train/services/put_last_exercises.dart';
+import 'package:icanbefitter/features/train/services/session_length.dart';
+import 'package:icanbefitter/features/train/services/session_length_reader.dart';
 import 'package:icanbefitter/features/train/services/swapped_away.dart';
 import 'package:icanbefitter/features/train/services/swapped_away_reader.dart';
 import 'package:icanbefitter/features/train/services/training_days_mover.dart';
@@ -46,6 +48,7 @@ import 'proposal_decisions_provider.dart';
 final proposalCandidatesProvider =
     Provider.autoDispose<List<Proposal>>((ref) => [
           ?ref.watch(trainingDaysCandidateProvider),
+          ?ref.watch(sessionLengthCandidateProvider),
           ?ref.watch(volumeStepCandidateProvider),
           ?ref.watch(swapAwayCandidateProvider),
           ...fixtureProposals(
@@ -102,6 +105,47 @@ final trainingDaysCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
     debugPrint('[trainingDaysCandidateProvider] $e');
     unawaited(ErrorTelemetry.recordNonFatal(e, st,
         reason: 'training_days_candidate'));
+    return null;
+  }
+});
+
+/// T2, shorter workouts for a user who keeps leaving out their last sets
+/// (AS5b-3, plan docs/plans/athlete-state-as5b3-session-length.md, D1, D2).
+/// Only while the phase was built for the length the profile has now: not after
+/// the accept, nor after a change by hand, before the next build.
+final sessionLengthCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
+  if (!_mayAsk(ref, ProposalCode.t2)) return null;
+  ref.watch(calendarWeekProvider);
+  final minutes = ref.watch(
+      userProfileProvider.select(SessionBudget.initialSessionDuration));
+  try {
+    final start = TrainingDaysMover.planStart();
+    if (start == null || phaseBuiltFor() != minutes) return null;
+    final short = shorterPlan(
+      phaseSessions(HiveService.instance.workoutBox,
+          todayKey: istTodayStr(), planStart: start),
+      minutes: minutes,
+    );
+    if (short == null) return null;
+    return Proposal(
+      code: ProposalCode.t2,
+      key: 't2:$minutes:${short.offer}',
+      reason: ProposalCopy.t2Reason(short.sessions,
+          planned: short.planned, done: short.done),
+      fullChange: ProposalCopy.t2Change(from: minutes, to: short.offer),
+      askLabel: ProposalCopy.t2Ask(short.offer),
+      payload: {
+        kProposalValueKey: short.offer,
+        kFromMinutesKey: minutes,
+        'sessions': short.sessions,
+        'planned': short.planned,
+        'done': short.done,
+      },
+    );
+  } catch (e, st) {
+    debugPrint('[sessionLengthCandidateProvider] $e');
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'session_length_candidate'));
     return null;
   }
 });
@@ -171,9 +215,16 @@ final volumeStepCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
     final phase = (user.getProgress()?['current_phase'] as num?)?.toInt();
     final end = TrainingDaysMover.planEnd();
     if (phase == null || end == null) return null;
+    final todayKey = istTodayStr();
+    final acceptedOn = lastAcceptedOn(decisions, ProposalCode.t2, todayKey);
+    final shorter = afterShorterPlan(acceptedOn,
+        planStart: acceptedOn == null ? null : TrainingDaysMover.planStart(),
+        todayKey: todayKey);
+    if (shorter.wait) return null;
     final short = muscleDoneShort(
       HiveService.instance.workoutBox,
-      todayKey: istTodayStr(),
+      todayKey: todayKey,
+      firstDay: shorter.from,
       nextPhase: phase + 1,
       leastWeeklySets: SessionBudget.weeklyBand(
         FitnessGoals.of(profile?['primary_goal'] as String? ?? 'general_fitness')

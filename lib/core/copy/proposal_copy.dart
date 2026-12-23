@@ -82,6 +82,25 @@ class ProposalCopy {
       '${int.parse(date.substring(8, 10))} '
       '${_months[int.parse(date.substring(5, 7)) - 1]}';
 
+  // ── T2: shorter workouts (AS5b-3) ──
+  static String t2Ask(int minutes) => 'PLAN $minutes MINUTES';
+
+  static String t2Reason(int workouts,
+          {required int planned, required int done}) =>
+      'In $workouts workouts of this phase ${planned - done} of $planned '
+      'planned sets were not done, most of them at the end.';
+
+  static String t2Change({required int from, required int to}) =>
+      'From your next phase workouts are planned for about $to minutes instead '
+      'of $from: fewer sets, so that you reach the last ones. The exercises and '
+      'the split of your days may change. You can set it back in Edit Profile. '
+      'Your current plan does not change now.';
+
+  static const String saving = 'SAVING...';
+  /// True whether or not the length was stored before the failure.
+  static const String notSaved =
+      'That went wrong. Check your session length in Edit Profile.';
+
   // ── T4: a lift that is always swapped out (AS5c-1) ──
   static const String t4Ask = 'PLAN IT LAST';
 

@@ -17,7 +17,7 @@ import '../services/proposal_engine.dart';
 
 /// True when the decision was recorded; false (signed out, another owner,
 /// the flag off) lets the user tap again. A Future only where the accept first
-/// changes something (T1 moves the plan): the card waits for it.
+/// changes something (T1 the plan, T2 the profile): the card waits for it.
 typedef ProposalDecide = FutureOr<bool> Function(
     ProposalCode code, String key, ProposalDecisionKind kind,
     {ProposalVariant? variant});
@@ -27,11 +27,15 @@ class ProposalCard extends StatefulWidget {
     super.key,
     required this.proposal,
     required this.onDecide,
+    this.runningLabel = ProposalCopy.saving,
     this.variant = WardCardVariant.standard,
   });
 
   final Proposal proposal;
   final ProposalDecide onDecide;
+
+  /// The button's word while an accept is being carried out.
+  final String runningLabel;
   final WardCardVariant variant;
 
   @override
@@ -126,7 +130,7 @@ class _ProposalCardState extends State<ProposalCard> {
           const SizedBox(height: 4),
           // Full and Gentle weigh the same (decision 20): both outline.
           _button(
-              _running ? ProposalCopy.moving : ask ?? ProposalCopy.full,
+              _running ? widget.runningLabel : ask ?? ProposalCopy.full,
               const Key('proposal_full'),
               WardButtonVariant.outline, () => _accept(ProposalVariant.full)),
           if (gentle != null)

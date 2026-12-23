@@ -89,12 +89,15 @@ class TrainingDaysMover {
 
   /// The plan's last date: the calendar date of the stored local time, never
   /// shifted to IST (`formatDateKey` would, east of it).
-  static String? planEnd() {
-    final end = WorkoutScheduleReadService.instance.getPlanEndDate();
-    return end == null
-        ? null
-        : dayKeyOf(DateTime.utc(end.year, end.month, end.day));
-  }
+  static String? planEnd() =>
+      _dateOf(WorkoutScheduleReadService.instance.getPlanEndDate());
+
+  /// The plan's first date, read as [planEnd].
+  static String? planStart() =>
+      _dateOf(WorkoutScheduleReadService.instance.getPlanStartDate());
+
+  static String? _dateOf(DateTime? t) =>
+      t == null ? null : dayKeyOf(DateTime.utc(t.year, t.month, t.day));
 
   static bool _isOwner(String owner) =>
       HiveUserSession.currentOwnerFullId == owner;

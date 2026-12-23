@@ -111,7 +111,7 @@ One pure Dart function per fact (values in, values out), one service that gather
 | Favourite foods per meal; protein-short meal | food logs | `topFoods` gains a per-slot parameter; `slotProteinAverages` with its existing 3-complete-day rule, unchanged; the protein-short meal itself is `proteinShortFact`, the body of `slotProteinLine` moved | a favourite = logged on 3 or more distinct days, confidence by itemised days 3 / 7 / 14; protein-short: the existing rule (3 full days, and a target), with a new `high` step at 14 full days (AS1b4 plan; proposals under OQ-AS2) | AS1b4 |
 | Usual training hour (IST) | completed workouts | its own function, `usualTrainingHour`, over the IST hours of the newest 10 workout logs (`recentCompletionHours`, `lib/features/train/services/training_hour.dart`); not `getDayOfWeekCompletionStats`, which walks planned days and a different set of sessions | 3 readable hours among the newest 10 | AS1c1 (OI-704) |
 | Usual training weekdays | completed workouts | completed-session days (`wlog_` rows by their day key, `sessionDayOf`) through `trainingPattern` (`lib/features/train/services/training_pattern.dart`); NOT `getDayOfWeekCompletionStats`, which answers how often a SCHEDULED weekday is done and stays the skip-rate rule | PROPOSED, to be confirmed by the founder (OQ-AS2): shown from 6 session days covering 21 days; high from 12 covering 42; hidden once the last session is 14 or more days back | AS1c pattern (OI-719), built 2026-12-20 |
-| Usual session length | completed workouts | not built: a workout log's `duration_seconds` has two meanings stored the same way (OI-721); it needs the door on the row first | to be set with OI-721 | OI-721, before AS5b |
+| Usual session length | completed workouts | not built: a workout log's `duration_seconds` has two meanings stored the same way (OI-721); it needs the door on the row first. T2 does not need it: it counts the sets left undone | to be set with OI-721 | OI-721 |
 | Session changes | the Active Workout's planned and final lists | new store (G8) | from the store's landing onward | AS1c store (OI-717), its sync (OI-718) |
 | Daily energy burn | mean intake on good days + trend weight change × the formula's own kcal-per-kg constant ÷ days | weight trend, good-day rule, the one exported constant (G2) | 3 good days a week for 4 weeks, a weekend day included (the same 3 days the app asks for) | AS4a |
 | Hydration need | training day, steps when present, urine colour when logged | `WaterTargetService` | none (works from the schedule alone) | AS4b |
@@ -124,7 +124,7 @@ AS2's screen shows the facts built by then; each later landing adds its fact's r
 
 ## Section 4 — The proposal catalogue
 
-A pure engine (athlete state + decision log + today in IST → at most 3 open proposals from this closed, versioned catalogue) that never writes. Declines return after 28 IST days for N1, N2, N5 and T3 and 14 for the rest. Applying goes through existing write services, and the coach's "open this card" tool calls the same apply path (OI-365). One card widget: **Full**, **Gentle**, **Not now** (then one tap: not now / too much / don't suggest this); no typing; a one-line reason. A declined proposal returns only if the evidence still holds.
+A pure engine (athlete state + decision log + today in IST → at most 3 open proposals from this closed, versioned catalogue) that never writes. Declines return after 28 IST days for N1, N2, N5, T2 (AS5b-3) and T3 and 14 for the rest. Applying goes through existing write services, and the coach's "open this card" tool calls the same apply path (OI-365). One card widget: **Full**, **Gentle**, **Not now** (then one tap: not now / too much / don't suggest this); no typing; a one-line reason. A declined proposal returns only if the evidence still holds.
 
 | Code | Proposal | Applied through | Applied marker (what proves it is in force) | Free review | Built in |
 |---|---|---|---|---|---|
@@ -135,7 +135,7 @@ A pure engine (athlete state + decision log + today in IST → at most 3 open pr
 | N3 | Fix the protein-short meal | diet plan regeneration | the saved diet plan | yes | AS4b |
 | N4 | Diet plan from the user's own foods | generator candidates weighted by name-matched favourites; seed rule unchanged | the saved diet plan | yes | AS4b |
 | T1 | Train on the weekdays the user really trains | `preferred_training_days` (device-only, G11) | the device key; after a reinstall the proposal is raised again | no | AS5b |
-| T2 | Session length the user completes | `session_duration_minutes` | the synced profile value | no | AS5b, after OI-721 (a workout log does not say which door stored its duration) |
+| T2 | Shorter workouts when the last sets are not reached (from the session changes, no duration read) | `session_duration_minutes` | the synced profile value | no | AS5b-3 (`docs/plans/athlete-state-as5b3-session-length.md`) |
 | T3 | One set fewer for a muscle ("one set more" dropped, founder 2026-12-23) | inside `VolumeTitration.resolveDeltas` (phase 2 and above, at the next regeneration) | the decision log itself | no | AS5c |
 | T4 | Retire a lift the user keeps swapping away ("favour lifts the user progresses on" dropped, founder 2026-12-23) | the session changes and the exercise logs of the last 84 days | the decision log itself | no | AS5c |
 | R1 | Remind at the usual training time | `preferred_workout_time` | the synced profile value | ungated, any tier (decision 21 covers every user) | AS7 |
@@ -208,7 +208,7 @@ Flag: `enable_learned_next_load` in `PlanEngineFlags` (the `enable_logged_counts
 
 ### AS5b — Preferences over full history; T1, T2
 Scope: T1 and T2. (Amended 2026-12-22: "the analyzer windows read full history and session changes" moved to AS5c. Its only effect is T4's retire signal, and decision 12 lets nothing but the next weight and the water target apply without a tap. `weakMuscles` stays at 84 days: a weak point is about now.)
-Flag: none of its own. Requires: `enable_proposals`; AS3b merged (an accept is stored by the decision log); T2 also OI-721.
+Flag: none of its own. Requires: `enable_proposals`; AS3b merged (an accept is stored by the decision log); T2 was thought to need OI-721; it does not (AS5b-3, 2026-12-23).
 
 ### AS5c — Volume step and the swap card (T3, T4)
 Scope: T3 inside `resolveDeltas`, "one set fewer" only (founder 2026-12-23: "one set more" is dropped. The app already adds a set for a recovered user whose lifts hold, and for a stalled lift; the card would have asked nearly every steady user without check-ins, not knowing whether they recover. It may come back if real users ask); T4's retire signal: swaps made inside a workout, read from the session changes, raise a card, and only an accepted card moves the lift to the back of its slot (draft rule and two review rounds: `docs/plans/athlete-state-as5c-retire-signal.md`); a swap the coach makes keeps today's 84-day rule.

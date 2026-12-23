@@ -95,6 +95,36 @@ void main() {
     }
   });
 
+  test('an open T2 is alone with the cause: no T3, before the cap; held back '
+      'or stopped it hides nothing', () {
+    const t2 = ProposalCode.t2, t3 = ProposalCode.t3, t4 = ProposalCode.t4;
+    expect(open([p(t3), p(t2)], []), [t2]);
+    expect(open([p(n1), p(t2), p(t3), p(t4)], []), [n1, t2, t4]);
+    expect(open([p(t3)], []), [t3]);
+    for (final k in [notNow, tooMuch, acc, stop]) {
+      expect(open([p(t2), p(t3)], [d(t2, k, today)]), [t3], reason: '$k');
+    }
+    expect(open([p(t2), p(t3)], [d(t2, notNow, back(28))]), [t2]);
+  });
+
+  test('the latest accept of a code, whatever came after it', () {
+    expect(lastAcceptedOn([], n1, today), isNull);
+    expect(
+        lastAcceptedOn([
+          d(n1, acc, back(9)),
+          d(n1, acc, back(3)),
+          d(n1, acc, back(5)),
+          d(n1, stop, back(1)),
+          d(n3, acc, today),
+        ], n1, today),
+        back(3));
+    expect(lastAcceptedOn([d(n1, notNow, today)], n1, today), isNull);
+    expect(lastAcceptedOn([d(n1, acc, today)], n1, today), today);
+    // A clock set back, an unreadable day: as the engine, nothing holds.
+    expect(lastAcceptedOn([d(n1, acc, ahead(1))], n1, today), isNull);
+    expect(lastAcceptedOn([d(n1, acc, '')], n1, today), isNull);
+  });
+
   test('accepted holds back the code whatever the key', () {
     expect(open([p(n3, 'new')], [d(n3, acc, back(1), key: 'old')]), isEmpty);
   });

@@ -15420,6 +15420,9 @@ concepts:
       - file: lib/core/services/workout_schedule_read_service.dart
         method_or_widget: repeatMinutesRose (pure)
         semantic: true only for an int stored session_minutes below the new minutes
+      - file: lib/features/train/services/session_length_reader.dart
+        method_or_widget: phaseBuiltFor
+        semantic: AS5b-3 (dark), the T2 suggestion is raised only while this equals the profile's length; null under disable_adherence_gate
       - file: lib/shared/repositories/plan_engine/periodization_engine.dart
         method_or_widget: _weekTwoGains (appendedA/B) / weekTwoGains
         semantic: trailing appended rows are budgeted but kept out of rank and lead, visited last; the reserve's source
@@ -23811,6 +23814,9 @@ concepts:
       - file: lib/features/profile/screens/edit_profile_screen.dart
         method: _save
         semantic: writes session_duration_minutes from the picker (initial value SessionBudget.initialSessionDuration, level-capped; options sessionDurationOptions, reset sessionDurationForExperience)
+      - file: lib/features/profile/widgets/proposal_cards.dart
+        method: _planShorter
+        semantic: AS5b-3 (dark, enable_proposals), the accept of the T2 suggestion through updateProfileIf, only while the stored length still resolves to the one the card spoke of
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         method: _syncOnboardingToSupabase
         semantic: carries the field in the onboarding payload
@@ -23851,9 +23857,13 @@ concepts:
       - file: lib/features/profile/screens/edit_profile_screen.dart
         method: initState (SessionBudget.initialSessionDuration)
         semantic: the picker's initial value, through the same resolution the generator uses (level-capped, OI-488); _originalSessionDuration is the RAW resolved value
+      - file: lib/features/profile/providers/proposals_provider.dart
+        method: sessionLengthCandidateProvider (SessionBudget.initialSessionDuration)
+        semantic: AS5b-3 (dark), the length the T2 suggestion starts from; compared with last_phase_profile session_minutes, what the phase was built for
     contract_test_path: test/plan_engine_v4/session_minutes_resolution_test.dart
     additional_tests:
       - test/contracts/session_minutes_by_level_test.dart  # OI-488 (Unit 3B): minutesForLevel table, every reader, the Edit Profile chips
+      - test/contracts/session_length_card_behavioral_test.dart  # AS5b-3: the T2 suggestion's write, and the next phase built with it
 
   # Generator Unit 3B (OI-487, founder d4 / d69 / d71 / d72, 2026-11-16, diagnose 21da5f): a stored legacy goal is
   # moved to the goal that replaced it.
@@ -26120,7 +26130,7 @@ concepts:
         fields_read: [type, v, sessions]
         notes: >-
           a malformed value, another type or version reads as no sessions; an unreadable entry is skipped. No
-          screen reads the store; two cards do: liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2; scan in test/contracts/session_changes_walks_and_scans_test.dart).
+          screen reads the store; three cards do: liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2), phaseSessions (AS5b-3; scan in test/contracts/session_changes_walks_and_scans_test.dart).
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
         method: _syncSessionChanges
@@ -26135,6 +26145,12 @@ concepts:
         semantic: the-sets-planned-and-done-of-35-days
         fields_read: [sessions]
         notes: planned, final and readiness_drop by slot (liftSetsOf in volume_step.dart), AS5c-2.
+      - file: lib/features/train/services/session_length_reader.dart
+        line_range: 1-9999
+        method: phaseSessions
+        semantic: the-sets-left-at-the-end-in-the-current-phase
+        fields_read: [sessions]
+        notes: planned, final and readiness (sessionSetsOf in session_length.dart), AS5b-3.
       - file: lib/features/train/services/swapped_away_reader.dart
         line_range: 1-9999
         method: liftsSwappedAway
