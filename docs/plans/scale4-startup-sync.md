@@ -1,6 +1,6 @@
 # Scale Phase 4: the reload in one trip
 
-Status: v3, after review rounds 1 and 2. No code. Tier: platform (sync, schema). Every migration and deploy: shown first, applied only on the founder's go.
+Status: v3, after review rounds 1 and 2. Step 4a-1 is built (pull request 616), nothing is live. Tier: platform (sync, schema). Every migration and deploy: shown first, applied only on the founder's go.
 Founder's outline (2026-12-22): a full restore only when the phone is empty or another account signs in; `updated_at` and `deleted_at` on the synced tables; `sync_since(cursor)`; a new device first gets 90 days. Target: 1 or 2 small requests per opening, Home in about 1 s.
 Founder's decisions 2026-12-23: the logo screen about 1 s instead of 3 for people whose data is on the phone; a reload may be skipped for 30 minutes (no longer needed by this version).
 
