@@ -8,6 +8,13 @@ deciders: Upendra
 
 # ADR-0017: Single-call restore via a service-role Edge Function
 
+> **Amended in part, 2026-12-23 (scale phase 4a-1, `docs/plans/scale4-startup-sync.md`).** The Edge Function now first asks
+> an RPC with the CALLER'S rights, `public.restore_bundle()`: the choice alternative 1 rejected. What changed is the
+> measurement: the time went into about 60 trips to the database (13 to 48 s), not into the rows (0.4 s in one statement on
+> live data). The reason for the rejection, the 8 s limit of `authenticated`, still holds, so it is covered: a statement that
+> runs into it (57014) or has more than 8 MB to send falls back to the service-role reads described here. They, the shape of
+> the bundle and the client's checks are unchanged.
+
 ## Context
 
 The gated restore (`restoreFromCloudForUser`, run every login) fires **~27 independent

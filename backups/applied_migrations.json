@@ -1762,5 +1762,14 @@
     "diagnose": "n/a",
     "slug": "user_proposal_decisions",
     "note": "AS3b-1 (founder go in chat 2026-12-22). New empty table public.user_proposal_decisions: one row per tap on a suggestion card, per change taken back, per measured outcome. Own-row select and insert for authenticated, no update or delete for clients, FK cascade from users, updated_at / deleted_at / index (user_id, updated_at) for the later incremental pull, one outcome per accept (partial unique index), touch trigger function in private (SECURITY INVOKER, no client execute), one DO block with lock_timeout 5s and a privilege self-check. Reviewed as the draft test/sql/user_proposal_decisions_draft.sql (two review rounds and a confirming pass), copied byte for byte (cmp identical; the file keeps the draft's DRAFT header line), rehearsed on these exact bytes in local docker (test/sql/user_proposal_decisions_local.sh: 52 red mutant runs, 0 survived). Applied via MCP apply_migration (schema_migrations version 20261222124637, stored statement 5945 bytes, md5 equal to the file). Live read after: 13 columns, primary key, foreign key, 7 checks, 3 indexes, RLS on, relacl {postgres=arwdDxtm,service_role=arwdDxtm,authenticated=ar}, no anon entry, 2 policies, 1 trigger, 0 rows, 60 public tables (59 before). Rollback: inline (drop the table, then the function)."
+  },
+  {
+    "migration": "219",
+    "applied_at": "2026-12-23T20:58:19+05:30",
+    "hash": "sha256:9de5bfa8c871c2b29d86006af79dea5fcced4dbdb3553a4956fe35d18784781f",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "n/a",
+    "slug": "restore_bundle",
+    "note": "Scale phase 4a-1 (founder go in chat 2026-12-23, after seeing the SQL). One new read-only function public.restore_bundle(): the 31 parts of a full reload for the signed-in user in one statement, SECURITY INVOKER, no parameter, EXECUTE for authenticated only. No table, row, column or policy touched. Reviewed as the draft supabase/local/drafts/restore_bundle.sql (two plan rounds, two code review seats, docs/reviews/dc3eb5b16-review.md), copied byte for byte (cmp identical), proven equal to the 31 reads on the throwaway database (scripts/ci/restore_bundle_check.py, CI green on 6ec68d852). Applied via MCP apply_migration (schema_migrations version 20261223152819, stored statement 10105 bytes, md5 equal to the file). Live read after: acl {postgres=X,authenticated=X}, anon and service_role refused; as the founder's account with row security: 31 keys, 1.93 MB, 587 ms first call, 76 ms second, row counts equal to the tables. Not used by anything until restore-user-snapshot is deployed. Rollback: inline (DROP FUNCTION)."
   }
 ]

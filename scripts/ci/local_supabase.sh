@@ -4,6 +4,8 @@
 #   local_supabase.sh compare   dump it with the live queries; any difference fails
 #   local_supabase.sh migrate   apply the repository's migrations that are newer than the structure file, then
 #                               check the columns against backups/live_schema_columns.json
+#                               (and supabase/local/drafts/, see there)
+#   local_supabase.sh bundle    the reload in one statement against its reads (restore_bundle_check.py)
 #   local_supabase.sh user      create the QA user and print KEY=value lines for the tests
 # Holds no live secret and needs no login.
 set -euo pipefail
@@ -75,6 +77,12 @@ migrate() {
     psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "$file"
   done <<< "$list"
   echo "newer migrations applied: $(grep -c . <<< "$list" || true)"
+  # A migration under review cannot be in supabase/migrations/ before it is live (supabase/migrations/CLAUDE.md).
+  for file in "$ROOT"/supabase/local/drafts/*.sql; do
+    [ -e "$file" ] || continue
+    echo "apply the draft $(basename "$file")"
+    psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "$file"
+  done
   psql "$DB" -X -q -c "NOTIFY pgrst, 'reload schema'"
   psql "$DB" -X -At -F, -c "select table_name, column_name from information_schema.columns where table_schema = 'public'" > "$WORK/columns.csv"
   python3 - "$ROOT/backups/live_schema_columns.json" "$WORK/columns.csv" <<'PY'
@@ -90,6 +98,16 @@ if missing:
     sys.exit(f"columns in live_schema_columns.json that this database lacks: {missing}")
 print("every column in live_schema_columns.json is here")
 PY
+}
+
+bundle() {
+  eval "$(cd "$WORK" && supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+  python3 "$ROOT/scripts/ci/restore_bundle_check.py" "$API_URL" "$ANON_KEY" "$SERVICE_ROLE_KEY" "$ADMIN" && return 0
+  local part
+  for part in rest db edge_runtime; do
+    echo "== the last lines of $part"; docker logs --tail 25 "supabase_${part}_avya-ci" 2>&1 | cut -c1-300 | grep -viE 'key|secret|eyJ' || true
+  done
+  return 1
 }
 
 user() {
