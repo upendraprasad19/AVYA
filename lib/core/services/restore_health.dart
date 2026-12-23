@@ -23,7 +23,7 @@ class RestoreIssue {
 }
 
 /// Why the last tap on Retry did not start a reload.
-enum RestoreRetryNote { none, unreachable, tooSoon }
+enum RestoreRetryNote { none, unreachable, tooSoon, running, inWorkout }
 
 @immutable
 class RestoreStatus {
@@ -101,9 +101,10 @@ class RestoreHealth {
   DateTime? _lastEnd;
   int _autoAttempts = 0;
   bool _retrying = false;
+  Timer? _noteTimer;
   late double _roll;
 
-  /// [busy]: true while an automatic reload would be in the way (a workout).
+  /// [busy]: true while a reload would be in the way (a workout is open).
   void bind({
     required Future<bool> Function() probe,
     required Future<void> Function() restoreAndHeal,
@@ -164,16 +165,18 @@ class RestoreHealth {
 
   /// The Hive boxes were opened for [owner], or closed (null). Runs of any other
   /// account can no longer report, also not after a return to that account. A run
-  /// of [owner] itself goes on: the reload at launch begins BEFORE it opens the
-  /// boxes, and that opening arrives here.
-  void ownerChanged(String? owner) {
-    _running.removeWhere((_, run) => run.uid != owner);
+  /// of [owner] or of the live user goes on: the reload at launch begins BEFORE
+  /// it opens the boxes, and that opening arrives here, after the closing of a
+  /// previous account's boxes when those were still open.
+  void ownerChanged(String? owner, {required String? liveUid}) {
+    _running.removeWhere((_, run) => run.uid != owner && run.uid != liveUid);
     if (owner == _owner) return;
     _owner = owner;
     _generation++;
     _lastEnd = null;
     _autoAttempts = 0;
     _retrying = false;
+    _noteTimer?.cancel();
     status.value = const RestoreStatus();
   }
 
@@ -188,17 +191,25 @@ class RestoreHealth {
     final restoreAndHeal = _restoreAndHeal;
     if (probe == null || restoreAndHeal == null) return;
     if (!SyncFlags.restoreHonestResultEnabled || status.value.issue == null) return;
-    if (_retrying || isRestoring) return;
+    if (_retrying) return;
+    if (isRestoring) {
+      if (manual) _say(RestoreRetryNote.running);
+      return;
+    }
     final sinceEnd = _lastEnd == null ? null : _clock().difference(_lastEnd!);
     if (manual) {
       if (sinceEnd != null && !sinceEnd.isNegative && sinceEnd < manualGap) {
-        _emit(issue: status.value.issue, note: RestoreRetryNote.tooSoon);
+        _say(RestoreRetryNote.tooSoon);
         return;
       }
     } else {
-      if (!SyncFlags.restoreAutoRetryEnabled || (_busy?.call() ?? false)) return;
+      if (!SyncFlags.restoreAutoRetryEnabled) return;
       // A clock set back must not stop the retries for good.
       if (sinceEnd != null && !sinceEnd.isNegative && sinceEnd < _autoGap) return;
+    }
+    if (_isBusy) {
+      if (manual) _say(RestoreRetryNote.inWorkout);
+      return;
     }
 
     // Set before the first await, so a second tap or resume cannot pass the
@@ -227,7 +238,7 @@ class RestoreHealth {
       if (generation == _generation) {
         _retrying = false;
         _roll = _random();
-        _emit(issue: status.value.issue, note: note);
+        _say(note);
       }
       unawaited(ErrorTelemetry.logEvent('restore_retry',
           message: 'trigger=${manual ? 'manual' : 'auto'} result=$result'));
@@ -241,7 +252,26 @@ class RestoreHealth {
     return base * (0.7 + 0.6 * _roll);
   }
 
+  /// A check that cannot answer counts as busy: a reload can wait.
+  bool get _isBusy {
+    try {
+      return _busy?.call() ?? false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Answers a tap. The words go again once another tap would be accepted.
+  void _say(RestoreRetryNote note) {
+    _emit(issue: status.value.issue, note: note);
+    if (note == RestoreRetryNote.none) return;
+    _noteTimer = Timer(manualGap, () {
+      if (!_retrying) _emit(issue: status.value.issue);
+    });
+  }
+
   void _emit({required RestoreIssue? issue, RestoreRetryNote note = RestoreRetryNote.none}) {
+    _noteTimer?.cancel();
     status.value = RestoreStatus(
       issue: issue,
       lastOkAt: issue == null ? null : _readLastOk(),

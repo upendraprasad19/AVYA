@@ -283,7 +283,8 @@ class SyncService {
     _restoreSettledUserId = null;
     _lastRestoreWithheldReason = null;
     // A reload of another account may no longer report.
-    RestoreHealth.instance.ownerChanged(HiveUserSession.currentOwnerFullId);
+    RestoreHealth.instance.ownerChanged(HiveUserSession.currentOwnerFullId,
+        liveUid: _liveUserId);
     // Step 4b (OI-577): per-account custom-food state; up here so nothing
     // below can throw first (the slot reset only clears the tail).
     PendingCustomFoodDeletes.resetForUser();

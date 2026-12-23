@@ -11,11 +11,11 @@ symptom: |
 concept: restore_health
 sot_registry_entry: restore_health
 writers:
-  - { file: lib/core/services/sync_service.dart, method_or_widget: "_safeRestoreOp: catches every step's error and timeout and completes normally", line: 708 }
-  - { file: lib/core/services/sync_service.dart, method_or_widget: "_finishRestore (new): the end of both paths, which logged status=success and returned RestoreResult.success() whatever had failed", line: 2592 }
-  - { file: lib/core/services/restore_health.dart, method_or_widget: "RestoreHealth.end (new): the one writer of the issue and of restore_last_ok_at", line: 132 }
+  - { file: lib/core/services/sync_service.dart, method_or_widget: "_safeRestoreOp: catches every step's error and timeout and completes normally", line: 3276 }
+  - { file: lib/core/services/sync_service.dart, method_or_widget: "_finishRestore (new): the end of both paths, which logged status=success and returned RestoreResult.success() whatever had failed", line: 2593 }
+  - { file: lib/core/services/restore_health.dart, method_or_widget: "RestoreHealth.end (new): the one writer of the issue and of restore_last_ok_at", line: 133 }
 readers:
-  - { file: lib/core/services/sync_service.dart, method_or_widget: "restoreFromCloudForUser: title heal, goal heal, proposal decisions, settled marker", line: 2309 }
+  - { file: lib/core/services/sync_service.dart, method_or_widget: "restoreFromCloudForUser: title heal, goal heal, proposal decisions, settled marker", line: 2310 }
   - { file: lib/features/auth/screens/restoring_screen.dart, method_or_widget: "background restore: runs the heal", line: 337 }
   - { file: lib/features/home/widgets/restore_issue_banner.dart, method_or_widget: "RestoreIssueBanner (new)", line: 16 }
 hive_key_prefix: "restore_last_ok_at"
@@ -28,8 +28,8 @@ contract_test_path: test/sync/restore_honest_result_test.dart
 ist_handling: ["RestoreCopy.when shows the stored UTC time as IST through istDateOf / istDateStr"]
 provider_invalidations: []
 telemetry_op_types:
-  success: [restore_completed]
-  failure: [restore_completed, restore_retry]
+  success: [restore_completed, restore_retry]
+  failure: [restore_completed]
 cross_account_guard: "RestoreHealth.end counts only when no account change ended the run and its uid is both the live user and the open Hive owner; the banner compares the issue's uid with the open owner."
 forbidden_patterns_checked:
   - { pattern: "a full-restore exit that returns RestoreResult.success() without asking RestoreFailureCollector.current", absent: true, scope: "lib/core/services/sync_service.dart" }
@@ -38,7 +38,7 @@ proposed_fix: |
 regression_test_planned: |
   test/sync/restore_honest_result_test.dart (the real restore against the stub server, both paths), test/sync/restore_health_test.dart (simulated clock), test/widgets/restore_issue_banner_test.dart. Changed: streak_reckon_restore_settled_behavioral_test (b, b-*), restore_legacy_single_plan_fetch_test (two cases) and telemetry_event_kinds_test asserted or allowed the old result.
 mutation_proof: |
-  Rule 21: 24 mutants, each applied (the script refuses one whose text is absent) and restored; every one reddened 1 to 5 tests. Among them: partial returned as success (5 red), the switch ignored, end not reported, the launch run dropped when the boxes open, an old account's run reporting after A-B-A, the live user or the open owner not checked, no latch, a start beside a running restore, no second check after the probe, no probe, no gap, a gap that never grows or never resets, a retry in a workout, no heal after a partial restore, another account's banner.
+  Rule 21: 24 mutants, each applied (the script refuses one whose text is absent) and restored; every one reddened 1 to 5 tests. Among them: partial returned as success (5 red), the switch ignored, end not reported, the launch run dropped when the boxes open, an old account's run reporting after A-B-A, the live user or the open owner not checked, no latch, a start beside a running restore, no second check after the probe, no probe, no gap, a gap that never grows or never resets, a retry in a workout, no heal after a partial restore, another account's banner. After the code review 15 more (each reddened at least one test) for the rules it changed or found untested. No automated test waits out the real 45 s ceiling: a timed-out step takes the same catch as a failed one, and the browser check held the reads for it.
 impact_analysis: |
   About one restore in seven now returns partial: the title heal, goal heal and proposal decisions wait for the next complete restore (all repeatable), the streak marker rule is unchanged. restore_completed rows with status=partial count as errors. A step that is not in the critical set (nutrition logs, weight, water) does not make a restore partial, by the founder's definition. A retry is at most one full restore per gap.
 touched_layers_checked:

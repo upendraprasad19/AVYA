@@ -16,6 +16,10 @@ abstract final class RestoreCopy {
         return "Still can't reach the server. Try again in a minute.";
       case RestoreRetryNote.tooSoon:
         return 'That was just tried. Give it a minute, then try again.';
+      case RestoreRetryNote.running:
+        return 'A refresh is already running.';
+      case RestoreRetryNote.inWorkout:
+        return 'Finish your workout first, then tap Retry.';
       case RestoreRetryNote.none:
         break;
     }
@@ -23,6 +27,8 @@ abstract final class RestoreCopy {
         ? "Couldn't refresh your data."
         : "Couldn't refresh some of your data.";
     final at = status.lastOkAt;
+    // A stored day after today means the phone's clock is behind: name no time.
+    if (at != null && istDateStr(at).compareTo(istDateStr(now)) > 0) return what;
     return at == null ? what : '$what Last refreshed ${when(at, now: now)}.';
   }
 

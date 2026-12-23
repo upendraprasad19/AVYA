@@ -16,7 +16,10 @@ class _Rig {
   _Rig(this.async) {
     health = RestoreHealth(
         clock: () => start.add(async.elapsed).add(skew),
-        random: () => roll,
+        random: () {
+          rolls++;
+          return roll;
+        },
         readLastOk: () => stamp,
         saveLastOk: (at) => stamp = at)
       ..bind(
@@ -28,9 +31,9 @@ class _Rig {
           restores++;
           return restore();
         },
-        busy: () => busy,
+        busy: () => busy ?? (throw StateError('closed box')),
       )
-      ..ownerChanged(_a);
+      ..ownerChanged(_a, liveUid: null);
   }
   final FakeAsync async;
   final start = DateTime.utc(2026, 12, 23, 1);
@@ -39,8 +42,9 @@ class _Rig {
   late final RestoreHealth health;
   DateTime? stamp;
   int probes = 0;
+  int rolls = 0;
   int restores = 0;
-  bool busy = false;
+  bool? busy = false;
   Future<bool> Function() probe = () async => true;
   Future<void> Function() restore = () async {};
 
@@ -118,22 +122,22 @@ void main() {
       expect(r.stamp, isNull);
     });
     rig('the reload at launch reports although the boxes open during it', (r) {
-      r.health.ownerChanged(null);
+      r.health.ownerChanged(null, liveUid: null);
       final t = r.health.begin(_a);
-      r.health.ownerChanged(_a);
+      r.health.ownerChanged(_a, liveUid: null);
       r.health.end(t, liveUid: _a, ownerUid: _a, outcome: RestoreOutcome.partial, failedOps: _ops);
       expect(r.status.issue, isNotNull);
     });
     rig('A, B, A: the first run of A stays silent', (r) {
       final t = r.health.begin(_a);
-      r.health.ownerChanged('user-b');
-      r.health.ownerChanged(_a);
+      r.health.ownerChanged('user-b', liveUid: null);
+      r.health.ownerChanged(_a, liveUid: null);
       r.health.end(t, liveUid: _a, ownerUid: _a, outcome: RestoreOutcome.success);
       expect(r.stamp, isNull);
       expect(r.health.isRestoring, isFalse);
     });
     test('the time is kept in the account\'s own box, in UTC', () async {
-      final health = RestoreHealth(clock: () => DateTime.utc(2026, 12, 23, 1))..ownerChanged(_a);
+      final health = RestoreHealth(clock: () => DateTime.utc(2026, 12, 23, 1))..ownerChanged(_a, liveUid: null);
       void run(RestoreOutcome o) =>
           health.end(health.begin(_a), liveUid: _a, ownerUid: _a, outcome: o);
       run(RestoreOutcome.success);
@@ -141,9 +145,35 @@ void main() {
       run(RestoreOutcome.failed);
       expect(health.status.value.lastOkAt, DateTime.utc(2026, 12, 23, 1));
     });
+    rig('the reload of B reports although it began with the boxes of A open', (r) {
+      final t = r.health.begin('user-b');
+      r.health.ownerChanged(null, liveUid: 'user-b');
+      r.health.ownerChanged('user-b', liveUid: 'user-b');
+      r.health.end(t, liveUid: 'user-b', ownerUid: 'user-b', outcome: RestoreOutcome.partial, failedOps: _ops);
+      expect(r.status.issue?.uid, 'user-b');
+    });
+    rig('the same account again changes nothing', (r) {
+      r.run(RestoreOutcome.partial);
+      r.health.ownerChanged(_a, liveUid: _a);
+      expect(r.status.issue, isNotNull);
+      r.resume();
+      expect(r.probes, 0, reason: 'the gap still runs');
+    });
+    rig('another account starts with its own first gap', (r) {
+      r
+        ..ending(RestoreOutcome.partial)
+        ..run(RestoreOutcome.partial)
+        ..wait(const Duration(minutes: 10))
+        ..resume(); // the next gap of A is 20 minutes
+      r.health.ownerChanged('user-b', liveUid: 'user-b');
+      r.run(RestoreOutcome.partial, uid: 'user-b', live: 'user-b', owner: 'user-b');
+      r.wait(const Duration(minutes: 10));
+      r.resume();
+      expect(r.restores, 2);
+    });
     rig('an account change clears the issue', (r) {
       r.run(RestoreOutcome.partial);
-      r.health.ownerChanged(null);
+      r.health.ownerChanged(null, liveUid: null);
       expect(r.status.issue, isNull);
     });
     test('the switch keeps it silent and writes no time', () async {
@@ -222,7 +252,7 @@ void main() {
           readLastOk: () => null,
           saveLastOk: (_) {})
         ..bind(probe: r.probe, restoreAndHeal: () async => r.restores++, busy: () => false)
-        ..ownerChanged(_a);
+        ..ownerChanged(_a, liveUid: null);
       early.end(early.begin(_a), liveUid: _a, ownerUid: _a, outcome: RestoreOutcome.failed);
       r.wait(const Duration(minutes: 6, seconds: 59));
       unawaited(early.onResumed());
@@ -232,6 +262,57 @@ void main() {
       unawaited(early.onResumed());
       r.async.flushMicrotasks();
       expect(r.restores, 1);
+    });
+    rig('asking again does not roll again; an attempt does', (r) {
+      r
+        ..run(RestoreOutcome.partial)
+        ..wait(const Duration(minutes: 5));
+      final before = r.rolls;
+      for (var i = 0; i < 5; i++) {
+        r.resume();
+      }
+      expect(r.rolls, before);
+      r
+        ..wait(const Duration(minutes: 5))
+        ..resume();
+      expect(r.rolls, before + 1);
+    });
+    rig('the longest roll is 13 minutes', (r) {
+      r
+        ..roll = 1
+        ..run(RestoreOutcome.success, ops: {})
+        ..run(RestoreOutcome.partial)
+        ..wait(const Duration(minutes: 10))
+        ..resume(); // still the first roll, 0.5: one attempt, then a roll of 1
+      expect(r.restores, 1);
+      r
+        ..run(RestoreOutcome.success, ops: {})
+        ..run(RestoreOutcome.partial)
+        ..wait(const Duration(minutes: 12, seconds: 59))
+        ..resume();
+      expect(r.restores, 1);
+      r
+        ..wait(const Duration(seconds: 1))
+        ..resume();
+      expect(r.restores, 2);
+    });
+    rig('a tap does not lengthen the gap', (r) {
+      r
+        ..ending(RestoreOutcome.partial)
+        ..run(RestoreOutcome.partial)
+        ..wait(const Duration(minutes: 1))
+        ..tap()
+        ..wait(const Duration(minutes: 10))
+        ..resume();
+      expect(r.restores, 2);
+    });
+    rig('a workout check that cannot answer means no', (r) {
+      r
+        ..run(RestoreOutcome.partial)
+        ..busy = null
+        ..wait(const Duration(minutes: 10))
+        ..resume();
+      expect(r.probes, 0);
     });
     rig('not during a workout', (r) {
       r
@@ -300,11 +381,38 @@ void main() {
       r.tap();
       expect(r.restores, 1);
     });
+    rig('not in a workout, and it says so', (r) {
+      r
+        ..run(RestoreOutcome.partial)
+        ..busy = true
+        ..wait(const Duration(minutes: 1))
+        ..tap();
+      expect(r.probes, 0);
+      expect(r.status.note, RestoreRetryNote.inWorkout);
+    });
+    rig('the answer to a tap goes away by itself', (r) {
+      r
+        ..run(RestoreOutcome.partial)
+        ..tap()
+        ..wait(const Duration(seconds: 29));
+      expect(r.status.note, RestoreRetryNote.tooSoon);
+      r.wait(const Duration(seconds: 1));
+      expect(r.status.note, RestoreRetryNote.none);
+      expect(r.status.issue, isNotNull);
+    });
+    rig('a clock set back does not block the button', (r) {
+      r
+        ..run(RestoreOutcome.partial)
+        ..skew = const Duration(hours: -3)
+        ..tap();
+      expect(r.restores, 1);
+    });
     rig('never beside a running reload, until that one is 15 minutes old', (r) {
       r.run(RestoreOutcome.partial);
       r.health.begin(_a);
       r.wait(const Duration(minutes: 14));
       r.tap();
+      expect(r.status.note, RestoreRetryNote.running);
       r.resume();
       expect(r.probes, 0);
       r.wait(const Duration(minutes: 1));
@@ -341,7 +449,7 @@ void main() {
       final gate = Completer<void>();
       r.restore = () => gate.future;
       r.tap();
-      r.health.ownerChanged('user-b');
+      r.health.ownerChanged('user-b', liveUid: null);
       gate.complete();
       r.async.flushMicrotasks();
       expect(r.status.issue, isNull);
@@ -353,7 +461,23 @@ void main() {
         ..run(RestoreOutcome.partial)
         ..wait(const Duration(minutes: 1))
         ..tap();
-      expect(events, ['restore_retry trigger=manual result=restored']);
+      r
+        ..ending(RestoreOutcome.partial)
+        ..run(RestoreOutcome.partial)
+        ..wait(const Duration(minutes: 10))
+        ..resume()
+        ..probe = (() async => false)
+        ..wait(const Duration(minutes: 20))
+        ..resume()
+        ..probe = (() async => throw StateError('x'))
+        ..wait(const Duration(minutes: 20))
+        ..resume();
+      expect([for (final e in events) if (e.startsWith('restore_retry ')) e.substring(14)], [
+        'trigger=manual result=restored',
+        'trigger=auto result=still_incomplete',
+        'trigger=auto result=unreachable',
+        'trigger=auto result=threw',
+      ]);
     });
   });
 }

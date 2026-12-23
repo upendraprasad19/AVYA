@@ -23,7 +23,6 @@ import 'features/home/providers/home_provider.dart';
 import 'features/nutrition/providers/nutrition_provider.dart';
 import 'features/profile/providers/profile_provider.dart';
 import 'features/train/providers/train_provider.dart' show activeWorkoutProvider;
-import 'features/train/services/active_workout_persistence.dart';
 
 /// Root widget. Uses ConsumerStatefulWidget so it can attach the
 /// [DayRolloverObserver] which needs a [WidgetRef] to invalidate providers.
@@ -46,9 +45,7 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     RestoreHealth.instance.bind(
       probe: SyncService.instance.probeBackendReachable,
       restoreAndHeal: restoreAndHealForRetry,
-      busy: () =>
-          ref.read(activeWorkoutProvider).hasInProgressSession &&
-          ActiveWorkoutPersistence.readState() != null,
+      busy: () => ref.read(activeWorkoutProvider).hasInProgressSession,
     );
     _resumeListener = AppLifecycleListener(
         onResume: () => unawaited(RestoreHealth.instance.onResumed()));

@@ -37,9 +37,14 @@ void main() {
     expect(code, contains('RestoreHealth.instance.bind('));
     expect(code, contains('probe: SyncService.instance.probeBackendReachable'));
     expect(code, contains('restoreAndHeal: restoreAndHealForRetry'));
-    expect(code, contains('hasInProgressSession'));
+    expect(code, contains('busy: () => ref.read(activeWorkoutProvider).hasInProgressSession,'));
     expect(code, contains('onResume: () => unawaited(RestoreHealth.instance.onResumed())'));
     expect(code, contains('_resumeListener?.dispose()'));
+  });
+
+  test('the background restore heals whenever the restore reached its end', () {
+    expect(_code('lib/features/auth/screens/restoring_screen.dart'),
+        contains('if (result.reachedEnd) _healAfterRestoreInBackground();'));
   });
 
   test('Home shows the banner, above the streak warning', () {

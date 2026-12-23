@@ -35,12 +35,22 @@ void main() {
       expect(line(const RestoreStatus(issue: _part, note: RestoreRetryNote.tooSoon)),
           'That was just tried. Give it a minute, then try again.');
     });
+    test('the other answers to a tap', () {
+      expect(line(const RestoreStatus(issue: _part, note: RestoreRetryNote.running)), 'A refresh is already running.');
+      expect(line(const RestoreStatus(issue: _part, note: RestoreRetryNote.inWorkout)),
+          'Finish your workout first, then tap Retry.');
+    });
+    test('a time after today (the phone clock is behind) is not named', () {
+      expect(line(RestoreStatus(issue: _whole, lastOkAt: DateTime.utc(2026, 12, 24, 6))), "Couldn't refresh your data.");
+      expect(line(RestoreStatus(issue: _whole, lastOkAt: DateTime.utc(2026, 12, 23, 9))), contains('today'));
+    });
     test('the time is IST, whatever the phone says', () {
       String when(DateTime at) => RestoreCopy.when(at, now: now);
       expect(when(DateTime.utc(2026, 12, 22, 18, 30)), 'today 12:00\u00A0AM');
       expect(when(DateTime.utc(2026, 12, 22, 18, 29)), 'yesterday 11:59\u00A0PM');
       expect(when(DateTime.utc(2026, 12, 23, 6, 30)), 'today 12:00\u00A0PM');
       expect(when(DateTime.utc(2026, 12, 18, 6)), '18 Dec');
+      expect(RestoreCopy.when(DateTime.utc(2026, 12, 31, 6), now: DateTime.utc(2027, 1, 1, 6)), 'yesterday 11:30\u00A0AM');
     });
   });
 
@@ -77,6 +87,10 @@ void main() {
     health.status.value = const RestoreStatus(issue: _whole, retrying: true);
     await tester.pump();
     expect(find.text('Refreshing your data…'), findsOneWidget);
+    expect(
+        tester.widget<Semantics>(find.ancestor(of: find.text('Refreshing your data…'), matching: find.byType(Semantics)).first)
+            .properties.liveRegion,
+        isTrue);
     expect(find.text('Retry'), findsNothing);
     health.status.value = const RestoreStatus();
     await tester.pump();
@@ -91,6 +105,7 @@ void main() {
       const RestoreStatus(issue: _part, retrying: true),
       const RestoreStatus(issue: _part, note: RestoreRetryNote.unreachable),
       const RestoreStatus(issue: _part, note: RestoreRetryNote.tooSoon),
+      const RestoreStatus(issue: _part, note: RestoreRetryNote.inWorkout),
     ]) {
       await pump(tester, s, scale: 1.5);
       expect(tester.takeException(), isNull);

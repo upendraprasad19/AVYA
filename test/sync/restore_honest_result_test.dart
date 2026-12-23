@@ -28,8 +28,8 @@ void main() {
     h.server.clear();
     completed.clear();
     sync.debugSetRestoreSettledUserIdForTest(null);
-    RestoreHealth.instance.ownerChanged(null);
-    RestoreHealth.instance.ownerChanged(HiveUserSession.currentOwnerFullId);
+    RestoreHealth.instance.ownerChanged(null, liveUid: null);
+    RestoreHealth.instance.ownerChanged(HiveUserSession.currentOwnerFullId, liveUid: null);
     ErrorTelemetry.debugOnLogEventForTests = (op, {String? message}) {
       if (op == 'restore_completed') completed.add(message ?? '');
     };
@@ -37,7 +37,7 @@ void main() {
   tearDown(() async {
     ErrorTelemetry.debugOnLogEventForTests = null;
     sync.debugSetRestoreSettledUserIdForTest(null);
-    RestoreHealth.instance.ownerChanged(null);
+    RestoreHealth.instance.ownerChanged(null, liveUid: null);
     await h.tearDown();
   });
 

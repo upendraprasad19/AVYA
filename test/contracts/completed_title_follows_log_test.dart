@@ -306,6 +306,11 @@ void main() {
           SyncService.shouldHealAfterRestore(RestoreResult.failed('x')),
           isFalse,
         );
+        expect(
+          SyncService.shouldHealAfterRestore(
+              RestoreResult.partial({'restore_workout_logs'})),
+          isFalse,
+        );
 
         await box().put(sKey, row());
         await box().put(wKey, wlog());
