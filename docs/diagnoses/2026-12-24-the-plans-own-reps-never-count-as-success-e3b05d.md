@@ -61,8 +61,13 @@ regression_test_planned: >
 impact_analysis: >
   Starting weights rise a small step per phase for people who follow the plan; nobody
   gets less than before (compared on every lift of plans for 3 to 6 days). Building the
-  plan again in the middle of a phase starts from the last logged session, as before. The
+  plan again in the middle of a phase starts from the last logged session, as before, and
+  now gives the small step for it too: one per logged session, in the plan preview and the
+  coach's log sheet only (the workout screen prefills the last logged weight). The
   frozen comparison with the old resolver runs with the switch off and is unchanged.
+known_limit: >
+  A stored row without reps is restored as '10' (sync_workout.dart, template_service.dart), so
+  it reads as asked 10; held inside the range, the worst case is one small step too early.
 touched_layers_checked:
   - { tier: 1, status: fixed_in_this_batch, evidence: "next_load.dart, asked_reps_reader.dart, progression_resolver.dart, train_provider.dart; the tests above" }
   - { tier: 2, status: verified, evidence: "real Hive rows from the plan writer and the log writer" }
