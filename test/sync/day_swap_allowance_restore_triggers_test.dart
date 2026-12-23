@@ -87,6 +87,19 @@ void main() {
     expect(allowance.current(week, isPro: true).used, 2);
   });
 
+  test('one app start asks once: the reload did, the launch restore it covers '
+      'does not (scale phase 4a-2)', () async {
+    await HiveService.instance.workoutBox
+        .put('wlog_2026-01-05', {'type': 'workout_log', 'date': '2026-01-05'});
+    SyncService.instance.launchReload.expect(kTestUserId);
+    await SyncService.instance.restoreFromCloudForUser();
+    await settle(); // its answer is in: a second question would be a second read
+    await SyncService.instance.restoreIfNeededForTest(kTestUserId);
+    await settle();
+    SyncService.instance.launchReload.reset();
+    expect(reads, 1);
+  });
+
   test('two launch restores back to back both read (a restore forces past '
       'the resume throttle)', () async {
     await HiveService.instance.workoutBox

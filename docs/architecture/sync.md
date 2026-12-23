@@ -778,6 +778,9 @@ anon revoked, a no-op-suppressing touch trigger that stamps `updated_at`.
 - **Server readers:** `partial_day_loader.ts` reads today's row from this IST week's row only (the `plan_json`
   fallback and env `PARTIAL_DAY_WEEK_ROWS` are gone; live after the `workout-window-closing` / `streak-guardian`
   redeploy). The boot heal (`PlanIntegrityReconciler.reconcile`) reads `SyncService.scheduleWeeksBundle`.
+- **One reload per app start** (scale phase 4a-2): the splash announces the reload of `/restoring`; `_restoreIfNeeded`
+  (in `checkAndSync`) waits for it and reads nothing when it covers the launch restore. So the launch pushes, the weekly
+  sweep and the snapshot follow the merged cloud rows and stay out of the opening burst. `LaunchReload`, SoT `launch_reload`.
 - **One statement first** (scale phase 4a-1, `docs/plans/scale4-startup-sync.md`): `restore-user-snapshot` asks the
   database function `public.restore_bundle()` (caller's token, row security applies) before its own reads, when the app
   sends `week_rows`. Function missing, refused, switched off (`RESTORE_BUNDLE=off`), over its 8 s limit or more than 8 MB:
