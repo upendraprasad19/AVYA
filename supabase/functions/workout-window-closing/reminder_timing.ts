@@ -1,6 +1,6 @@
 /**
  * AS7 (OI-708): the workout reminder about 30 minutes before the user's usual training time. The rule, the pick, the
- * claim and the release are database functions (`supabase/local/drafts/workout_reminder_sends.sql` until its migration);
+ * claim and the release are database functions (migration 220, `workout_reminder_sends`);
  * this file only calls them. Plan: docs/plans/athlete-state-as7-server-reminder.md.
  */
 /** Built, switched off. `true` is the flip, with its own two reviews and the founder's go (plan section 9). */
