@@ -24,6 +24,7 @@ import 'package:icanbefitter/core/router/app_router.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/launch_reload.dart';
 import 'package:icanbefitter/core/services/seed_service.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
@@ -67,8 +68,20 @@ class FakeSyncService implements SyncService {
   @override
   Future<void> pushSnapshot() async => _log.lines.add('pushSnapshot');
 
+  /// The real one: whether `checkAndSync` finds the reload announced.
   @override
-  Future<void> checkAndSync() async => _log.lines.add('checkAndSync');
+  final LaunchReload<RestoreResult> launchReload =
+      LaunchReload(outcomeOf: (r) => r.outcome);
+
+  /// `launchReload.knows` at the call of [checkAndSync], per user asked.
+  bool? reloadAnnounced;
+
+  @override
+  Future<void> checkAndSync() async {
+    _log.lines.add('checkAndSync');
+    final uid = SupabaseService.instance.currentUser?.id;
+    reloadAnnounced = uid != null && launchReload.knows(uid);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

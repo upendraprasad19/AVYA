@@ -331,7 +331,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       // Trigger background sync check (weekly full sync, cross-channel pull).
       // Fire-and-forget — checkAndSync() has its own try-catch.
       // A7 / B5 D9-D10 — canonical provider path.
-      // It takes its turn at the request gate (scale phase 2a).
+      // It takes its turn at the request gate (scale phase 2a), and leaves the
+      // reading to the reload of `/restoring` (phase 4a-2).
+      final uid = SupabaseService.instance.currentUser?.id;
+      if (uid != null &&
+          !AppRouter.isPasswordRecovery &&
+          _routedToGate != false) {
+        _read(syncServiceProvider).launchReload.expect(uid);
+      }
       RequestGate.background(
           () => unawaited(_read(syncServiceProvider).checkAndSync()));
       // APK Test #3 / Obs 1: catch-up promotions for users who passed a
@@ -447,6 +454,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // OI-563: the late tail reads this to tell a user on the gate path from
     // one parked elsewhere. `/restoring?next=%2Fadmin` is the gate too.
     _routedToGate = destination.startsWith('/restoring');
+    if (_routedToGate != true) {
+      _read(syncServiceProvider).launchReload.withdraw();
+    }
     context.go(destination);
   }
 
