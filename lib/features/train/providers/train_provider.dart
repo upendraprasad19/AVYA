@@ -2749,7 +2749,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
             reason: 'persist_completion_last_invalidate'));
       }
       // A finished workout does not wait for the next quiet half minute.
-      SyncService.instance.flushPendingSyncs();
+      SyncService.instance.flushWaiting();
     }
   }
 

@@ -26,6 +26,7 @@ void main() {
         'drainTelemetryQueue',
         // H1a (Unit H, 2026-06-27) — app-pause best-effort flush.
         'flushPendingSyncs',
+        'flushWaiting',
         'initQueue',
         'pullRecentCrossChannelLogs',
         // OI-348 Landing 1a-ii: the nutrition slot pull (launch, resume).

@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/services/delayed_push.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/sync/exlog_push_tracker.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/template_identity.dart';
 
@@ -119,6 +120,31 @@ void main() {
       expect(UnsentPushes.anyOwed, isFalse);
       expect(sync.hasUnsentPushes, isFalse);
     });
+    test('the switch set later: an old mark counts no more, and a hidden tab sends nothing', () async {
+      cloudHas('cloud');
+      h.server.writeFailers['workout_templates'] = (_) => _refused;
+      await edit('mine');
+      expect(UnsentPushes.isOwed(UnsentKind.workout), isTrue);
+      final mark = UnsentPushes.fetchMark();
+      await HiveService.instance.configBox.put('disable_sync_push_delay', true);
+      expect(UnsentPushes.anyOwed, isFalse);
+      expect(UnsentPushes.protects(UnsentKind.workout, mark), isFalse);
+      sync.cancelDelayedPushes();
+      h.server.clear();
+      HiveService.instance.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      sync.flushWaiting();
+      await settle();
+      expect(h.server.requests, isEmpty, reason: 'as before 2b: only `paused` sends');
+      await sync.restoreFromCloudForUser();
+      expect(local(), 'cloud');
+    });
+    test('how long the real ones wait', () {
+      expect([for (final d in sync.debugDelays) (d.idle, d.cap)], [
+        (const Duration(seconds: 30), const Duration(seconds: 60)),
+        (const Duration(seconds: 30), const Duration(seconds: 60)),
+        (const Duration(minutes: 5), const Duration(minutes: 15)),
+      ]);
+    });
     test('leaving the app sends it, on the web too; once', () async {
       await edit('mine');
       HiveService.instance.didChangeAppLifecycleState(AppLifecycleState.hidden);
@@ -171,6 +197,26 @@ void main() {
       expect(h.server.requests.indexWhere((r) => r.isWrite && r.table == 'workout_templates'),
           lessThan(h.server.requests.indexWhere((r) => r.method == 'GET' && r.table == 'workout_logs')));
       expect(UnsentPushes.isOwed(UnsentKind.workout), isFalse);
+    });
+    test('exercise logs kept back by a running restore keep the mark', () async {
+      final restore = ExlogPushState.tracker.enterRestore();
+      await edit('mine');
+      sync.flushPendingSyncs();
+      await settle();
+      expect(sentNames(), ['mine']);
+      expect(UnsentPushes.isOwed(UnsentKind.workout), isTrue, reason: 'the logs were not sent');
+      ExlogPushState.tracker.exit(restore);
+      sync.flushPendingSyncs();
+      await settle();
+      expect(UnsentPushes.isOwed(UnsentKind.workout), isFalse);
+    });
+    test('meals that could not go keep the mark, though nothing failed', () async {
+      // This device never read its meals (no re-baseline): the push steps aside.
+      await sync.syncNutritionData();
+      sync.flushPendingSyncs();
+      await settle();
+      expect(UnsentPushes.isOwed(UnsentKind.nutrition), isTrue);
+      expect(await sync.flushForSignOut(), isFalse, reason: 'so the sign-out asks');
     });
     test('a restore while the push fails', () async {
       cloudHas('old');
@@ -281,7 +327,7 @@ void main() {
       await sync.syncNutritionDataNow();
       await settle();
       expect(h.server.requests.where((r) => r.isWrite), isEmpty, reason: 'an empty phone must not reach the cloud');
-      expect(await sync.flushForSignOut(), isTrue);
+      expect(await sync.flushForSignOut(), isFalse, reason: 'written after the flush: not sent, and it says so');
       sync.endSignOut();
       await edit('back');
       sync.flushPendingSyncs();
@@ -312,6 +358,15 @@ void main() {
       expect(sentNames(), ['mine']);
       expect(sync.hasUnsentPushes, isFalse);
       expect(summaries(), 1);
+    });
+    test('written while the question is open: who stays keeps it', () async {
+      expect(await sync.flushForSignOut(), isTrue);
+      await edit('meanwhile');
+      await settle();
+      expect(sentNames(), isEmpty);
+      sync.stayedSignedIn();
+      await settle();
+      expect(sentNames(), ['meanwhile']);
     });
     test('nothing unsent: nothing is asked and nothing sent', () async {
       expect(sync.hasUnsentPushes, isFalse);

@@ -144,6 +144,11 @@ class NslotLedgerSlot {
 
 /// What a push pass did (the section decides owed flags and follow-ups).
 class NslotPushOutcome {
+  /// Scale 2b: false when any slot of this pass may still differ from the cloud,
+  /// also where nothing was reported.
+  bool get allSent =>
+      !(gated || legacySeen || rpcMissing || stoppedOnBudget || unconfirmed);
+  bool unconfirmed = false;
   bool gated = false;
   bool legacySeen = false;
   bool rpcMissing = false;
@@ -692,6 +697,7 @@ class NslotEngine {
         () async {
           final r = await _pushSlot(date, meal, out);
           rpcIssued = r.issued;
+          if (!r.confirmed) out.unconfirmed = true;
           return r.confirmed;
         },
         opType: isDelete ? 'sync_nslot_delete' : 'sync_nslot_put',

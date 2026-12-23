@@ -159,6 +159,10 @@ class HiveService with WidgetsBindingObserver {
   /// layering inversion; SyncService wires it in its constructor. Best-effort.
   void Function()? onAppPaused;
 
+  /// The app or its web tab is out of sight. Flutter web never sends `paused`;
+  /// on a phone this comes just before it (scale phase 2b).
+  void Function()? onAppHidden;
+
   /// OI-348 Landing 1a-ii (§4.9) — optional hook fired on
   /// `AppLifecycleState.resumed`; SyncService pulls meals from other devices
   /// there (throttled by SyncService itself). Injected for the same layering
@@ -174,9 +178,7 @@ class HiveService with WidgetsBindingObserver {
       _maybeCompact();
       onAppPaused?.call();
     } else if (state == AppLifecycleState.hidden) {
-      // Flutter web never sends `paused`. On a phone this comes just before it,
-      // and the second call finds nothing left to send.
-      onAppPaused?.call();
+      onAppHidden?.call();
     } else if (state == AppLifecycleState.resumed) {
       onAppResumed?.call();
     }

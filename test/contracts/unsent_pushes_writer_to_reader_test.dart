@@ -42,9 +42,22 @@ void main() {
     expect(_uses('.flushForSignOut('), {'auth_provider.dart': 1, 'unsent_before_sign_out.dart': 1});
   });
 
+  test('a launch sends what is owed before it reads anything back', () {
+    // checkAndSync needs an initialised Supabase, so its order is pinned here; the send itself is tested through
+    // restoreFromCloudForUser, which starts with the same call.
+    final sync = _code('lib/core/services/sync_service.dart');
+    final body = sync.substring(sync.indexOf('Future<void> checkAndSync() async {'));
+    final owed = body.indexOf('await _pushOwedFirst();');
+    expect(owed, greaterThan(0));
+    for (final read in ['await _restoreIfNeeded(', 'restoreSessionChangesIfOwed(', 'await pullRecentCrossChannelLogs(', 'await pullNutritionSlots(']) {
+      expect(body.indexOf(read), greaterThan(owed), reason: read);
+    }
+  });
+
   test('the rest of the wiring', () {
     expect(_uses('.flushBeforeCoachTurn('), {'ai_coach_provider.dart': 2});
-    expect(_uses('SyncService.instance.flushPendingSyncs('), {'train_provider.dart': 1, 'onboarding_provider.dart': 1});
+    expect(_uses('SyncService.instance.flushWaiting('), {'train_provider.dart': 1, 'onboarding_provider.dart': 1});
+    expect(_uses('SyncService.instance.flushPendingSyncs('), isEmpty);
     expect(_uses('_checkAndRollover(spread: true)'), {'day_rollover_service.dart': 1});
     expect(_code('lib/features/profile/screens/delete_account_screen.dart'), contains('SyncService.instance.cancelDelayedPushes();'));
   });

@@ -1881,7 +1881,10 @@ extension SyncServiceWorkout on SyncService {
     // whole (round-2 plan review: that would starve unrelated domains for
     // an offline user).
     final migrated = await TemplateIdentityMigrator.runIfNeeded(userId);
-    if (!migrated) return;
+    if (!migrated) {
+      _passGaps++; // reported elsewhere, and the templates are not sent
+      return;
+    }
 
     await _drainPendingTemplateDeletes(userId);
 

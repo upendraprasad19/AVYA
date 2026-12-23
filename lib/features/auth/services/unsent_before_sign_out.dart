@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_button.dart';
 
 /// Before a sign-out the user asked for: a sign-out empties the phone, so what the
@@ -17,23 +18,29 @@ import 'package:icanbefitter/shared/widgets/wardroom/ward_button.dart';
 Future<bool> confirmUnsentBeforeSignOut(BuildContext context,
     {SyncService? sync}) async {
   final service = sync ?? SyncService.instance;
+  // A second tap while the first sign-out runs: it was asked already, and
+  // "stay" could not stop it.
+  if (AuthNotifier.signOutInProgress) return true;
   if (!service.hasUnsentPushes) return true;
 
   final navigator = Navigator.of(context, rootNavigator: true);
   final saving = DialogRoute<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const PopScope(
+    builder: (_) => PopScope(
       canPop: false,
       child: _Frame(
         content: Row(children: [
-          SizedBox(
+          const SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(
                   strokeWidth: 2, color: AppColors.accent)),
-          SizedBox(width: 14),
-          Expanded(child: _Words(SignOutCopy.savingFirst)),
+          const SizedBox(width: 14),
+          Expanded(
+              child: Semantics(
+                  liveRegion: true,
+                  child: const _Words(SignOutCopy.savingFirst))),
         ]),
       ),
     ),

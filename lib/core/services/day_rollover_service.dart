@@ -495,16 +495,15 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // the tabs itself once the phase exists. The invalidations are LAZY, so a
     // Train rebuild still lands after the ensure has started: Train's plan
     // repair waits on phaseAdvanceInFlight for that (B-pass finding 1, d9b3e7).
-    _later(spread ? ensureSpread : Duration.zero,
-        () => _runEnsure(site: 'rollover'));
+    unawaited(_runEnsure(site: 'rollover'));
     // Rank catch-up (4b-i B-pass seat B F1): the foreground restore runs this
     // rollover after the restore settled; evaluateAndPromote is idempotent and
     // skips itself while the restore is unsettled.
     _later(spread ? rankSpread : Duration.zero, _runRankCatchUp);
   }
 
-  /// A new phase shows on Train, so its wait is short.
-  static const Duration ensureSpread = Duration(minutes: 1);
+  /// Only the rank asks the server on every phone. The ensure does so for a PRO
+  /// user whose phase just ended, and Train's repair must find it started.
   static const Duration rankSpread = Duration(minutes: 10);
 
   @visibleForTesting

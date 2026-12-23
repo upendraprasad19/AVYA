@@ -207,7 +207,7 @@ void main() {
       final ref = await captureRef(tester);
       final roll = DayRolloverObserver.spreadRoll;
       addTearDown(() => DayRolloverObserver.spreadRoll = roll);
-      DayRolloverObserver.spreadRoll = () => 0.0005; // rank 0.3 s, ensure 0.03 s
+      DayRolloverObserver.spreadRoll = () => 0.0005; // 0.3 s
       await tester.runAsync(() async {
         Future<void> midnight() async {
           await HiveService.instance.configBox.put('last_known_date', _staleDate);
@@ -219,10 +219,9 @@ void main() {
         DayRolloverObserver.instance.init(ref);
         await midnight();
         expect(rankCalls, 0);
-        expect(DayRolloverObserver.debugLastEnsure, isNull);
+        expect(DayRolloverObserver.debugLastEnsure, isNotNull, reason: "Train's repair must find it started");
         await Future<void>.delayed(const Duration(milliseconds: 600));
         expect(rankCalls, 1);
-        expect(DayRolloverObserver.debugLastEnsure, isNotNull);
         await settle();
 
         await midnight();

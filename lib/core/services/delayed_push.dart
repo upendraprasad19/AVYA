@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 
 import 'hive_service.dart';
+import 'sync_flags.dart';
 
 /// A push that waits for the writes to stop (scale phase 2b, plan
 /// `docs/plans/scale2b-delayed-push.md`): [run] is called [idle] after the last
@@ -97,6 +98,7 @@ class UnsentPushes {
   }
 
   static bool isOwed(UnsentKind kind) {
+    if (!SyncFlags.syncPushDelayEnabled) return false;
     try {
       final since = UnsentKind._box.get(kind.key);
       if (since is! int) return false;
@@ -130,5 +132,6 @@ class UnsentPushes {
   /// Whether local rows of [kind] may be newer than what was fetched after
   /// [mark]: unsent then, or written since.
   static bool protects(UnsentKind kind, UnsentMark mark) =>
-      mark._owed.contains(kind) || lastWriteOf(kind) > mark._seq;
+      SyncFlags.syncPushDelayEnabled &&
+      (mark._owed.contains(kind) || lastWriteOf(kind) > mark._seq);
 }

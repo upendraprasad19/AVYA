@@ -938,11 +938,7 @@ void main() {
       final i = src.indexOf('Future<void> _doRolloverWithRef(');
       final body = src.substring(i);
       final inval = body.indexOf('ref.invalidate(currentPlanProvider)');
-      // `_later` never awaits: at once, or a random moment after midnight (2b).
-      final later = body.indexOf('_later(spread ? ensureSpread : Duration.zero,');
-      final call = body.indexOf("() => _runEnsure(site: 'rollover'))", later);
-      expect(later, isNot(-1));
-      expect(call - later, inInclusiveRange(1, 80));
+      final call = body.indexOf("unawaited(_runEnsure(site: 'rollover'))");
       expect(inval, isNot(-1));
       expect(call, greaterThan(inval));
       expect(body.contains('await _runEnsure('), isFalse);

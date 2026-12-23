@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/sign_out_copy.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/auth/services/unsent_before_sign_out.dart';
 
 class _Sync implements SyncService {
@@ -54,6 +55,14 @@ void main() {
     expect(await open(t, sync), [true]);
     expect(sync.flushes, 0);
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('a sign-out that already runs is not asked about again', (t) async {
+    AuthNotifier.signOutInProgress = true;
+    addTearDown(() => AuthNotifier.signOutInProgress = false);
+    final sync = _Sync(unsent: true);
+    expect(await open(t, sync), [true]);
+    expect([sync.flushes, sync.stayed], [0, 0]);
   });
 
   testWidgets('sent in time: it only says that it saves', (t) async {

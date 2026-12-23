@@ -229,6 +229,7 @@ class SyncService {
     // H1a (Unit H, 2026-06-27) — flush owed trailing sync passes when the app
     // backgrounds (best-effort; the next login's full sweep is the backstop).
     _hive.onAppPaused = flushPendingSyncs;
+    _hive.onAppHidden = flushWaiting;
     // OI-348 Landing 1a-ii (§4.9): meals from other devices on resume.
     _hive.onAppResumed = _onAppResumed;
   }
@@ -359,6 +360,7 @@ class SyncService {
     clearUndoStash: NutritionWriteService.clearUndoStash,
     schedulePush: () => unawaited(syncNutritionData()),
     hashSkipDisabled: () => _hashSkipKillSwitchOn(SyncSkipDomain.nslot),
+    notAllSent: () => _passGaps++,
   );
 
   /// §4.9 resume throttle (at most one pull per 2 minutes).
@@ -455,21 +457,30 @@ class SyncService {
 
   // ── Scale phase 2b: push later (docs/plans/scale2b-delayed-push.md) ──
 
+  static const Duration pushIdle = Duration(seconds: 30);
+  static const Duration pushCap = Duration(seconds: 60);
+  static const Duration summaryIdle = Duration(minutes: 5);
+  static const Duration summaryCap = Duration(minutes: 15);
+
+  @visibleForTesting
+  List<DelayedPush> get debugDelays =>
+      [_workoutDelay, _nutritionDelay, _summaryDelay];
+
   late final DelayedPush _workoutDelay = DelayedPush(
-    idle: const Duration(seconds: 30),
-    cap: const Duration(seconds: 60),
+    idle: pushIdle,
+    cap: pushCap,
     run: () => unawaited(_startPush(UnsentKind.workout)),
   );
   late final DelayedPush _nutritionDelay = DelayedPush(
-    idle: const Duration(seconds: 30),
-    cap: const Duration(seconds: 60),
+    idle: pushIdle,
+    cap: pushCap,
     run: () => unawaited(_startPush(UnsentKind.nutrition)),
   );
 
   /// The daily summary changes with every write and only alerts read it.
   late final DelayedPush _summaryDelay = DelayedPush(
-    idle: const Duration(minutes: 5),
-    cap: const Duration(minutes: 15),
+    idle: summaryIdle,
+    cap: summaryCap,
     run: () => unawaited(_startSummary()),
   );
 
@@ -478,9 +489,10 @@ class SyncService {
   SyncCoalescer _coalescerOf(UnsentKind kind) =>
       kind == UnsentKind.workout ? _workoutCoalescer : _nutritionCoalescer;
 
-  /// Counts what [_reportSyncFailure] saw; a push during which it moved has not
-  /// confirmed its rows.
-  int _failuresReported = 0;
+  /// Counts what kept a push pass from sending everything: each failure
+  /// [_reportSyncFailure] saw, and each part that stepped aside without one. A
+  /// pass during which it moved has not confirmed its rows.
+  int _passGaps = 0;
 
   /// The account whose last pushes are over because it is signing out.
   String? _sealedUid;
@@ -488,8 +500,9 @@ class SyncService {
       _sealedUid != null && _sealedUid == _liveUserId;
 
   void _pushLater(UnsentKind kind) {
-    if (_sealedForSignOut) return;
+    // Also while the sign-out question is open: who stays keeps this write.
     UnsentPushes.note(kind);
+    if (_sealedForSignOut) return;
     _delayOf(kind).arm();
   }
 
@@ -499,6 +512,11 @@ class SyncService {
   /// Pushes [kind] now; completes when that push, and one it had to wait for,
   /// are over. Never throws.
   Future<void> _startPush(UnsentKind kind, {bool foreground = false}) async {
+    final uid = _liveUserId;
+    if (foreground && kind == UnsentKind.nutrition && uid != null) {
+      // A push that meets a running pull only leaves a note for it.
+      await _nslot.whenIdle(uid);
+    }
     _delayOf(kind).cancel();
     final coalescer = _coalescerOf(kind);
     await coalescer.trigger(() => _confirmedPass(kind), foreground: foreground);
@@ -517,18 +535,30 @@ class SyncService {
   Future<void> _confirmedPass(UnsentKind kind) async {
     final uid = _liveUserId;
     final written = UnsentPushes.lastWriteOf(kind);
-    final failures = _failuresReported;
+    final failures = _passGaps;
     await (kind == UnsentKind.workout
         ? syncWorkoutDataNow()
         : syncNutritionDataNow());
+    if (kind == UnsentKind.workout) {
+      // The exercise logs' own second pass, and what a running restore keeps
+      // them from sending.
+      await Future.wait(List.of(ExlogPushState.followUps));
+      if (ExlogPushState.tracker.dirty) return;
+    }
     if (uid == null ||
         _sealedForSignOut ||
-        failures != _failuresReported ||
+        failures != _passGaps ||
         uid != _liveUserId ||
         uid != HiveUserSession.currentOwnerFullId) {
       return;
     }
     await UnsentPushes.confirm(kind, written);
+  }
+
+  /// Sends now what waits. With the switch set nothing waits: a no-op.
+  void flushWaiting() {
+    if (pausedForSimulation || !SyncFlags.syncPushDelayEnabled) return;
+    _flushWaitingPushes();
   }
 
   /// The app is left: send what waits, what an earlier pass could not send, and
@@ -550,7 +580,7 @@ class SyncService {
     if (owed.isEmpty) return;
     try {
       await Future.wait([for (final kind in owed) _startPush(kind)])
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 8));
     } on TimeoutException {
       // It goes on by itself.
     }
@@ -3666,7 +3696,7 @@ class SyncService {
     // b4e7a1 — FIRST, before any await: the restore failure collector (a no-op
     // outside a `restoreFromCloudForUser` zone; total, never throws).
     RestoreFailureCollector.note(opType);
-    _failuresReported++;
+    _passGaps++;
     // OI-559: who and when, read before any await.
     final origin = _resendQueue.captureOrigin(retryCount: retryCount);
     // closes-diagnose e5b2a9 — single funnel for every push AND restore
