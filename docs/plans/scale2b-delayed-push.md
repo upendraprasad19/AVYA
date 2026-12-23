@@ -35,6 +35,7 @@ The date and the counters turn at 00:00:00 as today. On that path only, the PRO 
 `test/core/delayed_push_test.dart`, `test/sync/delayed_push_sync_test.dart` (real Hive, stub server), `test/widgets/unsent_before_sign_out_test.dart`, T8 in `day_rollover_no_session_behavioral_test.dart`.
 
 Measured on the stub: ten edits one after the other gave ten passes, now one.
+Seen in a browser against the stub: water logged and nothing sent for 5 s; the tab hidden (event simulated): `water_logs` and `daily-snapshot` at once; uploads refused: the question; stay: the water goes up; sign out again: no question.
 
 ## 4. Risks and limits
 - A write reaches the server up to 60 s later; a killed app sends it at the next launch. Two devices within that minute: the later push wins, as before, over a longer window.

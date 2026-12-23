@@ -69,6 +69,35 @@ void main() {
       };
   Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 400));
 
+  /// A crafted session: Edge Functions need a token.
+  Future<void> signIn() async {
+    final expiry = DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000;
+    String part(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
+    await SupabaseService.clientOverrideForTest!.auth.setInitialSession(jsonEncode({
+      'access_token': '${part({'alg': 'HS256'})}.${part({'exp': expiry, 'sub': kTestUserId})}.sig',
+      'token_type': 'bearer',
+      'expires_in': 3600,
+      'expires_at': expiry,
+      'refresh_token': 'r',
+      'user': {
+        'id': kTestUserId, 'aud': 'authenticated', 'role': 'authenticated', //
+        'app_metadata': <String, dynamic>{}, 'user_metadata': <String, dynamic>{},
+        'created_at': '2026-01-01T00:00:00Z',
+      },
+    }));
+  }
+
+  /// Answers the daily summary and counts it.
+  int Function() countSummaries() {
+    var n = 0;
+    h.server.functionResponders['daily-snapshot'] = (_) async {
+      n++;
+      return const StubRpcReply(200, <String, Object?>{});
+    };
+    addTearDown(h.server.functionResponders.clear);
+    return () => n;
+  }
+
   group('a write waits', () {
     test('ten writes, nothing sent; then one pass sends the last', () async {
       DelayedPush.debugScale = 0.01; // 0.3 s
@@ -212,37 +241,19 @@ void main() {
 
   group('sign-out', () {
     test('an emptied phone sends no summary over the good one', () async {
-      final expiry = DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000;
-      String part(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
-      await SupabaseService.clientOverrideForTest!.auth.setInitialSession(jsonEncode({
-        'access_token': '${part({'alg': 'HS256'})}.${part({'exp': expiry, 'sub': kTestUserId})}.sig',
-        'token_type': 'bearer',
-        'expires_in': 3600,
-        'expires_at': expiry,
-        'refresh_token': 'r',
-        'user': {
-          'id': kTestUserId, 'aud': 'authenticated', 'role': 'authenticated', //
-          'app_metadata': <String, dynamic>{}, 'user_metadata': <String, dynamic>{},
-          'created_at': '2026-01-01T00:00:00Z',
-        },
-      }));
-      var summaries = 0;
-      h.server.functionResponders['daily-snapshot'] = (_) async {
-        summaries++;
-        return const StubRpcReply(200, <String, Object?>{});
-      };
-      addTearDown(h.server.functionResponders.clear);
+      await signIn();
+      final summaries = countSummaries();
       await sync.pushSnapshot();
       await settle();
-      expect(summaries, 0, reason: 'it waits');
+      expect(summaries(), 0, reason: 'it waits');
       await edit('mine');
       expect(await sync.flushForSignOut(), isTrue);
-      expect(summaries, 1, reason: 'the last good one');
+      expect(summaries(), 1, reason: 'the last good one');
       await sync.pushSnapshotNow();
-      expect(summaries, 1);
+      expect(summaries(), 1);
       sync.endSignOut();
       await sync.pushSnapshotNow();
-      expect(summaries, 2);
+      expect(summaries(), 2);
     });
     test('sends what waits, then nothing more', () async {
       await edit('mine');
@@ -281,10 +292,13 @@ void main() {
       h.server
         ..writeFailers.clear()
         ..clear();
+      await signIn();
+      final summaries = countSummaries();
       sync.stayedSignedIn();
       await settle();
       expect(sentNames(), ['mine']);
       expect(sync.hasUnsentPushes, isFalse);
+      expect(summaries(), 1);
     });
     test('nothing unsent: nothing is asked and nothing sent', () async {
       expect(sync.hasUnsentPushes, isFalse);

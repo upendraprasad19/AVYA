@@ -615,6 +615,8 @@ class SyncService {
   /// The user chose to stay after [flushForSignOut]: pushes go on.
   void stayedSignedIn() {
     endSignOut();
+    // The summary may have failed with the rest, and nothing else remembers it.
+    _summaryDelay.arm();
     flushPendingSyncs();
   }
 
