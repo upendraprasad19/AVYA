@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/stat_snapshot_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
@@ -70,6 +71,13 @@ class RankService {
     return qualified.ordinal > currentOrdinal;
   }
 
+  /// The highest rung the server has on record for this account, with every
+  /// lower one, as far as this app run knows.
+  ({String uid, int ordinal})? _confirmed;
+
+  @visibleForTesting
+  void debugForgetConfirmed() => _confirmed = null;
+
   // ── Public API ─────────────────────────────────────────────────
 
   Future<void> evaluateAndPromote() async {
@@ -95,6 +103,16 @@ class RankService {
       final state = inputs._state;
       final qualifiedCode = _qualifiedRankCode(state);
       final qualified = rankByCode(qualifiedCode)!;
+
+      // Scale phase 4b: the server's record only grows, so what it confirmed
+      // once in this app run needs no second look.
+      final confirmed = _confirmed;
+      if (confirmed != null &&
+          confirmed.uid == user.id &&
+          qualified.ordinal <= confirmed.ordinal &&
+          SyncFlags.askOnceEnabled) {
+        return;
+      }
 
       // Read currently-recorded promotions to find which (if any)
       // ranks we still need to insert. `rank_promotions` has UNIQUE
@@ -216,6 +234,11 @@ class RankService {
                 reason: 'rank_service_pending_promotion_stamp'));
           }
         }
+      }
+      // Without a profile row (a new account, not pushed yet) the update above
+      // changed nothing: the next check has to try again.
+      if (currentDenorm != null) {
+        _confirmed = (uid: user.id, ordinal: qualified.ordinal);
       }
     } catch (e, st) {
       // H-42 (audit-2026-05-11) — fire-and-forget contract; errors

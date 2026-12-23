@@ -802,6 +802,17 @@ class SyncFlags {
     }
   }
 
+  /// `configBox['disable_ask_once'] = true`: the rank check and the end of a
+  /// restore (subscription) ask the server again at every trigger of an app
+  /// start (scale phase 4b).
+  static bool get askOnceEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_ask_once') != true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Test-only setter. Production callers MUST NOT toggle flags in
   /// code — they flip via `configBox.put` from a one-shot migration
   /// or remote-config write only.
