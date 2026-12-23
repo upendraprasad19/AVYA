@@ -353,8 +353,8 @@ class WorkoutScheduleWriteService {
     'dropped_at',
   };
 
-  /// The rest day in place of [movedAway], in the shape the plan writer gives a
-  /// rest day (`WorkoutScheduleReadService`). [_holdWeekLocked] sets the rest.
+  /// The rest day in place of [movedAway], in the shape the plan writer gives one
+  /// (`WorkoutScheduleReadService`); date, status and hold stamps: [_holdWeekLocked].
   static Map<String, dynamic> _restRowFor(Map movedAway) => {
         'phase': movedAway['phase'],
         'day_of_week': movedAway['day_of_week'],
