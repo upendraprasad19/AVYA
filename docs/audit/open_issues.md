@@ -7874,10 +7874,11 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-708 — Captain's Log AS7: the workout reminder ignores preferred_workout_time (fixed 21:00 IST)
 
 - **Status**: OPEN
-- **Blocked on**: order only: the design lands AS7 after AS5c (its section says "Requires: nothing in code"; R1's card, which proposes filling `preferred_workout_time` from the learned usual hour, needs `enable_proposals` of AS3). The usual training hour it would propose exists since OI-704 closed (2026-12-20, `usualTrainingHour`); AS7 reads no learned weekday; the cron and RPC migration and the Edge Function deploy each need their own founder go
+- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. Open: the deploy of the switched-off function (founder's go given 2026-12-23); then the flip, which needs OI-737 (the time picker that does nothing) resolved in the app, its own two reviews, and a go each for the cron job and the deploy. R1's card belongs to the app session
 - **Verified**: 2026-12-19 (design row G10): `workout-window-closing` runs once at `30 15 * * *` UTC (migration 031, command rewritten by 107); `user_profile.preferred_workout_time` is user-set and synced (22 of 50 live profiles) and no push reads it
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: founder decision 21: the 21:00 reminder moves to the user's usual training time, with no additional push.
+- **Decided**: 2026-12-23, by the founder: everyone with a usual time is reminded, also people who train on time; no early reminder at or before the wake-up time (those users keep the morning message and 21:00); the words are "Push Day at 7:00 PM" and "Don't overthink it, Rahul. Just show up."
 - **Fix**: design §5 AS7: a 15-minute IST sweep with a new pick RPC and its own atomic per-user, per-IST-day send record ("no 21:00 `workout_window` push on a day the early reminder was sent"); users without the field keep 21:00; new copy through the psychology pass; R1 proposes filling the field, for every tier.
 
 ## OI-709 — Captain's Log AS8: no cross-domain rules between the training and nutrition loops
@@ -8083,3 +8084,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: git gives the hook no ref line when nothing is sent, so the hook cannot see that it is a branch push and takes the full path.
 - **Fix**: no ref line on stdin means nothing is pushed: leave with 0 before any check. A test with an empty stdin.
 - **Tier**: S (one hook).
+
+## OI-737 — The time picker of the Workout Reminder notification does nothing: no server code reads workout_reminders.time
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-23, from the code at `4864c907a` and live data, not run on a device. The picker writes `notification_preferences.workout_reminders.time` (`notification_settings_screen.dart:202-208`, `:120-127`); its only reader is the same screen (`:99-103`). No Edge Function reads it, and the app schedules no local notification. The same holds for the time of the morning check-in (the push goes by `wake_up_time`) and the day of the weekly recap (always Sunday 20:00 IST): the server reads only `enabled` of these settings
+- **Identified**: 2026-12-23 · filed via mint_oi.sh from branch `as7-server-reminder`
+- **Found**: planning the server part of AS7 (OI-708)
+- **Symptom**: a user picks a time or a day and nothing changes: the workout reminder comes at 21:00 IST whatever the picker says. A stored 18:30 is also the app's default (`profile/screen.dart:287`), so it may never have been chosen. After AS7 is switched on, the workout picker would show a time that differs from the real one (both live rows say 18:30 beside a usual time of 07:00 and 07:29).
+- **Fix** (the plan chooses): the workout row shows and edits the usual training time (`preferred_workout_time`), which AS7 reads, or has no picker; the morning row does the same with `wake_up_time`; the recap row loses its day. It must land before the flip of AS7 (`docs/plans/athlete-state-as7-server-reminder.md` section 9).
+- **Tier**: M (settings screen; a write to the profile).

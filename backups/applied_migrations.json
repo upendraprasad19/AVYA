@@ -1771,5 +1771,14 @@
     "diagnose": "n/a",
     "slug": "restore_bundle",
     "note": "Scale phase 4a-1 (founder go in chat 2026-12-23, after seeing the SQL). One new read-only function public.restore_bundle(): the 31 parts of a full reload for the signed-in user in one statement, SECURITY INVOKER, no parameter, EXECUTE for authenticated only. No table, row, column or policy touched. Reviewed as the draft supabase/local/drafts/restore_bundle.sql (two plan rounds, two code review seats, docs/reviews/dc3eb5b16-review.md), copied byte for byte (cmp identical), proven equal to the 31 reads on the throwaway database (scripts/ci/restore_bundle_check.py, CI green on 6ec68d852). Applied via MCP apply_migration (schema_migrations version 20261223152819, stored statement 10105 bytes, md5 equal to the file). Live read after: acl {postgres=X,authenticated=X}, anon and service_role refused; as the founder's account with row security: 31 keys, 1.93 MB, 587 ms first call, 76 ms second, row counts equal to the tables. Not used by anything until restore-user-snapshot is deployed. Rollback: inline (DROP FUNCTION)."
+  },
+  {
+    "migration": "220",
+    "applied_at": "2026-12-23T23:47:58+05:30",
+    "hash": "sha256:6bb34da11f11664292e51489b758d06e04cf5e8bf310cd39703feb46fd494620",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "n/a",
+    "slug": "workout_reminder_sends",
+    "note": "AS7 (OI-708; founder go in chat 2026-12-23, \"Yes to all\"). New empty table public.workout_reminder_sends (one row per user: the last IST day the workout reminder was claimed) and four functions, workout_reminder_open, _due, _claim, _release. Service role only: RLS on with no policy, no privilege for anon or authenticated on the table or the functions, SECURITY INVOKER, empty search_path. No existing object touched. Reviewed as the draft supabase/local/drafts/workout_reminder_sends.sql (three plan reviews, docs/reviews/b7d99c944-review.md), copied byte for byte (cmp identical), rehearsed on these bytes in local docker (test/sql/workout_reminder_sends_local.sh: every mutant caught). Applied via MCP apply_migration (schema_migrations version 20261223181758, stored statement 10067 bytes, md5 82d31e419c8d2c1096173aa5ab96e143 equal to the file). Live read after: 4 columns, relacl {postgres=arwdDxtm,service_role=arw}, 0 policies, 4 functions with anon and authenticated refused, 0 rows, 61 public tables (60 before). Used by nothing until workout-window-closing is deployed, and by its 21:00 run only after the flip. Rollback: inline."
   }
 ]

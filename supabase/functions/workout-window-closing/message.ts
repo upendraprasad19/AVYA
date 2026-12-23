@@ -1,4 +1,4 @@
-import type { PartialDayInfo } from "../_shared/partial_day_count.ts";
+import { PARTIAL_DAY_FALLBACK_NAME, type PartialDayInfo } from "../_shared/partial_day_count.ts";
 
 export function buildWindowClosingMessage(firstName: string | null, workoutName: string): string {
   const greeting = firstName ? `${firstName} — ` : "";
@@ -31,4 +31,31 @@ export function selectWindowClosingMessage(
  */
 export function windowClosingScreen(pd: PartialDayInfo | null): string {
   return pd && pd.left >= 1 ? "/train" : "/ai_coach";
+}
+
+/** Minutes after midnight on a 12-hour clock: 1140 is `7:00 PM`. */
+export function clock12(minute: number): string {
+  const h = Math.floor(minute / 60);
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(minute % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/**
+ * The reminder before the usual training time (AS7; the words are the founder's, 2026-12-23): title
+ * `Push Day at 7:00 PM`, body `Don't overthink it, Rahul. Just show up.` On a partial day the body is the partial line
+ * of `selectWindowClosingMessage`, and the title takes the same name as that line. `usualMinute` is the user's own time.
+ */
+export function earlyReminder(
+  pd: PartialDayInfo | null,
+  firstName: string | null,
+  workoutName: string,
+  usualMinute: number,
+): { title: string; message: string } {
+  const partial = pd !== null && pd.left >= 1;
+  const name = partial ? pd.workoutName : workoutName;
+  return {
+    title: `${name === PARTIAL_DAY_FALLBACK_NAME ? "Workout" : name} at ${clock12(usualMinute)}`,
+    message: partial
+      ? selectWindowClosingMessage(pd, firstName, workoutName)
+      : `Don't overthink it${firstName ? `, ${firstName}` : ""}. Just show up.`,
+  };
 }
