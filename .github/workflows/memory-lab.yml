@@ -1,0 +1,24 @@
+# LAB ONLY, never merged (scale phase 4a-1): an app opening on a Supabase with as little memory as the live one.
+name: Memory lab
+on:
+  push:
+    branches: [scale4-memory-lab]
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Start
+        run: |
+          printf '\n[db.settings]\nshared_buffers = "224MB"\nwork_mem = "2184kB"\n' >> supabase/local/config.toml
+          sed -i 's/BUNDLE_TIMEOUT_MS = 12_000/BUNDLE_TIMEOUT_MS = 30_000/' supabase/functions/restore-user-snapshot/restore_bundle.ts
+          bash scripts/ci/local_supabase.sh up
+          bash scripts/ci/local_supabase.sh migrate
+      - name: Lab
+        run: |
+          cd /tmp/avya-ci && eval "$(supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          sudo python3 "$GITHUB_WORKSPACE/scripts/ci/memory_lab.py" "$API_URL" "$ANON_KEY" "$SERVICE_ROLE_KEY"

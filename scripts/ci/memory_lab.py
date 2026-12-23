@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""LAB ONLY (scale phase 4a-1). Replays the two openings of 2026-12-23 evening against a Supabase with little memory and
+a slow disk, with the reload done three ways: the reads, the single statement with 8 s, the single statement with 25 s."""
+import json, pathlib, secrets, subprocess, sys, threading, time, urllib.error, urllib.request
+
+API, ANON, SERVICE = sys.argv[1:4]
+F = "ffffffff-0000-4000-8000-00000000000f"
+DB = "postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
+CG = pathlib.Path("/sys/fs/cgroup")
+
+
+def sh(cmd):
+    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout.strip()
+
+
+def sql(*args):
+    done = subprocess.run(["psql", DB, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", *args], capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit("psql: " + done.stderr[-500:])
+    return done.stdout.strip()
+
+
+def call(method, path, body, headers, timeout=150):
+    req = urllib.request.Request(API + path, None if body is None else json.dumps(body).encode(), {"Content-Type": "application/json", **headers}, method=method)
+    t = time.monotonic()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as a:
+            a.read(); return a.status, int((time.monotonic() - t) * 1000), a.headers.get("X-Restore-Source")
+    except urllib.error.HTTPError as e:
+        e.read(); return e.code, int((time.monotonic() - t) * 1000), None
+    except Exception as e:
+        return type(e).__name__, int((time.monotonic() - t) * 1000), None
+
+
+admin = {"apikey": SERVICE, "Authorization": f"Bearer {SERVICE}"}
+login = {"email": "f@example.com", "password": secrets.token_hex(16)}
+call("POST", "/auth/v1/admin/users", {"id": F, "email_confirm": True, **login}, admin)
+sql("-f", str(pathlib.Path(__file__).with_name("memory_lab_seed.sql"))); sql("-c", "ANALYZE")
+token = json.loads(urllib.request.urlopen(urllib.request.Request(API + "/auth/v1/token?grant_type=password", json.dumps(login).encode(), {"Content-Type": "application/json", "apikey": ANON})).read())["access_token"]
+ME = {"apikey": ANON, "Authorization": f"Bearer {token}"}
+print(sh("free -m; swapon --show; uname -r; nproc"))
+print("settings:", sql("-c", "select string_agg(name||'='||setting,' ') from pg_settings where name in ('shared_buffers','work_mem','jit')"))
+print("statement:", sql("-c", f"SET ROLE authenticated; SELECT set_config('request.jwt.claims', '{{\"sub\": \"{F}\"}}', false) IS NULL; EXPLAIN (ANALYZE, BUFFERS, COSTS OFF) SELECT public.restore_bundle()").replace("\n", " | "))
+print("bytes:", sql("-c", f"SET ROLE authenticated; SELECT set_config('request.jwt.claims', '{{\"sub\": \"{F}\"}}', false) IS NULL; SELECT length(public.restore_bundle()::text)").replace("\n", " "))
+
+ids = {n: sh(f"docker inspect -f '{{{{.Id}}}}' supabase_{n}_avya-ci") for n in ("db", "rest", "auth")}
+scopes = {n: CG / "system.slice" / f"docker-{i}.scope" for n, i in ids.items()}
+swapdev = sh("swapon --show=NAME --noheadings | head -1")
+disk = sh(f"lsblk -no PKNAME $(df --output=source {swapdev} | tail -1) | head -1") or sh("lsblk -dno NAME | head -1")
+major = sh(f"lsblk -dno MAJ:MIN /dev/{disk}").strip()
+print("swap", swapdev, "disk", disk, major, {n: s.exists() for n, s in scopes.items()})
+sh("echo +io > /sys/fs/cgroup/cgroup.subtree_control; echo +io > /sys/fs/cgroup/system.slice/cgroup.subtree_control")
+
+
+def limit(db_mb, iops, mbps):
+    for name, mb in {"db": db_mb, "rest": 40, "auth": 30}.items():
+        print(name, sh(f"docker update --memory {mb}m --memory-swap {mb + 1024}m supabase_{name}_avya-ci 2>&1"), end=" ")
+        try:
+            (scopes[name] / "io.max").write_text(f"{major} riops={iops} wiops={iops} rbps={mbps * 1048576} wbps={mbps * 1048576}")
+        except OSError as e:
+            print("io.max", e, end=" ")
+    print("\nio.max:", sh(f"cat {scopes['db']}/io.max"))
+
+
+def stat(name, key):
+    return int(next(l.split()[1] for l in (scopes[name] / "memory.stat").read_text().splitlines() if l.startswith(key + " ")))
+
+
+def cool():
+    """What a quiet hour does on a full server: the pages go to the disk."""
+    for s in scopes.values():
+        for _ in range(4):
+            try:
+                (s / "memory.reclaim").write_text("60M")
+            except OSError:
+                break
+    time.sleep(2)
+
+
+def get(table, extra=""):
+    who = "id" if table == "users" else "user_id"
+    return ("GET", f"/rest/v1/{table}?select=*&{who}=eq.{F}{extra}", None)
+
+
+RELOAD = ("POST", "/functions/v1/restore-user-snapshot", {"week_rows": True})
+LOG = ("POST", "/functions/v1/log-client-error", {"error_code": "event", "error_message": "op=x", "op_type": "restore_op_done", "retry_count": 0, "client_version": "1.0.0+53", "platform": "android"})
+WEB = [(0, get(t)) for t in ("rank_promotions", "subscriptions", "user_profile", "user_progress")] \
+    + [(1, get(t)) for t in ("user_profile", "user_profile", "readiness_daily", "users", "rank_promotions")] + [(1.5, RELOAD)] \
+    + [(2, get("user_profile"))] + [(3, get(t)) for t in ("user_custom_exercises", "user_custom_foods", "user_preferences", "user_profile")] \
+    + [(5, get("user_workout_plan")), (6, get("workout_templates", "&deleted_at=is.null")), (7, get("user_schedule_weeks")), (7, get("users")),
+       (11, get("body_measurements")), (11, get("weight_logs")), (15, get("nutrition_logs")), (16, get("nutrition_slot_tombstones"))]
+PHONE = [(0, get(t)) for t in ("user_profile", "rank_promotions", "subscriptions", "user_progress")] + [(0.1 * n, LOG) for n in range(8)] \
+    + [(1.5, RELOAD)] + [(2, get(t)) for t in ("users", "user_profile", "readiness_daily", "rank_promotions", "progress_photos")] + [(2 + 0.1 * n, LOG) for n in range(6)] \
+    + [(8, get(t)) for t in ("user_profile", "workout_templates", "user_workout_plan", "user_custom_exercises", "user_preferences", "user_custom_foods")] \
+    + [(9 + 0.2 * n, LOG) for n in range(6)] + [(11, get("user_schedule_weeks")), (12, get("user_progress"))]
+
+
+def opening(plan):
+    results, threads, start = [], [], time.monotonic()
+
+    def one(at, req):
+        time.sleep(max(0, start + at - time.monotonic()))
+        results.append((req is RELOAD, at, *call(*req[:2], req[2], ME), time.monotonic() - start))
+    for at, req in plan:
+        threads.append(threading.Thread(target=one, args=(at, req))); threads[-1].start()
+    for t in threads:
+        t.join()
+    return results
+
+
+def mode(name):
+    if name == "reads":
+        sql("-c", "DO $$ BEGIN IF to_regprocedure('public.restore_bundle()') IS NOT NULL THEN ALTER FUNCTION public.restore_bundle() RENAME TO restore_bundle_away; END IF; END $$")
+    else:
+        sql("-c", "DO $$ BEGIN IF to_regprocedure('public.restore_bundle()') IS NULL THEN ALTER FUNCTION public.restore_bundle_away() RENAME TO restore_bundle; END IF; END $$")
+        sql("-c", "ALTER FUNCTION public.restore_bundle() " + ("RESET statement_timeout" if name == "single 8s" else "SET statement_timeout = '25s'"))
+    want = 404 if name == "reads" else 200
+    for _ in range(60):
+        sql("-c", "NOTIFY pgrst, 'reload schema'"); time.sleep(1)
+        if call("POST", "/rest/v1/rpc/restore_bundle", {}, ME)[0] == want:
+            break
+    call(*RELOAD[:2], RELOAD[2], ME); call(*LOG[:2], LOG[2], ME)  # start the workers
+
+
+# Does the API take over a time limit that is set on the function? A sleep of 12 s says so.
+for lim in ("", "SET statement_timeout = '25s'"):
+    sql("-c", f"CREATE OR REPLACE FUNCTION public.lab_sleep() RETURNS json LANGUAGE plpgsql {lim} AS $$ BEGIN PERFORM pg_sleep(12); RETURN '{{}}'; END $$")
+    sql("-c", "NOTIFY pgrst, 'reload schema'"); time.sleep(4)
+    print("sleep 12 s,", lim or "no own limit", "->", call("POST", "/rest/v1/rpc/lab_sleep", {}, ME)[:2], flush=True)
+
+for db_mb, iops, mbps in ((170, 3000, 125), (170, 500, 20), (130, 500, 20)):
+    print(f"\n===== database memory {db_mb} MB, disk {iops} operations and {mbps} MB a second")
+    limit(db_mb, iops, mbps)
+    for scene, plan in (("web", WEB), ("phone", PHONE)):
+        for name in ("reads", "single 8s", "single 25s"):
+            mode(name)
+            for n in range(3):
+                cool(); faults = stat("db", "pgmajfault")
+                got = opening(plan); reload_ = next(r for r in got if r[0]); others = sorted(r[3] for r in got if not r[0])
+                print(f"{scene:5} | {name:10} | reload {reload_[3]/1000:6.1f} s  {reload_[2]} {reload_[4]} | others: middle {others[len(others)//2]/1000:5.1f} s, slowest {others[-1]/1000:5.1f} s,"
+                      f" failed {sum(1 for r in got if not r[0] and r[2] not in (200, 201, 206))} | all done {max(r[5] for r in got):5.1f} s | disk faults {stat('db', 'pgmajfault') - faults} | swap {int((scopes['db'] / 'memory.swap.current').read_text()) >> 20} MB", flush=True)
