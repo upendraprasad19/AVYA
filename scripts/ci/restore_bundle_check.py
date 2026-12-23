@@ -174,7 +174,18 @@ def main(api, anon, service, database):
             places = [[row[key] for row in rows] for rows, key in inner]
             check(any(len(p) > 2 for p in places) and all(p == sorted(p) for p in places), "exercises and foods are in their own order")
 
-    # One statement that needs more than its 8 s: the reads answer, as they did before (ADR-0017).
+    # The longer limit of the function reaches the API: a function with the same setting may take 10 s, not only 8.
+    limit = sql("-c", "SELECT s FROM pg_proc, unnest(proconfig) s WHERE proname = 'restore_bundle_away' AND s LIKE 'statement_timeout=%'")
+    check(limit == "statement_timeout=20s", f"the function may run 20 s ({limit or 'no limit of its own'})")
+    sql("-c", "CREATE FUNCTION public.restore_bundle() RETURNS json LANGUAGE plpgsql SET statement_timeout = '20s' AS $$ BEGIN PERFORM pg_sleep(10); RETURN '{}'; END $$")
+    wait_for_rpc(200)
+    started = time.monotonic()
+    status, _, _ = rpc(headers(D))
+    took = time.monotonic() - started
+    check(status == 200 and took > 9, f"the API lets it run past the 8 s of other statements ({status} after {took:.1f} s)")
+    sql("-c", "DROP FUNCTION public.restore_bundle()")
+
+    # One statement that needs more than the 8 s it gets without a setting of its own: the reads answer, as they did before (ADR-0017).
     sql("-c", "CREATE FUNCTION public.restore_bundle() RETURNS json LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(60); RETURN '{}'; END $$")
     wait_for_rpc(500)
     started = time.monotonic()

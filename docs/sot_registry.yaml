@@ -4774,7 +4774,7 @@ concepts:
           coach_memory 10-col projection. ANY query error → non-200 (no partial 200).
       - file: supabase/functions/restore-user-snapshot/restore_bundle.ts
         line_range: 1-9999
-        method: askForBundle (scale phase 4a-1; public.restore_bundle() with the caller's token, all 31 parts in one statement; asked first when the app sends week_rows; the reads below are the way back, also when it runs into its 8 s limit; no connection or no answer is a 500 at once)
+        method: askForBundle (scale phase 4a-1; public.restore_bundle() with the caller's token, all 31 parts in one statement; asked first when the app sends week_rows; the reads below are the way back, also when it runs into its 20 s limit; no connection or no answer is a 500 at once)
         notes: |
           Same rows, columns, order and values as the reads: proven on a real database by scripts/ci/restore_bundle_check.py
           (CI job Supabase Integration Tests); the key lists by test/contracts/restore_bundle_one_statement_test.dart.
