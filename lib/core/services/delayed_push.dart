@@ -85,9 +85,13 @@ class UnsentPushes {
     _lastWrite[kind] = ++_seq;
     try {
       if (!isOwed(kind)) {
-        unawaited(UnsentKind._box
-            .put(kind.key, clock().millisecondsSinceEpoch)
-            .catchError((Object _) {}));
+        final box = UnsentKind._box;
+        final at = clock().millisecondsSinceEpoch;
+        // In the root zone: nobody waits for this write, so it must finish
+        // whatever the caller's zone does. In a widget test's fake clock it
+        // never did, and closing the box then waited for ever.
+        Zone.root.run(
+            () => unawaited(box.put(kind.key, at).catchError((Object _) {})));
       }
     } catch (_) {} // the box is closed: nobody is signed in
   }

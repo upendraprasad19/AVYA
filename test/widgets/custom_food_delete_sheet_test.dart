@@ -28,6 +28,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/pending_custom_food_deletes.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/nutrition/widgets/your_foods_section.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -277,5 +278,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edit Custom Food'), findsOneWidget);
     expect(deleteButton, findsNothing);
+    // The upload and the summary wait for the writes to stop (scale 2b).
+    SyncService.instance.cancelDelayedPushes();
   });
 }

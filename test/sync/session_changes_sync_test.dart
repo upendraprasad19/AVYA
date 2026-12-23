@@ -10,6 +10,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/services/delayed_push.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -282,6 +283,10 @@ void main() {
   });
 
   group('T3 the record fires the push', () {
+    // The push waits for the writes to stop (scale 2b): 30 ms here, not 30 s.
+    setUp(() => DelayedPush.debugScale = 0.001);
+    tearDown(() => DelayedPush.debugScale = 1);
+
     Future<void> record(int n) async {
       final r = await WorkoutWriteService.instance.recordSessionChanges(
         date: utcDateOfIstDateStr(_day)!,
