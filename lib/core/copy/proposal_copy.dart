@@ -39,7 +39,7 @@ class ProposalCopy {
   static const String nameN5 = 'Calories, back toward the formula';
   static const String nameN6 = 'Logging more days';
   static const String nameN3 = 'Protein at your short meal';
-  static const String nameN4 = 'A diet plan from your own foods';
+  static const String nameN4 = 'Diet plans from foods you eat often';
   static const String nameT1 = 'Training days';
   static const String nameT2 = 'Session length';
   static const String nameT3 = 'Sets for a muscle';
@@ -131,6 +131,36 @@ class ProposalCopy {
       'For the next $weeks weeks, each new phase plans one set a week less for '
       '${muscle.toLowerCase()} than it normally would, if the week can spare it. '
       'This plan, the easy weeks and a repeated phase stay as they are.';
+
+  // ── N4: diet plans from the usual foods (AS4b-2) ──
+  static const String n4Ask = 'USE MY FOODS';
+  static const int _foodLetters = 24;
+
+  /// [foods]: one to three, the most frequent first.
+  static String n4Reason(List<String> foods) {
+    final f = [
+      for (final n in foods)
+        n.length <= _foodLetters
+            ? n
+            : '${n.substring(0, _foodLetters - 1).trimRight()}…',
+    ];
+    final first = f.take(f.length - 1).join(', ');
+    return 'You often eat ${f.length < 2 ? f.join() : '$first and ${f.last}'}.';
+  }
+
+  static const String n4Change =
+      'Your next diet plans use foods you eat often, as far as your targets '
+      'allow. A plan you saved stays as it is.';
+  static const String n4Done =
+      'A new plan with foods you eat often. Save it to keep it.';
+
+  // The line on the Diet Plan screen while they are on.
+  static const String usualFoodsLine = 'New plans use foods you eat often.';
+  static const String usualFoodsNone =
+      'New plans will use foods you eat often once your log shows some.';
+  static const String turnOff = 'TURN OFF';
+  static const String usualFoodsOff =
+      'Turned off. The refresh arrow makes a plan without them.';
 
   // ── The debug fixture (never in a release build) ──
   static const String fixtureReason =

@@ -23,6 +23,7 @@ library;
 //
 // Diagnose: docs/diagnoses/2026-11-24-signed-out-provider-rebuild-a2d9f4.md
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,7 +52,10 @@ import 'package:icanbefitter/features/nutrition/providers/diet_serving_view_prov
 import 'package:icanbefitter/features/nutrition/providers/diet_supplements_active_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
+import 'package:icanbefitter/core/constants/food_types.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_serving_label.dart';
+import 'package:icanbefitter/features/nutrition/services/diet_plan_strategy_state.dart';
+import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
 import 'package:icanbefitter/features/onboarding/providers/onboarding_provider.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
@@ -323,6 +327,36 @@ Future<void> _chestSetsNotDone() async {
   }
 }
 
+/// Rice, dal and roti on each of the last seven days.
+Future<void> _usualFoods() async {
+  HiveUserSession.debugCurrentUidResolverForTests =
+      () => HiveUserSession.currentOwnerFullId;
+  _restoreSettled();
+  await CaptainsLogFlag.debugSet(true);
+  await ProposalsFlag.debugSet(true);
+  await LearnedDietPlanFlag.debugSet(true);
+  await MigratedKey.write('isPro', true); // PRO cards
+  await _profile({'diet_preference': 'non_veg'});
+  await HiveService.instance.foodBox.putAll({
+    for (final r in (jsonDecode(File('assets/data/food_database.json')
+        .readAsStringSync()) as List).whereType<Map>())
+      r['id'] as String: r,
+  });
+  final today = _today; // read once: midnight must not fall between two days
+  for (var back = 1; back <= 7; back++) {
+    final d = DaySwapRules.addDays(today, -back);
+    await HiveService.instance.nutritionBox.put('nlog_$d', {
+      'type': 'food_log',
+      'date': d,
+      'meal_type': 'lunch',
+      'items': [
+        for (final n in const ['Rice', 'Dal', 'Roti'])
+          {'name': n, 'calories': 100, 'protein': 5},
+      ],
+    });
+  }
+}
+
 const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 
 /// Mentions of `authUserIdTokenProvider` per file under lib/ (import and
@@ -338,7 +372,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/home/providers/home_provider.dart': 18,
   'lib/features/home/providers/pr_series_provider.dart': 1,
   'lib/features/home/widgets/home_weight_trend_card.dart': 1,
-  'lib/features/nutrition/providers/diet_plan_provider.dart': 1,
+  'lib/features/nutrition/providers/diet_plan_provider.dart': 2,
   'lib/features/nutrition/providers/diet_serving_view_provider.dart': 1,
   'lib/features/nutrition/providers/diet_supplements_active_provider.dart': 1,
   'lib/features/nutrition/providers/nutrition_history_provider.dart': 2,
@@ -476,6 +510,28 @@ List<_Case> _cases() => <_Case>[
         onError: (e, _) => onError(e)),
     read: (c) => c.read(sessionLengthCandidateProvider),
     onSignedIn: _restoreSettled,
+  ),
+  _Case(
+    'usualFoodsCandidateProvider (AS4b-2)',
+    usualFoodsCandidateProvider,
+    isEmpty: (v) => v == null,
+    seed: _usualFoods,
+    isSeeded: (v) =>
+        v is Proposal && v.reason == 'You often eat dal, rice and roti.',
+    listen: (c, onError) => c.listen<Proposal?>(
+        usualFoodsCandidateProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(usualFoodsCandidateProvider),
+    onSignedIn: _restoreSettled,
+  ),
+  _Case(
+    'dietPlanRequestProvider (AS4b-2)',
+    dietPlanRequestProvider,
+    isEmpty: (v) => v is ({FoodType foodType, DietPlanRequest request}) &&
+        v.foodType == kDefaultFoodType,
+    seed: () => _profile({'diet_preference': 'vegan'}),
+    isSeeded: (v) => v is ({FoodType foodType, DietPlanRequest request}) &&
+        v.foodType == FoodType.vegan,
   ),
   _Case(
     'todayWeightLoggedProvider',

@@ -18,6 +18,13 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show calendarWeekProvider, restoreCompletedTickProvider;
+import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart'
+    show dietPlanRequestProvider;
+import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_generator.dart';
+import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
+import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
+    show foodNameKey;
+import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
     show kProposalValueKey;
@@ -47,6 +54,7 @@ import 'proposal_decisions_provider.dart';
 /// Each landing that brings a rule adds it here.
 final proposalCandidatesProvider =
     Provider.autoDispose<List<Proposal>>((ref) => [
+          ?ref.watch(usualFoodsCandidateProvider),
           ?ref.watch(trainingDaysCandidateProvider),
           ?ref.watch(sessionLengthCandidateProvider),
           ?ref.watch(volumeStepCandidateProvider),
@@ -80,6 +88,50 @@ bool _mayAsk(Ref ref, ProposalCode code) =>
     availableTo(code,
         pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro))) &&
     _ownLogsAreBack(ref);
+
+/// The required places of a day that the usual foods must fill at once before
+/// the card comes: from four on a plan holds 1.25 to 5.3 times as many of them
+/// (measured, docs/plans/athlete-state-as4b2-usual-foods.md).
+const int kUsualFoodsMinPlaces = 4;
+
+/// N4, diet plans from the foods you eat often (AS4b-2, plan as above, D4). The
+/// foods come from the days before today, so it follows the day, not each meal.
+final usualFoodsCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
+  if (!LearnedDietPlanFlag.enabled || !_mayAsk(ref, ProposalCode.n4)) {
+    return null;
+  }
+  ref.watch(calendarWeekProvider
+      .select((w) => w.where((d) => d.isToday).firstOrNull?.date));
+  final (:foodType, :request) = ref.watch(dietPlanRequestProvider);
+  final decisions = ref.watch(proposalDecisionsProvider);
+  try {
+    if (usualFoodsOn(decisions) ||
+        heldBack(ProposalCode.n4, decisions, istTodayStr())) {
+      return null;
+    }
+    final usual = usualFoodsFor(foodType, request);
+    if (!usual.enough) return null;
+    final places = CuratedDietPlanGenerator.instance.usualPlaces(
+        foodType: foodType,
+        strategy: request.strategy,
+        carbTarget: request.carbTarget,
+        usualFoods: usual.ids);
+    if (places < kUsualFoodsMinPlaces) return null;
+    return Proposal(
+      code: ProposalCode.n4,
+      key: kUsualFoodsKey,
+      reason: ProposalCopy.n4Reason(
+          [for (final n in usual.names.take(3)) foodNameKey(n)]),
+      fullChange: ProposalCopy.n4Change,
+      askLabel: ProposalCopy.n4Ask,
+    );
+  } catch (e, st) {
+    debugPrint('[usualFoodsCandidateProvider] $e');
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'usual_foods_candidate'));
+    return null;
+  }
+});
 
 /// T1, train on the weekdays you really train (AS5b-2, plan
 /// docs/plans/athlete-state-as5b2-training-days.md, D1). It follows the

@@ -805,6 +805,9 @@ FactConfidence favouriteFoodsConfidence(TopFoods foods) {
 
 /// Ordered: the first family whose pattern matches wins. Multi-token patterns
 /// come first ("chana dal" needs none: Dal precedes Chana below); a family of null means "no family" (coconut milk is not milk).
+/// Such an entry stands right before the family its name would fall into:
+/// "chicken with soy sauce" stays Chicken; "chana with soy sauce", which was
+/// Soya, has none.
 const List<(String?, List<String>)> kFoodFamilies = [
   ('Peanut', ['peanut butter']),
   ('Almond', ['almond milk']),
@@ -815,18 +818,22 @@ const List<(String?, List<String>)> kFoodFamilies = [
   ('Whey', ['whey']),
   ('Casein', ['casein']),
   ('Chicken', ['chicken']),
+  (null, ['fish oil']),
   ('Fish', ['fish']),
   ('Mutton', ['mutton']),
   ('Prawn', ['prawn', 'prawns']),
-  ('Paneer', ['paneer']),
+  ('Paneer', ['paneer', 'cottage cheese']),
   ('Egg', ['egg', 'eggs', 'anda']),
   ('Tofu', ['tofu']),
+  (null, ['soy sauce', 'soya sauce']),
   ('Soya', ['soya', 'soy']),
+  (null, ['dal moth']),
   ('Dal', ['dal', 'daal', 'dhal']),
   ('Rajma', ['rajma']),
   ('Chana', ['chana', 'chole']),
   ('Curd', ['curd', 'dahi', 'yogurt', 'yoghurt']),
   ('Oats', ['oats']),
+  (null, ['milk tea', 'dairy milk', 'milk cake']),
   ('Milk', ['milk']),
   ('Cheese', ['cheese']),
   ('Peanut', ['peanut', 'peanuts']),
