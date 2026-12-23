@@ -945,6 +945,9 @@ class WeightLogNotifier extends Notifier<void> {
     if (recomputed) {
       invalidateProfileDerivedSurfaces(ref.invalidate, source: 'weigh_in');
       _pushSnapshotAfterRecompute();
+    } else if (wrote) {
+      // c8e4f1: for every caller (the sheet and the chat), after the put.
+      ref.invalidate(userProfileProvider);
     }
     return WeightLogResult(
       wrote: wrote,
