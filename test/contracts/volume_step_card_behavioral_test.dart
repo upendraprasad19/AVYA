@@ -32,6 +32,7 @@ import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plateau_scan.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/volume_titration.dart';
+import 'package:icanbefitter/features/train/services/volume_step.dart';
 import 'package:icanbefitter/features/train/services/volume_step_accepts.dart';
 import 'package:icanbefitter/features/train/services/volume_step_reader.dart';
 
@@ -69,7 +70,11 @@ void main() {
 
   /// The plan's third week: twelve chest and twelve back sets on three days,
   /// and an easy week of four after it.
-  Future<void> planWeek({List<int> sets = const [4, 4, 4]}) async {
+  Future<void> planWeek({
+    List<int> sets = const [4, 4, 4],
+    int phase = 1,
+    bool custom = false,
+  }) async {
     await MigratedKey.write('plan_end_date', '2027-01-31T00:00:00.000');
     for (final (week, character, d, n) in [
       (3, 'peak', '2027-01-18', sets[0]),
@@ -80,12 +85,19 @@ void main() {
       {
         await HiveService.instance.workoutBox.put('schedule_$d', {
           'date': d,
-          'phase': 1,
+          'phase': phase,
           'week': week,
           'week_character': character,
           'exercises': [
             for (final l in [_bench, _row])
               {'exercise_id': l.$1, 'exercise_name': l.$2, 'sets': n},
+            if (custom)
+              {
+                'exercise_id': _bench.$1,
+                'exercise_name': _bench.$2,
+                'sets': 3,
+                'custom_origin': 'user',
+              },
           ],
         });
       }
@@ -519,6 +531,10 @@ void main() {
         'value': [3],
         'step': -1,
       },
+      {
+        'value': ['Nope'],
+        'step': -1,
+      },
       <String, dynamic>{},
     ]) {
       expect(
@@ -588,6 +604,7 @@ void main() {
         d(ProposalCode.t1, 't3:Back:fewer', '2027-01-02'),
         d(ProposalCode.t3, 't3:Back:more', '2027-01-03'),
         d(ProposalCode.t3, 'x:fewer', '2027-01-03'),
+        d(ProposalCode.t3, 't3:fewer', '2027-01-03'),
       ]),
       {'Chest': '2027-01-09'},
     );
@@ -614,13 +631,134 @@ void main() {
     expect(card(), isNotNull);
   });
 
-  test('one caller, one spelling of the key', () {
-    final callers = <String>{}, spelled = <String>[];
+  test('the card comes by itself: after the fourth workout, and with a goal '
+      'or a level that has another minimum', () async {
+    await workouts([0, 2, 4]);
+    c.listen(proposalsProvider, (_, _) {});
+    bool open() =>
+        c.read(proposalsProvider).any((p) => p.code == ProposalCode.t3);
+    expect(open(), isFalse);
+    await workout(6);
+    c.invalidate(calendarWeekProvider);
+    expect(open(), isTrue);
+
+    // Ten sets: the minimum to build muscle, one over it to lose fat.
+    await planWeek(sets: [4, 3, 3]);
+    c.invalidate(calendarWeekProvider);
+    expect(open(), isFalse);
+    Future<void> profile(String goal, String level) async {
+      await HiveService.instance.userBox.put('profile', {
+        'fitness_experience': level,
+        'primary_goal': goal,
+      });
+      c.invalidate(userProfileProvider);
+    }
+
+    await profile('lose_fat', 'beginner');
+    expect(open(), isTrue);
+    await profile('lose_fat', 'intermediate');
+    expect(open(), isFalse);
+  });
+
+  test('the minimum is the next phase\'s: a beginner is planned as an '
+      'intermediate from phase 3', () async {
+    await workouts([0, 2, 4, 6]);
+    await HiveService.instance.userBox.put('progress', {'current_phase': 2});
+    await planWeek(phase: 2);
+    expect(card(), isNull, reason: 'twelve is the minimum there');
+    await planWeek(phase: 2, sets: [5, 4, 4]);
+    expect(card(), isNotNull);
+  });
+
+  test('a lift the user added to the plan is no room; a log is known by its '
+      'id, and so is a lift renamed inside a session', () async {
+    await workouts([0, 2, 4, 6]);
+    await planWeek(sets: [4, 3, 3], custom: true);
+    expect(card(), isNull);
+    await planWeek();
+    final box = HiveService.instance.workoutBox;
+    for (final d in ['01', '03', '05', '07']) {
+      final key = 'session_changes_2027-01-$d';
+      final day = jsonDecode(jsonEncode(box.get(key))) as Map<String, dynamic>;
+      for (final s in day['sessions'] as List) {
+        for (final e in (s as Map)['final'] as List) {
+          if ((e as Map)['exercise_id'] == _bench.$1) e['name'] = 'DB Bench';
+        }
+      }
+      await box.put(key, day);
+    }
+    expect(card()!.payload['planned'], 12);
+    await box.put('exlog_x', {
+      'date': '2027-01-04',
+      'exercise_name': 'An old name',
+      'exercise_id': _bench.$1,
+    });
+    expect(card(), isNull);
+  });
+
+  test('no plan is read when no muscle is left to ask about', () async {
+    await workouts([0, 2, 4, 6]);
+    var reads = 0;
+    GroupSets? ask() => muscleDoneShort(
+      HiveService.instance.workoutBox,
+      todayKey: istTodayStr(),
+      nextPhase: 2,
+      leastWeeklySets: 10,
+      inForce: const {},
+      answeredOn: const {},
+      planDays: () {
+        reads++;
+        return const [];
+      },
+    );
+    expect(ask(), isNull);
+    expect(reads, 1);
+    await HiveService.instance.workoutBox.put('exlog_x', {
+      'date': '2027-01-04',
+      'exercise_name': _bench.$2,
+      'exercise_id': _bench.$1,
+    });
+    expect(ask(), isNull);
+    expect(reads, 1);
+  });
+
+  test('room is read from the latest week that is no easy one', () {
+    Map<String, dynamic> day(int week, int sets, [String kind = 'peak']) => {
+      'week': week,
+      'week_character': kind,
+      'exercises': [
+        {'exercise_name': 'X', 'sets': sets},
+      ],
+    };
+    Set<String> room(List<Map<String, dynamic>> days) =>
+        groupsWithRoom(days, 10, (_) => {'Chest'});
+    expect(room([day(1, 12), day(3, 10)]), isEmpty);
+    expect(room([day(3, 12), day(1, 10)]), {'Chest'});
+    expect(room([day(3, 12), day(4, 4, 'deload')]), {'Chest'});
+  });
+
+  test('a throw in the accept costs the accept only, and is reported', () async {
+    ErrorTelemetry.debugOnRecordNonFatalForTests =
+        (_, _, {required reason, extra}) => reported.add(reason);
+    VolumeTitration.debugAcceptedSteps = () => throw StateError('x');
+    addTearDown(() {
+      ErrorTelemetry.debugOnRecordNonFatalForTests = null;
+      VolumeTitration.debugAcceptedSteps = null;
+    });
+    await workouts([0, 2, 4, 6]);
+    await checkIns(3);
+    expect(deltas(), {'Chest': 1, 'Back': 1});
+    expect(reported, contains('volume_titration_accepted_steps'));
+  });
+
+  test('one caller, one spelling of the key and of the switch', () {
+    final callers = <String>{}, spelled = <String>[], switched = <String>[];
     for (final f in Directory('lib').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart')) continue;
       final src = f.readAsStringSync();
       if (src.contains('acceptedVolumeSteps()')) callers.add(f.path);
       if (src.contains("'t3:'")) spelled.add(f.path);
+      if (src.contains("'enable_learned_volume_step'")) switched.add(f.path);
     }
     expect(callers, {
       'lib/features/train/services/volume_step_accepts.dart',
@@ -628,5 +766,8 @@ void main() {
       'lib/shared/repositories/plan_engine/volume_titration.dart',
     });
     expect(spelled, ['lib/features/train/services/volume_step_accepts.dart']);
+    expect(switched, [
+      'lib/shared/repositories/plan_engine/plan_engine_flags.dart',
+    ]);
   });
 }

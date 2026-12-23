@@ -117,6 +117,10 @@ class VolumeTitration {
     }
   }
 
+  /// Stands in for the decision log, so a test can make it throw.
+  @visibleForTesting
+  static Set<String> Function()? debugAcceptedSteps;
+
   /// AS5c-2: one set less than [deltas] says for each group the user agreed to
   /// it for (`acceptedVolumeSteps`), never under -1. A stalled group has no entry
   /// here and gets its +1 from the plateau rule after this, so its normal answer
@@ -126,7 +130,7 @@ class VolumeTitration {
   static Map<String, int> _withAcceptedSteps(
       Map<String, int> deltas, int phase) {
     try {
-      final accepted = acceptedVolumeSteps();
+      final accepted = debugAcceptedSteps?.call() ?? acceptedVolumeSteps();
       if (accepted.isEmpty) return deltas;
       final stalled = PlateauScan.plateauedGroups(phase: phase);
       for (final g in accepted) {

@@ -97,8 +97,9 @@ GroupSets? muscleDoneShort(
     if (name is! String) continue;
     incomplete.addAll(groupsOf((id: id is String ? id : null, name: name)));
   }
-  final roomFor = groupsWithRoom(planDays(), leastWeeklySets, groupsOf);
-  final deltas = VolumeTitration.resolveDeltas(phase: nextPhase);
+  // Read on first use: not at all when no group is left to ask about.
+  late final roomFor = groupsWithRoom(planDays(), leastWeeklySets, groupsOf);
+  late final deltas = VolumeTitration.resolveDeltas(phase: nextPhase);
   for (final g in short) {
     if (incomplete.contains(g.group) || !roomFor.contains(g.group)) continue;
     if ((deltas[g.group] ?? 0) < 0) continue; // the app already takes one away

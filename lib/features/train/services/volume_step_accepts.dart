@@ -9,6 +9,7 @@ import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/budget_muscle_groups.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 
 import 'chosen_training_days.dart' show kProposalValueKey;
@@ -35,6 +36,7 @@ bool get volumeStepEnabled =>
 Map<String, String> volumeStepAnswers(List<ProposalDecision> decisions) => {
   for (final d in decisions)
     if (d.code == ProposalCode.t3 &&
+        d.key.length > _keyPrefix.length + _fewer.length &&
         d.key.startsWith(_keyPrefix) &&
         d.key.endsWith(_fewer))
       d.key.substring(_keyPrefix.length, d.key.length - _fewer.length): d.day,
@@ -55,7 +57,9 @@ Set<String> acceptedVolumeSteps() {
     if (day == null || today.difference(day).inDays >= kStepHoldDays) continue;
     final value = d.payload[kProposalValueKey];
     if (d.payload[kStepKey] != -1 || value is! List) continue;
-    out.addAll(value.whereType<String>());
+    out.addAll(
+      value.whereType<String>().where(BudgetMuscleGroups.groups.contains),
+    );
   }
   return out;
 }

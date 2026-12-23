@@ -161,6 +161,9 @@ final swapAwayCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
 final volumeStepCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
   if (!volumeStepEnabled || !_mayAsk(ref, ProposalCode.t3)) return null;
   ref.watch(calendarWeekProvider);
+  // The weekly minimum of the next phase follows both.
+  ref.watch(userProfileProvider
+      .select((p) => (p['primary_goal'], p['fitness_experience'])));
   final decisions = ref.watch(proposalDecisionsProvider);
   try {
     final user = UserRepository.instance;

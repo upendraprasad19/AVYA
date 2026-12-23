@@ -277,7 +277,10 @@ pending:
       its own commit with the full x2 review, bpass: accepted and the founder's go
       on the words (t3Reason, t3Change, t3Ask in proposal_copy.dart) and the
       limits: 4 days and 30% in 5 weeks, twice the other muscles, held 12 weeks;
-      9 in 10 accepts change the next plan, on 3 days a week 6 in 10.
+      9 in 10 accepts change the next plan, on 3 days a week 6 in 10. For the words:
+      "less than it normally would" is not true in a phase where titration already
+      takes a set (never two are taken); the planned number leaves out a lift of
+      which nothing was done; a planned row ticked as a warm-up counts as done.
       DELETION LIST: the getter, its key _learnedVolumeStep and
       debugSetLearnedVolumeStep (plan_engine_flags.dart), the dev-panel button,
       volumeStepEnabled in volume_step_accepts.dart, the OFF half of the test.
