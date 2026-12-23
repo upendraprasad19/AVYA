@@ -268,6 +268,7 @@ const _loggingFactNames = <String>[
   'ProteinShortMeal',
   'ProteinShortFact',
   'proteinShortFact',
+  'proteinFullDays',
   'kProteinShortHighDays',
 ];
 
@@ -1169,10 +1170,12 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     expect(loggingFactMentionsOutsideHomes(lib), [
       '$_burnHome: isGoodLoggingDay',
       '$_logProviderHome: loggingConsistency',
+      '$_logProviderHome: proteinFullDays', // the same, protein by meal
       '$_logProviderHome: proteinShortFact',
       '$_logHome: LoggingConsistency',
       '$_logHome: ProteinShortFact',
       '$_logHome: favouriteFoodsConfidence',
+      '$_logHome: itemisedDays', // how far the usual foods are (AS4a-2)
       '$_usualFoodsHome: favouriteFoodsConfidence',
       '$_usualFoodsHome: kLoggingWindowDays',
       '$_proteinMealHome: mealSlots',

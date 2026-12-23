@@ -16,7 +16,49 @@ class CaptainsLogCopy {
   static const String chipGood = 'GOOD READING';
   static const String chipStrong = 'STRONG READING';
   static const String chipRough = 'ROUGH READING';
-  static const String chipNeedsMore = 'NOT ENOUGH DATA YET';
+
+  // ── What's coming (AS4a-2) ──
+  // An entry the log cannot show yet: what it will tell, true whatever it ends
+  // up saying, and how far it is. The needs are handed in from the rules.
+  static const String comingTitle = "WHAT'S COMING";
+
+  static const String trainingTells = 'Which days you usually train.';
+  static String trainingProgress(int have, int need) =>
+      '$have of $need training days.';
+  static const String trainingStart = 'Starts with your next session.';
+
+  static const String liftsTells = 'How your main lifts are moving.';
+  static const String weightTells =
+      'Which way your weight is moving, over weeks instead of days.';
+  static const String burnTells =
+      'About how many calories keep your weight level, by your own logs.';
+  static const String loggingTells = 'How many days you log your food.';
+
+  static const String proteinTells =
+      'How your protein spreads over your meals.';
+  static String proteinProgress(int have, int need) =>
+      '$have of $need full days of food.';
+  static const String proteinStart = 'Starts with your next full day of food.';
+
+  static const String foodsTells = 'What you eat most often at each meal.';
+  static String foodsProgress(int have, int need, String slot) =>
+      '$have of $need days with ${slot == 'snacks' ? 'snack' : slot} foods '
+      'logged.';
+  // Today's meals count from tomorrow.
+  static const String foodsStart =
+      'Starts the day after you log the foods of a meal.';
+
+  static const String sleepTells = 'How long you usually sleep.';
+  static String sleepProgress(int have, int need) => '$have of $need nights.';
+  static const String stepsTells = 'How much you usually walk.';
+  static String stepsProgress(int have, int need) =>
+      '$have of $need days with steps.';
+
+  // ── Home's one word about a log that is still empty (AS4a-2) ──
+  static const String introTitle = "YOUR CAPTAIN'S LOG";
+  static const String introLine =
+      'It learns from what you log. Open it to see what is coming and how far '
+      'it is.';
 
   // ── Home's notice (AS2c): which entries are new, never a value ──
   static const String newsTitle = "NEW IN YOUR CAPTAIN'S LOG";
@@ -139,19 +181,18 @@ class CaptainsLogCopy {
       'Some of those days hold under half of your usual food. If food is '
       'missing there, logging it narrows this.';
   static String burnProgress(int food, int foodNeeded, int ins, int insNeeded) =>
-      'Learning what you burn: $food of $foodNeeded food days and $ins of '
+      '$food of $foodNeeded food days and $ins of '
       '$insNeeded weigh-ins.';
   static const String burnFoodDay =
       'A food day has food at two or more different meals.';
   static const String burnNeedsWeighIn =
-      'Learning what you burn: it needs a weigh-in from the last 7 days.';
+      'Needs a weigh-in from the last 7 days.';
   static const String burnNeedsWeekend =
-      'Learning what you burn: it needs food from two weekend days.';
+      'Needs food from two weekend days.';
   static const String burnNeedsSpread =
-      'Learning what you burn: enough days, but it needs them spread over more '
-      'weeks.';
+      'Enough days, but they need to be spread over more weeks.';
   static const String burnTooFast =
-      'Your weight is moving too fast to read what you burn.';
+      'Your weight is moving too fast to read a number from your logs.';
   static const String burnTooFastDetail =
       'It reads again when the weeks are steadier.';
   static const String burnDoesNotFit =

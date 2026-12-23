@@ -12,11 +12,14 @@ import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart'
 import 'captains_log.dart';
 import 'daily_burn.dart';
 
-/// [chip] is null for an entry that could not be read, and for a weight that
-/// moved too fast to be a pace, or a burn that is no number: the app does not
-/// vouch for those.
+/// [tells] is set only for an entry that cannot be shown yet: what it will say
+/// one day (AS4a-2).
+/// [chip] is null for such an entry (the part of the screen it stands in says
+/// it), for one that could not be read, and for a weight that moved too fast to
+/// be a pace, or a burn that is no number: the app does not vouch for those.
 typedef CaptainsLogText = ({
   String title,
+  String? tells,
   List<String> lines,
   String? detail,
   String? chip,
@@ -43,12 +46,30 @@ CaptainsLogText captainsLogTextOf(CaptainsLogEntry entry) {
     CaptainsLogState.noPattern => _noPattern(entry),
     CaptainsLogState.known => _known(entry),
   };
-  return (title: title, lines: lines, detail: detail, chip: _chip(entry));
+  return (
+    title: title,
+    tells:
+        entry.state == CaptainsLogState.needsMore ? _tells(entry.kind) : null,
+    lines: lines,
+    detail: detail,
+    chip: _chip(entry),
+  );
 }
 
+String _tells(CaptainsLogKind kind) => switch (kind) {
+      CaptainsLogKind.trainingDays => CaptainsLogCopy.trainingTells,
+      CaptainsLogKind.liftProgress => CaptainsLogCopy.liftsTells,
+      CaptainsLogKind.weightDirection => CaptainsLogCopy.weightTells,
+      CaptainsLogKind.dailyBurn => CaptainsLogCopy.burnTells,
+      CaptainsLogKind.loggingDays => CaptainsLogCopy.loggingTells,
+      CaptainsLogKind.proteinMeal => CaptainsLogCopy.proteinTells,
+      CaptainsLogKind.favouriteFoods => CaptainsLogCopy.foodsTells,
+      CaptainsLogKind.usualSleep => CaptainsLogCopy.sleepTells,
+      CaptainsLogKind.usualSteps => CaptainsLogCopy.stepsTells,
+    };
+
 String? _chip(CaptainsLogEntry entry) => switch (entry.state) {
-      CaptainsLogState.failed => null,
-      CaptainsLogState.needsMore => CaptainsLogCopy.chipNeedsMore,
+      CaptainsLogState.failed || CaptainsLogState.needsMore => null,
       CaptainsLogState.noPattern
           when entry.kind == CaptainsLogKind.weightDirection ||
               entry.kind == CaptainsLogKind.dailyBurn =>
@@ -70,7 +91,34 @@ String _weightNeedsMore(WeightDirectionReading reading) =>
 (List<String>, String?) _needsMore(CaptainsLogEntry entry) =>
     entry.kind == CaptainsLogKind.dailyBurn
         ? _burnNeedsMore(entry.reading! as DailyBurnReading)
-        : ([_needsMoreLine(entry)], null);
+        : ([_progressLine(entry) ?? _needsMoreLine(entry)], null);
+
+/// The entry's count, or where it starts; null without a count.
+String? _progressLine(CaptainsLogEntry entry) {
+  final p = entry.progress;
+  if (p == null) return null;
+  final have = p.have, need = p.need;
+  return switch (entry.kind) {
+    CaptainsLogKind.trainingDays => have == 0
+        ? CaptainsLogCopy.trainingStart
+        : CaptainsLogCopy.trainingProgress(have, need),
+    CaptainsLogKind.proteinMeal => have == 0
+        ? CaptainsLogCopy.proteinStart
+        : CaptainsLogCopy.proteinProgress(have, need),
+    CaptainsLogKind.favouriteFoods => have == 0
+        ? CaptainsLogCopy.foodsStart
+        : CaptainsLogCopy.foodsProgress(have, need, p.slot!),
+    // These two are left out without a day to count.
+    CaptainsLogKind.usualSleep => CaptainsLogCopy.sleepProgress(have, need),
+    CaptainsLogKind.usualSteps => CaptainsLogCopy.stepsProgress(have, need),
+    // No count, or (the burn) two of them: `_burnNeedsMore` words those.
+    CaptainsLogKind.liftProgress ||
+    CaptainsLogKind.weightDirection ||
+    CaptainsLogKind.dailyBurn ||
+    CaptainsLogKind.loggingDays =>
+      null,
+  };
+}
 
 /// The first bar that is not met. The two counts together, whichever is short.
 (List<String>, String?) _burnNeedsMore(DailyBurnReading r) =>

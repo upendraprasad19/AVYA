@@ -215,7 +215,10 @@ pending:
       week); its shared history loop is live, not dark. So is the daily burn
       (AS4a-1, plan docs/plans/athlete-state-as4a1-daily-burn.md): its words, its
       bars, ROUGH READING, and who does not get it (under 18, underweight
-      without a goal to gain; OQ-L3b). ORDER: after
+      without a goal to gain; OQ-L3b). So is WHAT'S COMING (AS4a-2, plan
+      docs/plans/athlete-state-as4a2-whats-coming.md): its lines, its counts,
+      Home's introduction, and whether a line may name what PRO does with an
+      entry. ORDER: after
       AS2d is merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
       captains_log_flag.dart, the route's redirect, the condition and Photos'
       conditional border in profile_content.dart, the dev-panel row and toggle,

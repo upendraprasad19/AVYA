@@ -5,7 +5,8 @@
 // athlete-state-as2b2-weight-direction.md, D3 (the weight entry);
 // athlete-state-as2d4-bonus-entries.md (usual sleep, usual steps);
 // athlete-state-as5a2-lift-progress.md, D4 (lift progress);
-// athlete-state-as4a1-daily-burn.md, D4 (daily burn).
+// athlete-state-as4a1-daily-burn.md, D4 (daily burn);
+// athlete-state-as4a2-whats-coming.md, D1 (how far an entry is).
 
 import 'dart:math' show max;
 
@@ -24,7 +25,8 @@ import 'package:icanbefitter/features/train/services/training_pattern.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
 
 import 'daily_burn.dart';
-import 'health_habits.dart' show UsualFact;
+import 'health_habits.dart'
+    show UsualFact, kUsualSleepMedium, kUsualStepsMedium;
 
 /// The entries, in the order they are shown.
 enum CaptainsLogKind {
@@ -181,6 +183,15 @@ class UsualStepsReading extends CaptainsLogReading {
   final int days;
 }
 
+/// How far an entry is from its first reading: [have] of the [need] days its own
+/// rule asks for, always fewer. [slot]: the meal those days are of (usual foods).
+typedef CaptainsLogProgress = ({int have, int need, String? slot});
+
+/// Null when the count is full and something else is missing: the entry's own
+/// sentence says what.
+CaptainsLogProgress? _progress(int have, int need, [String? slot]) =>
+    have < need ? (have: have, need: need, slot: slot) : null;
+
 class CaptainsLogEntry {
   const CaptainsLogEntry({
     required this.kind,
@@ -188,13 +199,15 @@ class CaptainsLogEntry {
     this.confidence = FactConfidence.notEnoughData,
     this.reading,
     this.idle = false,
+    this.progress,
   });
 
   const CaptainsLogEntry.failed(this.kind)
       : state = CaptainsLogState.failed,
         confidence = FactConfidence.notEnoughData,
         reading = null,
-        idle = false;
+        idle = false,
+        progress = null;
 
   final CaptainsLogKind kind;
   final CaptainsLogState state;
@@ -206,6 +219,10 @@ class CaptainsLogEntry {
 
   /// Training days only: enough sessions, but none lately.
   final bool idle;
+
+  /// Only for [CaptainsLogState.needsMore], and null there for an entry that
+  /// waits for time or compares one stretch with another.
+  final CaptainsLogProgress? progress;
 }
 
 class CaptainsLog {
@@ -256,6 +273,7 @@ CaptainsLogEntry trainingDaysEntry(TrainingPattern pattern, int? usualHour) {
       // At the bar and still not usable: only the recency cap does that.
       idle: pattern.sessions >= kPatternUsableSessions &&
           pattern.spanDays >= kPatternUsableSpanDays,
+      progress: _progress(pattern.sessions, kPatternUsableSessions),
     );
   }
   if (pattern.usualWeekdays.isEmpty) {
@@ -359,6 +377,8 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn, {required double floorKcal}) {
         CaptainsLogState.noPattern,
     },
     confidence: burn.confidence,
+    progress:
+        burn.state == DailyBurnState.needsMore ? _burnProgress(burn) : null,
     reading: DailyBurnReading(
       state: burn.state,
       missing: burn.missing,
@@ -371,6 +391,14 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn, {required double floorKcal}) {
       lowDaysWiden: burn.lowDaysWiden,
     ),
   );
+}
+
+/// The count that is further behind, by its share; the text names both.
+CaptainsLogProgress? _burnProgress(DailyBurn burn) {
+  final food = burn.foodDays, ins = burn.weighInDays;
+  return food * kBurnMinWeighIns <= ins * kBurnMinFoodDays
+      ? _progress(food, kBurnMinFoodDays)
+      : _progress(ins, kBurnMinWeighIns);
 }
 
 CaptainsLogEntry loggingDaysEntry(LoggingConsistency logging) {
@@ -395,14 +423,17 @@ CaptainsLogEntry loggingDaysEntry(LoggingConsistency logging) {
   );
 }
 
-/// [sentence] is `slotProteinLine` of the same days.
-CaptainsLogEntry proteinMealEntry(ProteinShortFact fact, String? sentence) {
+/// [sentence] and [fullDays] are `slotProteinLine` and `proteinFullDays` of the
+/// same days.
+CaptainsLogEntry proteinMealEntry(ProteinShortFact fact, String? sentence,
+    {required int? fullDays}) {
   const kind = CaptainsLogKind.proteinMeal;
   if (!fact.confidence.usable) {
     return CaptainsLogEntry(
       kind: kind,
       state: CaptainsLogState.needsMore,
       confidence: fact.confidence,
+      progress: fullDays == null ? null : _progress(fullDays, kSlotMinDays),
     );
   }
   return CaptainsLogEntry(
@@ -423,11 +454,15 @@ CaptainsLogEntry favouriteFoodsEntry(
   final meals = <({String slot, List<String> foods})>[];
   FactConfidence? lowest;
   FactConfidence? best;
+  var nearest = (count: 0, slot: kMealSlots.first);
   for (final slot in kMealSlots) {
     final foods = bySlot[slot];
     if (foods == null) continue;
     final confidence = favouriteFoodsConfidence(foods);
     if (best == null || confidence.index > best.index) best = confidence;
+    if (foods.itemisedDays > nearest.count) {
+      nearest = (count: foods.itemisedDays, slot: slot);
+    }
     if (!confidence.usable || foods.favourites.isEmpty) continue;
     if (lowest == null || confidence.index < lowest.index) lowest = confidence;
     meals.add((
@@ -451,6 +486,7 @@ CaptainsLogEntry favouriteFoodsEntry(
     state:
         sample.usable ? CaptainsLogState.noPattern : CaptainsLogState.needsMore,
     confidence: sample,
+    progress: _progress(nearest.count, kFavouriteMediumDays, nearest.slot),
   );
 }
 
@@ -458,6 +494,7 @@ CaptainsLogEntry favouriteFoodsEntry(
 CaptainsLogEntry? usualSleepEntry(UsualFact? fact) => _usualEntry(
       CaptainsLogKind.usualSleep,
       fact,
+      kUsualSleepMedium,
       (f) {
         final minutes = max(1, (f.middle * 60).round());
         return UsualSleepReading(
@@ -471,6 +508,7 @@ CaptainsLogEntry? usualSleepEntry(UsualFact? fact) => _usualEntry(
 CaptainsLogEntry? usualStepsEntry(UsualFact? fact) => _usualEntry(
       CaptainsLogKind.usualSteps,
       fact,
+      kUsualStepsMedium,
       (f) => UsualStepsReading(
         steps: f.middle < 1000
             ? f.middle.round()
@@ -479,7 +517,7 @@ CaptainsLogEntry? usualStepsEntry(UsualFact? fact) => _usualEntry(
       ),
     );
 
-CaptainsLogEntry? _usualEntry(CaptainsLogKind kind, UsualFact? fact,
+CaptainsLogEntry? _usualEntry(CaptainsLogKind kind, UsualFact? fact, int need,
     CaptainsLogReading Function(UsualFact fact) read) {
   if (fact == null) return null;
   final usable = fact.confidence.usable;
@@ -488,5 +526,6 @@ CaptainsLogEntry? _usualEntry(CaptainsLogKind kind, UsualFact? fact,
     state: usable ? CaptainsLogState.known : CaptainsLogState.needsMore,
     confidence: fact.confidence,
     reading: usable ? read(fact) : null,
+    progress: usable ? null : _progress(fact.count, need),
   );
 }

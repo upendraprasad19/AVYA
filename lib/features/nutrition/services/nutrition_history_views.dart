@@ -220,6 +220,14 @@ typedef ProteinShortMeal = ({String slot, int gapG, int addG, int targetG});
 /// a usable confidence a null [meal] means no meal is short.
 typedef ProteinShortFact = ({FactConfidence confidence, ProteinShortMeal? meal});
 
+/// The full days [proteinShortFact] counts; null without a protein target above
+/// 0, when no number of days would be enough.
+int? proteinFullDays(List<JudgedDay> days) {
+  final t = latestTarget(days);
+  if (t == null || t.protein <= 0) return null;
+  return days.where((j) => j.isComplete).length;
+}
+
 /// The lowest of breakfast / lunch / dinner when the average full day is
 /// under 90 % of the current protein target. The one rule: [slotProteinLine]
 /// is its sentence.
@@ -227,9 +235,9 @@ ProteinShortFact proteinShortFact(List<JudgedDay> days) {
   const unknown = (confidence: FactConfidence.notEnoughData, meal: null);
   final avgs = slotProteinAverages(days);
   if (avgs.isEmpty) return unknown;
-  final t = latestTarget(days);
-  if (t == null || t.protein <= 0) return unknown;
-  final fullDays = days.where((j) => j.isComplete).length;
+  final fullDays = proteinFullDays(days);
+  if (fullDays == null) return unknown;
+  final t = latestTarget(days)!;
   final confidence = fullDays < kProteinShortHighDays
       ? FactConfidence.medium
       : FactConfidence.high;

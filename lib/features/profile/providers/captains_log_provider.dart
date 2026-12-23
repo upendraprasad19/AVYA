@@ -102,7 +102,8 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
         return loggingDaysEntry(logging);
       case CaptainsLogKind.proteinMeal:
         final days = recentDays(history.days, history.todayKey);
-        return proteinMealEntry(proteinShortFact(days), slotProteinLine(days));
+        return proteinMealEntry(proteinShortFact(days), slotProteinLine(days),
+            fullDays: proteinFullDays(days));
       case CaptainsLogKind.favouriteFoods:
         final from = logging.fromDay, to = logging.toDay;
         if (from == null || to == null) {

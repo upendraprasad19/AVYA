@@ -28,9 +28,9 @@ void main() {
     expect(CaptainsLogAnnounced.key, 'captains_log_announced');
   });
 
-  test('the first look is the baseline: all read, and stored even when empty',
+  test('the first look is the baseline: all read, or the introduction',
       () {
-    expect(captainsLogAfterLook(null, {}, _today), <String, String>{});
+    expect(captainsLogAfterLook(null, {}, _today), {'intro': _today});
     expect(captainsLogAfterLook(null, {_training, _foods}, _today),
         {'trainingDays': 'read', 'favouriteFoods': 'read'});
   });
@@ -38,7 +38,6 @@ void main() {
   test('later looks announce what has no entry, whatever the entry says', () {
     expect(captainsLogAfterLook({}, {_training, _weight}, _today),
         {'trainingDays': _today, 'weightDirection': _today});
-    expect(captainsLogAfterLook({}, {}, _today), isNull);
     for (final old in ['read', '2026-12-01', _today, 7, null]) {
       expect(captainsLogAfterLook({'trainingDays': old}, {_training}, _today),
           isNull,
@@ -48,6 +47,42 @@ void main() {
         captainsLogAfterLook(
             {'aNewerBuildsEntry': 'read'}, {_training}, _today),
         {'trainingDays': _today});
+  });
+
+  test('the introduction: while nothing was ever written, once', () {
+    expect(captainsLogAfterLook({}, {}, _today), {'intro': _today});
+    expect(captainsLogAfterLook({'aNewerBuildsEntry': 'read'}, {}, _today),
+        {'intro': _today});
+    for (final old in ['read', '2026-12-01', _today, 7, null]) {
+      expect(captainsLogAfterLook({'intro': old}, {}, _today), isNull);
+      expect(captainsLogAfterLook({'trainingDays': old}, {}, _today), isNull,
+          reason: 'the log had something to show once');
+    }
+    expect(kCaptainsLogIntro, 'intro');
+    expect([for (final k in CaptainsLogKind.values) k.name],
+        isNot(contains(kCaptainsLogIntro)));
+  });
+
+  test('news wins: an entry known on the day of the introduction ends it', () {
+    final stored = {'intro': _today};
+    final add = captainsLogAfterLook(stored, {_training}, _today)!;
+    expect(add, {'trainingDays': _today, 'intro': 'read'});
+    final map = {...stored, ...add};
+    expect(captainsLogAnnouncedOn(map, _today), [_training]);
+    expect(captainsLogIntroOn(map, _today), isFalse);
+    // On any other day it has gone by itself.
+    for (final old in ['read', '2026-12-20']) {
+      expect(captainsLogAfterLook({'intro': old}, {_training}, _today),
+          {'trainingDays': _today});
+    }
+  });
+
+  test('introduced on its day only', () {
+    expect(captainsLogIntroOn({'intro': _today}, _today), isTrue);
+    expect(captainsLogIntroOn({'intro': '2026-12-20'}, _today), isFalse);
+    expect(captainsLogIntroOn({'intro': 'read'}, _today), isFalse);
+    expect(captainsLogIntroOn({}, _today), isFalse);
+    expect(captainsLogIntroOn(null, _today), isFalse);
   });
 
   test('the card holds what was announced today, in the order of the log', () {

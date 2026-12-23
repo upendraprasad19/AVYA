@@ -20586,7 +20586,9 @@ concepts:
       docs/plans/athlete-state-as2c-home-news.md; dark behind
       enable_captains_log). One userBox key: a Map, CaptainsLogKind.name to the
       IST day the entry was announced on Home, or `read` (put away, the log
-      opened, or known at the first look). Local only: never pushed, never
+      opened, or known at the first look). AS4a-2 adds the key `intro`, the day
+      Home introduced a log that had nothing to show, or `read`
+      (docs/plans/athlete-state-as4a2-whats-coming.md). Local only: never pushed, never
       restored, wiped with the user box at sign-out.
     writers:
       - file: lib/features/profile/providers/captains_log_news_provider.dart
@@ -20610,7 +20612,7 @@ concepts:
     behavioral_test_path: test/contracts/captains_log_announced_behavioral_test.dart
     hive:
       box: userBox
-      key_formula: "CaptainsLogAnnounced.key ('captains_log_announced', one exact key) -> Map<String, String> '<kind name>' -> 'YYYY-MM-DD' or 'read'"
+      key_formula: "CaptainsLogAnnounced.key ('captains_log_announced', one exact key) -> Map<String, String> '<kind name>' or 'intro' -> 'YYYY-MM-DD' or 'read'"
     sync_methods: []
     restore_methods: []
     class_constraints: |
@@ -20618,11 +20620,13 @@ concepts:
          the Hive owner are those of the build, and
          SyncService.restoreSettledForCurrentUser is true. Without that marker a
          reinstall would call old entries new.
-      2. The first look stores a map even when nothing is known (the baseline).
+      2. The first look stores a map even when nothing is known (then {intro: day}).
       3. An unreadable map (the box threw, another shape) means no card and no write.
       4. The enum names are stored: renaming a CaptainsLogKind announces it again.
       5. The map is read again for every change, never kept in the notifier: a Hive
          put is readable at once, so two changes in one stretch both land.
+      6. `intro` and an entry are never both today's: news marks `intro` read in the
+         same write. No CaptainsLogKind may be named `intro`.
 
   - concept: daily_burn
     domain: nutrition

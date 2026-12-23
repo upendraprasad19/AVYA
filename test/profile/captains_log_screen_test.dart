@@ -17,6 +17,7 @@ import 'package:icanbefitter/features/profile/services/daily_burn.dart';
 import 'package:icanbefitter/features/profile/widgets/captains_log/captains_log_entry_card.dart';
 import 'package:icanbefitter/core/utils/e1rm.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 CaptainsLogEntry known(CaptainsLogKind kind, CaptainsLogReading reading,
         [FactConfidence c = FactConfidence.medium]) =>
@@ -45,6 +46,13 @@ DailyBurnReading burn(DailyBurnState s, {int? from, int? to, DailyBurnGap? missi
 CaptainsLogEntry more(CaptainsLogKind kind) => CaptainsLogEntry(
     kind: kind,
     state: CaptainsLogState.needsMore,
+    progress: switch (kind) {
+      CaptainsLogKind.trainingDays => (have: 4, need: 6, slot: null),
+      CaptainsLogKind.proteinMeal => (have: 0, need: 3, slot: null),
+      CaptainsLogKind.favouriteFoods => (have: 5, need: 7, slot: 'breakfast'),
+      CaptainsLogKind.usualSleep => (have: 9, need: 14, slot: null),
+      _ => null,
+    },
     reading: switch (kind) {
       CaptainsLogKind.weightDirection => weight(WeightMovement.unknown),
       CaptainsLogKind.dailyBurn =>
@@ -223,12 +231,77 @@ void main() {
 
   testWidgets('nothing known: the empty intro and what fills each entry',
       (tester) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pump(tester, () => empty);
     expect(find.text('Your log opens here. Each entry fills in as you log.'),
         findsOneWidget);
+    final heading = find.byKey(const Key('captains_log_coming'));
+    expect(tester.widget<Text>(heading).data, "WHAT'S COMING");
+    expect(await textsOf(tester, CaptainsLogKind.trainingDays), [
+      'TRAINING DAYS',
+      'Which days you usually train.',
+      '4 of 6 training days.',
+    ]);
+    WardBar? bar(CaptainsLogKind k) => tester
+        .widgetList<WardBar>(
+            find.descendant(of: card(k), matching: find.byType(WardBar)))
+        .singleOrNull;
+    expect(bar(CaptainsLogKind.trainingDays)!.pct, 4 / 6);
+    // No count: what it needs, as before. A count of nothing: where it starts.
+    expect((await textsOf(tester, CaptainsLogKind.weightDirection)).last,
+        startsWith('Needs weigh-ins spread well'));
+    expect(bar(CaptainsLogKind.weightDirection), isNull);
+    expect(await textsOf(tester, CaptainsLogKind.proteinMeal), [
+      'PROTEIN BY MEAL',
+      'How your protein spreads over your meals.',
+      'Starts with your next full day of food.',
+    ]);
+    expect(bar(CaptainsLogKind.proteinMeal), isNull);
     for (final k in CaptainsLogKind.values) {
-      expect((await textsOf(tester, k)).last, 'NOT ENOUGH DATA YET');
+      expect(await textsOf(tester, k), hasLength(greaterThan(2)),
+          reason: k.name);
+      expect(find.descendant(of: card(k), matching: find.byType(WardChip)),
+          findsNothing);
     }
+  });
+
+  testWidgets('what is coming stands under what is known, each in the order of '
+      'the log; TRY AGAIN between them', (tester) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final handle = tester.ensureSemantics();
+    final log = CaptainsLog([
+      more(CaptainsLogKind.trainingDays),
+      const CaptainsLogEntry.failed(CaptainsLogKind.weightDirection),
+      known(CaptainsLogKind.loggingDays,
+          const LoggingDaysReading(goodDays: 11, windowDays: 28)),
+      more(CaptainsLogKind.proteinMeal),
+      const CaptainsLogEntry(
+          kind: CaptainsLogKind.favouriteFoods,
+          state: CaptainsLogState.noPattern),
+    ]);
+    await pump(tester, () => log);
+    final heading = find.byKey(const Key('captains_log_coming'));
+    final order = [
+      card(CaptainsLogKind.weightDirection),
+      card(CaptainsLogKind.loggingDays),
+      card(CaptainsLogKind.favouriteFoods),
+      find.byKey(const Key('captains_log_retry')),
+      heading,
+      card(CaptainsLogKind.trainingDays),
+      card(CaptainsLogKind.proteinMeal),
+    ];
+    final tops = [for (final f in order) tester.getTopLeft(f).dy];
+    expect(tops, [...tops]..sort());
+    expect(tester.getSemantics(heading),
+        isSemantics(label: "WHAT'S COMING", isHeader: true));
+    handle.dispose();
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, () => full);
+    expect(heading, findsNothing);
   });
 
   testWidgets('a fast change: the line, its detail and no quality chip',
@@ -241,7 +314,7 @@ void main() {
     ]);
     expect(await textsOf(tester, CaptainsLogKind.dailyBurn), [
       'DAILY BURN',
-      'Your weight is moving too fast to read what you burn.',
+      'Your weight is moving too fast to read a number from your logs.',
       'It reads again when the weeks are steadier.',
     ]);
   });
