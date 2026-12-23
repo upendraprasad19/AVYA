@@ -1861,8 +1861,10 @@ concepts:
     description: |
       Saved diet plan (one row per user). One reader of
       configBox['saved_diet_plan']. Returns Map<String, PlannedSlot>
-      keyed by slot (breakfast/lunch/dinner/snack). Consumed only by
-      TodaysMealsCard for "FROM YOUR DIET PLAN" hints on empty slots.
+      keyed by slot (breakfast/lunch/dinner/snack). Consumed by
+      TodaysMealsCard for "FROM YOUR DIET PLAN" hints on empty slots and by
+      proteinMealCandidateProvider (AS4b-3). It follows a restore through
+      restoreCompletedTickProvider (9e27c4).
     writers:
       - file: lib/shared/repositories/user_repository.dart
         line_range: 1165-1176
@@ -1895,7 +1897,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/diet_plan_provider.dart
-        line_range: 122-204
+        line_range: 124-208
         method: DietPlanNotifier.build (dietPlanProvider)
         semantic: aggregated
         fields_read: [meals[], meals[].name, meals[].items[], items[].name, items[].calories, items[].protein]
@@ -2163,7 +2165,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference via DietPlanInputs.dietPreference, is_veg, is_vegan, name, catalog family]
       - file: lib/features/nutrition/providers/diet_plan_provider.dart
-        line_range: 122-204
+        line_range: 124-208
         method: DietPlanNotifier.build (watches userProfileProvider.select(foodTypeOfProfile); {} for a saved plan of another food type)
         semantic: filtered
         fields_read: [diet_preference, saved plan food_type]
@@ -2435,7 +2437,7 @@ concepts:
         line_range: 1-25
         method: savedPlanMatchesSupplements + dietPlanNeedsRegenerationForSupplements (the stamp's pure readers)
       - file: lib/features/nutrition/providers/diet_plan_provider.dart
-        line_range: 122-160
+        line_range: 124-164
         method: DietPlanNotifier.build (Nutrition-tab hints follow the state; no watch with the kill switch off, and then a stamped plan gives no hints)
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
         line_range: 172-183
@@ -26601,7 +26603,7 @@ concepts:
       shape: "an n3 event: key 'n3:<breakfast|lunch|dinner>', payload empty"
     cloud:
       table: user_proposal_decisions
-      columns: [code, key, kind]
+      columns: [code, proposal_key, kind]
     sync_methods: [syncProposalDecisions]
     restore_methods: [syncProposalDecisions]
     forbidden_legacy_patterns:

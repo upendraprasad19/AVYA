@@ -276,7 +276,8 @@ void main() {
         expect((p.code, p.key), (ProposalCode.n3, 'n3:dinner'));
         expect(
           p.reason,
-          'Dinner is your lowest-protein meal, with about 12 g on average.',
+          'Over your full days, dinner gives you the least protein: about 12 g '
+          'when you eat it.',
         );
         expect(
           p.fullChange,
@@ -328,6 +329,41 @@ void main() {
         expect(now(), isNotNull, reason: 'the app does not show that plan');
       },
     );
+
+    test('a plan that a restore brings takes it away', () async {
+      await eatFor(7, shortDinner);
+      onDay(7);
+      c.listen(proteinMealCandidateProvider, (_, _) {});
+      expect(c.read(proteinMealCandidateProvider), isNotNull);
+      expect(c.read(dietPlanProvider), isEmpty);
+      // The restore writes the box and tells nobody but its tick.
+      await MigratedKey.write('saved_diet_plan', saved('Plan', 'Dinner', 60));
+      final tick = SyncService.instance.restoreCompletedTick;
+      addTearDown(() => tick.value = 0);
+      tick.value++;
+      expect(c.read(dietPlanProvider).keys, contains('dinner'));
+      expect(c.read(proteinMealCandidateProvider), isNull);
+    });
+
+    test('a target raised today counts today, as in the log', () async {
+      await HiveService.instance.userBox.put('profile', {
+        ...HiveService.instance.userBox.get('profile') as Map,
+        'protein_grams': 80,
+      });
+      expect(NutritionRepository.instance.reconcileTargetHistory(), isTrue);
+      await eatFor(7, shortDinner); // 77 g a day: over 90% of 80 g
+      onDay(7);
+      c.invalidate(macroTargetsProvider);
+      expect(card(), isNull);
+      await HiveService.instance.userBox.put('profile', {
+        ...HiveService.instance.userBox.get('profile') as Map,
+        'protein_grams': 130,
+      });
+      expect(NutritionRepository.instance.reconcileTargetHistory(), isTrue);
+      c.invalidate(macroTargetsProvider);
+      expect(card()!.key, 'n3:dinner');
+      expect(logged(), startsWith('Dinner is your lowest-protein meal.'));
+    });
 
     test('midnight brings it by itself', () async {
       await eatFor(7, shortDinner);
@@ -388,6 +424,11 @@ void main() {
       await answer('dinner', ProposalDecisionKind.accepted);
       onDay(48);
       expect(card()!.key, 'n3:breakfast');
+      expect(
+        card()!.fullChange,
+        startsWith('Your next diet plans put more protein at breakfast instead '
+            'of dinner, as far as '),
+      );
       await answer('breakfast', ProposalDecisionKind.notNow);
       expect((card(), proteinMealForPlan()), (null, 'dinner'));
       await answer('breakfast', ProposalDecisionKind.accepted);
@@ -687,6 +728,22 @@ void main() {
       await pumpApp(tester, at: '/nutrition/diet-plan');
       expect(line, findsOneWidget);
       expect(find.byKey(const ValueKey('usual_foods_line')), findsOneWidget);
+      // Two buttons with one word: a screen reader hears which is which.
+      expect(
+        [
+          for (final name in ['protein_meal', 'usual_foods'])
+            tester
+                .widget<Text>(find.descendant(
+                  of: find.byKey(ValueKey('${name}_turn_off')),
+                  matching: find.byType(Text),
+                ))
+                .semanticsLabel,
+        ],
+        [
+          'TURN OFF: New plans aim for more protein at dinner.',
+          'TURN OFF: New plans use foods you eat often.',
+        ],
+      );
       final plan = c.read(dietPlanRequestProvider);
       final both = [
         for (final m in CuratedDietPlanGenerator.instance.generate(

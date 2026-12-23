@@ -162,12 +162,13 @@ final proteinMealCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
       proteinTarget: target,
       savedProtein: {for (final p in saved.values) p.slot: p.protein},
     );
-    if (meal == null || meal.slot == proteinMealOn(decisions)) return null;
+    final on = proteinMealOn(decisions);
+    if (meal == null || meal.slot == on) return null;
     return Proposal(
       code: ProposalCode.n3,
       key: proteinMealKey(meal.slot),
       reason: ProposalCopy.n3Reason(meal.slot, meal.averageG.round()),
-      fullChange: ProposalCopy.n3Change(meal.slot),
+      fullChange: ProposalCopy.n3Change(meal.slot, insteadOf: on),
       askLabel: ProposalCopy.n3Ask,
     );
   } catch (e, st) {

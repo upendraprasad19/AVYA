@@ -135,11 +135,13 @@ class ProposalCopy {
   // ── N3: diet plans with more protein at the short meal (AS4b-3) ──
   static const String n3Ask = 'PLAN MORE PROTEIN';
   static String n3Reason(String slot, int grams) =>
-      '${slot[0].toUpperCase()}${slot.substring(1)} is your lowest-protein '
-      'meal, with about $grams g on average.';
-  static String n3Change(String slot) =>
-      'Your next diet plans put more protein at $slot, as far as your targets '
-      'and foods allow. A plan you saved stays as it is.';
+      'Over your full days, $slot gives you the least protein: about $grams g '
+      'when you eat it.';
+  /// [insteadOf]: the meal the plans aim for now, when it is another one.
+  static String n3Change(String slot, {String? insteadOf}) =>
+      'Your next diet plans put more protein at $slot'
+      '${insteadOf == null ? '' : ' instead of $insteadOf'}, as far as your '
+      'targets and foods allow. A plan you saved stays as it is.';
   static String n3Done(String slot) =>
       'A new plan that aims for more protein at $slot. Save it to keep it.';
 

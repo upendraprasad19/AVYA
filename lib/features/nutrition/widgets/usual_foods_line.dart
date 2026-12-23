@@ -113,6 +113,8 @@ class _PlanMemoryRow extends StatelessWidget {
               onPressed: onTurnOff,
               style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
               child: Text(ProposalCopy.turnOff,
+                  // Two of these rows can stand together.
+                  semanticsLabel: '${ProposalCopy.turnOff}: $line',
                   style: AppTypography.bodySm.copyWith(
                       fontWeight: FontWeight.w700, color: AppColors.accent)),
             ),

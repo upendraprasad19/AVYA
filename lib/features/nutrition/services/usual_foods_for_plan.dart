@@ -103,7 +103,9 @@ Set<String> usualFoodsForPlan(FoodType foodType, DietPlanRequest request) {
 
 /// The meal the diet plans put more protein in: the one of the latest accept,
 /// unless something else was answered under that same key since. An answer about
-/// another meal does not touch it. [decisions] are in the order of the log.
+/// another meal does not touch it. [decisions] are in the order of the log. An
+/// accept under a key this build does not know (a newer app's) is still the
+/// latest one: then none is on here.
 String? proteinMealOn(List<ProposalDecision> decisions) {
   String? on;
   for (final d in decisions) {

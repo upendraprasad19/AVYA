@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/constants/food_types.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart'
+    show restoreCompletedTickProvider;
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/shared/repositories/food_repository.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -127,6 +129,8 @@ class DietPlanNotifier extends Notifier<Map<String, PlannedSlot>> {
     // A raw box read throws there; serve the empty value, and the token
     // flipping back re-runs this with the real data.
     if (token == '<anon>') return const {};
+    // 9e27c4: a restore writes the saved plan behind this provider's back.
+    ref.watch(restoreCompletedTickProvider);
     // Unit 2a: rebuild on a food-type change from ANY writer (the Diet Plan
     // selector or Edit Profile). An enum, so a profile write that keeps the
     // food type does not rebuild.

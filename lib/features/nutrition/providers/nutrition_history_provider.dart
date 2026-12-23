@@ -139,7 +139,7 @@ final weekOnTargetProvider = Provider<WeekOnTarget?>((ref) {
   ref.watch(dailyNutritionProvider);
   ref.watch(macroTargetsProvider);
   return weekOnTarget(NutritionRepository.instance.loadHistoryInputs(),
-      istDateStr(DateTime.now()));
+      istTodayStr());
 });
 
 /// The longest history the screen builds (ten years).

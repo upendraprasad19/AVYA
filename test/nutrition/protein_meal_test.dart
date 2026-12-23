@@ -216,6 +216,7 @@ void main() {
     expect(on([(d, yes), (d, no), (d, resume)]), isNull);
     for (final junk in ['n3', 'n3:', 'n3:evening', 'dinner', 'n4']) {
       expect(on([(junk, yes)]), isNull, reason: junk);
+      expect(on([(d, yes), (junk, yes)]), isNull, reason: 'then $junk');
     }
   });
 

@@ -46,7 +46,7 @@ N3 and N4 may stand side by side in the Captain's Log (Home shows one card, N3 f
 `proteinMealForPlan()` and `proteinMealOn` stand in `usual_foods_for_plan.dart` beside `usualFoodsForPlan` (never throws; only one of the three meals counts). The screen passes it at its one `DietPlanInputs`.
 
 ## D3. The card and the line
-- Reason: `Dinner is your lowest-protein meal, with about 12 g on average.` (condition 4's average)
+- Reason: `Over your full days, dinner gives you the least protein: about 12 g when you eat it.` (condition 4's average; reworded after the code review, which showed a breakfast of 17.5 g named the lowest beside a dinner of 12 g). While the plans aim for another meal the change says `... at dinner instead of breakfast ...`.
 - Change: `Your next diet plans put more protein at dinner, as far as your targets and foods allow. A plan you saved stays as it is.` No number: see Measured.
 - `PLAN MORE PROTEIN`, NOT NOW. The tap records, opens a new plan as N4's does, and says `A new plan that aims for more protein at dinner. Save it to keep it.`
 - The Diet Plan screen: `New plans aim for more protein at dinner.` with TURN OFF, under the line of the usual foods (`ProteinMealLine` in the same file, both drawn by one row). TURN OFF is a "not now" with the key of the meal that is on, and says `Turned off. The refresh arrow makes a plan without it.` The card may come back after 14 days, as N4's; but where the user's last N3 answer is a `stop` (they stopped another meal's card), TURN OFF records a `stop` with its own key, so it does not undo that. Keys: `protein_meal_line`, `protein_meal_turn_off`; the shared row is `_PlanMemoryRow`.
