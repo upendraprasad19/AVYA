@@ -1,10 +1,11 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/water_target_service.dart';
 
 /// Source-of-truth contract: writer/reader pairs for `water_target`
 /// from docs/sot_registry.yaml.
 ///
-/// Writer: WaterTargetService.currentTargetMl + computeFromProfile
+/// Writer: WaterTargetService.numbers + computeFromProfile
 /// Readers: nutrition_provider.waterTargetProvider, water_quick_sheet.WaterQuickSheet
 ///
 /// Forbidden: never hardcode 3000 (use WaterTargetService).
@@ -25,12 +26,12 @@ void main() {
   });
 
   group('water_target writer↔reader source contract', () {
-    test('writer WaterTargetService exists with currentTargetMl', () {
+    test('writer WaterTargetService exists with numbers', () {
       expect(waterSvcSrc.contains('WaterTargetService'), isTrue,
           reason: 'WaterTargetService class must be present');
-      expect(waterSvcSrc.contains('currentTargetMl'), isTrue,
+      expect(waterSvcSrc.contains('WaterNumbers numbers()'), isTrue,
           reason:
-              'WaterTargetService must expose currentTargetMl() — the ONE read path for water target');
+              'WaterTargetService must expose numbers(), the ONE read of the water target');
     });
 
     test('writer computeFromProfile exists', () {
@@ -39,15 +40,12 @@ void main() {
               'WaterTargetService must have computeFromProfile() for onboarding seed routing');
     });
 
-    test('floor is 2500 ml (not 2000, not 3000)', () {
-      expect(waterSvcSrc.contains('2500'), isTrue,
-          reason:
-              'WaterTargetService must enforce 2500 ml floor per founder direction 2026-05-04');
-    });
-
-    test('ceiling is 4000 ml', () {
-      expect(waterSvcSrc.contains('4000'), isTrue,
-          reason: 'WaterTargetService must cap at 4000 ml per sot_registry');
+    test('the numbers of 2026-12-23: 2.5 L and 2.0 L at least, 5 L at most',
+        () {
+      expect(WaterTargetService.floorMl, 2500);
+      expect(WaterTargetService.ownFloorMl, 2000);
+      expect(WaterTargetService.ceilingMl, 5000);
+      expect(WaterTargetService.trainingDayMl, 500);
     });
 
     test('water_target_override_ml key is read', () {
@@ -101,7 +99,7 @@ void main() {
         final hasHardcoded3000 = RegExp(r'[^0-9]3000[^0-9]').hasMatch(src);
         expect(hasHardcoded3000, isFalse,
             reason:
-                '${entry.value} must not hardcode 3000 ml; use WaterTargetService.instance.currentTargetMl() '
+                '${entry.value} must not hardcode 3000 ml; watch waterTargetProvider '
                 '(see sot_registry: forbidden_legacy_patterns)');
       }
     });

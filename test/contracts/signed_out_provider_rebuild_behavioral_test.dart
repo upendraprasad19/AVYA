@@ -376,7 +376,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/nutrition/providers/diet_serving_view_provider.dart': 1,
   'lib/features/nutrition/providers/diet_supplements_active_provider.dart': 1,
   'lib/features/nutrition/providers/nutrition_history_provider.dart': 2,
-  'lib/features/nutrition/providers/nutrition_provider.dart': 11,
+  'lib/features/nutrition/providers/nutrition_provider.dart': 12,
   'lib/features/nutrition/screens/diet_plan_screen.dart': 4,
   // Step 5b: the Move sheet only CLOSES itself when the account changes (it
   // reads no box in build; the writer calls are injected closures).
@@ -951,6 +951,22 @@ List<_Case> _cases() => <_Case>[
     seed: () => HiveService.instance.userBox
         .put('water_target_override_ml', WaterTargetService.floorMl + 500),
     isSeeded: (v) => v == WaterTargetService.floorMl + 500,
+  ),
+  _Case(
+    'waterNumbersProvider (AS4b-1)',
+    waterNumbersProvider,
+    isEmpty: (v) => v == (restMl: WaterTargetService.floorMl, ownMl: null),
+    seed: () =>
+        HiveService.instance.userBox.put('water_target_override_ml', 3300),
+    isSeeded: (v) => v is WaterNumbers && v.ownMl == 3300,
+  ),
+  _Case(
+    'waterTodayProvider (AS4b-1)',
+    waterTodayProvider,
+    isEmpty: (v) => v == (ml: WaterTargetService.floorMl, training: null),
+    seed: () => HiveService.instance.workoutBox.put('schedule_$_today',
+        {'date': _today, 'type': 'workout', 'status': 'planned'}),
+    isSeeded: (v) => v == (ml: 3000, training: true),
   ),
   _Case(
     'weeklyReportDataProvider',

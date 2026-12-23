@@ -38,17 +38,32 @@ class TrendSeries {
   const TrendSeries(this.bars, {required this.weekly});
 }
 
-/// The bars for [days] (already cut to the range) and [metric]. For water the
-/// target is [waterTargetMl] on every bar.
+/// The bars for [days] (already cut to the range) and [metric]. A weekly bar's
+/// water target is the mean over the days its value is taken from: it changes
+/// with the training days, so any one day would be the wrong line.
 TrendSeries buildTrendSeries(
   List<JudgedDay> days,
   NutritionMetric metric,
-  String todayKey, {
-  required int waterTargetMl,
-}) {
-  double? targetOf(JudgedDay j) => metric == NutritionMetric.water
-      ? (waterTargetMl > 0 ? waterTargetMl.toDouble() : null)
+  String todayKey,
+) {
+  final water = metric == NutritionMetric.water;
+  double? targetOf(JudgedDay j) => water
+      ? (j.waterTargetMl > 0 ? j.waterTargetMl.toDouble() : null)
       : metricTarget(j.target, metric);
+  double? weekTargetOf(List<JudgedDay> week) {
+    if (!water) return targetOf(week.last);
+    final counted = [
+      for (final j in week)
+        if (countsFor(j, metric, todayKey)) j,
+    ];
+    // A week without water keeps its line.
+    final targets = [
+      for (final j in counted.isEmpty ? week : counted) ?targetOf(j),
+    ];
+    return targets.isEmpty
+        ? null
+        : targets.reduce((a, b) => a + b) / targets.length;
+  }
 
   if (days.length <= kTrendWeeklyAboveDays) {
     final roll = rollingAverage(days, metric, todayKey);
@@ -78,7 +93,7 @@ TrendSeries buildTrendSeries(
           key: monday,
           value: avg.avg ?? 0,
           counted: avg.n > 0,
-          target: targetOf(week.last),
+          target: weekTargetOf(week),
         );
       }(),
   ], weekly: true);

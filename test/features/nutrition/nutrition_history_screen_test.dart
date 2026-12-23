@@ -68,7 +68,7 @@ NutritionHistoryData _data(
           : const [],
     ),
     todayKey: _today,
-    waterTargetMl: 2500,
+    waterTargetOf: (_) => 2500,
     weights: [
       for (var ago = n - 1; ago >= 0; ago -= 7)
         WeightEntryData(date: _key(ago), weight: 80 + ago * 0.02),
@@ -142,6 +142,10 @@ void main() {
         matching: find.text('9')), findsOneWidget);
     // 8 full days of 1,950 kcal; today and the skipped day are not counted.
     expect(find.text('Average 1,950 kcal · 8 days'), findsOneWidget);
+    expect(
+        find.text('days at your water target · 100% · best run 9 · current 9 '
+            '(days in a row at your water target)'),
+        findsOneWidget);
   });
 
   testWidgets('monthly report at 360 dp and text scale 1.3: numbers stay on '
@@ -191,7 +195,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('history_metric_water')));
     await tester.tap(find.byKey(const Key('history_metric_water')));
     await tester.pump();
-    expect(find.text("Water is compared with today's water target."),
+    expect(find.text("Water is compared with each day's water target."),
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -322,7 +326,7 @@ void main() {
     final day = _data(60).days.first;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: HistoryDaySheet(day: day, waterTargetMl: 2500, meals: const [
+        body: HistoryDaySheet(day: day, meals: const [
           {
             'meal_type': 'Lunch', 'total_calories': 650,
             'items': [{'name': 'Dal Rice'}],
@@ -336,25 +340,54 @@ void main() {
     expect(find.text('Dal Rice'), findsOneWidget);
     expect(find.textContaining('earliest recorded target is used'),
         findsOneWidget);
+    expect(find.text('2,600 of 2,500 ml'), findsOneWidget,
+        reason: "the day's own water target");
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('trend series: daily up to 92 days, weekly above', (tester) async {
     final d92 = _data(92).days, d93 = _data(93).days;
-    expect(buildTrendSeries(d92, NutritionMetric.calories, _today,
-            waterTargetMl: 0).weekly, isFalse);
-    final weekly = buildTrendSeries(d93, NutritionMetric.calories, _today,
-        waterTargetMl: 0);
+    expect(buildTrendSeries(d92, NutritionMetric.calories, _today)
+            .weekly, isFalse);
+    final weekly = buildTrendSeries(d93, NutritionMetric.calories, _today);
     expect(weekly.weekly, isTrue);
     expect(weekly.bars.every((b) => !b.counted || b.value == 1950), isTrue);
-    final water = buildTrendSeries(d92, NutritionMetric.water, _today,
-        waterTargetMl: 2500);
+    final water = buildTrendSeries(d92, NutritionMetric.water, _today);
     expect(water.bars.first.target, 2500);
     expect(water.bars.last.counted, isFalse, reason: 'today');
     final js = journeyStats(d92);
     expect(js.logged, 92);
     expect(js.logged30, 30, reason: 'last 30 days including today');
     expect(js.avgProtein30, 105.0, reason: '29 full days, today excluded');
+  });
+
+  test('a weekly water bar has the target of the days it is taken from', () {
+    // From a Monday; the training days are the first two of each week.
+    final from = DateTime.utc(2026, 6, 1);
+    String day(int i) => dayKeyOf(from.add(Duration(days: i)));
+    List<TrendBar> bars(Set<int> withWater) => buildTrendSeries(
+          judgeDays(
+            [
+              for (var i = 0; i < 98; i++)
+                NutritionDay(
+                    date: day(i), waterMl: withWater.contains(i % 7) ? 3500 : 0),
+            ],
+            (_) => null,
+            '2026-12-31',
+            waterTargetOf: (d) =>
+                parseDayKey(d)!.weekday <= DateTime.tuesday ? 3500 : 3000,
+          ),
+          NutritionMetric.water,
+          '2026-12-31',
+        ).bars;
+    expect(bars({0, 1}).map((b) => (b.value, b.target)),
+        everyElement((3500.0, 3500.0)));
+    expect(bars({0, 6}).first.target, 3250);
+    // Without water the line goes on, with the whole week's mean.
+    final none = bars({});
+    expect(none, hasLength(14));
+    expect(none.first.counted, isFalse);
+    expect(none.first.target, closeTo(22000 / 7, 1e-9));
   });
 
   testWidgets('the Insights card: history row always visible, weekly cards on '

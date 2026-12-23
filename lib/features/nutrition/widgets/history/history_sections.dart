@@ -214,12 +214,10 @@ class HistoryHitRates extends StatelessWidget {
     super.key,
     required this.days,
     required this.todayKey,
-    required this.waterTargetMl,
   });
 
   final List<JudgedDay> days;
   final String todayKey;
-  final int waterTargetMl;
 
   @override
   Widget build(BuildContext context) {
@@ -285,9 +283,9 @@ class HistoryHitRates extends StatelessWidget {
         hitZeroReason(days, HitKind.protein, todayKey));
     add(
         'Water',
-        "days at today's water target",
+        'days at your water target',
         'days in a row at your water target',
-        hitStats(days, HitKind.water, todayKey, waterTargetMl: waterTargetMl),
+        hitStats(days, HitKind.water, todayKey),
         metricColor(NutritionMetric.water),
         const Key('history_hit_water'),
         null);

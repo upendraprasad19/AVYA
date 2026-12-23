@@ -746,11 +746,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 : QuickActionState.idle,
             progress: waterProgress,
             progressColor: AppColors.info,
-            onTap: () => showModalBottomSheet(
-              context: context,
-              backgroundColor: Colors.transparent,
-              builder: (_) => const WaterQuickSheet(),
-            ),
+            onTap: () => showWaterQuickSheet(context),
           ),
           const SizedBox(width: 7),
           QuickActionButton(

@@ -73,8 +73,8 @@ void main() {
         const NutritionDay(date: '2026-10-02'),
         const NutritionDay(date: '2026-10-03', logged: true, calories: 2000,
             protein: 100, waterMl: 3000),
-      ], (_) => _t, '2026-12-31');
-      final s = hitStats(days, HitKind.water, '2026-12-31', waterTargetMl: 2500);
+      ], (_) => _t, '2026-12-31', waterTargetOf: (_) => 2500);
+      final s = hitStats(days, HitKind.water, '2026-12-31');
       expect((s.hits, s.bestRun, s.currentRun), (2, 1, 1));
     });
   });

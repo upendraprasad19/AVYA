@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/constants/water_sizes.dart';
@@ -6,6 +8,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
+import 'water_day_line.dart';
 
 /// Hydration & Urine combined card (Q8.1=A, APK Test #3 redesign).
 ///
@@ -13,7 +16,8 @@ import '../providers/nutrition_provider.dart';
 /// `_buildInlineWaterTracker` from `nutrition_screen.dart`. Single
 /// `WardCard`, two rows:
 ///
-///   Row 1 — water progress (`1.7 / 3.0 L`), 8-cell glass grid,
+///   Row 1 — water progress (`1.7 / 3.0 L`), a glass for each 375 ml of
+///           the target, why today's target is what it is,
 ///           `[+ 250ML]` `[+ 500ML]` quick-add buttons.
 ///   Row 2 — `URINE STATUS · <LABEL>` pill + `[change ▾]` toggle that
 ///           expands an 8-color picker inline. One-line tip below.
@@ -103,10 +107,14 @@ class _HydrationCardState extends ConsumerState<HydrationCard> {
         const SizedBox(height: 10),
         Builder(builder: (_) {
           const glassMl = 375;
-          final filled = (waterMl / glassMl).floor().clamp(0, 8);
+          final slots = (waterTarget / glassMl).ceil();
+          // The last glass is seldom a whole one: at the target all are full.
+          final filled = waterMl >= waterTarget
+              ? slots
+              : max(0, waterMl ~/ glassMl);
           return WardGlassGrid(
             filled: filled,
-            slots: 8,
+            slots: slots,
             onAdd: () => ref
                 .read(waterIntakeProvider.notifier)
                 .addWater(glassMl),
@@ -117,6 +125,7 @@ class _HydrationCardState extends ConsumerState<HydrationCard> {
         }),
         const SizedBox(height: 10),
         WardBar(pct: progress, color: AppColors.info, height: 4),
+        const WaterDayLine(),
         const SizedBox(height: 10),
         Row(
           children: [

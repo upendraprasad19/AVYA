@@ -26,6 +26,7 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
@@ -235,6 +236,24 @@ void main() {
     await tapSave(tester);
     expect(find.text('PROFILE'), findsOneWidget, reason: 'the Save completed (context.go)');
     expect(dialog, findsNothing);
+  });
+
+  testWidgets('the job tapped here is the one the water rule reads (c1f7a3)',
+      (tester) async {
+    await boot(tester, {..._profile(), 'lifestyle_activity': 'desk_job'});
+    Future<Map<dynamic, dynamic>> stored() async => Map.from((await tester
+        .runAsync(() async => HiveService.instance.userBox.get('profile')))!
+        as Map);
+    final before = WaterTargetService.computeFromProfile(await stored());
+    final tile = find.text('Very Active Job');
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pump();
+    await tapSave(tester);
+    final after = await stored();
+    expect(WaterTargetService.computeFromProfile(after), before + 800);
+    expect(after['water_target_ml'], before + 800);
+    await tapOk(tester);
   });
 
   testWidgets('a name-only edit shows no dialog', (tester) async {

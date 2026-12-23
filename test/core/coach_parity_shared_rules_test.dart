@@ -8,11 +8,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
+import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/meal_card_slot.dart';
 import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart';
 import 'package:icanbefitter/core/utils/streak_freezes.dart';
 import 'package:icanbefitter/core/utils/today_steps.dart';
 import 'package:icanbefitter/core/utils/weight_entries.dart';
+import 'package:icanbefitter/features/nutrition/services/water_day.dart';
 
 void main() {
   group('mealCardSlotOf: the stored meal_type alone', () {
@@ -84,6 +86,41 @@ void main() {
         0,
       );
     });
+  });
+
+  test('planTrainsOn(day key) is what the strip of its week draws', () {
+    // Rows of every state; the day after each Sunday has none.
+    Map<String, dynamic>? rowFor(DateTime d) => switch (d.day % 7) {
+          0 => null,
+          1 => {'type': 'workout', 'status': 'planned'},
+          2 => {'type': 'workout', 'status': 'completed'},
+          3 => {'type': 'rest', 'status': 'rest'},
+          4 => {'type': 'workout', 'status': 'skipped'},
+          5 => {'type': 'rest', 'status': 'completed'},
+          _ => {'type': 'workout', 'status': 'rest'},
+        };
+    final seen = <CalendarDayStatus>{};
+    for (var i = 0; i < 370; i++) {
+      final now = DateTime.utc(2026, 1, 1, 6).add(Duration(days: i));
+      for (final day in stripWeek(rowFor, now)) {
+        final d = day.date;
+        final key = dayKeyOf(DateTime.utc(d.year, d.month, d.day));
+        expect(
+            planTrainsOn(key, rowFor, now),
+            switch (day.status) {
+              CalendarDayStatus.completed ||
+              CalendarDayStatus.planned ||
+              CalendarDayStatus.missed =>
+                true,
+              CalendarDayStatus.rest => false,
+              CalendarDayStatus.none => null,
+            },
+            reason: '$key at $now');
+        seen.add(day.status);
+      }
+    }
+    expect(seen, CalendarDayStatus.values.toSet());
+    expect(planTrainsOn('no day', rowFor, DateTime.utc(2026)), isNull);
   });
 
   group('weightEntriesOf: only real weigh-ins', () {

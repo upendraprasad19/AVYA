@@ -32,6 +32,7 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/repositories/food_repository.dart';
 import '../services/meal_slot_inference.dart' show inferMealSlot;
 import '../services/nutrition_history.dart' show parseDayKey, weekIndexOfDateKey;
+import '../services/water_day.dart';
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -1852,30 +1853,72 @@ final deleteNutritionLogProvider =
 
 // ── Water Target Provider ─────────────────────────────────────────
 //
-// Single source of truth for the user's daily water target.
-// Reads the user override (if set) or computes from profile via
-// [WaterTargetService]. Every water-target comparison watches this, through
+// The user's daily water target (WaterTargetService holds the rule). Every
+// water-target comparison watches [waterTargetProvider], through
 // [waterGoalMetProvider] when it only needs "done" (2026-12-01, d2f7b8: the
 // Profile daily-goals dot still compared against a hard-coded 3000 ml; the
 // 11bcfb fix listed four sites and missed it).
-// Call `ref.invalidate(waterTargetProvider)` after any
-// [WaterTargetService.setUserOverride] call to propagate the change.
-final waterTargetProvider = Provider<int>((ref) {
+
+/// A rest day's number and the user's own target. Call
+/// `ref.invalidate(waterNumbersProvider)` after
+/// [WaterTargetService.setUserOverride].
+final waterNumbersProvider = Provider<WaterNumbers>((ref) {
   final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
   // a2d9f4: '<anon>' = no session to read (sign-out / account-swap window).
   // A raw box read throws there; serve the empty value, and the token
   // flipping back re-runs this with the real data.
-  if (token == '<anon>') return WaterTargetService.floorMl;
+  if (token == '<anon>') {
+    return (restMl: WaterTargetService.floorMl, ownMl: null);
+  }
   // c8e4f1: the fields the rule reads (WaterTargetService.computeFromProfile),
   // and a restore, which does not touch the profile provider.
   ref.watch(userProfileProvider.select((p) => (
         p['current_weight_kg'],
+        p['gender'],
         p['lifestyle_activity'],
-        p['days_per_week'],
       )));
   ref.watch(restoreCompletedTickProvider);
-  return WaterTargetService.instance.currentTargetMl();
+  return WaterTargetService.instance.numbers();
 });
+
+/// [planTrainsOn] over the strip's own rows, for one build of a provider: a
+/// row that cannot be read is no training day, and is reported once.
+bool? Function(String day) planDaysReader(Ref ref) {
+  final rowFor =
+      ref.read(workoutScheduleServiceProvider).getScheduleForDate;
+  final now = nowWall();
+  var reported = false;
+  return (day) {
+    try {
+      return planTrainsOn(day, rowFor, now);
+    } catch (e, st) {
+      debugPrint('[planDaysReader] $day: $e');
+      if (!reported) {
+        reported = true;
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'water_target_plan_day'));
+      }
+      return null;
+    }
+  };
+}
+
+/// Today's target, and whether today is a training day of the plan: null when
+/// it is neither that nor a rest day of it, or when the target is the user's
+/// own, the same on every day.
+final waterTodayProvider = Provider<({int ml, bool? training})>((ref) {
+  final numbers = ref.watch(waterNumbersProvider);
+  if (ref.watch(authUserIdTokenProvider) == '<anon>' || numbers.ownMl != null) {
+    return (ml: waterOn(numbers, null), training: null);
+  }
+  // Every workout write, plan change and midnight makes a new week.
+  ref.watch(calendarWeekProvider);
+  final training = planDaysReader(ref)(istTodayStr());
+  return (ml: waterOn(numbers, training), training: training);
+});
+
+final waterTargetProvider =
+    Provider<int>((ref) => ref.watch(waterTodayProvider).ml);
 
 /// Whether today's water meets the user's own target: the ONE rule the Home
 /// quick action and the Profile daily-goals dot both show (d2f7b8).
