@@ -475,6 +475,8 @@ paths:
   - { glob: "lib/features/train/services/volume_step_accepts.dart", tier: account }   # AS5c-2: the muscles a new phase plans a set less for
   - { glob: "lib/features/train/services/swapped_away.dart", tier: account }   # AS5c-1: which lift the swap card asks about
   - { glob: "lib/features/train/services/swapped_away_reader.dart", tier: account }   # AS5c-1: the walk over sessions and logs that feeds it
+  - { glob: "lib/features/train/services/usual_start.dart", tier: account }   # R1: the time the card offers to write into the profile
+  - { glob: "lib/features/train/services/usual_start_reader.dart", tier: account }   # R1: the walk over the sessions that feeds it
   - { glob: "lib/features/train/services/put_last_exercises.dart", tier: account }   # AS5c-1: the lifts a new phase plans last
   - { glob: "lib/features/train/services/chosen_training_days.dart", tier: account }   # AS5b-2: the weekdays the plan builders and the hold week use
   - { glob: "lib/features/profile/providers/proposals_provider.dart", tier: account }   # AS3a: the open proposals every mount reads; AS3b-2: free or PRO, and the stopped ones

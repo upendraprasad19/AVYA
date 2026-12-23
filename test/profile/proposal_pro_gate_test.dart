@@ -317,9 +317,21 @@ void main() {
 
     testWidgets('a card open to everyone never asks the gate', (tester) async {
       await tester.runAsync(() => setPro(false));
+      candidates = [
+        for (final p in candidates)
+          p.code == _r1
+              ? Proposal(
+                  code: _r1,
+                  key: 'r1:18:45',
+                  reason: p.reason,
+                  fullChange: p.fullChange,
+                  payload: const {'value': '18:45', 'was': null})
+              : p,
+      ];
+      c.invalidate(proposalCandidatesProvider);
       await pump(tester, const ProposalCards(limit: 3));
       expect(find.byType(ProposalCard), findsNWidgets(3));
-      await tester.tap(on(_r1, 'proposal_gentle'));
+      await tester.tap(on(_r1, 'proposal_full'));
       await written(tester);
       // Nor does the first calorie card.
       await tester.tap(on(_n1, 'proposal_full'));

@@ -44,7 +44,7 @@ class ProposalCopy {
   static const String nameT2 = 'Session length';
   static const String nameT3 = 'Sets for a muscle';
   static const String nameT4 = 'Exercises you keep swapping';
-  static const String nameR1 = 'Workout reminder time';
+  static const String nameR1 = 'Usual training time';
   static const String nameFixture = 'Test suggestion';
 
   // ── After "Don't suggest this" ──
@@ -180,6 +180,23 @@ class ProposalCopy {
   static const String turnOff = 'TURN OFF';
   static const String usualFoodsOff =
       'Turned off. The refresh arrow makes a plan without them.';
+
+  // ── R1: the usual training time ──
+  // The times are words already (`clockWords`). No word on when the reminder
+  // comes: that is the server's rule, and for some there is no early one.
+  static String r1Reason(String start) =>
+      'You usually start training around $start.';
+
+  /// [stored]: null for none, and for a text that is no time.
+  static String r1Change(String? stored) =>
+      '${stored == null ? 'Your profile has no set time for it.' : 'Your profile says $stored.'} '
+      'Your coach reads it, and so does the workout reminder.';
+  static String r1Ask(String start) => 'SET IT TO $start';
+  static String r1Done(String start) =>
+      'Your usual training time is $start now. You can change it in Edit '
+      'Profile.';
+  static const String r1NotSaved =
+      'That went wrong. Your training time stays as it was.';
 
   // ── N2, N5: the calorie target (AS4a-4) ──
   // The number is in logged calories, so "by your logs", never "you burn".

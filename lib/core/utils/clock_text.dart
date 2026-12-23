@@ -15,3 +15,15 @@ String? clockOf(Object? stored) {
 /// The minute of the day of a [clock] from [clockOf].
 int minuteOfClock(String clock) =>
     int.parse(clock.substring(0, 2)) * 60 + int.parse(clock.substring(3, 5));
+
+/// The [clock] of a minute of the day.
+String clockOfMinute(int minute) =>
+    '${(minute ~/ 60).toString().padLeft(2, '0')}:'
+    '${(minute % 60).toString().padLeft(2, '0')}';
+
+/// A [clock] as the app shows it: `6:45 PM`.
+String clockWords(String clock) {
+  final hour = int.parse(clock.substring(0, 2));
+  return '${hour % 12 == 0 ? 12 : hour % 12}:${clock.substring(3, 5)} '
+      '${hour < 12 ? 'AM' : 'PM'}';
+}

@@ -463,15 +463,6 @@ class _TimePicker extends StatelessWidget {
     required this.onChanged,
   });
 
-  String _formatTime(String time24) {
-    final parts = time24.split(':');
-    final hour = int.tryParse(parts[0]) ?? 0;
-    final minute = parts.length > 1 ? parts[1] : '00';
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final displayHour = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
-    return '$displayHour:$minute $period';
-  }
-
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
@@ -486,7 +477,7 @@ class _TimePicker extends StatelessWidget {
           .map((t) => PopupMenuItem(
                 value: t,
                 child: Text(
-                  _formatTime(t),
+                  clockWords(t),
                   style: AppTypography.bodySm.copyWith(fontWeight: t == value ? FontWeight.w700 : FontWeight.w400, color: t == value ? AppColors.accent : AppColors.textPrimary),
                 ),
               ))
@@ -501,7 +492,7 @@ class _TimePicker extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              _formatTime(value),
+              clockWords(value),
               style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.accent),
             ),
             const SizedBox(width: 2),

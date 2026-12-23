@@ -30,6 +30,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
@@ -328,6 +329,33 @@ Future<void> _chestSetsNotDone() async {
               'chat': 'none',
             },
           ],
+        },
+      ],
+    });
+  }
+}
+
+/// Five workouts begun at 6:45 PM and none in the profile.
+Future<void> _fiveEvenings() async {
+  HiveUserSession.debugCurrentUidResolverForTests =
+      () => HiveUserSession.currentOwnerFullId;
+  _restoreSettled();
+  await CaptainsLogFlag.debugSet(true);
+  await ProposalsFlag.debugSet(true);
+  await ReminderTimeFlag.debugSet(true);
+  await _profile({});
+  for (var back = 1; back <= 5; back++) {
+    final d = DaySwapRules.addDays(_today, -back);
+    await HiveService.instance.workoutBox.put('session_changes_$d', {
+      'type': 'session_changes',
+      'v': 1,
+      'sessions': [
+        {
+          'id': 's$back',
+          'started_at': '${d}T13:15:00.000Z',
+          'completed_at': '${d}T14:00:00.000Z',
+          'planned': const <Object?>[],
+          'final': const <Object?>[],
         },
       ],
     });
@@ -641,6 +669,18 @@ List<_Case> _cases() => <_Case>[
         burnCandidateProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(burnCandidateProvider),
+    onSignedIn: _restoreSettled,
+  ),
+  _Case(
+    'reminderTimeCandidateProvider (R1, the usual training time)',
+    reminderTimeCandidateProvider,
+    isEmpty: (v) => v == null,
+    seed: _fiveEvenings,
+    isSeeded: (v) => v is Proposal && v.key == 'r1:18:45',
+    listen: (c, onError) => c.listen<Proposal?>(
+        reminderTimeCandidateProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(reminderTimeCandidateProvider),
     onSignedIn: _restoreSettled,
   ),
   _Case(

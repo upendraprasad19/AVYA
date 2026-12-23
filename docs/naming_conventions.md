@@ -1016,6 +1016,11 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - **`wakeUpTimeProvider`**: the profile's `wake_up_time` as `HH:MM`, the one time the server sends the morning message by. `notification_preferences` holds only whether a row is on; its old `time` and `day` have no reader.
 - **`morningMessageReaches`**: is this minute inside the hours of the two morning crons (3:30 AM to 12:29 PM IST).
 
+### Usual start (R1, 2026-12-24)
+
+- **usual start** (`usualStartMinute`, `recentStarts`, `clockMinutesBetween`): the minute of the IST day at which the user usually STARTS a workout, to the quarter hour, from the stored sessions. Not the **usual training hour** (the whole hour of the finish), not `preferred_workout_time` (what the profile says: the **usual training time**, which R1 offers to set).
+- **R1** (`reminderTimeCandidateProvider`, `enable_reminder_time`, `ReminderTimeFlag`): the card. It changes the usual training time and names no reminder time: that rule is the server's (`workout_reminder_open`).
+
 ## 10. Cross-references
 
 - **`docs/architecture/sync.md`** + **`docs/sot_registry.yaml`** — Source of Truth rules (NON-NEGOTIABLE), Hive field-name contract, sync fan-out contract, restore-completeness.

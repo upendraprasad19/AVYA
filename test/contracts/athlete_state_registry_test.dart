@@ -92,6 +92,14 @@ const _ruleFileImporters = <String, Set<String>>{
     _daysRuleHome,
     _proposalsHome,
   },
+  // R1: when the workouts BEGIN, for the suggestion of the usual training time.
+  // Home's warning and the log keep `usualTrainingHour` (the hour of the finish).
+  'usual_start.dart': {
+    'lib/features/train/services/usual_start_reader.dart',
+    _proposalsHome,
+    'lib/features/profile/widgets/proposal_cards.dart', // the payload key
+  },
+  'usual_start_reader.dart': {_proposalsHome},
 };
 
 /// AS3a: the proposal catalogue and the engine (both pure).

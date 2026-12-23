@@ -28,5 +28,23 @@ void main() {
     expect(minuteOfClock('00:00'), 0);
     expect(minuteOfClock('07:29'), 449);
     expect(minuteOfClock('23:59'), 1439);
+    for (final minute in [0, 9, 449, 600, 1439]) {
+      expect(minuteOfClock(clockOfMinute(minute)), minute);
+    }
+    expect(clockOfMinute(449), '07:29');
+  });
+
+  test('as the app shows it', () {
+    for (final (clock, words) in [
+      ('00:00', '12:00 AM'),
+      ('00:45', '12:45 AM'),
+      ('07:05', '7:05 AM'),
+      ('11:59', '11:59 AM'),
+      ('12:00', '12:00 PM'),
+      ('18:45', '6:45 PM'),
+      ('23:30', '11:30 PM'),
+    ]) {
+      expect(clockWords(clock), words);
+    }
   });
 }

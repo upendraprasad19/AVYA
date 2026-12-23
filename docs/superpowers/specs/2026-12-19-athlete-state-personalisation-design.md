@@ -138,7 +138,7 @@ A pure engine (athlete state + decision log + today in IST → at most 3 open pr
 | T2 | Shorter workouts when the last sets are not reached (from the session changes, no duration read) | `session_duration_minutes` | the synced profile value | no | AS5b-3 (`docs/plans/athlete-state-as5b3-session-length.md`) |
 | T3 | One set fewer for a muscle ("one set more" dropped, founder 2026-12-23) | inside `VolumeTitration.resolveDeltas` (phase 2 and above, at the next regeneration) | the decision log itself | no | AS5c |
 | T4 | Retire a lift the user keeps swapping away ("favour lifts the user progresses on" dropped, founder 2026-12-23) | the session changes and the exercise logs of the last 84 days | the decision log itself | no | AS5c |
-| R1 | Remind at the usual training time | `preferred_workout_time` | the synced profile value | ungated, any tier (decision 21 covers every user) | AS7 |
+| R1 | Set the usual training time from when the workouts really begin (not from `usualTrainingHour`, the hour they are finished); the reminder reads it, and the card names no reminder time (`docs/plans/athlete-state-r1-usual-start.md`) | `preferred_workout_time` | the synced profile value | ungated, any tier (decision 21 covers every user) | AS7 |
 
 **Applied without a card (decision 12):** the Train screen's next-weight suggestion and the water target's daily movement inside its clamp.
 

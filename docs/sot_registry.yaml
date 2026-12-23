@@ -10522,7 +10522,10 @@ concepts:
       neither has any muster-side writer anymore. This closed a live
       clobber bug: muster always ran after onboarding, so its injuries
       answer used to silently overwrite whatever Details had already
-      recorded, with no "don't clobber" guard.
+      recorded, with no "don't clobber" guard. Since R1 (2026-12-24, dark)
+      `preferred_workout_time` has one more writer beside Edit Profile (and the
+      copy of the old muster answers in induction_service.dart): the accept of the usual-training-time card (`_setUsualTime`,
+      proposal_cards.dart), the same HH:MM through updateProfileIf.
 
       `ai_snapshot_builder.dart`'s `_getInductionAndMusterKeys()` was
       REPOINTED in the same batch to read all 4 fields (`injuries`,
@@ -26429,7 +26432,7 @@ concepts:
         fields_read: [type, v, sessions]
         notes: >-
           a malformed value, another type or version reads as no sessions; an unreadable entry is skipped. No
-          screen reads the store; three cards do: liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2), phaseSessions (AS5b-3; scan in test/contracts/session_changes_walks_and_scans_test.dart).
+          screen reads the store; four cards do: liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2), recentStarts (R1), phaseSessions (AS5b-3; scan in test/contracts/session_changes_walks_and_scans_test.dart).
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
         method: _syncSessionChanges
@@ -26450,6 +26453,12 @@ concepts:
         semantic: the-sets-left-at-the-end-in-the-current-phase
         fields_read: [sessions]
         notes: planned, final and readiness (sessionSetsOf in session_length.dart), AS5b-3.
+      - file: lib/features/train/services/usual_start_reader.dart
+        line_range: 1-9999
+        method: recentStarts
+        semantic: the-minute-of-the-first-start-of-42-days
+        fields_read: [sessions]
+        notes: started_at as an IST minute (usualStartMinute in usual_start.dart), R1.
       - file: lib/features/train/services/swapped_away_reader.dart
         line_range: 1-9999
         method: liftsSwappedAway

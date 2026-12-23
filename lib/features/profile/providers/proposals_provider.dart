@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
+import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -47,6 +48,8 @@ import 'package:icanbefitter/features/train/services/swapped_away_reader.dart';
 import 'package:icanbefitter/features/train/services/training_days_mover.dart';
 import 'package:icanbefitter/features/train/services/training_days_proposal.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
+import 'package:icanbefitter/features/train/services/usual_start.dart';
+import 'package:icanbefitter/features/train/services/usual_start_reader.dart';
 import 'package:icanbefitter/features/train/services/volume_step.dart';
 import 'package:icanbefitter/features/train/services/volume_step_accepts.dart';
 import 'package:icanbefitter/features/train/services/volume_step_reader.dart';
@@ -59,9 +62,11 @@ import '../services/burn_correction.dart';
 import '../services/burn_correction_accepts.dart';
 import '../services/burn_correction_flag.dart';
 import '../services/burn_proposal.dart';
+import '../services/notification_prefs_repository.dart';
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_decision_store.dart';
 import '../services/proposal_engine.dart';
+import '../services/reminder_time_flag.dart';
 import 'daily_burn_provider.dart';
 import 'goal_forecast_provider.dart';
 import 'profile_provider.dart' show subscriptionInfoProvider, userProfileProvider;
@@ -78,6 +83,7 @@ final proposalCandidatesProvider =
           ?ref.watch(sessionLengthCandidateProvider),
           ?ref.watch(volumeStepCandidateProvider),
           ?ref.watch(swapAwayCandidateProvider),
+          ?ref.watch(reminderTimeCandidateProvider),
           ...fixtureProposals(
               debug: kDebugMode,
               reason: ProposalCopy.fixtureReason,
@@ -540,4 +546,45 @@ final stoppedProposalsProvider =
     for (final d in stoppedProposals(decisions))
       if (availableTo(d.code, pro: pro, firstCorrectionFree: free)) d,
   ];
+});
+
+/// R1, the usual training time from when the workouts really start (plan
+/// docs/plans/athlete-state-r1-usual-start.md, D2). The switch of the reminder
+/// has no provider: it is read when the card is built.
+final reminderTimeCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
+  if (!ReminderTimeFlag.enabled || !_mayAsk(ref, ProposalCode.r1)) return null;
+  ref.watch(calendarWeekProvider);
+  final stored = ref.watch(
+      userProfileProvider.select((p) => clockOf(p['preferred_workout_time'])));
+  try {
+    if (NotificationPrefsRepository.emissionMap()['workout_reminders']
+            ?['enabled'] ==
+        false) {
+      return null;
+    }
+    final start = usualStartMinute(recentStarts(
+        HiveService.instance.workoutBox,
+        todayKey: istTodayStr()));
+    if (start == null) return null;
+    if (stored != null &&
+        clockMinutesBetween(minuteOfClock(stored), start).abs() <
+            kUsualTimeApartMinutes) {
+      return null;
+    }
+    final clock = clockOfMinute(start), words = clockWords(clock);
+    return Proposal(
+      code: ProposalCode.r1,
+      key: 'r1:$clock',
+      reason: ProposalCopy.r1Reason(words),
+      fullChange:
+          ProposalCopy.r1Change(stored == null ? null : clockWords(stored)),
+      askLabel: ProposalCopy.r1Ask(words),
+      payload: {kProposalValueKey: clock, kWasTimeKey: stored},
+    );
+  } catch (e, st) {
+    debugPrint('[reminderTimeCandidateProvider] $e');
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'reminder_time_candidate'));
+    return null;
+  }
 });
