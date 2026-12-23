@@ -14,7 +14,8 @@
  * instead would reserve a new row, and each reservation spends a unit of the
  * daily chat cap (free 7 / PRO 20) on the ledger, so the client's three retries
  * could spend three more units on one message. A pending reservation
- * (`ai_response` still "") is processed as before.
+ * (`ai_response` still "") never reaches `dedupDecision` while it is young:
+ * `recentRowVerdict` below answers it (scale 2c).
  */
 
 /**
@@ -64,10 +65,60 @@ export function dedupDecision(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Scale 2c (docs/plans/scale2c-coach-deadline.md 2.2): a message that is still
+// being answered is not answered twice.
+//
+// The phone re-sends a turn by itself after a gateway 502/503/504. When the
+// first run is still working its row is `pending`; that used to be `process`, so
+// the reservation spent a SECOND unit and the model ran twice. The same-words
+// query now looks back PENDING_GUARD_WINDOW_MS and this function sorts the row
+// it finds. It judges ONLY that query's own row, never the row a keyed Retry
+// replays (which may be hours old).
+//
+// Not by `client_key`: the app REUSES a key when the same words are sent again
+// within 60 s, so a finished row of the same key may belong to an earlier ask.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A finished or failed row is replayed to the same words up to this age. */
+export const FINISHED_REPLAY_WINDOW_MS = 30_000;
+
+/**
+ * A `pending` row up to this age is a run that is still working: the coach's
+ * loop ends 60 s after its request at the latest (`chat_turn_limit.ts`), and the
+ * phone waits 75 s. An older one is a dead run and the message is processed.
+ */
+export const PENDING_GUARD_WINDOW_MS = 75_000;
+
+/** The answer to a message whose first run is still working (the keyed Retry's too). */
+export const IN_PROGRESS_STATUS = 503;
+export const IN_PROGRESS_BODY = { error: "in_progress", deduplicated: true } as const;
+
+/** Kill switch: secret `DISABLE_CHAT_PENDING_GUARD`, exactly "true". Read per request. */
+export function isPendingGuardDisabled(): boolean {
+  return Deno.env.get("DISABLE_CHAT_PENDING_GUARD") === "true";
+}
+
+/** `use`: `dedupDecision` decides. `ignore`: too old, as if no row was found. */
+export type RecentRowVerdict = "in_progress" | "use" | "ignore";
+
+export function recentRowVerdict(
+  row: (DedupRow & { created_at?: unknown }) | null | undefined,
+  nowMs: number,
+): RecentRowVerdict {
+  if (!row) return "ignore";
+  // An unreadable time gives NaN, and NaN is never <= a window: `ignore`.
+  const age = nowMs - (typeof row.created_at === "string" ? Date.parse(row.created_at) : NaN);
+  if (row.model_used === "pending") {
+    return age <= PENDING_GUARD_WINDOW_MS ? "in_progress" : "ignore";
+  }
+  return age <= FINISHED_REPLAY_WINDOW_MS ? "use" : "ignore";
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // OI-505 fix 4 (plan docs/plans/2026-11-13-coach-late-link-timeout-retry.md
 // section 4, diagnose d9a3b5): a RETRY of a finished turn reuses it.
 //
-// The 30 s text dedup above does not reach a Retry tapped minutes later: the
+// The same-words dedup above does not reach a Retry tapped minutes later: the
 // handler reserves a second row, and each reservation spends a unit of the
 // daily chat cap (the cap trigger is BEFORE INSERT only). The phone sends the
 // turn's `client_key` (OI-503) and, ONLY on its Retry button, `client_retry:
@@ -178,8 +229,8 @@ export type KeyedReplay =
   | { kind: "replay"; row: KeyedRow }
   | {
     kind: "in_progress";
-    status: 503;
-    body: { error: "in_progress"; deduplicated: true };
+    status: typeof IN_PROGRESS_STATUS;
+    body: typeof IN_PROGRESS_BODY;
   }
   | { kind: "none" };
 
@@ -215,8 +266,8 @@ export async function resolveKeyedReplay(args: {
   if (verdict.kind === "in_progress") {
     return {
       kind: "in_progress",
-      status: 503,
-      body: { error: "in_progress", deduplicated: true },
+      status: IN_PROGRESS_STATUS,
+      body: IN_PROGRESS_BODY,
     };
   }
   return { kind: "none" };

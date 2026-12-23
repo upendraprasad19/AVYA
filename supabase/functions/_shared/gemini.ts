@@ -44,6 +44,7 @@
  * quota-exceeded responses.
  */
 
+import { MIN_MODEL_CALL_MS, timeLeftMs } from "./chat_turn_limit.ts";
 import type { GeminiFunctionDeclaration } from "./tools/zodToGemini.ts";
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY")!;
@@ -751,6 +752,13 @@ export interface GeminiToolsOptions {
    * `forcedFunctionRefused`).
    */
   forcedFunction?: string;
+  /**
+   * Scale 2c: epoch ms after which no model call may run. Every call gets at
+   * most the time left (the body read included); with under MIN_MODEL_CALL_MS
+   * left no call is made and this function throws what it throws when exhausted,
+   * keeping what the attempts before it said. Absent = no limit, as before.
+   */
+  deadlineAtMs?: number;
 }
 
 // OI-650 fail-safe: set once an unforced re-send SUCCEEDED right after a forced
@@ -842,6 +850,7 @@ export async function geminiChatWithTools(
     thinking = "off",
     requestId,
     forcedFunction,
+    deadlineAtMs,
   } = opts;
   // OI-650: the function still being forced in this call; only ever goes from a name to undefined.
   let forced: string | undefined = forcedFunctionRefused || tools.length === 0 ? undefined : forcedFunction;
@@ -872,7 +881,23 @@ export async function geminiChatWithTools(
   // history would just 400 again). null = the raw history is still in use.
   let dummyHistory: GeminiContent[] | null = null;
 
-  for (let pass = 0; pass < TOOLS_MAX_PASSES; pass++) {
+  // Scale 2c: every model call of this function goes through here. null = no
+  // time left, no call made; the caller then keeps the result it already has.
+  let deadlineHit = false;
+  const callInTime = async (args: CallOnceWithToolsArgs): Promise<CallOnceResult | null> => {
+    const left = timeLeftMs(deadlineAtMs);
+    if (left < MIN_MODEL_CALL_MS) {
+      deadlineHit = true;
+      return null;
+    }
+    return await _callOnceWithTools({
+      ...args,
+      timeoutMs: Math.min(args.timeoutMs, left),
+      timeoutCoversBody: deadlineAtMs !== undefined,
+    });
+  };
+
+  passes: for (let pass = 0; pass < TOOLS_MAX_PASSES; pass++) {
     // Per-ATTEMPT retriability: a primary 429 followed by a fallback 404 must
     // still retry the (healthy-but-throttled) primary. Keying on the LAST
     // attempt only (the old `lastRetriable`) aborted that retry.
@@ -892,7 +917,9 @@ export async function geminiChatWithTools(
         requestId,
         forcedFunction: forced,
       };
-      let result = await _callOnceWithTools(callArgs);
+      const first = await callInTime(callArgs);
+      if (first === null) break passes;
+      let result = first;
 
       // Safety net (A2): cross-model replay under `minimal` is unproven. If any
       // attempt (primary included) 400s on a missing thought signature, fill the
@@ -907,7 +934,7 @@ export async function geminiChatWithTools(
             `[geminiChatWithTools] ${attemptModel} 400 thought_signature — retrying once with dummy signatures request_id=${requestId ?? "n/a"}`,
           );
           dummyHistory = filled;
-          result = await _callOnceWithTools({ ...callArgs, messages: filled });
+          result = (await callInTime({ ...callArgs, messages: filled })) ?? result;
         }
       }
 
@@ -917,12 +944,17 @@ export async function geminiChatWithTools(
       // from forcing and turns it off for the isolate.
       if (!result.ok && result.status === 400 && !result.signatureMissing && forced !== undefined) {
         forced = undefined;
-        result = await _callOnceWithTools({
+        const unforced = await callInTime({
           ...callArgs,
           messages: dummyHistory ?? messages,
           forcedFunction: undefined,
         });
-        if (result.ok) {
+        if (unforced !== null) result = unforced;
+        if (unforced === null) {
+          console.warn(
+            `[geminiChatWithTools] forced attempt 400, no time to re-send unforced model=${attemptModel} request_id=${requestId ?? "n/a"}`,
+          );
+        } else if (result.ok) {
           forcedFunctionRefused = true;
           console.warn(
             `[geminiChatWithTools] forced function refused (400), unforced ok: forcing off for this isolate model=${attemptModel} request_id=${requestId ?? "n/a"}`,
@@ -943,11 +975,11 @@ export async function geminiChatWithTools(
         console.warn(
           `[geminiChatWithTools] forced attempt got no reply (${redactSecrets(result.reason)}): re-sending unforced model=${attemptModel} request_id=${requestId ?? "n/a"}`,
         );
-        result = await _callOnceWithTools({
+        result = (await callInTime({
           ...callArgs,
           messages: dummyHistory ?? messages,
           forcedFunction: undefined,
-        });
+        })) ?? result;
       }
 
       if (result.ok) {
@@ -1002,9 +1034,14 @@ export async function geminiChatWithTools(
     const canRetry = pass < TOOLS_MAX_PASSES - 1 &&
       passHadRetriableFailure &&
       attempts.length > 0 &&
-      elapsedMs < TOOLS_RETRY_DEADLINE_MS;
+      elapsedMs < TOOLS_RETRY_DEADLINE_MS &&
+      // Scale 2c: the pause and a call must still fit.
+      timeLeftMs(deadlineAtMs) >= TOOLS_PASS_BACKOFF_MS + MIN_MODEL_CALL_MS;
     if (!canRetry) break;
     await _sleepMs(TOOLS_PASS_BACKOFF_MS);
+  }
+  if (deadlineHit && attemptStatuses.length === 0) {
+    lastReason = "turn time limit reached before a model call";
   }
 
   const exhaustionError = new Error(
@@ -1023,6 +1060,7 @@ export async function geminiChatWithTools(
     attemptStatuses,
     deterministicFailure: lastDeterministic,
     blockSeen,
+    deadlineHit,
   });
   throw exhaustionError;
 }
@@ -1038,6 +1076,8 @@ interface CallOnceWithToolsArgs {
   thinking: GeminiThinking;
   requestId?: string;
   forcedFunction?: string;
+  /** Scale 2c: the timer also covers reading the body (set only with a deadline). */
+  timeoutCoversBody?: boolean;
 }
 
 type CallOnceResult =
@@ -1116,7 +1156,8 @@ async function _callOnceWithTools(
       signal: controller.signal,
     });
 
-    clearTimeout(timer);
+    // Scale 2c: with a deadline a body that stalls is cut too (cleared in `finally`).
+    if (!opts.timeoutCoversBody) clearTimeout(timer);
 
     if (!response.ok) {
       const status = response.status;
@@ -1248,7 +1289,6 @@ async function _callOnceWithTools(
       },
     };
   } catch (err) {
-    clearTimeout(timer);
     if (err instanceof DOMException && err.name === "AbortError") {
       // A 25s timeout already consumed this round's budget — retrying in place
       // would risk the overall wall clock. Not retriable; fall through to the
@@ -1267,5 +1307,7 @@ async function _callOnceWithTools(
       retriable: true,
       error: err,
     };
+  } finally {
+    clearTimeout(timer);
   }
 }
