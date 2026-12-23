@@ -1,5 +1,6 @@
 // Scale phase 4b (docs/plans/scale4-startup-sync.md): one app start asks the server each question once. The real services
 // against the stub server; requests are counted.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,12 +14,16 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/screens/splash_screen.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
+import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../helpers/hive_test_setup.dart';
 import '../helpers/sync_stub_server.dart';
 import 'sync_domain_skip_harness.dart';
 
 const _down = StubReadReply(500, {'message': 'stub', 'code': 'XX000'});
+final _paying = StubReadReply(200, [
+  {'user_id': kTestUserId, 'status': 'active', 'plan': 'monthly', 'end_date': DateTime.now().add(const Duration(days: 20)).toUtc().toIso8601String()},
+]);
 const _other = 'bbbbbbbb-0000-4000-8000-00000000000b';
 
 void main() {
@@ -51,6 +56,8 @@ void main() {
     h.server.getResponders.clear();
     h.server.functionResponders.clear();
     h.server.clear();
+    // A paying user: "no subscription" starts a local downgrade nobody waits for.
+    h.server.readReplies['subscriptions'] = _paying;
     SupabaseService.instance.markInitializedForTest();
     RankService.instance.debugForgetConfirmed();
     subscription.debugSetAnswered(null, DateTime.now());
@@ -58,6 +65,13 @@ void main() {
     await signIn();
   });
   tearDown(() async {
+    // What was sent without waiting for it (a profile push, a snapshot) ends
+    // before the boxes close.
+    var seen = -1;
+    while (seen != h.server.requests.length) {
+      seen = h.server.requests.length;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
     RankService.instance.debugForgetConfirmed();
     subscription.debugSetAnswered(null, DateTime.now());
     SyncService.instance.launchReload.reset();
@@ -82,6 +96,9 @@ void main() {
         'last_workout_date': '2026-12-01',
       });
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      h.server.readReplies['user_profile'] = const StubReadReply(200, [
+        {'current_rank_code': 'SD2'}
+      ]);
     }
 
     tearDown(() => SyncService.instance.debugSetRestoreSettledUserIdForTest(null));
@@ -120,8 +137,19 @@ void main() {
       h.server.readReplies['user_profile'] = _down;
       await check();
       h.server.readReplies.clear();
+      h.server.readReplies['subscriptions'] = _paying;
       await check();
       expect(reads('rank_promotions'), 2);
+    });
+
+    test('a new account whose profile is not on the server yet is not confirmed', () async {
+      await trained();
+      h.server.readReplies['user_profile'] = const StubReadReply(200, <Object>[]);
+      await check();
+      await check();
+      expect(reads('rank_promotions'), 2);
+      expect(h.server.requests.where((r) => r.method == 'PATCH' && r.path.endsWith('/user_profile')), hasLength(2),
+          reason: 'the rank is written again until there is a row to write to');
     });
 
     test('another account asks for itself', () async {
@@ -146,9 +174,22 @@ void main() {
   });
 
   group('the subscription at the end of a restore', () {
-    test('not when the logo screen just got the answer, also when that was "none"', () async {
+    test('not when the logo screen just got the answer', () async {
       await subscription.refreshFromSupabase();
       expect(reads('subscriptions'), 1);
+      await subscription.refreshUnlessJustAnswered();
+      expect(reads('subscriptions'), 1);
+    });
+
+    test('"none" is an answer too', () async {
+      h.server.readReplies['subscriptions'] = const StubReadReply(200, <Object>[]);
+      final downgraded = Completer<void>();
+      SubscriptionService.onDowngrade = () {
+        if (!downgraded.isCompleted) downgraded.complete();
+      };
+      addTearDown(() => SubscriptionService.onDowngrade = null);
+      await subscription.refreshFromSupabase();
+      await downgraded.future.timeout(const Duration(seconds: 20));
       await subscription.refreshUnlessJustAnswered();
       expect(reads('subscriptions'), 1);
     });
@@ -163,6 +204,16 @@ void main() {
       h.server.readReplies['subscriptions'] = _down;
       await subscription.refreshFromSupabase();
       h.server.readReplies.clear();
+      h.server.readReplies['subscriptions'] = _paying;
+      await subscription.refreshUnlessJustAnswered();
+      expect(reads('subscriptions'), 2);
+    });
+
+    test('an answer this phone could not store is no answer', () async {
+      h.server.readReplies['subscriptions'] = const StubReadReply(200, [
+        {'status': 'active', 'plan': 7, 'end_date': '2027-06-01T00:00:00Z'} // a plan that is no text
+      ]);
+      await subscription.refreshFromSupabase();
       await subscription.refreshUnlessJustAnswered();
       expect(reads('subscriptions'), 2);
     });
@@ -184,6 +235,23 @@ void main() {
       await flag('disable_ask_once');
       subscription.debugSetAnswered(kTestUserId, now);
       await expectAsks('switched off');
+    });
+
+    test('the same at the end of the single call', () async {
+      h.server.functionResponders['restore-user-snapshot'] = (_) async => StubRpcReply(200, {
+            'schema_version': 1,
+            'tables': {
+              for (final k in SyncService.singleCallBundleKeys) k: null,
+              for (final k in SyncService.singleCallWeekRowKeys) k: const <Object>[],
+            },
+          });
+      await subscription.refreshFromSupabase();
+      expect((await SyncService.instance.restoreFromCloudForUser()).succeeded, isTrue);
+      expect(reads('subscriptions'), 1);
+      expect(reads('workout_logs'), 0, reason: 'it was the single call');
+      subscription.debugSetAnswered(null, DateTime.now());
+      await SyncService.instance.restoreFromCloudForUser();
+      expect(reads('subscriptions'), 2);
     });
 
     test('a full restore after the logo screen does not ask again; a sign-in, with none before, does', () async {
@@ -215,6 +283,13 @@ void main() {
       expect(mark(), isTrue);
       expect(SplashScreen.logoTime(), const Duration(seconds: 1));
       await flag('disable_short_logo');
+      expect(SplashScreen.logoTime(), const Duration(seconds: 3));
+    });
+
+    test('a sign-out makes it long again', () async {
+      await SyncService.instance.restoreFromCloudForUser();
+      expect(SplashScreen.logoTime(), const Duration(seconds: 1));
+      await UserRepository.instance.clearAllData();
       expect(SplashScreen.logoTime(), const Duration(seconds: 3));
     });
 

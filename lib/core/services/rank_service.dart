@@ -235,7 +235,11 @@ class RankService {
           }
         }
       }
-      _confirmed = (uid: user.id, ordinal: qualified.ordinal);
+      // Without a profile row (a new account, not pushed yet) the update above
+      // changed nothing: the next check has to try again.
+      if (currentDenorm != null) {
+        _confirmed = (uid: user.id, ordinal: qualified.ordinal);
+      }
     } catch (e, st) {
       // H-42 (audit-2026-05-11) — fire-and-forget contract; errors
       // must never propagate to UI but they MUST reach Crashlytics +

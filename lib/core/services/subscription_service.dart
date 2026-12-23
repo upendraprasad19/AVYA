@@ -1027,6 +1027,7 @@ class SubscriptionService {
       unawaited(ErrorTelemetry.logEvent('subscription_refresh_success',
           message: 'plan=${plan ?? 'monthly'}'));
     } catch (e, st) {
+      _answered = null; // not stored on this phone: not an answer
       // Offline or error — keep cached state, do not throw.
       debugPrint('[SubscriptionService.refreshFromSupabase] $e');
 
