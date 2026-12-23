@@ -14,10 +14,14 @@ jobs:
           version: 3.7.0
       - name: Start
         run: |
-          printf '\n[db.settings]\nshared_buffers = "224MB"\nwork_mem = "2184kB"\n' >> supabase/local/config.toml
           sed -i 's/BUNDLE_TIMEOUT_MS = 12_000/BUNDLE_TIMEOUT_MS = 30_000/' supabase/functions/restore-user-snapshot/restore_bundle.ts
           bash scripts/ci/local_supabase.sh up
           bash scripts/ci/local_supabase.sh migrate
+          A=postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
+          psql "$A" -c "ALTER SYSTEM SET shared_buffers = '224MB'" -c "ALTER SYSTEM SET work_mem = '2184kB'"
+          docker restart supabase_db_avya-ci
+          for i in $(seq 1 30); do psql "$A" -Atc "show shared_buffers" && break; sleep 2; done
+          docker restart supabase_rest_avya-ci supabase_auth_avya-ci; sleep 5
       - name: Lab
         run: |
           cd /tmp/avya-ci && eval "$(supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
