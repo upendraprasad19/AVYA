@@ -1,0 +1,243 @@
+{
+  "contract_version": 1,
+  "safety_flags": [
+    "minor",
+    "age_unknown",
+    "underweight_now",
+    "underweight_target",
+    "safety_unknown",
+    "rapid_loss",
+    "very_low_intake"
+  ],
+  "codes": {
+    "goal_reached": {
+      "kind": "win",
+      "group": "goal",
+      "values": {},
+      "text": "You have reached your goal weight.",
+      "next": "Hold here for a while before you choose the next goal."
+    },
+    "goal_held": {
+      "kind": "win",
+      "group": "goal",
+      "values": {},
+      "text": "You are holding your weight where you want it."
+    },
+    "goal_on_track": {
+      "kind": "win",
+      "group": "goal",
+      "values": {
+        "date": {
+          "type": "date",
+          "optional": true
+        }
+      },
+      "text": "At your current pace you will reach your goal around {{date}}.",
+      "text_without": "You are moving toward your goal, and it is a long road."
+    },
+    "lift_up": {
+      "kind": "win",
+      "group": "lifts",
+      "values": {
+        "lift": {
+          "type": "lift"
+        },
+        "from": {
+          "type": "set"
+        },
+        "to": {
+          "type": "set"
+        }
+      },
+      "text": "{{lift}} improved, from {{from}} to {{to}}.",
+      "next": "Keep building {{lift}} in small steps."
+    },
+    "training_days": {
+      "kind": "win",
+      "group": "days",
+      "values": {
+        "days": {
+          "type": "weekdays"
+        }
+      },
+      "text": "You have a steady training rhythm: {{days}}.",
+      "next": "Protect your training days: {{days}}."
+    },
+    "logging_good": {
+      "kind": "win",
+      "group": "logging",
+      "values": {
+        "good_days": {
+          "type": "int",
+          "min": 0,
+          "max": 366
+        },
+        "window_days": {
+          "type": "int",
+          "min": 1,
+          "max": 366
+        }
+      },
+      "text": "You logged your food well on {{good_days}} of {{window_days}} days."
+    },
+    "protein_even": {
+      "kind": "win",
+      "group": "protein",
+      "values": {},
+      "text": "All your main meals bring enough protein."
+    },
+    "goal_behind": {
+      "kind": "watchout",
+      "group": "goal",
+      "values": {
+        "date": {
+          "type": "date",
+          "optional": true
+        }
+      },
+      "text": "At your current pace you will reach your goal around {{date}}. That is later than you planned.",
+      "text_without": "You are moving toward your goal, slower than you planned.",
+      "next": "Stay with your plan and keep logging, so the next review can say more."
+    },
+    "goal_not_moving": {
+      "kind": "watchout",
+      "group": "goal",
+      "values": {},
+      "text": "Your weight has not moved toward your goal yet.",
+      "next": "Stay with your plan and keep logging, so the next review can say more."
+    },
+    "goal_drifted": {
+      "kind": "watchout",
+      "group": "goal",
+      "values": {
+        "gap": {
+          "type": "kg"
+        }
+      },
+      "text": "Your weight is {{gap}} away from where you want to hold it.",
+      "next": "Weigh in regularly, so you see early which way it goes."
+    },
+    "lift_down": {
+      "kind": "watchout",
+      "group": "lifts",
+      "values": {
+        "lift": {
+          "type": "lift"
+        },
+        "from": {
+          "type": "set"
+        },
+        "to": {
+          "type": "set"
+        }
+      },
+      "text": "{{lift}} dropped back, from {{from}} to {{to}}.",
+      "next": "Start {{lift}} a little lighter and build it up again."
+    },
+    "protein_short": {
+      "kind": "watchout",
+      "group": "protein",
+      "values": {
+        "slot": {
+          "type": "slot"
+        }
+      },
+      "text": "Your {{slot}} is often short of protein.",
+      "next": "Add a protein food to your {{slot}}."
+    },
+    "logging_thin": {
+      "kind": "watchout",
+      "group": "logging",
+      "values": {
+        "good_days": {
+          "type": "int",
+          "min": 0,
+          "max": 366
+        },
+        "window_days": {
+          "type": "int",
+          "min": 1,
+          "max": 366
+        }
+      },
+      "text": "Your food log was complete on {{good_days}} of {{window_days}} days, so it can only tell you a part.",
+      "next": "Log your main meals on the day you have them."
+    },
+    "lift_steady": {
+      "kind": "note",
+      "group": "lifts",
+      "values": {
+        "lift": {
+          "type": "lift"
+        },
+        "from": {
+          "type": "set"
+        },
+        "to": {
+          "type": "set"
+        }
+      },
+      "text": "{{lift}} is holding steady: {{from}} before, {{to}} now."
+    },
+    "weight_down": {
+      "kind": "note",
+      "group": "weight",
+      "values": {
+        "per_week": {
+          "type": "kg"
+        }
+      },
+      "text": "Your weight is going down by about {{per_week}} a week."
+    },
+    "weight_up": {
+      "kind": "note",
+      "group": "weight",
+      "values": {
+        "per_week": {
+          "type": "kg"
+        }
+      },
+      "text": "Your weight is going up by about {{per_week}} a week."
+    },
+    "weight_steady": {
+      "kind": "note",
+      "group": "weight",
+      "values": {},
+      "text": "Your weight is holding steady."
+    },
+    "usual_sleep": {
+      "kind": "note",
+      "group": "sleep",
+      "values": {
+        "minutes": {
+          "type": "int",
+          "min": 1,
+          "max": 1440
+        },
+        "nights": {
+          "type": "int",
+          "min": 1,
+          "max": 366
+        }
+      },
+      "text": "You usually sleep about {{minutes}}, counted over {{nights}} nights."
+    },
+    "usual_steps": {
+      "kind": "note",
+      "group": "steps",
+      "values": {
+        "steps": {
+          "type": "int",
+          "min": 1,
+          "max": 100000
+        },
+        "days": {
+          "type": "int",
+          "min": 1,
+          "max": 366
+        }
+      },
+      "text": "You usually walk about {{steps}} steps a day, counted over {{days}} days."
+    }
+  }
+}
