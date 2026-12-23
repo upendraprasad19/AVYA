@@ -5365,7 +5365,7 @@ Outcome per job: one implementation that both the coach and the app call (where 
 
 **Where they disagree:**
 1. **Superset:** the coach path keeps the slot's group; the in-workout swap drops it, so the partner keeps its coloured bar with no partner (`exercise_card.dart` draws the bar whenever the group is non-null).
-2. **Plan learning:** `TrainingHistoryAnalyzer.demotedExercises` (`training_history_analyzer.dart` ~:330-350) reads only `swapped_from`, which only the coach path writes, so exercises a user swaps away inside a workout never influence plan generation.
+2. **Plan learning:** `TrainingHistoryAnalyzer.demotedExercises` (`training_history_analyzer.dart` ~:330-350) reads only `swapped_from`, which only the coach path writes, so exercises a user swaps away inside a workout never influence plan generation. (2026-12-23, AS5c-1: a suggestion now asks about such a lift and, once accepted, it joins this set; dark behind `enable_proposals`, so this stays open until the flip.)
 3. **Metadata (not traced):** the swapped-in exercise in a workout carries the outgoing exercise's category and equipment and no `exerciseType`; `ActiveWorkoutData` reads `exerciseType == 'compound'` (`train_provider.dart` ~:108). What each missing or wrong field changes downstream is not traced.
 4. **Equipment predicate (not traced):** the swap sheet filters library rows with `canPerform` and customs with `canOfferInPicker(isCustom: true)`; the service uses `canOfferInPicker` for both. Equivalence not checked.
 

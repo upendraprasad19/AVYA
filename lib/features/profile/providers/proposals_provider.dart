@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -18,9 +19,15 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart'
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
     show kProposalValueKey;
+import 'package:icanbefitter/features/train/services/put_last_exercises.dart';
+import 'package:icanbefitter/features/train/services/swapped_away.dart';
+import 'package:icanbefitter/features/train/services/swapped_away_reader.dart';
 import 'package:icanbefitter/features/train/services/training_days_mover.dart';
 import 'package:icanbefitter/features/train/services/training_days_proposal.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
+import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart';
+import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_decision_store.dart';
@@ -33,6 +40,7 @@ import 'proposal_decisions_provider.dart';
 final proposalCandidatesProvider =
     Provider.autoDispose<List<Proposal>>((ref) => [
           ?ref.watch(trainingDaysCandidateProvider),
+          ?ref.watch(swapAwayCandidateProvider),
           ...fixtureProposals(
               debug: kDebugMode,
               reason: ProposalCopy.fixtureReason,
@@ -80,6 +88,55 @@ final trainingDaysCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
     debugPrint('[trainingDaysCandidateProvider] $e');
     unawaited(ErrorTelemetry.recordNonFatal(e, st,
         reason: 'training_days_candidate'));
+    return null;
+  }
+});
+
+/// T4, plan a lift last that the user keeps swapping out (AS5c-1, plan
+/// docs/plans/athlete-state-as5c1-swap-card.md, D3). It follows the calendar
+/// week and the decisions: the lift asked about longest ago comes last, so a
+/// "not now" brings the next one.
+final swapAwayCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
+  if (!_ownLogsAreBack(ref)) return null;
+  ref.watch(calendarWeekProvider);
+  final decisions = ref.watch(proposalDecisionsProvider);
+  try {
+    final repo = ExerciseRepository.instance;
+    final user = UserRepository.instance;
+    final phase = (user.getProgress()?['current_phase'] as num?)?.toInt() ?? 1;
+    final lift = nextToAsk(
+      liftsSwappedAway(
+        HiveService.instance.workoutBox,
+        todayKey: istTodayStr(),
+        // The accept works from the next phase on.
+        level: PlanGenerator.effectiveLevel(
+            user.getProfile()?['fitness_experience'] as String? ?? 'beginner',
+            phase + 1),
+        putLast: putLastById().keys.toSet(),
+      ),
+      swapAwayAnswers(decisions),
+    );
+    final name = lift == null ? null : repo.getById(lift.id)?['name'];
+    if (lift == null || name is! String) return null;
+    return Proposal(
+      code: ProposalCode.t4,
+      key: swapAwayKeyOf(lift.id),
+      reason: ProposalCopy.t4Reason(name, kSwapWindowDays ~/ 7,
+          swaps: lift.swaps, done: lift.done),
+      fullChange:
+          ProposalCopy.t4Change(name, versions: repo.hasLoadedVersion(lift.id)),
+      askLabel: ProposalCopy.t4Ask,
+      payload: {
+        kProposalValueKey: [name],
+        kPutLastIdsKey: [lift.id],
+        'swaps': lift.swaps,
+        'done': lift.done,
+      },
+    );
+  } catch (e, st) {
+    debugPrint('[swapAwayCandidateProvider] $e');
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'swap_away_candidate'));
     return null;
   }
 });

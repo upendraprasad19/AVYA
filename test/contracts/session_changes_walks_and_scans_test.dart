@@ -138,8 +138,11 @@ void main() {
     // OI-718 split the scan: the store's own functions and prefix, and the
     // words `session_changes` (the cloud copy's table, switch, marker and
     // reset prefix), each with its own file list.
-    test('only the writer, the save and the sync touch the store', () {
+    test('only the writer, the save, the sync and the swap card touch the '
+        'store', () {
       const sync = 'lib/core/services/sync/sync_workout.dart';
+      // AS5c-1: the one reader outside the save (lifts swapped away).
+      const reader = 'lib/features/train/services/swapped_away_reader.dart';
       const names = {
         'lib/core/services/sync/sync_skip_index.dart', // the skip domain
         'lib/core/services/sync_flags.dart', // the kill switch
@@ -147,7 +150,7 @@ void main() {
         'lib/core/services/telemetry/telemetry_event_kinds.dart', // event names
         'lib/features/dev/simulation_service.dart', // the reset prefix
       };
-      final allowed = {_rule, _writer, _train, sync};
+      final allowed = {_rule, _writer, _train, sync, reader};
       final hits = <String>[];
       final nameHits = <String>{};
       for (final f in Directory('lib').listSync(recursive: true)) {

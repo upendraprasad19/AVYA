@@ -177,6 +177,38 @@ Future<void> _otherTrainingDays() async {
       'plan_end_date', '${DaySwapRules.addDays(monday, 27)}T00:00:00.000');
 }
 
+/// A core lift swapped out of three workouts and never done.
+Future<void> _swappedAwayLift() async {
+  HiveUserSession.debugCurrentUidResolverForTests =
+      () => HiveUserSession.currentOwnerFullId;
+  _restoreSettled();
+  await _profile({'fitness_experience': 'beginner'});
+  await HiveService.instance.exerciseBox.put('E002', {
+    'id': 'E002',
+    'name': 'Dumbbell Bench Press',
+    'core_levels': ['beginner', 'intermediate', 'advanced'],
+  });
+  for (final back in const [1, 3, 5]) {
+    final d = DaySwapRules.addDays(_today, -back);
+    await HiveService.instance.workoutBox.put('session_changes_$d', {
+      'type': 'session_changes',
+      'v': 1,
+      'sessions': [
+        {
+          'id': 's$back',
+          'completed_at': '${d}T06:00:00.000Z',
+          'planned': [
+            {'slot': 0, 'exercise_id': 'E002', 'name': 'Dumbbell Bench Press'},
+          ],
+          'final': [
+            {'slot': 0, 'exercise_id': 'E006', 'name': 'Dumbbell Fly'},
+          ],
+        },
+      ],
+    });
+  }
+}
+
 const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 
 /// Mentions of `authUserIdTokenProvider` per file under lib/ (import and
@@ -293,6 +325,18 @@ List<_Case> _cases() => <_Case>[
         trainingDaysCandidateProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(trainingDaysCandidateProvider),
+    onSignedIn: _restoreSettled,
+  ),
+  _Case(
+    'swapAwayCandidateProvider (AS5c-1)',
+    swapAwayCandidateProvider,
+    isEmpty: (v) => v == null,
+    seed: _swappedAwayLift,
+    isSeeded: (v) => v is Proposal && v.key == 't4:E002',
+    listen: (c, onError) => c.listen<Proposal?>(
+        swapAwayCandidateProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(swapAwayCandidateProvider),
     onSignedIn: _restoreSettled,
   ),
   _Case(

@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/equipment_vocab.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart';
+import 'package:icanbefitter/features/train/services/put_last_exercises.dart';
 
 import '../exercise_repository.dart';
 import 'plan_engine_flags.dart';
@@ -368,6 +369,9 @@ class TrainingHistoryAnalyzer {
   ///     ORIGINAL name is what we want to demote;
   ///   - day-level swap stamps the schedule row `is_swapped == true`.
   ///
+  /// Plus the lifts the user agreed to plan last ([putLastExercises], AS5c-1;
+  /// not bound to [recentDays]).
+  ///
   /// Returns an empty set (safe no-op) if there is no swap history.
   static Set<String> demotedExercises({int recentDays = 84}) {
     final demoted = <String>{};
@@ -411,6 +415,15 @@ class TrainingHistoryAnalyzer {
       debugPrint('[TrainingHistoryAnalyzer.demotedExercises] $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'training_history_analyzer_demoted_exercises'));
+    }
+    // AS5c-1: the lifts the user agreed to plan last. On its own, so a failure
+    // here costs only these names.
+    try {
+      demoted.addAll(putLastExercises());
+    } catch (e, st) {
+      debugPrint('[TrainingHistoryAnalyzer.demotedExercises] put last: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'training_history_analyzer_put_last'));
     }
     return demoted;
   }
