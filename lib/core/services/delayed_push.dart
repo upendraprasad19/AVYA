@@ -49,13 +49,12 @@ enum UnsentKind {
 
   const UnsentKind(this.key);
 
-  /// In the account's own box, next to the rows: a sign-out wipes both, another
-  /// account never sees it.
+  /// In the account's own `userBox`: a sign-out wipes it with the rows, another
+  /// account never sees it. NOT beside the rows: some thirty places read every
+  /// entry of workoutBox and nutritionBox and expect rows.
   final String key;
 
-  Box<dynamic> get _box => this == workout
-      ? HiveService.instance.workoutBox
-      : HiveService.instance.nutritionBox;
+  static Box<dynamic> get _box => HiveService.instance.userBox;
 }
 
 /// What a restore remembers from the moment BEFORE it fetches.
@@ -86,7 +85,7 @@ class UnsentPushes {
     _lastWrite[kind] = ++_seq;
     try {
       if (!isOwed(kind)) {
-        unawaited(kind._box
+        unawaited(UnsentKind._box
             .put(kind.key, clock().millisecondsSinceEpoch)
             .catchError((Object _) {}));
       }
@@ -95,7 +94,7 @@ class UnsentPushes {
 
   static bool isOwed(UnsentKind kind) {
     try {
-      final since = kind._box.get(kind.key);
+      final since = UnsentKind._box.get(kind.key);
       if (since is! int) return false;
       final age = clock().millisecondsSinceEpoch - since;
       return age < maxAge.inMilliseconds;
@@ -114,7 +113,7 @@ class UnsentPushes {
   static Future<void> confirm(UnsentKind kind, int lastWrite) async {
     if (lastWriteOf(kind) != lastWrite) return;
     try {
-      await kind._box.delete(kind.key);
+      await UnsentKind._box.delete(kind.key);
     } catch (_) {}
   }
 

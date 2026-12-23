@@ -7379,9 +7379,9 @@ concepts:
       - test/widgets/unsent_before_sign_out_test.dart
       - test/contracts/unsent_pushes_writer_to_reader_test.dart  # presence only: who writes, who removes, which restores ask
     hive:
-      box: workoutBox
+      box: userBox
       key_prefix: "push_owed_"
-      key_formula: "push_owed_workout in workoutBox, push_owed_nutrition in nutritionBox; epoch ms of the first unsent write"
+      key_formula: "push_owed_workout, push_owed_nutrition; epoch ms of the first unsent write"
     sync_methods: [syncWorkoutData, syncNutritionData, flushPendingSyncs, flushForSignOut]
     restore_methods: [restoreFromCloudForUser, restoreLightweightAlways]
     telemetry:

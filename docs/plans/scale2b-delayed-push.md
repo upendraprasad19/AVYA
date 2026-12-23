@@ -23,7 +23,7 @@ the alerts at 02:00, 02:30 and 20:00 IST the data of its launch. `syncWorkoutDat
 - `_teardown` does the same flush for every other way in, beside its three short pushes; after the question it returns at once.
 - From the end of the flush to the end of the sign-out the account is SEALED: no push of it starts. A pass that started after the wipe would send an empty daily summary over the good one.
 ### 2.4 An unsent edit survives (`UnsentPushes`)
-A mark per kind in the account's own box (`push_owed_workout`, `push_owed_nutrition`: the time of the first unsent write). It goes only after a pass with no reported failure, no write since and the same account. After 14 days the cloud wins again.
+A mark per kind in the account's `userBox`, never among the rows (`push_owed_workout`, `push_owed_nutrition`: the time of the first unsent write). It goes only after a pass with no reported failure, no write since and the same account. After 14 days the cloud wins again.
 - `checkAndSync` and the full restore push what is owed first, 20 s at most.
 - A restore takes a mark BEFORE it fetches. Local templates, streak weeks and a water count of 0 stay when their kind was unsent then or was written since. New rows and deletes in the cloud are applied as always.
 ### 2.5 Midnight

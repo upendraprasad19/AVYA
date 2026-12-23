@@ -148,6 +148,19 @@ void main() {
   });
 
   group('an unsent edit survives', () {
+    test('the marks are never among the rows: readers of these boxes expect rows', () async {
+      final hive = HiveService.instance;
+      final rows = [hive.workoutBox.length, hive.nutritionBox.length];
+      for (final k in UnsentKind.values) {
+        UnsentPushes.note(k);
+      }
+      await settle();
+      for (final k in UnsentKind.values) {
+        expect(UnsentPushes.isOwed(k), isTrue);
+        expect(hive.userBox.get(k.key), isA<int>());
+      }
+      expect([hive.workoutBox.length, hive.nutritionBox.length], rows);
+    });
     test('a full restore after a relaunch, and reaches the cloud', () async {
       cloudHas('old');
       await edit('mine');
