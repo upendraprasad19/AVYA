@@ -13,6 +13,8 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_address.dart';
+import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart'
+    show proteinMealOfKey;
 import 'package:icanbefitter/features/train/providers/train_provider.dart'
     show currentPlanProvider;
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
@@ -91,7 +93,10 @@ class ProposalCards extends ConsumerWidget {
                         onPro: () => recorded = switch (code) {
                           ProposalCode.t1 => _moveDays(context, p, record),
                           ProposalCode.t2 => _planShorter(context, p, record),
-                          ProposalCode.n4 => _openNewPlan(context, record),
+                          ProposalCode.n3 => _openNewPlan(context, record,
+                              ProposalCopy.n3Done(proteinMealOfKey(p.key)!)),
+                          ProposalCode.n4 => _openNewPlan(
+                              context, record, ProposalCopy.n4Done),
                           _ => record(),
                         },
                         onFree: () {
@@ -126,12 +131,13 @@ bool _recordAfter(
   return recorded;
 }
 
-/// N4: the record, then the Diet Plan with a new plan: with a saved one the tap
-/// would otherwise show nothing.
-bool _openNewPlan(BuildContext context, bool Function() record) {
+/// N3 and N4: the record, then the Diet Plan with a new plan: with a saved one
+/// the tap would otherwise show nothing.
+bool _openNewPlan(
+    BuildContext context, bool Function() record, String done) {
   if (!record()) return false;
   if (context.mounted) {
-    showProposalLine(context, ProposalCopy.n4Done);
+    showProposalLine(context, done);
     context.go(newDietPlanAddress(DateTime.now()));
   }
   return true;

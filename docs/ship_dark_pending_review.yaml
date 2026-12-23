@@ -295,6 +295,13 @@ pending:
       founder's go on the words (n4Reason, n4Change, n4Ask, n4Done, usualFoodsLine, usualFoodsNone, usualFoodsOff,
       nameN4 in proposal_copy.dart) and the limits: 7 days in 28, 3 days a food, 4 places; 1.25 to 5.3 times as many
       of the user's foods, protein on Low carb up to 0.05 of the target lower on average.
+      AS4b-3, N3 "more protein at the short meal" (branch as4b3-protein-meal, plan
+      docs/plans/athlete-state-as4b3-protein-meal.md, full x2 plan review and a confirming pass) is behind the same
+      flag: OFF, no card, no line, proteinMeal null and every plan as before
+      (test/contracts/protein_meal_in_diet_plan_writer_to_reader_test.dart). Its words (n3Reason, n3Change, n3Ask,
+      n3Done, proteinMealLine, proteinMealOff, nameN3) and limits (7 full days in 28, half of them, 60% of the share,
+      90% in the saved plan) join the founder's go. The Captain's Log's protein entry now speaks of 28 days instead of
+      the whole history (behind enable_captains_log, not this flag).
       DELETION LIST: learned_diet_plan_flag.dart (the legacy generator's clause goes with the generator), the
       dev-panel button, the OFF half of the test.
 

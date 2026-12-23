@@ -1,5 +1,6 @@
-// AS4b-2 (plan docs/plans/athlete-state-as4b2-usual-foods.md, D3): says on the
-// Diet Plan screen that new plans use the user's usual foods, with the way back.
+// AS4b-2 (plan docs/plans/athlete-state-as4b2-usual-foods.md, D3) and AS4b-3
+// (athlete-state-as4b3-protein-meal.md, D3): what the Diet Plan screen says
+// about an accepted diet plan suggestion, with the way back.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,28 +44,81 @@ class UsualFoodsLine extends ConsumerWidget {
     final plan = ref.watch(dietPlanRequestProvider);
     ref.watch(restoreCompletedTickProvider);
     final some = usualFoodsForPlan(plan.foodType, plan.request).isNotEmpty;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              some ? ProposalCopy.usualFoodsLine : ProposalCopy.usualFoodsNone,
-              key: const ValueKey('usual_foods_line'),
-              style: AppTypography.body
-                  .copyWith(fontSize: 13, color: AppColors.textDim),
-            ),
-          ),
-          TextButton(
-            key: const ValueKey('usual_foods_turn_off'),
-            onPressed: () => _turnOff(context, ref),
-            style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-            child: Text(ProposalCopy.turnOff,
-                style: AppTypography.bodySm.copyWith(
-                    fontWeight: FontWeight.w700, color: AppColors.accent)),
-          ),
-        ],
-      ),
+    return _PlanMemoryRow(
+      name: 'usual_foods',
+      line: some ? ProposalCopy.usualFoodsLine : ProposalCopy.usualFoodsNone,
+      onTurnOff: () => _turnOff(context, ref),
     );
   }
+}
+
+/// AS4b-3: the same for the meal that new plans put more protein in.
+class ProteinMealLine extends ConsumerWidget {
+  const ProteinMealLine({super.key});
+
+  /// Where the user stopped the suggestion for another meal, that stays the
+  /// last word on suggestions.
+  void _turnOff(BuildContext context, WidgetRef ref, String slot) {
+    final stopped = lastAnswerTo(
+                ProposalCode.n3, ref.read(proposalDecisionsProvider))
+            ?.kind ==
+        ProposalDecisionKind.stop;
+    if (ref.read(proposalDecisionsProvider.notifier).decide(
+        ProposalCode.n3,
+        proteinMealKey(slot),
+        stopped ? ProposalDecisionKind.stop : ProposalDecisionKind.notNow)) {
+      showProposalLine(context, ProposalCopy.proteinMealOff);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!LearnedDietPlanFlag.enabled) return const SizedBox.shrink();
+    final slot = proteinMealOn(ref.watch(proposalDecisionsProvider));
+    if (slot == null) return const SizedBox.shrink();
+    return _PlanMemoryRow(
+      name: 'protein_meal',
+      line: ProposalCopy.proteinMealLine(slot),
+      onTurnOff: () => _turnOff(context, ref, slot),
+    );
+  }
+}
+
+class _PlanMemoryRow extends StatelessWidget {
+  const _PlanMemoryRow({
+    required this.name,
+    required this.line,
+    required this.onTurnOff,
+  });
+
+  final String name;
+  final String line;
+  final VoidCallback onTurnOff;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                line,
+                key: ValueKey('${name}_line'),
+                style: AppTypography.body
+                    .copyWith(fontSize: 13, color: AppColors.textDim),
+              ),
+            ),
+            TextButton(
+              key: ValueKey('${name}_turn_off'),
+              onPressed: onTurnOff,
+              style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+              child: Text(ProposalCopy.turnOff,
+                  // Two of these rows can stand together.
+                  semanticsLabel: '${ProposalCopy.turnOff}: $line',
+                  style: AppTypography.bodySm.copyWith(
+                      fontWeight: FontWeight.w700, color: AppColors.accent)),
+            ),
+          ],
+        ),
+      );
 }

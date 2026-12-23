@@ -302,6 +302,11 @@ class CuratedDietPlanGenerator {
   static const List<double> _usualChances = [1.0, 0.6, 0.3];
   static const double _usualWeight = 0.3;
 
+  /// AS4b-3, measured (docs/plans/athlete-state-as4b3-protein-meal.md): what a
+  /// day costs whose `proteinMeal` has no protein at all. It samples the days
+  /// of [_usualSampleFactor].
+  static const double _proteinMealWeight = 2.0;
+
   /// How many generate() calls fell back to the legacy generator (test seam;
   /// the archetype matrix asserts it stays 0).
   int lastFallbackCount = 0;
@@ -338,7 +343,12 @@ class CuratedDietPlanGenerator {
         foodTypeOf(i.dietPreference) == FoodType.vegan) {
       strategy = DietStrategy.balanced;
     }
-    if (strategy == i.strategy) return i;
+    // A slot this day does not have would only cost more samples.
+    final meal = i.proteinMeal == null ||
+            curatedTemplateForSlot(i.proteinMeal!, strategy: strategy) == null
+        ? null
+        : i.proteinMeal;
+    if (strategy == i.strategy && meal == i.proteinMeal) return i;
     return DietPlanInputs(
       calorieTarget: i.calorieTarget,
       proteinTarget: i.proteinTarget,
@@ -348,6 +358,7 @@ class CuratedDietPlanGenerator {
       strategy: strategy,
       carbTarget: i.carbTarget,
       usualFoods: i.usualFoods,
+      proteinMeal: meal,
     );
   }
 
@@ -421,8 +432,9 @@ class CuratedDietPlanGenerator {
     // snack first, a Keto pool of 3 egg dishes), so a type with needs samples
     // more days to keep the best-of choice as good as before. Veg and Vegan
     // have no needs and keep exactly _samples (byte-identical).
-    // Usual foods: only those of this pool, and more days for a type without
-    // needs, so the best-of choice still finds a day on target.
+    // Usual foods: only those of this pool. With them or a meal that must get
+    // its protein, more days for a type without needs, so the best-of choice
+    // still finds a day on target.
     final usual = {
       for (final c in pool)
         if (inputs.usualFoods.contains(c.id)) c.id,
@@ -430,7 +442,7 @@ class CuratedDietPlanGenerator {
     final samples = _samples *
         (needs.isNotEmpty
             ? _needSampleFactor
-            : usual.isNotEmpty
+            : usual.isNotEmpty || inputs.proteinMeal != null
                 ? _usualSampleFactor
                 : 1);
     for (var i = 0; i < samples; i++) {
@@ -439,6 +451,9 @@ class CuratedDietPlanGenerator {
       if (day == null) continue;
       var score = _dayScore(day, inputs);
       if (usual.isNotEmpty) score += _usualWeight * (1 - _shareOf(day, usual));
+      if (inputs.proteinMeal != null) {
+        score += _proteinMealWeight * _proteinShortOf(day, inputs);
+      }
       if (score < bestScore) {
         bestScore = score;
         best = day;
@@ -557,6 +572,16 @@ class CuratedDietPlanGenerator {
       }
     }
     return items == 0 ? 0 : eaten / items;
+  }
+
+  /// How far `proteinMeal` is under its share of the day's protein, 0 to 1.
+  static double _proteinShortOf(List<_SizedSlot> day, DietPlanInputs inputs) {
+    for (final s in day) {
+      if (s.template.slotKey != inputs.proteinMeal) continue;
+      final share = inputs.proteinTarget * s.template.share;
+      return max(0.0, share - s.protein) / max(1.0, share);
+    }
+    return 0;
   }
 
   _SizedSlot _sizeSlot(
