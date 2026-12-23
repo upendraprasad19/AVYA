@@ -256,15 +256,21 @@ void main() {
           missing: missing,
         );
     CaptainsLogEntry known(double kcal, double error,
-            {FactConfidence c = medium, double floor = 1200, bool low = false}) =>
+            {FactConfidence c = medium,
+            double floor = 1200,
+            bool low = false,
+            int window = 28}) =>
         dailyBurnEntry(
             burn(DailyBurnState.known,
-                kcal: kcal, error: error, c: c, lowDays: low),
+                kcal: kcal,
+                error: error,
+                c: c,
+                lowDays: low,
+                window: window),
             floorKcal: floor)!;
     const detail =
-        'The calories that would keep your weight level, worked out from 17 good '
-        'logging days and 12 weigh-in days in the 28 days up to 21 Dec. This is '
-        'not your calorie target.';
+        'Worked out from 17 good logging days and 12 weigh-in days in the 28 '
+        'days up to 21 Dec. This is not your calorie target.';
 
     test('no reading, no entry', () {
       expect(dailyBurnEntry(null, floorKcal: 1200), isNull);
@@ -275,20 +281,28 @@ void main() {
       expect((e.state, e.confidence), (CaptainsLogState.known, medium));
       final t = captainsLogTextOf(e);
       expect(t.title, 'DAILY BURN');
-      expect(t.lines, ['Your logs suggest about 1,900 to 2,900 kcal a day']);
+      expect(t.lines,
+          ['By your logs, your weight holds at about 1,900 to 2,900 kcal a day']);
       expect(t.detail,
           '$detail The first weeks are rough; more logging narrows it.');
       expect(t.chip, 'ROUGH READING');
+      // The longest window is not the first weeks any more.
+      final late = captainsLogTextOf(known(2400, 510, window: 56)).detail!;
+      expect(late, endsWith(' This is not your calorie target. Uneven days keep '
+          'this wide; steady logging and weigh-ins narrow it.'));
+      expect(captainsLogTextOf(known(2400, 510, window: 55)).detail,
+          endsWith('The first weeks are rough; more logging narrows it.'));
     });
 
     test('a good one: never narrower than a tenth either way, never strong', () {
       final t = captainsLogTextOf(known(2400, 100, c: high));
-      expect(t.lines, ['Your logs suggest about 2,200 to 2,600 kcal a day']);
+      expect(t.lines,
+          ['By your logs, your weight holds at about 2,200 to 2,600 kcal a day']);
       expect(t.detail, detail);
       expect(t.chip, 'GOOD READING');
       expect(lines(known(2400, 240, c: high)), t.lines);
       expect(lines(known(2400, 260)),
-          ['Your logs suggest about 2,100 to 2,700 kcal a day']);
+          ['By your logs, your weight holds at about 2,100 to 2,700 kcal a day']);
     });
 
     test('rough because of low days: what would narrow it', () {
@@ -301,16 +315,16 @@ void main() {
     test('a lower end under the floor of the app is not printed', () {
       // 1,149 rounds to 1,100; 1,150 to 1,200.
       expect(lines(known(1400, 251)),
-          ['Your logs suggest at most about 1,700 kcal a day']);
+          ['By your logs, your weight holds at about 1,700 kcal a day or less']);
       expect(lines(known(1400, 250)),
-          ['Your logs suggest about 1,200 to 1,700 kcal a day']);
+          ['By your logs, your weight holds at about 1,200 to 1,700 kcal a day']);
       expect(lines(known(1400, 250, floor: 1500)),
-          ['Your logs suggest at most about 1,700 kcal a day']);
+          ['By your logs, your weight holds at about 1,700 kcal a day or less']);
       // Nor an upper end under it.
       expect(lines(known(1000, 100)),
-          ['Your logs suggest at most about 1,200 kcal a day']);
+          ['By your logs, your weight holds at about 1,200 kcal a day or less']);
       expect(lines(known(1000, 100, floor: 1500)),
-          ['Your logs suggest at most about 1,500 kcal a day']);
+          ['By your logs, your weight holds at about 1,500 kcal a day or less']);
       // One more sentence, whatever else could be said.
       for (final e in [
         known(1000, 90, c: high),
@@ -358,6 +372,11 @@ void main() {
         expect(t.lines, ['Learning what you burn: $text']);
         expect(t.detail, isNull);
       });
+      final uneven = more(DailyBurnGap.uneven);
+      expect(uneven.lines, [
+        'Learning what you burn: your days differ too much for a number yet.',
+      ]);
+      expect(uneven.detail, 'Whole days of food and steady weigh-ins bring it.');
     });
 
     test('too fast, and what does not fit: no number and no chip', () {

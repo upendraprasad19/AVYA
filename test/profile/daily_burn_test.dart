@@ -235,6 +235,21 @@ void main() {
     });
   });
 
+  test('an error over a third of the estimate is no number', () {
+    // Every second day 3,600 and 400 by turns: the wider the turns, the wider
+    // the error, at the same middle.
+    DailyBurn swing(double by) => _bareWith(
+        (ago) => 2000 + (_bareFood.indexOf(ago).isEven ? by : -by));
+    final fits = swing(300);
+    expect(fits.state, DailyBurnState.known);
+    expect(fits.errorKcal! / fits.kcal!, lessThan(1 / 3));
+    final wide = swing(1900);
+    expect((wide.state, wide.missing, wide.kcal, wide.errorKcal),
+        (DailyBurnState.needsMore, DailyBurnGap.uneven, null, null));
+    expect((wide.foodDays, wide.weighInDays), (14, 8));
+    expect(wide.confidence, FactConfidence.notEnoughData);
+  });
+
   group('the bars, one below and at each', () {
     test('at every bar at once there is a reading', () {
       final r = _bare();

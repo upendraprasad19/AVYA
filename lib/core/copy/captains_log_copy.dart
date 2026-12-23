@@ -112,14 +112,17 @@ class CaptainsLogCopy {
       'four days in the first half, four in the second, one in the last week.';
 
   // ── Daily burn ──
-  // What the logs suggest, as a range: never advice, never "you burn" (it is in
-  // logged calories), never a number under the app's calorie floor. The needs
+  // What the logs say holds the weight, as a range: never advice, never "you
+  // burn" (it is in logged calories), and the line itself says what the number
+  // is. Never a number under the app's calorie floor. The needs
   // are handed in from daily_burn.dart.
   static const String burnTitle = 'DAILY BURN';
-  static String burnRange(int from, int to) => 'Your logs suggest about '
-      '${_grouped(from)} to ${_grouped(to)} kcal a day';
+  static String burnRange(int from, int to) =>
+      'By your logs, your weight holds at about ${_grouped(from)} to '
+      '${_grouped(to)} kcal a day';
   static String burnAtMost(int to) =>
-      'Your logs suggest at most about ${_grouped(to)} kcal a day';
+      'By your logs, your weight holds at about ${_grouped(to)} kcal a day or '
+      'less';
   static String burnDetail({
     required int foodDays,
     required int weighInDays,
@@ -127,7 +130,7 @@ class CaptainsLogCopy {
     required String asOfKey,
     required bool atMost,
   }) =>
-      'The calories that would keep your weight level, worked out from '
+      'Worked out from '
       '$foodDays good logging days and $weighInDays weigh-in days in the '
       '$windowDays days up to ${_dayMonth(asOfKey)}. '
       '${atMost ? 'This is not your calorie target, and not a limit on what to eat.' : 'This is not your calorie target.'}';
@@ -135,6 +138,8 @@ class CaptainsLogCopy {
       'Food or drinks that were not logged make this number too low.';
   static const String burnEarly =
       'The first weeks are rough; more logging narrows it.';
+  static const String burnWide =
+      'Uneven days keep this wide; steady logging and weigh-ins narrow it.';
   static const String burnLowDays =
       'Some of those days hold under half of your usual food. If food is '
       'missing there, logging it narrows this.';
@@ -150,6 +155,10 @@ class CaptainsLogCopy {
   static const String burnNeedsSpread =
       'Learning what you burn: enough days, but it needs them spread over more '
       'weeks.';
+  static const String burnUneven =
+      'Learning what you burn: your days differ too much for a number yet.';
+  static const String burnUnevenDetail =
+      'Whole days of food and steady weigh-ins bring it.';
   static const String burnTooFast =
       'Your weight is moving too fast to read what you burn.';
   static const String burnTooFastDetail =

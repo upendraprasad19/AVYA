@@ -89,6 +89,10 @@ String _weightNeedsMore(WeightDirectionReading reading) =>
       DailyBurnGap.lastWeighIn => ([CaptainsLogCopy.burnNeedsWeighIn], null),
       DailyBurnGap.weekend => ([CaptainsLogCopy.burnNeedsWeekend], null),
       DailyBurnGap.spread => ([CaptainsLogCopy.burnNeedsSpread], null),
+      DailyBurnGap.uneven => (
+          [CaptainsLogCopy.burnUneven],
+          CaptainsLogCopy.burnUnevenDetail,
+        ),
     };
 
 String _needsMoreLine(CaptainsLogEntry entry) => switch (entry.kind) {
@@ -190,7 +194,9 @@ String _liftLine(String name, LiftProgress progress) {
       else if (r.lowDaysWiden)
         CaptainsLogCopy.burnLowDays
       else if (entry.confidence != FactConfidence.high)
-        CaptainsLogCopy.burnEarly,
+        r.windowDays < kBurnWindows.first
+            ? CaptainsLogCopy.burnEarly
+            : CaptainsLogCopy.burnWide,
     ].join(' '),
   );
 }

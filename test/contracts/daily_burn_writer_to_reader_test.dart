@@ -5,6 +5,7 @@
 @Timeout(Duration(minutes: 3))
 library;
 
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,6 +43,28 @@ String get _monday {
   final t = DateTime.parse(todayKey);
   final m = DateTime(t.year, t.month, t.day - (t.weekday - 1));
   return '${m.day} ${_months[m.month - 1]}';
+}
+
+/// The weigh-ins, counting how often they are walked.
+class _Counted extends ListBase<WeightEntryData> {
+  _Counted(this._all);
+  final List<WeightEntryData> _all;
+  int walks = 0;
+
+  @override
+  Iterator<WeightEntryData> get iterator {
+    walks++;
+    return _all.iterator;
+  }
+
+  @override
+  int get length => _all.length;
+  @override
+  set length(int _) => throw UnsupportedError('read only');
+  @override
+  WeightEntryData operator [](int i) => _all[i];
+  @override
+  void operator []=(int i, WeightEntryData v) => throw UnsupportedError('');
 }
 
 class _Token extends Notifier<String> {
@@ -129,10 +152,17 @@ void main() {
     await profile();
   }
 
-  ProviderContainer container({bool ownToday = false}) {
+  ProviderContainer container(
+      {bool ownToday = false, _Counted Function(List<WeightEntryData>)? count}) {
     final c = ProviderContainer(overrides: [
       authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
       restoreCompletedTickProvider.overrideWith((ref) => ref.watch(tick)),
+      if (count != null)
+        nutritionHistoryProvider.overrideWith((ref) => buildNutritionHistoryData(
+              inputs: NutritionRepository.instance.loadHistoryInputs(),
+              todayKey: todayKey,
+              weights: count(ref.watch(weightHistoryProvider)),
+            )),
       if (ownToday)
         nutritionHistoryProvider.overrideWith((ref) {
           ref.watch(dailyNutritionProvider);
@@ -153,30 +183,23 @@ void main() {
   }
 
   String detail(int food, int ins) =>
-      'The calories that would keep your weight level, worked out from $food '
-      'good logging days and $ins weigh-in days in the 56 days up to $_monday. '
+      'Worked out from $food good logging days and $ins weigh-in days in the 56 '
+      'days up to $_monday. '
       'This is not your calorie target.';
 
   test('ten weeks of logs, and what changes them', () async {
     await tenWeeks();
     final c = container();
-    var calls = 0;
-    final sub = c.listen(captainsLogProvider, (_, _) => calls++);
+    final sub = c.listen(captainsLogProvider, (_, _) {});
     void says(String line, String? detail) {
       final t = burnOf(sub.read())!;
       expect((t.title, t.lines.single, t.detail), ('DAILY BURN', line, detail));
     }
 
-    const range = 'Your logs suggest about 1,800 to 2,200 kcal a day';
+    const range =
+        'By your logs, your weight holds at about 1,800 to 2,200 kcal a day';
     says(range, detail(55, 55));
     expect(burnOf(sub.read())!.chip, 'GOOD READING');
-
-    // A profile write of something else computes nothing again.
-    calls = 0;
-    await profile({'full_name': 'New Name', 'city': 'Pune'});
-    c.invalidate(userProfileProvider);
-    await c.pump();
-    expect(calls, 0);
 
     // The missing weigh-in.
     await weigh(20, 80);
@@ -216,7 +239,8 @@ void main() {
     c.read(tick.notifier).bump();
     await c.pump();
     // 0.25 kg a week is 275 kcal a day more than the 2,000 eaten.
-    says('Your logs suggest about 2,000 to 2,500 kcal a day', detail(55, 56));
+    says('By your logs, your weight holds at about 2,000 to 2,500 kcal a day',
+        detail(55, 56));
 
     // A goal set yesterday: nothing before it counts. Its day is in the window
     // from today's reading on.
@@ -232,6 +256,69 @@ void main() {
     await c.pump();
     expect(burnOf(sub.read()), isNull);
     expect(sub.read()!.hasFailed, isFalse);
+  });
+
+  test('a profile write of something else computes nothing again', () async {
+    await tenWeeks();
+    late _Counted weights;
+    final c = container(count: (w) => weights = _Counted(w));
+    // Its own notifications say nothing: an equal answer notifies nobody.
+    final sub = c.listen(dailyBurnProvider, (_, _) {});
+    expect(sub.read()!.reading.kcal, moreOrLessEquals(2000, epsilon: 0.01));
+    final once = weights.walks;
+    expect(once, greaterThan(0));
+    await profile({'full_name': 'New Name', 'city': 'Pune'});
+    c.invalidate(userProfileProvider);
+    await c.pump();
+    expect(c.read(userProfileProvider)['city'], 'Pune');
+    expect(weights.walks, once);
+    // What decides the answer does.
+    await profile({'gender': 'female'});
+    c.invalidate(userProfileProvider);
+    await c.pump();
+    expect(sub.read()!.floorKcal, 1200);
+    expect(weights.walks, greaterThan(once));
+  });
+
+  test('who may see it: by the newest weight the app knows', () async {
+    // 200 cm: 74 kg is a body mass index of 18.5.
+    await tenWeeks();
+    await profile({'height_cm': 200.0, 'current_weight_kg': 80.0});
+    final c = container();
+    final sub = c.listen(dailyBurnProvider, (_, _) {});
+    expect(sub.read(), isNotNull);
+
+    // A weigh-in from Health Connect does not reach the profile.
+    Future<void> synced(double kg) async {
+      await hive().healthBox.put('weight_$todayKey', {
+        'type': 'weight_log',
+        'date': todayKey,
+        'weight_kg': kg,
+        'source': 'health_connect',
+      });
+      c.invalidate(weightHistoryProvider);
+      await c.pump();
+    }
+
+    await synced(73.9);
+    expect(sub.read(), isNull, reason: 'underweight by now');
+    await synced(74);
+    expect(sub.read(), isNotNull);
+
+    // The other way: the profile still says a weight that was too low.
+    await profile({'height_cm': 200.0, 'current_weight_kg': 60.0});
+    c.invalidate(userProfileProvider);
+    await c.pump();
+    expect(sub.read(), isNotNull);
+    // Without a weigh-in of the last weeks the profile decides.
+    await hive().healthBox.clear();
+    c.invalidate(weightHistoryProvider);
+    await c.pump();
+    expect(sub.read(), isNull);
+    await profile({'height_cm': 200.0, 'current_weight_kg': 75.0});
+    c.invalidate(userProfileProvider);
+    await c.pump();
+    expect(sub.read(), isNotNull);
   });
 
   test('another account, and signed out', () async {
@@ -264,7 +351,8 @@ void main() {
     await profile(
         {'gender': 'female', 'height_cm': 157.0, 'current_weight_kg': 50.0});
     final t = burnOf(container().read(captainsLogProvider))!;
-    expect(t.lines, ['Your logs suggest at most about 1,200 kcal a day']);
+    expect(t.lines,
+        ['By your logs, your weight holds at about 1,200 kcal a day or less']);
     expect(
         t.detail,
         endsWith('up to $_monday. This is not your calorie target, and not a '
@@ -311,14 +399,15 @@ void main() {
       await c.pump();
       look();
     }
-    const before = 'Your logs suggest about 1,800 to 2,200 kcal a day | 14 Dec. '
-        'This is not your calorie target.';
+    const before =
+        'By your logs, your weight holds at about 1,800 to 2,200 kcal a day | '
+        '14 Dec. This is not your calorie target.';
     expect(seen.take(3), [before, before, before]);
     // Seven of 55 food days, 5 of 39 weekdays and 2 of 16 weekend days, hold
     // 1,000 more: about 130 on the middle.
     expect(
         seen.last,
-        'Your logs suggest about 1,900 to 2,300 kcal a day | 21 Dec. This is '
-        'not your calorie target.');
+        'By your logs, your weight holds at about 1,900 to 2,300 kcal a day | '
+        '21 Dec. This is not your calorie target.');
   });
 }

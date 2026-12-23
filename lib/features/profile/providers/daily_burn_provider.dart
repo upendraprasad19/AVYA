@@ -12,6 +12,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_history_prov
 import '../services/calorie_safety.dart';
 import '../services/daily_burn.dart';
 import '../services/goal_change_stamp.dart' show goalChangeDayKey;
+import 'goal_forecast_provider.dart';
 import 'profile_provider.dart';
 
 /// This week's reading, and the least the app ever plans for this user: no
@@ -19,7 +20,7 @@ import 'profile_provider.dart';
 typedef DailyBurnView = ({DailyBurn reading, double floorKcal});
 
 /// Null when signed out, while the session is closing, and for a user the app
-/// shows no such number ([mayShowBurn]).
+/// shows no such number ([burnShownFromKg]).
 ///
 /// Food, weigh-ins and today are those of the food history, which follows meals,
 /// weigh-ins, a restore and the day rollover; of the profile it follows only
@@ -30,12 +31,16 @@ final dailyBurnProvider = Provider.autoDispose<DailyBurnView?>((ref) {
   if (token == '<anon>') return null;
   if (HiveUserSession.currentOwnerFullId == null) return null;
   final who = ref.watch(userProfileProvider.select((p) => (
-        shown: mayShowBurn(p, nowWall()),
+        fromKg: burnShownFromKg(p, nowWall()),
         floorKcal: BmrCalculator.calorieFloorOf(
             p['gender'] is String ? p['gender'] as String : null),
         sinceKey: goalChangeDayKey(p),
       )));
-  if (!who.shown) return null;
+  final fromKg = who.fromKg;
+  if (fromKg == null) return null;
+  // The newest weight the app knows; the profile's can lag behind a synced one.
+  final kg = ref.watch(goalForecastProvider.select((v) => v?.weightKg));
+  if (kg == null || kg < fromKg) return null;
   final history = ref.watch(nutritionHistoryProvider);
   return (
     reading: dailyBurnThisWeek(

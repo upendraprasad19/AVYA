@@ -43,6 +43,9 @@ const double kBurnLowDayShare = 0.5;
 /// and the least the shown range is wide either way.
 const double kBurnHighErrorShare = 0.10;
 
+/// Over this share of the estimate the error leaves a range that says nothing.
+const double kBurnMaxErrorShare = 1 / 3;
+
 /// No adult holds their weight on less, or on more: outside these the food or
 /// the weigh-ins are wrong.
 const double kBurnMinKcal = 800;
@@ -62,7 +65,7 @@ enum DailyBurnState {
 }
 
 /// What a window is short of; the first one that applies.
-enum DailyBurnGap { foodDays, weighIns, lastWeighIn, weekend, spread }
+enum DailyBurnGap { foodDays, weighIns, lastWeighIn, weekend, spread, uneven }
 
 /// [kcal] and [errorKcal] (one standard error) only when [state] is `known`.
 /// [foodDays], [weighInDays] and [windowDays] (the days really looked at) are
@@ -168,6 +171,11 @@ DailyBurn dailyBurnOf(
     if (kcal + dailyBurnHalfRange(kcal, error) < kBurnMinKcal ||
         kcal > kBurnMaxKcal) {
       return answer(DailyBurnState.doesNotFit);
+    }
+    if (error > kBurnMaxErrorShare * kcal) {
+      // A shorter window only knows less.
+      progress ??= answer(DailyBurnState.needsMore, missing: DailyBurnGap.uneven);
+      continue;
     }
     return answer(DailyBurnState.known,
         kcal: kcal,
