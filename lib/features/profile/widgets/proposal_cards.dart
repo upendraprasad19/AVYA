@@ -111,7 +111,17 @@ Future<bool> _moveDays(
     fromMonday: p.payload['from'] as String,
     owner: owner,
   );
+  // "Don't suggest this" on the card's other place, given during the move, must
+  // stay the last answer.
+  final stopped = container
+      .read(stoppedProposalsProvider)
+      .any((d) => d.code == p.code);
   final recorded = result == TrainingDaysMove.moved && record();
+  if (recorded && stopped) {
+    container
+        .read(proposalDecisionsProvider.notifier)
+        .decide(p.code, p.key, ProposalDecisionKind.stop);
+  }
   if (result == TrainingDaysMove.moved || result == TrainingDaysMove.partly) {
     container
       ..invalidate(currentPlanProvider)

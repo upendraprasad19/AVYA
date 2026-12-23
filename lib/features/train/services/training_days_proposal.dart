@@ -18,7 +18,7 @@ typedef TrainingDaysProposal = ({
   /// The days of the first week that differs, as its rows say.
   List<int> before,
 
-  /// The Monday the first week starts on (an IST date).
+  /// The Monday of the first week that differs (an IST date).
   String fromMonday,
 
   /// The weeks the pattern was read from.
@@ -87,12 +87,26 @@ List<List<String>> movableWeeks({
   return null;
 }
 
+/// True when each usual day that [planned] lacks was trained on at least three
+/// of four times it came by, and each day [planned] would lose at most one of
+/// four.
+bool _clearlyOther(TrainingPattern pattern, List<int> planned) {
+  for (var d = DateTime.monday; d <= DateTime.sunday; d++) {
+    final usual = pattern.usualWeekdays.contains(d), now = planned.contains(d);
+    final done = 4 * (pattern.byWeekday[d] ?? 0);
+    final times = pattern.occurrences[d] ?? 0;
+    if (usual && !now && done < 3 * times) return false;
+    if (now && !usual && done > times) return false;
+  }
+  return true;
+}
+
 /// The card's content, or null when nothing is to be proposed.
 ///
 /// The fact is usable and names as many days as the plan has; every day gained
 /// was trained on at least three of four times, every day given up at most one
-/// of four (a changing week must not flip the card back and forth); and at
-/// least one week from next Monday can be moved and differs. What the plan
+/// of four, in every week that would move (a changing week must not flip the
+/// card back and forth); and at least one week from next Monday can be moved and differs. What the plan
 /// uses is read from the rows, never from a stored choice.
 TrainingDaysProposal? trainingDaysProposal({
   required TrainingPattern pattern,
@@ -109,6 +123,7 @@ TrainingDaysProposal? trainingDaysProposal({
   }
   final from = DaySwapRules.addDays(DaySwapRules.mondayOf(today), 7);
   List<int>? before;
+  String? firstMonday;
   for (final w in movableWeeks(
     fromMonday: from,
     planEnd: planEnd,
@@ -117,24 +132,20 @@ TrainingDaysProposal? trainingDaysProposal({
   )) {
     final s = sessionsOf(w, rowOf)!;
     if (nextExchange(s, days) == null) continue;
-    before = _isoDays(s);
-    break;
+    final planned = _isoDays(s);
+    // Every week the accept moves must be worth it, not only the first.
+    if (!_clearlyOther(pattern, planned)) return null;
+    before ??= planned;
+    firstMonday ??= w.first;
   }
-  if (before == null) return null;
+  if (before == null || firstMonday == null) return null;
 
-  for (var d = DateTime.monday; d <= DateTime.sunday; d++) {
-    final gained = days.contains(d) && !before.contains(d);
-    final lost = before.contains(d) && !days.contains(d);
-    final done = 4 * (pattern.byWeekday[d] ?? 0);
-    final times = pattern.occurrences[d] ?? 0;
-    if (gained && done < 3 * times || lost && done > times) return null;
-  }
   return (
     days: days,
     before: before,
-    fromMonday: from,
+    fromMonday: firstMonday,
     weeks: (pattern.spanDays / 7).ceil(),
-    leavesWeeks: _weeks(from, planEnd).any((w) {
+    leavesWeeks: _weeks(firstMonday, planEnd).any((w) {
       final s = sessionsOf(w, rowOf);
       return s != null && _isoDays(s).length != days.length;
     }),

@@ -46,6 +46,10 @@ typedef ScheduledDaysWrite =
 class TrainingDaysMover {
   TrainingDaysMover._();
 
+  /// One run at a time, also with the phase-advance lock switched off
+  /// (`disable_phase_advance_lock`).
+  static bool _running = false;
+
   /// Tests only: replaces the write of one exchange.
   @visibleForTesting
   static ScheduledDaysWrite? debugWriteForTests;
@@ -59,6 +63,8 @@ class TrainingDaysMover {
     required String fromMonday,
     required String owner,
   }) async {
+    if (_running) return TrainingDaysMove.busy;
+    _running = true;
     var changed = false;
     final result = await withPhaseAdvanceLock(() async {
       try {
@@ -70,7 +76,7 @@ class TrainingDaysMover {
         );
         return changed ? TrainingDaysMove.partly : TrainingDaysMove.none;
       }
-    }, ifBusy: TrainingDaysMove.busy);
+    }, ifBusy: TrainingDaysMove.busy).whenComplete(() => _running = false);
     if (changed) unawaited(_pushPlan());
     return result;
   }
@@ -81,7 +87,8 @@ class TrainingDaysMover {
     return raw is Map ? Map<String, dynamic>.from(raw) : null;
   }
 
-  /// The plan's last date, as stored: its calendar date, in any device zone.
+  /// The plan's last date: the calendar date of the stored local time, never
+  /// shifted to IST (`formatDateKey` would, east of it).
   static String? planEnd() {
     final end = WorkoutScheduleReadService.instance.getPlanEndDate();
     return end == null
@@ -140,7 +147,11 @@ class TrainingDaysMover {
   static Future<bool> _exchange(String from, String to, String owner) async {
     final nowMs = nowWall().millisecondsSinceEpoch;
     ScheduledDaySwapWrite? build(ScheduledDaySwapLive live) {
-      if (!_isOwner(owner)) return null;
+      // A run can last over midnight: a week that has begun stays.
+      if (!_isOwner(owner) ||
+          DaySwapRules.mondayOf(from).compareTo(istTodayStr()) <= 0) {
+        return null;
+      }
       final a = live.rowA, b = live.rowB;
       if (a == null ||
           b == null ||
@@ -160,7 +171,7 @@ class TrainingDaysMover {
         nowMs: nowMs,
       );
       return (
-        rowA: _unmarked(w.rowA)!,
+        rowA: {..._dateStampsOf(b, from), ..._unmarked(w.rowA)!},
         rowB: _unmarked(w.rowB)!,
         displacedA: _unmarked(w.displacedA),
         displacedB: _unmarked(w.displacedB),
@@ -188,6 +199,24 @@ class TrainingDaysMover {
       return false;
     }
   }
+
+  /// What the rest row left on [date] carries of its date, read from [other], a
+  /// row of the same week: a template's row holds a date and a week only, so
+  /// the day it leaves would have no phase and no hold stamps.
+  static Map<String, dynamic> _dateStampsOf(
+    Map<String, dynamic> other,
+    String date,
+  ) => {
+    for (final k in const [
+      'week',
+      'phase',
+      'week_character',
+      'is_hold',
+      'hold_ordinal',
+    ])
+      if (other.containsKey(k)) k: other[k],
+    'day_of_week': DaySwapRules.utcDate(date).weekday - 1,
+  };
 
   static Map<String, dynamic>? _unmarked(Map<String, dynamic>? row) => row
     ?..remove('is_swapped')

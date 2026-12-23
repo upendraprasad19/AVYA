@@ -34,6 +34,7 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
@@ -86,6 +87,7 @@ class _Case {
     this.isSeeded,
     this.listen,
     this.read,
+    this.onSignedIn,
   });
   final String name;
   // Typed loosely on purpose: ProviderListenable is not exported by Riverpod 3,
@@ -105,6 +107,10 @@ class _Case {
   final void Function(ProviderContainer c, void Function(Object e) onError)?
       listen;
   final Object? Function(ProviderContainer c)? read;
+
+  /// What the sign-in brings beside the token (the restore, for a provider
+  /// that waits for it); run before the value is expected back.
+  final void Function()? onSignedIn;
 }
 
 String get _today => istDateStr(DateTime.now());
@@ -136,9 +142,19 @@ Map<String, dynamic> _dietPlan(String mealName) => {
       ],
     };
 
+/// The sign-in clears the marker; the restore that follows it sets it.
+void _restoreSettled() {
+  SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+  SyncService.instance.restoreCompletedTick.value++;
+}
+
 /// Five weeks of Mon Wed Fri sessions on a plan of Mon Tue Thu that runs for
 /// three more weeks.
 Future<void> _otherTrainingDays() async {
+  // The rule waits for the restore of this run.
+  HiveUserSession.debugCurrentUidResolverForTests =
+      () => HiveUserSession.currentOwnerFullId;
+  _restoreSettled();
   await _profile({'days_per_week': 3});
   final box = HiveService.instance.workoutBox;
   for (var i = 1; i <= 35; i++) {
@@ -277,6 +293,7 @@ List<_Case> _cases() => <_Case>[
         trainingDaysCandidateProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(trainingDaysCandidateProvider),
+    onSignedIn: _restoreSettled,
   ),
   _Case(
     'todayWeightLoggedProvider',
@@ -925,6 +942,8 @@ void main() {
   });
 
   tearDown(() async {
+    HiveUserSession.debugCurrentUidResolverForTests = null;
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
     await tearDownHiveForTests(tempDir);
   });
 
@@ -1036,6 +1055,11 @@ void main() {
         debugAuthUidResolverForTests = () => HiveUserSession.currentOwnerFullId;
         await HiveUserSession.openForUser(kTestUserId);
         await Future<void>.delayed(Duration.zero);
+        if (k.onSignedIn case final done?) {
+          expect(k.isEmpty!(readIt()), isTrue, reason: 'not before the restore');
+          done();
+          await Future<void>.delayed(Duration.zero);
+        }
 
         expect(errors, isEmpty);
         final again = readIt();

@@ -70,3 +70,6 @@ P1: the exchange order (D2.2); the hold week holds today, so the mover refuses i
 ## Confirming pass (the same seat, on v3): 0 P0, 0 P1, 3 P2, 4 P3, all on landing A, folded
 The last accept that FITS; the coach planner on calendar weeks (a mid-week start lost the last session); the hold week asks for the profile's days. The exchange order and `layoutOn` were checked over all pairs.
 
+
+## Code review of landing B (2026-12-23): what changed against D1 and D2
+The margin holds for every differing movable week. `from` is the Monday of the first week that differs. The rest row a template's day becomes takes the stamps of its week. Every exchange refuses a week that has begun. One run at a time without the lock too. A "Don't suggest this" given on the other mount during the move is recorded again after the accept. No card before `restoreSettledForCurrentUser`.

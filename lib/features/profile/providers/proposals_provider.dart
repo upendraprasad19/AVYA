@@ -10,10 +10,11 @@ import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
-    show calendarWeekProvider;
+    show calendarWeekProvider, restoreCompletedTickProvider;
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
     show kProposalValueKey;
@@ -38,15 +39,29 @@ final proposalCandidatesProvider =
               fullChange: ProposalCopy.fixtureFull),
         ]);
 
+/// For a rule that counts the user's own logs: the token and the open boxes are
+/// of one user, and the restore of this run has settled, so no card speaks of
+/// half a history. A restore that does not settle (an offline start) means no
+/// such card in this run.
+bool _ownLogsAreBack(Ref ref) {
+  final token = ref.watch(authUserIdTokenProvider);
+  ref.watch(restoreCompletedTickProvider);
+  if (token == '<anon>' || HiveUserSession.currentOwnerFullId != token) {
+    return false;
+  }
+  try {
+    return SyncService.instance.restoreSettledForCurrentUser;
+  } catch (_) {
+    return false; // no sync service
+  }
+}
+
 /// T1, train on the weekdays you really train (AS5b-2, plan
 /// docs/plans/athlete-state-as5b2-training-days.md, D1). It follows the
 /// calendar week (a new list after every workout write, a plan change and the
 /// day rollover; the accept invalidates it) and the days per week.
 final trainingDaysCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
-  final token = ref.watch(authUserIdTokenProvider);
-  if (token == '<anon>' || HiveUserSession.currentOwnerFullId != token) {
-    return null;
-  }
+  if (!_ownLogsAreBack(ref)) return null;
   ref.watch(calendarWeekProvider);
   final perWeek =
       ref.watch(userProfileProvider.select((p) => p['days_per_week']));

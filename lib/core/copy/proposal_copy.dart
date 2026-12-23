@@ -59,7 +59,7 @@ class ProposalCopy {
       'In the last $weeks weeks you mostly trained on $usual. '
       'Your plan has $planned.';
 
-  /// [monday] is the first day that changes, an IST date.
+  /// [monday] is the Monday of the first week that changes, an IST date.
   static String t1Change(String usual, String monday,
           {required bool leavesWeeks}) =>
       'Your sessions move to $usual from Monday ${_dayMonth(monday)}, and later '

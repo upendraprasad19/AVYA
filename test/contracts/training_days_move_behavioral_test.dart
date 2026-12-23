@@ -80,6 +80,7 @@ void main() {
               Text('b', style: AppTypography.h3),
               Text('c', style: AppTypography.bodySm),
               Text('d', style: AppTypography.monoXs),
+              Text('e', style: AppTypography.titleS),
             ],
           ),
         ),
@@ -110,6 +111,8 @@ void main() {
       tmp = await setUpHiveForTests();
       ProposalDecisionStore.resetForTests();
       debugResetAdvanceLockForTests();
+      HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
       setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30)); // Monday noon IST
       planPushes = 0;
       SyncService.debugPlanPushOverride = () async => planPushes++;
@@ -169,6 +172,8 @@ void main() {
       TrainingDaysMover.debugWriteForTests = null;
       WorkoutWriteService.debugAfterPreMarkForTests = null;
       SyncService.debugPlanPushOverride = null;
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      HiveUserSession.debugCurrentUidResolverForTests = null;
       SyncService.pausedForSimulation = false;
       debugResetAdvanceLockForTests();
       resetTestClock();
@@ -209,8 +214,8 @@ void main() {
     test(
       'a week with an added workout: left alone, and the card says so',
       () async {
-        await HiveService.instance.workoutBox.put('schedule_${_d(20)}', {
-          ...row(_d(20))!,
+        await HiveService.instance.workoutBox.put('schedule_${_d(27)}', {
+          ...row(_d(27))!,
           'type': 'workout',
           'status': 'planned',
           'exercises': [1],
@@ -221,8 +226,8 @@ void main() {
           endsWith(' A week with another number of sessions stays as it is.'),
         );
         expect(await move(), TrainingDaysMove.moved);
-        expect(week(_d(14)), 'W30 W31 . W32 . . T');
-        expect(week(_d(21)), 'W40 . W41 . W42 . .');
+        expect(week(_d(14)), 'W30 . W31 . W32 . .');
+        expect(week(_d(21)), 'W40 W41 . W42 . . T');
       },
     );
 
@@ -492,6 +497,89 @@ void main() {
       }
     });
 
+    test('no card before the restore of this run has settled; it comes with '
+        'the restore', () async {
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      c.listen(trainingDaysCandidateProvider, (_, _) {});
+      expect(card(), isNull);
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      SyncService.instance.restoreCompletedTick.value++;
+      await Future<void>.delayed(Duration.zero);
+      expect(card(), isNotNull);
+    });
+
+    test('the first week that differs is the one named; the weeks before it '
+        'stay', () async {
+      expect(await move(), TrainingDaysMove.moved);
+      // The last week goes back to Mon Tue Thu.
+      final box = HiveService.instance.workoutBox;
+      for (final (a, b) in [(22, 23), (24, 25)]) {
+        final x = row(_d(a))!, y = row(_d(b))!;
+        await box.put('schedule_${_d(a)}', {...y, 'date': _d(a)});
+        await box.put('schedule_${_d(b)}', {...x, 'date': _d(b)});
+      }
+      expect(week(_d(21)), 'W40 W41 . W42 . . .');
+      expect(card()!.payload['from'], _d(21));
+      expect(card()!.fullChange, contains('from Monday 4 Jan,'));
+    });
+
+    test('a template day: the day it leaves keeps its phase, week and hold '
+        'stamps', () async {
+      // As `assignTemplateToDate` writes it: a date and a week, no more.
+      await HiveService.instance.workoutBox.put('schedule_${_d(22)}', {
+        'date': _d(22),
+        'week': 4,
+        'type': 'custom_template',
+        'status': 'planned',
+        'template_id': 'T',
+        'workout_name': 'Mine',
+        'exercises': [1],
+      });
+      expect(await move(), TrainingDaysMove.moved);
+      expect(row(_d(23))!['workout_name'], 'Mine');
+      final left = row(_d(22))!;
+      expect(
+        [
+          for (final k in [
+            'type', 'date', 'week', 'phase', 'day_of_week', //
+            'week_character', 'is_hold', 'hold_ordinal',
+          ])
+            left[k],
+        ],
+        ['rest', _d(22), 4, 2, 1, 'c4', true, 1],
+      );
+    });
+
+    test(
+      'a run that lasts over midnight leaves the week that has begun',
+      () async {
+        TrainingDaysMover.debugWriteForTests =
+            ({required dateA, required dateB, required build}) async {
+              setTestClockTo(DateTime.utc(2026, 12, 28, 6, 30));
+              return WorkoutWriteService.instance.swapScheduledDays(
+                dateA: dateA,
+                dateB: dateB,
+                build: build,
+              );
+            };
+        expect(await move(), TrainingDaysMove.none);
+        expect(week(_d(14)), 'W30 W31 . W32 . . .');
+      },
+    );
+
+    test(
+      'one run at a time with the phase-advance lock switched off too',
+      () async {
+        await HiveService.instance.configBox.put(
+          kDisablePhaseAdvanceLockKey,
+          true,
+        );
+        final both = await Future.wait([move(), move()]);
+        expect(both, [TrainingDaysMove.moved, TrainingDaysMove.busy]);
+        expect(await move(), TrainingDaysMove.moved);
+      },
+    );
+
     test('without PRO: no card', () async {
       await MigratedKey.write('isPro', false);
       final free = ProviderContainer(
@@ -632,6 +720,29 @@ void main() {
       hold.complete();
       await settle(tester, () => log().isNotEmpty);
       expect(log(), hasLength(1));
+    });
+
+    testWidgets('"Don\'t suggest this" on the other place during the move '
+        'stays the last answer; the days are remembered', (tester) async {
+      final hold = held();
+      await pump(tester, const [
+        ProposalCards(limit: 1),
+        ProposalCards(limit: 1),
+      ]);
+      final notNow = find.byKey(const Key('proposal_not_now'));
+      await tester.tap(button.first);
+      await tester.pump();
+      await tester.ensureVisible(notNow.last);
+      await tester.tap(notNow.last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('proposal_reason_stop')));
+      await tester.pumpAndSettle();
+      expect(log().single.kind, ProposalDecisionKind.stop);
+      hold.complete();
+      await settle(tester, () => log().length == 3);
+      expect(log().last.kind, ProposalDecisionKind.stop);
+      expect(chosenTrainingDays(3), [0, 2, 4]);
+      expect(c.read(stoppedProposalsProvider), hasLength(1));
     });
 
     testWidgets(

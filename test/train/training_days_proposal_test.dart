@@ -189,7 +189,7 @@ void main() {
     }
     expect(_ask({'2026-12-28': 'sssrsrr'}), isNull);
     expect(
-      _ask({'2026-12-28': 'sssrsrr', '2027-01-04': _mtt})!.leavesWeeks,
+      _ask({'2026-12-28': _mtt, '2027-01-04': 'sssrsrr'})!.leavesWeeks,
       isTrue,
     );
   });
@@ -225,6 +225,35 @@ void main() {
         ),
       ),
       isNotNull,
+    );
+  });
+
+  test(
+    'the margin holds for every week that would move, not only the first',
+    () {
+      final times = {for (var d = 1; d <= 7; d++) d: 8};
+      // Wednesday 5 of 8 times: usual, but no reason to give a week up for.
+      final p = _pattern({1: 8, 3: 5, 5: 8}, times: times, usual: [1, 3, 5]);
+      expect(_ask({'2026-12-28': 'srssrrr'}, pattern: p)!.before, [1, 3, 4]);
+      expect(
+        _ask({'2026-12-28': 'srssrrr', '2027-01-04': _mtt}, pattern: p),
+        isNull,
+      );
+    },
+  );
+
+  test('the first week that differs gives the Monday and the days; the weeks '
+      'spoken of round up', () {
+    final t = _ask({
+      '2026-12-28': _mwf,
+      '2027-01-04': _mtt,
+    }, pattern: _pattern(_usual, span: 36))!;
+    expect(t.fromMonday, '2027-01-04');
+    expect(t.weeks, 6);
+    expect(
+      _ask({'2026-12-28': 'sssrsrr', '2027-01-04': _mtt})!.leavesWeeks,
+      isFalse,
+      reason: 'before the first week that moves',
     );
   });
 
