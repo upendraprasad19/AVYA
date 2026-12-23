@@ -136,7 +136,7 @@ A pure engine (athlete state + decision log + today in IST → at most 3 open pr
 | N4 | Diet plan from the user's own foods | generator candidates weighted by name-matched favourites; seed rule unchanged | the saved diet plan | yes | AS4b |
 | T1 | Train on the weekdays the user really trains | `preferred_training_days` (device-only, G11) | the device key; after a reinstall the proposal is raised again | no | AS5b |
 | T2 | Session length the user completes | `session_duration_minutes` | the synced profile value | no | AS5b, after OI-721 (a workout log does not say which door stored its duration) |
-| T3 | One set more or fewer for a muscle | inside `VolumeTitration.resolveDeltas` (phase 2 and above, at the next regeneration) | the decision log itself | no | AS5c |
+| T3 | One set fewer for a muscle ("one set more" dropped, founder 2026-12-23) | inside `VolumeTitration.resolveDeltas` (phase 2 and above, at the next regeneration) | the decision log itself | no | AS5c |
 | T4 | Retire a lift the user keeps swapping away; favour lifts the user progresses on | the analyzer over full history and session changes; the favour signal per AS5c | the decision log itself | no | AS5c |
 | R1 | Remind at the usual training time | `preferred_workout_time` | the synced profile value | ungated, any tier (decision 21 covers every user) | AS7 |
 
@@ -211,7 +211,7 @@ Scope: T1 and T2. (Amended 2026-12-22: "the analyzer windows read full history a
 Flag: none of its own. Requires: `enable_proposals`; AS3b merged (an accept is stored by the decision log); T2 also OI-721.
 
 ### AS5c — Volume step and favoured lifts (T3, T4)
-Scope: T3 inside `resolveDeltas`; T4's retire signal: swaps made inside a workout, read from the session changes, raise a card, and only an accepted card moves the lift to the back of its slot (draft rule and two review rounds: `docs/plans/athlete-state-as5c-retire-signal.md`); a swap the coach makes keeps today's 84-day rule; T4's favour signal ordering in `exercise_selector.dart`.
+Scope: T3 inside `resolveDeltas`, "one set fewer" only (founder 2026-12-23: "one set more" is dropped. The app already adds a set for a recovered user whose lifts hold, and for a stalled lift; the card would have asked nearly every steady user without check-ins, not knowing whether they recover. It may come back if real users ask); T4's retire signal: swaps made inside a workout, read from the session changes, raise a card, and only an accepted card moves the lift to the back of its slot (draft rule and two review rounds: `docs/plans/athlete-state-as5c-retire-signal.md`); a swap the coach makes keeps today's 84-day rule; T4's favour signal ordering in `exercise_selector.dart`.
 The plan must (rule 14, decision 22: "exactly one purpose"): enumerate the exact hunks allowed in `lib/shared/repositories/plan_engine/plan_generator.dart` (the favoured-lift set obtained in or passed into `generateV4`, and the argument at its `pickV4` call), carry a waiver line in `plan_engine/CLAUDE.md` in the form of the existing d36/d40 precedent, pin everything outside those hunks mechanically (a hash of the file with the enumerated hunks removed, recorded before the edit and asserted by a test, or a script gate against `origin/main`), and prove OFF is byte-identical on the generator golden hashes; the 5-line `lib/shared/repositories/plan_generator.dart` is not edited; check OI-487 for overlap. Plan-generator sweeps run in CI.
 Flags: `enable_learned_volume_step`, `enable_favoured_lifts`. Requires: `enable_proposals`; AS3b merged.
 

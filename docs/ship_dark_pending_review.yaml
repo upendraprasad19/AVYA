@@ -260,6 +260,28 @@ pending:
       put_last_exercises.dart, the OFF half of
       the tests above.
 
+  - flag: enable_learned_volume_step
+    branch: as5c2-volume-step
+    build_commit: null
+    build_date: 2026-12-23
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS5c-2, T3 "one set fewer", plan docs/plans/athlete-state-as5c2-volume-step.md
+      (full x2 plan review and a confirming pass; B-pass before the merge). OFF
+      (default), or with enable_proposals OFF: no card, and
+      VolumeTitration.resolveDeltas answers as before
+      (test/contracts/volume_step_card_behavioral_test.dart). The accepts sync and
+      the switch is per device, which principle 6 allows only because the debug
+      dev panel is its one writer. ORDER: with or after enable_proposals. FLIP:
+      its own commit with the full x2 review, bpass: accepted and the founder's go
+      on the words (t3Reason, t3Change, t3Ask in proposal_copy.dart) and the
+      limits: 4 days and 30% in 5 weeks, twice the other muscles, held 12 weeks;
+      9 in 10 accepts change the next plan, on 3 days a week 6 in 10.
+      DELETION LIST: the getter, its key _learnedVolumeStep and
+      debugSetLearnedVolumeStep (plan_engine_flags.dart), the dev-panel button,
+      volumeStepEnabled in volume_step_accepts.dart, the OFF half of the test.
+
   - flag: enable_learned_next_load
     branch: as5a1b-learned-try
     build_commit: 45e2ae31b

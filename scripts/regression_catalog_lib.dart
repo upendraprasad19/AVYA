@@ -118,7 +118,7 @@ const List<String> childEnvStrippedNames = <String>[
   // OI-599: the food-type parity fixture's writer (test/contracts/server_diet_filter_parity_test.dart).
   'RECORD_DIET_FILTER_FIXTURE',
   // OI-702: the target-derivation characterisation fixture's recorder (test/contracts/target_inputs_characterisation_test.dart).
-  'RECORD_TARGET_INPUTS_FIXTURE',
+  'RECORD_VOLUME_STEP_SHARE', 'RECORD_TARGET_INPUTS_FIXTURE',
   // Generator step 1A: the plan audit's output directory (a child would write 4,608 plans there).
   'PLAN_AUDIT_OUT',
   // t108: the plan audit's physique focus (a child would audit focus plans under a no-focus label).

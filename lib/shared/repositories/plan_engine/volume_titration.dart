@@ -26,11 +26,18 @@
 // `applyToWeeks` keeps 2A's lead-first rule (T1: a +1 never takes a non-focus row past
 // its day's lead + 1) and d65's trim order (T2: a -1 takes the most sets first, never
 // below 2, the lead only when R2 still holds).
+// AS5c-2 (dark): a group the user agreed to plan a set less for gets one set less
+// than the answer above, never under -1 (`_withAcceptedSteps`).
 // Empty deltas → `applyToWeeks` returns the SAME list reference → byte-identical.
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/readiness.dart';
+import 'package:icanbefitter/features/train/services/volume_step_accepts.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 
 import 'budget_muscle_groups.dart';
@@ -38,6 +45,7 @@ import 'e1rm_history.dart';
 import 'models.dart';
 import 'muscle_groups.dart';
 import 'plan_engine_flags.dart';
+import 'plateau_scan.dart';
 import 'sequencing_engine.dart';
 import 'session_budget.dart';
 
@@ -103,10 +111,34 @@ class VolumeTitration {
         }
         // else held-but-not-recovered / insufficient readiness → hold (omit)
       }
-      return deltas;
+      return _withAcceptedSteps(deltas, phase);
     } catch (_) {
       return const {};
     }
+  }
+
+  /// AS5c-2: one set less than [deltas] says for each group the user agreed to
+  /// it for (`acceptedVolumeSteps`), never under -1. A stalled group has no entry
+  /// here and gets its +1 from the plateau rule after this, so its normal answer
+  /// is +1 too. A +1 becomes a 0 that stays in the map: the plateau rule adds only
+  /// to a group that has no entry, and `applyToWeeks` skips a 0. No accept: the
+  /// same map.
+  static Map<String, int> _withAcceptedSteps(
+      Map<String, int> deltas, int phase) {
+    try {
+      final accepted = acceptedVolumeSteps();
+      if (accepted.isEmpty) return deltas;
+      final stalled = PlateauScan.plateauedGroups(phase: phase);
+      for (final g in accepted) {
+        final normal = deltas[g] ?? (stalled.contains(g) ? 1 : 0);
+        deltas[g] = normal > 0 ? 0 : -1;
+      }
+    } catch (e, st) {
+      debugPrint('[VolumeTitration] accepted steps: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'volume_titration_accepted_steps'));
+    }
+    return deltas;
   }
 
   /// True iff there are ≥ [_minReadinessSample] readiness check-ins in the window
