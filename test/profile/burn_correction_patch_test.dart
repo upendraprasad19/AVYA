@@ -292,6 +292,8 @@ void main() {
     expect(_set(legacy, 5)!.patch['burn_correction_basis'], '|light|mifflin');
     expect(_set({...legacy, 'activity_level': 'heavy'}, 5), isNull);
     expect(_set({...man, 'lifestyle_activity': 'a|b'}, 5), isNull);
+    expect(_set({...man, 'lifestyle_activity': 'x' * 50}, 5), isNull,
+        reason: 'longer than the column takes');
     for (final key in [
       'current_weight_kg', 'height_cm', 'date_of_birth', 'gender', //
       'primary_goal',

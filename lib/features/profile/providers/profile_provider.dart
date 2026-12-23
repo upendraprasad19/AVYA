@@ -125,8 +125,10 @@ class UserProfileNotifier extends Notifier<Map<String, dynamic>> {
   /// THE write door for the user's burn correction (AS4a-3, `burnCorrectionPatch`):
   /// the pair and the calorie numbers it gives, in one write. [pct] 0 is back to
   /// the formula; [basis] is for a revert, which hands back the pair it found.
-  /// [expected] is the correction the caller showed (0 for none): another one
-  /// stored by now refuses. The caller drops what is derived from the profile
+  /// [expected] is the correction the caller showed (0 for none), as STORED
+  /// (`was` of the same [burnCorrectionPatch]), not as in force: one that a
+  /// changed job answer has put to rest is still that one. Another one stored by
+  /// now refuses. Throws when the box does. The caller drops what is derived from the profile
   /// with `invalidateProfileDerivedSurfaces`, as the weigh-in does.
   Future<({BurnCorrectionWrite outcome, BurnCorrectionChange? change})>
       setBurnCorrection(

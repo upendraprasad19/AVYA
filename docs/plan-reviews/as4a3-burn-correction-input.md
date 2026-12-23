@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/5eeae03c1-review.md
 ---
 
 # Plan-review record: AS4a-3, a calorie change the user accepted is stored, used and synced

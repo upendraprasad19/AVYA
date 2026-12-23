@@ -11,7 +11,7 @@ symptom: |
 concept: goal_drift_notice
 sot_registry_entry: not_applicable
 writers:
-  - { file: lib/core/utils/bmr_calculator.dart, method_or_widget: "calculateTargets: the floor raises daily_calories and leaves tdee", line: 262 }
+  - { file: lib/core/utils/bmr_calculator.dart, method_or_widget: "calculateTargets: the floor raises daily_calories and leaves tdee", line: 260 }
 readers:
   - { file: lib/features/ai_coach/services/pattern_detector.dart, method_or_widget: "_goalDrift", line: 329 }
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method_or_widget: "_getCoachNotices, which hands the sentence to the coach", line: 1069 }

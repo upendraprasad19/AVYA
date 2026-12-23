@@ -117,11 +117,10 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
                 padding: const EdgeInsets.only(top: 10, bottom: 10),
                 child: Semantics(
                   header: true,
-                  child: Text(
+                  child: const WardEyebrow(
                     CaptainsLogCopy.comingTitle,
-                    key: const Key('captains_log_coming'),
-                    style: AppTypography.mono.copyWith(
-                        color: AppColors.textDim, letterSpacing: 2),
+                    key: Key('captains_log_coming'),
+                    padding: EdgeInsets.zero,
                   ),
                 ),
               ),

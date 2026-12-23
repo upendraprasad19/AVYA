@@ -1547,7 +1547,7 @@ concepts:
           (phases_2_to_12, ai_coach_unlimited, progress_photos) through
           verifyFromServer() with a 5-min cache TTL.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 656-717
+        line_range: 658-719
         method: SubscriptionInfoNotifier / subscriptionInfoProvider
         semantic: pass-through
         fields_read: [isPro, expiresAt, plan, isVerifying]
@@ -2160,7 +2160,7 @@ concepts:
       concept; merged into one entry at 2a's sync with main.)
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 170-225
+        line_range: 172-227
         method: setFoodType + _applyFoodType (UserProfileNotifier; the Diet Plan screen's door)
         notes: |
           Serialised through a chained future (a failed link does not block
@@ -2290,7 +2290,7 @@ concepts:
       a COMPLETE stored four-pack and keeps its own zeros otherwise.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 227-267
+        line_range: 229-269
         method: setDietStrategy + _applyDietStrategy (UserProfileNotifier; the Diet Plan screen's door)
         notes: |
           Serialised; captures the user id at call time and writes nothing
@@ -2435,7 +2435,7 @@ concepts:
       configBox['disable_diet_supplements']; removal tracked as OI-512.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 269-303
+        line_range: 271-305
         method: setDietSupplements + _applyDietSupplements (UserProfileNotifier; the Diet Plan screen's door; serialised, account check, no-op on an equal stored bool, one updateProfile, pushSnapshot when signed in)
       - file: lib/core/services/sync/sync_profile.dart
         line_range: 241-245
@@ -5769,7 +5769,7 @@ concepts:
           splash-time verify doesn't downgrade an optimistic isPro=true
           before the webhook lands.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 610-717
+        line_range: 612-719
         method: subscriptionInfoProvider (isVerifying field)
         semantic: flag-check
         fields_read: [isPaymentInFlight]
@@ -8022,7 +8022,7 @@ concepts:
           Consumed by the readiness sheet's SLEEP axis via sleepAxisFromHours.
           Test: sleep_nights_behavioral_test.dart.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 826-834
+        line_range: 828-836
         method: logSleep
         # Was `BiometricNotifier.logSleep`. check_sot_registry_parity's
         # _extractSymbol takes the FIRST identifier of a dotted value, so the
@@ -8037,7 +8037,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 734-800
+        line_range: 736-802
         method: BiometricNotifier.build (biometricProvider)
         semantic: latest
         fields_read: [type, sleep_hours, duration_hrs, date]
@@ -8131,7 +8131,7 @@ concepts:
     sync_methods: [_syncSleepLogs]
     restore_methods: [_restoreSleepLogs]
     ist_sites:
-      - { file: lib/features/profile/providers/profile_provider.dart, line: 839, fn: logSleep }
+      - { file: lib/features/profile/providers/profile_provider.dart, line: 841, fn: logSleep }
     telemetry:
       failure_op_types: [upsert_sleep_log]
     class_constraints: |
@@ -8348,7 +8348,7 @@ concepts:
       public URL is identical after a re-upload; the stored `?v=` is what moves.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 329-493
+        line_range: 331-495
         method: uploadAvatar / uploadBanner
         notes: |
           Store ProfileImageUrl.versioned(publicUrl, version: now-millis) into
@@ -9411,7 +9411,7 @@ concepts:
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 734-800
+        line_range: 736-802
         method: BiometricNotifier.build (stepsToday)
         semantic: pass-through
         fields_read: [todayStepLogOf(healthBox.values, istDateStr(nowWall()))]
@@ -11069,7 +11069,7 @@ concepts:
           WeightLogNotifier.logWeight (line 779) calls HealthWriteService.logWeight
           + invalidates the canonical provider set.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 734-839
+        line_range: 736-841
         method: BiometricNotifier (sleep) + logSleep
         semantic: latest
         fields_read: [type, sleep_hours, date]

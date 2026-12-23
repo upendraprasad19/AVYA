@@ -748,6 +748,25 @@ void main() {
         if (_strip(value).contains(RegExp('burn_correction_(pct|basis)'))) key,
     };
     expect(named, {_home, 'lib/core/utils/burn_correction_rule.dart'});
+    // Through their constants: the rule, its writer and the two comparisons.
+    final used = {
+      for (final MapEntry(:key, :value) in _dartSources('lib').entries)
+        if (_strip(value).contains(RegExp(r'\bkBurnCorrection(Pct|Basis)Key\b')))
+          key,
+    };
+    expect(used, {
+      'lib/core/utils/burn_correction_rule.dart',
+      'lib/features/profile/services/burn_correction.dart',
+      'lib/features/profile/services/profile_target_recompute.dart',
+      'lib/features/profile/services/target_impact.dart',
+    });
+    // Nothing of the coach writes one or speaks of it (ADR-0012).
+    expect([
+      for (final MapEntry(:key, :value) in _dartSources('lib/features/ai_coach')
+          .entries)
+        if (_strip(value).contains(RegExp('burn_?correction', caseSensitive: false)))
+          key,
+    ], isEmpty);
   });
 
   test('the scan is live: a second direct call, in any spelling, is found', () {

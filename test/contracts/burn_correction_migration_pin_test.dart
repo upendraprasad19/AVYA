@@ -36,10 +36,10 @@ void main() {
     expect(sql, isNot(contains('DEFAULT')));
     expect(sql, isNot(contains('NOT NULL')));
     expect(sql, contains("SET lock_timeout = '5s';"));
-    final most = int.parse(
-        RegExp(r'char_length\(burn_correction_basis\) <= (\d+)')
-            .firstMatch(sql)!
-            .group(1)!);
+    // The rule refuses a longer one (burn_correction_rule_test.dart); a Dart
+    // string is never shorter than Postgres counts it.
+    const most = kBurnCorrectionBasisMaxLength;
+    expect(sql, contains('CHECK (char_length($kBurnCorrectionBasisKey) <= $most)'));
     for (final job in [
       null, 'desk_job', 'lightly_active', 'very_active_job', //
     ]) {

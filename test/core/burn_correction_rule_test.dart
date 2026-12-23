@@ -35,6 +35,11 @@ void main() {
       expect(storedBurnCorrection(5, '|$level|katch')!.lifestyle, '',
           reason: 'a profile without a job answer');
     }
+    // The column holds 60: a job answer of any length can come from the server.
+    String long(int job) => '${'x' * job}|light|mifflin';
+    expect(long(46).length, kBurnCorrectionBasisMaxLength);
+    expect(storedBurnCorrection(5, long(46)), isNotNull);
+    expect(storedBurnCorrection(5, long(47)), isNull);
   });
 
   test('it counts while the job answer is the one it was learned on', () {
@@ -73,5 +78,7 @@ void main() {
     expect(push(-10, 'desk_job|heavy|mifflin'), isEmpty);
     expect(push(-21, _basis), isEmpty);
     expect(push('ten', _basis), isEmpty);
+    // One the CHECK refuses would take the whole profile row down with it.
+    expect(push(-10, '${'x' * 50}|light|mifflin'), isEmpty);
   });
 }

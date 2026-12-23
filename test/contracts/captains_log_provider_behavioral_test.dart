@@ -423,7 +423,7 @@ void main() {
             .put('wlog_${daysAgo(n)}', workoutRow(daysAgo(n)));
       }
       expect(counts(container().read(captainsLogProvider)), {
-        'trainingDays': (2, 6, null),
+        'trainingDays': (3, 21, null),
         'weightDirection': null,
         'dailyBurn': (2, 14, null),
         'loggingDays': null,
@@ -445,7 +445,7 @@ void main() {
       }
       final log = container().read(captainsLogProvider);
       expect(counts(log), {
-        'trainingDays': (4, 6, null),
+        'trainingDays': (8, 21, null),
         'weightDirection': null,
         'dailyBurn': (3, 8, null), // 9 of 14 food days are the larger share
         'loggingDays': null,

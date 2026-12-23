@@ -6,7 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/794881d0f-review.md
 ---
 
 # Plan-review record: AS4a-2, "What's coming" in the Captain's Log and one line on Home, dark

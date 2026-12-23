@@ -23,8 +23,10 @@ class CaptainsLogCopy {
   static const String comingTitle = "WHAT'S COMING";
 
   static const String trainingTells = 'Which days you usually train.';
-  static String trainingProgress(int have, int need) =>
-      '$have of $need training days.';
+  static String trainingProgress(
+          int sessions, int sessionsNeed, int span, int spanNeed) =>
+      '$sessions of $sessionsNeed training days, covering $span of $spanNeed '
+      'days.';
   static const String trainingStart = 'Starts with your next session.';
 
   static const String liftsTells = 'How your main lifts are moving.';
@@ -185,6 +187,8 @@ class CaptainsLogCopy {
       '$insNeeded weigh-ins.';
   static const String burnFoodDay =
       'A food day has food at two or more different meals.';
+  static const String burnFromGoal =
+      'Counts from the day your goal was last set.';
   static const String burnNeedsWeighIn =
       'Needs a weigh-in from the last 7 days.';
   static const String burnNeedsWeekend =

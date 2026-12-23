@@ -9,8 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/ai_coach/services/ai_snapshot_builder.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/burn_correction.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_patch.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 
@@ -215,6 +217,27 @@ void main() {
     await n.updateProfile({'days_per_week': 4});
     await n.recalculateTargets();
     expect(pack().take(3), [-8, 1956, 2341]);
+    // The coach's goal switch: the patch it writes under the profile lock.
+    expect(
+        await ProfileWriteService.instance.patchProfileWith(
+            (now) => goalChange(now,
+                    newGoal: 'general_fitness',
+                    now: DateTime.now(),
+                    bodyFatCalcDisabled: false)
+                .patch,
+            stillOwner: () => true),
+        isTrue);
+    expect(pack().take(3), [-8, 1956, 1956]);
+    // A weigh-in past the band: 70 to 66 kg, the formula's burn and 8% less.
+    final r = await c.read(weightLogNotifierProvider.notifier).logWeight(66);
+    expect((r.wrote, r.targetsMoved), (true, true));
+    expect(stored()[kTargetsBasisWeightKey], isNot(70.0));
+    // Learned at 3 days: 8% under the formula of that level.
+    final at3 = {...stored(), 'burn_correction_pct': 0, 'days_per_week': 3};
+    final formula = recomputeDerivedTargets(at3, now: DateTime.now())!['tdee'];
+    expect(stored()['burn_correction_pct'], -8);
+    expect(stored()['tdee'], lessThan(1956));
+    expect((stored()['tdee'] as num) / (formula as num), closeTo(0.92, 0.001));
   });
 
   test('a pair handed back is stored word for word', () async {

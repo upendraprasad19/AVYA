@@ -88,10 +88,18 @@ String _weightNeedsMore(WeightDirectionReading reading) =>
         ? CaptainsLogCopy.weightNeedsTime
         : CaptainsLogCopy.weightNeedsMore(reading.windowDays);
 
-(List<String>, String?) _needsMore(CaptainsLogEntry entry) =>
-    entry.kind == CaptainsLogKind.dailyBurn
-        ? _burnNeedsMore(entry.reading! as DailyBurnReading)
-        : ([_progressLine(entry) ?? _needsMoreLine(entry)], null);
+(List<String>, String?) _needsMore(CaptainsLogEntry entry) {
+  if (entry.kind == CaptainsLogKind.dailyBurn) {
+    return _burnNeedsMore(entry.reading! as DailyBurnReading);
+  }
+  final sentence = _needsMoreLine(entry);
+  final count = _progressLine(entry);
+  if (count == null) return ([sentence], null);
+  // These two ask for more than the days they count: the sentence stays.
+  final asksForMore = entry.kind == CaptainsLogKind.usualSleep ||
+      entry.kind == CaptainsLogKind.usualSteps;
+  return ([count], asksForMore ? sentence : null);
+}
 
 /// The entry's count, or where it starts; null without a count.
 String? _progressLine(CaptainsLogEntry entry) {
@@ -101,7 +109,7 @@ String? _progressLine(CaptainsLogEntry entry) {
   return switch (entry.kind) {
     CaptainsLogKind.trainingDays => have == 0
         ? CaptainsLogCopy.trainingStart
-        : CaptainsLogCopy.trainingProgress(have, need),
+        : _trainingSoFar(entry.reading! as TrainingSoFarReading),
     CaptainsLogKind.proteinMeal => have == 0
         ? CaptainsLogCopy.proteinStart
         : CaptainsLogCopy.proteinProgress(have, need),
@@ -120,7 +128,16 @@ String? _progressLine(CaptainsLogEntry entry) {
   };
 }
 
-/// The first bar that is not met. The two counts together, whichever is short.
+String _trainingSoFar(TrainingSoFarReading r) =>
+    CaptainsLogCopy.trainingProgress(
+      r.sessions,
+      TrainingSoFarReading.sessionsNeed,
+      r.spanDays,
+      TrainingSoFarReading.spanNeed,
+    );
+
+/// The first bar that is not met. The two counts together, whichever is short;
+/// under a window the last goal change cut they start over, so that is said.
 (List<String>, String?) _burnNeedsMore(DailyBurnReading r) =>
     switch (r.missing!) {
       DailyBurnGap.foodDays || DailyBurnGap.weighIns => (
@@ -132,7 +149,9 @@ String? _progressLine(CaptainsLogEntry entry) {
               kBurnMinWeighIns,
             ),
           ],
-          CaptainsLogCopy.burnFoodDay,
+          r.windowDays < kBurnWindows.first
+              ? '${CaptainsLogCopy.burnFoodDay} ${CaptainsLogCopy.burnFromGoal}'
+              : CaptainsLogCopy.burnFoodDay,
         ),
       DailyBurnGap.lastWeighIn => ([CaptainsLogCopy.burnNeedsWeighIn], null),
       DailyBurnGap.weekend => ([CaptainsLogCopy.burnNeedsWeekend], null),
@@ -245,6 +264,8 @@ String _liftLine(String name, LiftProgress progress) {
 
 (List<String>, String?) _known(CaptainsLogEntry entry) => switch (entry.reading!) {
       DailyBurnReading() => _burnKnown(entry),
+      // Only ever a reading of `needsMore`.
+      TrainingSoFarReading() => ([CaptainsLogCopy.trainingNeedsMore], null),
       TrainingDaysReading(:final weekdays, :final hour) => (
           [CaptainsLogCopy.trainingDays(weekdays)],
           hour == null ? null : CaptainsLogCopy.trainingHour(hour),

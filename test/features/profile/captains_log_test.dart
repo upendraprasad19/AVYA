@@ -93,16 +93,28 @@ void main() {
       for (final c in [none, low]) {
         final e = trainingDaysEntry(pattern(c, sessions: 5), 19);
         expect(e.state, CaptainsLogState.needsMore);
-        expect(e.reading, isNull);
+        expect(lines(e), ['5 of 6 training days, covering 21 of 21 days.']);
         expect(e.idle, isFalse);
-        expect(lines(e), ['5 of 6 training days.']);
       }
       expect(lines(trainingDaysEntry(pattern(none, sessions: 0), null)),
           ['Starts with your next session.']);
-      // Enough sessions, too close together: the count has nothing left to say.
-      final e = trainingDaysEntry(pattern(low, span: 20), 19);
-      expect(e.progress, isNull);
-      expect(lines(e), ['Shows from 6 training days spread over three weeks.']);
+      // Who trains every day has the sessions in a week: the three weeks are
+      // said, and the bar follows them (B-pass of AS4a-2).
+      for (final (sessions, span, have, need, line) in [
+        (1, 1, 1, 21, '1 of 6 training days, covering 1 of 21 days.'),
+        (5, 5, 5, 21, '5 of 6 training days, covering 5 of 21 days.'),
+        (6, 6, 6, 21, '6 of 6 training days, covering 6 of 21 days.'),
+        (17, 20, 20, 21, '6 of 6 training days, covering 20 of 21 days.'),
+        (2, 7, 2, 6, '2 of 6 training days, covering 7 of 21 days.'),
+        (4, 40, 4, 6, '4 of 6 training days, covering 21 of 21 days.'),
+      ]) {
+        final e =
+            trainingDaysEntry(pattern(low, sessions: sessions, span: span), 19);
+        expect((e.progress!.have, e.progress!.need), (have, need),
+            reason: line);
+        expect(lines(e), [line]);
+        expect(e.idle, isFalse);
+      }
     });
 
     test('at the bar and not usable is the idle line; one session or one day '
@@ -331,9 +343,11 @@ void main() {
       }
     });
 
-    CaptainsLogText more(DailyBurnGap gap, {int food = 9, int ins = 5}) {
+    CaptainsLogText more(DailyBurnGap gap,
+        {int food = 9, int ins = 5, int window = 56}) {
       final e = dailyBurnEntry(
-          burn(DailyBurnState.needsMore, missing: gap, food: food, ins: ins),
+          burn(DailyBurnState.needsMore,
+              missing: gap, food: food, ins: ins, window: window),
           floorKcal: 1200)!;
       expect(e.state, CaptainsLogState.needsMore);
       return captainsLogTextOf(e);
@@ -347,6 +361,18 @@ void main() {
         ]);
         expect(t.detail, 'A food day has food at two or more different meals.');
         expect(t.chip, isNull);
+      }
+      // A changed goal cuts the longest window: the counts start over.
+      for (final (window, detail) in [
+        (56, 'A food day has food at two or more different meals.'),
+        (
+          55,
+          'A food day has food at two or more different meals. Counts from the '
+              'day your goal was last set.'
+        ),
+      ]) {
+        expect(more(DailyBurnGap.weighIns, window: window).detail, detail);
+        expect(more(DailyBurnGap.foodDays, window: window).detail, detail);
       }
       expect(more(DailyBurnGap.foodDays, food: 0, ins: 0).lines,
           ['0 of 14 food days and 0 of 8 weigh-ins.']);
@@ -618,6 +644,8 @@ void main() {
             'the last 7 days.'
       ]);
       expect(lines(e), ['3 of $kUsualSleepMedium nights.']);
+      // The count is not all it takes, so the sentence stays under it.
+      expect(captainsLogTextOf(e).detail, CaptainsLogCopy.sleepNeedsMore);
       expect(kUsualSleepDays, 28, reason: 'the words say 28 and four weeks');
       expect(lines(usualStepsEntry(fact(7000, none, kUsualStepsMedium))!), [
         'Shows from $kUsualStepsMedium days with steps in two weeks, one of '
@@ -625,6 +653,8 @@ void main() {
       ]);
       expect(lines(usualStepsEntry(fact(7000, none, 6))!),
           ['6 of $kUsualStepsMedium days with steps.']);
+      expect(captainsLogTextOf(usualStepsEntry(fact(7000, none, 6))!).detail,
+          CaptainsLogCopy.stepsNeedsMore);
       expect(kUsualStepsDays, 14, reason: 'the words say 14 and two weeks');
       expect(kUsualFreshDays, 7, reason: 'the words say the last 7 days');
       expect(steps(7000, none).chip, isNull);
@@ -884,7 +914,7 @@ void main() {
         CaptainsLogCopy.introTitle,
         CaptainsLogCopy.introLine,
         CaptainsLogCopy.trainingTells,
-        CaptainsLogCopy.trainingProgress(4, 6),
+        CaptainsLogCopy.trainingProgress(4, 6, 9, 21),
         CaptainsLogCopy.trainingStart,
         CaptainsLogCopy.liftsTells,
         CaptainsLogCopy.weightTells,
@@ -932,6 +962,7 @@ void main() {
         CaptainsLogCopy.burnLowDays,
         CaptainsLogCopy.burnProgress(9, 14, 5, 8),
         CaptainsLogCopy.burnFoodDay,
+        CaptainsLogCopy.burnFromGoal,
         CaptainsLogCopy.burnNeedsWeighIn,
         CaptainsLogCopy.burnNeedsWeekend,
         CaptainsLogCopy.burnNeedsSpread,

@@ -8,7 +8,7 @@
 // athlete-state-as4a1-daily-burn.md, D4 (daily burn);
 // athlete-state-as4a2-whats-coming.md, D1 (how far an entry is).
 
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart' show roundChange;
@@ -74,6 +74,22 @@ class TrainingDaysReading extends CaptainsLogReading {
 
   /// The usual hour (IST) of a stored completion; null without one.
   final int? hour;
+}
+
+/// Training days before the entry shows: both counts its rule asks for, none
+/// over its need.
+class TrainingSoFarReading extends CaptainsLogReading {
+  TrainingSoFarReading({required int sessions, required int spanDays})
+      : sessions = min(sessions, sessionsNeed),
+        spanDays = min(spanDays, spanNeed);
+
+  static const int sessionsNeed = kPatternUsableSessions;
+  static const int spanNeed = kPatternUsableSpanDays;
+
+  final int sessions;
+
+  /// The days from the first of them to the last, both counted.
+  final int spanDays;
 }
 
 class LiftProgressReading extends CaptainsLogReading {
@@ -192,6 +208,11 @@ typedef CaptainsLogProgress = ({int have, int need, String? slot});
 CaptainsLogProgress? _progress(int have, int need, [String? slot]) =>
     have < need ? (have: have, need: need, slot: slot) : null;
 
+/// Of two counts that are both needed the one further behind, by its share (as
+/// far: the first); the text names both.
+CaptainsLogProgress? _furtherBehind((int, int) a, (int, int) b) =>
+    a.$1 * b.$2 <= b.$1 * a.$2 ? _progress(a.$1, a.$2) : _progress(b.$1, b.$2);
+
 class CaptainsLogEntry {
   const CaptainsLogEntry({
     required this.kind,
@@ -273,7 +294,10 @@ CaptainsLogEntry trainingDaysEntry(TrainingPattern pattern, int? usualHour) {
       // At the bar and still not usable: only the recency cap does that.
       idle: pattern.sessions >= kPatternUsableSessions &&
           pattern.spanDays >= kPatternUsableSpanDays,
-      progress: _progress(pattern.sessions, kPatternUsableSessions),
+      progress: _furtherBehind((pattern.sessions, kPatternUsableSessions),
+          (pattern.spanDays, kPatternUsableSpanDays)),
+      reading: TrainingSoFarReading(
+          sessions: pattern.sessions, spanDays: pattern.spanDays),
     );
   }
   if (pattern.usualWeekdays.isEmpty) {
@@ -377,8 +401,10 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn, {required double floorKcal}) {
         CaptainsLogState.noPattern,
     },
     confidence: burn.confidence,
-    progress:
-        burn.state == DailyBurnState.needsMore ? _burnProgress(burn) : null,
+    progress: burn.state == DailyBurnState.needsMore
+        ? _furtherBehind((burn.foodDays, kBurnMinFoodDays),
+            (burn.weighInDays, kBurnMinWeighIns))
+        : null,
     reading: DailyBurnReading(
       state: burn.state,
       missing: burn.missing,
@@ -391,14 +417,6 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn, {required double floorKcal}) {
       lowDaysWiden: burn.lowDaysWiden,
     ),
   );
-}
-
-/// The count that is further behind, by its share; the text names both.
-CaptainsLogProgress? _burnProgress(DailyBurn burn) {
-  final food = burn.foodDays, ins = burn.weighInDays;
-  return food * kBurnMinWeighIns <= ins * kBurnMinFoodDays
-      ? _progress(food, kBurnMinFoodDays)
-      : _progress(ins, kBurnMinWeighIns);
 }
 
 CaptainsLogEntry loggingDaysEntry(LoggingConsistency logging) {

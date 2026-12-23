@@ -197,7 +197,8 @@ the formula's burn that the USER sets by accepting a suggestion, whose number th
 app worked out from their own weigh-ins and food log
 (`docs/plans/athlete-state-as4a3-burn-correction-input.md`). The coach's model
 cannot set it and is not told of it: no tool writes it and the snapshot does not
-hold it (`test/contracts/burn_correction_writer_to_reader_test.dart`). What the
+hold it (`test/contracts/burn_correction_writer_to_reader_test.dart`,
+`test/contracts/athlete_state_registry_test.dart`). What the
 model can do, as for every calorie target today, is change the job answer from the
 user's own words; that puts the correction to rest until the old answer is back.
 The derive-only decision is unchanged.

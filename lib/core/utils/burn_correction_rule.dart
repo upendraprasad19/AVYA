@@ -13,6 +13,10 @@ const String kBurnCorrectionBasisKey = 'burn_correction_basis';
 /// The database holds the same bound (CHECK on `user_profile`).
 const int kBurnCorrectionMaxPct = 20;
 
+/// The longest basis the column holds (its CHECK). The job answer in it can be
+/// any text: the coach's extraction writes that column on the server.
+const int kBurnCorrectionBasisMaxLength = 60;
+
 const String _katch = 'katch';
 const String _mifflin = 'mifflin';
 
@@ -67,10 +71,12 @@ int? burnCorrectionPctOf(Object? pct) {
 }
 
 /// The stored pair; null for none. 0 is none ("back to the formula"), and so is
-/// a damaged value: it must not stop the whole derivation.
+/// a damaged value: it must not stop the whole derivation. A basis longer than
+/// the column takes is damaged too: the server would refuse the whole profile.
 BurnCorrection? storedBurnCorrection(Object? pct, Object? basis) {
   final whole = burnCorrectionPctOf(pct);
   if (whole == null || whole == 0 || basis is! String) return null;
+  if (basis.length > kBurnCorrectionBasisMaxLength) return null;
   final parts = basis.split('|');
   if (parts.length != 3) return null;
   final [lifestyle, level, base] = parts;

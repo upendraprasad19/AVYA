@@ -12,13 +12,15 @@
 --
 -- Writer: the client profile push (sync_profile.dart, burnCorrectionPushEntries),
 -- for a user whose profile holds a correction; nothing sets one before AS4a-4.
--- Readers: both merges of the row on the client. No server code reads either
--- column, and the coach is not told of them. restore_bundle() takes the whole
--- row, so it needs no new version.
+-- Readers: both merges of the row on the client. No server code uses either
+-- column, and the coach is not told of them. The restore (restore_bundle(),
+-- restore-user-snapshot) hands the whole row to its owner, so it needs no new
+-- version; future-prediction reads the row and takes other fields.
 --
--- The first CHECK is the client's own bound (kBurnCorrectionMaxPct). The second
--- only keeps the text short: the client reads three parts, "<job answer>|
--- <activity level>|<katch or mifflin>", and takes anything else as none.
+-- Both CHECKs are the client's own bounds (kBurnCorrectionMaxPct,
+-- kBurnCorrectionBasisMaxLength). Of the text the client reads three parts,
+-- "<job answer>|<activity level>|<katch or mifflin>", and takes anything else as
+-- none.
 -- RLS on user_profile is by row and the grants are on the table, so no policy
 -- and no grant changes.
 --

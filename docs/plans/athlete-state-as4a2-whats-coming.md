@@ -12,18 +12,18 @@ Founder, 2026-12-23: "we should also think from the angle that we are trying to 
 
 ## D1. How far an entry is
 
-`CaptainsLogEntry.progress`: `({int have, int need, String? slot})?`, for `needsMore` only, set by the entry's own function from the fact it holds and the bar's own constant. ONE count an entry. Null, and the sentence of today stands: when the count is full and the entry is still shut (sessions that do not cover three weeks yet, nothing lately), and for the entries that wait for time or compare one stretch with another.
+`CaptainsLogEntry.progress`: `({int have, int need, String? slot})?`, for `needsMore` only, set by the entry's own function from the fact it holds and the bar's own constant. ONE count an entry. Null, and the sentence of today stands: when the count is full and the entry is still shut (nothing lately), and for the entries that wait for time or compare one stretch with another.
 
 | Entry | Count | Words | Null when |
 |---|---|---|---|
-| trainingDays | `sessions` of `kPatternUsableSessions` (6) | `4 of 6 training days` | 6 or more |
+| trainingDays | the smaller share of `sessions` of `kPatternUsableSessions` (6) and `spanDays` of `kPatternUsableSpanDays` (21) | both: `5 of 6 training days, covering 9 of 21 days` | both full |
 | liftProgress | none | | always |
 | weightDirection | none: it compares two halves of the window | | always |
 | dailyBurn | the smaller share of `foodDays` of 14 and `weighInDays` of 8 (equal: food days) | both, as in 4a-1: `9 of 14 food days and 5 of 8 weigh-ins` | both full |
 | loggingDays | none: it waits for two weeks of history, not for logging | | always |
 | proteinMeal | `proteinFullDays` of `kSlotMinDays` (3) | `1 of 3 full days of food` | no protein target; (3 or more is known) |
 | favouriteFoods | `itemisedDays` of the meal with the most (a tie: the earlier meal of `kMealSlots`), of `kFavouriteMediumDays` (7) | `5 of 7 days with lunch foods logged` (`snack foods` for the slot `snacks`) | (7 or more is known or no pattern) |
-| usualSleep, usualSteps | `UsualFact.count` of 14, of 10 | `9 of 14 nights`, `6 of 10 days with steps` | full |
+| usualSleep, usualSteps | `UsualFact.count` of 14, of 10 | `9 of 14 nights`, `6 of 10 days with steps`, and under it the sentence of today: they ask for a recent night, and for steps checked against the phone | full |
 
 - **Weight has no count.** Three seats looked at one and none holds: a plain count reads `7 of 8` for a user who stopped after a week, whom one more weigh-in brings nothing; one of the two halves stands at 4 of 8 for ten days for who weighs in daily and for ever for who does it weekly; and either would stand beside the burn's own `of 8 weigh-ins`, which counts another window. Its sentence of today says what it needs.
 - `proteinFullDays(List<JudgedDay>)`, beside `proteinShortFact` in `nutrition_history_views.dart` and called by it, so the full days and the test for a target stay one rule: null without a protein target. The provider asks it for the same list it gives the fact (`recentDays`), and `proteinMealEntry` gets the answer as an argument; the fact's record keeps its shape.
@@ -99,3 +99,5 @@ A user whom `mayShowBurn` refuses (under 18, underweight without a goal to gain,
 **Seat C (fresh, round 2, v2): changes needed**, 0 P0, 1 P1, 6 P2, 7 P3, all checked against the code and taken. v3: the news wins over the intro in the same write (P1); the weight count is gone, with its words, its exception for the young and the thin, and its clash with the burn's count (four findings); Home speaks at the first look, and D4 says so too; the words of the foods count say foods; the screen's flag and the retry button's place are stated; one function for the full days and the target; `next` in place of `first`; the burn's needs without `what you burn`; the tests that go red.
 
 **Seat C, confirming pass on v3: converged**, 0 P0, 0 P1, 0 P2, 5 P3, folded here (v4): the same list of days for the count and the fact; the foods count starts the day after; the fast-weight line without "what you burn"; which count the burn's bar follows; the registry row.
+
+**Code review (2026-12-24): 4 findings**, 0 P0, 0 P1, 1 P2, 3 P3, all taken. The count of the sessions alone hid the three weeks from who trains daily (`5 of 6`, and then fifteen more days): both counts now, the bar on the one further behind. Usual sleep and steps keep their sentence under the count. The burn's counts say that they start over when the goal was changed. The heading is the shared `WardEyebrow`.

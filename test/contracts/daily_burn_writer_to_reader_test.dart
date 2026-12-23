@@ -223,8 +223,10 @@ void main() {
     await profile({'goal_changed_at': '${daysAgo(1)}T06:30:00.000Z'});
     c.invalidate(userProfileProvider);
     await c.pump();
-    says('1 of 14 food days and 2 of 8 weigh-ins.',
-        'A food day has food at two or more different meals.');
+    says(
+        '1 of 14 food days and 2 of 8 weigh-ins.',
+        'A food day has food at two or more different meals. Counts from the '
+            'day your goal was last set.');
 
     // Under 18: no such entry, not even its progress.
     await profile({'date_of_birth': '${DateTime.now().year - 17}-01-01'});

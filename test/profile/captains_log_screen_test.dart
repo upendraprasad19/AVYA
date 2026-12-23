@@ -57,6 +57,8 @@ CaptainsLogEntry more(CaptainsLogKind kind) => CaptainsLogEntry(
       CaptainsLogKind.weightDirection => weight(WeightMovement.unknown),
       CaptainsLogKind.dailyBurn =>
         burn(DailyBurnState.needsMore, missing: DailyBurnGap.foodDays),
+      CaptainsLogKind.trainingDays =>
+        TrainingSoFarReading(sessions: 4, spanDays: 16),
       _ => null,
     });
 
@@ -238,11 +240,12 @@ void main() {
     expect(find.text('Your log opens here. Each entry fills in as you log.'),
         findsOneWidget);
     final heading = find.byKey(const Key('captains_log_coming'));
-    expect(tester.widget<Text>(heading).data, "WHAT'S COMING");
+    expect(find.descendant(of: heading, matching: find.text("WHAT'S COMING")),
+        findsOneWidget);
     expect(await textsOf(tester, CaptainsLogKind.trainingDays), [
       'TRAINING DAYS',
       'Which days you usually train.',
-      '4 of 6 training days.',
+      '4 of 6 training days, covering 16 of 21 days.',
     ]);
     WardBar? bar(CaptainsLogKind k) => tester
         .widgetList<WardBar>(
@@ -403,12 +406,15 @@ void main() {
     });
   }
 
-  testWidgets('text scale 2.0 on a 320 px phone: nothing overflows',
+  testWidgets('text scale 2.0 on a 320 px and a 430 px phone: nothing overflows',
       (tester) async {
-    tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    for (final log in [full, fast, empty]) {
+    for (final (width, log) in [
+      for (final w in [320.0, 430.0])
+        for (final l in [full, fast, empty]) (w, l),
+    ]) {
+      tester.view.physicalSize = Size(width, 640);
       await pump(tester, () => log, scale: 2);
       for (final k in CaptainsLogKind.values) {
         await textsOf(tester, k);
