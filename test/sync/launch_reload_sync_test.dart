@@ -247,6 +247,19 @@ void main() {
       expect(reloads(), 2);
     });
 
+    test('a run whose end throws still ends: nobody shares it for ever', () async {
+      final gate = Completer<void>();
+      await singleCall(const {}, gate.future);
+      final first = sync.restoreFromCloudForUser();
+      final second = sync.restoreFromCloudForUser();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      HiveUserSession.debugCurrentUidResolverForTests = () => throw StateError('no session');
+      gate.complete();
+      await expectLater(first, throwsStateError);
+      expect((await second.timeout(const Duration(seconds: 5))).succeeded, isFalse);
+      expect(sync.launchReload.running(kTestUserId), isNull);
+    });
+
     test('switched off: two beside each other, as before', () async {
       await flag('disable_single_launch_restore');
       await singleCall();
@@ -282,6 +295,15 @@ void main() {
       h.server.readReplies['scheduled_workouts'] = _down;
       expect((await sync.restoreFromCloudForUser()).outcome, RestoreOutcome.partial);
       expect(seen(), 7);
+    });
+
+    test('the row of an earlier reload is not applied by one that read none', () async {
+      h.server.readReplies['user_progress'] = StubReadReply(200, row(9));
+      await sync.restoreFromCloudForUser();
+      await HiveService.instance.workoutBox.delete(SyncService.kSyncEpochSeenKey);
+      h.server.readReplies['user_progress'] = _down;
+      expect((await sync.restoreFromCloudForUser()).outcome, RestoreOutcome.partial);
+      expect(seen(), isNull);
     });
 
     test('the row another account left behind says nothing about this one', () async {

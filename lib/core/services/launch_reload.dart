@@ -43,7 +43,13 @@ class LaunchReload<R extends Object> {
     required RestoreOutcome Function(R result) outcomeOf,
     DateTime Function()? clock,
   })  : _outcomeOf = outcomeOf,
-        _clock = clock ?? DateTime.now;
+        _clock = clock ?? _steady;
+
+  /// Not the phone's clock: that one may jump while the app starts, and a jump
+  /// back would hold a waiter for as long.
+  static final DateTime _began = DateTime.now();
+  static final Stopwatch _since = Stopwatch()..start();
+  static DateTime _steady() => _began.add(_since.elapsed);
 
   /// `/restoring` follows the logo screen; counted from [expect].
   static const Duration beginWithin = Duration(seconds: 15);
