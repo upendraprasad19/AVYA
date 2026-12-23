@@ -23457,7 +23457,7 @@ concepts:
       sends client_retry: true ONLY on its Retry button (AiService.chat, both
       transports, the 401 re-send included) with the turn's client_key (OI-503).
       ai-proxy then reads up to 5 rows of (user, client_key, channel app) BEFORE
-      the 30 s text dedup and the reservation, through _shared/chat_dedup.ts
+      the same-words dedup and the reservation, through _shared/chat_dedup.ts
       resolveKeyedReplay: the newest complete text-only row of the same message
       (not older than 6 h) is replayed through the existing replay_reply branch;
       a pending row younger than 150 s answers 503 in_progress; everything else

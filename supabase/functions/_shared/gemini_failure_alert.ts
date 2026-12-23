@@ -11,6 +11,8 @@
  * error response to the client.
  */
 
+import { TURN_DEADLINE_ALERT_SOURCE } from "./chat_turn_limit.ts";
+
 // deno-lint-ignore no-explicit-any
 type SupabaseLike = any;
 
@@ -92,16 +94,23 @@ export async function reportGeminiExhaustion(
     const status = lastError?.status ?? null;
     const message = lastError?.message ?? "unknown failure (no lastError captured)";
     const cls = alertClass(status, attemptStatuses);
-    const suggestedAction = classify(status, cls);
+    // Scale 2c: the coach turn's time was up before the model was asked: a slow
+    // database or tool, not Gemini. The words must not send anyone to Gemini.
+    const outOfTime = source === TURN_DEADLINE_ALERT_SOURCE;
+    const suggestedAction = outOfTime
+      ? "Not a Gemini outage. Look for slow queries or tools before the last round in the ai-proxy logs, and at the database's load."
+      : classify(status, cls);
     // `endpoint` names WHICH ai-proxy request type failed (food_text_analysis
     // / scan_meal / cart_auditor) — B-pass finding, 2026-09-20: without it,
     // three otherwise-identical alerts (same source, same dedup key) were
     // indistinguishable except by timestamp, defeating the feature's own
     // stated purpose of fast diagnosis. `source` stays the constant dedup
     // key so the 30-minute window still spans all three endpoints together.
-    const summary = `${endpoint ?? source}: Gemini exhausted all attempts — ${
-      status !== null ? `HTTP ${status}` : "no HTTP status"
-    }: ${message}`.slice(0, 500);
+    const summary = (outOfTime
+      ? `${endpoint ?? source}: the turn ran out of time — ${message}`
+      : `${endpoint ?? source}: Gemini exhausted all attempts — ${
+        status !== null ? `HTTP ${status}` : "no HTTP status"
+      }: ${message}`).slice(0, 500);
 
     const dedupWindowStart = new Date(
       Date.now() - DEDUP_WINDOW_MINUTES * 60 * 1000,

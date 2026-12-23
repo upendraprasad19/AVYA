@@ -112,7 +112,11 @@ Deno.test("a read tool is cut at the time left; the next round has none: refunda
   assertEquals([t.r.hadHardFailure, t.r.failureKind], [true, "transport"]);
   assertEquals(t.alerts.length, 1);
   assertEquals(t.alerts[0].source, "ai_proxy_turn_deadline");
-  assert(t.alerts[0].summary.includes("turn time limit reached before a model call"), t.alerts[0].summary);
+  assertEquals(
+    t.alerts[0].summary,
+    "chat: the turn ran out of time — turn time limit reached before a model call",
+  );
+  assert(t.alerts[0].suggested_action.startsWith("Not a Gemini outage."), t.alerts[0].suggested_action);
 });
 
 Deno.test("a read tool keeps its own shorter limit", async () => {

@@ -118,7 +118,7 @@ export function recentRowVerdict(
 // OI-505 fix 4 (plan docs/plans/2026-11-13-coach-late-link-timeout-retry.md
 // section 4, diagnose d9a3b5): a RETRY of a finished turn reuses it.
 //
-// The 30 s text dedup above does not reach a Retry tapped minutes later: the
+// The same-words dedup above does not reach a Retry tapped minutes later: the
 // handler reserves a second row, and each reservation spends a unit of the
 // daily chat cap (the cap trigger is BEFORE INSERT only). The phone sends the
 // turn's `client_key` (OI-503) and, ONLY on its Retry button, `client_retry:

@@ -1,6 +1,6 @@
 # Scale Phase 2c: a coach turn has an end (ai-proxy)
 
-Status: v3, after review rounds 1 and 2. Tier: platform (Edge Function, AI). Execution: inline, on main, beside 2b (no file in common). One deploy of `ai-proxy` (founder's go 2026-12-23: after tests and review, a test message after it, the old version back
+Status: v3, built after review rounds 1 and 2; code review accepted. Tier: platform (Edge Function, AI). Execution: inline, on main, beside 2b (no file in common). One deploy of `ai-proxy` (founder's go 2026-12-23: after tests and review, a test message after it, the old version back
 if anything is wrong). No migration, no app change.
 Founder's outline: the server stops at about 45 s and gives the message back; the phone waits about 60 s; one id per turn.
 
@@ -37,15 +37,18 @@ The founder's outline said about 60 s. A 502 can come after up to 20 s of cold s
 Deno, with a fake clock and a fake fetch that honours the abort signal: each call gets at most the time left; none under 3 s; a stalled body is cut; the pause counts; the three re-send sites one by one, with the earlier status kept and no extra pass; an earlier 400 stays not refundable; no attempt, refundable, with its own
 alert and a text; a cut read tool, then the next round ends as `transport`; a cut write builder; on the last round, not refunded; a queued write and a tile with a deadline: no apology, no refund; no option, the calls and timeouts of today; the arithmetic of the deadline. The dedup: pending at 10, 40 and 74 s, dead at 76 s;
 finished at 29 and 31 s; failed rows; both switches. Source pins for the wiring. Every rule broken once.
-After the deploy: version, one real chat turn, the same body sent twice at once, the function's logs; roll back on anything unexpected.
+After the deploy: version, one real chat turn, the same body sent again 1 to 2 s after the first (at the very same moment both pass, as before), the function's logs; roll back on anything unexpected.
 
 ## 4. Risks
 - A turn that would have answered after 45 s now apologises and gives the message back; none such in the day measured.
 - After a gateway failure with the first run still working, the user taps Retry once, where today a second run answered at the price of a second message.
 - With a slow database the whole request can still pass 60 s.
+- Still charged twice: a turn that took over 30 s and had FINISHED when the phone re-sent it (its row counts for 30 s from the reservation; a longer window would answer a deliberate repeat with the old reply), and two sends at the same moment (both read before either reserves).
+- A row that stays `pending` because its closing write failed answers "still working" to the same words for 75 s.
 
 ## 5. Review log
 **Round 1 (2026-12-23, one seat, needs changes).** Taken: the deadline is thrown inside the loop's `try` (a plain break gave the wrong apology and no refund); earlier failures keep their meaning; the start is the request's; the promise is about model and tool time; the pending window of the Retry path stays; the
 phone stays at 75 s; the double charge is fixed on the server, not with a marker from the phone.
 **Round 2 (2026-12-23, another seat, on v2, needs changes).** Must-fix taken: 2.2 by `client_key` could replay an old answer to a deliberate repeat; replaced by the pending guard above, which needs no lookup. Taken: the 60 s cap; the alert's own source and text; one wrapper; `canRetry`; write builders; what each switch restores; the tests listed.
 Not taken: running two lookups in parallel (there is only one now); the server waiting for the first run's answer (rare, Retry gives it).
+**Code review (2026-12-23, two fresh seats, accepted).** `docs/reviews/7de80c343-review.md`: the alert got words of its own; the two remaining double charges are named above.

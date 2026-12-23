@@ -1069,7 +1069,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // ── OI-505 fix 4: a Retry of a finished turn reuses it ──
     // Only with `client_retry === true` and a valid `client_key`: the row of the
     // SAME turn is replayed (no reservation, no unit), or a still-working first
-    // run answers 503 in_progress. Everything else falls through to the 30 s
+    // run answers 503 in_progress. Everything else falls through to the same-words
     // text dedup below, unchanged. Kill switch DISABLE_CLIENT_KEY_REPLAY=1.
     const keyed = await resolveKeyedReplay({
       clientRetry: client_retry,

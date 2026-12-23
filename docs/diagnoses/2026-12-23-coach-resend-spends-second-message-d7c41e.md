@@ -37,9 +37,9 @@ regression_test_planned: |
 mutation_proof: |
   Rule 21: six mutants of this fix, each applied and restored, each reddened 1 or 2 tests: the window back to 30 s, a finished row counting for 75 s, the pending check gone, a too old row kept, a keyed Retry refused, and (with the turn's limit) the start of the clock. The unreadable-time check proved redundant and was removed.
 impact_analysis: |
-  A user who sends the same words twice while the first is being answered gets "still working" instead of a second answer. A row that stays pending because its closing write failed blocks the same words for 75 s. The keyed Retry path runs first and is unchanged (its own window is 150 s).
+  A user who sends the same words twice while the first is being answered gets "still working" instead of a second answer. A row that stays pending because its closing write failed blocks the same words for 75 s. The keyed Retry path runs first and is unchanged (its own window is 150 s). NOT closed: a turn that took over 30 s and had finished when the phone re-sent it, and two sends at the very same moment, still take two messages (see the plan's risks).
 touched_layers_checked:
-  - { tier: 1, name: "Client code", status: verified, evidence: "Unchanged. supabase_service.dart retryColdStart stops on an answer of our own handler (isHandlerAnswered); ai_coach_provider.dart words in_progress." }
+  - { tier: 1, name: "Client code", status: verified, evidence: "Unchanged. supabase_service.dart retryColdStart stops on an answer of our own handler (isHandlerAnswered; the direct HTTP fallback of ai_service.dart sends once more after 12 s and gets the same answer); ai_coach_provider.dart words in_progress." }
   - { tier: 2, name: "Hive (local state)", status: not_applicable, evidence: "Not involved." }
   - { tier: 3, name: "Postgres schema", status: verified, evidence: "live_structure.sql: idx_ai_coach_user_channel_created covers the query; created_at exists." }
   - { tier: 4, name: "Postgres data", status: not_applicable, evidence: "No data change." }
