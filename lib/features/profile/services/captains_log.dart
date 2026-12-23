@@ -4,7 +4,8 @@
 // Plans docs/plans/athlete-state-as2b-captains-log-screen.md, D1, D2, D5;
 // athlete-state-as2b2-weight-direction.md, D3 (the weight entry);
 // athlete-state-as2d4-bonus-entries.md (usual sleep, usual steps);
-// athlete-state-as5a2-lift-progress.md, D4 (lift progress).
+// athlete-state-as5a2-lift-progress.md, D4 (lift progress);
+// athlete-state-as4a1-daily-burn.md, D4 (daily burn).
 
 import 'dart:math' show max;
 
@@ -22,6 +23,7 @@ import 'package:icanbefitter/features/nutrition/services/nutrition_history_views
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
 
+import 'daily_burn.dart';
 import 'health_habits.dart' show UsualFact;
 
 /// The entries, in the order they are shown.
@@ -31,6 +33,9 @@ enum CaptainsLogKind {
   /// Left out, like the last two, for a user without the data.
   liftProgress,
   weightDirection,
+
+  /// Left out for a user the app shows no such number (`mayShowBurn`).
+  dailyBurn,
   loggingDays,
   proteinMeal,
   favouriteFoods,
@@ -102,6 +107,38 @@ class WeightDirectionReading extends CaptainsLogReading {
   bool get windowTooShort => windowDays < 2 * kWeightTrendMinCentreGapDays;
 }
 
+/// The calories that keep the user's weight level, as a range; or how far the
+/// learning is.
+class DailyBurnReading extends CaptainsLogReading {
+  const DailyBurnReading({
+    required this.state,
+    required this.missing,
+    required this.fromKcal,
+    required this.toKcal,
+    required this.foodDays,
+    required this.weighInDays,
+    required this.windowDays,
+    required this.asOfKey,
+    required this.lowDaysWiden,
+  });
+
+  final DailyBurnState state;
+  final DailyBurnGap? missing;
+
+  /// The range, to the nearest hundred; both null without an estimate.
+  /// [fromKcal] is also null when it would be under the app's calorie floor;
+  /// [toKcal] is then that floor or more.
+  final int? fromKcal;
+  final int? toKcal;
+  final int foodDays;
+  final int weighInDays;
+  final int windowDays;
+
+  /// The last day looked at.
+  final String asOfKey;
+  final bool lowDaysWiden;
+}
+
 class LoggingDaysReading extends CaptainsLogReading {
   const LoggingDaysReading({required this.goodDays, required this.windowDays});
 
@@ -164,7 +201,7 @@ class CaptainsLogEntry {
   final FactConfidence confidence;
 
   /// Set for [CaptainsLogState.known], and for any other state whose text
-  /// depends on it (no good logging day; a fast or an unknown weight).
+  /// depends on it (no good logging day; a fast or an unknown weight; the burn).
   final CaptainsLogReading? reading;
 
   /// Training days only: enough sessions, but none lately.
@@ -295,6 +332,43 @@ CaptainsLogEntry weightDirectionEntry(WeightTrend trend,
           : roundChange(rate.abs() * (metric ? 1 : kLbsPerKg)),
       metric: metric,
       windowDays: to.difference(from).inDays + 1,
+    ),
+  );
+}
+
+/// [burn] null: a user the app shows no such number. [floorKcal], the least the
+/// app ever plans for them: no number under it is handed out.
+CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn, {required double floorKcal}) {
+  if (burn == null) return null;
+  final kcal = burn.kcal, error = burn.errorKcal;
+  int hundreds(double x) => (x / 100).round() * 100;
+  int? from, to;
+  if (kcal != null && error != null) {
+    final half = dailyBurnHalfRange(kcal, error);
+    from = hundreds(kcal - half);
+    if (from < floorKcal) from = null;
+    to = max(hundreds(kcal + half), floorKcal.round());
+  }
+  return CaptainsLogEntry(
+    kind: CaptainsLogKind.dailyBurn,
+    state: switch (burn.state) {
+      DailyBurnState.known => CaptainsLogState.known,
+      DailyBurnState.needsMore => CaptainsLogState.needsMore,
+      DailyBurnState.tooFast ||
+      DailyBurnState.doesNotFit =>
+        CaptainsLogState.noPattern,
+    },
+    confidence: burn.confidence,
+    reading: DailyBurnReading(
+      state: burn.state,
+      missing: burn.missing,
+      fromKcal: from,
+      toKcal: to,
+      foodDays: burn.foodDays,
+      weighInDays: burn.weighInDays,
+      windowDays: burn.windowDays,
+      asOfKey: burn.asOfKey,
+      lowDaysWiden: burn.lowDaysWiden,
     ),
   );
 }

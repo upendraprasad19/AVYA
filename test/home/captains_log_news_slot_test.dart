@@ -173,8 +173,8 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
         find.bySemanticsLabel("NEW IN YOUR CAPTAIN'S LOG. Your logs now show: "
-            'training days, lift progress, weight direction, food logging, '
-            'protein by meal, usual foods, usual sleep and usual steps.'),
+            'training days, lift progress, weight direction, daily burn, '
+            'food logging, protein by meal, usual foods, usual sleep and usual steps.'),
         findsOneWidget);
     expect(find.bySemanticsLabel('Dismiss'), findsOneWidget);
     expect(tester.getSize(find.byKey(_dismiss)), const Size(44, 44));

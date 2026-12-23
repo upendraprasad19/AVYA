@@ -105,13 +105,14 @@ void main() {
   });
 
   test('nothing logged: five entries that each need more, and none for lifts, '
-      'sleep and steps', () {
+      'sleep and steps, nor a burn without a date of birth', () {
     final log = container().read(captainsLogProvider)!;
     expect([for (final e in log.entries) e.state],
         List.filled(5, CaptainsLogState.needsMore));
     expect([for (final e in log.entries) e.kind],
         CaptainsLogKind.values.where((k) => !const {
               CaptainsLogKind.liftProgress,
+              CaptainsLogKind.dailyBurn,
               CaptainsLogKind.usualSleep,
               CaptainsLogKind.usualSteps,
             }.contains(k)));

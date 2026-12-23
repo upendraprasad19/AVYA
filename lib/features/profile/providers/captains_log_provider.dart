@@ -2,7 +2,8 @@
 // docs/plans/athlete-state-as2b-captains-log-screen.md, D4, D5; the weight entry:
 // athlete-state-as2b2-weight-direction.md, D1, D4; usual sleep and steps:
 // athlete-state-as2d4-bonus-entries.md, D3; lift progress:
-// athlete-state-as5a2-lift-progress.md, D5.
+// athlete-state-as5a2-lift-progress.md, D5; daily burn:
+// athlete-state-as4a1-daily-burn.md, D3.
 
 import 'dart:async';
 
@@ -29,6 +30,7 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/captains_log.dart';
 import '../services/health_habits.dart';
+import 'daily_burn_provider.dart';
 import 'goal_forecast_provider.dart';
 import 'profile_provider.dart';
 
@@ -91,6 +93,11 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
         if (view == null) throw StateError('weight trend: no forecast view');
         return weightDirectionEntry(view.trend,
             metric: UserRepository.instance.getUnitsMetric());
+      case CaptainsLogKind.dailyBurn:
+        final burn = ref.watch(dailyBurnProvider);
+        return burn == null
+            ? null
+            : dailyBurnEntry(burn.reading, floorKcal: burn.floorKcal);
       case CaptainsLogKind.loggingDays:
         return loggingDaysEntry(logging);
       case CaptainsLogKind.proteinMeal:
@@ -133,5 +140,6 @@ void retryCaptainsLog(WidgetRef ref) {
   ref.invalidate(weightHistoryProvider);
   ref.invalidate(goalForecastProvider);
   ref.invalidate(nutritionHistoryProvider);
+  ref.invalidate(dailyBurnProvider);
   ref.invalidate(captainsLogProvider);
 }

@@ -212,7 +212,10 @@ pending:
       progress (AS5a-2, plan docs/plans/athlete-state-as5a2-lift-progress.md):
       its lines, the 4% and 6% bars, two days a half as GOOD READING, and
       whether "down" needs a line of context (a Cut, after a break, a deload
-      week); its shared history loop is live, not dark. ORDER: after
+      week); its shared history loop is live, not dark. So is the daily burn
+      (AS4a-1, plan docs/plans/athlete-state-as4a1-daily-burn.md): its words, its
+      bars, ROUGH READING, and who does not get it (under 18, underweight
+      without a goal to gain; OQ-L3b). ORDER: after
       AS2d is merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
       captains_log_flag.dart, the route's redirect, the condition and Photos'
       conditional border in profile_content.dart, the dev-panel row and toggle,

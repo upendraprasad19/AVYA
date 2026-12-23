@@ -1,5 +1,7 @@
 // AS2b1 (OI-299): one entry of the Captain's Log as text. Pure.
 
+import 'dart:math' show min;
+
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
@@ -8,9 +10,11 @@ import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
 
 import 'captains_log.dart';
+import 'daily_burn.dart';
 
 /// [chip] is null for an entry that could not be read, and for a weight that
-/// moved too fast to be a pace: the app does not vouch for that rate.
+/// moved too fast to be a pace, or a burn that is no number: the app does not
+/// vouch for those.
 typedef CaptainsLogText = ({
   String title,
   List<String> lines,
@@ -23,6 +27,7 @@ String captainsLogTitleOf(CaptainsLogKind kind) => switch (kind) {
       CaptainsLogKind.trainingDays => CaptainsLogCopy.trainingTitle,
       CaptainsLogKind.liftProgress => CaptainsLogCopy.liftsTitle,
       CaptainsLogKind.weightDirection => CaptainsLogCopy.weightTitle,
+      CaptainsLogKind.dailyBurn => CaptainsLogCopy.burnTitle,
       CaptainsLogKind.loggingDays => CaptainsLogCopy.loggingTitle,
       CaptainsLogKind.proteinMeal => CaptainsLogCopy.proteinTitle,
       CaptainsLogKind.favouriteFoods => CaptainsLogCopy.foodsTitle,
@@ -34,9 +39,9 @@ CaptainsLogText captainsLogTextOf(CaptainsLogEntry entry) {
   final title = captainsLogTitleOf(entry.kind);
   final (List<String> lines, String? detail) = switch (entry.state) {
     CaptainsLogState.failed => ([CaptainsLogCopy.failed], null),
-    CaptainsLogState.needsMore => ([_needsMore(entry)], null),
+    CaptainsLogState.needsMore => _needsMore(entry),
     CaptainsLogState.noPattern => _noPattern(entry),
-    CaptainsLogState.known => _known(entry.reading!),
+    CaptainsLogState.known => _known(entry),
   };
   return (title: title, lines: lines, detail: detail, chip: _chip(entry));
 }
@@ -45,8 +50,13 @@ String? _chip(CaptainsLogEntry entry) => switch (entry.state) {
       CaptainsLogState.failed => null,
       CaptainsLogState.needsMore => CaptainsLogCopy.chipNeedsMore,
       CaptainsLogState.noPattern
-          when entry.kind == CaptainsLogKind.weightDirection =>
+          when entry.kind == CaptainsLogKind.weightDirection ||
+              entry.kind == CaptainsLogKind.dailyBurn =>
         null,
+      _ when entry.kind == CaptainsLogKind.dailyBurn =>
+        entry.confidence == FactConfidence.high
+            ? CaptainsLogCopy.chipGood
+            : CaptainsLogCopy.chipRough,
       _ => entry.confidence == FactConfidence.high
           ? CaptainsLogCopy.chipStrong
           : CaptainsLogCopy.chipGood,
@@ -57,13 +67,39 @@ String _weightNeedsMore(WeightDirectionReading reading) =>
         ? CaptainsLogCopy.weightNeedsTime
         : CaptainsLogCopy.weightNeedsMore(reading.windowDays);
 
-String _needsMore(CaptainsLogEntry entry) => switch (entry.kind) {
+(List<String>, String?) _needsMore(CaptainsLogEntry entry) =>
+    entry.kind == CaptainsLogKind.dailyBurn
+        ? _burnNeedsMore(entry.reading! as DailyBurnReading)
+        : ([_needsMoreLine(entry)], null);
+
+/// The first bar that is not met. The two counts together, whichever is short.
+(List<String>, String?) _burnNeedsMore(DailyBurnReading r) =>
+    switch (r.missing!) {
+      DailyBurnGap.foodDays || DailyBurnGap.weighIns => (
+          [
+            CaptainsLogCopy.burnProgress(
+              min(r.foodDays, kBurnMinFoodDays),
+              kBurnMinFoodDays,
+              min(r.weighInDays, kBurnMinWeighIns),
+              kBurnMinWeighIns,
+            ),
+          ],
+          CaptainsLogCopy.burnFoodDay,
+        ),
+      DailyBurnGap.lastWeighIn => ([CaptainsLogCopy.burnNeedsWeighIn], null),
+      DailyBurnGap.weekend => ([CaptainsLogCopy.burnNeedsWeekend], null),
+      DailyBurnGap.spread => ([CaptainsLogCopy.burnNeedsSpread], null),
+    };
+
+String _needsMoreLine(CaptainsLogEntry entry) => switch (entry.kind) {
       CaptainsLogKind.weightDirection =>
         _weightNeedsMore(entry.reading! as WeightDirectionReading),
       CaptainsLogKind.trainingDays => entry.idle
           ? CaptainsLogCopy.trainingIdle
           : CaptainsLogCopy.trainingNeedsMore,
       CaptainsLogKind.liftProgress => CaptainsLogCopy.liftsNeedsMore,
+      // `_burnNeedsMore` words it.
+      CaptainsLogKind.dailyBurn => CaptainsLogCopy.burnFoodDay,
       CaptainsLogKind.loggingDays => CaptainsLogCopy.loggingNeedsMore,
       CaptainsLogKind.proteinMeal => CaptainsLogCopy.proteinNeedsMore,
       CaptainsLogKind.favouriteFoods => CaptainsLogCopy.foodsNeedsMore,
@@ -87,6 +123,16 @@ String _needsMore(CaptainsLogEntry entry) => switch (entry.kind) {
             : (
                 [CaptainsLogCopy.weightFastUp],
                 CaptainsLogCopy.weightFastUpDetail,
+              ),
+      CaptainsLogKind.dailyBurn =>
+        (entry.reading! as DailyBurnReading).state == DailyBurnState.tooFast
+            ? (
+                [CaptainsLogCopy.burnTooFast],
+                CaptainsLogCopy.burnTooFastDetail,
+              )
+            : (
+                [CaptainsLogCopy.burnDoesNotFit],
+                CaptainsLogCopy.burnDoesNotFitDetail,
               ),
       CaptainsLogKind.loggingDays => (
           [
@@ -122,7 +168,35 @@ String _liftLine(String name, LiftProgress progress) {
   };
 }
 
-(List<String>, String?) _known(CaptainsLogReading reading) => switch (reading) {
+(List<String>, String?) _burnKnown(CaptainsLogEntry entry) {
+  final r = entry.reading! as DailyBurnReading;
+  final from = r.fromKcal, to = r.toKcal!;
+  return (
+    [
+      from == null
+          ? CaptainsLogCopy.burnAtMost(to)
+          : CaptainsLogCopy.burnRange(from, to),
+    ],
+    [
+      CaptainsLogCopy.burnDetail(
+        foodDays: r.foodDays,
+        weighInDays: r.weighInDays,
+        windowDays: r.windowDays,
+        asOfKey: r.asOfKey,
+        atMost: from == null,
+      ),
+      if (from == null)
+        CaptainsLogCopy.burnUnlogged
+      else if (r.lowDaysWiden)
+        CaptainsLogCopy.burnLowDays
+      else if (entry.confidence != FactConfidence.high)
+        CaptainsLogCopy.burnEarly,
+    ].join(' '),
+  );
+}
+
+(List<String>, String?) _known(CaptainsLogEntry entry) => switch (entry.reading!) {
+      DailyBurnReading() => _burnKnown(entry),
       TrainingDaysReading(:final weekdays, :final hour) => (
           [CaptainsLogCopy.trainingDays(weekdays)],
           hour == null ? null : CaptainsLogCopy.trainingHour(hour),

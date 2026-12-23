@@ -15,6 +15,7 @@ class CaptainsLogCopy {
 
   static const String chipGood = 'GOOD READING';
   static const String chipStrong = 'STRONG READING';
+  static const String chipRough = 'ROUGH READING';
   static const String chipNeedsMore = 'NOT ENOUGH DATA YET';
 
   // ── Home's notice (AS2c): which entries are new, never a value ──
@@ -109,6 +110,65 @@ class CaptainsLogCopy {
   static String weightNeedsMore(int windowDays) =>
       'Needs weigh-ins spread well over the last $windowDays days: at least '
       'four days in the first half, four in the second, one in the last week.';
+
+  // ── Daily burn ──
+  // What the logs suggest, as a range: never advice, never "you burn" (it is in
+  // logged calories), never a number under the app's calorie floor. The needs
+  // are handed in from daily_burn.dart.
+  static const String burnTitle = 'DAILY BURN';
+  static String burnRange(int from, int to) => 'Your logs suggest about '
+      '${_grouped(from)} to ${_grouped(to)} kcal a day';
+  static String burnAtMost(int to) =>
+      'Your logs suggest at most about ${_grouped(to)} kcal a day';
+  static String burnDetail({
+    required int foodDays,
+    required int weighInDays,
+    required int windowDays,
+    required String asOfKey,
+    required bool atMost,
+  }) =>
+      'The calories that would keep your weight level, worked out from '
+      '$foodDays good logging days and $weighInDays weigh-in days in the '
+      '$windowDays days up to ${_dayMonth(asOfKey)}. '
+      '${atMost ? 'This is not your calorie target, and not a limit on what to eat.' : 'This is not your calorie target.'}';
+  static const String burnUnlogged =
+      'Food or drinks that were not logged make this number too low.';
+  static const String burnEarly =
+      'The first weeks are rough; more logging narrows it.';
+  static const String burnLowDays =
+      'Some of those days hold under half of your usual food. If food is '
+      'missing there, logging it narrows this.';
+  static String burnProgress(int food, int foodNeeded, int ins, int insNeeded) =>
+      'Learning what you burn: $food of $foodNeeded food days and $ins of '
+      '$insNeeded weigh-ins.';
+  static const String burnFoodDay =
+      'A food day has food at two or more different meals.';
+  static const String burnNeedsWeighIn =
+      'Learning what you burn: it needs a weigh-in from the last 7 days.';
+  static const String burnNeedsWeekend =
+      'Learning what you burn: it needs food from two weekend days.';
+  static const String burnNeedsSpread =
+      'Learning what you burn: enough days, but it needs them spread over more '
+      'weeks.';
+  static const String burnTooFast =
+      'Your weight is moving too fast to read what you burn.';
+  static const String burnTooFastDetail =
+      'It reads again when the weeks are steadier.';
+  static const String burnDoesNotFit =
+      'Your logs and your weight do not add up to a number.';
+  static const String burnDoesNotFitDetail =
+      'The usual causes are food or drinks that were not logged, or a meal '
+      'logged twice.';
+
+  static const List<String> _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  /// `2026-12-21` as `21 Dec`.
+  static String _dayMonth(String dayKey) =>
+      '${int.parse(dayKey.substring(8, 10))} '
+      '${_months[int.parse(dayKey.substring(5, 7)) - 1]}';
 
   // ── Food logging ──
   static const String loggingTitle = 'FOOD LOGGING';

@@ -8,6 +8,7 @@ import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
 import 'package:icanbefitter/features/nutrition/services/nutrition_history_views.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
+import 'package:icanbefitter/features/profile/services/daily_burn.dart';
 import 'package:icanbefitter/features/profile/services/health_habits.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
 
@@ -69,6 +70,7 @@ WeightTrend trendOf(Iterable<int> days,
 WeightTrend rated(double rate, {FactConfidence c = medium}) => (
       confidence: c,
       kgPerWeek: rate,
+      kgPerWeekError: 0.05,
       nowKg: 80,
       earlyDays: 7,
       lateDays: 7,
@@ -226,6 +228,171 @@ void main() {
     });
   });
 
+  // AS4a-1, D4. The readings are built by hand: the rule has its own test.
+  group('daily burn', () {
+    DailyBurn burn(
+      DailyBurnState state, {
+      double? kcal,
+      double? error,
+      FactConfidence c = none,
+      int food = 17,
+      int ins = 12,
+      int window = 28,
+      String asOf = '2026-12-21',
+      bool lowDays = false,
+      DailyBurnGap? missing,
+    }) =>
+        (
+          state: state,
+          confidence: c,
+          kcal: kcal,
+          errorKcal: error,
+          kcalAsLogged: kcal,
+          foodDays: food,
+          weighInDays: ins,
+          windowDays: window,
+          asOfKey: asOf,
+          lowDaysWiden: lowDays,
+          missing: missing,
+        );
+    CaptainsLogEntry known(double kcal, double error,
+            {FactConfidence c = medium, double floor = 1200, bool low = false}) =>
+        dailyBurnEntry(
+            burn(DailyBurnState.known,
+                kcal: kcal, error: error, c: c, lowDays: low),
+            floorKcal: floor)!;
+    const detail =
+        'The calories that would keep your weight level, worked out from 17 good '
+        'logging days and 12 weigh-in days in the 28 days up to 21 Dec. This is '
+        'not your calorie target.';
+
+    test('no reading, no entry', () {
+      expect(dailyBurnEntry(null, floorKcal: 1200), isNull);
+    });
+
+    test('a rough reading', () {
+      final e = known(2400, 510);
+      expect((e.state, e.confidence), (CaptainsLogState.known, medium));
+      final t = captainsLogTextOf(e);
+      expect(t.title, 'DAILY BURN');
+      expect(t.lines, ['Your logs suggest about 1,900 to 2,900 kcal a day']);
+      expect(t.detail,
+          '$detail The first weeks are rough; more logging narrows it.');
+      expect(t.chip, 'ROUGH READING');
+    });
+
+    test('a good one: never narrower than a tenth either way, never strong', () {
+      final t = captainsLogTextOf(known(2400, 100, c: high));
+      expect(t.lines, ['Your logs suggest about 2,200 to 2,600 kcal a day']);
+      expect(t.detail, detail);
+      expect(t.chip, 'GOOD READING');
+      expect(lines(known(2400, 240, c: high)), t.lines);
+      expect(lines(known(2400, 260)),
+          ['Your logs suggest about 2,100 to 2,700 kcal a day']);
+    });
+
+    test('rough because of low days: what would narrow it', () {
+      expect(
+          captainsLogTextOf(known(2400, 300, low: true)).detail,
+          '$detail Some of those days hold under half of your usual food. If '
+          'food is missing there, logging it narrows this.');
+    });
+
+    test('a lower end under the floor of the app is not printed', () {
+      // 1,149 rounds to 1,100; 1,150 to 1,200.
+      expect(lines(known(1400, 251)),
+          ['Your logs suggest at most about 1,700 kcal a day']);
+      expect(lines(known(1400, 250)),
+          ['Your logs suggest about 1,200 to 1,700 kcal a day']);
+      expect(lines(known(1400, 250, floor: 1500)),
+          ['Your logs suggest at most about 1,700 kcal a day']);
+      // Nor an upper end under it.
+      expect(lines(known(1000, 100)),
+          ['Your logs suggest at most about 1,200 kcal a day']);
+      expect(lines(known(1000, 100, floor: 1500)),
+          ['Your logs suggest at most about 1,500 kcal a day']);
+      // One more sentence, whatever else could be said.
+      for (final e in [
+        known(1000, 90, c: high),
+        known(1000, 200),
+        known(1000, 200, low: true),
+      ]) {
+        expect(
+            captainsLogTextOf(e).detail,
+            '${detail.replaceFirst('target.', 'target, and not a limit on what to eat.')} '
+            'Food or drinks that were not logged make this number too low.');
+      }
+    });
+
+    CaptainsLogText more(DailyBurnGap gap, {int food = 9, int ins = 5}) {
+      final e = dailyBurnEntry(
+          burn(DailyBurnState.needsMore, missing: gap, food: food, ins: ins),
+          floorKcal: 1200)!;
+      expect(e.state, CaptainsLogState.needsMore);
+      return captainsLogTextOf(e);
+    }
+
+    test('the learning, bar by bar', () {
+      for (final gap in [DailyBurnGap.foodDays, DailyBurnGap.weighIns]) {
+        final t = more(gap);
+        expect(t.lines, [
+          'Learning what you burn: 9 of 14 food days and 5 of 8 weigh-ins.',
+        ]);
+        expect(t.detail, 'A food day has food at two or more different meals.');
+        expect(t.chip, 'NOT ENOUGH DATA YET');
+      }
+      expect(more(DailyBurnGap.foodDays, food: 0, ins: 0).lines,
+          ['Learning what you burn: 0 of 14 food days and 0 of 8 weigh-ins.']);
+      expect(more(DailyBurnGap.weighIns, food: 40).lines,
+          ['Learning what you burn: 14 of 14 food days and 5 of 8 weigh-ins.']);
+      expect(more(DailyBurnGap.foodDays, ins: 30).lines,
+          ['Learning what you burn: 9 of 14 food days and 8 of 8 weigh-ins.']);
+      final rest = {
+        DailyBurnGap.lastWeighIn: 'it needs a weigh-in from the last 7 days.',
+        DailyBurnGap.weekend: 'it needs food from two weekend days.',
+        DailyBurnGap.spread:
+            'enough days, but it needs them spread over more weeks.',
+      };
+      rest.forEach((gap, text) {
+        final t = more(gap);
+        expect(t.lines, ['Learning what you burn: $text']);
+        expect(t.detail, isNull);
+      });
+    });
+
+    test('too fast, and what does not fit: no number and no chip', () {
+      final cases = {
+        DailyBurnState.tooFast: (
+          'Your weight is moving too fast to read what you burn.',
+          'It reads again when the weeks are steadier.',
+        ),
+        DailyBurnState.doesNotFit: (
+          'Your logs and your weight do not add up to a number.',
+          'The usual causes are food or drinks that were not logged, or a meal '
+              'logged twice.',
+        ),
+      };
+      cases.forEach((state, words) {
+        final e = dailyBurnEntry(burn(state), floorKcal: 1200)!;
+        expect(e.state, CaptainsLogState.noPattern);
+        final t = captainsLogTextOf(e);
+        expect((t.lines.single, t.detail), words);
+        expect(t.chip, isNull);
+      });
+    });
+
+    test('every day of a year in the words', () {
+      String on(String key) => CaptainsLogCopy.burnDetail(
+          foodDays: 17,
+          weighInDays: 12,
+          windowDays: 28,
+          asOfKey: key,
+          atMost: false);
+      expect(on('2026-01-05'), contains('up to 5 Jan.'));
+      expect(on('2026-12-28'), contains('up to 28 Dec.'));
+    });
+  });
+
   group('food logging', () {
     test('under the bar', () {
       for (final c in [none, low]) {
@@ -324,6 +491,7 @@ void main() {
         CaptainsLogKind.trainingDays,
         CaptainsLogKind.liftProgress,
         CaptainsLogKind.weightDirection,
+        CaptainsLogKind.dailyBurn,
         CaptainsLogKind.loggingDays,
         CaptainsLogKind.proteinMeal,
         CaptainsLogKind.favouriteFoods,
@@ -359,7 +527,7 @@ void main() {
       ], [
         (CaptainsLogKind.loggingDays, CaptainsLogState.failed),
       ]);
-      expect(log.entries.length, 8);
+      expect(log.entries.length, 9);
       expect(log.hasKnown, isTrue);
       expect(log.hasFailed, isTrue);
       final t = captainsLogTextOf(log.entries
@@ -470,6 +638,12 @@ void main() {
       final share = '${(kTrendMaxSharePerWeek * 100).toStringAsFixed(1)}%';
       expect(CaptainsLogCopy.weightFastDown, contains('more than $share'));
       expect(CaptainsLogCopy.weightFastUp, contains('more than $share'));
+      expect(CaptainsLogCopy.burnFoodDay,
+          contains('at ${w(kGoodLoggingDaySlots)} or more different meals'));
+      expect(CaptainsLogCopy.burnNeedsWeekend,
+          contains('from ${w(kBurnMinWeekendDays)} weekend days'));
+      expect(CaptainsLogCopy.burnLowDays, contains('under half of'));
+      expect(kBurnLowDayShare, 0.5);
       expect(CaptainsLogCopy.loggingDetail,
           contains('at ${w(kGoodLoggingDaySlots)} or more different meals'));
       expect(CaptainsLogCopy.loggingNone(28),
@@ -523,6 +697,28 @@ void main() {
         CaptainsLogCopy.weightFastUpDetail,
         CaptainsLogCopy.weightNeedsTime,
         CaptainsLogCopy.weightNeedsMore(28),
+        CaptainsLogCopy.chipRough,
+        CaptainsLogCopy.burnTitle,
+        CaptainsLogCopy.burnRange(1900, 2900),
+        CaptainsLogCopy.burnAtMost(1300),
+        CaptainsLogCopy.burnDetail(
+            foodDays: 17,
+            weighInDays: 12,
+            windowDays: 28,
+            asOfKey: '2026-12-21',
+            atMost: true),
+        CaptainsLogCopy.burnUnlogged,
+        CaptainsLogCopy.burnEarly,
+        CaptainsLogCopy.burnLowDays,
+        CaptainsLogCopy.burnProgress(9, 14, 5, 8),
+        CaptainsLogCopy.burnFoodDay,
+        CaptainsLogCopy.burnNeedsWeighIn,
+        CaptainsLogCopy.burnNeedsWeekend,
+        CaptainsLogCopy.burnNeedsSpread,
+        CaptainsLogCopy.burnTooFast,
+        CaptainsLogCopy.burnTooFastDetail,
+        CaptainsLogCopy.burnDoesNotFit,
+        CaptainsLogCopy.burnDoesNotFitDetail,
         CaptainsLogCopy.loggingDetail,
         CaptainsLogCopy.loggingNeedsMore,
         CaptainsLogCopy.loggingNone(28),

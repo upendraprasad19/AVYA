@@ -9,9 +9,11 @@ import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/daily_burn_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
+import 'package:icanbefitter/features/profile/services/daily_burn.dart';
 import 'package:icanbefitter/features/profile/widgets/captains_log/captains_log_entry_card.dart';
 import 'package:icanbefitter/core/utils/e1rm.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
@@ -27,12 +29,28 @@ CaptainsLogEntry known(CaptainsLogKind kind, CaptainsLogReading reading,
 WeightDirectionReading weight(WeightMovement m) => WeightDirectionReading(
     movement: m, perWeek: 0.9, metric: false, windowDays: 28);
 
+DailyBurnReading burn(DailyBurnState s, {int? from, int? to, DailyBurnGap? missing}) =>
+    DailyBurnReading(
+      state: s,
+      missing: missing,
+      fromKcal: from,
+      toKcal: to,
+      foodDays: 41,
+      weighInDays: 38,
+      windowDays: 56,
+      asOfKey: '2026-12-21',
+      lowDaysWiden: true,
+    );
+
 CaptainsLogEntry more(CaptainsLogKind kind) => CaptainsLogEntry(
     kind: kind,
     state: CaptainsLogState.needsMore,
-    reading: kind == CaptainsLogKind.weightDirection
-        ? weight(WeightMovement.unknown)
-        : null);
+    reading: switch (kind) {
+      CaptainsLogKind.weightDirection => weight(WeightMovement.unknown),
+      CaptainsLogKind.dailyBurn =>
+        burn(DailyBurnState.needsMore, missing: DailyBurnGap.foodDays),
+      _ => null,
+    });
 
 /// From 102.25 kg × 12 to 101.25 kg × 15, called [movement].
 ({String name, LiftProgress progress}) _lift(
@@ -63,6 +81,8 @@ final full = CaptainsLog([
     _lift('Kettlebell Bottoms Up Clean From the Hang Position', LiftMovement.steady),
   ])),
   known(CaptainsLogKind.weightDirection, weight(WeightMovement.down)),
+  known(CaptainsLogKind.dailyBurn,
+      burn(DailyBurnState.known, from: 2100, to: 2700)),
   known(CaptainsLogKind.loggingDays,
       const LoggingDaysReading(goodDays: 11, windowDays: 28)),
   known(
@@ -90,7 +110,7 @@ final full = CaptainsLog([
 
 final empty = CaptainsLog([for (final k in CaptainsLogKind.values) more(k)]);
 
-/// [full] with a weight that moved too fast to be a pace.
+/// [full] with a weight that moved too fast to be a pace, or to read a burn.
 final fast = CaptainsLog([
   for (final e in full.entries)
     e.kind == CaptainsLogKind.weightDirection
@@ -99,7 +119,12 @@ final fast = CaptainsLog([
             state: CaptainsLogState.noPattern,
             confidence: FactConfidence.high,
             reading: weight(WeightMovement.fastDown))
-        : e,
+        : e.kind == CaptainsLogKind.dailyBurn
+            ? CaptainsLogEntry(
+                kind: e.kind,
+                state: CaptainsLogState.noPattern,
+                reading: burn(DailyBurnState.tooFast))
+            : e,
 ]);
 
 void main() {
@@ -170,6 +195,15 @@ void main() {
           'ones, over the last 28 days.',
       'GOOD READING',
     ]);
+    expect(await textsOf(tester, CaptainsLogKind.dailyBurn), [
+      'DAILY BURN',
+      'Your logs suggest about 2,100 to 2,700 kcal a day',
+      'The calories that would keep your weight level, worked out from 41 good '
+          'logging days and 38 weigh-in days in the 56 days up to 21 Dec. This '
+          'is not your calorie target. Some of those days hold under half of '
+          'your usual food. If food is missing there, logging it narrows this.',
+      'ROUGH READING',
+    ]);
     expect(await textsOf(tester, CaptainsLogKind.loggingDays), [
       'FOOD LOGGING',
       '11 good days out of 28',
@@ -204,6 +238,11 @@ void main() {
       'WEIGHT DIRECTION',
       'Down more than 1.5% of your weight a week.',
       'If it goes on, check that you are eating enough.',
+    ]);
+    expect(await textsOf(tester, CaptainsLogKind.dailyBurn), [
+      'DAILY BURN',
+      'Your weight is moving too fast to read what you burn.',
+      'It reads again when the weeks are steadier.',
     ]);
   });
 
@@ -240,7 +279,7 @@ void main() {
   });
 
   // Each source on its own: its error is kept until it is told to go.
-  for (final source in ['food history', 'forecast', 'weigh-ins']) {
+  for (final source in ['food history', 'forecast', 'weigh-ins', 'burn']) {
     testWidgets('TRY AGAIN also re-reads a source that threw: $source',
         (tester) async {
       var broken = true;
@@ -259,10 +298,12 @@ void main() {
             ref.watch(weightHistoryProvider);
             return or('forecast', null);
           }),
+          dailyBurnProvider.overrideWith((ref) => or('burn', null)),
           captainsLogProvider.overrideWith((ref) {
             try {
               ref.watch(nutritionHistoryProvider);
               ref.watch(goalForecastProvider);
+              ref.watch(dailyBurnProvider);
               return full;
             } catch (_) {
               return CaptainsLog([

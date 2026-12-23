@@ -35,7 +35,15 @@ class BmrCalculator {
     'aggressive': 0.0075, // 0.75% BW/week — near upper safe limit
   };
   static const double _paceMaxRate = 0.01; // 1% BW/week hard clamp
-  static const double _kcalPerKgBodyWeight = 7700; // Atwater conservative
+
+  /// What a kilogram of body weight holds (Atwater, conservative). The one home
+  /// of the number: the pace's deficit here, the daily burn from the logs
+  /// (`daily_burn.dart`).
+  static const double kcalPerKgBodyWeight = 7700;
+
+  /// The least the app ever plans a day: 1,500 for a man, 1,200 for anyone else.
+  static double calorieFloorOf(String? gender) =>
+      gender?.toLowerCase() == 'male' ? 1500 : 1200;
 
   /// Resolves a TDEE activity level from lifestyle + weekly training frequency.
   ///
@@ -205,7 +213,7 @@ class BmrCalculator {
     final rawPaceRate = _paceRates[pacePreference] ?? _paceRates['balanced']!;
     final paceRate = rawPaceRate.clamp(0.0, _paceMaxRate);
     final weeklyKgDelta = weightKg * paceRate;
-    final dailyKcalDelta = (weeklyKgDelta * _kcalPerKgBodyWeight) / 7;
+    final dailyKcalDelta = (weeklyKgDelta * kcalPerKgBodyWeight) / 7;
 
     // Goal-specific targets come from the canonical FitnessGoals SoT — no
     // `default` fallthrough (the F19 bug: 'recompose' silently hit maintenance
@@ -215,9 +223,7 @@ class BmrCalculator {
     final double proteinPerKg = goalSpec.proteinPerKg;
     final double fatPercentage = goalSpec.fatPercentage;
 
-    // Physiological floor: male 1500 / female 1200 (overrides old 1200 flat).
-    final minKcal = gender.toLowerCase() == 'male' ? 1500.0 : 1200.0;
-    dailyCalories = dailyCalories.clamp(minKcal, 5000);
+    dailyCalories = dailyCalories.clamp(calorieFloorOf(gender), 5000);
 
     // For lose_fat with a target below the current weight the base is the
     // higher of the target and 90 % of the current weight: an overweight user

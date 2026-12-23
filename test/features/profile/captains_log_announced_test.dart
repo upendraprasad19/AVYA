@@ -18,6 +18,7 @@ void main() {
       'trainingDays',
       'liftProgress',
       'weightDirection',
+      'dailyBurn',
       'loggingDays',
       'proteinMeal',
       'favouriteFoods',
@@ -88,6 +89,7 @@ void main() {
     expect(
         line(CaptainsLogKind.values),
         'Your logs now show: training days, lift progress, weight direction, '
-        'food logging, protein by meal, usual foods, usual sleep and usual steps.');
+        'daily burn, food logging, protein by meal, usual foods, usual sleep '
+        'and usual steps.');
   });
 }

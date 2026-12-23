@@ -20623,6 +20623,30 @@ concepts:
       4. The enum names are stored: renaming a CaptainsLogKind announces it again.
       5. The map is read again for every change, never kept in the notifier: a Hive
          put is readable at once, so two changes in one stretch both land.
+
+  - concept: daily_burn
+    domain: nutrition
+    behavioral_test_path: test/contracts/daily_burn_writer_to_reader_test.dart
+    description: >
+      AS4a-1 (dark, enable_captains_log): what the user burns, as their own logs
+      suggest it: the mean of the good logging days (weekdays and weekends weighed
+      5 to 2) minus the weight trend in kcal a day, over the longest of 56, 42 and
+      28 days that meets its bars. Derived at read time; nothing stored or sent.
+      In LOGGED calories, never compared with the stored tdee here. Plan
+      docs/plans/athlete-state-as4a1-daily-burn.md.
+    writers:
+      - file: lib/features/profile/services/daily_burn.dart
+        method: dailyBurnOf, dailyBurnThisWeek, dailyBurnHalfRange (the one rule, pure)
+      - file: lib/features/profile/services/calorie_safety.dart
+        method: mayShowBurn (who gets the number at all)
+    readers:
+      - file: lib/features/profile/providers/daily_burn_provider.dart
+        method: dailyBurnProvider
+        notes: days, weigh-ins and today from nutritionHistoryProvider; the profile through one select
+      - file: lib/features/profile/providers/captains_log_provider.dart
+        method: captainsLogProvider (dailyBurnEntry in captains_log.dart)
+        notes: the words are captains_log_text.dart and captains_log_copy.dart
+    regression_test: test/contracts/daily_burn_writer_to_reader_test.dart
   - concept: schedule_arrangement_stamp
     domain: workout
     description: |
