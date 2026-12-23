@@ -899,3 +899,345 @@ Deno.test("seat C F3: a degraded preference read nudges nobody and ends the row 
   await run(dry.deps, JSON.stringify({ dry_run: true }));
   assertEquals(dry.cronEnds, [{ status: "success", errorSummary: "dry_run; prefs_read_failed" }]);
 });
+
+// ════════════════════════════════════════════════════════════════════════════
+// AS7 (OI-708): the reminder at the usual training time. The time rule itself is SQL and proven by
+// test/sql/workout_reminder_sends_local.sh; here the database functions are a recording fake.
+// ════════════════════════════════════════════════════════════════════════════
+import { clock12, earlyReminder } from "./message.ts";
+import {
+  dueUsers,
+  WORKOUT_REMINDER_TIMING_BUILT,
+  workoutReminderTimingOn,
+} from "./reminder_timing.ts";
+import { sendPushNotificationDetailed } from "../_shared/send_notification.ts";
+import { PARTIAL_DAY_FALLBACK_NAME } from "../_shared/partial_day_count.ts";
+
+type Rpc = (name: string, args: Record<string, any>) => { data: unknown; error: unknown } | Promise<never>;
+
+/** The handler with the switch set, the database functions faked, and every step recorded in `order`. */
+function mkTimed(opts: {
+  on?: boolean;
+  due?: Array<{ user_id: string; usual_minute: number }>;
+  claim?: (args: Record<string, any>) => unknown;
+  release?: () => { data: unknown; error: unknown };
+  result?: "sent" | "refused" | "unknown";
+  tables?: Record<string, any[]>;
+  failWhen?: (q: FakeQuery) => boolean;
+  load?: (...a: any[]) => Promise<Map<string, PartialDayInfo>>;
+  week?: WeekFakes;
+  rpc?: Rpc;
+}) {
+  const fake = makeFake({ ...tables(), ...(opts.tables ?? {}) }, opts.failWhen);
+  const base = mkDeps(fake, opts.load, opts.week);
+  const calls: Array<{ name: string; args: Record<string, any> }> = [];
+  const order: string[] = [];
+  const due = opts.due ?? [{ user_id: "u1", usual_minute: 1140 }, { user_id: "u2", usual_minute: 1155 }];
+  const rpc: Rpc = opts.rpc ?? ((name, args) => {
+    if (name === "workout_reminder_due") return { data: due.slice(args.p_offset, args.p_offset + args.p_limit), error: null };
+    if (name === "workout_reminder_claim") return { data: opts.claim ? opts.claim(args) : "ok", error: null };
+    if (name === "workout_reminder_release") return opts.release ? opts.release() : { data: true, error: null };
+    throw new Error(`unexpected rpc ${name}`);
+  });
+  const sb = {
+    ...fake.sb,
+    rpc: async (name: string, args: Record<string, any>) => {
+      calls.push({ name, args });
+      order.push(`${name.replace("workout_reminder_", "")}:${args.p_user ?? args.p_offset}`);
+      return await rpc(name, args);
+    },
+  };
+  const detailed: any[] = [];
+  const deps = {
+    ...base.deps,
+    createClient: (() => sb) as any,
+    sendDetailed: (async (p: any) => {
+      detailed.push(p);
+      order.push(`push:${p.userId}`);
+      return opts.result ?? "sent";
+    }) as any,
+    ...(opts.on === undefined ? {} : { timingOn: () => opts.on! }),
+  };
+  const named = (n: string) => calls.filter((c) => c.name === `workout_reminder_${n}`);
+  return { ...base, deps, fake, calls, order, detailed, named };
+}
+const EARLY = '{"mode": "early"}';
+const EARLY_DRY = '{"mode": "early", "dry_run": true}';
+const slotWrites = (t: ReturnType<typeof mkTimed>) => t.fake.writes.filter((w) => w.table === "coach_memory");
+
+Deno.test("AS7: the switch is built off; on needs the constant and no kill switch, which is exactly lowercase true", () => {
+  assertEquals(WORKOUT_REMINDER_TIMING_BUILT, false);
+  assertEquals(workoutReminderTimingOn(), false);
+  assertEquals(workoutReminderTimingOn(true, undefined), true);
+  assertEquals(workoutReminderTimingOn(true, "TRUE"), true);
+  assertEquals(workoutReminderTimingOn(true, "true"), false);
+  assertEquals(workoutReminderTimingOn(false, undefined), false);
+});
+
+Deno.test("AS7: the kill switch is read from DISABLE_WORKOUT_REMINDER_TIMING", async () => {
+  await withEnv("DISABLE_WORKOUT_REMINDER_TIMING", "true", async () => assertEquals(workoutReminderTimingOn(true), false));
+  await withEnv("DISABLE_WORKOUT_REMINDER_TIMING", undefined, async () => assertEquals(workoutReminderTimingOn(true), true));
+});
+
+Deno.test("AS7 off (the real switch): the 21:00 run calls no reminder function and sends with today's sender and words", async () => {
+  for (const reqBody of [undefined, "{}", '{"mode": "evening"}']) {
+    const t = mkTimed({});
+    const { body } = await run(t.deps, reqBody);
+    assertEquals(t.calls, []);
+    assertEquals(t.detailed, []);
+    assertEquals(t.sent.map((p) => p.title), ["Workout window closing", "Workout window closing"]);
+    assertEquals(slotWrites(t).length, 2);
+    assertEquals(Object.keys(body).filter((k) => k === "mode" || k.startsWith("claim") || k === "released"), []);
+    assertEquals(t.cronEnds, [{ status: "success", errorSummary: null }]);
+  }
+});
+
+Deno.test("AS7 off: an early run answers disabled, reads nothing and sends nothing", async () => {
+  const t = mkTimed({});
+  const { status, body } = await run(t.deps, EARLY);
+  assertEquals([status, body], [200, { status: "disabled" }]);
+  assertEquals([t.calls, t.fake.queries, t.listCalls, t.scheduleCalls, t.sent, t.detailed], [[], [], [], [], [], []]);
+  assertEquals(t.cronEnds, [{ status: "success", errorSummary: "mode=early; disabled" }]);
+});
+
+Deno.test("AS7 off: an early DRY run looks, writes nothing and sends nothing", async () => {
+  const t = mkTimed({ claim: (a) => a.p_user === "u1" ? "ok" : "not_open" });
+  const { body } = await run(t.deps, EARLY_DRY);
+  assertEquals([body.would_send, body.claim_not_open, body.notifications_sent, body.mode], [1, 1, 0, "early"]);
+  assertEquals(t.named("claim").map((c) => c.args.p_dry), [true, true]);
+  assertEquals([t.named("release"), t.detailed, t.sent, t.fake.writes], [[], [], [], []]);
+  assertEquals(t.cronEnds, [{ status: "success", errorSummary: "mode=early; dry_run" }]);
+});
+
+Deno.test("AS7 early: due users only, claimed one by one right before their push, with the early words and /train", async () => {
+  const t = mkTimed({ on: true, week: { rows: { u1: dayRow("planned"), u2: dayRow("planned"), u3: dayRow("planned") } } });
+  const { body } = await run(t.deps, EARLY);
+  assertEquals(t.listCalls, []);
+  assertEquals(t.scheduleCalls.map((c) => c.ids), [["u1", "u2"]]);
+  assertEquals(t.order, ["due:0", "due:2", "claim:u1", "push:u1", "claim:u2", "push:u2"]);
+  assertEquals(t.detailed, [
+    { userId: "u1", title: "Leg Day at 7:00 PM", message: "Don't overthink it, Asha. Just show up.", screen: "/train" },
+    { userId: "u2", title: "Leg Day at 7:15 PM", message: "Don't overthink it, Ben. Just show up.", screen: "/train" },
+  ]);
+  assertEquals(t.sent, []);
+  assertEquals([body.notifications_sent, body.released], [2, 0]);
+  assertEquals(t.named("claim")[0].args, { p_user: "u1", p_day: TODAY, p_kind: "early", p_morning_on: true, p_dry: false });
+  assertEquals(t.cronEnds, [{ status: "success", errorSummary: "mode=early" }]);
+});
+
+Deno.test("AS7 early: rest, moved and logged days, a reminder switched off and a user without a week are not claimed", async () => {
+  const ids = ["u1", "u2", "u3", "u4", "u5"];
+  const t = mkTimed({
+    on: true,
+    due: ids.map((user_id) => ({ user_id, usual_minute: 1140 })),
+    week: { rows: { u1: dayRow("planned", "rest"), u2: dayRow("moved"), u3: dayRow("planned"), u4: dayRow("planned") } },
+    tables: {
+      workout_logs: [{ id: "l1", user_id: "u3", date: TODAY }],
+      user_preferences: [{ user_id: "u4", notification_preferences: { workout_reminders: { enabled: false } } }],
+    },
+  });
+  const { body } = await run(t.deps, EARLY);
+  assertEquals([t.named("claim"), t.detailed, body.pref_skipped], [[], [], 1]);
+  assertEquals(t.cronEnds[0].status, "success");
+});
+
+Deno.test("AS7: the claim gets the MORNING message preference, in both runs", async () => {
+  for (const reqBody of [EARLY, "{}"]) {
+    const t = mkTimed({
+      on: true,
+      due: ["u1", "u2", "u3"].map((user_id) => ({ user_id, usual_minute: 1140 })),
+      week: { rows: { u1: dayRow("planned"), u2: dayRow("planned"), u3: dayRow("planned") } },
+      tables: {
+        user_preferences: [
+          { user_id: "u1", notification_preferences: { morning_checkin: { enabled: false }, workout_reminders: { enabled: true } } },
+          { user_id: "u2", notification_preferences: { morning_checkin: { enabled: true } } },
+        ],
+      },
+    });
+    await run(t.deps, reqBody);
+    assertEquals(t.named("claim").map((c) => [c.args.p_user, c.args.p_morning_on, c.args.p_kind]), [
+      ["u1", false, reqBody === EARLY ? "early" : "evening"],
+      ["u2", true, reqBody === EARLY ? "early" : "evening"],
+      ["u3", true, reqBody === EARLY ? "early" : "evening"],
+    ]);
+  }
+});
+
+Deno.test("AS7: not_open, taken, an error and an unknown answer send nothing, in both runs", async () => {
+  const answers: Record<string, unknown> = { u1: "not_open", u2: "taken", u3: null, u4: "yes", u5: "ok" };
+  const ids = Object.keys(answers);
+  for (const reqBody of [EARLY, "{}"]) {
+    const t = mkTimed({
+      on: true,
+      due: ids.map((user_id) => ({ user_id, usual_minute: 1140 })),
+      week: { rows: Object.fromEntries(ids.map((id) => [id, dayRow("planned")])) },
+      claim: (a) => answers[a.p_user],
+    });
+    const { body } = await run(t.deps, reqBody);
+    assertEquals(t.detailed.map((p) => p.userId), ["u5"]);
+    assertEquals([body.claim_not_open, body.claim_taken, body.claim_errors, body.errors], [1, 1, 2, 2]);
+    assertEquals(t.cronEnds[0].status, "success");
+  }
+});
+
+Deno.test("AS7: a claim that fails or throws for everybody ends the row failed; a dry run stays success", async () => {
+  const failing: Rpc[] = [
+    (n, a) => n === "workout_reminder_due"
+      ? { data: a.p_offset === 0 ? [{ user_id: "u1", usual_minute: 1140 }] : [], error: null }
+      : { data: null, error: { code: "42501" } },
+    (n, a) => n === "workout_reminder_due"
+      ? { data: a.p_offset === 0 ? [{ user_id: "u1", usual_minute: 1140 }] : [], error: null }
+      : Promise.reject(new Error("network")),
+  ];
+  for (const rpc of failing) {
+    const t = mkTimed({ on: true, rpc });
+    await run(t.deps, EARLY);
+    assertEquals(t.detailed, []);
+    assertEquals(t.cronEnds, [{ status: "failed", errorSummary: "mode=early; claims_failed" }]);
+    const dry = mkTimed({ on: true, rpc });
+    await run(dry.deps, EARLY_DRY);
+    assertEquals(dry.cronEnds[0].status, "success");
+  }
+});
+
+Deno.test("AS7 21:00 run, on: today's words through the claim; a user already reminded early gets nothing", async () => {
+  const t = mkTimed({ on: true, claim: (a) => a.p_user === "u1" ? "taken" : "ok" });
+  const { body } = await run(t.deps);
+  assertEquals(t.detailed, [{
+    userId: "u2",
+    title: "Workout window closing",
+    message: "Ben — haven't seen Leg Day logged yet. Still happening? Even 20 mins counts.",
+    screen: "/ai_coach",
+  }]);
+  assertEquals([t.sent, body.claim_taken, body.mode], [[], 1, "evening"]);
+  assertEquals(slotWrites(t).map((w) => w.payload.user_id ?? w.payload[0]?.user_id), ["u2"]);
+  assertEquals(t.cronEnds, [{ status: "success", errorSummary: null }]);
+});
+
+Deno.test("AS7: a refused push gives the day back, an unknown answer does not, in both runs", async () => {
+  for (const reqBody of [EARLY, "{}"]) {
+    const refused = mkTimed({ on: true, result: "refused" });
+    const r = await run(refused.deps, reqBody);
+    const kind = reqBody === EARLY ? "early" : "evening";
+    assertEquals(refused.named("release").map((c) => c.args), [
+      { p_user: "u1", p_day: TODAY, p_kind: kind },
+      { p_user: "u2", p_day: TODAY, p_kind: kind },
+    ]);
+    assertEquals([r.body.released, r.body.errors, r.body.notifications_sent], [2, 2, 0]);
+    const unknown = mkTimed({ on: true, result: "unknown" });
+    const u = await run(unknown.deps, reqBody);
+    assertEquals([unknown.named("release"), u.body.released, u.body.errors], [[], 0, 2]);
+    assertEquals([slotWrites(refused), slotWrites(unknown)], [[], []]);
+  }
+});
+
+Deno.test("AS7: a release that fails is not counted and stops nobody", async () => {
+  for (const release of [() => ({ data: false, error: null }), () => ({ data: null, error: { code: "57014" } })]) {
+    const t = mkTimed({ on: true, result: "refused", release });
+    const { body } = await run(t.deps, EARLY);
+    assertEquals([t.detailed.length, body.released, body.errors], [2, 0, 2]);
+  }
+});
+
+Deno.test("AS7 early: the shared one-slot dedup is neither read nor written; the 21:00 run still obeys it", async () => {
+  const coach_memory = [{ user_id: "u1", last_proactive_type: "workout_window", updated_at: new Date().toISOString() }];
+  const early = mkTimed({ on: true, tables: { coach_memory } });
+  await run(early.deps, EARLY);
+  assertEquals(early.detailed.map((p) => p.userId), ["u1", "u2"]);
+  assertEquals(slotWrites(early), []);
+  const evening = mkTimed({ on: true, tables: { coach_memory } });
+  const { body } = await run(evening.deps);
+  assertEquals([evening.detailed.map((p) => p.userId), body.dedup_skipped], [["u2"], 1]);
+  assertEquals(evening.named("claim").map((c) => c.args.p_user), ["u2"]);
+});
+
+Deno.test("AS7 early: a partial day gets the partial line under the same name in the title", async () => {
+  const t = mkTimed({ on: true, load: async () => new Map([["u1", pdInfo({ left: 2, workoutName: "Push Day" })]]) });
+  const { body } = await run(t.deps, EARLY);
+  assertEquals(t.detailed[0], {
+    userId: "u1",
+    title: "Push Day at 7:00 PM",
+    message: "Asha — 2 exercises left in Push Day. Finish up and tap Complete.",
+    screen: "/train",
+  });
+  assertEquals(body.partial_sent, 1);
+});
+
+Deno.test("AS7 early: every failed whole read sends nobody and ends the row failed, by its name", async () => {
+  const cases: Array<[string, Parameters<typeof mkTimed>[0], string]> = [
+    ["due", { rpc: () => ({ data: null, error: { code: "57014" } }) }, "mode=early; due_read_failed"],
+    ["due, second page", {
+      rpc: (_n, a) => a.p_offset === 0
+        ? { data: [{ user_id: "u1", usual_minute: 1140 }], error: null }
+        : { data: null, error: { code: "57014" } },
+    }, "mode=early; due_read_failed"],
+    ["schedule", { week: { schedule: async () => ({ days: new Map(), failed: true }) } }, "mode=early; schedule_read_failed"],
+    ["preferences", { failWhen: (q) => q.table === "user_preferences" }, "mode=early; prefs_read_failed"],
+  ];
+  for (const [name, opts, summary] of cases) {
+    const t = mkTimed({ on: true, ...opts });
+    await run(t.deps, EARLY);
+    assertEquals([name, t.detailed, t.named("claim"), t.cronEnds], [name, [], [], [{ status: "failed", errorSummary: summary }]]);
+  }
+});
+
+Deno.test("AS7 early: nobody due, and due users without a week, are quiet successes (never schedule_rows_empty)", async () => {
+  const none = mkTimed({ on: true, due: [] });
+  await run(none.deps, EARLY);
+  const many = Array.from({ length: 12 }, (_, i) => ({ user_id: `n${i}`, usual_minute: 1140 }));
+  const noWeek = mkTimed({ on: true, due: many, week: { rows: {} } });
+  await run(noWeek.deps, EARLY);
+  for (const t of [none, noWeek]) {
+    assertEquals([t.detailed, t.cronEnds], [[], [{ status: "success", errorSummary: "mode=early" }]]);
+  }
+});
+
+Deno.test("AS7 dueUsers: pages by the rows received until an empty page, whatever the server's page size", async () => {
+  const all = Array.from({ length: 1201 }, (_, i) => ({ user_id: `u${i}`, usual_minute: i }));
+  const asked: number[] = [];
+  const out = await dueUsers({
+    rpc: async (_n: string, a: any) => {
+      asked.push(a.p_offset);
+      return { data: all.slice(a.p_offset, a.p_offset + Math.min(a.p_limit, 500)), error: null };
+    },
+  });
+  assertEquals([out.failed, out.usualMinute.size, out.usualMinute.get("u1200")], [false, 1201, 1200]);
+  assertEquals(asked, [0, 500, 1000, 1201]);
+});
+
+Deno.test("AS7: an unknown mode is still refused with a 400 and a failed row", async () => {
+  const t = mkTimed({ on: true });
+  const { status } = await run(t.deps, '{"mode": "late"}');
+  assertEquals([status, t.calls, t.cronEnds[0].status], [400, [], "failed"]);
+});
+
+Deno.test("AS7 words: the clock, and a missing name or workout name", () => {
+  assertEquals([0, 30, 420, 449, 720, 725, 780, 1140, 1439].map(clock12), [
+    "12:00 AM", "12:30 AM", "7:00 AM", "7:29 AM", "12:00 PM", "12:05 PM", "1:00 PM", "7:00 PM", "11:59 PM",
+  ]);
+  assertEquals(earlyReminder(null, null, PARTIAL_DAY_FALLBACK_NAME, 1140), {
+    title: "Workout at 7:00 PM",
+    message: "Don't overthink it. Just show up.",
+  });
+  assertEquals(earlyReminder(pdInfo({ left: 0, workoutName: "Other" }), "Asha", "Legs", 1140), {
+    title: "Legs at 7:00 PM",
+    message: "Don't overthink it, Asha. Just show up.",
+  });
+});
+
+Deno.test("AS7 words: a blank or placeholder name reads Workout, a long one is cut at 40 characters", async () => {
+  for (const [stored, title] of [[null, "Workout"], ["workout", "Workout"], ["x".repeat(60), "x".repeat(40)]] as const) {
+    const t = mkTimed({ on: true, due: [{ user_id: "u1", usual_minute: 1140 }], week: { rows: { u1: dayRow("planned", "workout", stored) } } });
+    await run(t.deps, EARLY);
+    assertEquals(t.detailed[0].title, `${title} at 7:00 PM`);
+  }
+});
+
+Deno.test("AS7: without a seam the real detailed sender is used", async () => {
+  // No OneSignal credentials here: the real sender refuses before any request goes out.
+  const t = mkTimed({ on: true });
+  delete (t.deps as any).sendDetailed;
+  const { body } = await run(t.deps, EARLY);
+  assertEquals([body.released, body.errors], [2, 2]);
+  assertEquals(await quiet(() => sendPushNotificationDetailed({ userId: "u", title: "t", message: "m" })).then((r) => r.out), "refused");
+});

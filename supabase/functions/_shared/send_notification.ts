@@ -22,6 +22,12 @@ export interface PushNotificationParams {
 }
 
 /**
+ * What became of a push. `refused`: it was definitely not taken (no credentials, or a 4xx answer other than 408).
+ * `unknown`: it may have been taken (the request threw, 408, or a 5xx: a gateway can fail after the push went through).
+ */
+export type PushResult = "sent" | "refused" | "unknown";
+
+/**
  * Send a push notification to a single user via OneSignal.
  *
  * Uses `include_aliases` with `external_id` targeting, which maps
@@ -30,15 +36,20 @@ export interface PushNotificationParams {
  *
  * @returns true if the API call succeeded (2xx), false otherwise.
  */
-export async function sendPushNotification({
+export async function sendPushNotification(params: PushNotificationParams): Promise<boolean> {
+  return await sendPushNotificationDetailed(params) === "sent";
+}
+
+/** `sendPushNotification`, telling a definite refusal from an answer nobody got (AS7: only the first may be retried). */
+export async function sendPushNotificationDetailed({
   userId,
   title,
   message,
   screen,
-}: PushNotificationParams): Promise<boolean> {
+}: PushNotificationParams): Promise<PushResult> {
   if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY) {
     console.warn("OneSignal credentials not configured — skipping push.");
-    return false;
+    return "refused";
   }
 
   try {
@@ -71,12 +82,12 @@ export async function sendPushNotification({
       console.error(
         `OneSignal push failed for user ${userId}: ${response.status} — ${errorBody}`,
       );
-      return false;
+      return response.status >= 400 && response.status < 500 && response.status !== 408 ? "refused" : "unknown";
     }
 
-    return true;
+    return "sent";
   } catch (err) {
     console.error(`OneSignal push error for user ${userId}:`, err);
-    return false;
+    return "unknown";
   }
 }

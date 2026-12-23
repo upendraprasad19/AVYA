@@ -17,6 +17,14 @@
  * nothing; its `cron_call_log` row carries `error_summary` `dry_run` and stays `success`. An empty body or `{}` is a
  * real run; any other body answers 400 and ends the row `failed` (`_shared/cron_run_body.ts`).
  *
+ * AS7 (OI-708), built and switched OFF (`reminder_timing.ts`; plan docs/plans/athlete-state-as7-server-reminder.md): a
+ * user with a usual training time (`user_profile.preferred_workout_time`) is reminded about 30 minutes before it, by a
+ * run every quarter hour with the body `{"mode": "early"}`, and not at 21:00 that day; no early reminder at or before
+ * the wake-up time or together with the morning message. An empty body or `{}` stays the 21:00 run. While it is on,
+ * each push of either run first claims the user's day in the database (`workout_reminder_claim`): at most one workout
+ * reminder per user per IST day. While it is off the 21:00 run makes no new call and an early run answers `disabled`,
+ * except an early dry run, which reads and writes nothing.
+ *
  * Tier: both free + PRO (this is operational nudging, not a PRO feature).
  *
  * Dedup: each user gets at most one workout_window push per day, gated
@@ -31,7 +39,7 @@
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { sendPushNotification } from "../_shared/send_notification.ts";
+import { sendPushNotification, sendPushNotificationDetailed } from "../_shared/send_notification.ts";
 import {
   fetchNotificationPrefsDetailed,
   isNotificationEnabled,
@@ -51,7 +59,8 @@ import { addDaysToKey, loadScheduleDays, type ScheduleDayRow } from "../_shared/
 import { isGhostDay, loadDayVetoes, vetoedByCloudStatus } from "../_shared/schedule_vetoes.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
 import { stripDayStatusOf } from "../_shared/strip_day.ts";
-import { selectWindowClosingMessage, windowClosingScreen } from "./message.ts";
+import { earlyReminder, selectWindowClosingMessage, windowClosingScreen } from "./message.ts";
+import { claimReminder, dueUsers, releaseReminder, type ReminderMode, workoutReminderTimingOn } from "./reminder_timing.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -86,6 +95,10 @@ export interface WindowClosingDeps {
   logCronEnd?: typeof logCronEndReal;
   /** Test seam (4a B-pass seat C F5/F7): the IST date key of the run; absent = the real clock. */
   todayIST?: () => string;
+  /** AS7: is the reminder at the usual training time on; absent = the real switch (off). */
+  timingOn?: () => boolean;
+  /** AS7: the sender that tells a refusal from an unknown answer, used only while the switch is on; absent = the real one. */
+  sendDetailed?: typeof sendPushNotificationDetailed;
 }
 
 /**
@@ -168,7 +181,7 @@ export const handler = async (
   const requestId = crypto.randomUUID().split("-")[0];
   const logId = await logCronStart("workout-window-closing");
   const logCronEnd = deps.logCronEnd ?? logCronEndReal;
-  const body = await readCronRunBody(req);
+  const body = await readCronRunBody(req, { modes: ["evening", "early"] });
   if (!body.ok) {
     console.error(`[workout-window-closing] request_id=${requestId} bad_request_body keys=${body.keys}`);
     await logCronEnd(logId, "failed", { httpStatus: 400, requestId, errorSummary: `bad_request_body keys=${body.keys}` });
@@ -178,6 +191,18 @@ export const handler = async (
     );
   }
   const dryRun = body.dryRun;
+  const mode: ReminderMode = body.mode === "early" ? "early" : "evening";
+  const early = mode === "early";
+  const timingOn = (deps.timingOn ?? workoutReminderTimingOn)();
+  if (early && !timingOn && !dryRun) {
+    await logCronEnd(logId, "success", { httpStatus: 200, requestId, errorSummary: "mode=early; disabled" });
+    return new Response(
+      JSON.stringify({ status: "disabled" }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+  // Off = the evening run below is exactly what it was: no claim, the boolean sender, the shared dedup alone.
+  const claims = early || timingOn;
 
   try {
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
@@ -186,7 +211,12 @@ export const handler = async (
     // 1. Today's row of every user with a listed week this Monday, drawn as Home's strip draws it. Only a
     //    `planned` day is nudged (a moved / dropped / rest / completed / leftover row, or a week the plan no
     //    longer lists, is not).
-    const listed = await deps.listUsersWithWeek(supabase, mondayOfKey(todayIST));
+    //    The early run asks only the users whose reminder may be due now; `schedule_day_rows` returns nothing for a
+    //    user whose plan does not list this week.
+    const due = early ? await dueUsers(supabase) : null;
+    const listed = due
+      ? { userIds: [...due.usualMinute.keys()], failed: due.failed }
+      : await deps.listUsersWithWeek(supabase, mondayOfKey(todayIST));
     const schedule = listed.failed
       ? { days: new Map<string, Map<string, ScheduleDayRow>>(), failed: true }
       : listed.userIds.length === 0
@@ -219,7 +249,8 @@ export const handler = async (
       console.error(`[workout-window-closing] request_id=${requestId} veto_read_failed users=${vetoFailed}`);
     }
     const todayPlanned = todayRowByUser.size;
-    const scheduleRowsEmpty = !schedule.failed && listed.userIds.length > 0 && rowsRead === 0;
+    // Early, zero rows is normal: a due user need not have a plan.
+    const scheduleRowsEmpty = !early && !schedule.failed && listed.userIds.length > 0 && rowsRead === 0;
     // H-5: the listed read, the schedule read, the veto read for every user, or >= 10 listed users with no row is a
     // failed run (it pages, migration 139); a dry run stays `success`. The response is unchanged.
     const runStatus = !dryRun &&
@@ -236,8 +267,9 @@ export const handler = async (
     }
     const summaryOf = () =>
       [
+        ...(early ? ["mode=early"] : []),
         ...(dryRun ? ["dry_run"] : []),
-        ...(schedule.failed ? ["schedule_read_failed"] : []),
+        ...(schedule.failed ? [due?.failed ? "due_read_failed" : "schedule_read_failed"] : []),
         ...(scheduleRowsEmpty ? ["schedule_rows_empty"] : []),
         ...(vetoFailed > 0 ? [`veto_read_failed users=${vetoFailed}`] : []),
       ].join("; ");
@@ -363,6 +395,11 @@ export const handler = async (
     let errors = 0;
     let partialSent = 0;
     let partialFallback = 0;
+    let claimAsked = 0;
+    let claimNotOpen = 0;
+    let claimTaken = 0;
+    let claimErrors = 0;
+    let released = 0;
 
     for (const [userId, todayRow] of atRiskByUser) {
       // 4a. Notification preference check.
@@ -392,8 +429,9 @@ export const handler = async (
         continue;
       }
 
-      // 4b. Dedup gate (same calendar day in IST).
-      const allow = await shouldSendProactive(supabase, userId, "workout_window");
+      // 4b. Dedup gate (same calendar day in IST). Not for the early run: that slot is shared by every push type, so
+      //     writing it in the morning would let another type (a PR push, hourly) through twice. The claim is its dedup.
+      const allow = early || await shouldSendProactive(supabase, userId, "workout_window");
       if (!allow) {
         console.log(
           `[workout-window-closing] skipping ${userId}: dedup hit for workout_window`,
@@ -422,7 +460,30 @@ export const handler = async (
       const workoutName = partialDayWorkoutName({ workout_name: todayRow.workout_name });
 
       const pd = partial.get(userId) ?? null;
-      const message = selectWindowClosingMessage(pd, firstName, workoutName);
+      const text = due
+        ? earlyReminder(pd, firstName, workoutName, due.usualMinute.get(userId) ?? 0)
+        : { title: "Workout window closing", message: selectWindowClosingMessage(pd, firstName, workoutName) };
+
+      // 4d. The claim, last before the push (AS7): it asks the time rule again, so a slow run cannot remind late.
+      if (claims) {
+        claimAsked++;
+        const claim = await claimReminder(supabase, {
+          userId,
+          day: todayIST,
+          mode,
+          morningOn: isNotificationEnabled(notifPrefs, userId, "morning_checkin"),
+          dryRun,
+        });
+        if (claim !== "ok") {
+          if (claim === "not_open") claimNotOpen++;
+          else if (claim === "taken") claimTaken++;
+          else {
+            claimErrors++;
+            errors++;
+          }
+          continue;
+        }
+      }
 
       if (dryRun) {
         wouldSend++;
@@ -430,19 +491,19 @@ export const handler = async (
       }
 
       try {
-        const ok = await deps.sendPushNotification({
-          userId,
-          title: "Workout window closing",
-          message,
-          screen: windowClosingScreen(pd),
-        });
-        if (ok) {
+        const push = { userId, ...text, screen: early ? "/train" : windowClosingScreen(pd) };
+        const result = claims
+          ? await (deps.sendDetailed ?? sendPushNotificationDetailed)(push)
+          : await deps.sendPushNotification(push) ? "sent" : "refused";
+        if (result === "sent") {
           sent++;
           if (pd && pd.left >= 1) partialSent++;
           else partialFallback++;
-          await markProactiveSent(supabase, userId, "workout_window");
+          if (!early) await markProactiveSent(supabase, userId, "workout_window");
         } else {
           errors++;
+          // Only a definite refusal gives the day back; an unknown answer may have been a delivered push.
+          if (claims && result === "refused" && await releaseReminder(supabase, { userId, day: todayIST, mode })) released++;
         }
       } catch (e) {
         console.warn(
@@ -454,12 +515,21 @@ export const handler = async (
     }
 
     console.log(
-      `[workout-window-closing] request_id=${requestId} rows_read=${rowsRead} today_planned=${todayPlanned} checked=${atRiskByUser.size} sent=${sent} dedup_skipped=${dedupSkipped} pref_skipped=${prefSkipped} errors=${errors} partial_sent=${partialSent} partial_fallback=${partialFallback} dry_run=${dryRun}`,
+      `[workout-window-closing] request_id=${requestId} rows_read=${rowsRead} today_planned=${todayPlanned} checked=${atRiskByUser.size} sent=${sent} dedup_skipped=${dedupSkipped} pref_skipped=${prefSkipped} errors=${errors} partial_sent=${partialSent} partial_fallback=${partialFallback} dry_run=${dryRun}` +
+        (claims
+          ? ` mode=${mode} claim_not_open=${claimNotOpen} claim_taken=${claimTaken} claim_errors=${claimErrors} released=${released}`
+          : ""),
     );
 
     // A degraded preference read that skipped every at-risk user is a failed whole read too (hermes delta seat C F3).
-    const summary = [summaryOf(), ...(prefsDegraded ? ["prefs_read_failed"] : [])].filter((x) => x).join("; ");
-    const endStatus = !dryRun && prefsDegraded ? "failed" : runStatus;
+    // So is a run in which every claim failed (AS7).
+    const claimsFailed = claimAsked > 0 && claimErrors === claimAsked;
+    const summary = [
+      summaryOf(),
+      ...(prefsDegraded ? ["prefs_read_failed"] : []),
+      ...(claimsFailed ? ["claims_failed"] : []),
+    ].filter((x) => x).join("; ");
+    const endStatus = !dryRun && (prefsDegraded || claimsFailed) ? "failed" : runStatus;
     await logCronEnd(logId, endStatus, { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
     return new Response(
       JSON.stringify({
@@ -473,6 +543,9 @@ export const handler = async (
         partial_fallback: partialFallback,
         ...scheduleFlags(),
         ...(dryRun ? { would_send: wouldSend } : {}),
+        ...(claims
+          ? { mode, claim_not_open: claimNotOpen, claim_taken: claimTaken, claim_errors: claimErrors, released }
+          : {}),
       }),
       {
         status: 200,
