@@ -49,12 +49,13 @@ class _Rig {
   _Rig(this.async) {
     server = _Server(async);
     gate = RequestGate(server,
-        clock: () => DateTime.utc(2026).add(async.elapsed), random: () => roll, liveToken: () => live == null ? null : _token(live!, sig).substring(7));
+        clock: () => DateTime.utc(2026).add(async.elapsed - back), random: () => roll, liveToken: () => live == null ? null : _token(live!, sig).substring(7));
   }
   final FakeAsync async;
   late final _Server server;
   late final RequestGate gate;
   double roll = 0.5;
+  Duration back = Duration.zero;
   String? live = 'a';
   String sig = 's';
   final done = <String>[];
@@ -91,9 +92,9 @@ class _Rig {
   /// Uses up the budget: three reads that hit the time limit.
   void makeSlow() {
     for (var i = 0; i < 3; i++) {
-      send('x$i', method: 'POST');
+      send('x$i');
     }
-    wait(RequestGate.restTimeLimit);
+    wait(RequestGate.readTimeLimit);
     expect(gate.slow, isTrue);
     expect(gate.running, 0);
     server.calls.clear();
@@ -155,7 +156,7 @@ void main() {
       expect(r.gate.running, 0);
       expect(r.done, ['f 200']);
     });
-    rig('three minutes in line, then an outage-shaped error; the place is not lost', (r) {
+    rig('a function holds its place for 150 s at most', (r) {
       r.server.deaf = true;
       for (var i = 0; i < 2; i++) {
         r.send('f$i', path: '/functions/v1/a', method: 'POST');
@@ -165,7 +166,29 @@ void main() {
       expect(r.server.calls, hasLength(2));
       r.s(0.2); // the hold ends, although the platform ignored the abort
       expect(r.server.calls, hasLength(3));
-      expect(isOutageShapedFailure(TimeoutException('request waited too long in line')), isTrue);
+    });
+    rig('three minutes in line, then an outage-shaped error', (r) {
+      r.server.auto = (c) => c.answer(200);
+      Object? error;
+      // The line is held by a server that names a time (renewed below), so slow mode stays out of it.
+      void hold() {
+        r.server.auto = (c) => c.answer(429, headers: {'retry-after': '30'});
+        r.send('screen', method: 'POST', bg: false);
+      }
+
+      hold();
+      RequestGate.background(() => unawaited(r.gate.get(_url.resolve('/rest/v1/t')).then<void>((_) {}, onError: (Object e) => error = e)));
+      r.async.flushMicrotasks();
+      for (var i = 0; i < 8; i++) {
+        r.s(20);
+        hold();
+      }
+      r.s(19.9);
+      expect(error, isNull);
+      r.s(0.2);
+      expect(error, isA<GateTimeout>());
+      expect(isOutageShapedFailure(error!), isTrue);
+      expect(r.gate.waiting, 0);
     });
     rig('waiting has an end', (r) {
       // The server names a time again and again: nothing is sent.
@@ -209,6 +232,14 @@ void main() {
     });
   });
 
+  test('a token that cannot be read stops nothing', () => fakeAsync((async) {
+        final server = _Server(async)..auto = (c) => c.answer(200);
+        final gate = RequestGate(server, liveToken: () => throw StateError('not started'));
+        int? status;
+        RequestGate.background(() => unawaited(gate.get(_url.resolve('/rest/v1/t')).then((r) => status = r.statusCode)));
+        async.flushMicrotasks();
+        expect(status, 200);
+      }));
   rig('the token is the one of the moment it is sent, of the same user only', (r) {
     for (var i = 0; i < 4; i++) {
       r.send('$i');
@@ -240,6 +271,17 @@ void main() {
       r.s(0.2);
       expect(r.server.calls[4].aborted, isTrue);
       expect(r.server.calls, hasLength(5));
+      expect(r.gate.running, 0);
+    });
+    rig('a write has 150 s, and says nothing about the server', (r) {
+      for (var i = 0; i < 3; i++) {
+        r.send('$i', method: 'POST');
+      }
+      r.s(149.9);
+      expect(r.done, isEmpty);
+      r.s(0.2);
+      expect(r.done, ['0 GateTimeout', '1 GateTimeout', '2 GateTimeout']);
+      expect(r.gate.slow, isFalse);
       expect(r.gate.running, 0);
     });
     rig('also on a platform that ignores the abort', (r) {
@@ -285,6 +327,14 @@ void main() {
       expect(r.server.calls[1].request.headers, r.server.calls[0].request.headers);
       expect(r.server.calls[1].request.headers['Accept'], 'application/json');
     });
+    rig('also a failure that is no ClientException, and it leaves wrapped', (r) {
+      r.server.auto = (c) => c.reply.completeError(const FormatException('handshake'));
+      r.send('a');
+      r.s(10);
+      expect(r.server.calls, hasLength(3));
+      expect(r.done, ['a GateException']);
+      expect(r.gate.running, 0);
+    });
     for (final status in [429, 500, 504, 524, 404]) {
       rig('not $status', (r) {
         r.server.auto = (c) => c.answer(status);
@@ -293,6 +343,12 @@ void main() {
         expect(r.server.calls, hasLength(1));
       });
     }
+    rig('a HEAD too', (r) {
+      r.server.auto = (c) => c.answer(503);
+      r.send('a', method: 'HEAD');
+      r.s(10);
+      expect(r.server.calls, hasLength(3));
+    });
     rig('never a write, and nothing inside once', (r) {
       r.server.auto = (c) => c.answer(503);
       for (final m in ['POST', 'PATCH', 'DELETE', 'PUT']) {
@@ -358,11 +414,11 @@ void main() {
       r.s(61);
       expect(r.gate.slow, isFalse);
     });
-    rig('nothing is refused, and waiting ends after a minute', (r) {
+    rig('nothing is refused: the next goes when the first is over', (r) {
       r.makeSlow();
       r.server.deaf = true;
-      r.send('a', method: 'POST');
-      r.send('b', method: 'POST');
+      r.send('a');
+      r.send('b');
       expect(r.server.calls, hasLength(1));
       r.s(45);
       expect(r.server.calls, hasLength(2));
@@ -404,6 +460,23 @@ void main() {
       expect(r.server.calls, hasLength(2));
       r.s(0.2);
       expect(r.server.calls, hasLength(3));
+    });
+    rig('a timer that fires early does not strand the queue', (r) {
+      r.send('a', method: 'POST');
+      r.answer(0, 503, headers: {'retry-after': '10'});
+      r.send('b');
+      r.back = const Duration(milliseconds: 3); // the clock is a little behind the timer
+      r.s(10.1);
+      expect(r.server.calls, hasLength(2));
+    });
+    rig('also from a function', (r) {
+      r.send('f', path: '/functions/v1/x', method: 'POST');
+      r.answer(0, 503, headers: {'retry-after': '20'});
+      r.send('b');
+      r.s(19.9);
+      expect(r.server.calls, hasLength(1));
+      r.s(0.2);
+      expect(r.server.calls, hasLength(2));
     });
     rig('a retry waits for it up to 10 s, else it is not sent', (r) {
       r.server.auto = (c) => c.answer(503, headers: {'retry-after': '8'});

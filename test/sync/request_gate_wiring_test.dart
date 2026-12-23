@@ -150,6 +150,19 @@ void main() {
     expect(wire.most, lessThanOrEqualTo(6));
   });
 
+  test('what ends a restore: the whole table', () {
+    bool ends(Object e, {bool history = true}) => SyncService.endsRestoreWithoutFanout(e, hasLocalHistory: history);
+    FunctionException f(int s) => FunctionException(status: s);
+    for (final e in <Object>[TimeoutException('x'), f(408), f(429), f(500), f(503), f(546)]) {
+      expect(ends(e), isTrue, reason: '$e');
+      expect(ends(e, history: false), isFalse, reason: '$e');
+    }
+    expect(ends(f(0), history: false), isTrue);
+    for (final e in <Object>[f(400), f(401), f(404), f(499), Exception('No active session. Please sign in again.')]) {
+      expect(ends(e), isFalse, reason: '$e');
+    }
+  });
+
   test('nothing answers at all: failed, also without history', () async {
     await connect(gated: true);
     wire.answer = (_) => -1;
@@ -214,18 +227,20 @@ void main() {
   });
 
   test('the ceiling of one op: 45 s, and 5 min behind the gate', () => fakeAsync((async) {
-        Duration ended({required bool gated}) {
+        Duration ended({required bool gated, bool background = true}) {
           RequestGate.current = gated ? RequestGate(_Wire()) : null;
           final from = async.elapsed;
           Duration? at;
-          SyncService.applyRestoreCeiling(Completer<void>().future, enabled: true)
+          void run() => SyncService.applyRestoreCeiling(Completer<void>().future, enabled: true)
               .catchError((Object _) => at = async.elapsed - from);
+          background ? RequestGate.background(run) : run();
           async.elapse(const Duration(minutes: 10));
           return at!;
         }
 
         expect(ended(gated: false), const Duration(seconds: 45));
         expect(ended(gated: true), const Duration(minutes: 5));
+        expect(ended(gated: true, background: false), const Duration(seconds: 45));
       }));
 
   for (final (name, status) in [('503', 503), ('520', 520), ('a network error', -1), ('504', 504)]) {
@@ -242,10 +257,23 @@ void main() {
 
   test('the probe asks once, and past a full line', () async {
     await connect(gated: true);
-    wire.answer = (_) => 503;
+    wire.answer = (r) => r.url.path.endsWith('/users') ? 503 : null;
+    final held = [for (var i = 0; i < 6; i++) h.server.hold('full', method: 'POST')];
     final client = SupabaseService.instance.client;
+    RequestGate.background(() {
+      for (var i = 0; i < 6; i++) {
+        unawaited(client.from('full').insert({'i': i}).then<void>((_) {}, onError: (Object _) {}));
+      }
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(RequestGate.current!.waiting, 2);
     expect(await RequestGate.background(() => probeBackendWithClient(client, kTestUserId)), isFalse);
-    expect(wire.sent, ['GET users']);
+    expect(wire.count('GET users'), 1);
+    expect(held, hasLength(6));
+    h.server.releaseAllHolds();
+    while (RequestGate.current!.running > 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
   });
 
   test('what wakes the screens is not background work', () async {
@@ -274,13 +302,13 @@ void main() {
 
       const names = [
         'daily-snapshot', 'restore-user-snapshot', 'verify-subscription', 'get-community-review-items', //
-        'create-razorpay-order', 'redeem-referral', 'delete-account', 'log-client-error',
+        'create-razorpay-order', 'redeem-referral', 'delete-account', 'weekly-report', 'log-client-error',
         'verify-payment', 'ai-proxy', 'ai-media-proxy', 'something-new',
       ];
       expect(by(names), {
         FunctionRetryKind.gentle: names.sublist(0, 4),
-        FunctionRetryKind.never: names.sublist(4, 8),
-        FunctionRetryKind.coldStart: names.sublist(8),
+        FunctionRetryKind.never: names.sublist(4, 9),
+        FunctionRetryKind.coldStart: names.sublist(9),
       });
     });
     Future<int> sends(String name, {int status = 503}) async {

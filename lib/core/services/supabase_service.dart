@@ -613,6 +613,7 @@ class SupabaseService {
       'create-razorpay-order' ||
       'redeem-referral' ||
       'delete-account' ||
+      'weekly-report' ||
       'log-client-error' =>
         FunctionRetryKind.never,
       _ => FunctionRetryKind.coldStart,

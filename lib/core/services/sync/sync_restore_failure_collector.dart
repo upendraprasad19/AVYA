@@ -5,7 +5,7 @@ part of '../sync_service.dart';
 //
 // WHY A ZONE, AND WHY AT THE FUNNEL. Every `_restoreXxx` op catches its own
 // error, calls `_reportSyncFailure(opType: 'restore_<x>')` and RETURNS NORMALLY;
-// only the 45 s per-op ceiling in `_safeRestoreOp` ever reaches that wrapper's
+// only the per-op ceiling in `_safeRestoreOp` (45 s; 5 min behind the gate) ever reaches that wrapper's
 // own catch. A "failed critical op" set read from `_safeRestoreOp` is therefore
 // blind to nearly every real failure. `_reportSyncFailure` is the single funnel
 // (in-op swallow AND the ceiling), so the collector hooks it. The sink is a ZONE

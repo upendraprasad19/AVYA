@@ -2643,7 +2643,9 @@ class SyncService {
   ///     finish its writes (the next inter-step check then returns cancelled) — safe
   ///     because every restore write is additive/local-wins and the next login
   ///     re-restores. (B-pass P2 — accurate inter-step semantics.)
-  ///   • `null` — a FAULT (H-1/H-2 fail-closed: callFunction throw / non-200 /
+  ///   • [RestoreResult.failed] — the server is in trouble
+  ///     ([endsRestoreWithoutFanout], scale phase 2a): no fan-out on top of it.
+  ///   • `null` — a FAULT (H-1/H-2 fail-closed: any other throw / non-200 /
   ///     non-Map data / `schema_version != 1` / `tables` not a Map / ANY of the
   ///     29 expected keys ABSENT). The caller falls through to the verbatim
   ///     legacy fan-out THIS pass (a present key with a null/[] value is a
@@ -3248,9 +3250,9 @@ class SyncService {
   /// Diagnose b7e4c1.
   static const Duration restoreOpTimeout = Duration(seconds: 45);
 
-  /// The same ceiling behind the [RequestGate] (scale phase 2a). An op now waits
-  /// in line too, so this is only a backstop: every request has its own 45 s from
-  /// the moment it is sent, and its own limit for the wait.
+  /// The same ceiling for background work behind the [RequestGate] (scale phase
+  /// 2a). Such an op waits in line too, so this is only a backstop: every request
+  /// has its own limit from the moment it is sent, and one for the wait.
   static const Duration gatedRestoreOpTimeout = Duration(minutes: 5);
 
   static bool get _restoreOpTimeoutEnabled {
@@ -3283,9 +3285,9 @@ class SyncService {
     required bool enabled,
   }) =>
       enabled
-          ? task.timeout(RequestGate.current == null
-              ? restoreOpTimeout
-              : gatedRestoreOpTimeout)
+          ? task.timeout(RequestGate.waitsHere
+              ? gatedRestoreOpTimeout
+              : restoreOpTimeout)
           : task;
 
   /// The telemetry `reason` a failed restore step is reported under.

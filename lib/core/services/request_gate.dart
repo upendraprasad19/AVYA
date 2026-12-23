@@ -58,13 +58,16 @@ class RequestGate extends http.BaseClient {
   static const int functionLimit = 2;
   static const int maxRetries = 2;
 
-  /// From the SEND. Today's `restoreOpTimeout`.
-  static const Duration restTimeLimit = Duration(seconds: 45);
+  /// A read, from the SEND. Today's `restoreOpTimeout`.
+  static const Duration readTimeLimit = Duration(seconds: 45);
+
+  /// A write gets far longer: cut off, it would be sent again whole at the next
+  /// pass, and on a slow line that never ends.
+  static const Duration writeTimeLimit = Duration(seconds: 150);
 
   /// How long a function may keep its place. Its caller has its own limit.
   static const Duration functionHold = Duration(seconds: 150);
   static const Duration maxWait = Duration(minutes: 3);
-  static const Duration maxWaitSlow = Duration(seconds: 60);
   static const Duration maxRetryAfter = Duration(seconds: 30);
 
   /// A retry waits this long at most for a server that names a time.
@@ -91,6 +94,9 @@ class RequestGate extends http.BaseClient {
       runZoned(body, zoneValues: {_onceKey: true});
 
   static bool get _isBackground => Zone.current[_backgroundKey] == true;
+
+  /// Whether what is sent from HERE waits its turn.
+  static bool get waitsHere => current != null && _isBackground;
 
   final http.Client _inner;
   final String? Function()? _liveToken;
@@ -152,7 +158,8 @@ class RequestGate extends http.BaseClient {
       throw GateTimeout(e, request.url);
     } on http.RequestAbortedException {
       rethrow;
-    } on http.ClientException catch (e) {
+    } on Exception catch (e) {
+      // Also what is no ClientException, e.g. a failed TLS handshake.
       throw GateException(e, request.url);
     }
     if (response.statusCode != 503 && response.statusCode != 520) return response;
@@ -168,8 +175,9 @@ class RequestGate extends http.BaseClient {
 
   Future<http.StreamedResponse> _sendRest(
       http.Request request, bool background) async {
-    final mayRetry = (request.method == 'GET' || request.method == 'HEAD') &&
-        Zone.current[_onceKey] != true;
+    final isRead = request.method == 'GET' || request.method == 'HEAD';
+    final mayRetry = isRead && Zone.current[_onceKey] != true;
+    final limit = isRead ? readTimeLimit : writeTimeLimit;
     final since = _clock();
     for (var attempt = 0;; attempt++) {
       final release = background
@@ -177,13 +185,13 @@ class RequestGate extends http.BaseClient {
           : null;
       final http.StreamedResponse response;
       try {
-        response = await _exchange(request, background ? restTimeLimit : null);
+        response = await _exchange(request, background ? limit : null);
       } on http.RequestAbortedException {
         rethrow;
       } on TimeoutException {
-        _spend(force: true);
+        if (isRead) _spend(force: true);
         rethrow;
-      } on http.ClientException {
+      } on Exception {
         release?.call();
         if (!mayRetry || attempt >= maxRetries || !_spend()) rethrow;
         await _pause(attempt);
@@ -349,6 +357,11 @@ class RequestGate extends http.BaseClient {
   }
 
   void _pump() {
+    // A timer may fire a moment early: then the pause still holds, and only this
+    // line would wake the queue again.
+    if (_paused && !(_notBeforeTimer?.isActive ?? false)) {
+      _notBeforeTimer = Timer(const Duration(milliseconds: 5), _pump);
+    }
     _rest.pump(this);
     _functions.pump(this);
     _updateBanner();
@@ -369,19 +382,27 @@ class RequestGate extends http.BaseClient {
   /// The token on [request] is another user's than the one signed in now: it was
   /// written before the wait.
   bool _isStale(http.Request request) {
-    final live = _liveToken;
-    if (live == null) return false;
+    if (_liveToken == null) return false;
     final sub = subjectOf(request.headers['Authorization']);
-    return sub != null && sub != subjectOf(live());
+    return sub != null && sub != subjectOf(_tokenNow());
   }
 
   /// The token was put on the request before it waited, and may have run out
   /// since. Only ever replaced by a token of the SAME user.
   void _renewToken(http.Request copy) {
-    final now = _liveToken?.call();
+    final now = _tokenNow();
     final sub = subjectOf(copy.headers['Authorization']);
     if (now != null && sub != null && sub == subjectOf(now)) {
       copy.headers['Authorization'] = 'Bearer $now';
+    }
+  }
+
+  /// Never throws: this runs while a place is being given back.
+  String? _tokenNow() {
+    try {
+      return _liveToken?.call();
+    } catch (_) {
+      return null;
     }
   }
 
@@ -435,7 +456,7 @@ class _Lane {
     front ? queue.insert(0, waiter) : queue.add(waiter);
     pump(gate);
     if (waiter.grant.isCompleted) return waiter.grant.future;
-    final max = gate._slow ? RequestGate.maxWaitSlow : RequestGate.maxWait;
+    const max = RequestGate.maxWait;
     final left = max - gate._clock().difference(since);
     waiter.timer = Timer(left.isNegative ? Duration.zero : left,
         () => _drop(gate, waiter, TimeoutException('request waited too long in line', max)));

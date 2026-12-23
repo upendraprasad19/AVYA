@@ -130,6 +130,17 @@ void main() {
       expect(calls, 0);
     });
 
+    test('scale 2a: capped at one re-send, after the longest wait', () async {
+      final waits = <int>[];
+      var calls = 0;
+      final r = await AiService.retryHttpColdStart(() async {
+        calls++;
+        return _http(503);
+      }, functionName: 'ai-proxy', maxColdStartRetries: 1, sleep: (d) async => waits.add(d.inSeconds));
+      expect([r.statusCode, calls], [503, 2]);
+      expect(waits, [12]);
+    });
+
     test('B9: expiry during a cold-start back-off stops the next attempt', () async {
       final b = CoachCallBudget();
       var calls = 0;

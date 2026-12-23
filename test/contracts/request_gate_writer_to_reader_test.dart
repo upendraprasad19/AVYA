@@ -36,6 +36,13 @@ void main() {
     });
   });
 
+  test('what background work wakes on a screen is marked as foreground', () {
+    expect(_count('$services/sync_service.dart', 'RequestGate.foreground('), 3); // tick, restore-complete, nutrition slots
+    expect(_code('$services/sync_service.dart'), contains('RequestGate.foreground(() => _restoreCompleteController.add(null))'));
+    expect(_code('$services/sync_service.dart'), contains('RequestGate.foreground(NutritionWriteService.invalidateAfterSync)'));
+    expect(_code('$services/sync/sync_nutrition.dart'), contains('RequestGate.foreground(NutritionWriteService.invalidateAfterSync)'));
+  });
+
   test('the coach, a photo and a prediction are sent again once at most', () {
     expect(_count('$services/ai_service.dart', 'maxColdStartRetries: _coachResends'), 4);
   });

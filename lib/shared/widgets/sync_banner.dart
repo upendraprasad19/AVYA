@@ -2,7 +2,8 @@
 ///
 /// Rendered at the top of screens where the user is likely to notice
 /// and care — Home and Profile. Zero height when sync is idle, so it
-/// doesn't disturb the layout when nothing's pending.
+/// doesn't disturb the layout when nothing's pending; the one exception is
+/// background work that waits for a struggling server ([_SlowBanner]).
 ///
 /// Copy rules (docs/architecture/ai.md): no "restart the app" — map to
 /// actionable user copy only.
@@ -113,20 +114,23 @@ class _SlowBanner extends StatelessWidget {
                   bottom: BorderSide(color: AppColors.border, width: 1),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.hourglass_bottom_rounded,
+                  const Icon(Icons.hourglass_bottom_rounded,
                       size: 16, color: AppColors.accent),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'Slow connection. Your data is safe.',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.accent,
+                    child: Semantics(
+                      liveRegion: true,
+                      child: const Text(
+                        'Slow connection. Your data is safe.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.accent,
+                        ),
                       ),
                     ),
                   ),

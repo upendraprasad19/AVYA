@@ -127,7 +127,7 @@ const Set<String> kNotSweptOpTypes = {
 /// `_reportSyncFailure` also receives restore, onboarding and
 /// bookkeeping failures. Only a PUSH failure that the sweep re-sends can be fixed
 /// by re-running it. `restore_sync_*` is a push op wrapped by `_safeRestoreOp` in
-/// `weeklyFullSync` that hit its 45 s ceiling; [kNotSweptOpTypes] are excluded.
+/// `weeklyFullSync` that hit its ceiling (45 s; 5 min behind the request gate); [kNotSweptOpTypes] are excluded.
 bool isPushFailureOpType(String opType) {
   if (kNotSweptOpTypes.contains(opType)) return false;
   return opType == 'weekly_full_sync' ||

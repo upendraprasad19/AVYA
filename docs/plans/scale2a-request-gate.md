@@ -15,25 +15,27 @@ round 1 found real ways to lose an unsent edit; **2c** ai-proxy (45 s limit, ref
 ### 2.1 `RequestGate` (`lib/core/services/request_gate.dart`)
 An `http.BaseClient` around the platform client, handed to `Supabase.initialize(httpClient:)` with `PostgrestClientOptions(retryEnabled: false)`. Found in the browser check: supabase 2.16 drops that option
 for `client.from(..)`, so every read was still sent four times. The gate therefore hands a final failure on in a shape postgrest does not repeat: 503 and 520 as 502 with the same body, errors as an abort that reads like its cause. The Dio paths (`_directHttpCall`, `_directMediaHttpCall`) do not pass it: foreground, unchanged.
-- **Background** is a zone flag, `RequestGate.background(body)`, set at `checkAndSync`, `restoreFromCloudForUser`, `syncWorkoutDataNow`, `syncNutritionDataNow`, `weeklyFullSync`, `pushSnapshotNow`. Anything unmarked never waits, so a
+- **Background** is a zone flag, `RequestGate.background(body)`, set where the work is STARTED, so no method body changes: the coalescer (every push after a write, the daily summary), the launch `checkAndSync`, the full restore, the retry
+  sweep. The three direct `...Now()` calls (onboarding, coach memory, a migrator) stay unmarked: somebody waits for them. Anything unmarked never waits, so a
   forgotten root is harmless. `RequestGate.foreground(body)` clears it where background work wakes the screen (`bumpRestoreCompleted`, the restore-complete stream).
 - **At most 4 background reads and writes at once**, first in, first out (`/rest/v1/`), and 2 background functions in a lane of their own, so one hung function cannot hold up the reads. Never gated, also inside the flag: `/auth/v1/` (a refresh inside a waiting request would deadlock), `/storage/v1/`,
   `log-client-error` and `client_errors` (telemetry must not queue behind the trouble it reports).
-- **A place is always given back.** `/rest/v1/`: the gate reads the whole body itself (postgrest does so anyway) and gives the place back in `finally`; 45 s from the SEND, then the request is aborted. Functions: given back when
+- **A place is always given back.** `/rest/v1/`: the gate reads the whole body itself (postgrest does so anyway) and gives the place back in `finally`; a read has 45 s from the SEND, a write 150 s, then it is aborted. Functions: given back when
   the headers arrive, at the latest after 150 s, and the request is aborted then. 45 s is today's `restoreOpTimeout`: a single read that took longer failed before too.
-- **Waiting**: at most 3 min in the queue (60 s in slow mode), then a `TimeoutException` (outage-shaped already). The caller's own abort trigger removes the entry; app code uses `.timeout()`, which does not, so an abandoned entry
+- **Waiting**: at most 3 min in the queue, then a `TimeoutException` (outage-shaped already). The caller's own abort trigger removes the entry; app code uses `.timeout()`, which does not, so an abandoned entry
   may still be sent, as an abandoned request is today. An entry whose token belongs to another user than the live one is refused when its turn comes; a token of the same user is replaced by the current one, because it may have run out in line.
 - **Retry**: GET and HEAD on `/rest/v1/`, foreground too (it replaces the library's); on 502, 503, 520 or a network error (504 and 524 mean a slow query); at most 2, after a random 0 to 1 s and 0 to 3 s. Not after the time limit (a slow
   query sent again triples the load), not on 429. The place is given back while it waits, and the retry goes to the front of the queue within the same waiting limit. A new `AbortableRequest` with the same url, headers and flags is built for each attempt. `RequestGate.once(body)`: the reachability probe.
-- **Slow mode instead of a circuit breaker.** A bucket of 3, +0.1 per answered request (any status but a gateway's) and +1 per minute, one per retry or time limit. Empty means slow mode: no retry and ONE background request at a time, until the bucket holds 1
+- **Slow mode instead of a circuit breaker.** A bucket of 3, +0.1 per answered request (any status but a gateway's) and +1 per minute, one per retry or read that hit the time limit. Empty means slow mode: no retry and ONE background request at a time, until the bucket holds 1
   again. Nothing is refused, so an offline phone, one broken table or a wrong guess costs time, not data, and neither the 1c retry nor `SyncRetryController` needs to know. This is the founder's 10 % budget and cool-down.
 - **`Retry-After`** on 503 or 429 from any gated request: no background request is sent before it, capped at 30 s. On the web the header is visible only if the server exposes it; absent means no pause.
-- `ValueNotifier<bool> slow` feeds `SyncBanner`: "Slow connection. Your data is safe on this phone." Only while a request waits in slow mode, below the queued and paused states.
+- `ValueNotifier<bool> slow` feeds `SyncBanner`: "Slow connection. Your data is safe." Only while a request waits in slow mode, below the queued and paused states.
 ### 2.2 The ceiling of `_safeRestoreOp`
-45 s from the start of the op would now include the queue. With the gate on it is a backstop of 5 min: each request has its own limit and its own waiting limit. `restoreOpTimeout`
+45 s from the start of the op would now include the queue. For background work with the gate on it is a backstop of 5 min: each request has its own limit and its own waiting limit. `restoreOpTimeout`
 stays 45 s for the switch.
 ### 2.3 `callFunction`
-- `daily-snapshot`, `restore-user-snapshot`, `verify-subscription`, `get-community-review-items`, `admin-dashboard-data`: at most 2 re-sends, random 0 to 1 s and 0 to 3 s, `Retry-After` obeyed up to 10 s.
+- `daily-snapshot`, `restore-user-snapshot`, `verify-subscription`, `get-community-review-items`: at most 2 re-sends, random 0 to 1 s and 0 to 3 s. In the background
+  they obey `Retry-After` by waiting at the gate; functions_client does not hand the header to the caller. `admin-dashboard-data` keeps its cap of one.
 - Chat, photo turns and predictions: `maxColdStartRetries: 1` (new for them; the food calls have it since OI-428): one re-send after 12 s, none when the handler itself answered. A cold start took up to 20 s (c01d57), so the wait stays long. Same in `retryHttpColdStart`.
 - `create-razorpay-order`, `redeem-referral`, `delete-account`, the weekly report, `log-client-error`: one send.
 - Unchanged, and the default for anything not named: `verify-payment` (the money is taken: 2, 6, 12 s), every `spendsQuotaPerCall`, the food, scan and cart cap, the custom-food estimate, the storage race.
@@ -71,3 +73,8 @@ advice to cut: the budget and `Retry-After`, both asked for by the founder. Wron
 **Round 2 (2026-12-23, one fresh seat, needs changes).** Taken: status 0 counts as server trouble; a function lane; refusal of another user's entry; longer waiting and a 5 min backstop, because a healthy server at 30 s per read would have lost
 reads that succeed today; a smaller set of retried statuses; refill over time; `Retry-After` at most 30 s; the correction about chat; the unnamed tests. Not taken: giving up at once on a new phone when the single call times out, because
 that call is the heaviest one (max 75 s measured) and small reads often still work; dropping the banner, which the founder asked for.
+
+**Code review (2026-12-23, two seats on the built change, no P0 or P1).** Taken: a write has 150 s and does not count against the server (cut at 45 s it would be sent again whole, for ever, on a slow line); every kind of failure leaves
+wrapped, a TLS failure too; the longer ceiling only for background work; a queue that a timer fired early for wakes up again; the weekly report is sent once; tests for the banner, the foreground marks, the coach cap, 408, 429 and the wait.
+Removed: the shorter wait in slow mode, which could never matter. Not taken: a longer wait before the reload function is called again (no cold start of it in 30 days of logs, and 1c's retry follows). Telemetry's `error_code` now reads
+GateTimeout or GateException for reads and writes; no alert is keyed on the old names.
