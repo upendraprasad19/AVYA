@@ -229,8 +229,23 @@ class ProposalCopy {
   static const String calorieNotSaved =
       'That went wrong. Your target stays as it was.';
 
+  // ── N6: food in the log on a few days a week (AS4a-5) ──
+  static const String n6Reason =
+      'Your weight has not moved toward your goal lately, and your food log is '
+      'too thin to say why.';
+
+  /// [weeks]: after how many of them a first reading comes.
+  static String n6Change({required int days, required int weeks}) =>
+      'Food at two or more meals, on $days days a week, one of them at a '
+      'weekend. After about $weeks weeks of that, your logs can show about how '
+      'many calories keep your weight level.';
+  static const String n6Note = 'Nothing in your plan changes.';
+  static String n6Ask(int days) => 'LOG $days DAYS A WEEK';
+  static const String n6Done =
+      "Noted. Your Captain's Log counts the days, under What's coming.";
+
   // The line in the Captain's Log while a correction is stored, and the way
-  // back.
+  // back (AS4a-4).
   static String burnLine(int pct) =>
       'Your calorie target follows your own logs: it is made for a burn '
       '${pct.abs()}% ${pct < 0 ? 'under' : 'over'} the formula.';

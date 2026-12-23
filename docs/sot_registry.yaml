@@ -6690,7 +6690,7 @@ concepts:
         method: nutritionHistoryProvider / buildNutritionHistoryData
         semantic: historical-series
         fields_read: [via buildNutritionDays]
-        notes: Watches the auth token (own '<anon>' guard), the restore tick, dailyNutritionProvider, macroTargetsProvider, waterIntakeProvider, weightHistoryProvider, waterNumbersProvider, calendarWeekProvider.
+        notes: burnCandidateProvider (lib/features/profile/providers/proposals_provider.dart, AS4a-5) selects one bool from it, whether the last two weeks hold what N6 asks for. Watches the auth token (own '<anon>' guard), the restore tick, dailyNutritionProvider, macroTargetsProvider, waterIntakeProvider, weightHistoryProvider, waterNumbersProvider, calendarWeekProvider.
       - file: lib/features/nutrition/screens/nutrition_history_screen.dart
         line_range: 1-9999
         method: NutritionHistoryScreen (widgets/history/*)

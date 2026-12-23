@@ -90,6 +90,8 @@ class ProposalCards extends ConsumerWidget {
                   FutureOr<bool> accept() => switch (code) {
                         ProposalCode.n2 || ProposalCode.n5 =>
                           _setCalories(context, p, payload, record),
+                        ProposalCode.n6 => _recordAndSay(
+                            context, record, ProposalCopy.n6Done),
                         ProposalCode.t1 => _moveDays(context, p, record),
                         ProposalCode.t2 => _planShorter(context, p, record),
                         ProposalCode.n3 => _openNewPlan(context, record,
@@ -142,6 +144,14 @@ bool _recordAfter(
         .decide(p.code, p.key, ProposalDecisionKind.stop);
   }
   return recorded;
+}
+
+/// N6: nothing changes but the record; the line says where the days are counted.
+bool _recordAndSay(
+    BuildContext context, bool Function() record, String done) {
+  if (!record()) return false;
+  if (context.mounted) showProposalLine(context, done);
+  return true;
 }
 
 /// N3 and N4: the record, then the Diet Plan with a new plan: with a saved one

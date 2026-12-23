@@ -319,7 +319,10 @@ pending:
     flip_commit: null
     note: >
       AS4a-4, N2 and N5, the calorie card, plan docs/plans/athlete-state-as4a4-burn-cards.md (three plan reviews;
-      B-pass before the merge). OFF (default), or with enable_proposals or enable_goal_change_stamp OFF: no card and
+      B-pass before the merge), and AS4a-5, N6, the ask to log, plan docs/plans/athlete-state-as4a5-ask-to-log.md
+      (two plan reviews; the same B-pass). N6 reads the forecast's kind, so this flag goes on after
+      enable_one_forecast: before that Home does not say what the card says. The founder also confirms that a user
+      without PRO gets N6 while their first correction is free. OFF (default), or with enable_proposals or enable_goal_change_stamp OFF: no card and
       no reading for one (test/contracts/calorie_card_behavioral_test.dart). NOT behind the flag: a stored correction
       counts, and its line with USE THE FORMULA shows in the Captain's Log, so whoever has one can undo it. The
       accepts sync and the switch is per device, which principle 6 allows only because the debug dev panel is its

@@ -82,13 +82,16 @@ bool needsWeeklyCheck(ProposalCode code) => switch (code) {
 
 /// Whether a user can get [code] at all. [firstCorrectionFree]
 /// (`firstCorrectionIsFree`, burn_correction_accepts.dart): a user without PRO gets
-/// their first calorie correction too, once (founder, 2026-12-23).
+/// their first calorie correction too, once (founder, 2026-12-23), and until then
+/// the ask that leads to it (N6, AS4a-5).
 bool availableTo(ProposalCode code,
         {required bool pro, required bool firstCorrectionFree}) =>
     pro ||
     !needsWeeklyCheck(code) ||
     (firstCorrectionFree &&
-        (code == ProposalCode.n1 || code == ProposalCode.n2));
+        (code == ProposalCode.n1 ||
+            code == ProposalCode.n2 ||
+            code == ProposalCode.n6));
 
 /// The [candidates] that may be raised: one this user can get ([pro]), and a
 /// real one only once the user's own decisions have been read from the cloud

@@ -24,6 +24,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/profile/providers/daily_burn_provider.dart';
+import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
@@ -193,6 +194,16 @@ void main() {
       return c
           .read(proposalsProvider)
           .where((p) => p.code == ProposalCode.n2 || p.code == ProposalCode.n5)
+          .firstOrNull;
+    }
+
+    /// The ask for food in the log, as the card's list has it.
+    Proposal? ask() {
+      again();
+      c.invalidate(proposalsProvider);
+      return c
+          .read(proposalsProvider)
+          .where((p) => p.code == ProposalCode.n6)
           .firstOrNull;
     }
 
@@ -436,6 +447,157 @@ void main() {
       expect(broken.read(proposalCandidatesProvider), isNotEmpty);
     });
 
+    // ── The ask for food in the log (AS4a-5) ──
+
+    /// Weigh-ins every day as before; food at two meals only on [days].
+    Future<void> foodOn(Iterable<int> days, {double kcal = 2100}) async {
+      await HiveService.instance.nutritionBox.clear();
+      await HiveService.instance.nutritionBox.putAll({
+        for (final d in days) ...{
+          'nlog_l_$d': mealRow(key(d), 'lunch', ['Rice'], kcal: kcal / 2),
+          'nlog_d_$d': mealRow(key(d), 'dinner', ['Roti'], kcal: kcal / 2),
+        },
+      });
+    }
+
+    /// Sundays: day 0 is a Monday.
+    Iterable<int> sundays(int from, int to) =>
+        [for (var d = from; d <= to; d++) if (d % 7 == 6) d];
+
+    test('a weight that stands still and food on Sundays alone: the ask, for '
+        'free and PRO', () async {
+      await foodOn(sundays(-60, 0));
+      expect(c.read(goalForecastProvider)!.forecast.kind, ForecastKind.notMoving);
+      final p = raised()!;
+      expect((p.code, p.key), (ProposalCode.n6, 'n6'));
+      expect(
+          p.reason,
+          'Your weight has not moved toward your goal lately, and your food log '
+          'is too thin to say why.');
+      expect(p.fullChange, contains('on 3 days a week'));
+      expect(p.fullChange, contains('about 5 weeks'));
+      expect(p.askLabel, 'LOG 3 DAYS A WEEK');
+      expect(p.note, 'Nothing in your plan changes.');
+      expect(p.gentleChange, isNull);
+      expect(p.payload, isEmpty);
+      expect(ask(), isNotNull);
+      await pro(true);
+      expect(ask(), isNotNull);
+    });
+
+    test('someone gaining who does not gain is asked too; a weight that moves '
+        'is not', () async {
+      await foodOn(sundays(-60, 0));
+      await setProfile(
+          {'primary_goal': 'build_muscle', 'target_weight_kg': 86.0});
+      expect(raised()?.code, ProposalCode.n6);
+      await setProfile();
+      expect(raised()?.code, ProposalCode.n6);
+      await HiveService.instance.healthBox.clear();
+      await live(-60, 0, rate: -0.4);
+      await foodOn(sundays(-60, 0));
+      expect(raised(), isNull);
+    });
+
+    test('whoever logs three days a week by now is not asked, and a meal that '
+        'changes no answer builds nothing again', () async {
+      // Sunday, Tuesday and Thursday of the last two weeks.
+      await foodOn([...sundays(-60, 0), -4, -6, -11, -13]);
+      expect(raised(), isNull);
+      await foodOn([...sundays(-60, 0), -4, -6, -11]);
+      expect(raised()?.code, ProposalCode.n6);
+      var built = 0;
+      final sub = c.listen(burnCandidateProvider, (_, _) => built++);
+      addTearDown(sub.close);
+      await HiveService.instance.nutritionBox.put(
+          'nlog_x', mealRow(key(-3), 'lunch', ['Rice'], kcal: 500));
+      c
+        ..invalidate(dailyNutritionProvider)
+        ..invalidate(nutritionHistoryProvider);
+      expect(c.read(burnCandidateProvider)?.code, ProposalCode.n6);
+      expect(built, 0);
+      await foodOn([...sundays(-60, 0), -4, -6, -11, -13]);
+      c
+        ..invalidate(dailyNutritionProvider)
+        ..invalidate(nutritionHistoryProvider);
+      expect(c.read(burnCandidateProvider), isNull);
+      await c.pump();
+      expect(built, 1);
+    });
+
+    test('not in the 28 days after a new target, nor once the free correction '
+        'is used without PRO', () async {
+      await pro(true);
+      await accept(-5);
+      Future<void> thin(int day) async {
+        onDay(day);
+        await live(1, day);
+        await foodOn(sundays(-60, day));
+      }
+
+      // The way back may speak after 14 days; the ask may not either way.
+      await thin(13);
+      expect(raised(), isNull);
+      await thin(28);
+      expect(raised()?.code, ProposalCode.n6);
+      await pro(false);
+      expect(raised(), isNull);
+    });
+
+    test('no burn is shown, signed out, before the restore, a switch off: '
+        'none', () async {
+      await foodOn(sundays(-60, 0));
+      expect(raised()?.code, ProposalCode.n6);
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      expect(raised(), isNull);
+      for (final t in ['<anon>', _other]) {
+        c.read(token.notifier).set(t);
+        c.read(authUserIdTokenProvider);
+        await c.pump();
+        // A change of user takes the marker of the restore away.
+        SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+        expect(raised(), isNull, reason: t);
+      }
+      c.read(token.notifier).set(kTestUserId);
+      c.read(authUserIdTokenProvider);
+      await c.pump();
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      expect(raised(), isNotNull);
+      await setProfile({'date_of_birth': '2010-01-05'});
+      expect(raised(), isNull, reason: 'a user of 16');
+      await setProfile();
+      expect(raised()?.code, ProposalCode.n6);
+      await BurnCorrectionFlag.debugSet(false);
+      expect(raised(), isNull);
+    });
+
+    test('an answer holds it 14 days, "stop" until it is turned on', () async {
+      await foodOn(sundays(-60, 40));
+      await HiveService.instance.healthBox.clear();
+      await HiveService.instance.healthBox.putAll({
+        for (var d = -60; d <= 40; d++)
+          'weight_${key(d)}': {
+            'type': 'weight_log',
+            'date': key(d),
+            'weight_kg': 80.0,
+          },
+      });
+      void answer(ProposalDecisionKind kind) => c
+          .read(proposalDecisionsProvider.notifier)
+          .decide(ProposalCode.n6, 'n6', kind);
+      answer(ProposalDecisionKind.notNow);
+      onDay(13);
+      expect(ask(), isNull);
+      onDay(14);
+      expect(ask(), isNotNull);
+      answer(ProposalDecisionKind.stop);
+      onDay(35);
+      expect(ask(), isNull);
+      answer(ProposalDecisionKind.resume);
+      expect(ask(), isNotNull);
+      await HiveService.instance.userBox.flush();
+    });
+
     // ── The tap ──
 
     Future<void> pump(WidgetTester tester, List<Widget> children) async {
@@ -518,6 +680,28 @@ void main() {
           tester.widget<Text>(line).data,
           'Your calorie target follows your own logs: it is made for a burn '
           '10% under the formula.');
+    });
+
+    testWidgets('the ask: recorded, no gate, nothing of the profile written, '
+        'and the line says where the days are counted', (tester) async {
+      await tester.runAsync(() => foodOn(sundays(-60, 0)));
+      again();
+      await pump(tester, one);
+      final before = profile();
+      expect(find.text('LOG 3 DAYS A WEEK'), findsOneWidget);
+      expect(gentle, findsNothing);
+      await tester.tap(full);
+      await settle(tester, () => log().isNotEmpty);
+      expect((log().single.code, log().single.kind),
+          (ProposalCode.n6, ProposalDecisionKind.accepted));
+      expect(log().single.payload, isEmpty);
+      expect(profile(), before);
+      expect(
+          find.text("Noted. Your Captain's Log counts the days, under What's "
+              'coming.'),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('proposal_n6')), findsNothing);
+      expect(find.byType(PaywallSheet), findsNothing);
     });
 
     testWidgets('Gentle stores and records the half', (tester) async {

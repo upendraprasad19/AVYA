@@ -4,6 +4,9 @@
 //
 // The rule in one line: the weight does not go as planned, the logs say clearly
 // that it holds on another number than the target assumes, and the pace stays.
+//
+// AS4a-5 (docs/plans/athlete-state-as4a5-ask-to-log.md): and when to ask for
+// food in the log, because the logs cannot say.
 
 import 'dart:math' as math;
 
@@ -11,6 +14,8 @@ import 'package:icanbefitter/core/utils/bmr_calculator.dart';
 import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 import 'package:icanbefitter/core/utils/target_inputs.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart';
+import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
+    show LoggingWeek, kGoodLoggingDaysAskPerWeek, meetsLoggingAsk;
 
 import 'burn_correction.dart';
 import 'calorie_safety.dart';
@@ -193,3 +198,41 @@ BurnProposal? burnProposalOf(
   if (inForce > 0 && !up) return (math.max(0, to), logs);
   return (to, logs);
 }
+
+/// Whether the last two blocks of 7 days of a `LoggingConsistency` both hold
+/// what N6 asks for. False with less than two of them.
+bool logsAsAsked(List<LoggingWeek> weeks) =>
+    weeks.length >= 2 &&
+    weeks
+        .sublist(weeks.length - 2)
+        .every((w) => meetsLoggingAsk(w) && w.weekendGoodDay);
+
+/// N6: whether to ask for food on a few days a week. [notMoving]: the app says
+/// that the weight does not move toward the goal (`ForecastKind.notMoving`).
+/// [reading] is this week's, null for whom no burn is shown; it must lack food:
+/// not weigh-ins, and not of someone who logs, but some days far more than
+/// others. Its `spread` may name the weigh-ins of the longest window; where the
+/// weight is known not to move, those of the last four weeks are enough, and
+/// what they lack is food. [asAsked]: [logsAsAsked] of today.
+bool logAskDue({
+  required bool notMoving,
+  required DailyBurn? reading,
+  required bool asAsked,
+}) =>
+    notMoving &&
+    !asAsked &&
+    switch (reading?.missing) {
+      DailyBurnGap.foodDays ||
+      DailyBurnGap.weekend ||
+      DailyBurnGap.spread =>
+        true,
+      DailyBurnGap.weighIns ||
+      DailyBurnGap.lastWeighIn ||
+      DailyBurnGap.uneven ||
+      null =>
+        false,
+    };
+
+/// About how many weeks of what N6 asks for give a first reading.
+int get kLogAskWeeks =>
+    (kBurnMinFoodDays / kGoodLoggingDaysAskPerWeek).ceil();

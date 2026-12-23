@@ -1200,9 +1200,9 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
   });
   // ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ─
 
-  test('the logging facts have four readers in lib/: the Captain\'s Log (AS2b1), '
-      'the usual foods of a diet plan (AS4b-2), its protein meal (AS4b-3) and '
-      'the daily burn (AS4a-1)',
+  test('the logging facts have five readers in lib/: the Captain\'s Log (AS2b1), '
+      'the usual foods of a diet plan (AS4b-2), its protein meal (AS4b-3), the '
+      'daily burn (AS4a-1) and the ask for food in the log (AS4a-5)',
       () {
     final lib = _dartSources('lib');
     // Each name is defined where the registry says.
@@ -1215,6 +1215,11 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     }
     expect(loggingFactMentionsOutsideHomes(lib), [
       '$_burnHome: isGoodLoggingDay',
+      '$_burnCardHome: LoggingWeek',
+      '$_burnCardHome: kGoodLoggingDaysAskPerWeek',
+      '$_burnCardHome: meetsLoggingAsk',
+      '$_proposalsProviderHome: kGoodLoggingDaysAskPerWeek',
+      '$_proposalsProviderHome: loggingConsistency',
       '$_logProviderHome: loggingConsistency',
       '$_logProviderHome: proteinFullDays', // the same, protein by meal
       '$_logProviderHome: proteinShortFact',

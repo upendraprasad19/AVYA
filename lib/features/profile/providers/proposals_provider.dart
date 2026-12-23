@@ -22,14 +22,18 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart'
 import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart'
     show dietPlanProvider, dietPlanRequestProvider;
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart'
-    show recentNutritionDays;
+    show nutritionHistoryProvider, recentNutritionDays;
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart'
     show macroTargetsProvider;
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_generator.dart';
 import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
-    show foodNameKey, mondayOfDayKey;
+    show
+        foodNameKey,
+        kGoodLoggingDaysAskPerWeek,
+        loggingConsistency,
+        mondayOfDayKey;
 import 'package:icanbefitter/features/nutrition/services/protein_meal.dart';
 import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
@@ -113,7 +117,8 @@ const int kUsualFoodsMinPlaces = 4;
 
 /// N2 and N5, the calorie target the user's own logs ask for (AS4a-4, plan
 /// docs/plans/athlete-state-as4a4-burn-cards.md, D4). The reading behind it
-/// changes once a week; the day decides when a card may come again.
+/// changes once a week; the day decides when a card may come again. Where they
+/// ask for none because the log is too thin: N6 (AS4a-5).
 final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
   if (!BurnCorrectionFlag.enabled || !_mayAsk(ref, ProposalCode.n5)) {
     return null;
@@ -135,7 +140,8 @@ final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
       bodyFatCalcDisabled:
           HiveService.instance.configBox.get('disable_bodyfat_calc') == true,
     );
-    if (p == null || calorieCardRests(p.code, decisions, today)) return null;
+    if (p == null) return _askToLog(ref, burn);
+    if (calorieCardRests(p.code, decisions, today)) return null;
     return _calories(p, burn, today,
         pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro)),
         halfOnly: lastAnswerTo(p.code, decisions)?.kind ==
@@ -147,6 +153,32 @@ final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
     return null;
   }
 });
+
+/// N6 (AS4a-5, plan docs/plans/athlete-state-as4a5-ask-to-log.md). It changes
+/// nothing, so its payload is empty and the rest after a calorie change does not
+/// count it.
+Proposal? _askToLog(Ref ref, DailyBurnView? burn) {
+  if (burn == null || !_mayAsk(ref, ProposalCode.n6)) return null;
+  final due = logAskDue(
+    notMoving: ref.watch(goalForecastProvider
+        .select((v) => v?.forecast.kind == ForecastKind.notMoving)),
+    reading: burn.reading,
+    // One answer, so a meal that changes nothing in it builds nothing again.
+    asAsked: ref.watch(nutritionHistoryProvider.select((h) => logsAsAsked(
+        loggingConsistency([for (final j in h.days) j.day], h.todayKey)
+            .weeks))),
+  );
+  if (!due) return null;
+  return Proposal(
+    code: ProposalCode.n6,
+    key: 'n6',
+    reason: ProposalCopy.n6Reason,
+    fullChange: ProposalCopy.n6Change(
+        days: kGoodLoggingDaysAskPerWeek, weeks: kLogAskWeeks),
+    askLabel: ProposalCopy.n6Ask(kGoodLoggingDaysAskPerWeek),
+    note: ProposalCopy.n6Note,
+  );
+}
 
 /// [halfOnly]: the last one was "too much", so only the half of the step is
 /// offered, where there is one.
