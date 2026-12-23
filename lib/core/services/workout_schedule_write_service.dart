@@ -30,6 +30,7 @@ import 'workout_write_service.dart';
 import 'write_result.dart';
 import '../utils/date_utils.dart';
 import '../utils/ist_date.dart';
+import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 
 /// What [WorkoutScheduleWriteService.holdWeek] did (Unit 3D-b, OI-175; round 1
 /// A-F4, round 2 A-F3). Only [written] committed a hold.
@@ -223,12 +224,17 @@ class WorkoutScheduleWriteService {
     final deload = n % 4 == 0;
     final sourceWeekStart = planStart.add(Duration(days: deload ? 21 : 14));
 
+    // AS5b-2: the days the user chose, when the source week has as many
+    // sessions; else null, and the week is copied day for day.
+    final layout = _layoutOnChosenDays(sourceWeekStart);
+
     // Every target this call touches, with the row it held before (null = no
     // row), so a failed write can put the week back (B-pass seat A F2).
     final touched = <(DateTime, Map<String, dynamic>?)>[];
 
     for (int offset = 0; offset < 7; offset++) {
-      final sourceDate = sourceWeekStart.add(Duration(days: offset));
+      final sourceDate =
+          sourceWeekStart.add(Duration(days: layout?[offset] ?? offset));
       final targetDate = rollStart.add(Duration(days: offset));
       final targetKey = '$_schedulePrefix${formatDateKey(targetDate)}';
 
@@ -249,6 +255,7 @@ class WorkoutScheduleWriteService {
         if (raw is! Map) continue;
         entry = Map<String, dynamic>.from(raw);
         entry['date'] = formatDateKey(targetDate);
+        if (layout != null) entry['day_of_week'] = offset;
         entry['status'] = entry['type'] == 'rest' ? 'rest' : 'planned';
         entry['completed_at'] = null;
         entry['is_swapped'] = false;
@@ -324,6 +331,23 @@ class WorkoutScheduleWriteService {
       // Telemetry must never be able to fail a committed hold.
     }
     return HoldWeekOutcome.written;
+  }
+
+  /// Which day of the source week each day of the hold takes, or null (day for
+  /// day): no chosen days for the profile's days per week, a source row
+  /// missing, or a source week with another number of sessions.
+  List<int>? _layoutOnChosenDays(DateTime sourceWeekStart) {
+    final isSession = <bool>[];
+    for (var i = 0; i < 7; i++) {
+      final row = _hive.workoutBox.get('$_schedulePrefix'
+          '${formatDateKey(sourceWeekStart.add(Duration(days: i)))}');
+      if (row is! Map) return null;
+      isSession.add(row['type'] != 'rest');
+    }
+    final profile = _hive.userBox.get('profile');
+    final perWeek = profile is Map ? profile['days_per_week'] : null;
+    return layoutOn(chosenTrainingDays(perWeek is num ? perWeek.toInt() : 4),
+        isSession: isSession);
   }
 
   /// Deletes (non-completed) or un-stamps (completed) every `is_hold` row dated

@@ -9,7 +9,6 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
-import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -55,6 +54,7 @@ import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import '../providers/profile_provider.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
+import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 
 /// Unit 3B (d4 / d69 / d71 / d72): Edit Profile's goal and physique-focus seed. The form opens on the HEALED values
 /// (`legacyGoalPatch`: a stored strength opens on Build, with the Strength focus when the focus was Balanced or empty;
@@ -2426,10 +2426,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           final experience = (profile['fitness_experience'] as String?) ?? 'intermediate';
           final currentPhase = (UserRepository.instance.getProgress()?['current_phase'] as num?)?.toInt() ?? 1;
 
-          final savedDays = MigratedKey.read<List>('preferred_training_days');
-          final preferredDays = savedDays is List
-              ? savedDays.cast<int>()
-              : null;
+          final preferredDays = chosenTrainingDays(_daysPerWeek);
 
           await WorkoutScheduleService.instance.generateAndScheduleFromDate(
             goal: _goal,
