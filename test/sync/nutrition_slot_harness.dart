@@ -49,6 +49,9 @@ class Dev {
   /// Test hook (e.g. simulate a kill right after the re-baseline's writes).
   void Function()? onInvalidate;
   int pushesScheduled = 0;
+
+  /// Push bodies that ended without sending everything (scale 2b).
+  int notAllSent = 0;
   int pullsFired = 0;
 
   void _build() {
@@ -65,6 +68,7 @@ class Dev {
       },
       clearUndoStash: () {},
       schedulePush: () => pushesScheduled++,
+      notAllSent: () => notAllSent++,
     );
   }
 

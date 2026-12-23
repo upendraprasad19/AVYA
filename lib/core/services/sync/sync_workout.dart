@@ -34,6 +34,10 @@ extension SyncServiceWorkout on SyncService {
       await syncWorkoutDataNow();
       return;
     }
+    if (SyncFlags.syncPushDelayEnabled) {
+      _pushLater(UnsentKind.workout);
+      return;
+    }
     await _workoutCoalescer.trigger(syncWorkoutDataNow);
   }
 
@@ -43,6 +47,7 @@ extension SyncServiceWorkout on SyncService {
   /// `sync_template_before_schedule_order_test`: MUST call all 7 helpers with
   /// `_syncWorkoutTemplates` BEFORE the parallel `Future.wait` (FK-23503 / Bug B.1).
   Future<void> syncWorkoutDataNow() async {
+    if (_sealedForSignOut) return;
     try {
       // APK Test #12.7 — every WorkoutWriteService.logExercise fires
       // this fire-and-forget. If we land before _ensureLocalUser, every
@@ -1511,7 +1516,8 @@ extension SyncServiceWorkout on SyncService {
   /// [preFetched] (C3 single-call): injected `streaks` rows; legacy callers
   /// omit it → network read. Plan §4.
   Future<void> _restoreStreaks(String userId,
-      {Object? preFetched = _kNoInject}) async {
+      {Object? preFetched = _kNoInject, UnsentMark? mark}) async {
+    final unsent = mark ?? UnsentPushes.fetchMark();
     try {
       final rows = identical(preFetched, _kNoInject)
           ? await _supabase.client
@@ -1548,6 +1554,8 @@ extension SyncServiceWorkout on SyncService {
         };
 
         if (existingWeekStarts.containsKey(weekStart)) {
+          // An unsent week is newer than the cloud's (scale phase 2b).
+          if (UnsentPushes.protects(UnsentKind.workout, unsent)) continue;
           // Replace local row with cloud data (cloud is authoritative)
           existing[existingWeekStarts[weekStart]!] = restoredRow;
         } else {
@@ -1873,7 +1881,10 @@ extension SyncServiceWorkout on SyncService {
     // whole (round-2 plan review: that would starve unrelated domains for
     // an offline user).
     final migrated = await TemplateIdentityMigrator.runIfNeeded(userId);
-    if (!migrated) return;
+    if (!migrated) {
+      _passGaps++; // reported elsewhere, and the templates are not sent
+      return;
+    }
 
     await _drainPendingTemplateDeletes(userId);
 
@@ -2186,7 +2197,8 @@ extension SyncServiceWorkout on SyncService {
   /// (round-2 plan review: that would starve unrelated domains for an
   /// offline user). Mirrors `_syncWorkoutTemplates`'s identical gate.
   Future<void> _restoreWorkoutTemplates(String userId,
-      {Object? preFetched = _kNoInject}) async {
+      {Object? preFetched = _kNoInject, UnsentMark? mark}) async {
+    final unsent = mark ?? UnsentPushes.fetchMark();
     final migrated = await TemplateIdentityMigrator.runIfNeeded(userId);
     if (!migrated) return;
 
@@ -2297,6 +2309,13 @@ extension SyncServiceWorkout on SyncService {
             SyncFlags.restoreWriteIfChangedEnabled &&
             SyncFingerprint.canonicalJson(existing) ==
                 SyncFingerprint.canonicalJson(restored)) {
+          continue;
+        }
+        // An edit that has not reached the cloud is newer than this row (scale
+        // phase 2b). A template the phone does not have is still added, and a
+        // delete in the cloud still wins (above).
+        if (existing is Map &&
+            UnsentPushes.protects(UnsentKind.workout, unsent)) {
           continue;
         }
         await _hive.workoutBox.put(hiveKey, restored);

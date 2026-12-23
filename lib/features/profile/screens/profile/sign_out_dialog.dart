@@ -19,7 +19,7 @@ extension _SignOutDialog on _ProfileScreenState {
           ),
         ),
         content: Text(
-          'Are you sure you want to sign out? Your data is safe locally.',
+          SignOutCopy.confirm,
           style: AppTypography.body.copyWith(color: AppColors.textDim),
         ),
         actions: [

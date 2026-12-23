@@ -221,6 +221,7 @@ void main() {
     expect(p.lows.where((e) => e == 'nslot_push_gated_not_rebaselined'),
         hasLength(1));
     expect(p.failures, isEmpty);
+    expect(p.notAllSent, 2, reason: 'scale 2b: nothing was sent, and it says so');
   });
 
   test('a missing RPC sends nothing, records no failure, never legacy mode',
@@ -229,7 +230,9 @@ void main() {
     await p.log(d1, 'lunch', [('Dal', 150, 200)]);
     server.rpcMissing = true;
     p.restart(); // probe again
+    final before = p.notAllSent;
     await p.push();
+    expect(p.notAllSent, before + 1);
     await p.pull();
     expect(server.liveSlots, isEmpty);
     expect(p.failures, isEmpty);
@@ -239,6 +242,9 @@ void main() {
     p.restart();
     await p.push();
     expect(server.liveSlots, hasLength(1));
+    expect(p.notAllSent, before + 1, reason: 'everything sent');
+    await p.push();
+    expect(p.notAllSent, before + 1, reason: 'nothing new: still everything sent');
   });
 
   test('a network failure of the probe in the push is an outage-shaped failure',
@@ -285,7 +291,9 @@ void main() {
       await w.push();
     };
     await p.log(d1, 'lunch', [('Mine', 50, 50)]);
+    final before = p.notAllSent;
     await p.push();
+    expect(p.notAllSent, before + 1);
     expect(p.lows, contains('nslot_conflict_rounds_exhausted'));
     expect(spy.puts, kNslotConflictRounds);
   });
@@ -300,12 +308,44 @@ void main() {
     final pulling = p.pull();
     await Future<void>.delayed(Duration.zero);
     expect(p.section.busy, isTrue);
+    final unsent = p.notAllSent;
     await p.push(); // returns at once
+    expect(p.notAllSent, unsent + 1);
     expect(server.liveSlots, isEmpty);
+    // Scale 2b: who must not leave a note waits for the pull.
+    var idle = false;
+    final waiting = p.section.whenIdle(kUser).then((_) => idle = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(idle, isFalse);
     server.rowPageGate!.complete();
     server.rowPageGate = null;
     await pulling;
+    await waiting;
     expect(p.pushesScheduled, before + 1);
+    expect(p.section.busy, isFalse);
+    await p.section.whenIdle(kUser); // free: at once
+    await p.push();
+    expect(server.liveSlots, hasLength(1));
+    expect(p.notAllSent, unsent + 1);
+  });
+
+  test('a push owed while whenIdle holds the ticket still runs', () async {
+    final (p, _) = await pair();
+    await p.log(d1, 'lunch', [('Dal', 150, 200)]);
+    server.rowPageGate = Completer<void>();
+    final pulling = p.pull();
+    await Future<void>.delayed(Duration.zero);
+    final waiting = p.section.whenIdle(kUser);
+    // The pull lets go, whenIdle has the ticket, and a push comes in between.
+    final before = p.pushesScheduled;
+    server.rowPageGate!.complete();
+    server.rowPageGate = null;
+    unawaited(pulling.then((_) => p.push()));
+    await pulling;
+    await waiting;
+    await p.settle();
+    expect(server.liveSlots.isNotEmpty || p.pushesScheduled > before, isTrue,
+        reason: 'sent, or scheduled again: never forgotten');
   });
 
   test('an account change mid-pull writes nothing afterwards (generation)',

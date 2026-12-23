@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,7 +102,10 @@ class DayRolloverObserver with WidgetsBindingObserver {
     HiveService.instance.configBox.put(_hiveKey, _todayStr());
   }
 
-  Future<void> _checkAndRollover() async {
+  /// [spread]: this is midnight itself, when every open phone is here in the same
+  /// second. The screens turn over at once; what asks the server waits a random
+  /// moment (scale phase 2b).
+  Future<void> _checkAndRollover({bool spread = false}) async {
     final configBox = HiveService.instance.configBox;
     final lastKnown = configBox.get(_hiveKey) as String?;
     final today = _todayStr();
@@ -111,14 +115,15 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // ── Date changed! ───────────────────────────────────────────
     debugPrint('[DayRollover] Date changed: $lastKnown → $today');
 
-    await _doRollover(today);
+    await _doRollover(today, spread: spread);
   }
 
   /// Test seam: the gated resume / midnight-timer path as an awaitable future
   /// (`didChangeAppLifecycleState` calls [_checkAndRollover] without awaiting,
   /// so an absence assertion after a fixed delay could pass by timing).
   @visibleForTesting
-  Future<void> debugCheckAndRolloverForTests() => _checkAndRollover();
+  Future<void> debugCheckAndRolloverForTests({bool spread = false}) =>
+      _checkAndRollover(spread: spread);
 
   /// Bug #13 — Public unconditional rollover. Called from the splash screen
   /// on cold launch so that providers instantiated during the previous
@@ -282,17 +287,18 @@ class DayRolloverObserver with WidgetsBindingObserver {
   }
 
   /// Resume-time rollover — uses the stored [_ref] (set by [init]).
-  Future<void> _doRollover(String today) async {
+  Future<void> _doRollover(String today, {bool spread = false}) async {
     final ref = _ref;
     if (ref == null) return;
-    await _doRolloverWithRef(ref, today);
+    await _doRolloverWithRef(ref, today, spread: spread);
   }
 
   /// Core rollover logic. Accepts an explicit [ref] so both the resume
   /// path ([_doRollover] via [_ref]) and the cold-start path
   /// ([runRolloverNow] passing the splash ref directly) share one
   /// implementation without coupling to the stored [_ref].
-  Future<void> _doRolloverWithRef(WidgetRef ref, String today) async {
+  Future<void> _doRolloverWithRef(WidgetRef ref, String today,
+      {bool spread = false}) async {
     // OI-540: no rollover without a session. A sign-out wipes the stored date,
     // so the next resume or midnight tick used to roll over while signed out:
     // every step hit a user-scoped box with no owner, and the counter reset
@@ -493,7 +499,29 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // Rank catch-up (4b-i B-pass seat B F1): the foreground restore runs this
     // rollover after the restore settled; evaluateAndPromote is idempotent and
     // skips itself while the restore is unsettled.
-    unawaited(_runRankCatchUp());
+    _later(spread ? rankSpread : Duration.zero, _runRankCatchUp);
+  }
+
+  /// Only the rank asks the server on every phone. The ensure does so for a PRO
+  /// user whose phase just ended, and Train's repair must find it started.
+  static const Duration rankSpread = Duration(minutes: 10);
+
+  @visibleForTesting
+  static double Function() spreadRoll = Random().nextDouble;
+
+  /// Runs [work] now, or a random moment within [within] if the same account is
+  /// still signed in then.
+  void _later(Duration within, Future<void> Function() work) {
+    if (within == Duration.zero) {
+      unawaited(work());
+      return;
+    }
+    final owner = HiveUserSession.currentOwnerFullId;
+    Timer(within * spreadRoll(), () {
+      if (_attached && HiveUserSession.currentOwnerFullId == owner) {
+        unawaited(work());
+      }
+    });
   }
 
   // ── Foreground midnight-timer backstop ───────────────────────────
@@ -520,7 +548,7 @@ class DayRolloverObserver with WidgetsBindingObserver {
 
   void _onMidnightTimerFired() {
     debugPrint('[DayRollover] Foreground midnight timer fired.');
-    unawaited(_checkAndRollover());
+    unawaited(_checkAndRollover(spread: true));
     // Re-arm for the following midnight. Guarded by _attached so a
     // dispose() racing the callback (already queued when cancel() ran)
     // can't resurrect a timer after this observer has been torn down.
