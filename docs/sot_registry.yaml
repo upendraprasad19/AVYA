@@ -10542,6 +10542,16 @@ concepts:
           Reads bridged fields from userProfileProvider; surfaces as form
           fields. Save path writes back via UserRepository.updateProfileFields
           + fires syncProfileNow + pushSnapshot.
+      - file: lib/features/profile/providers/wake_up_time_provider.dart
+        line_range: 1-9999
+        method: wakeUpTimeProvider
+        semantic: pass-through
+        fields_read: [wake_up_time]
+        notes: |
+          OI-737: the wake-up time of the Notifications screen's morning row,
+          whose menu is its second writer beside Edit Profile
+          (updateProfileIf, HH:MM:00). The cloud column is `time`, so a restore
+          brings HH:MM:SS: `clockOf` reads both.
       - file: lib/shared/repositories/plan_engine/exercise_selector.dart
         line_range: 1-9999
         method: ExerciseSelector core-list pick (rankedPool isContraindicated) + top-up (queryV4 injuryExclusions)
@@ -16824,11 +16834,14 @@ concepts:
           same code — the previous attempt's test re-implemented it inline and
           stayed green against a cloud-wins body.
       - file: lib/features/profile/screens/notification_settings_screen.dart
-        line_range: 42-61
+        line_range: 49-68
         method: initState
         semantic: display-only
         fields_read: [enabled]
-        notes: self-heals via NotificationPrefsRepository.read() when pushed without `extra`.
+        notes: >
+          self-heals via NotificationPrefsRepository.read() when pushed without
+          `extra`. A `time` or a `day` in a stored map (the pickers this screen
+          had until OI-737) has no reader, here or on the server.
       - file: lib/features/profile/screens/profile/screen.dart
         line_range: 249-270
         method: _loadNotificationPreferences

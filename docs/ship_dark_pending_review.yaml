@@ -73,7 +73,7 @@ pending:
     note: >
       AS7 (OI-708), plan docs/plans/athlete-state-as7-server-reminder.md: a server constant in
       workout-window-closing/reminder_timing.ts, not an app flag (kill switch DISABLE_WORKOUT_REMINDER_TIMING).
-      The build had three plan reviews. Before the flip: (1) OI-737, the dead time picker, is resolved in the app;
+      The build had three plan reviews. Before the flip: (1) OI-737, the dead time picker: resolved (diagnose a3e7d5), the row has no picker and a line that holds after the flip too;
       (2) the founder wants it on now rather than with R1's card; (3) the cron job goes live first, then the deploy
       without the constant, each with its own founder go; (4) the flip has its own two reviews.
 

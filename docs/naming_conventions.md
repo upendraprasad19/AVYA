@@ -1001,6 +1001,12 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - **planned slot** (`ExerciseData.plannedSlot`): an exercise's position in the planned list; kept through a swap (the incoming exercise takes it) and a move, null for an exercise the user added. Session-only, never shown or written to the schedule row. Not the plan row's index in `schedule_<date>`.
 - **final** (of a session): one entry per exercise the save loop visited, skipped ones included, with `sent` (the sets the loop sent) and `write_failed`; not a stored set count.
 
+### Wake-up time on the Notifications screen (OI-737, 2026-12-24, diagnose `a3e7d5`)
+
+- **clock** (`clockOf`, `minuteOfClock`, `lib/core/utils/clock_text.dart`): a stored time of day (`HH:MM` or `HH:MM:SS`) as `HH:MM`, and its minute of the day. Not the time of an event: those are ISO stamps.
+- **`wakeUpTimeProvider`**: the profile's `wake_up_time` as `HH:MM`, the one time the server sends the morning message by. `notification_preferences` holds only whether a row is on; its old `time` and `day` have no reader.
+- **`morningMessageReaches`**: is this minute inside the hours of the two morning crons (3:30 AM to 12:29 PM IST).
+
 ## 10. Cross-references
 
 - **`docs/architecture/sync.md`** + **`docs/sot_registry.yaml`** — Source of Truth rules (NON-NEGOTIABLE), Hive field-name contract, sync fan-out contract, restore-completeness.

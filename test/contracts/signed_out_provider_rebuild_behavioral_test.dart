@@ -76,6 +76,7 @@ import 'package:icanbefitter/features/profile/providers/proposals_provider.dart'
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/providers/referral_eligibility_provider.dart';
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
+import 'package:icanbefitter/features/profile/providers/wake_up_time_provider.dart';
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
@@ -443,6 +444,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/promotion_history_provider.dart': 1,
   'lib/features/profile/providers/referral_eligibility_provider.dart': 1,
   'lib/features/profile/providers/referral_summary_provider.dart': 6,
+  'lib/features/profile/providers/wake_up_time_provider.dart': 1,
   'lib/features/profile/providers/weekly_report_data_provider.dart': 1,
   'lib/features/profile/widgets/measurements_card.dart': 1,
   'lib/features/profile/widgets/measurements_card_frame.dart': 1,
@@ -476,6 +478,17 @@ List<_Case> _cases() => <_Case>[
     },
     isSeeded: (v) =>
         v is BiometricData && v.isSyncEnabled && v.stepsToday == 4321,
+  ),
+  _Case(
+    'wakeUpTimeProvider (OI-737)',
+    wakeUpTimeProvider,
+    isEmpty: (v) => v == null,
+    seed: () => _profile({'wake_up_time': '06:30:00'}),
+    isSeeded: (v) => v == '06:30',
+    listen: (c, onError) => c.listen<String?>(
+        wakeUpTimeProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(wakeUpTimeProvider),
   ),
   _Case(
     'proposalDecisionsProvider (AS3b-1)',
