@@ -95,7 +95,11 @@ BEGIN
       WHEN col.d = 'text' THEN quote_literal('filled')
     END;
     IF v IS NULL THEN RAISE EXCEPTION 'no test value for % % %', col.t, col.n, col.d; END IF;
-    EXECUTE format('UPDATE public.%I SET %I = %s WHERE %I IS NULL', col.t, col.n, v, col.n);
+    -- Only the rows made here: other tests leave rows of their own.
+    EXECUTE format('UPDATE public.%I SET %I = %s WHERE %I IS NULL AND ', col.t, col.n, v, col.n) || CASE col.t
+      WHEN 'template_exercises' THEN 'template_id IN (SELECT id FROM public.workout_templates WHERE user_id = ANY ($1))'
+      WHEN 'nutrition_log_items' THEN 'log_id IN (SELECT id FROM public.nutrition_logs WHERE user_id = ANY ($1))'
+      ELSE 'user_id = ANY ($1)' END USING ARRAY[a, b];
   END LOOP;
 
   -- 3. The awkward rows, for A only.
