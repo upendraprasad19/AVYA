@@ -7853,7 +7853,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-706 — Captain's Log AS4: calorie target never learns from results (burn correction N1/N2/N5/N6), water target is static, diet plan ignores logged foods
 
 - **Status**: OPEN
-- **Blocked on**: OI-705 (AS3) landing first; the `burn_correction_pct` migration apply needs its own founder go; the N2 flip waits on OI-281's device check
+- **Blocked on**: OI-705 (AS3) landing first; the migration for `burn_correction_pct` and `burn_correction_basis` is live (222, 2026-12-24); the N2 flip waits on OI-281's device check
 - **Verified**: 2026-12-19 (design rows G2, G6, G12): targets come from `calculateTargets` alone; the curated diet plan generator reads no food log (`curated_diet_plan_generator.dart`); the water target is 35 ml per kg plus fixed bonuses
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: the formula can be off by a few hundred kcal for a given user and nothing corrects it; the diet plan proposes foods the user never eats.

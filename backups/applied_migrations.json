@@ -1780,5 +1780,14 @@
     "diagnose": "n/a",
     "slug": "workout_reminder_sends",
     "note": "AS7 (OI-708; founder go in chat 2026-12-23, \"Yes to all\"). New empty table public.workout_reminder_sends (one row per user: the last IST day the workout reminder was claimed) and four functions, workout_reminder_open, _due, _claim, _release. Service role only: RLS on with no policy, no privilege for anon or authenticated on the table or the functions, SECURITY INVOKER, empty search_path. No existing object touched. Reviewed as the draft supabase/local/drafts/workout_reminder_sends.sql (three plan reviews, docs/reviews/b7d99c944-review.md), copied byte for byte (cmp identical), rehearsed on these bytes in local docker (test/sql/workout_reminder_sends_local.sh: every mutant caught). Applied via MCP apply_migration (schema_migrations version 20261223181758, stored statement 10067 bytes, md5 82d31e419c8d2c1096173aa5ab96e143 equal to the file). Live read after: 4 columns, relacl {postgres=arwdDxtm,service_role=arw}, 0 policies, 4 functions with anon and authenticated refused, 0 rows, 61 public tables (60 before). Used by nothing until workout-window-closing is deployed, and by its 21:00 run only after the flip. Rollback: inline."
+  },
+  {
+    "migration": "222",
+    "applied_at": "2026-12-24T02:58:46+05:30",
+    "hash": "sha256:c25ccb4b18a4da4ee99d585d1f11d50ffd15d2173af0c8016d3403a4a1cf1d98",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "n/a",
+    "slug": "user_profile_burn_correction",
+    "note": "AS4a-3 (OI-706; founder go in chat 2026-12-23, \"The 2 yeses granted\"). Two NULLABLE columns on public.user_profile, no default: burn_correction_pct integer CHECK (-20 to 20) and burn_correction_basis text CHECK (at most 60 characters). No row rewritten, no policy, grant or function touched. Reviewed as the draft supabase/local/drafts/user_profile_burn_correction.sql (three plan reviews, docs/reviews/794881d0f-review.md and docs/reviews/5eeae03c1-review.md), copied byte for byte (cmp identical). Applied via MCP apply_migration (schema_migrations version 20261223212846, stored statement 3071 bytes, md5 f5b8544cf67961a2e3a9fa3c6118b7e1 equal to the file). Live read after: both columns nullable without a default, both constraints validated, 50 rows as before, 0 of them with either column set. Number 221 is reserved by another branch and not applied yet. Written by the client profile push only for a user whose profile holds a correction; nothing sets one before AS4a-4. Rollback: inline."
   }
 ]
