@@ -17,7 +17,6 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
 import '../helpers/hive_test_setup.dart';
-import '../helpers/sync_stub_server.dart';
 import 'sync_domain_skip_harness.dart';
 
 /// Counts what goes over the wire and how much of it at once.
