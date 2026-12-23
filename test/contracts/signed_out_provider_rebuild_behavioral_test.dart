@@ -155,6 +155,7 @@ Future<void> _otherTrainingDays() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
+  await MigratedKey.write('isPro', true); // PRO cards
   await _profile({'days_per_week': 3});
   final box = HiveService.instance.workoutBox;
   for (var i = 1; i <= 35; i++) {
@@ -182,6 +183,7 @@ Future<void> _swappedAwayLift() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
+  await MigratedKey.write('isPro', true); // PRO cards
   await _profile({'fitness_experience': 'beginner'});
   await HiveService.instance.exerciseBox.put('E002', {
     'id': 'E002',

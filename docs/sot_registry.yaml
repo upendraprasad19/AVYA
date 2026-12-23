@@ -15872,7 +15872,7 @@ concepts:
         method: case bodyweight_reps clears a bogus weight_kg from a logged row; one-shot per device, gated by migrationBox['logging_type_repair_v3_done'] (_flagKey at line 85; the header comment still says v1)
         semantic: C2c — it does NOT re-run on a device that already set the flag, so it does not repair E230 history logged under the cable row; on a device with the flag unset it zeroes weight_kg on such a row
       - file: lib/shared/repositories/plan_engine/core_list_selector.dart
-        line_range: 255
+        line_range: 260
         method: reads equipment_tier of the row
         semantic: C2c — the tier rule passes a row when its equipment_tier list holds the user's tier; E230 now lists all four, so it passes at every tier
     contract_test_path: test/contracts/exercise_library_schema_contract_test.dart

@@ -95,7 +95,7 @@ class ProposalCopy {
   /// [versions]: a loaded version of the lift is planned last with it.
   static String t4Change(String lift, {required bool versions}) =>
       'From your next phase $lift '
-      '${versions ? 'and its loaded versions come last for their slot' : 'comes last for its slot'}'
+      '${versions ? 'and its loaded versions are picked last for their place in the workout' : 'is picked last for its place in the workout'}'
       ', for a year. It is still used when nothing else fits, and when you '
       'repeat a phase. This plan stays as it is.';
 

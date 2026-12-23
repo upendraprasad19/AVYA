@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -19,6 +20,7 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
@@ -213,7 +215,7 @@ void main() {
     );
     expect(
       p.fullChange,
-      'From your next phase Dumbbell Bench Press comes last for its slot, for a year. It is still used when nothing else fits, and when you repeat a phase. This plan stays as it is.',
+      'From your next phase Dumbbell Bench Press is picked last for its place in the workout, for a year. It is still used when nothing else fits, and when you repeat a phase. This plan stays as it is.',
     );
     expect(p.askLabel, 'PLAN IT LAST');
     expect(p.gentleChange, isNull);
@@ -238,7 +240,7 @@ void main() {
     expect(
       ProposalCopy.t4Change('X', versions: true),
       startsWith(
-        'From your next phase X and its loaded versions come last for their slot, for a year.',
+        'From your next phase X and its loaded versions are picked last for their place in the workout, for a year.',
       ),
     );
   });
@@ -444,6 +446,16 @@ void main() {
     },
   );
 
+  test('a lift only the easier level is given is not asked about', () async {
+    final name = library.firstWhere((r) => r['id'] == 'E147')['name'] as String;
+    await swappedOut(('E147', name), [0, 2, 4]);
+    expect(card(), isNotNull);
+    await HiveService.instance.userBox.put('profile', {
+      'fitness_experience': 'intermediate',
+    });
+    expect(card(), isNull, reason: 'the next phase would not plan it');
+  });
+
   test('every sequence of three answers over two lifts: a no brings the other '
       'lift after 14 days, a stop ends it for both', () async {
     const kinds = [
@@ -495,20 +507,26 @@ void main() {
           if (asked.length > 2) {
             expect(
               asked[2],
-              left.contains('t4:E002') || d == a && left.length == 2
-                  ? 't4:E002'
-                  : anyOf('t4:E002', 't4:E024'),
+              a == ProposalDecisionKind.accepted ? 't4:E024' : 't4:E002',
+              reason: 'answered longest ago, or the one left: $a $b $d',
             );
           }
         }
       }
     }
-    onDay(60);
-    if (card() != null) {
-      await answer(ProposalDecisionKind.stop);
-      onDay(80);
-      expect(open(), isNull);
-    }
+  });
+
+  test('"do not suggest this" ends it for every lift', () async {
+    await swappedOut(_bench, [0, 1, 2, 3]);
+    await swappedOut(_row, [4, 5, 6], to: _pulldown);
+    c.listen(proposalsProvider, (_, _) {});
+    List<ProposalCode> open() =>
+        [for (final p in c.read(proposalsProvider)) p.code];
+    expect(open(), contains(ProposalCode.t4));
+    await answer(ProposalDecisionKind.stop);
+    onDay(40);
+    expect(card()!.key, 't4:E024', reason: 'the rule still holds');
+    expect(open(), isNot(contains(ProposalCode.t4)));
   });
 
   test('nothing before the restore of this run, signed out, or for another '
@@ -587,6 +605,97 @@ void main() {
       expect(last(), isEmpty);
     },
   );
+
+  test('put last cannot be read: the coach\'s swaps still count', () async {
+    ErrorTelemetry.debugOnRecordNonFatalForTests =
+        (_, _, {required reason, extra}) => reported.add(reason);
+    addTearDown(() => ErrorTelemetry.debugOnRecordNonFatalForTests = null);
+    await swappedOut(_bench, [0, 2, 4]);
+    await answer(ProposalDecisionKind.accepted);
+    await HiveService.instance.workoutBox.put('schedule_2027-01-04', {
+      'date': '2027-01-04',
+      'exercises': [
+        {'exercise_name': 'Cable Fly', 'swapped_from': _row.$2},
+      ],
+    });
+    expect(last(), {_row.$2, _bench.$2});
+    await HiveService.instance.exerciseBox.close();
+    expect(last(), {_row.$2});
+    expect(reported, contains('training_history_analyzer_put_last'));
+    await Hive.openBox<dynamic>(HiveService.exerciseBoxName);
+  });
+
+  test('stored without an id, under an old name, or without a date', () async {
+    final box = HiveService.instance.workoutBox;
+    await HiveService.instance.exerciseBox.put('E002', {
+      ...library.firstWhere((r) => r['id'] == 'E002'),
+      'name': 'DB Bench',
+      'name_aliases': [_bench.$2],
+    });
+    for (final d in ['2027-01-01', '2027-01-03', '2027-01-05']) {
+      await box.put(sessionChangesKey(d), {
+        'type': 'session_changes',
+        'v': 1,
+        'sessions': [
+          {
+            'id': 's$d',
+            'completed_at': '${d}T06:00:00.000Z',
+            'planned': [
+              {'slot': 0, 'exercise_id': null, 'name': _bench.$2},
+            ],
+            'final': [
+              {'slot': 0, 'exercise_id': null, 'name': _fly.$2},
+            ],
+          },
+        ],
+      });
+    }
+    onDay(6);
+    expect(card()!.reason, endsWith('on 3 days and did not do it.'));
+    // 01:00 IST on the 5th, one of the swap days.
+    await box.put('exlog_x', {
+      'exercise_name': _bench.$2,
+      'created_at': '2027-01-04T19:30:00.000Z',
+    });
+    expect(card(), isNull, reason: 'done on the 5th after all');
+  });
+
+  test('a finished workout and midnight bring the card without a refresh',
+      () async {
+    c.listen(swapAwayCandidateProvider, (_, _) {});
+    Proposal? now() => c.read(swapAwayCandidateProvider);
+    await swappedOut(_bench, [0, 2]);
+    expect(now(), isNull);
+    await swappedOut(_bench, [4]);
+    c.invalidate(calendarWeekProvider);
+    expect(now(), isNotNull);
+    onDay(84);
+    c.invalidate(calendarWeekProvider);
+    expect(now(), isNull);
+  });
+
+  test('a free user\'s logs are not walked; two years of logs are walked '
+      'quickly', () async {
+    await swappedOut(_bench, [600, 602, 604]);
+    final box = HiveService.instance.workoutBox;
+    await box.putAll({
+      for (var d = 0; d < 600; d += 2)
+        for (final r in library.skip(20).take(8))
+          'exlog_${d}_${r['id']}': {
+            'date': istDateStr(start.add(Duration(days: d))),
+            'exercise_name': r['name'],
+            'exercise_id': r['id'],
+          },
+    });
+    final watch = Stopwatch()..start();
+    expect(card(), isNotNull);
+    // ignore: avoid_print
+    print('swap card over ${box.length} rows: ${watch.elapsedMilliseconds} ms');
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    await MigratedKey.write('isPro', false);
+    c.invalidate(subscriptionInfoProvider);
+    expect(card(), isNull);
+  });
 
   test('a throw hides this card only, and is reported', () async {
     ErrorTelemetry.debugOnRecordNonFatalForTests =

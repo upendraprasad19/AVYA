@@ -41,6 +41,8 @@ Map<String, String> putLastById() {
   final today = parseDayKey(istTodayStr());
   if (today == null) return const {};
   final out = <String, String>{};
+  // Accepts only: the log also knows `revert`, which nothing writes yet; a way
+  // to take an accept back must be read here.
   for (final d in ProposalDecisionStore.ordered()) {
     if (d.code != ProposalCode.t4 || d.kind != ProposalDecisionKind.accepted) {
       continue;

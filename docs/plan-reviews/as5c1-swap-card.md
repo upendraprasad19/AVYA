@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/62b5a65e7-review.md
 ---
 
 # Plan-review record: AS5c-1, a card for a lift that is always swapped out, dark

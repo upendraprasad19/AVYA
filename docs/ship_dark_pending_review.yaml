@@ -245,8 +245,9 @@ pending:
       only while a proposals provider is watched. AS5c-1, T4
       (docs/plans/athlete-state-as5c1-swap-card.md): OFF means demotedExercises
       adds no name (test/contracts/swap_away_card_behavioral_test.dart); an accept
-      reaches the generator as a soft avoid name, never an exclusion (design
-      principle 6). FLIP: its own commit
+      reaches the generator as a soft avoid name, never an exclusion. The accepts
+      sync and the switch is per device, which principle 6 allows only because the
+      debug dev panel is its one writer. FLIP: its own commit
       with the full x2 review, bpass: accepted and the founder's go on the
       words (lib/core/copy/proposal_copy.dart) and the return days, with T1's limits
       (a changed week shows after about 6 weeks; no card for more or fewer

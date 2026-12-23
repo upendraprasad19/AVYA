@@ -64,12 +64,19 @@ bool _ownLogsAreBack(Ref ref) {
   }
 }
 
+/// Whether a rule over the user's own logs may raise [code] now. A free user's
+/// logs are not walked for a card they cannot get.
+bool _mayAsk(Ref ref, ProposalCode code) =>
+    availableTo(code,
+        pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro))) &&
+    _ownLogsAreBack(ref);
+
 /// T1, train on the weekdays you really train (AS5b-2, plan
 /// docs/plans/athlete-state-as5b2-training-days.md, D1). It follows the
 /// calendar week (a new list after every workout write, a plan change and the
 /// day rollover; the accept invalidates it) and the days per week.
 final trainingDaysCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
-  if (!_ownLogsAreBack(ref)) return null;
+  if (!_mayAsk(ref, ProposalCode.t1)) return null;
   ref.watch(calendarWeekProvider);
   final perWeek =
       ref.watch(userProfileProvider.select((p) => p['days_per_week']));
@@ -97,7 +104,7 @@ final trainingDaysCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
 /// week and the decisions: the lift asked about longest ago comes last, so a
 /// "not now" brings the next one.
 final swapAwayCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
-  if (!_ownLogsAreBack(ref)) return null;
+  if (!_mayAsk(ref, ProposalCode.t4)) return null;
   ref.watch(calendarWeekProvider);
   final decisions = ref.watch(proposalDecisionsProvider);
   try {
@@ -108,7 +115,8 @@ final swapAwayCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
       liftsSwappedAway(
         HiveService.instance.workoutBox,
         todayKey: istTodayStr(),
-        // The accept works from the next phase on.
+        // The accept works from the next phase on. No stored level: the easiest
+        // one, so at most a lift is not asked about.
         level: PlanGenerator.effectiveLevel(
             user.getProfile()?['fitness_experience'] as String? ?? 'beginner',
             phase + 1),

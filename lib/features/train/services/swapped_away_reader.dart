@@ -53,7 +53,7 @@ List<SwappedLift> liftsSwappedAway(
     for (final s in sessionSwaps(readSessions(raw))) {
       final row = rowOf(s.out);
       if (row == null ||
-          !CoreListSelector.isCoreAtOrEasier(row, level) ||
+          !CoreListSelector.isCoreAt(row, level) ||
           putLast.contains(row['id']) ||
           putLast.contains(row['same_movement_as'])) {
         continue;
