@@ -99,6 +99,7 @@ const _engine = <String>[
   '${_services}delayed_push.dart',
   '${_services}request_gate.dart',
   '${_services}restore_health.dart',
+  '${_services}launch_reload.dart',
   '${_services}sync_coalescer.dart',
   '${_services}sync_domain.dart',
   '${_services}sync_error.dart',

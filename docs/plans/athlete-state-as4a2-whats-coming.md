@@ -69,7 +69,7 @@ Left out after the reviews: a card the day before an entry fills. Only protein b
 
 Everyone, free. The paywall and its words are not touched; a suggestion that needs PRO says so when it comes. Whether a coming line may name what PRO does with the entry is a question for the founder with the words.
 
-A user whom `mayShowBurn` refuses (under 18, underweight without a goal to gain, height, weight or date of birth missing) has no burn entry (4a-1), so no weigh-ins are counted for them anywhere.
+A user whom `burnShownFromKg` refuses (under 18, underweight without a goal to gain, height, weight or date of birth missing) has no burn entry (4a-1), so no weigh-ins are counted for them anywhere.
 
 **What they see.** Day 1: Home says once that the log is there; the log shows up to six coming cards, each with what it will tell and where it starts. Day 3: `2 of 3 full days of food`. Week 1: protein by meal opens, Home announces it. Week 3: training days, weight direction, the first burn range. A user who logs two days a week sees the counts move and protein by meal open in week 2. One who never weighs in reads today's weight sentence and `0 of 8 weigh-ins` on the burn card.
 

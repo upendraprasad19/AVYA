@@ -100,12 +100,12 @@ Simulation `docs/plans/athlete-state-as4a1-sim.py` (this rule, step by step, wit
 
 ## D3. The provider, and who gets the entry
 
-`dailyBurnProvider` in `lib/features/profile/providers/daily_burn_provider.dart`, `Provider.autoDispose<DailyBurn?>`: the token first (`'<anon>'` gives null), then the Hive owner, then `userProfileProvider.select(...)` of a record of the three answers it needs (shown or not, the floor, the goal's day), so that a write of anything else rebuilds nothing, then `nutritionHistoryProvider` for the days, the weigh-ins and today (it follows meals, weigh-ins, a restore and the rollover). One provider because 4a-4 reads the same record. `captainsLogProvider` watches it in one arm (null: the entry is left out), so a throw fails this entry alone; `retryCaptainsLog` invalidates it.
+`dailyBurnProvider` in `lib/features/profile/providers/daily_burn_provider.dart`, `Provider.autoDispose<DailyBurn?>`: the token first (`'<anon>'` gives null), then the Hive owner, then `userProfileProvider.select(...)` of a record of the three answers it needs (shown or not, the floor, the goal's day), so that a write of anything else rebuilds nothing, then the newest weight of `goalForecastProvider`, then `nutritionHistoryProvider` for the days, the weigh-ins and today (it follows meals, weigh-ins, a restore and the rollover). One provider because 4a-4 reads the same record. `captainsLogProvider` watches it in one arm (null: the entry is left out), so a throw fails this entry alone; `retryCaptainsLog` invalidates it.
 
-`bool mayShowBurn(Map<String, dynamic> profile, DateTime now)` in `lib/features/profile/services/calorie_safety.dart` (new, pure, total: a value of a wrong type is a missing one):
+`double? burnShownFromKg(Map profile, DateTime now)` (the weight from which on the entry is shown, null for none; the provider compares the forecast's current weight, because a weigh-in from Health Connect does not reach the profile) in `lib/features/profile/services/calorie_safety.dart` (new, pure, total: a value of a wrong type is a missing one):
 
 - 18 or older by `ageYearsOn` (the app admits people from 13); no readable date of birth: no;
-- a height and a weight above 0; and a body mass index of 18.5 or more, unless the goal is to gain (`storedGoalOf(profile)`, then `FitnessGoals.of(goal).deltaMult > 0`; the old goal strength reads as Build; no goal is no gain): who eats a lot and does not gain is the one this entry helps most, and a thin person who wants to lose is the one it must not.
+- a height from 100 to 250 cm (the profile editor's bounds) and a weight; and a body mass index of 18.5 or more, unless the goal is to gain (`storedGoalOf(profile)`, then `FitnessGoals.of(goal).deltaMult > 0`; the old goal strength reads as Build; no goal is no gain): who eats a lot and does not gain is the one this entry helps most, and a thin person who wants to lose is the one it must not.
 
 Everyone else has no such entry, not even its progress: a bar that fills and never opens misleads. The same file will hold 4a-4's stricter rule, who may get a card that LOWERS calories (design section 6); its thresholds, and this one, go to the founder there (OQ-L3b), before any switch is turned on.
 
@@ -115,19 +115,20 @@ Everyone else has no such entry, not even its progress: a bar that fills and nev
 
 | State | When | Line | Detail |
 |---|---|---|---|
-| known | | `Your logs suggest about 1,900 to 2,900 kcal a day` | `The calories that would keep your weight level, worked out from 17 good logging days and 12 weigh-in days in the 28 days up to 21 Dec. This is not your calorie target.` and, while `medium`, one more sentence (below) |
-| known | the lower end is under the app's floor | `Your logs suggest at most about 1,300 kcal a day` | the same first sentence, then `This is not your calorie target, and not a limit on what to eat. Food or drinks that were not logged make this number too low.` |
+| known | | `By your logs, your weight holds at about 1,900 to 2,900 kcal a day` | `Worked out from 17 good logging days and 12 weigh-in days in the 28 days up to 21 Dec. This is not your calorie target.` and, while `medium`, one more sentence (below) |
+| known | the lower end is under the app's floor | `By your logs, your weight holds at about 1,300 kcal a day or less` | the same first sentence, then `This is not your calorie target, and not a limit on what to eat. Food or drinks that were not logged make this number too low.` |
 | needsMore | `foodDays`, `weighIns` | `Learning what you burn: 9 of 14 food days and 5 of 8 weigh-ins.` | `A food day has food at two or more different meals.` |
 | needsMore | `lastWeighIn` | `Learning what you burn: it needs a weigh-in from the last 7 days.` | none |
 | needsMore | `weekend` | `Learning what you burn: it needs food from two weekend days.` | none |
 | needsMore | `spread` | `Learning what you burn: enough days, but it needs them spread over more weeks.` | none |
+| needsMore | `uneven`: the error is over a third of the estimate in every window | `Learning what you burn: your days differ too much for a number yet.` | `Whole days of food and steady weigh-ins bring it.` |
 | noPattern | too fast | `Your weight is moving too fast to read what you burn.` | `It reads again when the weeks are steadier.` |
 | noPattern | does not fit | `Your logs and your weight do not add up to a number.` | `The usual causes are food or drinks that were not logged, or a meal logged twice.` |
 | failed | a throw | as the others | |
 
-- The range is `kcal` plus and minus the error, at least 10% of `kcal` either way, each end to the nearest 100. No reading claims better than 10%. No number under the app's own floor is printed (1,200, for men 1,500, as `calculateTargets` has it today for every other gender word; moved to `BmrCalculator.calorieFloorOf(gender)`; the provider hands it over): the rounded lower end under it is left out, the rounded upper end under it is raised to it, and `at most about` stays true. That line has its own second sentence and no other (seat C: alone, it could be read as a cap by a reader who eats too little); its chip follows the error like every other.
+- The range is `kcal` plus and minus the error, at least 10% of `kcal` either way, each end to the nearest 100. No reading claims better than 10%. No number under the app's own floor is printed (1,200, for men 1,500, as `calculateTargets` has it today for every other gender word; moved to `BmrCalculator.calorieFloorOf(gender)`; the provider hands it over): the rounded lower end under it is left out, the rounded upper end under it is raised to it, and `or less` stays true. That line has its own second sentence and no other (seat C: alone, it could be read as a cap by a reader who eats too little); its chip follows the error like every other.
 - The date is the reading's own (`asOfKey`).
-- The sentence of a `medium` reading: `Some of those days hold under half of your usual food. If food is missing there, logging it narrows this.` when `lowDaysWiden`, else `The first weeks are rough; more logging narrows it.`
+- The sentence of a `medium` reading: `Some of those days hold under half of your usual food. If food is missing there, logging it narrows this.` when `lowDaysWiden`, else `The first weeks are rough; more logging narrows it.` in a window under 56 days and `Uneven days keep this wide; steady logging and weigh-ins narrow it.` in the longest.
 - The progress shows at most the need (`14 of 14`).
 - The chip: `ROUGH READING` while `medium`, `GOOD READING` when `high`, never `STRONG`; none for `noPattern`, as a fast weight has none. `_chip` decides by kind.
 - `captains_log.dart` only maps the state; the rule decides it.
@@ -173,3 +174,5 @@ Everyone else has no such entry, not even its progress: a bar that fills and nev
 **Seat C, confirming pass on v4: converged after small text fixes**, 0 P0, 0 P1, 1 P2, 6 P3, all taken in v5: what step 8 does to fast days is stated with its measured numbers, and the record keeps `kcalAsLogged` for 4a-4 (W1); the `at most` line says it is no limit, and the low-day sentence speaks of missing food (W2, W3, W7); the base of `lowDaysWiden` (W3); the table's note (W4); who throws, and which ends are rounded (W6). W5 found the script and D2 the same, step by step.
 
 **The Dart measure** (`athlete-state-as4a1-measure.dart.txt`, `.log.txt`, 1,000 users a row): the app's own code against the table, nine rows, every hit rate within 4 points and every first day within 1 (one in ten: within 2).
+
+**The code review (2026-12-24, on 25ad15fe3)**: 0 P0, 0 P1, 2 P2, 8 P3, all folded: the newest weight decides who sees the entry, a bound on the height, a ceiling on the range, the line itself says what the number is, and the words of a long window (`docs/reviews/25ad15fe3-review.md`). The table above holds the words as shipped.

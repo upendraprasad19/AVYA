@@ -987,7 +987,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     expect(callers('dailyBurnOf'), [_burnHome]);
     expect(callers('dailyBurnThisWeek'), [_burnProviderHome, _burnHome]);
     expect(callers('dailyBurnProvider'), [_logProviderHome, _burnProviderHome]);
-    expect(callers('mayShowBurn'),
+    expect(callers('burnShownFromKg'),
         [_burnProviderHome, 'lib/features/profile/services/calorie_safety.dart']);
     // The energy of a kilogram and the calorie floor have one home each.
     const formula = 'lib/core/utils/bmr_calculator.dart';

@@ -36,7 +36,7 @@ enum CaptainsLogKind {
   liftProgress,
   weightDirection,
 
-  /// Left out for a user the app shows no such number (`mayShowBurn`).
+  /// Left out for a user the app shows no such number (`burnShownFromKg`).
   dailyBurn,
   loggingDays,
   proteinMeal,

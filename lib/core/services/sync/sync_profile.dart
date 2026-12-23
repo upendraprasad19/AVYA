@@ -1139,6 +1139,7 @@ extension SyncServiceProfile on SyncService {
           : (preFetched as List? ?? const []);
 
       if (rows.isEmpty) return;
+      _progressRowRead = (uid: userId, rows: rows);
       final cloud = Map<String, dynamic>.from(rows.first as Map);
       cloud.remove('user_id');
       // Day-swapper + sync-load Task 20 (spec §5.11): these two columns are

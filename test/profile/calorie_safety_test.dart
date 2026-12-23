@@ -5,55 +5,61 @@ import 'package:icanbefitter/features/profile/services/calorie_safety.dart';
 
 final _now = DateTime(2026, 12, 23, 12);
 
-/// 30 years old, 170 cm, 70 kg, cutting; [change] on top, null removes a key.
-bool _shown([Map<String, Object?> change = const {}]) {
+/// 30 years old, 200 cm, cutting; [change] on top, null removes a key.
+double? _from([Map<String, Object?> change = const {}]) {
   final profile = <String, Object?>{
     'date_of_birth': '1996-05-01',
-    'height_cm': 170,
-    'current_weight_kg': 70.0,
+    'height_cm': 200,
     'primary_goal': 'lose_fat',
     ...change,
   }..removeWhere((_, v) => v == null);
-  return mayShowBurn(profile, _now);
+  return burnShownFromKg(profile, _now);
 }
 
 void main() {
-  test('an adult with a height and a weight', () {
-    expect(_shown(), isTrue);
-    expect(mayShowBurn(const {}, _now), isFalse);
+  test('an adult with a height: from a body mass index of 18.5 on', () {
+    expect(_from(), moreOrLessEquals(74, epsilon: 1e-9));
+    expect(_from({'height_cm': 160.0}), moreOrLessEquals(47.36, epsilon: 1e-9));
+    expect(burnShownFromKg(const {}, _now), isNull);
   });
 
   test('from the 18th birthday on', () {
-    expect(_shown({'date_of_birth': '2008-12-23'}), isTrue);
-    expect(_shown({'date_of_birth': '2008-12-24'}), isFalse);
-    expect(_shown({'date_of_birth': '2010-01-01'}), isFalse);
+    expect(_from({'date_of_birth': '2008-12-23'}), isNotNull);
+    expect(_from({'date_of_birth': '2008-12-24'}), isNull);
+    expect(_from({'date_of_birth': '2010-01-01'}), isNull);
   });
 
-  test('no date of birth, or none that can be read: not shown', () {
+  test('no date of birth, or none that can be read: at no weight', () {
     for (final dob in [null, '', 'May 1996', '1996-13-01', 19960501, true]) {
-      expect(_shown({'date_of_birth': dob}), isFalse, reason: '$dob');
+      expect(_from({'date_of_birth': dob}), isNull, reason: '$dob');
     }
   });
 
-  test('no height or weight, or none that is one: not shown', () {
-    for (final key in ['height_cm', 'current_weight_kg']) {
-      for (final v in <Object?>[null, 0, -70, double.nan, double.infinity, '70']) {
-        expect(_shown({key: v}), isFalse, reason: '$key $v');
-      }
+  test('no height, or none in centimetres: at no weight', () {
+    for (final cm in <Object?>[
+      null,
+      0,
+      -170,
+      double.nan,
+      double.infinity,
+      '170',
+      1.75, // metres
+      17.5,
+      67, // inches
+      99.9,
+      250.1,
+    ]) {
+      expect(_from({'height_cm': cm}), isNull, reason: '$cm');
+      expect(_from({'height_cm': cm, 'primary_goal': 'build_muscle'}), isNull,
+          reason: '$cm, gaining');
     }
+    expect(_from({'height_cm': 100}), isNotNull);
+    expect(_from({'height_cm': 250}), isNotNull);
   });
 
-  test('from a body mass index of 18.5 on', () {
-    // 200 cm: 74 kg is exactly 18.5.
-    expect(_shown({'height_cm': 200, 'current_weight_kg': 74}), isTrue);
-    expect(_shown({'height_cm': 200, 'current_weight_kg': 73.9}), isFalse);
-  });
-
-  test('under it only with a goal to gain', () {
-    bool thin(Object? goal) => _shown(
-        {'height_cm': 200, 'current_weight_kg': 60, 'primary_goal': goal});
-    expect(thin('build_muscle'), isTrue);
-    expect(thin('strength'), isTrue, reason: 'reads as Build');
+  test('with a goal to gain from any weight, with another from 18.5', () {
+    expect(_from({'primary_goal': 'build_muscle'}), 0);
+    expect(_from({'primary_goal': 'strength'}), 0, reason: 'reads as Build');
     for (final goal in [
       'lose_fat',
       'recompose',
@@ -63,13 +69,13 @@ void main() {
       null,
       3,
     ]) {
-      expect(thin(goal), isFalse, reason: '$goal');
+      expect(_from({'primary_goal': goal}), greaterThan(73), reason: '$goal');
     }
   });
 
   test('a goal to gain does not lift the age', () {
     expect(
-        _shown({'date_of_birth': '2010-01-01', 'primary_goal': 'build_muscle'}),
-        isFalse);
+        _from({'date_of_birth': '2010-01-01', 'primary_goal': 'build_muscle'}),
+        isNull);
   });
 }

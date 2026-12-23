@@ -6,7 +6,8 @@ blast_radius: account
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/25ad15fe3-review.md
 ---
 
 # Plan-review record: AS4a-1, what the user burns, as a Captain's Log entry, dark

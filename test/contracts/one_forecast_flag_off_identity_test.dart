@@ -292,6 +292,8 @@ void main() {
           ..._ifSites,
           _providerFile,
           _captainsLogFile,
+          // The weight that decides who sees the daily burn (AS4a-1): `weightKg`.
+          '$_p/providers/daily_burn_provider.dart',
           '$_p/widgets/one_forecast_line.dart',
         ]..sort(),
       );

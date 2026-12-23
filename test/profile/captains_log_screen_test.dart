@@ -207,11 +207,11 @@ void main() {
     ]);
     expect(await textsOf(tester, CaptainsLogKind.dailyBurn), [
       'DAILY BURN',
-      'Your logs suggest about 2,100 to 2,700 kcal a day',
-      'The calories that would keep your weight level, worked out from 41 good '
-          'logging days and 38 weigh-in days in the 56 days up to 21 Dec. This '
-          'is not your calorie target. Some of those days hold under half of '
-          'your usual food. If food is missing there, logging it narrows this.',
+      'By your logs, your weight holds at about 2,100 to 2,700 kcal a day',
+      'Worked out from 41 good logging days and 38 weigh-in days in the 56 '
+          'days up to 21 Dec. This is not your calorie target. Some of those '
+          'days hold under half of your usual food. If food is missing there, '
+          'logging it narrows this.',
       'ROUGH READING',
     ]);
     expect(await textsOf(tester, CaptainsLogKind.loggingDays), [

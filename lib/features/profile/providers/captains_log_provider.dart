@@ -54,7 +54,8 @@ CaptainsLogKind? debugFailCaptainsLogKind;
 /// list after every workout write; the streak number is no signal, it often
 /// stays equal). The weight entry takes its today with the trend, the others
 /// theirs from the food history, so those speak of one day; when that history
-/// cannot be read, the four that need it are `failed`. Usual sleep and steps
+/// cannot be read, the five that need it are `failed` (the burn one through
+/// `dailyBurnProvider`). Usual sleep and steps
 /// have no signal: they are read anew each time the log is built, which is when
 /// it opens and when Home looks. They and lift progress (which follows the
 /// calendar week) take today from the clock, not from the
