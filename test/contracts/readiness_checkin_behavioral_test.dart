@@ -255,9 +255,12 @@ void main() {
           reason: 'exercise_card must consume effectiveLoadFactor (prefill + '
               'overload indicator + TRY gate), never the raw ⑦b factor — a '
               'readiness deload would otherwise render red ↓ + TRY (shame).');
-      expect('effectiveLoadFactor('.allMatches(code).length,
-          greaterThanOrEqualTo(3),
-          reason: 'prefill + TRY-hint gate + _OverloadIndicator callsite.');
+      // OI-731: prefill and arrow read it through prefillLoadFactor, which is
+      // 1.0 on an assisted lift only; both TRY gates read it directly.
+      expect('effectiveLoadFactor('.allMatches(code).length, 2,
+          reason: 'the two TRY-hint gates.');
+      expect('prefillLoadFactor('.allMatches(code).length, 2,
+          reason: 'prefill + _OverloadIndicator callsite.');
     });
 
     test('_OverloadIndicator takes loadFactor (renamed from sessionDetrainingFactor)',

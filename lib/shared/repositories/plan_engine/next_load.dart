@@ -1,8 +1,10 @@
+import '../../../core/utils/assisted_lift.dart';
 import 'models.dart';
 
 /// AS5a-1a (`docs/plans/athlete-state-as5a1a-next-load-rule.md`): the ONE rule
-/// for the next load of a lift, from the user's own logged sessions. Pure: no
-/// Hive, no clock, no switch read here; the caller passes them in.
+/// for the next load of a lift, from the user's own logged sessions. No clock and
+/// no box here, the caller passes them in; only [topSetOf] asks one switch
+/// (`isAssistedLift`), and [nextLoad] reads its stamp.
 /// Callers: `ProgressionResolver.resolve` (a new phase's starting weights) and
 /// the Train screen's TRY line (`train_provider.dart`, AS5a-1b, behind
 /// `enable_learned_next_load`).
@@ -35,7 +37,8 @@ const _bodyweightTypes = {
   'reps_only',
 };
 
-/// One logged session's heaviest set. [date] is the row's `date` parsed with
+/// One logged session's hardest set: the heaviest, or on an assisted lift the
+/// one with the least help. [date] is the row's `date` parsed with
 /// `DateTime.tryParse`; the distinct-day step reads its year, month and day.
 class LoggedTopSet {
   const LoggedTopSet({
@@ -43,6 +46,7 @@ class LoggedTopSet {
     required this.weight,
     required this.reps,
     this.lowReps,
+    this.assisted = false,
   });
 
   final DateTime date;
@@ -54,6 +58,9 @@ class LoggedTopSet {
   /// The fewest reps of any set at [weight]; null for a row without its sets
   /// (its reps are a sum).
   final int? lowReps;
+
+  /// OI-731: [weight] is the machine's help, so less is harder.
+  final bool assisted;
 }
 
 /// What the rule did. Set by the branch that ran, never read back from the
@@ -63,7 +70,8 @@ enum NextLoadStep { progress, hold, backOff }
 
 typedef NextLoad = ({double weight, NextLoadStep step});
 
-/// The heaviest set in a logged exercise entry + the reps achieved at it.
+/// The heaviest set in a logged exercise entry + the reps achieved at it; on an
+/// assisted lift (OI-731) the set with the least help above 0.
 /// Returns null for bodyweight/timed/cardio types (no load progression) or
 /// when no positive weight is found. [date] is the row's own day, parsed by the
 /// caller.
@@ -73,6 +81,7 @@ LoggedTopSet? topSetOf(Map log, DateTime date) {
     return null;
   }
 
+  final assisted = isAssistedLift('${log['exercise_name']}');
   double bestW = 0;
   int bestReps = 0;
   int? lowReps;
@@ -81,9 +90,11 @@ LoggedTopSet? topSetOf(Map log, DateTime date) {
     for (final s in setsRaw) {
       if (s is! Map) continue;
       final w = _toDouble(s['weight_kg']);
-      if (w == null || w <= 0 || w < bestW) continue;
+      if (w == null || !w.isFinite || w <= 0) continue;
+      final harder = bestW <= 0 || (assisted ? w < bestW : w > bestW);
+      if (!harder && w != bestW) continue;
       final reps = _toInt(s['reps_completed'] ?? s['reps']) ?? 0;
-      if (w > bestW) {
+      if (harder) {
         bestW = w;
         bestReps = reps;
         lowReps = reps;
@@ -94,16 +105,22 @@ LoggedTopSet? topSetOf(Map log, DateTime date) {
   }
 
   if (bestW <= 0) {
+    // The one number of a row without its sets is the MOST help: not usable.
+    if (assisted) return null;
     // Older rows without a `sets` array — fall back to top-level fields.
     final w = _toDouble(log['weight_kg']);
-    if (w == null || w <= 0) return null;
+    if (w == null || !w.isFinite || w <= 0) return null;
     bestW = w;
     // `reps_completed` here is cumulative (Σ set reps); a rough proxy.
     bestReps = _toInt(log['reps_completed']) ?? 0;
   }
 
   return LoggedTopSet(
-      date: date, weight: bestW, reps: bestReps, lowReps: lowReps);
+      date: date,
+      weight: bestW,
+      reps: bestReps,
+      lowReps: lowReps,
+      assisted: assisted);
 }
 
 double? _toDouble(Object? v) {
@@ -179,10 +196,28 @@ NextLoad nextLoad({
         )
       : _fixedSuggestion(exerciseName, base: base, reps: last.reps);
 
+  // OI-731: the reps judge the session as on any lift; the kilos turn round.
+  if (last.assisted) {
+    return _nextHelp(last.weight, step, afterBreak: decayFactor < 1);
+  }
+
   // Never exceed est-1RM (the pre-decay demonstrated max).
   final weight = est1rm > 0 && start > est1rm ? est1rm : start;
 
   return (weight: double.parse(weight.toStringAsFixed(1)), step: step);
+}
+
+/// OI-731: the next help. Progress takes one step away, or holds at the last step
+/// a machine has; a back-off gives one step back; after a break the help stays.
+NextLoad _nextHelp(double help, NextLoadStep step, {required bool afterBreak}) {
+  final less = lessHelp(help);
+  final (weight, done) = switch (step) {
+    _ when afterBreak => (help, NextLoadStep.hold),
+    NextLoadStep.progress when less != null => (less, step),
+    NextLoadStep.backOff => (help + kAssistStepKg, step),
+    _ => (help, NextLoadStep.hold),
+  };
+  return (weight: double.parse(weight.toStringAsFixed(1)), step: done);
 }
 
 /// The fixed 10/5 rule: 10 reps or more → progress; 5 to 9 → hold (consolidate
@@ -282,7 +317,10 @@ List<LoggedTopSet> _top2DistinctDays(List<LoggedTopSet> sessions) {
   for (final s in sessions) {
     final ymd = '${s.date.year}-${s.date.month}-${s.date.day}';
     final ex = byDay[ymd];
-    if (ex == null || s.weight > ex.weight) byDay[ymd] = s;
+    if (ex == null ||
+        (s.assisted ? s.weight < ex.weight : s.weight > ex.weight)) {
+      byDay[ymd] = s;
+    }
   }
   final days = byDay.values.toList()..sort((a, b) => b.date.compareTo(a.date));
   return days.take(2).toList();

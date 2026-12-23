@@ -290,7 +290,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
 
     // Weight: prefer last session's weight for weight-based exercises.
     // ⑦(b) + ⑥ 6-B: scale the LAST-LOGGED weight by the SINGLE effective load
-    // factor — `effectiveLoadFactor(ex)` = larger-cut-wins(⑦b session-detraining
+    // factor — `prefillLoadFactor(ex)` = larger-cut-wins(⑦b session-detraining
     // cut, readiness compound cut). One multiplication → no double-dip; readiness
     // and ⑦b never stack. 1.0 when both off / green / no gap. ONLY this branch —
     // the prescribed `exercise.weight` fallback below already carries ⑦a decay
@@ -300,7 +300,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
         lastPerf.lastWeight != null &&
         lastPerf.lastWeight! > 0) {
       // Show clean number: strip trailing .0
-      final w = lastPerf.lastWeight! * widget.data.effectiveLoadFactor(exercise);
+      final w = lastPerf.lastWeight! * widget.data.prefillLoadFactor(exercise);
       weightValue = formatWeightDisplayValue(w);
     } else {
       final raw = exercise.weight.replaceAll('kg', '').replaceAll('BW', '').trim();
@@ -1179,7 +1179,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
               ? _OverloadIndicator(
                   exerciseName: widget.exercise.name,
                   currentWeight: double.tryParse(_weightControllers[setIdx].text) ?? 0,
-                  loadFactor: data.effectiveLoadFactor(widget.exercise),
+                  loadFactor: data.prefillLoadFactor(widget.exercise),
                 )
               : null;
           return Padding(

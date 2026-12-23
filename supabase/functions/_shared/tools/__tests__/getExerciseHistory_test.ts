@@ -318,3 +318,30 @@ Deno.test("getExerciseHistory — an exercise never logged keeps the spelling ad
   assertEquals(r.notes.some((n) => n.includes("Check the spelling")), true);
   assertEquals(r.notes.some((n) => n.startsWith("First log")), false);
 });
+
+// OI-731: the kilos of an assisted machine are its help.
+Deno.test("getExerciseHistory: an assisted lift has no best and no change, and says what its kilos are", async () => {
+  const over = { exercise_id: "Assisted Pull Up", exercise_name: "Assisted Pull Up", logging_type: "weight_reps" };
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await row(W[20], { id: 1, weight_kg: 45, ...over }),
+      await row(W[27], { id: 2, weight_kg: 40, ...over }),
+    ],
+  });
+  const r = await getExerciseHistoryTool.handler!(mkCtx(sb), { exerciseId: "Assisted Pull Up", weeks: 4 });
+  assertEquals([r.total_sessions, r.current_weight_kg, r.best_weight_kg, r.weight_change_kg], [2, 40, null, null]);
+  assertEquals([r.pr_value, r.best_in_window_value], [null, null]);
+  assertEquals(r.notes.filter((n) => n.includes("less help is harder")).length, 1);
+
+  // Logged by its reps alone, as the library's band-assisted lifts: a normal lift.
+  const byReps = { exercise_id: "Band Assisted Dip", exercise_name: "Band Assisted Dip", logging_type: "bodyweight_reps" };
+  const reps = fakeSb({ workout_log_exercises: [await row(W[27], { id: 4, weight_kg: null, ...byReps })] });
+  const r2 = await getExerciseHistoryTool.handler!(mkCtx(reps.sb), { exerciseId: "Band Assisted Dip", weeks: 4 });
+  assertEquals(r2.total_sessions, 1);
+  assertEquals(r2.notes.filter((n) => n.includes("less help")).length, 0);
+
+  const plain = fakeSb({ workout_log_exercises: [await row(W[27], { id: 3, logging_type: "weight_reps" })] });
+  const p = await getExerciseHistory(plain.sb);
+  assertEquals(p.best_weight_kg, 60);
+  assertEquals(p.notes.filter((n) => n.includes("less help")).length, 0);
+});

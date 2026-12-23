@@ -8044,7 +8044,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-731 — Assisted machines count the assistance as the load: more weight reads as progress
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's go for five server deploys (`ai-proxy`, `pr-detection`, `i-see-you-callout`, `weekly-report`, `plateau-alert`) from merged `main`. The app half is fixed (diagnose `ea41c7`, 2026-12-24): progress is less help, no personal record, no estimated best. Until the deploys the coach's history tool, the weekly report and the plateau notice still read more help as more strength; record pushes stop with the app update, which stops flagging these rows
 - **Verified**: 2026-12-22, from the code at `79532d9a1`, not run on a device. The library holds three `weight_reps` rows whose number is the machine's help: `G0009` Assisted Chest Dip, `G0572` Assisted Chin Up, `G0017` Assisted Pull Up (the other "assisted" rows are `bodyweight_reps`). Custom lifts named so have the same meaning. Related, not the same: 12 resistance-band rows are `weight_reps` too, where the number is whatever the user writes for the band. No line in `lib/` or `supabase/functions/` treated them apart; since AS5a-2 one does, `isAssistedLift` (`plan_engine/lift_progress_reader.dart`), which only leaves them out of the Captain's Log entry
 - **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a2-lift-progress`
 - **Found**: writing the AS5a-2 plan (progression per lift)

@@ -28,6 +28,7 @@
 // durations) can read differently there; a multi-set reps or timed row whose set rows were never pushed is `null`, as
 // on a restored device.
 
+import { isAssistedLift } from "./assisted_lift.ts";
 import { buildDayMap, chunkIds } from "./exercise_day.ts";
 import { istDateStr } from "./ist_date.ts";
 import { escapeLike } from "./like_escape.ts";
@@ -166,7 +167,8 @@ export interface PrRowValue {
   statedUnit: string | null;
 }
 
-/** `exercisePrValueOfRow`: null when the row has no positive value. A missing type is `weight_reps`. */
+/** `exercisePrValueOfRow`: null when the row has no positive value, and for an assisted lift (OI-731: its kilos are the
+ * machine's help). A missing type is `weight_reps`. */
 export function prValueOfRow(log: LogLike, opts: { cardioHasKm: boolean }): PrRowValue | null {
   const t = log.logging_type;
   // Dart `log['logging_type'] as String? ?? 'weight_reps'`: a non-string, non-null type throws there; a restored or
@@ -177,6 +179,7 @@ export function prValueOfRow(log: LogLike, opts: { cardioHasKm: boolean }): PrRo
   switch (loggingType) {
     case "weight_reps":
     case "weighted_bodyweight":
+      if (isAssistedLift(log.exercise_name)) return null;
       value = bestPerSetWeight(log);
       break;
     case "bodyweight_reps":

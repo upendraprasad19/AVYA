@@ -3,16 +3,12 @@
 // D3. The rule itself: lift_progress.dart.
 
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:icanbefitter/core/utils/assisted_lift.dart';
 import 'package:icanbefitter/core/utils/day_key.dart';
 
 import 'e1rm_history.dart';
 import 'lift_progress.dart';
 import 'plateau_scan.dart';
-
-/// The number logged for an assisted machine is its help, not the load: more is
-/// easier. OI-731 brings the rule for every reader of a load.
-bool isAssistedLift(String name) =>
-    RegExp(r'\bassisted\b', caseSensitive: false).hasMatch(name);
 
 /// The progress of every weighted lift logged in the window that ends on
 /// [todayKey], by its stored name. A lift without enough days is in it with
@@ -33,8 +29,10 @@ Map<String, LiftProgress> liftsProgress(Box workoutBox, String todayKey) {
           type != 'weighted_bodyweight') {
         return false;
       }
-      // Without its sets a restored row holds the SUM of its reps.
-      return best.fromSets && !isAssistedLift('${row['exercise_name']}');
+      // Without its sets a restored row holds the SUM of its reps. An assisted
+      // lift is left out also with OI-731's rule switched off.
+      return best.fromSets &&
+          !isAssistedLiftName('${row['exercise_name']}');
     },
   );
   LiftProgress of(String name, {required bool plateaued}) =>
