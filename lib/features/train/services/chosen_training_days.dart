@@ -1,6 +1,6 @@
 // AS5b-2 (plan docs/plans/athlete-state-as5b2-training-days.md, D3): the
-// weekdays the user chose to train on, for every path that builds or copies a
-// week. The memory is the last accepted T1 suggestion in the decision log: it
+// weekdays the user chose to train on, for the paths that build or copy a week
+// (the callers: SoT chosen_training_days). The memory is the last accepted T1 suggestion in the decision log: it
 // syncs and survives a sign-out, which `preferred_training_days` does not.
 // lib/core and lib/shared import this file (the hold week, the phase advance):
 // the layering exception that the phase advance's other feature imports make.

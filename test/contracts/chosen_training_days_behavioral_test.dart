@@ -8,6 +8,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -17,12 +18,14 @@ import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_write_service.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart' show formatDateKey;
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/ai_coach/services/regenerate_plan_planner.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -202,6 +205,33 @@ void main() {
         ]);
       });
 
+      test('no choice, every row of four weeks cut by the phase end: the date '
+          'list, the pattern from the start day, the weeks counted from it',
+          () async {
+        await MigratedKey.write(
+            'plan_end_date', DateTime(2027, 1, 14).toIso8601String());
+        final got = await rows(4, start: '2026-12-23');
+        expect(got, hasLength(23));
+        for (final (i, r) in got.indexed) {
+          final at = const [0, 2, 4].indexOf(i % 7);
+          final d = DateTime(2026, 12, 23 + i);
+          expect([
+            r['date'], r['week'], r['day_of_week'], r['type'], r['status'], //
+            r['workout_day_index'],
+          ], [
+            formatDateKey(d), i ~/ 7 + 1, i % 7, //
+            at < 0 ? 'rest' : 'workout', at < 0 ? 'rest' : 'planned',
+            at < 0 ? null : at,
+          ], reason: '$d');
+        }
+        final plan = (await RegeneratePlanPlanner.instance
+                .plan(weeks: 4, startDate: '2026-12-23'))
+            .plan;
+        expect([for (final d in plan.firstWeek) d.date],
+            ['2026-12-23', '2026-12-25', '2026-12-27']);
+        expect(plan.additionalDaysCount, 7);
+      });
+
       test('chosen Mon Wed Fri, from a Wednesday: weekdays, the calendar '
           'week\'s own workout, nothing dropped, the same dates covered',
           () async {
@@ -258,6 +288,43 @@ void main() {
           expect(r['type'] == 'workout', [1, 3, 5].contains(d.weekday));
         }
       });
+    });
+
+    test('the first plan, built by the Train screen\'s own provider', () async {
+      final box = HiveService.instance.exerciseBox;
+      for (final r in (jsonDecode(
+              File('assets/data/exercise_library.json').readAsStringSync())
+          as List).whereType<Map>()) {
+        await box.put((r['id'] ?? r['name']).toString(),
+            Map<String, dynamic>.from(r));
+      }
+      await HiveService.instance.userBox.put('profile', {
+        'primary_goal': 'build_muscle',
+        'equipment_access': 'full_gym',
+        'days_per_week': 3,
+        'fitness_experience': 'intermediate',
+      });
+      await accept([2, 5, 7]);
+      final c = ProviderContainer(overrides: [
+        authUserIdTokenProvider.overrideWithValue(kTestUserId),
+      ]);
+      addTearDown(c.dispose);
+      c.listen(currentPlanProvider, (_, _) {});
+      final read = WorkoutScheduleReadService.instance;
+      for (var i = 0; i < 400 && read.getPlanEndDate() == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      final start = read.getPlanStartDate()!;
+      DateTime day(int i) => DateTime(start.year, start.month, start.day + i);
+      Map? row(int i) => HiveService.instance.workoutBox
+          .get('schedule_${formatDateKey(day(i))}') as Map?;
+      for (var i = 0; i < 400 && row(27) == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      for (var i = 0; i < 28; i++) {
+        expect(row(i)!['type'] == 'workout', [2, 5, 7].contains(day(i).weekday),
+            reason: '${day(i)}');
+      }
     });
 
     group('the hold week', () {
@@ -338,6 +405,27 @@ void main() {
           expect(row(7 * n + 1)['workout_name'], n < 3 ? 'S0' : 'W4 S0');
         }
         expect([row(22)['hold_ordinal'], row(24)['workout_name']], [4, 'W4 S1']);
+      });
+
+      test('a profile without days per week counts as four, as in the '
+          'generators', () async {
+        await HiveService.instance.userBox.put('profile', {'primary_goal': 'x'});
+        await accept([1, 2, 3, 4]);
+        await run();
+        expect(names(), copied, reason: 'four chosen, three sessions');
+        final box = HiveService.instance.workoutBox;
+        for (var i = 0; i < 7; i++) {
+          await box.delete(key(hold.add(Duration(days: i))));
+        }
+        await MigratedKey.write('plan_end_date',
+            planStart.add(const Duration(days: 27)).toIso8601String());
+        final extra = key(planStart.add(const Duration(days: 18)));
+        await box.put(extra, {
+          ...box.get(extra) as Map,
+          'type': 'workout', 'workout_name': 'S3', 'status': 'planned', //
+        });
+        await run();
+        expect(names(), ['S0', 'S1', 'S2', 'S3', 'Rest 2', 'Rest 5', 'Rest 6']);
       });
 
       test('a completed day keeps its row; the others are laid out', () async {

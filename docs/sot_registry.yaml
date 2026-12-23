@@ -26128,7 +26128,8 @@ concepts:
     behavioral_test_path: test/contracts/chosen_training_days_behavioral_test.dart
     description: |
       AS5b-2 (plan docs/plans/athlete-state-as5b2-training-days.md, D3): the weekdays the user chose to train on,
-      for every path that builds or copies a week. The memory is the last t1 ACCEPT in the decision log whose
+      for every reader below. Onboarding, the sign-in bootstrapper (both before a choice can be read) and the
+      dev simulator build without it. The memory is the last t1 ACCEPT in the decision log whose
       payload value (distinct ISO weekdays) has as many days as the plan; else userBox['preferred_training_days']
       (0 = Monday) by the same test; else none, and each path lays the week out as before. Dark behind
       enable_proposals: OFF reads the key only. No accept can be recorded before landing B.
@@ -26175,5 +26176,5 @@ concepts:
     forbidden_legacy_patterns:
       - "MigratedKey.read of preferred_training_days outside chosen_training_days.dart"
     class_constraints: |
-      1. A new path that builds or copies a week asks chosenTrainingDays.
+      1. A new path that builds or copies a week asks chosenTrainingDays, or is named in the description.
       2. The log counts from 1 = Monday, the generators and the key from 0 = Monday.

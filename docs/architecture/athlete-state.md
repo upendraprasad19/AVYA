@@ -175,7 +175,7 @@ Plan `docs/plans/athlete-state-as3a-proposals.md` (AS3a). `lib/features/profile/
 
 **Who gets which** (AS3b-2, plan `docs/plans/athlete-state-as3b2-pro-key.md`). `needsWeeklyCheck` in the catalogue is the one rule: n5 and r1 are open to everyone, the other nine are the PRO weekly check (feature key `weekly_check`, local PRO check). `raisable` drops them for a free user before the engine picks three. An accept of such a card asks `gateAndVerify`; a no is never gated. `stoppedProposals` (engine) lists the codes whose last decision is a `stop`; `StoppedProposals`, last on the Captain's Log, turns one back on with a `resume`. A free user does not see a stopped code they cannot get. The one free review that unlocks cards for a free user is AS6e.
 
-**The days an accept sets** (AS5b-2 landing A, plan `docs/plans/athlete-state-as5b2-training-days.md`). The last T1 accept whose `value` fits the plan's days per week is the memory of the chosen training days; `chosenTrainingDays` (`lib/features/train/services/chosen_training_days.dart`) is its one reader, and every path that builds or copies a week asks it. A later no or stop of the card changes no days.
+**The days an accept sets** (AS5b-2 landing A, plan `docs/plans/athlete-state-as5b2-training-days.md`). The last T1 accept whose `value` fits the plan's days per week is the memory of the chosen training days; `chosenTrainingDays` (`lib/features/train/services/chosen_training_days.dart`) is its one reader; the six callers are in SoT `chosen_training_days`. Onboarding, the sign-in bootstrapper and the dev simulator build without it. A later no or stop of the card changes no days.
 
 ## Adding to this registry
 

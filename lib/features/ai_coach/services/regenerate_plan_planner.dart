@@ -118,9 +118,9 @@ class RegeneratePlanResult {
 ///     shape (workout vs rest entries, week numbering, weekCharacter,
 ///     warmup/cooldown/finisher merge) so the dashboard + Train screen
 ///     readers don't see a regression.
-///   - Day-of-week pattern matches [WorkoutScheduleService._getDayPattern]
-///     exactly so the rest-day distribution stays consistent with manual
-///     plan generation.
+///   - Days: the ones the user chose (`chosenTrainingDays`, AS5b-2), on
+///     calendar weeks; else the pattern of
+///     [WorkoutScheduleService._getDayPattern], counted from the start day.
 ///   - Completed scheduled workouts in the target window are NEVER
 ///     overwritten (flagged `willSkip` in the diff and excluded from the
 ///     raw-schedule cache).
@@ -135,9 +135,9 @@ class RegeneratePlanPlanner {
   final Map<String, Phase> _phaseCache = {};
   final Map<String, int?> _regenStartWeekCache = {};
 
-  /// Day-of-week → workout-day mapping. Mirrors
+  /// The days without a choice of the user. Mirrors
   /// [WorkoutScheduleService._getDayPattern] — keep these in sync.
-  /// Returns 0-indexed weekdays (0=Mon, 6=Sun).
+  /// Returns 0-indexed offsets from the start day.
   static List<int> _getDayPattern(int daysPerWeek) {
     switch (daysPerWeek) {
       case 3:

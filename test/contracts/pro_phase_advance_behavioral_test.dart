@@ -66,6 +66,13 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart' show formatDateKey;
+import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
+import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
+import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
+import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -618,6 +625,39 @@ void main() {
       expect(UserRepository.instance.getProgress()!['current_phase'], 2);
       expect(result.repeatNudgeFlagged, isFalse,
           reason: 'a FRESH advance builds no pins, so no repeat nudge');
+    });
+
+    testWidgets('the days the user chose are the days of the new phase '
+        '(AS5b-2 D3)', (tester) async {
+      await tester.runAsync(() async {
+        await _seedProAndExpiredPhase();
+        await UserRepository.instance.saveProgress({'current_phase': 1});
+        ProposalDecisionStore.resetForTests();
+        await CaptainsLogFlag.debugSet(true);
+        await ProposalsFlag.debugSet(true);
+        await ProposalDecisionStore.append(
+            ProposalDecisionStore.add(
+                ProposalCode.t1, 't1', ProposalDecisionKind.accepted,
+                variant: ProposalVariant.full,
+                payload: {kProposalValueKey: [2, 5, 7]}),
+            expectedOwner: HiveUserSession.currentOwnerFullId!);
+      });
+      final captured = await pumpRef(tester);
+      await tester.runAsync(() => runGraduationPhaseAdvance(
+            ref: captured.ref,
+            profile: {...profile, 'days_per_week': 3},
+            nextPhase: 2,
+            repeat: false,
+            stopwatch: Stopwatch()..start(),
+          ));
+      final start = DateTime.parse(MigratedKey.read<String>('plan_start_date')!);
+      for (var i = 0; i < 28; i++) {
+        final d = DateTime(start.year, start.month, start.day + i);
+        final row = HiveService.instance.workoutBox
+            .get('schedule_${formatDateKey(d)}') as Map;
+        expect(row['type'] == 'workout', [2, 5, 7].contains(d.weekday),
+            reason: '$d');
+      }
     });
 
     testWidgets(

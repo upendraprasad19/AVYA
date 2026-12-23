@@ -32,6 +32,7 @@ import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart' show formatDateKey;
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
@@ -315,6 +316,16 @@ void main() {
       await advanceProPhaseIfExpiredIn(c);
       expect(fake.sawRunning, isTrue);
       expect(fake.preferredDays, passed);
+    }
+    // The same choice through the real generator (Phase IV: 2026-10-12 on).
+    expect(await ensureProPhaseAfterRestore(site: 'rollover'),
+        ProPhaseEnsureOutcome.generated);
+    for (var i = 0; i < 28; i++) {
+      final d = DateTime(2026, 10, 12 + i);
+      final row = HiveService.instance.workoutBox
+          .get('schedule_${formatDateKey(d)}') as Map;
+      expect(row['type'] == 'workout', [1, 3, 5].contains(d.weekday),
+          reason: '$d');
     }
   });
 
