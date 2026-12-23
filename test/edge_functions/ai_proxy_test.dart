@@ -329,8 +329,11 @@ void main() {
 
   group('AI Proxy — Response Format', () {
     // T18: Response has correct structure. T20 rides on the same message, so it
-    // costs the shared account nothing: the same words 2 s later are answered
+    // costs the shared account nothing: the same words 5 s later are answered
     // from the first run, never by a second one (scale 2c, diagnose d7c41e).
+    // 5 s, not less: the row that marks a message as being answered is written
+    // about 2.5 s after the request (measured live 2026-12-23), and a repeat
+    // before that starts a run of its own.
     test('T18 / T20: the reply has its fields; the same words again do not run twice', () async {
       const body = {
         'message': 'hi',
@@ -338,7 +341,7 @@ void main() {
         'snapshot_json': <String, dynamic>{},
       };
       final first = callEdgeFunction('ai-proxy', body: body);
-      await Future<void>.delayed(const Duration(seconds: 2));
+      await Future<void>.delayed(const Duration(seconds: 5));
       final again = await callEdgeFunction('ai-proxy', body: body);
       final response = await first;
 

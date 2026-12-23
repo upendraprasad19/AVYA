@@ -37,13 +37,13 @@ The founder's outline said about 60 s. A 502 can come after up to 20 s of cold s
 Deno, with a fake clock and a fake fetch that honours the abort signal: each call gets at most the time left; none under 3 s; a stalled body is cut; the pause counts; the three re-send sites one by one, with the earlier status kept and no extra pass; an earlier 400 stays not refundable; no attempt, refundable, with its own
 alert and a text; a cut read tool, then the next round ends as `transport`; a cut write builder; on the last round, not refunded; a queued write and a tile with a deadline: no apology, no refund; no option, the calls and timeouts of today; the arithmetic of the deadline. The dedup: pending at 10, 40 and 74 s, dead at 76 s;
 finished at 29 and 31 s; failed rows; both switches. Source pins for the wiring. Every rule broken once.
-After the deploy: version, one real chat turn, the same body sent again 1 to 2 s after the first (at the very same moment both pass, as before), the function's logs; roll back on anything unexpected.
+After the deploy: version, one real chat turn, the same body sent again about 5 s after the first (the row is written about 2.5 s after the request; an earlier repeat passes, as before), the function's logs; roll back on anything unexpected.
 
 ## 4. Risks
 - A turn that would have answered after 45 s now apologises and gives the message back; none such in the day measured.
 - After a gateway failure with the first run still working, the user taps Retry once, where today a second run answered at the price of a second message.
 - With a slow database the whole request can still pass 60 s.
-- Still charged twice: a turn that took over 30 s and had FINISHED when the phone re-sent it (its row counts for 30 s from the reservation; a longer window would answer a deliberate repeat with the old reply), and two sends at the same moment (both read before either reserves).
+- Still charged twice: a turn that took over 30 s and had FINISHED when the phone re-sent it (its row counts for 30 s from the reservation; a longer window would answer a deliberate repeat with the old reply), and two sends within about 2.5 s (both read before either reserves; the phone's own re-send comes after 12 s).
 - A row that stays `pending` because its closing write failed answers "still working" to the same words for 75 s.
 
 ## 5. Review log
@@ -56,4 +56,4 @@ Not taken: running two lookups in parallel (there is only one now); the server w
 ## 6. Deploy record
 - `ai-proxy` v152, `verify_jwt=false` as before, 103 files: this change and the merged removal of `plateau_risk_score` from `coach_memory.ts` (OI-606; the column is already gone).
 - Roll back with the ARCHIVE, not with `--rollback`: that mode sends `verify_jwt=true` and this function runs with false. `node .claude/deploy_via_api.js dedsavbjuwgarrhphgnl ai-proxy backups/edge_function_payloads/ai-proxy/v151_edd9402.json false --yes`
-- Seen live right after: boot, 401 without a token, the daily cap (429) with one; no alert. A real answer: see the nightly live test (T15, T18 / T20), whose account was capped that day.
+- Seen live right after: boot, 401 without a token, the daily cap (429) with one; no alert. A real answer at 17:16 IST (the founder's own message, two rounds with a tool): 200 in 5.4 s, one row. The repeat: the nightly live test (T18 / T20), whose account was capped that day.
