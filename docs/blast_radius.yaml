@@ -701,6 +701,7 @@ paths:
   - { glob: "lib/core/services/delayed_push.dart", tier: platform }   # which rows a restore must leave alone: a mark removed too early loses an unsent edit
   - { glob: "lib/core/services/request_gate.dart", tier: platform }   # every Supabase request passes it: a place that leaks stops all background sync
   - { glob: "lib/core/services/restore_health.dart", tier: platform }   # decides when a full reload is retried: a missing gap or latch overloads the server (6d2f9b)
+  - { glob: "lib/core/services/launch_reload.dart", tier: platform }   # an app start waits here for the full reload: a lost wake-up stops the launch pushes
   - { glob: "lib/core/services/sync_coalescer.dart", tier: platform }   # collapses a burst of triggers into 1-2 passes
   - { glob: "lib/core/services/sync_domain.dart", tier: platform }   # the SyncDomain contract
   - { glob: "lib/core/services/sync_error.dart", tier: platform }   # typed sync failure classification

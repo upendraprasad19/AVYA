@@ -1,6 +1,6 @@
 # Scale Phase 4: the reload in one trip
 
-Status: v3, after review rounds 1 and 2. Step 4a-1 is built (pull request 616), nothing is live. Tier: platform (sync, schema). Every migration and deploy: shown first, applied only on the founder's go.
+Status: step 4a-2 built as v5 after review round 3; 4b is next. Step 4a-1 is merged (pull request 616) and switched off on the server. Tier: platform (sync, schema). Every migration and deploy: shown first, applied only on the founder's go.
 Founder's outline (2026-12-22): a full restore only when the phone is empty or another account signs in; `updated_at` and `deleted_at` on the synced tables; `sync_since(cursor)`; a new device first gets 90 days. Target: 1 or 2 small requests per opening, Home in about 1 s.
 Founder's decisions 2026-12-23: the logo screen about 1 s instead of 3 for people whose data is on the phone; a reload may be skipped for 30 minutes (no longer needed by this version).
 
@@ -25,16 +25,33 @@ So the reload is not slow because it is too much; it is slow because it is 60 tr
    - No anon key in the environment: the reads, never a failed start.
    - Log line `restore_source=bundle|reads` with the size. Lever without a deploy: secret `RESTORE_BUNDLE`, exactly `off`.
 Expected: 13 to 48 s becomes about 2 to 4 s; about 60 database requests per reload become 2.
-### 4a-2. One reload per opening (app only)
-1. `restoreFromCloudForUser` keeps its running future per account, and how it ended for as long as the app runs. The splash notes "a reload is expected" just before it starts `checkAndSync`, only when signed in; routes that never reach the reload (password reset, sign-in, `/restoring` without a user) and a sign-out take the note back.
-2. `_restoreIfNeeded` waits for that reload to begin and end (15 s at most in all), checks the account again, and does nothing more when a reload ended, well or badly (the banner and Retry own a failed one; a second fan-out on a struggling server is what 2a removed). No reload began, it was cancelled, or 15 s passed: today's light or empty-phone restore (OI-422). Everything before it in `checkAndSync` (steps, owed pushes) runs at once; what follows waits at most those 15 s.
-3. The `sync_epoch` check, which only the light restore does, also runs at the end of the full one.
-4. Switch `disable_single_launch_restore`.
-Expected: about nine browser requests fewer.
-### 4b. Ask once (app only)
-Rank check once at a cold start (the resume and midnight runs stay). `refreshFromSupabase` shares a running or very recent answer, except for payments. `referrer_summary` once in 6 hours per account, except the invite sheet, a redeem and a sign-out. The launch pull of meals counts for the first resume. Why five week rows go up without a change: find the cause first (log the differing fields),
-then fix it. Fingerprints for the daily write of profile, progress and preferences, with a forced write every 7 days. The logo screen: 1 s with data on the phone, known from a mark in the shared settings box (the splash may not read a user's box, OI-563); unknown: 3 s. The start of the app's services can still take longer than 1 s. The streak settle and the warm-up stay as they are.
-Expected: about 25 to 30 requests.
+### 4a-2. One reload per opening (app only) - v5, built 2026-12-24
+Measured the same evening: a reload takes 12 to 90 s on live, and the opening burst itself is what stalls the server (`memory lab`, section 6). v3 let the second reload start after 15 s, so it would have run beside the first exactly when the server is slow. Changed: 15 s to BEGIN; once begun, its END is awaited.
+
+New `lib/core/services/launch_reload.dart` (`LaunchReload.instance`, in memory, keyed by user id): `expect(uid)`, `withdraw()`, `started(uid, future)`, `running(uid)`, `accountChanged(liveUid)` (drops other accounts only: at a launch the opening of the boxes arrives AFTER `expect`), and `settled(uid)` with one of: never (not begun 15 s after `expect`, or withdrawn), cancelled, tooLong (5 min after it began: more than the function's 120 s and the single reads together), incomplete or success. An ended reload is remembered for 10 min, because `/splash` can mount twice in one process. The end is said as the LAST thing of `restoreFromCloudForUser`, after the marker, the heals and the epoch.
+1. `restoreFromCloudForUser`: while a run of the same account is going, was not cancelled and is younger than 15 min, a second call gets its result. Otherwise it runs as today and is noted with `started`.
+2. Splash: `expect(uid)` right before it starts `checkAndSync`, when signed in and not in password recovery. Not when the late tail runs after the app went elsewhere. `_navigateNext` to anything but `/restoring` calls `withdraw()` (`/restoring` without a user goes back to the splash, which does).
+3. At the top of `_restoreIfNeeded`: with an expected or known reload it waits for `settled`. Then, in this order:
+   - the account changed meanwhile: nothing is read for the old one;
+   - ended with success: done, no second restore;
+   - ended partial or failed: done, also on an empty phone (the banner and Retry own it; a second fan-out on a struggling server is what 2a removed). With `disable_restore_honest_result` there is no banner: today's code;
+   - never, cancelled, tooLong: today's code, unchanged.
+   In the "done" cases `LegacyGoalHealer.run` still runs (the light restore ran it on every launch); the swap allowance is not asked again (the full restore's `finally` did).
+   Everything before this place (health steps, owed pushes) runs at once as today. What follows (onboarding replay, cross-channel pull, meals pull, fitness summary, weekly sweep, custom items, snapshot) now waits for the reload instead of for the light restore: later, and no longer inside the burst. It must not run before the cloud's profile and progress were merged: the weekly sweep would push the older local ones.
+4. `sync_epoch`: applied at the end of a full restore too, from the row `_restoreUserProgress` read, on both paths, without a request of its own. Not when the account changed.
+5. Switch `configBox['disable_single_launch_restore']` = true: today's behaviour in every point above.
+6. Telemetry: `launch_restore_joined` (debug, not sent) and `launch_restore_second` (product; result and waited ms), so a second restore in the field is visible.
+Expected: nine browser requests fewer per opening, about 30 for a new phone.
+Tests: the class with fake time; the real `checkAndSync` step and `restoreFromCloudForUser` against the stub server, counting requests per table: begins late, never, withdrawn, cancelled, fails with and without local history, partial, hangs past 3 min, account change while waiting, Retry, a second call joins, a call after a cancel does not join, epoch after both paths, switch off = today; splash and `/restoring` wiring. Every rule broken once.
+### 4b. Ask once (app only) - v5, 2026-12-24, scope cut
+Everything in memory and per account; a new start asks again. One switch for the first two: `configBox['disable_ask_once']` = true.
+1. **Rank check** (`RankService.evaluateAndPromote`; the splash and the catch-up after each restore): two reads each time. It remembers the highest rank the server has confirmed (all rungs recorded, `current_rank_code` not lower) and returns before the reads while the qualifying rank is not higher. The server's record only grows, so nothing can be missed; a failed run confirms nothing. Nor does one that found no profile row.
+2. **Subscription** (`refreshFromSupabase`; the splash, then again at the end of every full restore): the restore's call uses `refreshUnlessJustAnswered()`: skipped when the server answered for this account in the last 2 minutes. Every other caller (payments, paywall, sign-in, splash) asks as before. A skipped or failed refresh is no answer, nor is one the phone could not store.
+3. **Meals pull**: the pull of `checkAndSync` counts for the first resume (the existing 2-minute rule).
+4. **Logo screen**: 1 s instead of 3 when the shared settings box holds `splash_data_on_device`, written when a full restore reached its end. Sign-out and account deletion clear that box, so the next start shows 3 s again. The services still have to be ready first. Switch `disable_short_logo`.
+Dropped: the invite summary (built, then taken out: `referral_credit_notice_behavioral_test.dart` says that Home and the tick are never throttled, so that earned days show at once; it would have saved one or two small requests); the five week rows (none was pushed in the opening of 2026-12-23) and fingerprints for the daily write of profile, progress and preferences (three small writes a day against the risk of losing an edit). The streak settle and the warm-up stay.
+Expected: 6 to 8 requests fewer per opening, and Home 2 s earlier.
+Tests: each rule with the real service against the stub server, requests counted; each switch; an account change; a failure; every rule broken once.
 ### 4c. Later, when size or traffic asks for it
 The app asks the function itself (saves the hop through the Edge Function), with a start date: the last 7 days, a complete one every few days. Columns, triggers and tombstones of OI-280 only when two devices editing the same row matter. Dropping `user_progress.plan_json` (about 1 MB for a user with history) belongs to OI-530.
 
@@ -61,3 +78,13 @@ statement; v2 follows from that. Taken from it for v2: `sync_epoch` in the share
 the mark for the short logo screen.
 **Check of v3 (same seat).** Needs three corrections, all in the text above: only with `week_rows`; a missing key is not a failed start; the ended reload is remembered. Also taken: the answer as text, 5xx on a time limit, no second fan-out after a failed reload. Tier platform: plan-review record and code review; the text of the migration must not contain the two words that mark an owner-rights
 function.
+
+## 6. Review round 3 (2026-12-23 night, one fresh seat on 4a-2 v4): converged with changes
+Ten points. Taken: an ended reload expires; join only a fresh run, before `RestoreHealth.begin`; the end is said after everything else; no "done" without the banner; the wait sits inside `_restoreIfNeeded`; no second fan-out on an empty phone; 5 min instead of 3; the epoch from the row already read; an account change wakes the waiter at once.
+Not taken: chaining a new reload behind a cancelled one. The cancelled run notices only after its call returned, up to 120 s; a user who comes back would wait for it. It stays as it was (a second run beside it).
+
+## 7. The memory lab (2026-12-23 night)
+4a-1 went live at 21:36 IST and was taken back at 21:54: in two real openings the statement ran into its 8 s (57014) and the 12 s abort. Cause: the live server (Nano, about 410 MB) has over 400 MB in swap even when idle; an opening waits for the disk (CPU work under 6 %). Branch `scale4-memory-lab` (never merged) replays both openings on a throwaway Supabase with 170 MB for the database and a disk of 500 operations and 20 MB a second.
+Round 1, averages of six: today's reads 15 s (web) and 19 s (phone, old app); one statement with 8 s 17 and 18 s, falling back 4 of 12 times; one statement with 25 s 11 and 15 s, one reload failed and 28 other requests with it. With a fast disk everything takes about 1 s. 
+Round 2, versions in turn, five runs each, reload average with the reads / with one statement and 25 s: web 12.5 / 8.5 s; an opening with the few requests left after 4a-2 and 4b 17.4 / 8.7 s, all worked; the old phone app's flood 18.1 / 20.6 s, and only 2 of 5 and 3 of 5 reloads worked at all. With 600 MB for the database, and nothing pushed out while idle: 0.1 to 1 s for every opening, both ways, no failure. (A first try on a runner with compressed memory as swap was thrown away: nothing was slow there.)
+So: memory is the bottleneck; the statement with 25 s about halves the reload for the current app; fewer requests do not make the reload itself faster on this server, they end the failures and the load.
