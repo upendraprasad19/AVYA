@@ -2,8 +2,9 @@
 //
 // C3 of the restore-performance overhaul — SINGLE-CALL cloud→client restore.
 // Replaces the gated `restoreFromCloudForUser` ~27 client round-trips (web p95 97s)
-// with ONE service_role read that returns the WHOLE per-user snapshot as a jsonb
-// bundle the client writes to Hive in one pass.
+// with ONE call that returns the WHOLE per-user snapshot as a json bundle the client writes
+// to Hive in one pass. Since scale phase 4a-1 the rows come from one statement with the caller's
+// rights (see ONE STATEMENT FIRST below); the service_role reads are the way back.
 //
 // ── SECURITY (catastrophic — service_role BYPASSES RLS; this body is the ONLY guard) ──
 //   • Auth via getUser(token) on a SERVICE_ROLE client (e8a1c3 contract). NEVER pass
@@ -51,8 +52,9 @@
 // ── ONE STATEMENT FIRST (scale phase 4a-1) ──
 //   `./restore_bundle.ts` asks the database function `public.restore_bundle()` with the CALLER'S token
 //   (row security applies) and passes its answer on. Everything above describes the way back, used when
-//   that function is missing, refused, switched off (secret RESTORE_BUNDLE = off) or has too much to
-//   send. When the database itself is in trouble the answer is the 500 below, not 60 more requests.
+//   that function is missing, refused, switched off (secret RESTORE_BUNDLE = off), too slow for its 8 s
+//   or has too much to send. When the database itself is in trouble the answer is the 500 below, not 60
+//   more requests.
 //
 // verify_jwt: true at deploy (user must be authenticated; gateway pre-check + getUser here).
 // Plan: ~/.claude/plans/restore-single-call-c3.md.

@@ -15,13 +15,13 @@ So the reload is not slow because it is too much; it is slow because it is 60 tr
 
 ## 2. Slices
 ### 4a-1. One trip (one migration: a read-only function; one Edge Function deploy; NO app update)
-1. `public.restore_bundle() returns jsonb`, `stable`, SECURITY INVOKER (row security decides, as for every read of the app), `search_path` and time zone UTC pinned. The user is `auth.uid()`; no parameter; null: an error. `REVOKE ALL` from `public` and `anon`, `GRANT EXECUTE` to `authenticated` only, checked live.
+1. `public.restore_bundle() returns json` (jsonb needed 33 s for one row with a very long list), `stable`, SECURITY INVOKER (row security decides, as for every read of the app), `search_path` and time zone UTC pinned. The user is `auth.uid()`; no parameter; null: an error. `REVOKE ALL` from `public` and `anon`, `GRANT EXECUTE` to `authenticated` only, checked live.
 2. It returns the `tables` object of `restore-user-snapshot` with `week_rows: true`: the same keys, columns, order of rows and limits. By name, never `*`: `referral_redemptions` (five columns; the others are not granted), `coach_memory` (ten), `users` (two), `referral_codes` (three), the freezes. `user_progress` without `plan_json`. `workout_plan` always []. Schedule rows keep a deleted or
    foreign template as a null embed (left join). No rows: [] for lists, null for single objects. No table, column, trigger or index changes.
 3. A guard on size, not on rows: over 8 MB it answers `{"too_large": true}`.
 4. `restore-user-snapshot`, after it has checked the token as today, asks this function first with the CALLER'S token (so row security applies): a plain `fetch` to the rpc with an abort after 12 s. Only when the app sends `week_rows` (every build since OI-530 Landing C); older ones get the reads. The answer is put together as text around the rows (`schema_version`, `generated_at`, `tables`), so
    2 to 8 MB are not parsed and written again. It keeps its shape, so **every installed app gains without an update**.
-   - The 31 reads of today follow when the function is missing (PGRST202), not allowed (42501), `too_large`, of a wrong shape, or switched off. A time limit (57014) or an abort answers 5xx at once: the server is struggling, and the app already knows what to do then (`endsRestoreWithoutFanout`).
+   - The 31 reads of today follow when the function is missing (PGRST202), not allowed (42501), `too_large`, of a wrong shape, switched off, or stopped by the 8 s limit of one statement (57014; changed after the code review: a 500 there would lock a user with much data out of every reload, the reason ADR-0017 gave). No connection, no resources or no answer in 12 s: a 500 at once, and the app already knows what to do then (`endsRestoreWithoutFanout`).
    - No anon key in the environment: the reads, never a failed start.
    - Log line `restore_source=bundle|reads` with the size. Lever without a deploy: secret `RESTORE_BUNDLE`, exactly `off`.
 Expected: 13 to 48 s becomes about 2 to 4 s; about 60 database requests per reload become 2.

@@ -63,6 +63,9 @@ Deno.test("no usable function: the reads", async () => {
     [400, { code: "42703", message: "column does not exist" }, "status_400_42703"],
     [500, { code: "XX000" }, "status_500_XX000"],
     [500, { code: "54000" }, "status_500_54000"],
+    // The time limit of one statement: a user with much data must still get a reload.
+    [500, { code: "57014", message: "canceling statement due to statement timeout" }, "status_500_57014"],
+    [504, { code: "57014" }, "status_504_57014"],
     [500, "not json", "status_500"],
     [400, { code: "a secret, not a code" }, "status_400"],
     [200, { too_large: true }, "too_large"],
@@ -76,7 +79,7 @@ Deno.test("no usable function: the reads", async () => {
 
 Deno.test("the database is in trouble: busy, so the caller does not add 60 requests", async () => {
   const cases: [number, unknown, string][] = [
-    [500, { code: "57014", message: "canceling statement due to statement timeout" }, "status_500_57014"],
+    [500, { code: "57P01", message: "terminating connection due to administrator command" }, "status_500_57P01"],
     [503, { code: "53300" }, "status_503_53300"],
     [500, { code: "53200" }, "status_500_53200"],
     [503, { code: "PGRST002" }, "status_503_PGRST002"],
@@ -107,6 +110,6 @@ Deno.test("a connection that hangs ends at the limit, also when only the body ha
 });
 
 Deno.test("isDatabaseTrouble", () => {
-  assert(isDatabaseTrouble(500, "57014") && isDatabaseTrouble(503, "") && isDatabaseTrouble(500, "PGRST001"));
-  assert(!isDatabaseTrouble(500, "") && !isDatabaseTrouble(404, "PGRST202") && !isDatabaseTrouble(400, "P0001"));
+  assert(isDatabaseTrouble(500, "57P03") && isDatabaseTrouble(503, "") && isDatabaseTrouble(500, "PGRST001"));
+  assert(!isDatabaseTrouble(500, "57014") && !isDatabaseTrouble(500, "") && !isDatabaseTrouble(404, "PGRST202") && !isDatabaseTrouble(400, "P0001"));
 });

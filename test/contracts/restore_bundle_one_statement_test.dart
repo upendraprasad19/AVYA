@@ -92,6 +92,26 @@ void main() {
     expect(startup, isNot(contains('ANON')));
   });
 
+  test('a draft is gone once its migration is there', () {
+    final drafts = Directory('supabase/local/drafts').listSync().whereType<File>().where((f) => f.path.endsWith('.sql'));
+    final made = RegExp(r'^\s*CREATE (?:OR REPLACE )?(?:FUNCTION|TABLE|VIEW)(?: IF NOT EXISTS)? ([a-z_.]+)', multiLine: true);
+    Set<String> names(File f) => {for (final m in made.allMatches(f.readAsStringSync())) m.group(1)!};
+    final structure = File('supabase/local/live_structure.sql').readAsStringSync();
+    final mark = int.parse(RegExp(r'^-- includes migrations through: (\d+)$', multiLine: true).firstMatch(structure)!.group(1)!);
+    final newer = Directory('supabase/migrations').listSync().whereType<File>().where((f) {
+      final n = RegExp(r'[\\/](\d{3})[a-z]?_\w+\.sql$').firstMatch(f.path)?.group(1);
+      return n != null && int.parse(n) > mark - 10;
+    }).toList();
+    for (final draft in drafts) {
+      expect(draft.readAsStringSync(), isNot(contains(RegExp(r'^\s*CREATE (FUNCTION|VIEW|TRIGGER) ', multiLine: true))),
+          reason: '${draft.path}: write CREATE OR REPLACE, another branch may meet it twice');
+      for (final m in newer) {
+        expect(names(draft).intersection(names(m)), isEmpty,
+            reason: '${draft.path} and ${m.path} make the same thing: delete the draft in the commit that adds the migration');
+      }
+    }
+  });
+
   test('CI compares the two on a real database', () {
     final job = File('.github/workflows/test.yml').readAsStringSync();
     expect(job, contains('run: bash scripts/ci/local_supabase.sh bundle'));

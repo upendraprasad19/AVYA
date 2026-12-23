@@ -10,9 +10,11 @@
 //   bundle  the rows, as the bytes the database sent. Not parsed: 2 to 8 MB would cost several times that in memory.
 //           The app checks every key (`SyncService.validatedSnapshotTables`), CI compares the content with the reads
 //           (scripts/ci/restore_bundle_check.py).
-//   reads   there is no usable function (missing, refused, broken by a later migration, too much data, switched off):
-//           the caller runs restore_reads.ts, as before.
-//   busy    the DATABASE is in trouble (time limit, no connection): 60 more requests would make it worse. The caller
+//   reads   there is no usable function (missing, refused, broken by a later migration, too much data, switched off), or
+//           one statement took longer than the 8 s a signed-in user gets (57014, ADR-0017): the caller runs
+//           restore_reads.ts, as before. In a real overload that costs little: at most three reads run at once and the
+//           first failure ends them. A 500 here would lock a user with much data out of every reload.
+//   busy    the DATABASE is in trouble (no connection, no resources, no answer): 60 more requests would make it worse. The caller
 //           answers 500, which the app does not send again; it keeps its saved copy and says so
 //           (`endsRestoreWithoutFanout`).
 //
@@ -31,8 +33,9 @@ export const SHORTEST_BUNDLE = 400;
 
 const BUSY_STATUS = new Set([502, 503, 504, 520, 521, 522, 523, 524]);
 
-/** 53xxx no resources, 57xxx stopped (57014 is the time limit), PGRST00x no connection to the database. PURE. */
+/** 53xxx no resources, 57xxx stopped, PGRST00x no connection. Not 57014, the time limit of ONE statement. PURE. */
 export function isDatabaseTrouble(status: number, code: string): boolean {
+  if (code === "57014") return false;
   return BUSY_STATUS.has(status) || /^(53|57|PGRST00)/.test(code);
 }
 

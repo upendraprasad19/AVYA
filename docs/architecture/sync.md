@@ -780,8 +780,8 @@ anon revoked, a no-op-suppressing touch trigger that stamps `updated_at`.
   redeploy). The boot heal (`PlanIntegrityReconciler.reconcile`) reads `SyncService.scheduleWeeksBundle`.
 - **One statement first** (scale phase 4a-1, `docs/plans/scale4-startup-sync.md`): `restore-user-snapshot` asks the
   database function `public.restore_bundle()` (caller's token, row security applies) before its own reads, when the app
-  sends `week_rows`. Function missing, refused, switched off (`RESTORE_BUNDLE=off`) or more than 8 MB: the reads. Database
-  in trouble (time limit, no connection): 500 at once, no reads. A read changed in `restore_reads.ts` / `paged_reads.ts`
+  sends `week_rows`. Function missing, refused, switched off (`RESTORE_BUNDLE=off`), over its 8 s limit or more than 8 MB:
+  the reads. Database in trouble (no connection, no answer): 500 at once, no reads. A read changed in `restore_reads.ts` / `paged_reads.ts`
   needs a new version of the function; `scripts/ci/restore_bundle_check.py` compares the two on every pull request.
 - **Landing D** (`docs/plans/oi530-landing-d-cleanup.md`, three review rounds): CODE (merged before the founder's
   APK): `restore-user-snapshot` never reads `plan_json` (`workout_plan` is a static `[]` slot for every caller, the

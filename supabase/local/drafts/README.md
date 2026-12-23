@@ -2,6 +2,11 @@
 
 A migration cannot be committed under `supabase/migrations/` before it is applied to the live project
 (`supabase/migrations/CLAUDE.md`). A draft that CI tests must run against waits here:
-`scripts/ci/local_supabase.sh migrate` applies every `*.sql` in this folder after the migrations. After the live apply the
-file moves to its minted number, byte for byte, in the commit that also updates the ledger. Nothing here is ever applied
-to the live project from this folder.
+`scripts/ci/local_supabase.sh migrate` applies every `*.sql` in this folder after the migrations.
+
+- Write it so that a second run does no harm (`CREATE OR REPLACE`, `IF NOT EXISTS`): another branch may meet it when the live
+  structure already holds it.
+- After the live apply the commit that adds `supabase/migrations/NNN_<slug>.sql` (byte for byte the same, `cmp`) and the
+  ledger entry also DELETES the draft. A draft left behind would undo a later version of the same function in CI;
+  `test/contracts/restore_bundle_one_statement_test.dart` turns red for it.
+- Nothing is ever applied to the live project from this folder.

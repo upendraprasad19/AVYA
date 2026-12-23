@@ -10,7 +10,7 @@
 -- It runs with the caller's rights, so row security applies to every read; the filters on v_uid are there for the indexes
 -- and as a second fence. It takes no parameters: the user can only be the one in the token.
 
-CREATE FUNCTION public.restore_bundle()
+CREATE OR REPLACE FUNCTION public.restore_bundle()
 RETURNS json
 LANGUAGE plpgsql
 STABLE

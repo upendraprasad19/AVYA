@@ -47,7 +47,8 @@ def same_form(value, key=None):
 
 
 def differences(one, two, where=""):
-    if type(one) is not type(two) and not (isinstance(one, (int, decimal.Decimal)) and isinstance(two, (int, decimal.Decimal))):
+    numbers = all(isinstance(v, (int, decimal.Decimal)) and not isinstance(v, bool) for v in (one, two))
+    if type(one) is not type(two) and not numbers:
         return [f"{where}: {str(one)[:80]!r} against {str(two)[:80]!r}"]
     if isinstance(one, dict):
         found = [f"{where}.{k}: only in the {'one statement' if k in one else 'reads'}" for k in sorted(set(one) ^ set(two))]
@@ -168,15 +169,18 @@ def main(api, anon, service, database):
             check(not empty, f"every column of every table holds something {empty[:12] if empty else ''}")
             live = [t["deleted_at"] is None for t in one[A][0]["workout_templates"]]
             check(live == sorted(live, reverse=True), "live templates come before deleted ones")
+            inner = [(t["template_exercises"], "order_index") for t in one[A][0]["workout_templates"]]
+            inner += [(m["nutrition_log_items"], "item_index") for m in one[A][0]["nutrition_logs"]]
+            places = [[row[key] for row in rows] for rows, key in inner]
+            check(any(len(p) > 2 for p in places) and all(p == sorted(p) for p in places), "exercises and foods are in their own order")
 
-    # A database that does not answer in time: an error at once, not 60 more requests.
+    # One statement that needs more than its 8 s: the reads answer, as they did before (ADR-0017).
     sql("-c", "CREATE FUNCTION public.restore_bundle() RETURNS json LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(60); RETURN '{}'; END $$")
-    sql("-c", "NOTIFY pgrst, 'reload schema'")
-    time.sleep(5)
+    wait_for_rpc(500)
     started = time.monotonic()
-    status, _, text = request(f"{api}/functions/v1/restore-user-snapshot", flag, headers(A), 150)
+    slow, _ = reload_app(A, flag, "reads")
     took = time.monotonic() - started
-    check(status == 500 and "restore_snapshot_failed" in text and 5 < took < 20, f"a database that hangs: 500 after {took:.1f} s ({status})")
+    check(len(slow) == 31 and took > 5, f"a statement over its time limit: everything all the same, after {took:.1f} s")
     sql("-c", "DROP FUNCTION public.restore_bundle()", "-c", "ALTER FUNCTION public.restore_bundle_away() RENAME TO restore_bundle",
         "-c", "NOTIFY pgrst, 'reload schema'")
 
