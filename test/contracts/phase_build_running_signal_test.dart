@@ -32,7 +32,14 @@ import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart' show formatDateKey;
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
+import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
+import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
+import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -61,12 +68,14 @@ class _FailingSchedule implements WorkoutScheduleService {
   _FailingSchedule({required this.throws});
   final bool throws;
   bool sawRunning = false;
+  Object? preferredDays;
 
   @override
   dynamic noSuchMethod(Invocation i) {
     if (i.memberName == #isPhaseExpired) return true;
     if (i.memberName == #currentPhaseCompletionRate) return 1.0;
     if (i.memberName == #autoGenerateNextPhaseIfNeeded) {
+      preferredDays = i.namedArguments[#preferredDays];
       return () async {
         await Future<void>.delayed(const Duration(milliseconds: 20));
         sawRunning = phaseBuildRunningFor(_user);
@@ -276,6 +285,49 @@ void main() {
       expect(ticks, 2);
     });
   }
+
+  test('the automatic next phase is built on the days the user chose '
+      '(AS5b-2 D3)', () async {
+    for (final (days, passed) in [
+      (null, null),
+      ([1, 3, 5], [0, 2, 4]),
+    ]) {
+      await _seedRestoredProUser();
+      final profile = HiveService.instance.userBox.get('profile');
+      await HiveService.instance.userBox.put('profile',
+          {if (profile is Map) ...profile, 'days_per_week': 3});
+      if (days != null) {
+        ProposalDecisionStore.resetForTests();
+        await CaptainsLogFlag.debugSet(true);
+        await ProposalsFlag.debugSet(true);
+        await ProposalDecisionStore.append(
+            ProposalDecisionStore.add(
+                ProposalCode.t1, 't1', ProposalDecisionKind.accepted,
+                variant: ProposalVariant.full,
+                payload: {kProposalValueKey: days}),
+            expectedOwner: _user);
+      }
+      final fake = _FailingSchedule(throws: false);
+      final c = ProviderContainer(overrides: [
+        // ignore: deprecated_member_use
+        workoutScheduleServiceProvider.overrideWithValue(fake),
+      ]);
+      addTearDown(c.dispose);
+      await advanceProPhaseIfExpiredIn(c);
+      expect(fake.sawRunning, isTrue);
+      expect(fake.preferredDays, passed);
+    }
+    // The same choice through the real generator (Phase IV: 2026-10-12 on).
+    expect(await ensureProPhaseAfterRestore(site: 'rollover'),
+        ProPhaseEnsureOutcome.generated);
+    for (var i = 0; i < 28; i++) {
+      final d = DateTime(2026, 10, 12 + i);
+      final row = HiveService.instance.workoutBox
+          .get('schedule_${formatDateKey(d)}') as Map;
+      expect(row['type'] == 'workout', [1, 3, 5].contains(d.weekday),
+          reason: '$d');
+    }
+  });
 
   test('a declined commit (the account switches during the build) lowers the '
       'count of the account that STARTED it; nothing is left for either',

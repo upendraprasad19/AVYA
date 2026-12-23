@@ -25,6 +25,7 @@ import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.d
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
+import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 
 /// Shared PRO next-phase advance — REG-1 fix (a4e2d9).
 ///
@@ -335,6 +336,8 @@ Future<({bool generated, bool committed})> _runAdvanceWith({
           daysPerWeek: daysPerWeek,
           experienceLevel: experience,
           currentPhase: currentPhase,
+          // AS5b-2: an accepted "move my days" holds in the next phase too.
+          preferredDays: chosenTrainingDays(daysPerWeek),
           injuries: injuries,
           sessionDuration: sessionDuration,
           repeatContent: repeatContent,
@@ -937,8 +940,7 @@ Future<GraduationAdvanceResult> runGraduationPhaseAdvance({
       final experienceLevel =
           profile['fitness_experience'] as String? ?? 'beginner';
 
-      final savedDays = MigratedKey.read<List>('preferred_training_days');
-      final preferredDays = savedDays is List ? savedDays.cast<int>() : null;
+      final preferredDays = chosenTrainingDays(daysPerWeek);
 
       // Theme H fix — nextPhaseStartDate computes max(today, currentPhaseEnd + 1)
       // Monday-normalized (was DateTime.now() → overwrote the current W4 rows).

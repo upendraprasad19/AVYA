@@ -2126,7 +2126,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2019-2524
+        line_range: 2019-2521
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 991-992
@@ -2259,7 +2259,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2019-2524
+        line_range: 2019-2521
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -6106,7 +6106,7 @@ concepts:
       so partial-failure recovery is row-level instead of template-level.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3138-3151
+        line_range: 3135-3148
         method: TemplatesNotifier.saveTemplate (one template; a coach split's
           days land via WorkoutRepository.createTemplate, entry below)
       - file: lib/features/train/screens/template_builder_screen.dart
@@ -6158,7 +6158,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3114-3136
+        line_range: 3111-3133
         method: TemplatesNotifier.build
         semantic: pass-through
         fields_read: [type, name, exercises, assigned_days, exercise_count, last_used_at, created_at, updated_at]
@@ -6448,7 +6448,7 @@ concepts:
         line_range: 100-204
         method: _save (invalidates the PR list through a container captured before the first await)
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2705-2755
+        line_range: 2702-2752
         method: _persistCompletion (the PR-list invalidation in a finally, after the writes and the other invalidations)
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
         line_range: 231-238
@@ -7537,7 +7537,7 @@ concepts:
         method: nextPhaseStartDate
         notes: delegates to phaseStartAfterGap (gapStart false = the original rule, used by the graduation unlock).
       - file: lib/shared/services/pro_phase_advance.dart
-        line_range: 277-419
+        line_range: 278-422
         method: _runAdvanceWith
         notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~943-948 (`runGraduationPhaseAdvance`).
       - file: lib/core/services/streak_progress_service.dart
@@ -7967,7 +7967,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2019-2524
+        line_range: 2019-2521
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -8088,6 +8088,7 @@ concepts:
         notes: |
           Injected into AI snapshot's user.name; fallback empty string.
     reader_allow_files:
+      - { file: lib/core/services/workout_schedule_write_service.dart, reason: "AS5b-2: the hold week reads days_per_week, never full_name" }
       - { file: lib/core/services/template_service.dart, reason: "reads profile.full_name (via userBox.get(profile)) for template attribution metadata; not a write surface" }
       - { file: lib/features/profile/screens/profile/export_data.dart, reason: "DPDP §17 export bundles full profile map verbatim — reads profile for export blob" }
       # Every callsite below reads `userBox.get('profile')` for DIFFERENT
@@ -12622,7 +12623,7 @@ concepts:
       Every Hive write routes through WorkoutWriteService.upsertScheduled.
     writers:
       - file: lib/core/services/workout_schedule_write_service.dart
-        line_range: 34-415
+        line_range: 35-439
         method: WorkoutScheduleWriteService
     reader_manifest_complete: false
 
@@ -12658,11 +12659,11 @@ concepts:
         line_range: 1260-1284
         method: activeHoldWeeks / activeHoldOrdinalFor / weekIdentity — the seam (no gate since Unit 3D-b; the covered rule lives in _holdDatesByOrdinal / holdOrdinalForDate)
       - file: lib/core/services/workout_schedule_write_service.dart
-        line_range: 117-414
+        line_range: 118-438
         method: holdWeek → stamps is_hold + hold_ordinal (unchanged; the identity is derived from these stamps, so a field rename silently empties every surface below)
     readers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1315-1318
+        line_range: 1312-1315
         method: weekIdentityProvider — widget-side seam, watches currentPlanProvider
         semantic: latest
         fields_read: [WeekIdentity.weekInPhase, WeekIdentity.holdOrdinal]
@@ -12726,7 +12727,7 @@ concepts:
       selection (hold_display_read_path).
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1327-1357
+        line_range: 1324-1354
         method: SelectedWeek / SelectedWeekNotifier.build (default, picked false) / select (picked true)
     readers:
       - file: lib/features/train/widgets/week_selector.dart
@@ -12772,11 +12773,11 @@ concepts:
         line_range: 310-326
         method: _WeekSelectorState._selectPast (the picked week's dates = the chip's own rows; a re-tap clears)
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1380-1392
+        line_range: 1377-1389
         method: PastWeekSelectionNotifier (build watches selectedWeekProvider; select toggles)
     readers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1405-1449
+        line_range: 1402-1446
         method: pastWeekDaysProvider
         semantic: latest
         fields_read: [PastWeekSelection.dates, PastWeekSelection.weekInPhase, schedule_<date>, wlog_<date>.workout_name]
@@ -12830,7 +12831,7 @@ concepts:
       docs/plan-reviews/free-tier-hold-findings.md.
     writers:
       - file: lib/core/services/workout_schedule_write_service.dart
-        line_range: 117-414
+        line_range: 118-438
         method: holdWeek → stamps is_hold (bool) + hold_ordinal (int, gap-proof max+1)
     readers:
       - file: lib/core/services/workout_schedule_read_service.dart
@@ -12839,7 +12840,7 @@ concepts:
         semantic: latest
         fields_read: [schedule_<date>.is_hold, schedule_<date>.hold_ordinal, schedule_<date>.status, schedule_<date>.type]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1244-1304
+        line_range: 1241-1301
         method: HoldStatusData / holdStatusProvider — the single flag branch point for every hold UI surface
         semantic: latest
         fields_read: [holdWeeks(), holdOrdinalForDate(), holdWeekSessionProgress()]
@@ -13970,7 +13971,7 @@ concepts:
       gates nothing and moves no money (Hermes L1-F5 / L23-F4).
     writers:
       - file: lib/core/services/workout_schedule_write_service.dart
-        line_range: 117-414
+        line_range: 118-438
         method: holdWeek
         notes: |
           Emitted at the LAST statement of the successful path, so every earlier
@@ -17801,19 +17802,19 @@ concepts:
         method: validateSetInputs / cardioMinutesToSeconds / exerciseSetFromInput
         notes: OI-389 / OI-382 — cardio MIN takes decimal minutes (founder D2, 2026-10-22), converted to seconds once at capture (exercise_card._valuesOf); bounds 360 MIN / 21600 SEC / 300 KM block LOG; exerciseSetFromInput applies fieldsClearedFor and is what completeWorkout, liveVolumeKg and the receipt save through. Behavioral test/contracts/cardio_duration_distance_writer_to_reader_test.dart (T18, T29, T32), test/features/train/log_exercise/log_exercise_card_test.dart (T32b), test/contracts/cardio_complete_workout_behavioral_test.dart (T5, T28).
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2070-2081
+        line_range: 2067-2078
         method: toggleSet
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2088-2107
+        line_range: 2085-2104
         method: logSets
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2118-2140
+        line_range: 2115-2137
         method: unlogSets
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2206-2211
+        line_range: 2203-2208
         method: recordSetValues
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2218-2223
+        line_range: 2215-2220
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
         line_range: 695-789
@@ -17829,13 +17830,13 @@ concepts:
         method: _onLogPressed
     readers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1678-1680
+        line_range: 1675-1677
         method: completedSets
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1763-1771
+        line_range: 1760-1768
         method: isExerciseDone
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1789-1804
+        line_range: 1786-1801
         method: liveVolumeKg
       - file: lib/features/train/services/log_exercise_logic.dart
         line_range: 695-789
@@ -17853,7 +17854,7 @@ concepts:
         line_range: 915-921
         method: allExercisesLogged
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1691-1722
+        line_range: 1688-1719
         method: wouldSaveSet + saveableSetIndexes + hasSaveableSet
       - file: lib/features/train/services/log_exercise_logic.dart
         line_range: 539-550
@@ -17902,16 +17903,16 @@ concepts:
       on the wrong exercise.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2507-2521
+        line_range: 2504-2518
         method: applyExerciseMove
       - file: lib/features/train/services/exercise_move_logic.dart
         line_range: 51-98
         method: moveExerciseInSession
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2640-2671
+        line_range: 2637-2668
         method: _persistSupersetGroups
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2278-2384
+        line_range: 2275-2381
         method: swapExercise
     readers:
       - file: lib/features/train/services/exercise_move_logic.dart
@@ -19048,7 +19049,7 @@ concepts:
         fields_read: [type]
         notes: the single wrapper every whitelist-shaped call site below delegates to
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 810-1073
+        line_range: 810-1070
         method: "workoutDayForDate / week builder"
         semantic: flag-check
         fields_read: [type]
@@ -24404,7 +24405,7 @@ concepts:
         semantic: per-row
         fields_read: [key prefix exlog_]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2769-2975
+        line_range: 2766-2972
         method: ActiveWorkoutNotifier FINISH banner (row snapshots before the saves and after the owner check, prFlagDetailsOfYielding, finishPrLines)
         semantic: max
         fields_read: [via prFlagDetailsOf - exercise_name, logging_type, sets, weight_kg, reps_completed, distance_km, date]
@@ -24453,15 +24454,15 @@ concepts:
       docs/plans/coach-workout-parity-1c.md (Part 1c).
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1987-2046
+        line_range: 1984-2043
         method: _chatLoggedSnapshot (startWorkout)
         semantic: per-row
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2154-2209
+        line_range: 2151-2206
         method: reopenChatLogged / keepChatLogged
         semantic: per-row
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2283-2442
+        line_range: 2280-2439
         method: swapExercise / addExercise / _introducedChatEntry
         semantic: per-row
       - file: lib/features/train/services/chat_logged_exercises.dart
@@ -24487,7 +24488,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1748-1770
+        line_range: 1745-1767
         method: chatEntry / isChatLogged / isChatLoggedDone / isExerciseDone
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
@@ -26121,3 +26122,59 @@ concepts:
     class_constraints: |
       1. The checks of migration 218 and proposalEventRefusal change together.
       2. A device clock never orders two events.
+
+  - concept: chosen_training_days
+    domain: train
+    behavioral_test_path: test/contracts/chosen_training_days_behavioral_test.dart
+    description: |
+      AS5b-2 (plan docs/plans/athlete-state-as5b2-training-days.md, D3): the weekdays the user chose to train on,
+      for every reader below. Onboarding, the sign-in bootstrapper (both before a choice can be read) and the
+      dev simulator build without it. The memory is the last t1 ACCEPT in the decision log whose
+      payload value (distinct ISO weekdays) has as many days as the plan; else userBox['preferred_training_days']
+      (0 = Monday) by the same test; else none, and each path lays the week out as before. Dark behind
+      enable_proposals: OFF reads the key only. No accept can be recorded before landing B.
+    writers:
+      - file: lib/features/profile/services/proposal_decision_store.dart
+        line_range: 1-9999
+        method: append
+        semantic: the-t1-accept-with-its-value
+    readers:
+      - file: lib/features/train/services/chosen_training_days.dart
+        line_range: 1-9999
+        method: chosenTrainingDays
+        semantic: the-one-reader-0-based-ascending-or-null
+        fields_read: [code, kind, payload.value]
+      - file: lib/features/train/providers/train_provider.dart
+        line_range: 1-9999
+        method: chosenTrainingDays
+        semantic: first-plan
+      - file: lib/features/profile/screens/edit_profile_screen.dart
+        line_range: 1-9999
+        method: chosenTrainingDays
+        semantic: reschedule-after-an-edit
+      - file: lib/shared/services/pro_phase_advance.dart
+        line_range: 1-9999
+        method: chosenTrainingDays
+        semantic: automatic-next-phase-and-graduation
+      - file: lib/features/ai_coach/services/regenerate_plan_planner.dart
+        line_range: 1-9999
+        method: chosenTrainingDays
+        semantic: coach-rebuild-on-calendar-weeks
+      - file: lib/core/services/workout_schedule_write_service.dart
+        line_range: 1-9999
+        method: _layoutOnChosenDays
+        semantic: hold-week-laid-out-while-copied
+    hive:
+      box: userBox
+      key: proposal_decisions
+      shape: "events[].payload.value: [ISO weekday]"
+    cloud:
+      table: user_proposal_decisions
+      columns: [code, kind, payload]
+    sync_methods: [syncProposalDecisions]
+    restore_methods: [syncProposalDecisions]
+    forbidden_legacy_patterns:
+      - "MigratedKey.read of preferred_training_days outside chosen_training_days.dart"
+    class_constraints: |
+      1. A new path that builds or copies a week asks chosenTrainingDays, or is named in the description.
+      2. The log counts from 1 = Monday, the generators and the key from 0 = Monday.

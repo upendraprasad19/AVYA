@@ -237,7 +237,10 @@ pending:
       user then sees n5 and r1 only. AS3b-1 (docs/plans/athlete-state-as3b1-decision-log.md)
       stores and syncs the decisions behind this flag: OFF means no request and
       no write (test/sync/proposal_decisions_sync_test.dart); after the flip the
-      op always runs, one read per sweep. FLIP: its own commit
+      op always runs, one read per sweep. AS5b-2 landing A
+      (docs/plans/athlete-state-as5b2-training-days.md): OFF means
+      chosenTrainingDays reads preferred_training_days only
+      (test/contracts/chosen_training_days_behavioral_test.dart). FLIP: its own commit
       with the full x2 review, bpass: accepted and the founder's go on the
       words (lib/core/copy/proposal_copy.dart) and the return days; an ask
       (n6, r1: no Gentle) shows a lone FULL button and a "Full: ..." line,
@@ -245,7 +248,7 @@ pending:
       DELETION LIST: proposals_flag.dart, the dev-panel row and toggle, the
       condition of the three mount lines (home_screen.dart, captains_log_screen.dart twice),
       the flag's clause in proposal_decisions_provider.dart and in
-      sync/sync_proposals.dart (two), the OFF half of
+      sync/sync_proposals.dart (two) and in chosen_training_days.dart, the OFF half of
       the tests above.
 
   - flag: enable_learned_next_load

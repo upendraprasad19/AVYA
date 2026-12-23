@@ -8,7 +8,6 @@ import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
-import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/services/seed_service.dart';
@@ -56,6 +55,7 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'phase_build_running_provider.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
+import '../services/chosen_training_days.dart';
 
 // ── Last Performance Data ────────────────────────────────────────
 
@@ -1027,11 +1027,8 @@ class CurrentPlanNotifier extends Notifier<CurrentPlanData> {
           if (exerciseBox.isEmpty) return;
         }
 
-        // Read saved preferred training days (user-selected day picker).
-        final savedDays = MigratedKey.read<List>('preferred_training_days');
-        final preferredDays = savedDays is List
-            ? savedDays.cast<int>()
-            : null;
+        // The days the user chose to train on, if any (AS5b-2).
+        final preferredDays = chosenTrainingDays(daysPerWeek);
 
         await WorkoutScheduleService.instance.generateAndSchedule(
           goal: goal,

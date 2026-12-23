@@ -5,6 +5,7 @@ import '../../../core/services/seed_service.dart';
 import '../../../shared/repositories/plan_generator.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
+import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 
 /// One day in a regenerated plan block (display-only).
 class RegeneratePlanDay {
@@ -117,9 +118,9 @@ class RegeneratePlanResult {
 ///     shape (workout vs rest entries, week numbering, weekCharacter,
 ///     warmup/cooldown/finisher merge) so the dashboard + Train screen
 ///     readers don't see a regression.
-///   - Day-of-week pattern matches [WorkoutScheduleService._getDayPattern]
-///     exactly so the rest-day distribution stays consistent with manual
-///     plan generation.
+///   - Days: the ones the user chose (`chosenTrainingDays`, AS5b-2), on
+///     calendar weeks; else the pattern of
+///     [WorkoutScheduleService._getDayPattern], counted from the start day.
 ///   - Completed scheduled workouts in the target window are NEVER
 ///     overwritten (flagged `willSkip` in the diff and excluded from the
 ///     raw-schedule cache).
@@ -134,9 +135,9 @@ class RegeneratePlanPlanner {
   final Map<String, Phase> _phaseCache = {};
   final Map<String, int?> _regenStartWeekCache = {};
 
-  /// Day-of-week → workout-day mapping. Mirrors
+  /// The days without a choice of the user. Mirrors
   /// [WorkoutScheduleService._getDayPattern] — keep these in sync.
-  /// Returns 0-indexed weekdays (0=Mon, 6=Sun).
+  /// Returns 0-indexed offsets from the start day.
   static List<int> _getDayPattern(int daysPerWeek) {
     switch (daysPerWeek) {
       case 3:
@@ -231,6 +232,12 @@ class RegeneratePlanPlanner {
 
     final box = HiveService.instance.workoutBox;
     final dayPattern = _getDayPattern(resolvedDays);
+    // AS5b-2: the days the user chose are WEEKDAYS; the pattern above counts
+    // from the start day. With them the block is laid on calendar weeks: the
+    // k-th chosen day always holds the week's k-th workout, and the block still
+    // covers the same dates, from the start day for `weeks` times seven days.
+    final chosenDays = chosenTrainingDays(resolvedDays);
+    final intoWeek = chosenDays == null ? 0 : start.weekday - DateTime.monday;
     final firstWeekDisplay = <RegeneratePlanDay>[];
     final rawSchedules = <Map<String, dynamic>>[];
     int additionalWorkoutDayCount = 0;
@@ -268,7 +275,7 @@ class RegeneratePlanPlanner {
     final clearsPastPhaseEnd =
         (await readSvc.sweepNonCompletedRowsPastPlanEnd(dryRun: true)).workouts;
 
-    for (var weekIdx = 0; weekIdx < n; weekIdx++) {
+    for (var weekIdx = 0; weekIdx < (intoWeek == 0 ? n : n + 1); weekIdx++) {
       // Real week number relative to planStart (not the 0-based
       // request-local weekIdx) — lets contentFlavorIndex cycle
       // baseline/overreach/peak/deload correctly for a regen that starts
@@ -296,7 +303,7 @@ class RegeneratePlanPlanner {
       // the day-0 anchor and the day_pattern is interpreted relative to
       // it. (Matches the spec's worked example for "regenerate from
       // today, 4 weeks, 4 days/week".)
-      final weekStart = start.add(Duration(days: weekIdx * 7));
+      final weekStart = start.add(Duration(days: weekIdx * 7 - intoWeek));
       int workoutDayIndex = 0;
 
       for (var dayOfWeek = 0; dayOfWeek < 7; dayOfWeek++) {
@@ -321,8 +328,15 @@ class RegeneratePlanPlanner {
             !WorkoutScheduleReadService.isTerminalScheduleRow(
                 existing['status'] as String?);
 
-        final isWorkoutDay = dayPattern.contains(dayOfWeek) &&
-            workoutDayIndex < weekPlan.workoutDays.length;
+        final isPatternDay = (chosenDays ?? dayPattern).contains(dayOfWeek);
+        // Days from the start day; outside the block only on calendar weeks.
+        final intoBlock = weekIdx * 7 - intoWeek + dayOfWeek;
+        if (intoBlock < 0 || intoBlock >= n * 7) {
+          if (isPatternDay) workoutDayIndex++;
+          continue;
+        }
+        final isWorkoutDay =
+            isPatternDay && workoutDayIndex < weekPlan.workoutDays.length;
 
         if (isWorkoutDay) {
           final workoutDay = weekPlan.workoutDays[workoutDayIndex];
@@ -334,7 +348,7 @@ class RegeneratePlanPlanner {
 
           // Build display rows for the first week only (weeks 2..N are
           // summarised by additionalDaysCount in the diff footer).
-          if (weekIdx == 0) {
+          if (intoBlock < 7) {
             final displayExercises = <RegeneratePlanExercise>[];
             for (final ex in workoutDay.exercises) {
               final repsOrDuration = ex.durationSeconds != null
@@ -388,7 +402,7 @@ class RegeneratePlanPlanner {
               'generated_at': DateTime.now().toIso8601String(),
             });
           }
-        } else if (dayPattern.contains(dayOfWeek)) {
+        } else if (isPatternDay) {
           // Pattern says workout day but the week ran out of workout
           // entries — treat as rest (matches schedule service behaviour).
           if (!isCompleted) {
