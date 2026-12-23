@@ -251,8 +251,12 @@ pending:
       with the full x2 review, bpass: accepted and the founder's go on the
       words (lib/core/copy/proposal_copy.dart) and the return days, with T1's limits
       (a changed week shows after about 6 weeks; no card for more or fewer
-      days than planned) and T4's (3 swap days, more than twice the done days,
-      12 weeks, held a year); an ask (n6, r1) sets Proposal.askLabel as T1 does.
+      days than planned), T4's (3 swap days, more than twice the done days,
+      12 weeks, held a year) and T2's (AS5b-3,
+      docs/plans/athlete-state-as5b3-session-length.md: 6 workouts of the phase,
+      20% / 30% / 25% of the sets not done and most of them at the end, back after
+      28 days; the table of who is asked, with the 15% of users who always leave
+      out the last lift at 60 minutes; one length for all days); an ask (n6, r1) sets Proposal.askLabel as T1 does.
       DELETION LIST: proposals_flag.dart, the dev-panel row and toggle, the
       condition of the three mount lines (home_screen.dart, captains_log_screen.dart twice),
       the flag's clause in proposal_decisions_provider.dart and in
