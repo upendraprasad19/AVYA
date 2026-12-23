@@ -46,9 +46,11 @@ bool restoreSettlesStreak(Set<String> failures) => failures.isEmpty;
 abstract final class RestoreFailureCollector {
   static final Object _zoneKey = Object();
 
-  /// Runs [body] in a zone carrying [sink]; [note] records into it.
+  /// Runs [body], a full restore, in a zone carrying [sink]; [note] records into
+  /// it. A restore is background work for the [RequestGate].
   static Future<T> run<T>(Set<String> sink, Future<T> Function() body) =>
-      runZoned(body, zoneValues: <Object?, Object?>{_zoneKey: sink});
+      RequestGate.background(() =>
+          runZoned(body, zoneValues: <Object?, Object?>{_zoneKey: sink}));
 
   /// Records [opType] iff a collector zone is active AND it is on the
   /// streak-critical allowlist. TOTAL: `_reportSyncFailure` is the app-wide

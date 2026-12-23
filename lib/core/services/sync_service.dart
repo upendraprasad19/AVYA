@@ -3,12 +3,13 @@ import 'dart:convert' show jsonEncode;
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show FunctionResponse, PostgrestBuilder, PostgrestException;
+    show FunctionException, FunctionResponse, PostgrestBuilder, PostgrestException;
 import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/request_gate.dart';
 import 'package:icanbefitter/core/services/restore_health.dart';
 import 'package:icanbefitter/core/services/telemetry/telemetry_event_kinds.dart';
 import 'package:icanbefitter/core/services/completed_title_healer.dart';
@@ -264,7 +265,7 @@ class SyncService {
     // rows still unsent (plus ~6 unconditional requests, D2).
     SyncRetryController.instance.bind(
       probe: probeBackendReachable,
-      sweep: weeklyFullSync,
+      sweep: () => RequestGate.background(weeklyFullSync),
     );
   }
 
@@ -350,7 +351,8 @@ class SyncService {
     reportFailure: (op, e) => unawaited(_reportSyncFailure(opType: op, error: e)),
     logLow: (event, message) =>
         unawaited(ErrorTelemetry.logEvent(event, message: message)),
-    invalidate: NutritionWriteService.invalidateAfterSync,
+    invalidate: () =>
+        RequestGate.foreground(NutritionWriteService.invalidateAfterSync),
     clearUndoStash: NutritionWriteService.clearUndoStash,
     schedulePush: () => unawaited(syncNutritionData()),
     hashSkipDisabled: () => _hashSkipKillSwitchOn(SyncSkipDomain.nslot),
@@ -1417,7 +1419,7 @@ class SyncService {
       // providers (PRs recomputed from refreshed logs, plan from latest
       // templates, etc.).
       if (!_restoreCompleteController.isClosed) {
-        _restoreCompleteController.add(null);
+        RequestGate.foreground(() => _restoreCompleteController.add(null));
       }
     } catch (e, st) {
       // Offline or error — silently skip.
@@ -2209,7 +2211,8 @@ class SyncService {
   final ValueNotifier<int> restoreCompletedTick = ValueNotifier<int>(0);
 
   /// Bump [restoreCompletedTick] — call after a background restore + heals.
-  void bumpRestoreCompleted() => restoreCompletedTick.value++;
+  void bumpRestoreCompleted() =>
+      RequestGate.foreground(() => restoreCompletedTick.value++);
 
   // ── diagnose b4e7a1 — "the restore for THIS account settled" ─────────────
   //
@@ -2605,6 +2608,23 @@ class SyncService {
         : RestoreResult.partial(failed);
   }
 
+  /// Scale phase 2a: whether a failed single call ENDS the restore instead of
+  /// sending the ~30 reads of the legacy path to a server in trouble. The saved
+  /// copy stays, and Home says so (`RestoreHealth`). A phone without history still
+  /// tries the small reads when the server answered or was slow, because Home
+  /// would be empty; not when nothing answered at all (status 0 is how
+  /// functions_client reports every network error).
+  @visibleForTesting
+  static bool endsRestoreWithoutFanout(Object e,
+      {required bool hasLocalHistory}) {
+    if (!SyncFlags.restoreNoFanoutEnabled) return false;
+    if (e is FunctionException && e.status == 0) return true;
+    final trouble = e is TimeoutException ||
+        (e is FunctionException &&
+            (e.status >= 500 || e.status == 408 || e.status == 429));
+    return trouble && hasLocalHistory;
+  }
+
   /// C3 single-call restore (plan `restore-single-call-c3.md` §2/§4/§5).
   ///
   /// Fetches the WHOLE gated-restore dataset in one `restore-user-snapshot` EF
@@ -2654,8 +2674,21 @@ class SyncService {
       // rows; the plan is restored from them.
       // OI-579: the custom-food adoption baseline, read BEFORE the fetch.
       final customFoodBaseline = _readAdoptBaseline();
-      final FunctionResponse resp = await _supabase
-          .callFunction('restore-user-snapshot', body: kSingleCallRestoreBody);
+      final FunctionResponse resp;
+      try {
+        resp = await _supabase
+            .callFunction('restore-user-snapshot', body: kSingleCallRestoreBody);
+      } catch (e) {
+        if (!endsRestoreWithoutFanout(e,
+            hasLocalHistory: _hasLocalWorkoutHistory())) {
+          rethrow;
+        }
+        unawaited(ErrorTelemetry.logEvent('restore_completed',
+            message: 'userId=${userId.substring(0, 8)} status=failed '
+                'total_ms=${sw.elapsedMilliseconds} path=singlecall '
+                'error=${e.runtimeType}'));
+        return RestoreResult.failed(e);
+      }
 
       // ── FAIL-CLOSED validation (H-1/H-2) — extracted to the pure
       // `validatedSnapshotTables` helper so the partial-200 / missing-key /
@@ -3215,6 +3248,11 @@ class SyncService {
   /// Diagnose b7e4c1.
   static const Duration restoreOpTimeout = Duration(seconds: 45);
 
+  /// The same ceiling behind the [RequestGate] (scale phase 2a). An op now waits
+  /// in line too, so this is only a backstop: every request has its own 45 s from
+  /// the moment it is sent, and its own limit for the wait.
+  static const Duration gatedRestoreOpTimeout = Duration(minutes: 5);
+
   static bool get _restoreOpTimeoutEnabled {
     try {
       return HiveService.instance.configBox.get('disable_restore_op_timeout') !=
@@ -3244,7 +3282,11 @@ class SyncService {
     Future<void> task, {
     required bool enabled,
   }) =>
-      enabled ? task.timeout(restoreOpTimeout) : task;
+      enabled
+          ? task.timeout(RequestGate.current == null
+              ? restoreOpTimeout
+              : gatedRestoreOpTimeout)
+          : task;
 
   /// The telemetry `reason` a failed restore step is reported under.
   ///

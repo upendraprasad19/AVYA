@@ -671,7 +671,7 @@ void main() {
 
     test('the controller sweeps with weeklyFullSync and probes with probeBackendReachable', () {
       expect(svc.contains('probe: probeBackendReachable'), isTrue);
-      expect(svc.contains('sweep: weeklyFullSync'), isTrue);
+      expect(svc.contains('sweep: () => RequestGate.background(weeklyFullSync)'), isTrue);
     });
 
     test('_onUserChanged resets the controller AND the serialisation slot', () {

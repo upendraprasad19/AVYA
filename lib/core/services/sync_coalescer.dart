@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'request_gate.dart';
+
 /// Coalesces a fire-and-forget async "push" so a burst of triggers collapses
 /// into 1–2 actual passes instead of one pass per trigger.
 ///
@@ -57,7 +59,8 @@ class SyncCoalescer {
       do {
         _dirty = false;
         try {
-          await task();
+          // Nobody waits for it: it takes its turn at the gate (scale phase 2a).
+          await RequestGate.background(task);
         } catch (_) {
           // [task] is expected to handle its own errors (the sync fan-out
           // routes failures to telemetry). Swallow defensively so a throwing

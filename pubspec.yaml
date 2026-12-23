@@ -63,6 +63,9 @@ dependencies:
   # 2026-05-21. Dio is the lib-wide canonical HTTP client; http remains
   # transitively available for test/edge_functions/* smoke contracts only.
   # SoT entry: `dependency_canonical_http_client` in docs/sot_registry.yaml.
+  # 2026-12-23: a direct dependency again for ONE file, request_gate.dart: the
+  # Supabase SDK takes a `package:http` client and nothing else.
+  http: ^1.6.0
   # flutter_dotenv removed — env vars now injected at build time via
   # --dart-define-from-file=.env (never bundled in APK).
   mobile_scanner: ^7.2.0
@@ -111,11 +114,6 @@ dev_dependencies:
   # separately for the widget-finder DSL.
   patrol: ^4.11.0
   patrol_finders: ^3.7.0
-  # Test-only direct dependency (was transitive via supabase_flutter) —
-  # test/contracts/password_reset_redirect_flow_test.dart uses
-  # package:http/testing.dart's MockClient to fake the GoTrue HTTP
-  # transport for a behavioral widget test with no real network.
-  http: ^1.6.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
