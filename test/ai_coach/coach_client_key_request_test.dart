@@ -338,7 +338,8 @@ void main() {
     test('the account switch clears the counter', () {
       final sync = File('lib/core/services/sync_service.dart').readAsStringSync();
       final start = sync.indexOf('void _onUserChanged() {');
-      expect(sync.substring(start, start + 1250),
+      // Before the steps that end other work: nothing below may throw first.
+      expect(sync.substring(start, sync.indexOf('_healthSyncCompleter', start)),
           contains('CoachInteractionRepository.clearInFlight();'));
     });
   });

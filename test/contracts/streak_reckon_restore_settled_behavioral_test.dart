@@ -501,9 +501,10 @@ void main() {
       h.server.readReplies['scheduled_workouts'] =
           const StubReadReply(500, {'message': 'stub', 'code': 'XX000'});
       final r = await SyncService.instance.restoreFromCloudForUser();
-      expect(r.succeeded, isTrue,
-          reason: 'the restore itself still "succeeds" — that is exactly why '
-              'the failure collector exists');
+      expect(r.succeeded, isFalse,
+          reason: 'a failed critical step makes the restore partial '
+              '(plan restore-honest-result)');
+      expect(r.failedOps, contains('restore_scheduled_workouts'));
       expect(SyncService.instance.restoreSettledForCurrentUser, isFalse);
       expect(SyncService.instance.lastRestoreWithheldReason,
           contains('restore_scheduled_workouts'));
@@ -523,7 +524,7 @@ void main() {
         h.server.readReplies[c.key] =
             const StubReadReply(500, {'message': 'stub', 'code': 'XX000'});
         final r = await SyncService.instance.restoreFromCloudForUser();
-        expect(r.succeeded, isTrue, reason: 'error=${r.error}');
+        expect(r.failedOps, contains(c.value), reason: 'error=${r.error}');
         expect(SyncService.instance.restoreSettledForCurrentUser, isFalse,
             reason: '${c.key} failed; the walk input may be incomplete');
         expect(SyncService.instance.lastRestoreWithheldReason,

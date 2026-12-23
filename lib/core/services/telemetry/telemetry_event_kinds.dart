@@ -74,6 +74,7 @@ const Set<String> kProductEvents = {
   'rank_write_skipped',
   'restore_completed',
   'restore_op_done',
+  'restore_retry',
   'restore_started',
   'restoring_missionbrief_overridden_by_local_evidence',
   'sched_restore_kept_unpushed_swap',
@@ -268,7 +269,8 @@ const Set<String> kErrorEvents = {
 /// An unknown name is an error: sent, never silently dropped.
 TelemetryKind kindOf(String opType, {String? message}) {
   if (opType == 'restore_completed' &&
-      (message?.contains('status=failed') ?? false)) {
+      ((message?.contains('status=failed') ?? false) ||
+          (message?.contains('status=partial') ?? false))) {
     return TelemetryKind.error;
   }
   if (kDebugEvents.contains(opType)) return TelemetryKind.debug;
