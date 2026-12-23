@@ -662,6 +662,9 @@ jobs:
             --dart-define=SUPABASE_TEST_EMAIL="$SUPABASE_TEST_EMAIL" \
             --dart-define=SUPABASE_TEST_PASSWORD="$SUPABASE_TEST_PASSWORD"
           python3 scripts/ci/check_test_report.py /tmp/functions.json 29
+      # Scale phase 4a-1. Last: it adds users and rows of its own.
+      - name: The reload in one statement returns what the reads return
+        run: bash scripts/ci/local_supabase.sh bundle
 
   # ── Build Gate: Verify APK compiles ─────────────────────────────
   # Catches compile errors that flutter analyze misses (template issues,
