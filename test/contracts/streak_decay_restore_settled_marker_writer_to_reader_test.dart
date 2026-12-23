@@ -125,6 +125,11 @@ void main() {
         // entries that came with the user's data are never called new (a tenth
         // deciding reader, on purpose).
         'lib/features/profile/providers/captains_log_news_provider.dart',
+        // The suggestion cards (AS5b-2, 2026-12-23): a card that counts the
+        // user's logs is not raised before the restore for THIS account
+        // settled, so half a history is never judged (an eleventh deciding
+        // reader, on purpose).
+        'lib/features/profile/providers/proposals_provider.dart',
       },
           reason: 'a new file deciding on the marker must be added here on '
               'purpose (the dev simulator only MENTIONS it, in a comment)');

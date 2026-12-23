@@ -7509,6 +7509,14 @@ concepts:
         notes: |
           AS2c: no look at the Captain's Log and no note of what was announced
           before the marker is set, so restored entries are never called new.
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: _ownLogsAreBack
+        semantic: flag-check
+        fields_read: [restoreSettledForCurrentUser]
+        notes: |
+          AS5b-2: a suggestion that counts the user's logs is not raised before
+          the marker is set, so half a history is never judged.
       - file: lib/core/services/rank_service.dart
         line_range: 512-576
         method: rankEvaluationInputs (the write path of evaluateAndPromote)
