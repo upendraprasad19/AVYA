@@ -53,6 +53,7 @@ import 'package:icanbefitter/features/nutrition/providers/diet_supplements_activ
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/core/constants/food_types.dart';
+import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_serving_label.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_strategy_state.dart';
 import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
@@ -357,6 +358,40 @@ Future<void> _usualFoods() async {
   }
 }
 
+/// Seven full days whose breakfast has 5 g of protein.
+Future<void> _shortBreakfast() async {
+  await _usualFoods();
+  await _profile({
+    'diet_preference': 'non_veg',
+    'daily_calories': 2200,
+    'protein_grams': 130,
+    'carb_grams': 270,
+    'fat_grams': 66,
+  });
+  NutritionRepository.instance.reconcileTargetHistory();
+  final today = _today; // read once, as above
+  for (var back = 1; back <= 7; back++) {
+    final d = DaySwapRules.addDays(today, -back);
+    // The lunch key is `_usualFoods`' own, so its row is replaced.
+    for (final (key, meal, protein) in [
+      ('nlog_b_$d', 'breakfast', 5),
+      ('nlog_$d', 'lunch', 30),
+      ('nlog_d_$d', 'dinner', 30),
+    ]) {
+      await HiveService.instance.nutritionBox.put(key, {
+        'type': 'food_log',
+        'date': d,
+        'meal_type': meal,
+        'total_calories': 900,
+        'total_protein': protein,
+        'items': [
+          {'name': 'Papad', 'calories': 900, 'protein': protein},
+        ],
+      });
+    }
+  }
+}
+
 const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 
 /// Mentions of `authUserIdTokenProvider` per file under lib/ (import and
@@ -522,6 +557,18 @@ List<_Case> _cases() => <_Case>[
         usualFoodsCandidateProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(usualFoodsCandidateProvider),
+    onSignedIn: _restoreSettled,
+  ),
+  _Case(
+    'proteinMealCandidateProvider (AS4b-3)',
+    proteinMealCandidateProvider,
+    isEmpty: (v) => v == null,
+    seed: _shortBreakfast,
+    isSeeded: (v) => v is Proposal && v.key == 'n3:breakfast',
+    listen: (c, onError) => c.listen<Proposal?>(
+        proteinMealCandidateProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(proteinMealCandidateProvider),
     onSignedIn: _restoreSettled,
   ),
   _Case(

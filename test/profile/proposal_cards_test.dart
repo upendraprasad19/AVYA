@@ -31,7 +31,8 @@ Proposal _p(ProposalCode c) => Proposal(
     fullChange: 'full ${c.name}',
     gentleChange: 'gentle ${c.name}');
 
-final _four = [ProposalCode.r1, ProposalCode.t1, ProposalCode.n3, ProposalCode.n1]
+/// Codes whose accept is the record alone; r1 and t1 are only declined here.
+final _four = [ProposalCode.r1, ProposalCode.t1, ProposalCode.n5, ProposalCode.n1]
     .map(_p)
     .toList();
 
@@ -121,17 +122,17 @@ void main() {
         ProposalVariant.full,
         '2026-12-21',
       ]);
-      expect(shown(), ['n3']);
+      expect(shown(), ['n5']);
     });
 
     testWidgets('limit 3: three cards; GENTLE and a reason each record their '
         'own kind', (tester) async {
       await pump(tester, 3);
-      expect(shown(), ['n1', 'n3', 't1']);
+      expect(shown(), ['n1', 'n5', 't1']);
       expect(tester.widget<Padding>(find.byType(Padding).first).padding,
           const EdgeInsets.all(7));
       await tester.tap(find.descendant(
-          of: find.byKey(const ValueKey('proposal_n3')),
+          of: find.byKey(const ValueKey('proposal_n5')),
           matching: find.byKey(const Key('proposal_gentle'))));
       await written(tester);
       expect(shown(), ['n1', 't1', 'r1']);
@@ -148,7 +149,7 @@ void main() {
               (d.code, d.kind, d.variant)
           ],
           [
-            (ProposalCode.n3, ProposalDecisionKind.accepted,
+            (ProposalCode.n5, ProposalDecisionKind.accepted,
                 ProposalVariant.gentle),
             (ProposalCode.t1, ProposalDecisionKind.tooMuch, null),
           ]);

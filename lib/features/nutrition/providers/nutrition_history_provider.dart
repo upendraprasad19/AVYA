@@ -119,6 +119,20 @@ WeekOnTarget weekOnTarget(NutritionHistoryInputs inputs, String todayKey) {
   );
 }
 
+/// The days of [recentDays], built alone: for a reader that does not need the
+/// whole history (AS4b-3).
+List<JudgedDay> recentNutritionDays(
+    NutritionHistoryInputs inputs, String todayKey) {
+  final today = parseDayKey(todayKey);
+  if (today == null) return const [];
+  final series = buildNutritionDays(inputs.rows, inputs.waterByDay,
+      fromDay:
+          dayKeyOf(today.subtract(const Duration(days: kLoggingWindowDays))),
+      toDay: todayKey);
+  return judgeDays(
+      series, (day) => dayTargetFor(day, inputs.targets), todayKey);
+}
+
 /// The Reports card's figures; rebuilt as the History screen's provider is.
 final weekOnTargetProvider = Provider<WeekOnTarget?>((ref) {
   final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
@@ -127,7 +141,7 @@ final weekOnTargetProvider = Provider<WeekOnTarget?>((ref) {
   ref.watch(dailyNutritionProvider);
   ref.watch(macroTargetsProvider);
   return weekOnTarget(NutritionRepository.instance.loadHistoryInputs(),
-      istDateStr(DateTime.now()));
+      istTodayStr());
 });
 
 /// The longest history the screen builds (ten years).
@@ -174,7 +188,7 @@ NutritionHistoryData buildNutritionHistoryData({
 
 final nutritionHistoryProvider = Provider<NutritionHistoryData>((ref) {
   final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
-  final todayKey = istDateStr(DateTime.now());
+  final todayKey = istTodayStr();
   // '<anon>' = no session to read (sign-out / account-swap window).
   if (token == '<anon>') {
     return NutritionHistoryData(todayKey: todayKey, fromDay: todayKey);

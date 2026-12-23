@@ -132,6 +132,25 @@ class ProposalCopy {
       '${muscle.toLowerCase()} than it normally would, if the week can spare it. '
       'This plan, the easy weeks and a repeated phase stay as they are.';
 
+  // ── N3: diet plans with more protein at the short meal (AS4b-3) ──
+  static const String n3Ask = 'PLAN MORE PROTEIN';
+  static String n3Reason(String slot, int grams) =>
+      'Over your full days, $slot gives you the least protein: about $grams g '
+      'when you eat it.';
+  /// [insteadOf]: the meal the plans aim for now, when it is another one.
+  static String n3Change(String slot, {String? insteadOf}) =>
+      'Your next diet plans put more protein at $slot'
+      '${insteadOf == null ? '' : ' instead of $insteadOf'}, as far as your '
+      'targets and foods allow. A plan you saved stays as it is.';
+  static String n3Done(String slot) =>
+      'A new plan that aims for more protein at $slot. Save it to keep it.';
+
+  // The line on the Diet Plan screen while it is on.
+  static String proteinMealLine(String slot) =>
+      'New plans aim for more protein at $slot.';
+  static const String proteinMealOff =
+      'Turned off. The refresh arrow makes a plan without it.';
+
   // ── N4: diet plans from the usual foods (AS4b-2) ──
   static const String n4Ask = 'USE MY FOODS';
   static const int _foodLetters = 24;

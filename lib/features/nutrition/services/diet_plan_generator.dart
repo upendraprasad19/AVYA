@@ -107,6 +107,11 @@ class DietPlanInputs {
   /// plan as it was. The legacy generator does not read it.
   final Set<String> usualFoods;
 
+  /// AS4b-3: the slot key of the meal that must get its share of the protein
+  /// (`protein_meal.dart`); null (the default) leaves every plan as it was. The
+  /// legacy generator does not read it.
+  final String? proteinMeal;
+
   const DietPlanInputs({
     required this.calorieTarget,
     required this.proteinTarget,
@@ -116,6 +121,7 @@ class DietPlanInputs {
     this.strategy = DietStrategy.balanced,
     this.carbTarget,
     this.usualFoods = const {},
+    this.proteinMeal,
   });
 }
 
