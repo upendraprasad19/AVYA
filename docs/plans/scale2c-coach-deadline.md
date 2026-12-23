@@ -1,6 +1,6 @@
 # Scale Phase 2c: a coach turn has an end (ai-proxy)
 
-Status: v3, built after review rounds 1 and 2; code review accepted. Tier: platform (Edge Function, AI). Execution: inline, on main, beside 2b (no file in common). One deploy of `ai-proxy` (founder's go 2026-12-23: after tests and review, a test message after it, the old version back
+Status: DEPLOYED 2026-12-23 17:07 IST as `ai-proxy` v152 (from c01e57dcf; before it v151 from edd940226). Tier: platform (Edge Function, AI). Execution: inline, on main, beside 2b (no file in common). One deploy of `ai-proxy` (founder's go 2026-12-23: after tests and review, a test message after it, the old version back
 if anything is wrong). No migration, no app change.
 Founder's outline: the server stops at about 45 s and gives the message back; the phone waits about 60 s; one id per turn.
 
@@ -52,3 +52,8 @@ phone stays at 75 s; the double charge is fixed on the server, not with a marker
 **Round 2 (2026-12-23, another seat, on v2, needs changes).** Must-fix taken: 2.2 by `client_key` could replay an old answer to a deliberate repeat; replaced by the pending guard above, which needs no lookup. Taken: the 60 s cap; the alert's own source and text; one wrapper; `canRetry`; write builders; what each switch restores; the tests listed.
 Not taken: running two lookups in parallel (there is only one now); the server waiting for the first run's answer (rare, Retry gives it).
 **Code review (2026-12-23, two fresh seats, accepted).** `docs/reviews/7de80c343-review.md`: the alert got words of its own; the two remaining double charges are named above.
+
+## 6. Deploy record
+- `ai-proxy` v152, `verify_jwt=false` as before, 103 files: this change and the merged removal of `plateau_risk_score` from `coach_memory.ts` (OI-606; the column is already gone).
+- Roll back with the ARCHIVE, not with `--rollback`: that mode sends `verify_jwt=true` and this function runs with false. `node .claude/deploy_via_api.js dedsavbjuwgarrhphgnl ai-proxy backups/edge_function_payloads/ai-proxy/v151_edd9402.json false --yes`
+- Seen live right after: boot, 401 without a token, the daily cap (429) with one; no alert. A real answer: see the nightly live test (T15, T18 / T20), whose account was capped that day.

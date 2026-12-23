@@ -44,7 +44,7 @@ touched_layers_checked:
   - { tier: 3, name: "Postgres schema", status: verified, evidence: "live_structure.sql: idx_ai_coach_user_channel_created covers the query; created_at exists." }
   - { tier: 4, name: "Postgres data", status: not_applicable, evidence: "No data change." }
   - { tier: 5, name: "Migrations applied", status: not_applicable, evidence: "No migration." }
-  - { tier: 6, name: "Edge Function code vs deploy", status: fixed_in_this_batch, evidence: "ai-proxy changed; it is live only after its deploy, recorded in the plan." }
+  - { tier: 6, name: "Edge Function code vs deploy", status: fixed_in_this_batch, evidence: "ai-proxy v152, deployed 2026-12-23 17:07 IST from c01e57dcf (plan section 6)." }
   - { tier: 7, name: "Cron jobs", status: not_applicable, evidence: "Not involved." }
   - { tier: 8, name: "RLS policies", status: not_applicable, evidence: "Service-role query, scoped by user_id." }
   - { tier: 9, name: "Storage buckets", status: not_applicable, evidence: "Not involved." }
