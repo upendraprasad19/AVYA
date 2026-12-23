@@ -6,7 +6,8 @@ blast_radius: feature
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/9cd6537b5-review.md
 ---
 
 # Plan-review record: AS4b-1, landing 1 (five live defects around the water target)

@@ -9,8 +9,8 @@ symptom: >
   its two review rounds (not reported by a user). (1) After a weigh-in, an Edit
   Profile save or a restore, Home, the water sheet, the hydration card, the
   Nutrition ring and Nutrition History kept the old target until the app was
-  restarted or the user signed in again. (2) A weight told to the coach never
-  refreshed the profile on screen either. (3) The urine colour tapped yesterday
+  restarted or the user signed in again. (2) A weight told to the coach did
+  not refresh the profile on screen either, unless it also recomputed the targets. (3) The urine colour tapped yesterday
   stood as today's after midnight while the app stayed open, and a restored
   colour did not show. (4) The rest-day sheet said "Drink at least 3L of water"
   whatever the user's target was. (5) SAVE TARGET without a change stored the
@@ -112,10 +112,10 @@ touched_layers_checked:
 | Way in | Before | Now |
 |---|---|---|
 | weigh-in, weight sheet | old target until a restart | at once |
-| weigh-in, told to the coach | old target and old profile | at once |
+| weigh-in, told to the coach | old target, and the old profile unless the diet targets were recomputed | at once |
 | Edit Profile: weight, lifestyle, training days | old target | at once |
 | restore | old target | at the restore tick |
 | midnight, app open | yesterday's colour as today's | none, until the user taps one |
 | SAVE TARGET with the shown number | frozen as the user's own target | closes, writes nothing |
 
-Only the day is watched on the week strip, not the whole week: the strip is rebuilt after every workout write, and a rebuild between a tap and its queued write would have read the old row and dropped the tap (review round 2, F11).
+Only the day is watched on the week strip, not the whole week: the strip is rebuilt after every workout write, and a rebuild between a tap and its queued write would have read the old row and dropped the tap (review round 2, F11). The restore tick has the same window of a few milliseconds, once a start; that is accepted.

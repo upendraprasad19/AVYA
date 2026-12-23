@@ -473,9 +473,9 @@ class UrineColorNotifier extends Notifier<int> {
     // The raw box getter throws there, so serve the empty value; the token
     // flipping back re-runs build() with the real data.
     if (token == '<anon>') return -1;
-    // c8e4f1: the colour is today's. A new day (the midnight rollover refreshes
-    // the week) and a finished restore read it again. Only the day is watched:
-    // a rebuild between a tap and its write would drop the tap.
+    // c8e4f1: the colour is today's: read again on a new day (the rollover
+    // refreshes the week; only its day is watched, as a rebuild between a tap
+    // and its write would drop the tap) and, once a start, after a restore.
     ref.watch(calendarWeekProvider
         .select((w) => w.where((d) => d.isToday).firstOrNull?.date));
     ref.watch(restoreCompletedTickProvider);

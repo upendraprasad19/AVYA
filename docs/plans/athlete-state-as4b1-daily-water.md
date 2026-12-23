@@ -17,8 +17,8 @@ Decision 18 says "hydration that learns", and the design lists the training day,
 
 ## D0. Five defects (landing 1; diagnose `c8e4f1`)
 1. `waterTargetProvider` watched the auth token only: after a weigh-in, an Edit Profile save or a restore every screen kept the old target until a restart. It watches the three fields the rule reads, through `userProfileProvider.select`, and `restoreCompletedTickProvider` (a restore does not touch the profile provider).
-2. A weigh-in by chat never refreshed `userProfileProvider`; the weight sheet did it itself. `logWeight` does it when it wrote, for both; the sheet's own line goes.
-3. `urineColorProvider` read "today" once: yesterday's colour stood as today's after midnight, and a restored one did not show. It watches the day of the week strip's "today" cell (not the week, which every workout write rebuilds: a rebuild between a tap and its queued write would drop the tap) and the restore tick.
+2. A weigh-in by chat did not refresh `userProfileProvider` unless it also recomputed the diet targets; the weight sheet did it itself. `logWeight` does it when it wrote, for both; the sheet's own line goes.
+3. `urineColorProvider` read "today" once: yesterday's colour stood as today's after midnight, and a restored one did not show. It watches the day of the week strip's "today" cell (not the week, which every workout write rebuilds: a rebuild between a tap and its queued write would drop the tap) and the restore tick (once a start, so its window is accepted).
 4. The rest-day sheet said `Drink at least 3L of water` whatever the user's target. It says `Drink about 2.6 L of water` from the target.
 5. The edit sheet: SAVE without a change stored the worked-out number as the user's own target. It closes and writes nothing.
 Known effect: the target follows the weight as weighed (35 ml per kg), as it did at every start before; the calorie targets use the 7-day mean.

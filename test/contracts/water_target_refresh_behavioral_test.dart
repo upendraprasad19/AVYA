@@ -100,11 +100,13 @@ void main() {
       await store(profile());
       final c = container();
       final target = shown(c);
+      final profileShown = c.listen(userProfileProvider, (_, _) {});
       expect(target(), 2800);
+      expect(profileShown.read()['current_weight_kg'], 80.0);
       final r = await c.read(weightLogNotifierProvider.notifier).logWeight(90);
       expect((r.wrote, r.targetsMoved), (true, false));
       expect(target(), 3150, reason: '90 kg x 35');
-      expect(c.read(userProfileProvider)['current_weight_kg'], 90.0);
+      expect(profileShown.read()['current_weight_kg'], 90.0);
     });
 
     test('a weigh-in that also recomputes the diet targets moves it',

@@ -10992,7 +10992,7 @@ concepts:
         fields_read: [water_ml, urine_color, hydration]
         notes: |
           UI mutation entry. setWaterMl / logUrine / logHydration via
-          HealthWriteService at lines 400 / 412 / 467 / 493.
+          HealthWriteService.
           The colour is today's: UrineColorNotifier watches the day of the
           week strip's "today" cell (not the week) and the restore tick
           (c8e4f1).
