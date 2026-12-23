@@ -2,27 +2,90 @@
 // docs/plans/athlete-state-as3a-proposals.md, D5; who gets which, and the
 // stopped ones: docs/plans/athlete-state-as3b2-pro-key.md.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show calendarWeekProvider;
+import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
+import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
+    show kProposalValueKey;
+import 'package:icanbefitter/features/train/services/training_days_mover.dart';
+import 'package:icanbefitter/features/train/services/training_days_proposal.dart';
+import 'package:icanbefitter/features/train/services/training_pattern.dart';
 
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_decision_store.dart';
 import '../services/proposal_engine.dart';
-import 'profile_provider.dart' show subscriptionInfoProvider;
+import 'profile_provider.dart' show subscriptionInfoProvider, userProfileProvider;
 import 'proposal_decisions_provider.dart';
 
 /// What the rules raise today, before the user's tier and decisions are asked.
 /// Each landing that brings a rule adds it here.
 final proposalCandidatesProvider =
-    Provider.autoDispose<List<Proposal>>((ref) => fixtureProposals(
-        debug: kDebugMode,
-        reason: ProposalCopy.fixtureReason,
-        fullChange: ProposalCopy.fixtureFull));
+    Provider.autoDispose<List<Proposal>>((ref) => [
+          ?ref.watch(trainingDaysCandidateProvider),
+          ...fixtureProposals(
+              debug: kDebugMode,
+              reason: ProposalCopy.fixtureReason,
+              fullChange: ProposalCopy.fixtureFull),
+        ]);
+
+/// T1, train on the weekdays you really train (AS5b-2, plan
+/// docs/plans/athlete-state-as5b2-training-days.md, D1). It follows the
+/// calendar week (a new list after every workout write, a plan change and the
+/// day rollover; the accept invalidates it) and the days per week.
+final trainingDaysCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
+  final token = ref.watch(authUserIdTokenProvider);
+  if (token == '<anon>' || HiveUserSession.currentOwnerFullId != token) {
+    return null;
+  }
+  ref.watch(calendarWeekProvider);
+  final perWeek =
+      ref.watch(userProfileProvider.select((p) => p['days_per_week']));
+  try {
+    final today = istTodayStr();
+    final t = trainingDaysProposal(
+      pattern: trainingPattern(
+          sessionDaysOf(WorkoutRepository.instance.getWorkoutLogs()), today),
+      daysPerWeek: perWeek is num ? perWeek.toInt() : 4,
+      today: today,
+      planEnd: TrainingDaysMover.planEnd(),
+      rowOf: TrainingDaysMover.rowOf,
+    );
+    return t == null ? null : _t1(t);
+  } catch (e, st) {
+    debugPrint('[trainingDaysCandidateProvider] $e');
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'training_days_candidate'));
+    return null;
+  }
+});
+
+Proposal _t1(TrainingDaysProposal t) {
+  final usual = CaptainsLogCopy.trainingDays(t.days);
+  return Proposal(
+    code: ProposalCode.t1,
+    key: 't1:${t.days.join()}',
+    reason: ProposalCopy.t1Reason(
+        t.weeks, usual, CaptainsLogCopy.trainingDays(t.before)),
+    fullChange: ProposalCopy.t1Change(usual, t.fromMonday,
+        leavesWeeks: t.leavesWeeks),
+    askLabel: ProposalCopy.t1Ask,
+    payload: {
+      kProposalValueKey: t.days,
+      'before': t.before,
+      'from': t.fromMonday,
+    },
+  );
+}
 
 /// Empty when signed out. Follows `calendarWeekProvider` for the IST day (the
 /// rollover invalidates it at midnight, as it does for `captainsLogProvider`)

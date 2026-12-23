@@ -73,8 +73,14 @@ const _ruleFileImporters = <String, Set<String>>{
   // AS5a-2: the lift rule, its one reader of the box, and the log.
   'lift_progress.dart': {_liftReaderHome, _logHome, _logTextHome},
   'lift_progress_reader.dart': {_logProviderHome},
-  // ... and the Captain's Log is their one reader (AS2b1, OI-299).
-  'training_pattern.dart': {_logHome, _logProviderHome},
+  // ... read by the Captain's Log (AS2b1, OI-299) and the training-days
+  // suggestion (AS5b-2).
+  'training_pattern.dart': {
+    _logHome,
+    _logProviderHome,
+    _daysRuleHome,
+    _proposalsHome,
+  },
 };
 
 /// AS3a: the proposal catalogue and the engine (both pure).
@@ -89,6 +95,10 @@ const _habitsHome = 'lib/features/profile/services/health_habits.dart';
 const _liftHome = 'lib/shared/repositories/plan_engine/lift_progress.dart';
 const _liftReaderHome =
     'lib/shared/repositories/plan_engine/lift_progress_reader.dart';
+const _daysRuleHome =
+    'lib/features/train/services/training_days_proposal.dart';
+const _proposalsHome =
+    'lib/features/profile/providers/proposals_provider.dart';
 const _logProviderHome =
     'lib/features/profile/providers/captains_log_provider.dart';
 
@@ -1760,16 +1770,19 @@ class B {
     expect(code.contains('dayKeyOf('), isTrue);
   });
 
-  test('the usual training weekdays have ONE reader in lib/: the Captain\'s Log '
-      '(AS2b1)', () {
+  test('the usual training weekdays have TWO readers in lib/: the Captain\'s Log '
+      '(AS2b1) and the training-days suggestion (AS5b-2)', () {
     final sources = _dartSources('lib');
     expect(sources.containsKey(_patternHome), isTrue);
     expect(patternMentionsOutsideHome(sources), [
       '$_logProviderHome: sessionDaysOf',
       '$_logProviderHome: trainingPattern',
+      '$_proposalsHome: sessionDaysOf',
+      '$_proposalsHome: trainingPattern',
       '$_logHome: TrainingPattern',
       '$_logHome: kPatternUsableSessions',
       '$_logHome: kPatternUsableSpanDays',
+      '$_daysRuleHome: TrainingPattern',
     ]);
     // No other file imports, exports or parts the pattern file.
     expect(

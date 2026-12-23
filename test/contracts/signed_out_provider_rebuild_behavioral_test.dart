@@ -32,6 +32,8 @@ import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
+import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
@@ -61,6 +63,8 @@ import 'package:icanbefitter/features/profile/providers/profile_completeness_pro
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/promotion_history_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
+import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
+import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/providers/referral_eligibility_provider.dart';
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
@@ -132,6 +136,31 @@ Map<String, dynamic> _dietPlan(String mealName) => {
       ],
     };
 
+/// Five weeks of Mon Wed Fri sessions on a plan of Mon Tue Thu that runs for
+/// three more weeks.
+Future<void> _otherTrainingDays() async {
+  await _profile({'days_per_week': 3});
+  final box = HiveService.instance.workoutBox;
+  for (var i = 1; i <= 35; i++) {
+    final d = DaySwapRules.addDays(_today, -i);
+    if (![1, 3, 5].contains(DaySwapRules.utcDate(d).weekday)) continue;
+    await box.put('wlog_$d', {'type': 'workout_log', 'date': d});
+  }
+  final monday = DaySwapRules.mondayOf(_today);
+  for (var i = 0; i < 28; i++) {
+    final d = DaySwapRules.addDays(monday, i);
+    final on = const [0, 1, 3].contains(i % 7);
+    await box.put('schedule_$d', {
+      'date': d,
+      'type': on ? 'workout' : 'rest',
+      'status': on ? 'planned' : 'rest',
+      'exercises': on ? [1] : [],
+    });
+  }
+  await MigratedKey.write(
+      'plan_end_date', '${DaySwapRules.addDays(monday, 27)}T00:00:00.000');
+}
+
 const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 
 /// Mentions of `authUserIdTokenProvider` per file under lib/ (import and
@@ -173,7 +202,7 @@ const _kTokenWatchSites = <String, int>{
   // AS3a: 2 = the watch in build() + the read in decide(); 1 = the watch.
   // The first reads userBox since AS3b-1 (a case below).
   'lib/features/profile/providers/proposal_decisions_provider.dart': 2,
-  'lib/features/profile/providers/proposals_provider.dart': 1,
+  'lib/features/profile/providers/proposals_provider.dart': 2,
   'lib/features/profile/screens/photo_then_vs_now_screen.dart': 1,
   'lib/features/profile/screens/photo_timeline_viewer.dart': 1,
   // Two providers, no box read (nothing to serve stale): no `_cases()` entry.
@@ -237,6 +266,17 @@ List<_Case> _cases() => <_Case>[
       ],
     }),
     isSeeded: (v) => v is List && v.length == 1,
+  ),
+  _Case(
+    'trainingDaysCandidateProvider (AS5b-2)',
+    trainingDaysCandidateProvider,
+    isEmpty: (v) => v == null,
+    seed: _otherTrainingDays,
+    isSeeded: (v) => v is Proposal && v.key == 't1:135',
+    listen: (c, onError) => c.listen<Proposal?>(
+        trainingDaysCandidateProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(trainingDaysCandidateProvider),
   ),
   _Case(
     'todayWeightLoggedProvider',

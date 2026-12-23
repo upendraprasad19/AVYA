@@ -51,6 +51,37 @@ class ProposalCopy {
   static const String stopped =
       "Turned off. You can turn it on again in the Captain's Log.";
 
+  // ── T1: training days (AS5b-2) ──
+  static const String t1Ask = 'MOVE MY DAYS';
+
+  /// [usual] and [planned] are day lists as the Captain's Log says them.
+  static String t1Reason(int weeks, String usual, String planned) =>
+      'In the last $weeks weeks you mostly trained on $usual. '
+      'Your plan has $planned.';
+
+  /// [monday] is the first day that changes, an IST date.
+  static String t1Change(String usual, String monday,
+          {required bool leavesWeeks}) =>
+      'Your sessions move to $usual from Monday ${_dayMonth(monday)}, and later '
+      'phases use those days. The exercises stay the same.'
+      '${leavesWeeks ? ' A week with another number of sessions stays as it is.' : ''}';
+
+  static const String moving = 'MOVING...';
+  static const String movedPartly = 'Some weeks are moved. Tap again to finish.';
+  static const String movedNone = 'Nothing was moved. Tap again to try again.';
+  static const String moveBusy =
+      'Your plan is being updated. Try again in a moment.';
+
+  static const List<String> _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  /// `2026-12-28` as `28 Dec`.
+  static String _dayMonth(String date) =>
+      '${int.parse(date.substring(8, 10))} '
+      '${_months[int.parse(date.substring(5, 7)) - 1]}';
+
   // ── The debug fixture (never in a release build) ──
   static const String fixtureReason =
       'A test suggestion, shown only in a debug build.';

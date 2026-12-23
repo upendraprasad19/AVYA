@@ -45,7 +45,7 @@ Coach and app: no server function or tool states a weekday pattern; the rows of 
 
 ## D4. Words (the founder confirms them before the flip)
 Reason: `In the last 5 weeks you mostly trained on Mon, Wed and Fri. Your plan has Mon, Tue and Thu.` (the weeks are the pattern's own span, 3 to 8).
-Change: `Your sessions move to Mon, Wed and Fri from Monday 28 Dec, and later phases use those days. The exercises stay the same. Weeks you added a workout to stay as they are.` (the last sentence only when a week is left alone)
+Change: `Your sessions move to Mon, Wed and Fri from Monday 28 Dec, and later phases use those days. The exercises stay the same. A week with another number of sessions stays as it is.` (the last sentence only when such a week exists)
 Button: `MOVE MY DAYS`, alone, no `Full:` prefix (`Proposal.askLabel`, the one way an ask is drawn; N6 and R1 use it later).
 While it runs the button says `MOVING...`. `partly`: `Some weeks are moved. Tap again to finish.` `none`: `Nothing was moved. Tap again to try again.` `busy`: `Your plan is being updated. Try again in a moment.`
 

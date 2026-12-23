@@ -25,6 +25,7 @@ TrainingPattern pattern(FactConfidence c,
       spanDays: span,
       sessions: sessions,
       byWeekday: const {1: 2, 3: 2, 5: 2},
+      occurrences: const {},
       usualWeekdays: days,
       confidence: c,
     );

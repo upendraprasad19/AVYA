@@ -8,7 +8,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/train/providers/train_provider.dart'
+    show currentPlanProvider;
+import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
+    show kProposalValueKey;
+import 'package:icanbefitter/features/train/services/training_days_mover.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -49,8 +56,11 @@ class ProposalCards extends ConsumerWidget {
                 variant: variant,
                 onDecide: (code, key, kind, {variant}) {
                   bool record() {
-                    final done =
-                        decisions.decide(code, key, kind, variant: variant);
+                    final done = decisions.decide(code, key, kind,
+                        variant: variant,
+                        payload: kind == ProposalDecisionKind.accepted
+                            ? p.payload
+                            : const {});
                     if (done && kind == ProposalDecisionKind.stop) {
                       // The way back is on another screen than Home.
                       showProposalLine(context, ProposalCopy.stopped);
@@ -66,10 +76,12 @@ class ProposalCards extends ConsumerWidget {
                   // PRO may have run out since the card was drawn. The gate
                   // answers before it returns: this key is not one the server
                   // verifies.
-                  var recorded = false;
+                  FutureOr<bool> recorded = false;
                   unawaited(ref.read(subscriptionServiceProvider).gateAndVerify(
                         AppConstants.featureWeeklyCheck,
-                        onPro: () => recorded = record(),
+                        onPro: () => recorded = code == ProposalCode.t1
+                            ? _moveDays(context, p, record)
+                            : record(),
                         onFree: () {
                           if (!context.mounted) return;
                           showPaywallSheet(context,
@@ -84,4 +96,39 @@ class ProposalCards extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// T1: the sessions move first, and only a finished move is recorded, so the
+/// log never names days the plan is not on. All that is needed after the wait
+/// is taken before it: the card may be gone by then.
+Future<bool> _moveDays(
+    BuildContext context, Proposal p, bool Function() record) async {
+  final owner = HiveUserSession.currentOwnerFullId;
+  if (owner == null) return false;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final result = await TrainingDaysMover.move(
+    days: List<int>.from(p.payload[kProposalValueKey] as List),
+    fromMonday: p.payload['from'] as String,
+    owner: owner,
+  );
+  final recorded = result == TrainingDaysMove.moved && record();
+  if (result == TrainingDaysMove.moved || result == TrainingDaysMove.partly) {
+    container
+      ..invalidate(currentPlanProvider)
+      ..invalidate(todayWorkoutProvider)
+      ..invalidate(calendarWeekProvider) // the card's own rule follows it
+      ..invalidate(aiInsightProvider);
+  }
+  if (!context.mounted) return recorded;
+  switch (result) {
+    case TrainingDaysMove.moved:
+      break;
+    case TrainingDaysMove.partly:
+      showProposalLine(context, ProposalCopy.movedPartly);
+    case TrainingDaysMove.none:
+      showProposalLine(context, ProposalCopy.movedNone);
+    case TrainingDaysMove.busy:
+      showProposalLine(context, ProposalCopy.moveBusy);
+  }
+  return recorded;
 }
