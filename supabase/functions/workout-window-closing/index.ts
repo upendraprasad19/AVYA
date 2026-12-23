@@ -399,7 +399,10 @@ export const handler = async (
     let claimNotOpen = 0;
     let claimTaken = 0;
     let claimErrors = 0;
+    let pushed = 0;
+    let refused = 0;
     let released = 0;
+    let releaseFailed = 0;
 
     for (const [userId, todayRow] of atRiskByUser) {
       // 4a. Notification preference check.
@@ -491,6 +494,7 @@ export const handler = async (
       }
 
       try {
+        pushed++;
         const push = { userId, ...text, screen: early ? "/train" : windowClosingScreen(pd) };
         const result = claims
           ? await (deps.sendDetailed ?? sendPushNotificationDetailed)(push)
@@ -503,7 +507,11 @@ export const handler = async (
         } else {
           errors++;
           // Only a definite refusal gives the day back; an unknown answer may have been a delivered push.
-          if (claims && result === "refused" && await releaseReminder(supabase, { userId, day: todayIST, mode })) released++;
+          if (claims && result === "refused") {
+            refused++;
+            if (await releaseReminder(supabase, { userId, day: todayIST, mode })) released++;
+            else releaseFailed++;
+          }
         }
       } catch (e) {
         console.warn(
@@ -517,19 +525,21 @@ export const handler = async (
     console.log(
       `[workout-window-closing] request_id=${requestId} rows_read=${rowsRead} today_planned=${todayPlanned} checked=${atRiskByUser.size} sent=${sent} dedup_skipped=${dedupSkipped} pref_skipped=${prefSkipped} errors=${errors} partial_sent=${partialSent} partial_fallback=${partialFallback} dry_run=${dryRun}` +
         (claims
-          ? ` mode=${mode} claim_not_open=${claimNotOpen} claim_taken=${claimTaken} claim_errors=${claimErrors} released=${released}`
+          ? ` mode=${mode} claim_not_open=${claimNotOpen} claim_taken=${claimTaken} claim_errors=${claimErrors} released=${released} release_failed=${releaseFailed}`
           : ""),
     );
 
     // A degraded preference read that skipped every at-risk user is a failed whole read too (hermes delta seat C F3).
-    // So is a run in which every claim failed (AS7).
+    // So is a run in which every claim failed, or every push was refused (AS7; a revoked push key looks like that).
     const claimsFailed = claimAsked > 0 && claimErrors === claimAsked;
+    const allRefused = pushed > 0 && refused === pushed;
     const summary = [
       summaryOf(),
       ...(prefsDegraded ? ["prefs_read_failed"] : []),
       ...(claimsFailed ? ["claims_failed"] : []),
+      ...(allRefused ? ["pushes_refused"] : []),
     ].filter((x) => x).join("; ");
-    const endStatus = !dryRun && (prefsDegraded || claimsFailed) ? "failed" : runStatus;
+    const endStatus = !dryRun && (prefsDegraded || claimsFailed || allRefused) ? "failed" : runStatus;
     await logCronEnd(logId, endStatus, { httpStatus: 200, requestId, ...(summary ? { errorSummary: summary } : {}) });
     return new Response(
       JSON.stringify({
@@ -544,7 +554,14 @@ export const handler = async (
         ...scheduleFlags(),
         ...(dryRun ? { would_send: wouldSend } : {}),
         ...(claims
-          ? { mode, claim_not_open: claimNotOpen, claim_taken: claimTaken, claim_errors: claimErrors, released }
+          ? {
+            mode,
+            claim_not_open: claimNotOpen,
+            claim_taken: claimTaken,
+            claim_errors: claimErrors,
+            released,
+            release_failed: releaseFailed,
+          }
           : {}),
       }),
       {

@@ -89,9 +89,10 @@ END $$;
 
 -- 3. The pick, the claim and the release, as the Edge Function's role.
 INSERT INTO public.users (id) SELECT ('00000000-0000-4000-8000-00000000000' || n)::uuid FROM generate_series(1, 8) n;
+-- User 2 is stored before user 1, so a pick without its own order gives the wrong second page.
 INSERT INTO public.user_profile (user_id, preferred_workout_time, wake_up_time) VALUES
+  ('00000000-0000-4000-8000-000000000002', ' 19:00:00 ', NULL),
   ('00000000-0000-4000-8000-000000000001', '19:00', '06:30'),
-  ('00000000-0000-4000-8000-000000000002', '19:00:00', NULL),
   ('00000000-0000-4000-8000-000000000003', '07:00', '06:30'),
   ('00000000-0000-4000-8000-000000000004', NULL, '06:30'),
   ('00000000-0000-4000-8000-000000000005', 'evening', '06:30'),

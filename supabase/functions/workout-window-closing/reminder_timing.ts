@@ -17,6 +17,11 @@ export function workoutReminderTimingOn(
 export type ReminderMode = "early" | "evening";
 export type ClaimResult = "ok" | "not_open" | "taken" | "error";
 
+/** The error's code for the log; a request that never got through carries an empty one. */
+function codeOf(error: { code?: string }): string {
+  return error.code || "no_code";
+}
+
 /** Rows per page of the pick (the function returns at most 1000) and the most pages one run reads. */
 const DUE_PAGE_SIZE = 1000;
 const MAX_DUE_PAGES = 200;
@@ -34,7 +39,7 @@ export async function dueUsers(
     let received = 0;
     for (let page = 0; page < MAX_DUE_PAGES; page++) {
       const { data, error } = await supabase.rpc("workout_reminder_due", { p_offset: received, p_limit: DUE_PAGE_SIZE });
-      if (error || !Array.isArray(data)) throw new Error(String(error?.code ?? "not_a_list"));
+      if (error || !Array.isArray(data)) throw new Error(error ? codeOf(error) : "not_a_list");
       if (data.length === 0) return { usualMinute, failed: false };
       received += data.length;
       for (const row of data) usualMinute.set(row.user_id as string, row.usual_minute as number);
@@ -62,7 +67,7 @@ export async function claimReminder(
       p_dry: ask.dryRun,
     });
     if (!error && (data === "ok" || data === "not_open" || data === "taken")) return data;
-    console.error(`[workout-window-closing] claim failed: ${error?.code ?? "unknown_answer"}`);
+    console.error(`[workout-window-closing] claim failed: ${error ? codeOf(error) : "unknown_answer"}`);
   } catch (e) {
     console.error(`[workout-window-closing] claim failed: ${e instanceof Error ? e.name : "unknown"}`);
   }
@@ -83,7 +88,7 @@ export async function releaseReminder(
       p_kind: ask.mode,
     });
     if (!error && data === true) return true;
-    console.error(`[workout-window-closing] release failed: ${error?.code ?? "no_row"}`);
+    console.error(`[workout-window-closing] release failed: ${error ? codeOf(error) : "no_row"}`);
   } catch (e) {
     console.error(`[workout-window-closing] release failed: ${e instanceof Error ? e.name : "unknown"}`);
   }

@@ -107,6 +107,8 @@ mutant due_with_message_on "p.wake_up_time, false, 'early'" "p.wake_up_time, tru
 mutant due_repeats "AND s.sent_day >= (p_now AT TIME ZONE 'Asia/Kolkata')::date" 'AND false'
 mutant due_never_again "AND s.sent_day >= (p_now AT TIME ZONE 'Asia/Kolkata')::date" ''
 mutant due_unordered 'OFFSET greatest(p_offset, 0)' ''
+mutant due_no_order '  ORDER BY p.user_id' ''
+mutant due_no_trim 'substr(btrim(p.preferred_workout_time), 1, 2)' 'substr(p.preferred_workout_time, 1, 2)'
 mutant claim_any_day "IF p_day <> (p_now AT TIME ZONE 'Asia/Kolkata')::date THEN" 'IF false THEN'
 mutant claim_ignores_message 'v_wake, p_morning_on, p_kind' 'v_wake, false, p_kind'
 mutant claim_ignores_wake 'v_usual, v_wake, p_morning_on' "v_usual, '00:00', p_morning_on"

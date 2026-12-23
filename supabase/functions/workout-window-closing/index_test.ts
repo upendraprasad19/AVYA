@@ -906,7 +906,9 @@ Deno.test("seat C F3: a degraded preference read nudges nobody and ends the row 
 // ════════════════════════════════════════════════════════════════════════════
 import { clock12, earlyReminder } from "./message.ts";
 import {
+  claimReminder,
   dueUsers,
+  releaseReminder,
   WORKOUT_REMINDER_TIMING_BUILT,
   workoutReminderTimingOn,
 } from "./reminder_timing.ts";
@@ -988,6 +990,17 @@ Deno.test("AS7 off (the real switch): the 21:00 run calls no reminder function a
     assertEquals(t.sent.map((p) => p.title), ["Workout window closing", "Workout window closing"]);
     assertEquals(slotWrites(t).length, 2);
     assertEquals(Object.keys(body).filter((k) => k === "mode" || k.startsWith("claim") || k === "released"), []);
+    assertEquals(t.cronEnds, [{ status: "success", errorSummary: null }]);
+  }
+});
+
+Deno.test("AS7 off: a push that fails at 21:00 is an error as before: no release, no new field, a successful row", async () => {
+  for (const push of [async () => false, async () => { throw new Error("network"); }]) {
+    const t = mkTimed({});
+    t.deps.sendPushNotification = push as any;
+    const { body } = await run(t.deps);
+    assertEquals([t.calls, body.errors, body.notifications_sent], [[], 2, 0]);
+    assertEquals(Object.keys(body).filter((k) => k.startsWith("release")), []);
     assertEquals(t.cronEnds, [{ status: "success", errorSummary: null }]);
   }
 });
@@ -1128,6 +1141,9 @@ Deno.test("AS7: a refused push gives the day back, an unknown answer does not, i
     const u = await run(unknown.deps, reqBody);
     assertEquals([unknown.named("release"), u.body.released, u.body.errors], [[], 0, 2]);
     assertEquals([slotWrites(refused), slotWrites(unknown)], [[], []]);
+    // Every push refused is a failed run (a revoked push key); an unknown answer is not.
+    assertEquals(refused.cronEnds, [{ status: "failed", errorSummary: reqBody === EARLY ? "mode=early; pushes_refused" : "pushes_refused" }]);
+    assertEquals(unknown.cronEnds[0].status, "success");
   }
 });
 
@@ -1135,8 +1151,29 @@ Deno.test("AS7: a release that fails is not counted and stops nobody", async () 
   for (const release of [() => ({ data: false, error: null }), () => ({ data: null, error: { code: "57014" } })]) {
     const t = mkTimed({ on: true, result: "refused", release });
     const { body } = await run(t.deps, EARLY);
-    assertEquals([t.detailed.length, body.released, body.errors], [2, 0, 2]);
+    assertEquals([t.detailed.length, body.released, body.release_failed, body.errors], [2, 0, 2, 2]);
   }
+});
+
+Deno.test("AS7: one refused push among delivered ones is not a failed run", async () => {
+  const t = mkTimed({ on: true });
+  t.deps.sendDetailed = (async (p: any) => p.userId === "u1" ? "refused" : "sent") as any;
+  const { body } = await run(t.deps, EARLY);
+  assertEquals([body.notifications_sent, body.released, body.release_failed], [1, 1, 0]);
+  assertEquals(t.cronEnds, [{ status: "success", errorSummary: "mode=early" }]);
+});
+
+Deno.test("AS7: a database call that never got through is named in the log, without its message", async () => {
+  const sb = { rpc: async () => ({ data: null, error: { code: "", message: "secret host" } }) };
+  const who = { userId: "u1", day: TODAY, mode: "early" as const };
+  const { errors } = await quiet(async () => {
+    await dueUsers(sb);
+    await claimReminder(sb, { ...who, morningOn: true, dryRun: false });
+    await releaseReminder(sb, who);
+  });
+  assertEquals(errors.map((e) => e.replace("[workout-window-closing] ", "")), [
+    "due read failed: no_code", "claim failed: no_code", "release failed: no_code",
+  ]);
 });
 
 Deno.test("AS7 early: the shared one-slot dedup is neither read nor written; the 21:00 run still obeys it", async () => {
@@ -1218,6 +1255,10 @@ Deno.test("AS7 words: the clock, and a missing name or workout name", () => {
   assertEquals(earlyReminder(null, null, PARTIAL_DAY_FALLBACK_NAME, 1140), {
     title: "Workout at 7:00 PM",
     message: "Don't overthink it. Just show up.",
+  });
+  assertEquals(earlyReminder(pdInfo({ left: 1, workoutName: "Other" }), "Asha", "Legs", 1140), {
+    title: "Other at 7:00 PM",
+    message: "Asha — 1 exercise left in Other. Finish up and tap Complete.",
   });
   assertEquals(earlyReminder(pdInfo({ left: 0, workoutName: "Other" }), "Asha", "Legs", 1140), {
     title: "Legs at 7:00 PM",

@@ -16865,7 +16865,7 @@ concepts:
         fields_read: [streak_alerts.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 427-430
+        line_range: 430-433
         method: inline snapshot read
         semantic: flag-check
         fields_read: [workout_reminders.enabled]
@@ -21245,7 +21245,7 @@ concepts:
         method: handler (listed users, today's planned rows, vetoes)
         semantic: flag-check
         fields_read: [type, status, completed_at, workout_name, template_id]
-        notes: Users whose plan lists this Monday (listUsersWithWeek); not vetoed, not a ghost; name from partialDayWorkoutName of today's row (460). The early run (AS7, server_workout_reminder_sends) lists its users from workout_reminder_due instead (216-219).
+        notes: Users whose plan lists this Monday (listUsersWithWeek); not vetoed, not a ghost; name from partialDayWorkoutName of today's row (463). The early run (AS7, server_workout_reminder_sends) lists its users from workout_reminder_due instead (216-219).
       - file: supabase/functions/morning-alert/today_facts.ts
         line_range: 76-197
         method: loadMorningFacts (stripDayStatusOf 145, streakIsCurrent 155)
@@ -22128,17 +22128,17 @@ concepts:
       test/sql/workout_reminder_sends_local.sh proves the rule, the claim, the grants and the cascade in docker.
     writers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 467-516
+        line_range: 470-523
         method: handler (claim, send, release)
         notes: The claim is last before the push; only "ok" sends; only a definite refusal ("refused") releases.
       - file: supabase/functions/workout-window-closing/reminder_timing.ts
-        line_range: 49-91
+        line_range: 54-96
         method: claimReminder / releaseReminder
         notes: rpc workout_reminder_claim and workout_reminder_release, the only writers of the table.
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/reminder_timing.ts
-        line_range: 24-47
+        line_range: 25-52
         method: dueUsers
         semantic: derived
         fields_read: [user_id, usual_minute]
@@ -22150,7 +22150,7 @@ concepts:
     sync_methods: []
     restore_methods: []
     class_constraints: |
-      1. No server code outside workout_reminder_open computes the reminder's time.
+      1. No server code outside workout_reminder_open decides when a reminder is due (workout_reminder_due also reads the minutes out of the stored time, for the title's clock).
       2. A push that may have been delivered (timeout, 408, 5xx, a throw) never releases its claim.
       3. The early run never reads or writes coach_memory.last_proactive_type (proactive_dedup).
   - concept: partial_day_reminder_count
@@ -22191,7 +22191,7 @@ concepts:
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
         line_range: 389-389
-        method: handler (safeLoad call; pd -> selectWindowClosingMessage at 465 and windowClosingScreen at 494)
+        method: handler (safeLoad call; pd -> selectWindowClosingMessage at 468 and windowClosingScreen at 498)
         semantic: aggregated
         fields_read: [left, workoutName]
         notes: The 9 pm push; the screen is /train for a partial user, /ai_coach otherwise.
