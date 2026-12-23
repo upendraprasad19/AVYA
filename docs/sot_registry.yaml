@@ -1372,7 +1372,7 @@ concepts:
           Rebuilds the context via buildAiContext() between retry
           rounds so the snapshot reflects post-mutation Hive state.
       - file: lib/core/services/sync_service.dart
-        line_range: 1734-1884
+        line_range: 1736-1886
         method: pushSnapshot (coalesced) -> pushSnapshotNow (body)
         semantic: pass-through
         fields_read: [<full context map>]
@@ -1426,7 +1426,7 @@ concepts:
     writers:
       - { file: supabase/functions/_shared/snapshot_merge.ts, line_range: 16-28, method: mergeSnapshotJson, notes: "Pure merge — existing row spread first, incoming client payload layered on top so it wins on any shared key. Mutation-proven: reverting to `return incoming;` reddens 2 of 4 tests in snapshot_merge_test.ts." }
       - { file: supabase/functions/daily-snapshot/index.ts, line_range: 689-754, method: "serve handler", notes: "Reads the existing row via .maybeSingle() at :719 (never .single() — a first-ever snapshot of the day has no existing row, which is a legitimate empty merge base, not an error; a genuine query error is logged at :728 (the console.error call itself, not the surrounding comment — a pre-existing imprecision in this note, corrected while re-deriving the other citations here) rather than silently degrading), merges via mergeSnapshotJson at :734, upserts the MERGED result at :743. Gated behind DISABLE_SNAPSHOT_MERGE_SAFE_UPSERT (:708, code-review finding 2 — platform tier's feature_flag requirement) which falls back to the verbatim pre-fix blind-replace. Wiring pinned by index_test.ts (source-grep — importing this module boots a real server, no import.meta.main guard, so the test reads source text rather than importing). Line numbers shifted +1 by the observation-batch-and-digest-redesign merge (PR #32, 2026-09-22) inserting one unrelated line earlier in the same file — re-verify by grep, not by citation. Re-derived from anchors 2026-11-14 (diet plan Unit 2b) after its insertions earlier in the file, and again after its B-pass fixes (+24); the previous range had already drifted." }
-      - { file: lib/core/services/sync_service.dart, line: 1709, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-09-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
+      - { file: lib/core/services/sync_service.dart, line: 1711, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-09-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
     reader_manifest_complete: false
     readers:
       - { file: supabase/functions/morning-alert/index.ts, line: 437, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert (read by morningPushFor, monday_reminder.ts, since weight photo timeline slice 4)", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
@@ -1477,7 +1477,7 @@ concepts:
     behavioral_test_path_cqrs: test/contracts/subscription_cqrs_behavioral_test.dart
     writers:
       - file: lib/core/services/subscription_service.dart
-        line_range: 33-44
+        line_range: 34-45
         method: playDisplayFields (OI-519 U5; the Play display fields of one read, fed to writeSubscriptionState)
         notes: |
           OI-519: a Google Play row reaches this concept through the server mirror (concept
@@ -1486,10 +1486,10 @@ concepts:
           deletes them. Gating never reads them. Behavioral:
           test/contracts/play_subscription_display_state_behavioral_test.dart.
       - file: lib/core/services/subscription_service.dart
-        line_range: 1230-1292
+        line_range: 1256-1318
         method: _downgradeLocally (the SINGLE downgrade sink — every path funnels here)
       - file: lib/core/services/subscription_service.dart
-        line_range: 472-528
+        line_range: 473-529
         method: _enforceEntitlementInvariants (cross-account guard + genuine-expiry downgrade)
         notes: |
           OI-44 Unit 6 (diagnose a9c4e1) — the MUTATING half extracted out of
@@ -1498,7 +1498,7 @@ concepts:
           never on the cross-account wipe; it survives the expiresAt wipe so the
           Home expiry banner can surface "PRO expired".
       - file: lib/core/services/subscription_service.dart
-        line_range: 530-572
+        line_range: 531-573
         method: evaluateEntitlement (explicit public enforcement entry point)
         notes: |
           Called at the two moments local state can BECOME cross-account:
@@ -1507,15 +1507,15 @@ concepts:
           refreshFromSupabase does NOT cover it (it decides from the SERVER
           response and never compares Hive profile.id against the session).
       - file: lib/core/services/subscription_service.dart
-        line_range: 310-389
+        line_range: 311-390
         method: writeSubscriptionState (atomic putAll; clears pro_lapsed_at on renewal)
       - file: lib/core/services/subscription_service.dart
-        line_range: 1028-1138
+        line_range: 1054-1164
         method: verifyFromServer (server-confirmed upgrade / anti-spoof downgrade)
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/subscription_service.dart
-        line_range: 393-422
+        line_range: 394-423
         method: isPro — the DECISION entry point
         semantic: flag-check
         fields_read: [isPro, expiresAt, plan]
@@ -1524,7 +1524,7 @@ concepts:
           byte-identical to the pre-split version, so all 32 decision callsites
           keep their defense-in-depth. Use this for an entitlement DECISION.
       - file: lib/core/services/subscription_service.dart
-        line_range: 424-450
+        line_range: 425-451
         method: proStateSnapshot — the PURE read
         semantic: flag-check
         fields_read: [isPro, expiresAt]
@@ -1535,7 +1535,7 @@ concepts:
           (build -> isPro -> _downgradeLocally -> onStateChanged -> app.dart:47
           ref.invalidate). Diagnose a9c4e1.
       - file: lib/core/services/subscription_service.dart
-        line_range: 743-866
+        line_range: 744-867
         method: gateAndVerify (gate() retained as a @Deprecated shim at :733)
         semantic: flag-check
         fields_read: [isPro, expiresAt, plan]
@@ -1628,7 +1628,7 @@ concepts:
           (gateAndVerify) and the server caps a free caller at one photo per IST week (the free weekly cap migration);
           the repository makes no PRO decision.
       - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 416-433
+        line_range: 434-451
         method: _autoGenerateNextPhaseForPro
         semantic: flag-check
         fields_read: [isPro]
@@ -1735,7 +1735,7 @@ concepts:
         semantic: pass-through
         fields_read: [plan, end_date, store, auto_renew, store_expires_at]
       - file: lib/core/services/subscription_service.dart
-        line_range: 33-44
+        line_range: 34-45
         method: playDisplayFields (client: only store == play yields values)
         semantic: pass-through
         fields_read: [store, auto_renew, store_expires_at]
@@ -2221,7 +2221,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/core/services/sync_service.dart
-        line_range: 1984-2047
+        line_range: 1986-2049
         method: _replayPendingOnboardingSync (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -4598,7 +4598,7 @@ concepts:
         line_range: 1096-1143
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 3331-3379
+        line_range: 3348-3396
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -4862,7 +4862,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2925-3194
+        line_range: 2942-3211
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -4941,7 +4941,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3945-4016
+        line_range: 3962-4033
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -5261,7 +5261,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2664-2906
+        line_range: 2681-2923
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -5280,7 +5280,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 2388-2394
+        line_range: 2390-2396
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -5605,7 +5605,7 @@ concepts:
           back to configBox (legacy). UserConfigMigrator one-shot
           copies legacy values on first authenticated launch.
       - file: lib/core/services/subscription_service.dart
-        line_range: 122-200
+        line_range: 123-201
         method: SubscriptionService (is_pro / expires_at / plan /
                 paymentInFlightOrder / paymentInFlightUntil)
         semantic: pass-through
@@ -5746,12 +5746,12 @@ concepts:
       seconds after a splash-time verify.
     writers:
       - file: lib/core/services/subscription_service.dart
-        line_range: 257-269
+        line_range: 258-270
         method: markPaymentInFlight
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/subscription_service.dart
-        line_range: 221-281
+        line_range: 222-282
         method: isPaymentInFlight / clearPaymentInFlight / paymentInFlightOrderId
         semantic: flag-check
         fields_read: [paymentInFlightOrder, paymentInFlightUntil]
@@ -5760,7 +5760,7 @@ concepts:
           ceiling as fallback safety cap). Legacy paymentInFlightUntil read
           once per device after upgrade until first event-based write.
       - file: lib/core/services/subscription_service.dart
-        line_range: 1028-1138
+        line_range: 1054-1164
         method: verifyFromServer (isPaymentInFlight guard; gateAndVerify at 780 and refreshFromSupabase at 908 also read it)
         semantic: flag-check
         fields_read: [paymentInFlightOrder]
@@ -7175,7 +7175,7 @@ concepts:
           weekly refill on Monday transition. Reads via UserRepository
           to user_progress columns (cloud-mirrored MigratedKey).
       - file: lib/core/services/rank_service.dart
-        line_range: 512-576
+        line_range: 535-599
         method: RankService.rankEvaluationInputs (gate input, read by evaluateAndPromote)
         semantic: pass-through
         fields_read: []
@@ -7583,14 +7583,14 @@ concepts:
       before the legacy fan-out re-runs the ops.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2545-2563
+        line_range: 2547-2565
         method: _settleRestoreMarker
         notes: |
           The ONE marker writer; the decision is the pure
           `shouldSettleRestoreMarker` (result.succeeded, no streak-critical
           failure, uid non-null, live uid == uid, Hive owner == uid).
       - file: lib/core/services/sync_service.dart
-        line_range: 2580-2646
+        line_range: 2582-2663
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
@@ -7616,7 +7616,7 @@ concepts:
           a stale failure from the aborted attempt cannot hold the marker closed
           (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3756-3847
+        line_range: 3773-3864
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -7683,7 +7683,7 @@ concepts:
           AS5b-2: a suggestion that counts the user's logs is not raised before
           the marker is set, so half a history is never judged.
       - file: lib/core/services/rank_service.dart
-        line_range: 512-576
+        line_range: 535-599
         method: rankEvaluationInputs (the write path of evaluateAndPromote)
         semantic: flag-check
         fields_read: [restoreSettledForCurrentUser]
@@ -9932,7 +9932,7 @@ concepts:
           ensureFreshToken's return value (its owner check reads currentUser,
           null in unit tests).
       - file: lib/core/services/sync_service.dart
-        line_range: 1762-1884
+        line_range: 1764-1886
         method: pushSnapshotNow
         notes: |
           Pins after compileDailySnapshot(); headers: ownerAuth on both the
@@ -9988,7 +9988,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3775-3775
+        line_range: 3792-3792
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -10006,7 +10006,7 @@ concepts:
           copy of the list. prepare() and send() are seams: the production ones
           are SyncService._supabase.ensureFreshToken and _sendQueuedReport.
       - file: lib/core/services/sync_service.dart
-        line_range: 3718-3747
+        line_range: 3735-3764
         method: drainTelemetryQueue
         semantic: pass-through
         fields_read: []
@@ -10088,7 +10088,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3756-3847
+        line_range: 3773-3864
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -10105,7 +10105,7 @@ concepts:
           Fires hive_session_opened / hive_session_closed /
           hive_session_reopen_noop events for every owner transition.
       - file: lib/core/services/subscription_service.dart
-        line_range: 237-1292
+        line_range: 238-1318
         method: subscription refresh + verify events
         semantic: pass-through
         fields_read: []
@@ -12055,7 +12055,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/subscription_service.dart
-        line_range: 297-297
+        line_range: 298-298
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []
@@ -12067,7 +12067,7 @@ concepts:
         fields_read: []
         notes: Fired at :911; invalidates the 6 nutrition providers (shifted again by the food-logging-observations fix-round's moveMealLog macroUpdates reorder, 2026-09-20).
       - file: lib/core/services/rank_service.dart
-        line_range: 56-56
+        line_range: 57-57
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []
@@ -12348,7 +12348,7 @@ concepts:
       verify `test/sql/rank_floor_trigger_live_verify.sql`.
     writers:
       - file: lib/core/services/rank_service.dart
-        line_range: 206-218
+        line_range: 224-236
         method: RankService.evaluateAndPromote (stamp gate)
         notes: |
           `if (shouldStampPromotionCelebration(qualified.code))` wraps ONLY the
@@ -12418,7 +12418,7 @@ concepts:
       `achieved_at`).
     writers:
       - file: lib/core/services/rank_service.dart
-        line_range: 75-229
+        line_range: 83-252
         method: RankService.evaluateAndPromote
         notes: |
           Wraps the cloud user_profile.update + local Hive
@@ -12442,7 +12442,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/rank_service.dart
-        line_range: 231-248
+        line_range: 254-271
         method: RankService.getCurrentRank
         semantic: read
         fields_read: [current_rank_code, current_rank_achieved_at]
@@ -12450,7 +12450,7 @@ concepts:
           Reads UserRepository.getProfile() (Hive userBox['profile'])
           and renders the RankInfo for Profile + Home rank widgets.
       - file: lib/core/services/rank_service.dart
-        line_range: 149-158
+        line_range: 167-176
         method: evaluateAndPromote (self-read for guard)
         semantic: read
         fields_read: [current_rank_code]
@@ -12539,7 +12539,7 @@ concepts:
       round 2, single-owner-a — see its writers: entry above.)
     writers:
       - { file: lib/core/services/sync_service.dart, line: 213, method: "SyncService._() constructor → _registerLifecycle()", notes: "Resets _healthSyncCompleter / restoreProgressLabel / _restoreCancelled." }
-      - { file: lib/core/services/subscription_service.dart, line: 51, method: "SubscriptionService._() constructor → _registerLifecycle()", notes: "Re-fires onStateChanged so Riverpod consumers re-read the new user's PRO state." }
+      - { file: lib/core/services/subscription_service.dart, line: 52, method: "SubscriptionService._() constructor → _registerLifecycle()", notes: "Re-fires onStateChanged so Riverpod consumers re-read the new user's PRO state." }
       - { file: lib/core/services/workout_schedule_service.dart, line: 177, method: "WorkoutScheduleService._() constructor → _registerLifecycle()", notes: "All state in workoutBox / userBox; reset hook is a no-op placeholder." }
       - { file: lib/core/services/usage_counter_service.dart, line: 13, method: "UsageCounterService._() constructor → _registerLifecycle()", notes: "Counters live in per-user userBox; reset hook is a no-op placeholder." }
       - { file: lib/core/services/ai_service.dart, line: 76, method: "AiService._() constructor → _registerLifecycle()", notes: "Reset closes + drops the cached http.Client via dispose()." }
@@ -16522,7 +16522,7 @@ concepts:
           at :969 (the cloud progress row; both cites re-derived 2026-11-14 from
           the 'current_week': 1 literal, the old 473 / 786 had drifted). NOT routed through the projection (no need).
       - file: lib/core/services/sync_service.dart
-        line_range: 1977-1988
+        line_range: 1979-1990
         method: _replayPendingOnboardingSync (NO LONGER writes current_week)
         notes: |
           B-pass F1: this boot-replay used to pass the frozen Hive current_week
@@ -16779,7 +16779,7 @@ concepts:
           Never throws: an escape here would kill the user's ENTIRE daily
           snapshot via compileDailySnapshot -> pushSnapshotNow, not just prefs.
       - file: lib/core/services/sync_service.dart
-        line_range: 1671-1732
+        line_range: 1673-1734
         method: compileDailySnapshot
         semantic: pass-through
         notes: >
@@ -17136,7 +17136,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 3553-3553
+        line_range: 3570-3570
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -17147,7 +17147,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 3581-3585
+        line_range: 3598-3602
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -17157,7 +17157,7 @@ concepts:
           blocks on a citation you shifted). Shifted again by task-20-fix1
           (diagnose a9d3f6, +14 lines, same method) for the same reason.
       - file: lib/core/services/sync_service.dart
-        line_range: 3601-3603
+        line_range: 3618-3620
         method: restoreFailureReason
         semantic: telemetry-reason-split
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
@@ -17173,7 +17173,7 @@ concepts:
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
-        line_range: 3605-3657
+        line_range: 3622-3674
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -25853,7 +25853,7 @@ concepts:
         fields_read: [last_workout_date, onboarding_completed_at]
         notes: Pure; the app's rule.
       - file: lib/core/services/rank_service.dart
-        line_range: 512-576
+        line_range: 535-599
         method: rankEvaluationInputs
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date, progress.deployments_complete, progress.total_workouts_done]
@@ -25865,13 +25865,13 @@ concepts:
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
         notes: OI-538 Landing 4b-ii-a. Pure. The chip's days to the next rank (getNextRank) and the coach's (nextRankView) are ONE function; rank_eta_fixture.json pins it. No TS port exists: the server takes the next rank's time from the snapshot (4b-ii-b, diagnose 4b2b9e).
       - file: lib/core/services/rank_service.dart
-        line_range: 271-375
+        line_range: 294-398
         method: nextRankView / totalWorkoutsDone
         semantic: derived
         fields_read: [profile.current_rank_code, profile.onboarding_completed_at, progress.last_workout_date, progress.total_workouts_done]
         notes: OI-538 Landing 4b-ii-a. The coach's next rank - ONE rankEvaluationInputs call, the chip's number, the rule's open gates (_unmetGates with catchCompletion), the write guard's reason. A throw is NextRankFailed.
       - file: lib/core/services/rank_service.dart
-        line_range: 606-681
+        line_range: 629-704
         method: _unmetGates
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
@@ -25940,7 +25940,7 @@ concepts:
       open gates and binding constraint).
     writers:
       - file: lib/core/services/rank_service.dart
-        line_range: 606-681
+        line_range: 629-704
         method: _unmetGates
         notes: The app's rule (4b-ii-a); its view nextRankView feeds the snapshot's next_rank / eta_next_promotion.
     reader_manifest_complete: true

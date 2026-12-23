@@ -1585,6 +1585,8 @@ class SyncService {
 
       // OI-348 Landing 1a-ii (§4.9): meals from other devices (new mode;
       // the first run on a device is its re-baseline).
+      // It counts for the first resume, which often follows at once.
+      _lastNutritionResumePull = DateTime.now();
       await pullNutritionSlots(userId);
 
       // Pull latest fitness_summary from Supabase → Hive (updated nightly by rolling-context).
@@ -2609,6 +2611,7 @@ class SyncService {
         unawaited(syncProposalDecisions(uid));
       }
       if (single && result.reachedEnd) await _applySyncEpochAfterReload(uid);
+      if (result.reachedEnd && _liveUserId == uid) _noteDataOnDevice();
       return result;
     } finally {
       // OI-287: the swap count is part of the sign-in restore too (a sign-out
@@ -2629,6 +2632,20 @@ class SyncService {
           launchReload.end(run, ended ?? RestoreResult.failed('the restore threw'));
         }
       }
+    }
+  }
+
+  /// The logo screen is short on a phone that holds data. It may not open a
+  /// user's box, so the word is in the shared one; sign-out clears that.
+  void _noteDataOnDevice() {
+    try {
+      if (_hive.configBox.get(kDataOnDeviceKey) == true) return;
+      unawaited(_hive.configBox.put(kDataOnDeviceKey, true).catchError(
+          (Object e, StackTrace st) => ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'sync_service_data_on_device')));
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'sync_service_data_on_device'));
     }
   }
 
@@ -2851,7 +2868,7 @@ class SyncService {
       if (restoreAbortedFor(userId)) return RestoreResult.cancelled();
       final swSub = Stopwatch()..start();
       try {
-        await SubscriptionService.instance.refreshFromSupabase();
+        await SubscriptionService.instance.refreshUnlessJustAnswered();
       } catch (e, st) {
         // Non-fatal — keep cached subscription state.
         debugPrint('[SyncService.restoreFromCloudForUser] subscription refresh error: $e');
@@ -3158,7 +3175,7 @@ class SyncService {
       if (restoreAbortedFor(userId)) return RestoreResult.cancelled();
       final swSub = Stopwatch()..start();
       try {
-        await SubscriptionService.instance.refreshFromSupabase();
+        await SubscriptionService.instance.refreshUnlessJustAnswered();
       } catch (e, st) {
         // Non-fatal — keep cached subscription state (legacy posture).
         debugPrint('[SyncService._attemptSingleCallRestore] '
