@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/router/app_router.dart';
+import 'package:icanbefitter/core/services/request_gate.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/health_sync_service.dart';
@@ -330,7 +331,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       // Trigger background sync check (weekly full sync, cross-channel pull).
       // Fire-and-forget — checkAndSync() has its own try-catch.
       // A7 / B5 D9-D10 — canonical provider path.
-      unawaited(_read(syncServiceProvider).checkAndSync());
+      // It takes its turn at the request gate (scale phase 2a).
+      RequestGate.background(
+          () => unawaited(_read(syncServiceProvider).checkAndSync()));
       // APK Test #3 / Obs 1: catch-up promotions for users who passed a
       // milestone while the app was uninstalled / signed out.
       unawaited(RankService.instance.evaluateAndPromote());

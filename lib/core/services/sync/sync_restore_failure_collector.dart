@@ -5,7 +5,7 @@ part of '../sync_service.dart';
 //
 // WHY A ZONE, AND WHY AT THE FUNNEL. Every `_restoreXxx` op catches its own
 // error, calls `_reportSyncFailure(opType: 'restore_<x>')` and RETURNS NORMALLY;
-// only the 45 s per-op ceiling in `_safeRestoreOp` ever reaches that wrapper's
+// only the per-op ceiling in `_safeRestoreOp` (45 s; 5 min behind the gate) ever reaches that wrapper's
 // own catch. A "failed critical op" set read from `_safeRestoreOp` is therefore
 // blind to nearly every real failure. `_reportSyncFailure` is the single funnel
 // (in-op swallow AND the ceiling), so the collector hooks it. The sink is a ZONE
@@ -46,9 +46,11 @@ bool restoreSettlesStreak(Set<String> failures) => failures.isEmpty;
 abstract final class RestoreFailureCollector {
   static final Object _zoneKey = Object();
 
-  /// Runs [body] in a zone carrying [sink]; [note] records into it.
+  /// Runs [body], a full restore, in a zone carrying [sink]; [note] records into
+  /// it. A restore is background work for the [RequestGate].
   static Future<T> run<T>(Set<String> sink, Future<T> Function() body) =>
-      runZoned(body, zoneValues: <Object?, Object?>{_zoneKey: sink});
+      RequestGate.background(() =>
+          runZoned(body, zoneValues: <Object?, Object?>{_zoneKey: sink}));
 
   /// Records [opType] iff a collector zone is active AND it is on the
   /// streak-critical allowlist. TOTAL: `_reportSyncFailure` is the app-wide

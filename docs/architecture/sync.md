@@ -622,7 +622,7 @@ stayed healthy). Three client defects, four units (no migration, no Edge Functio
   only their own writer retries, e.g. `sync_custom_items`, `sync_freezes`) never arm it. The
   classifier reads the status/code only up to `, details:` — Postgres echoes the user's own
   row into `details`/`hint`. The probe (`backend_probe.dart`) is ONE request
-  (`.retry(enabled: false)` — the SDK otherwise retries a GET answered 503/520, or one that
+  (`.retry(enabled: false)` plus `RequestGate.once` — the SDK, or the gate in its place, otherwise retries a GET answered 503/520, or one that
   throws, three more times); a server that answers "no" (401/RLS) is REACHABLE. A banner tap
   is limited to one run per 10 s; a sweep not back in 5 min is abandoned as a failed run.
   `weeklyFullSync` runs serialised behind an in-flight sweep (`SerialSlot`) and stamps

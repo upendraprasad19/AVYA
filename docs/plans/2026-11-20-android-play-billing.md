@@ -182,6 +182,7 @@ The phase variant sheet (`showPaywallSheetPhaseVariant`) gets the same treatment
 | Play display keys (OI-519) | `core/services/subscription_service.dart`, `core/services/user_config_migrator.dart` | the Hive key name `pro_auto_renews` | a key name, never drawn |
 | Profile renewal line (OI-519) | `profile/screens/profile/subscription_section.dart` | `RENEWS` only when the row renews by itself, else `EXPIRES` | a PRO user's own plan line; the `trial` literal is gone (count 5 -> 4) |
 | Telemetry event names (scale and cost Phase 1) | `core/services/telemetry/telemetry_event_kinds.dart` | event names such as `paywall_upgrade_tapped`, `play_purchase_failed` in the lists that sort each event into error, product or debug | not a surface: names sent with telemetry, never drawn |
+| Server function names (scale phase 2a) | `core/services/supabase_service.dart` | `verify-subscription` in the list that sorts server functions by whether they may be sent again | not a surface: a function name, never drawn |
 
 ### 5.3 Where each suppression lives (single writer rule)
 

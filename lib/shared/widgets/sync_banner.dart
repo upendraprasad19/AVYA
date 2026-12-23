@@ -2,7 +2,8 @@
 ///
 /// Rendered at the top of screens where the user is likely to notice
 /// and care — Home and Profile. Zero height when sync is idle, so it
-/// doesn't disturb the layout when nothing's pending.
+/// doesn't disturb the layout when nothing's pending; the one exception is
+/// background work that waits for a struggling server ([_SlowBanner]).
 ///
 /// Copy rules (docs/architecture/ai.md): no "restart the app" — map to
 /// actionable user copy only.
@@ -13,6 +14,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/services/request_gate.dart';
 import '../../core/theme/colors.dart';
 import '../providers/sync_state_provider.dart';
 
@@ -23,7 +25,7 @@ class SyncBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(syncStateProvider);
     return switch (state) {
-      SyncIdle() => const SizedBox.shrink(),
+      SyncIdle() => const _SlowBanner(),
       SyncQueued(:final pendingCount) =>
         _QueuedBanner(count: pendingCount),
       SyncPaused() => const _PausedBanner(),
@@ -85,6 +87,56 @@ class _QueuedBanner extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Nothing is owed, but background work is waiting for a struggling server
+/// (`RequestGate`, scale phase 2a). Nothing to tap: it goes on by itself.
+class _SlowBanner extends StatelessWidget {
+  const _SlowBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final gate = RequestGate.current;
+    if (gate == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<bool>(
+      valueListenable: gate.slowAndWaiting,
+      builder: (context, slow, _) => !slow
+          ? const SizedBox.shrink()
+          : Container(
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              alignment: Alignment.centerLeft,
+              decoration: const BoxDecoration(
+                color: AppColors.accentTint,
+                border: Border(
+                  bottom: BorderSide(color: AppColors.border, width: 1),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.hourglass_bottom_rounded,
+                      size: 16, color: AppColors.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: const Text(
+                        'Slow connection. Your data is safe.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }

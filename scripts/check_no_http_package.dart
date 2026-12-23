@@ -34,6 +34,10 @@
 
 import 'dart:io';
 
+/// The one exception (2026-12-23): the Supabase SDK accepts only a `package:http`
+/// client, and the request gate IS that client. It sends nothing of its own.
+const String _supabaseClientSeam = 'lib/core/services/request_gate.dart';
+
 void main(List<String> args) {
   final warnOnly = args.contains('--warn-only');
   final libDir = Directory('lib');
@@ -55,6 +59,7 @@ void main(List<String> args) {
     if (!entity.path.endsWith('.dart')) continue;
 
     final relPath = entity.path.replaceAll('\\', '/');
+    if (relPath == _supabaseClientSeam) continue;
     final lines = entity.readAsLinesSync();
     for (var i = 0; i < lines.length; i++) {
       final raw = lines[i];

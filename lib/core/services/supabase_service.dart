@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:convert';
 
+import 'package:icanbefitter/core/services/request_gate.dart';
+import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
@@ -29,6 +32,9 @@ import 'progress_photo_files/progress_photo_file_sweep.dart';
   if (expiresAt == null) return null;
   return (code: code, expiresAt: expiresAt);
 }
+
+/// How often a [SupabaseService.callFunction] may be sent again.
+enum FunctionRetryKind { gentle, coldStart, never }
 
 /// Singleton wrapper around the Supabase client.
 ///
@@ -103,9 +109,17 @@ class SupabaseService {
       );
     }
 
+    // One gate for every request (scale phase 2a). It retries failed reads in the
+    // SDK's place, so the SDK's own three retries are off with it (this option
+    // covers `rpc`; for `from` see `RequestGate._sendRestFinal`).
+    final gate = RequestGate.start(
+        liveToken: () =>
+            Supabase.instance.client.auth.currentSession?.accessToken);
     await Supabase.initialize(
       url: AppConstants.supabaseUrl,
       anonKey: AppConstants.supabaseAnonKey,
+      httpClient: gate,
+      postgrestOptions: PostgrestClientOptions(retryEnabled: gate == null),
     );
     _initialized = true;
     _attachCrossTabSignOutReload();
@@ -565,6 +579,7 @@ class SupabaseService {
     //
     // closes-diagnose: 2026-05-15-ai-proxy-cold-start-budget-c01d57
     final attemptLimit = effectiveFunctionTimeout(timeout, budget);
+    final kind = functionRetryKind(name);
     return retryColdStart(
       () => attemptLimit == null
           ? _invokeRaw(name, headers: headers, body: body)
@@ -574,9 +589,35 @@ class SupabaseService {
       retryOn500: retryOn500,
       spendsQuotaPerCall: spendsQuotaPerCall,
       maxColdStartRetries: maxColdStartRetries,
-      backoffsMs: coldStartBackoffsOverrideForTest ?? _coldStartBackoffsMs,
+      backoffsMs: kind == FunctionRetryKind.never
+          ? const []
+          : coldStartBackoffsOverrideForTest ?? _coldStartBackoffsMs,
+      gentle: kind == FunctionRetryKind.gentle,
       budget: budget,
     );
+  }
+
+  /// Scale phase 2a (plan `docs/plans/scale2a-request-gate.md` 2.3): which calls
+  /// may be sent again after a gateway 502, 503 or 504. `gentle`: repeating is
+  /// harmless, so at most twice, soon and at a random moment. `never`: a second
+  /// send could act twice. Everything else keeps the long cold-start schedule.
+  @visibleForTesting
+  static FunctionRetryKind functionRetryKind(String name) {
+    if (!SyncFlags.gentleFunctionRetryEnabled) return FunctionRetryKind.coldStart;
+    return switch (name) {
+      'daily-snapshot' ||
+      'restore-user-snapshot' ||
+      'verify-subscription' ||
+      'get-community-review-items' =>
+        FunctionRetryKind.gentle,
+      'create-razorpay-order' ||
+      'redeem-referral' ||
+      'delete-account' ||
+      'weekly-report' ||
+      'log-client-error' =>
+        FunctionRetryKind.never,
+      _ => FunctionRetryKind.coldStart,
+    };
   }
 
   /// OI-649: the limit one attempt of a [callFunction] gets when its caller
@@ -639,6 +680,9 @@ class SupabaseService {
     return retryColdStart(
       () => _invokeRaw(name, body: body),
       functionName: name,
+      backoffsMs: functionRetryKind(name) == FunctionRetryKind.never
+          ? const []
+          : _coldStartBackoffsMs,
     );
   }
 
@@ -666,6 +710,8 @@ class SupabaseService {
     bool spendsQuotaPerCall = false,
     int? maxColdStartRetries,
     CoachCallBudget? budget,
+    bool gentle = false,
+    double Function()? random,
   }) async {
     int coldStartAttempt = 0;
     int storageRaceAttempt = 0;
@@ -716,6 +762,23 @@ class SupabaseService {
             isColdStart &&
             isHandlerAnswered(e)) {
           rethrow;
+        }
+
+        if (isColdStart && gentle) {
+          if (coldStartAttempt >= RequestGate.maxRetries ||
+              !(RequestGate.current?.tryTakeRetry() ?? true)) {
+            rethrow;
+          }
+          final wait = RequestGate.retryDelay(
+              coldStartAttempt, (random ?? math.Random().nextDouble)());
+          unawaited(ErrorTelemetry.logEvent(
+            'edge_function_cold_start_retry',
+            message:
+                'fn=$functionName attempt=${coldStartAttempt + 1} status=${e.status} backoff_ms=${wait.inMilliseconds}',
+          ));
+          await Future<void>.delayed(wait);
+          coldStartAttempt++;
+          continue;
         }
 
         if (isColdStart) {

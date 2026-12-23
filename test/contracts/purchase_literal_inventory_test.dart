@@ -38,6 +38,7 @@ const Map<String, int> kExpected = {
   'lib/core/services/rank_service.dart': 1,
   'lib/core/services/razorpay_service.dart': 3,
   'lib/core/services/subscription_service.dart': 4,
+  'lib/core/services/supabase_service.dart': 1,
   'lib/core/services/telemetry/telemetry_event_kinds.dart': 12,
   'lib/core/services/sync_service.dart': 2,
   'lib/core/services/user_config_migrator.dart': 1,
