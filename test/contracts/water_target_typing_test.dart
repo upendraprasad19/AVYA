@@ -11,10 +11,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/widgets/water_quick_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -58,7 +60,14 @@ void main() {
       await tearDownHiveForTests(dir);
     });
 
-    Future<void> openTargetSheet(WidgetTester tester) async {
+    Future<void> openTargetSheet(WidgetTester tester,
+        {Map<String, dynamic>? profile, int? own}) async {
+      if (profile != null || own != null) {
+        await tester.runAsync(() async {
+          await HiveService.instance.userBox.put('profile', profile ?? {});
+          await WaterTargetService.instance.setUserOverride(own);
+        });
+      }
       tester.view.physicalSize = const Size(390, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -78,8 +87,9 @@ void main() {
         }
         await closing;
       });
-      await tester.pumpWidget(const ProviderScope(
-        child: MaterialApp(home: Scaffold(body: WaterQuickSheet())),
+      await tester.pumpWidget(ProviderScope(
+        overrides: [authUserIdTokenProvider.overrideWithValue(kTestUserId)],
+        child: const MaterialApp(home: Scaffold(body: WaterQuickSheet())),
       ));
       await tester.pump();
       await tester.tap(find.text('EDIT TARGET'));
@@ -124,7 +134,7 @@ void main() {
       expect(saveEnabled(tester), isTrue);
       expect(rangeColor(tester), AppColors.textGhost);
       await tapSaveAndLetItWrite(tester);
-      expect(WaterTargetService.instance.currentTargetMl(), 3000);
+      expect(WaterTargetService.instance.numbers().ownMl, 3000);
     });
 
     testWidgets('SAVE with the number the sheet opened with closes it and '
@@ -140,7 +150,20 @@ void main() {
       }
       expect(find.text('SET WATER TARGET'), findsNothing);
       expect(find.text('Target updated ✓'), findsNothing);
-      expect(WaterTargetService.instance.hasUserOverride(), isFalse);
+      expect(WaterTargetService.instance.numbers().ownMl, isNull);
+    });
+
+    testWidgets('the same number, stepped back to, is one the user chose',
+        (tester) async {
+      await openTargetSheet(tester);
+      final opened = text(tester);
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.remove));
+      await tester.pump();
+      expect(text(tester), opened);
+      await tapSaveAndLetItWrite(tester);
+      expect(WaterTargetService.instance.numbers().ownMl, int.parse(opened));
     });
 
     testWidgets('below the range: shown as typed, SAVE disabled, the range '
@@ -153,7 +176,7 @@ void main() {
       expect(rangeColor(tester), AppColors.warn);
     });
 
-    testWidgets('9999: shown as typed, SAVE and + disabled; - gives 3900, '
+    testWidgets('9999: shown as typed, SAVE and + disabled; - gives 4900, '
         'which SAVE stores', (tester) async {
       await openTargetSheet(tester);
       await tester.enterText(field(), '9999');
@@ -166,21 +189,21 @@ void main() {
       expect(text(tester), '9999', reason: '+ is disabled at the ceiling');
       await tester.tap(find.byIcon(Icons.remove));
       await tester.pump();
-      expect(text(tester), '3900',
+      expect(text(tester), '4900',
           reason: 'the steppers start from the typed value, brought into range');
       expect(saveEnabled(tester), isTrue);
       await tapSaveAndLetItWrite(tester);
-      expect(WaterTargetService.instance.currentTargetMl(), 3900);
+      expect(WaterTargetService.instance.numbers().ownMl, 4900);
     });
 
-    testWidgets('the range edges: 2500 and 4000 save, 2499 and 4001 do not',
+    testWidgets('the range edges: 2500 and 5000 save, 2499 and 5001 do not',
         (tester) async {
       await openTargetSheet(tester);
       for (final (typed, ok) in const [
         ('2499', false),
         ('2500', true),
-        ('4000', true),
-        ('4001', false),
+        ('5000', true),
+        ('5001', false),
       ]) {
         await tester.enterText(field(), typed);
         await tester.pump();
@@ -188,6 +211,50 @@ void main() {
         expect(rangeColor(tester), ok ? AppColors.textGhost : AppColors.warn,
             reason: typed);
       }
+    });
+
+    testWidgets('a woman can set 2.0 L, and has it on screen', (tester) async {
+      await openTargetSheet(tester,
+          profile: {'gender': 'female', 'current_weight_kg': 75});
+      expect(text(tester), '2600');
+      expect(find.text('2.0 – 5.0 L range'), findsOneWidget);
+      await tester.enterText(field(), '1999');
+      await tester.pump();
+      expect(saveEnabled(tester), isFalse);
+      await tester.enterText(field(), '2100');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.remove));
+      await tester.pump();
+      expect(text(tester), '2000');
+      await tester.tap(find.byIcon(Icons.remove));
+      await tester.pump();
+      expect(text(tester), '2000', reason: '- is disabled at the minimum');
+      await tapSaveAndLetItWrite(tester);
+      expect(WaterTargetService.instance.numbers().ownMl, 2000);
+      expect(find.textContaining(' / 2,000 ML', findRichText: true),
+          findsOneWidget);
+    });
+
+    testWidgets("a man's range starts at 2.5 L; an own number under it stays "
+        'until he sets another or none', (tester) async {
+      await openTargetSheet(tester,
+          profile: {'gender': 'male', 'current_weight_kg': 75}, own: 2200);
+      expect(text(tester), '2200');
+      expect(find.text('2.5 – 5.0 L range'), findsOneWidget);
+      expect(rangeColor(tester), AppColors.warn);
+      expect(saveEnabled(tester), isFalse);
+      expect(find.text('Your own target counts every day, training or rest.'),
+          findsOneWidget);
+      await tester.tap(find.text('Reset to recommended'));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(WaterTargetService.instance.numbers().ownMl, isNull);
+      expect(find.textContaining(' / 3,000 ML', findRichText: true),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
     });
 
     testWidgets('cleared after an in-range value: + steps from that value',

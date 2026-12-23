@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 
-/// Eight-cell hydration grid for the Nutrition screen. Each cell
+/// Hydration grid for the Nutrition screen, [_perRow] cells a row. Each cell
 /// renders as a small glass icon — filled cells use `info + '33'` bg,
 /// `info` border, and their 1-based position index in blue; empty cells
 /// are transparent with a dashed `line2` border and a ghost position
@@ -21,6 +21,8 @@ class WardGlassGrid extends StatelessWidget {
     this.onDecrement,
   });
 
+  static const int _perRow = 8;
+
   final int filled;
   final int slots;
   final VoidCallback? onAdd;
@@ -30,18 +32,28 @@ class WardGlassGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final gap = 6.0;
-        final cellWidth = (c.maxWidth - gap * (slots - 1)) / slots;
-        return Row(
+        const gap = 6.0;
+        final cellWidth = (c.maxWidth - gap * (_perRow - 1)) / _perRow;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (var i = 0; i < slots; i++) ...[
-              _Cell(
-                index: i + 1,
-                filled: i < filled,
-                size: cellWidth,
-                onTap: i < filled ? onDecrement : onAdd,
+            for (var first = 0; first < slots; first += _perRow) ...[
+              if (first > 0) const SizedBox(height: gap),
+              Row(
+                children: [
+                  for (var i = first;
+                      i < slots && i < first + _perRow;
+                      i++) ...[
+                    if (i > first) const SizedBox(width: gap),
+                    _Cell(
+                      index: i + 1,
+                      filled: i < filled,
+                      size: cellWidth,
+                      onTap: i < filled ? onDecrement : onAdd,
+                    ),
+                  ],
+                ],
               ),
-              if (i < slots - 1) SizedBox(width: gap),
             ],
           ],
         );

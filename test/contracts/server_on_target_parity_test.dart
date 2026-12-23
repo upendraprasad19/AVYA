@@ -109,7 +109,6 @@ void main() {
               const [], TargetHistoryService.parse(s['target_history']), today),
         ),
         todayKey: today,
-        waterTargetMl: 0,
         weights: const [],
       );
       expect(data.days.first.day.date, s['from']);

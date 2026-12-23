@@ -114,13 +114,13 @@ Map<String, dynamic>? recomputeDerivedTargets(
     // B2: the weight these targets were computed from, in the SAME write as the targets.
     kTargetsBasisWeightKey: inputs.weightKg,
     // N3 (review round 2): `water_target_ml` is the EIGHTH derived field —
-    // computed from weight / days_per_week / lifestyle_activity, all of which
-    // are already inputs above — and the per-key merge could leave it beside a
+    // computed from weight / gender / lifestyle_activity (a rest day's number),
+    // all of which are inputs above — and the per-key merge could leave it beside a
     // weight it was not computed from, exactly like the macros.
     //
-    // Local impact is nil because `WaterTargetService.currentTargetMl()`
+    // Local impact is nil because `WaterTargetService.numbers()`
     // recomputes at read time and never reads the stored value; what goes
-    // stale is the CLOUD mirror, which server-side consumers read. A
+    // stale is the CLOUD mirror (nothing reads it today). A
     // user-set override lives under a separate key and is unaffected.
     'water_target_ml': WaterTargetService.computeFromProfile(profile),
   };

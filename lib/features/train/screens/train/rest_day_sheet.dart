@@ -4,7 +4,9 @@ extension _RestDaySheet on _TrainScreenState {
   // ── Rest Day Sheet ────────────────────────────────────────────
 
   void _showRestDaySheet(BuildContext context) {
-    final waterL = (ref.read(waterTargetProvider) / 1000).toStringAsFixed(1);
+    // The sheet also opens for a coming or past rest day: a rest day's number.
+    final water = ref.read(waterNumbersProvider);
+    final waterL = ((water.ownMl ?? water.restMl) / 1000).toStringAsFixed(1);
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -39,7 +41,7 @@ extension _RestDaySheet on _TrainScreenState {
             ),
             const SizedBox(height: 8),
             Text(
-              'This is when your muscles actually grow. Use today to recover well.',
+              'This is when your muscles actually grow. Use the day to recover well.',
               style: AppTypography.body.copyWith(color: AppColors.textDim),
             ),
             const SizedBox(height: 20),
@@ -56,7 +58,7 @@ extension _RestDaySheet on _TrainScreenState {
               ('🚶', 'Light walk 20–30 minutes'),
               ('🔁', 'Foam roll sore muscles'),
               ('💧', 'Drink about $waterL L of water'),
-              ('😴', 'Aim for 7–9 hours of sleep tonight'),
+              ('😴', 'Aim for 7–9 hours of sleep'),
             ].map((tip) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Row(

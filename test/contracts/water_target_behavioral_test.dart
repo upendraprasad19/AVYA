@@ -2,15 +2,15 @@
 //
 // Concept:   water_target
 // Writer:    lib/core/services/water_target_service.dart (setUserOverride)
-// Reader:    WaterTargetService.instance.currentTargetMl()
+// Reader:    WaterTargetService.instance.numbers()
 //            lib/features/nutrition/providers/nutrition_provider.dart
 //            (waterTargetProvider)
 //
 // Assert:
-//   1. After setUserOverride(N), currentTargetMl() returns N (no stale value).
-//   2. After setUserOverride(null), currentTargetMl() falls back to the
+//   1. After setUserOverride(N), numbers() returns N (no stale value).
+//   2. After setUserOverride(null), numbers() falls back to the
 //      formula-computed value (override cleared).
-//   3. Out-of-range values are clamped (floor 2500, ceiling 4000).
+//   3. Out-of-range values are clamped (2000 to 5000).
 //   4. waterTargetProvider (Riverpod) returns the new target on first read
 //      after the override is set (no stale provider cache).
 
@@ -94,20 +94,20 @@ void main() {
   // -------------------------------------------------------------------------
 
   test(
-    'setUserOverride(3200) → currentTargetMl() returns 3200 (no stale value)',
+    'setUserOverride(3200) → numbers() returns 3200 (no stale value)',
     () async {
       // PRE-CONDITION: no override yet.
-      expect(WaterTargetService.instance.hasUserOverride(), isFalse);
+      expect(WaterTargetService.instance.numbers().ownMl, isNull);
 
       // ACT
       await WaterTargetService.instance.setUserOverride(3200);
 
       // ASSERT — service reader returns new value immediately.
-      expect(WaterTargetService.instance.currentTargetMl(), 3200,
+      expect(WaterTargetService.instance.numbers().ownMl, 3200,
           reason:
-              'currentTargetMl() must return the overridden value 3200 ml '
+              'numbers() must return the overridden value 3200 ml '
               'immediately after setUserOverride(3200)');
-      expect(WaterTargetService.instance.hasUserOverride(), isTrue);
+      expect(WaterTargetService.instance.numbers().ownMl, isNotNull);
     },
   );
 
@@ -116,55 +116,63 @@ void main() {
   // -------------------------------------------------------------------------
 
   test(
-    'setUserOverride(null) clears the override; currentTargetMl() returns formula value',
+    'setUserOverride(null) clears the override; numbers() returns formula value',
     () async {
       // Seed a profile so the formula has meaningful inputs.
       await HiveService.instance.userBox.put('profile', <String, dynamic>{
         'current_weight_kg': 70.0,
-        'lifestyle_activity': 'moderate',
-        'days_per_week': 3,
+        'lifestyle_activity': 'lightly_active',
       });
       final formulaValue = WaterTargetService.computeFromProfile(
           HiveService.instance.userBox.get('profile') as Map);
 
       // Set then clear override.
       await WaterTargetService.instance.setUserOverride(3800);
-      expect(WaterTargetService.instance.currentTargetMl(), 3800);
+      expect(WaterTargetService.instance.numbers().ownMl, 3800);
 
       await WaterTargetService.instance.setUserOverride(null);
 
       // ASSERT — back to formula.
-      expect(WaterTargetService.instance.currentTargetMl(), formulaValue,
+      expect(WaterTargetService.instance.numbers(), (restMl: formulaValue, ownMl: null),
           reason:
-              'After clearing the override, currentTargetMl() must return the '
+              'After clearing the override, numbers() must return the '
               'formula-computed value, not the previous override');
-      expect(WaterTargetService.instance.hasUserOverride(), isFalse);
+      expect(WaterTargetService.instance.numbers().ownMl, isNull);
     },
   );
 
   // -------------------------------------------------------------------------
-  // Test 3 — values are clamped (floor 2500, ceiling 4000)
+  // Test 3 — values are clamped (2000 to 5000, whoever the user is)
   // -------------------------------------------------------------------------
 
   test(
-    'setUserOverride clamps values to [2500, 4000]',
+    'setUserOverride clamps values to [2000, 5000]',
     () async {
       // Below floor.
       await WaterTargetService.instance.setUserOverride(1000);
-      expect(WaterTargetService.instance.currentTargetMl(), 2500,
-          reason: 'values below floor 2500 must be clamped to 2500');
+      expect(WaterTargetService.instance.numbers().ownMl, 2000,
+          reason: 'values below 2000 must be clamped to 2000');
 
       // Above ceiling.
       await WaterTargetService.instance.setUserOverride(9000);
-      expect(WaterTargetService.instance.currentTargetMl(), 4000,
-          reason: 'values above ceiling 4000 must be clamped to 4000');
+      expect(WaterTargetService.instance.numbers().ownMl, 5000,
+          reason: 'values above 5000 must be clamped to 5000');
 
       // In-range value survives unchanged.
       await WaterTargetService.instance.setUserOverride(3000);
-      expect(WaterTargetService.instance.currentTargetMl(), 3000,
+      expect(WaterTargetService.instance.numbers().ownMl, 3000,
           reason: 'in-range value 3000 must survive unchanged');
     },
   );
+
+  test('a stored number outside the range counts as none', () async {
+    for (final (stored, own) in [(1999, null), (2000, 2000), (5000, 5000), (5001, null)]) {
+      await HiveService.instance.userBox
+          .put('water_target_override_ml', stored);
+      expect(WaterTargetService.instance.numbers().ownMl, own,
+          reason: '$stored');
+    }
+  });
 
   // -------------------------------------------------------------------------
   // Test 4 — waterTargetProvider (Riverpod) reflects the new target
@@ -185,7 +193,7 @@ void main() {
       expect(target, 3600,
           reason:
               'waterTargetProvider must return 3600 after setUserOverride(3600); '
-              'it delegates to WaterTargetService.instance.currentTargetMl() '
+              'it delegates to WaterTargetService.instance.numbers().ownMl '
               'which reads directly from Hive on every call');
     },
   );

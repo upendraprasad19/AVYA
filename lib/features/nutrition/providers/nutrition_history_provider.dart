@@ -6,10 +6,15 @@ import 'package:icanbefitter/core/services/target_history_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
-    show WeightEntryData, restoreCompletedTickProvider, weightHistoryProvider;
+    show
+        WeightEntryData,
+        calendarWeekProvider,
+        restoreCompletedTickProvider,
+        weightHistoryProvider;
 
 import '../repositories/nutrition_repository.dart';
 import '../services/nutrition_history.dart';
+import '../services/water_day.dart';
 import 'nutrition_provider.dart';
 
 class NutritionHistoryData {
@@ -32,8 +37,6 @@ class NutritionHistoryData {
   /// use that first target ("assumed"). Null without targets.
   final String? firstTargetDay;
 
-  /// The CURRENT water target (water has no history).
-  final int waterTargetMl;
   final List<WeightEntryData> weights;
   final Set<String> trainingDays;
   final TopFoods foods;
@@ -45,7 +48,6 @@ class NutritionHistoryData {
     this.days = const [],
     this.hasTargets = false,
     this.firstTargetDay,
-    this.waterTargetMl = 0,
     this.weights = const [],
     this.trainingDays = const {},
     this.foods = const TopFoods(),
@@ -135,8 +137,8 @@ const int kHistoryMaxDays = 3653;
 NutritionHistoryData buildNutritionHistoryData({
   required NutritionHistoryInputs inputs,
   required String todayKey,
-  required int waterTargetMl,
   required List<WeightEntryData> weights,
+  int Function(String day)? waterTargetOf,
 }) {
   // Never further back than [kHistoryMaxDays]: one garbled row dated decades
   // ago must not build a series of hundreds of thousands of days.
@@ -155,14 +157,14 @@ NutritionHistoryData buildNutritionHistoryData({
       fromDay: fromDay, toDay: todayKey);
   final entries = inputs.targets;
   final days =
-      judgeDays(series, (day) => dayTargetFor(day, entries), todayKey);
+      judgeDays(series, (day) => dayTargetFor(day, entries), todayKey,
+          waterTargetOf: waterTargetOf);
   return NutritionHistoryData(
     todayKey: todayKey,
     fromDay: fromDay,
     days: days,
     hasTargets: entries.isNotEmpty,
     firstTargetDay: entries.isEmpty ? null : entries.first.from,
-    waterTargetMl: waterTargetMl,
     weights: weights,
     trainingDays: inputs.trainingDays,
     foods: topFoods(inputs.rows, fromDay: fromDay, toDay: todayKey),
@@ -178,17 +180,21 @@ final nutritionHistoryProvider = Provider<NutritionHistoryData>((ref) {
     return NutritionHistoryData(todayKey: todayKey, fromDay: todayKey);
   }
   // Rebuild triggers: a restore, a meal log or day rollover, a target change,
-  // a water log, a weigh-in.
+  // a water log, a weigh-in; for the water targets also the profile, the user's
+  // own target and the plan's days.
   ref.watch(restoreCompletedTickProvider);
   ref.watch(dailyNutritionProvider);
   ref.watch(macroTargetsProvider);
   ref.watch(waterIntakeProvider);
   final weights = ref.watch(weightHistoryProvider);
-  final waterTarget = ref.watch(waterTargetProvider);
+  final water = ref.watch(waterNumbersProvider);
+  ref.watch(calendarWeekProvider);
+  final trainsOn = planDaysReader(ref);
   return buildNutritionHistoryData(
     inputs: NutritionRepository.instance.loadHistoryInputs(),
     todayKey: todayKey,
-    waterTargetMl: waterTarget,
     weights: weights,
+    waterTargetOf: (day) =>
+        waterOn(water, water.ownMl == null ? trainsOn(day) : null),
   );
 });

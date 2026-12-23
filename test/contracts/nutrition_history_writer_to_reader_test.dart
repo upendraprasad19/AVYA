@@ -243,16 +243,20 @@ void main() {
       expect((s.counted, s.bestRun, s.currentRun), (5, 5, 5));
     });
 
-    test('water is judged against the current water target, today excluded', () {
+    test('water is judged against its own water target, today excluded', () {
       final water = judgeDays([
         _day('2026-11-05', 2000, water: 3000),
         _day('2026-11-06', 2000, water: 1000),
         const NutritionDay(date: '2026-11-07', waterMl: 2500),
         _day('2026-11-08', 2000, water: 9000),
-      ], (_) => _t, today);
-      final s = hitStats(water, HitKind.water, today, waterTargetMl: 2500);
+      ], (_) => _t, today, waterTargetOf: (_) => 2500);
+      final s = hitStats(water, HitKind.water, today);
       expect((s.counted, s.hits, s.bestRun, s.currentRun), (3, 2, 1, 1));
       expect(averageOf(water, NutritionMetric.water, today).n, 3);
+      // A reader that asked for no water target judges no water.
+      final without =
+          judgeDays([_day('2026-11-05', 2000, water: 3000)], (_) => _t, today);
+      expect(hitStats(without, HitKind.water, today).counted, 0);
     });
 
     test('no target: nothing is judged', () {
@@ -546,7 +550,6 @@ void main() {
           ],
         ),
         todayKey: '2026-11-25',
-        waterTargetMl: 0,
         weights: const [],
       );
       expect(data.days.length, kHistoryMaxDays);
@@ -562,7 +565,7 @@ void main() {
       final inputs = NutritionRepository.instance.loadHistoryInputs();
       expect(inputs.onboardingDay, '2026-08-12');
       final data = buildNutritionHistoryData(
-          inputs: inputs, todayKey: '2026-08-20', waterTargetMl: 0, weights: const []);
+          inputs: inputs, todayKey: '2026-08-20', weights: const []);
       expect((data.fromDay, data.days.length, data.isEmpty), ('2026-08-12', 9, true));
     });
 
@@ -588,7 +591,7 @@ void main() {
               ],
             ),
             todayKey: '2026-12-31',
-            waterTargetMl: 2500,
+            waterTargetOf: (_) => 2500,
             weights: const [],
           );
       // The first call also pays for Dart warm-up (JIT), and one sample on a

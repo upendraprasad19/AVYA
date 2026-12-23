@@ -84,21 +84,29 @@ List<StripDay> stripWeek(
   Map<String, dynamic>? Function(DateTime date) rowFor,
   DateTime now,
 ) {
-  final todayDate = istMidnight(now);
   final weekStart = mondayOfIst(now);
   return [
     for (int i = 0; i < 7; i++)
-      () {
-        final date = weekStart.add(Duration(days: i));
-        final row = rowFor(date);
-        final isToday = date == todayDate;
-        return (
-          date: date,
-          row: row,
-          status: calendarDayStatusOf(row,
-              isPast: date.isBefore(todayDate), isToday: isToday),
-          isToday: isToday,
-        );
-      }(),
+      stripDayOf(rowFor, weekStart.add(Duration(days: i)), now),
   ];
+}
+
+/// One day of the strip: [date] is an IST midnight as [stripWeek] makes them
+/// (`DateTime(y, m, d)`). The water target reads its day through this too, so
+/// a day it calls a training day is one the strip draws as such.
+StripDay stripDayOf(
+  Map<String, dynamic>? Function(DateTime date) rowFor,
+  DateTime date,
+  DateTime now,
+) {
+  final todayDate = istMidnight(now);
+  final row = rowFor(date);
+  final isToday = date == todayDate;
+  return (
+    date: date,
+    row: row,
+    status: calendarDayStatusOf(row,
+        isPast: date.isBefore(todayDate), isToday: isToday),
+    isToday: isToday,
+  );
 }
