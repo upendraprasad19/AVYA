@@ -19,11 +19,17 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show calendarWeekProvider, restoreCompletedTickProvider;
 import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart'
-    show dietPlanRequestProvider;
+    show dietPlanProvider, dietPlanRequestProvider;
+import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart'
+    show recentNutritionDays;
+import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart'
+    show macroTargetsProvider;
+import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_generator.dart';
 import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
     show foodNameKey;
+import 'package:icanbefitter/features/nutrition/services/protein_meal.dart';
 import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
@@ -54,6 +60,7 @@ import 'proposal_decisions_provider.dart';
 /// Each landing that brings a rule adds it here.
 final proposalCandidatesProvider =
     Provider.autoDispose<List<Proposal>>((ref) => [
+          ?ref.watch(proteinMealCandidateProvider),
           ?ref.watch(usualFoodsCandidateProvider),
           ?ref.watch(trainingDaysCandidateProvider),
           ?ref.watch(sessionLengthCandidateProvider),
@@ -129,6 +136,44 @@ final usualFoodsCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
     debugPrint('[usualFoodsCandidateProvider] $e');
     unawaited(ErrorTelemetry.recordNonFatal(e, st,
         reason: 'usual_foods_candidate'));
+    return null;
+  }
+});
+
+/// N3, more protein in the diet plans at the meal that is short of it (AS4b-3,
+/// plan docs/plans/athlete-state-as4b3-protein-meal.md, D1). Like N4 it follows
+/// the day, not each meal.
+final proteinMealCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
+  if (!LearnedDietPlanFlag.enabled || !_mayAsk(ref, ProposalCode.n3)) {
+    return null;
+  }
+  ref.watch(calendarWeekProvider
+      .select((w) => w.where((d) => d.isToday).firstOrNull?.date));
+  final decisions = ref.watch(proposalDecisionsProvider);
+  final target = ref.watch(
+      macroTargetsProvider.select((t) => t['protein']?.round() ?? 0));
+  try {
+    final saved = ref.watch(dietPlanProvider);
+    final today = istTodayStr();
+    if (heldBack(ProposalCode.n3, decisions, today)) return null;
+    final meal = shortMealToPlan(
+      recentNutritionDays(
+          NutritionRepository.instance.loadHistoryInputs(), today),
+      proteinTarget: target,
+      savedProtein: {for (final p in saved.values) p.slot: p.protein},
+    );
+    if (meal == null || meal.slot == proteinMealOn(decisions)) return null;
+    return Proposal(
+      code: ProposalCode.n3,
+      key: proteinMealKey(meal.slot),
+      reason: ProposalCopy.n3Reason(meal.slot, meal.averageG.round()),
+      fullChange: ProposalCopy.n3Change(meal.slot),
+      askLabel: ProposalCopy.n3Ask,
+    );
+  } catch (e, st) {
+    debugPrint('[proteinMealCandidateProvider] $e');
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'protein_meal_candidate'));
     return null;
   }
 });

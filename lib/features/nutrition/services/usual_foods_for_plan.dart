@@ -1,6 +1,7 @@
 // AS4b-2 (plan docs/plans/athlete-state-as4b2-usual-foods.md, D1, D3): the
-// user's usual foods as catalog foods, and whether the diet plans use them. The
-// memory of the accept is the decision log.
+// user's usual foods as catalog foods, and whether the diet plans use them.
+// AS4b-3 (athlete-state-as4b3-protein-meal.md, D1): the meal they put more
+// protein in. The memory of an accept is the decision log.
 
 import 'dart:async';
 
@@ -19,10 +20,22 @@ import 'diet_plan_catalog.dart';
 import 'diet_plan_strategy_state.dart';
 import 'learned_diet_plan_flag.dart';
 import 'nutrition_history.dart';
+import 'protein_meal.dart';
 import 'usual_foods.dart';
 
 /// The key of the N4 card and of every answer to it.
 const String kUsualFoodsKey = 'n4';
+
+/// The key of the N3 card for one meal, and of every answer to it.
+String proteinMealKey(String slot) => 'n3:$slot';
+
+/// The meal of such a key, or null.
+String? proteinMealOfKey(String? key) {
+  for (final slot in kProteinMeals) {
+    if (key == proteinMealKey(slot)) return slot;
+  }
+  return null;
+}
 
 /// The most food names that are looked up.
 const int _maxNames = 20;
@@ -85,5 +98,34 @@ Set<String> usualFoodsForPlan(FoodType foodType, DietPlanRequest request) {
     unawaited(ErrorTelemetry.recordNonFatal(e, st,
         reason: 'usual_foods_for_plan'));
     return const {};
+  }
+}
+
+/// The meal the diet plans put more protein in: the one of the latest accept,
+/// unless something else was answered under that same key since. An answer about
+/// another meal does not touch it. [decisions] are in the order of the log.
+String? proteinMealOn(List<ProposalDecision> decisions) {
+  String? on;
+  for (final d in decisions) {
+    if (d.code != ProposalCode.n3) continue;
+    if (d.kind == ProposalDecisionKind.accepted) {
+      on = d.key;
+    } else if (d.key == on) {
+      on = null;
+    }
+  }
+  return proteinMealOfKey(on);
+}
+
+/// What a new diet plan is built with. Never throws.
+String? proteinMealForPlan() {
+  if (!LearnedDietPlanFlag.enabled) return null;
+  try {
+    return proteinMealOn(ProposalDecisionStore.ordered());
+  } catch (e, st) {
+    debugPrint('[proteinMealForPlan] $e');
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'protein_meal_for_plan'));
+    return null;
   }
 }

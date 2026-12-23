@@ -127,8 +127,8 @@ class CaptainsLogCopy {
   static const String proteinTitle = 'PROTEIN BY MEAL';
   static const String proteinNoneShort =
       'Across your full days, protein is close to target or above.';
-  static const String proteinDetail =
-      'From every full day of food you have logged.';
+  static String proteinDetail(int windowDays) =>
+      'From the full days of food in the $windowDays days before today.';
   static const String proteinNeedsMore =
       'Needs three full days of food and a protein target.';
 

@@ -191,6 +191,21 @@ Map<String, double> slotProteinAverages(List<JudgedDay> days) {
   };
 }
 
+/// The part of [days] that says how the user eats now: the [kLoggingWindowDays]
+/// before today, and today, which is never a full day but brings its target.
+/// [proteinShortFact] of the Captain's Log and of the protein-meal card (AS4b-3)
+/// is taken over these days.
+List<JudgedDay> recentDays(List<JudgedDay> days, String todayKey) {
+  final today = parseDayKey(todayKey);
+  if (today == null) return const [];
+  final from =
+      dayKeyOf(today.subtract(const Duration(days: kLoggingWindowDays)));
+  return [
+    for (final j in days)
+      if (j.date.compareTo(from) >= 0) j,
+  ];
+}
+
 /// Full days from which the protein-short fact is `high`.
 const int kProteinShortHighDays = 14;
 

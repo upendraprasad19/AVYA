@@ -264,7 +264,8 @@ void main() {
       final short = captainsLogTextOf(
           proteinMealEntry((confidence: medium, meal: meal), 'THE SENTENCE'));
       expect(short.lines, ['THE SENTENCE']);
-      expect(short.detail, 'From every full day of food you have logged.');
+      expect(short.detail,
+          'From the full days of food in the 28 days before today.');
       expect(short.chip, 'GOOD READING');
       final fine = proteinMealEntry((confidence: high, meal: null), null);
       expect(fine.state, CaptainsLogState.known);
@@ -527,7 +528,7 @@ void main() {
         CaptainsLogCopy.loggingNone(28),
         CaptainsLogCopy.proteinTitle,
         CaptainsLogCopy.proteinNoneShort,
-        CaptainsLogCopy.proteinDetail,
+        CaptainsLogCopy.proteinDetail(28),
         CaptainsLogCopy.proteinNeedsMore,
         CaptainsLogCopy.foodsNoPattern,
         CaptainsLogCopy.foodsNeedsMore,

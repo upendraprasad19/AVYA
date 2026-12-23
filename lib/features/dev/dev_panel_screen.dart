@@ -361,6 +361,7 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     await LearnedDietPlanFlag.debugSet(next);
     if (!mounted) return;
     ref.invalidate(usualFoodsCandidateProvider);
+    ref.invalidate(proteinMealCandidateProvider);
     setState(() {});
     _toast('enable_learned_diet_plan = ${next ? 'ON' : 'OFF'}');
   }

@@ -1871,7 +1871,7 @@ concepts:
           Wrappers over MigratedKey.write/read for the
           'saved_diet_plan' key (userBox per Test #11.1 migration).
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 395-463
+        line_range: 396-464
         method: _savePlan (UI save handler)
         notes: |
           Builds planData map → calls saveDietPlan → fires
@@ -1936,7 +1936,7 @@ concepts:
           this check (ref.listenManual, idempotent on _requestedStrategy,
           never before the first plan: dietPlanNeedsRegeneration).
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 465-583
+        line_range: 466-584
         method: _loadSavedPlan + _sharePlanAsPdf (_swapItem moved to diet_plan_screen_swap.dart, diet chart v3) (Unit 3b-1b; the diet_strategy stamp becomes _planStrategy only with DietStrategyFlags on, Balanced otherwise; the swap gets it as the BUILT strategy and the PDF names it via dietPlanPdfStrategyLabel)
         semantic: transformed
         fields_read: [diet_strategy]
@@ -2036,6 +2036,7 @@ concepts:
       version 8 flips F0362 is_everyday false.
       AS4b-2 (dark, concept usual_foods_in_diet_plan): DietPlanInputs.usualFoods, empty by default: the same draws
       and the same plan.
+      AS4b-3 (dark, concept protein_meal_in_diet_plan): DietPlanInputs.proteinMeal, null by default: the same plan.
     writers:
       - file: lib/features/nutrition/services/curated_diet_plan_generator.dart
         method: CuratedDietPlanGenerator.generate / generatePlan (template sampling per strategy, portion sizing, best of 40, builtFor) + curatedTemplatesFor + scaleServingDesc + dietPlanSeed
@@ -2157,7 +2158,7 @@ concepts:
     # map has two dozen readers of other fields (user_full_name owns that list).
     readers:
       - file: lib/features/nutrition/services/diet_plan_generator.dart
-        line_range: 1353-1390
+        line_range: 1359-1396
         method: passesDiet (normalises; eggetarian admits the egg family, pescatarian egg + fish, before both veg checks)
         semantic: filtered
         fields_read: [diet_preference via DietPlanInputs.dietPreference, is_veg, is_vegan, name, catalog family]
@@ -2428,7 +2429,7 @@ concepts:
         line_range: 208-237
         method: _generatePlan (the saved-plan load check: savedPlanMatchesSupplements against the active state, kill switch included, so a stamped plan is not loaded with the switch off)
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 395-463
+        line_range: 396-464
         method: _savePlan (the WRITER of the plan stamp `diet_supplements: true`, only when the plan was built active)
       - file: lib/features/nutrition/services/diet_plan_supplements_state.dart
         line_range: 1-25
@@ -2488,7 +2489,7 @@ concepts:
         line_range: 1-80
         method: DietServingViewToggle (the switch at the right end of the BMR / TDEE / TARGET card)
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 509-736
+        line_range: 510-738
         method: build (watches the view) + meal row text + _sharePlanAsPdf (PDF rows labelled at share time)
       - file: lib/features/nutrition/widgets/diet_plan_swap_sheet.dart
         line_range: 20-100
@@ -26516,6 +26517,71 @@ concepts:
       2. A food is matched by its family, its exact words, or its words inside a longer name with the same last word;
          never by a word inside the logged name (Gulab Jamun is not the fruit).
       3. The bounds in usual_foods_plan_test.dart are a contract, as the T5 and T10 floors are for plans without them.
+
+  - concept: protein_meal_in_diet_plan
+    domain: nutrition
+    behavioral_test_path: test/contracts/protein_meal_in_diet_plan_writer_to_reader_test.dart
+    behavioral_test_path_rule: test/nutrition/protein_meal_test.dart  # the rule, and what the generator does with the meal
+    description: |
+      AS4b-3 (plan docs/plans/athlete-state-as4b3-protein-meal.md): new diet plans aim for a meal's share of the
+      protein, once the user accepted the N3 suggestion for that meal. The meal is asked about from the food logs of
+      the 28 days before today and the saved plan; which meal is on is read from the decision log when a plan is built
+      and never copied. Dark behind enable_learned_diet_plan and enable_proposals, and off with the legacy generator:
+      OFF or not accepted gives null, and every plan is byte-identical.
+    writers:
+      - file: lib/core/services/nutrition_write_service.dart
+        line_range: 1-9999
+        method: logMeal and every other writer of a nutrition log row (concept food_logs)
+        semantic: what-the-user-eats-at-each-meal
+      - file: lib/features/profile/widgets/proposal_cards.dart
+        line_range: 1-9999
+        method: _openNewPlan (the accept; ProposalDecisionsNotifier.decide)
+        semantic: on
+      - file: lib/features/nutrition/widgets/usual_foods_line.dart
+        line_range: 1-9999
+        method: ProteinMealLine._turnOff
+        semantic: off
+        notes: a not-now; a stop where the last N3 answer is one, so it does not undo it.
+    readers:
+      - file: lib/features/nutrition/services/protein_meal.dart
+        line_range: 1-9999
+        method: shortMealToPlan / proteinShareOf
+        semantic: the-meal-to-ask-about
+        fields_read: [proteinBySlot, mealSlots, "PlannedSlot.protein of the saved plan"]
+      - file: lib/features/nutrition/services/usual_foods_for_plan.dart
+        line_range: 1-9999
+        method: proteinMealOn / proteinMealForPlan
+        semantic: the-meal-that-is-on
+        fields_read: [code, key, kind]
+      - file: lib/features/nutrition/screens/diet_plan_screen.dart
+        line_range: 1-9999
+        method: _generateFreshPlan
+        semantic: pass-through
+      - file: lib/features/nutrition/services/curated_diet_plan_generator.dart
+        line_range: 1-9999
+        method: _generate / _normalised / _proteinShortOf
+        semantic: a-term-in-the-day-score
+        fields_read: [proteinMeal]
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: proteinMealCandidateProvider
+        semantic: the-card
+    hive:
+      box: userBox
+      key: proposal_decisions
+      shape: "an n3 event: key 'n3:<breakfast|lunch|dinner>', payload empty"
+    cloud:
+      table: user_proposal_decisions
+      columns: [code, key, kind]
+    sync_methods: [syncProposalDecisions]
+    restore_methods: [syncProposalDecisions]
+    forbidden_legacy_patterns:
+      - "a second reading of which meal is short beside proteinShortFact"
+    class_constraints: |
+      1. The legacy generator never reads proteinMeal.
+      2. One meal is on at a time; an answer under another key never changes it.
+      3. The card names no number for the new plan: the share is an aim the generator misses in some plans.
+      4. The counts in protein_meal_test.dart are a contract, as the floors of curated_diet_plan_test.dart are.
 
   - concept: volume_step_accepts
     domain: train

@@ -3,6 +3,8 @@
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
+import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
+    show kLoggingWindowDays;
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
 
 import 'captains_log.dart';
@@ -153,7 +155,7 @@ String _liftLine(String name, LiftProgress progress) {
         ),
       ProteinMealReading(:final sentence) => (
           [sentence ?? CaptainsLogCopy.proteinNoneShort],
-          CaptainsLogCopy.proteinDetail,
+          CaptainsLogCopy.proteinDetail(kLoggingWindowDays),
         ),
       FavouriteFoodsReading(:final meals, :final windowDays) => (
           [for (final m in meals) CaptainsLogCopy.foodsMeal(m.slot, m.foods)],

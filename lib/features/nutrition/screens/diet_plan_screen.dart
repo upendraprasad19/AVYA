@@ -346,6 +346,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
       strategy: request.strategy,
       carbTarget: request.carbTarget,
       usualFoods: usualFoodsForPlan(_foodType, request),
+      proteinMeal: proteinMealForPlan(),
     );
     final built = DietPlanFlags.curatedEnabled
         ? CuratedDietPlanGenerator.instance.generatePlan(inputs)
@@ -681,6 +682,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
                     banner,
                   ],
                   const UsualFoodsLine(),
+                  const ProteinMealLine(),
                   const SizedBox(height: 12),
                   ..._mealPlans.asMap().entries.map((entry) {
                     return Padding(

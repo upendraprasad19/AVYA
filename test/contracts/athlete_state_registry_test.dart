@@ -225,6 +225,9 @@ const _viewsHome =
     'lib/features/nutrition/services/nutrition_history_views.dart';
 const _usualFoodsHome =
     'lib/features/nutrition/services/usual_foods_for_plan.dart';
+const _proteinMealHome = 'lib/features/nutrition/services/protein_meal.dart';
+const _historyProviderHome =
+    'lib/features/nutrition/providers/nutrition_history_provider.dart';
 const _mealsForDayHome =
     'lib/features/nutrition/repositories/nutrition_repository.dart';
 
@@ -1105,8 +1108,8 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
   });
   // ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ─
 
-  test('the logging facts have two readers in lib/: the Captain\'s Log (AS2b1) '
-      'and the usual foods of a diet plan (AS4b-2)',
+  test('the logging facts have three readers in lib/: the Captain\'s Log (AS2b1), '
+      'the usual foods of a diet plan (AS4b-2) and its protein meal (AS4b-3)',
       () {
     final lib = _dartSources('lib');
     // Each name is defined where the registry says.
@@ -1125,6 +1128,10 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       '$_logHome: favouriteFoodsConfidence',
       '$_usualFoodsHome: favouriteFoodsConfidence',
       '$_usualFoodsHome: kLoggingWindowDays',
+      '$_proteinMealHome: mealSlots',
+      '$_proteinMealHome: proteinShortFact',
+      '$_historyProviderHome: kLoggingWindowDays', // recentNutritionDays
+      '$_logTextHome: kLoggingWindowDays', // the entry's detail line
     ]..sort(),
         reason: 'a reader of a logging fact appeared: add it to the registry '
             'row (docs/architecture/athlete-state.md) and to this test');
