@@ -113,7 +113,7 @@ Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 35 export lines (recount
 | WardSpark | ward_spark.dart | Sparkline with gold stroke; optional `step: true` (flat, then a rise at the next point; the PR sparks, 592da4), off by default |
 | WardRing / WardMultiRing | ward_ring.dart | Single + concentric ring progress |
 | **Structure** | | |
-| WardGlassGrid | ward_glass_grid.dart | 8-cell hydration tracker grid |
+| WardGlassGrid | ward_glass_grid.dart | hydration glasses, rows of eight |
 | WardAchievementStrip | ward_achievement_strip.dart | Horizontal scrollable earned/locked circles, default 36dp diameter |
 | WardPhaseDots | ward_phase_dots.dart | 12-phase progress row |
 | WardPhaseBlock | ward_phase_block.dart | Roman numeral circle + title/weeks/description + START chip |

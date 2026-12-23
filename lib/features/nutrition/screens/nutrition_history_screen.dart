@@ -64,8 +64,7 @@ class _NutritionHistoryScreenState
   void _openDay(NutritionHistoryData data, String dayKey) {
     for (final j in data.days) {
       if (j.date == dayKey) {
-        showHistoryDaySheet(context,
-            day: j, waterTargetMl: data.waterTargetMl);
+        showHistoryDaySheet(context, day: j);
         return;
       }
     }
@@ -99,8 +98,7 @@ class _NutritionHistoryScreenState
 
   Widget _content(NutritionHistoryData data) {
     final shown = historyRange(data.days, kHistoryRanges[_range].$2);
-    final series = buildTrendSeries(shown, _metric, data.todayKey,
-        waterTargetMl: data.waterTargetMl);
+    final series = buildTrendSeries(shown, _metric, data.todayKey);
     final avg = averageOf(shown, _metric, data.todayKey);
     final first = data.firstTargetDay;
     final showsAssumed = data.hasTargets &&
@@ -123,7 +121,7 @@ class _NutritionHistoryScreenState
           key: const Key('history_trend'),
           title: 'TREND',
           note: _metric == NutritionMetric.water
-              ? "Water is compared with today's water target."
+              ? "Water is compared with each day's water target."
               : assumedLine,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,7 +205,6 @@ class _NutritionHistoryScreenState
           HistoryHitRates(
             days: shown,
             todayKey: data.todayKey,
-            waterTargetMl: data.waterTargetMl,
           ),
           HistoryProteinByMeal(days: shown),
           HistoryWeekdayProtein(days: shown, todayKey: data.todayKey),

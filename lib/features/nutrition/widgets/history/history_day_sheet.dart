@@ -13,7 +13,6 @@ import 'history_common.dart';
 Future<void> showHistoryDaySheet(
   BuildContext context, {
   required JudgedDay day,
-  required int waterTargetMl,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -24,7 +23,6 @@ Future<void> showHistoryDaySheet(
     ),
     builder: (_) => HistoryDaySheet(
       day: day,
-      waterTargetMl: waterTargetMl,
       meals: NutritionRepository.instance.mealsForDay(day.date),
     ),
   );
@@ -35,12 +33,10 @@ class HistoryDaySheet extends StatelessWidget {
     super.key,
     required this.day,
     required this.meals,
-    required this.waterTargetMl,
   });
 
   final JudgedDay day;
   final List<Map<String, dynamic>> meals;
-  final int waterTargetMl;
 
   @override
   Widget build(BuildContext context) {
@@ -95,8 +91,11 @@ class HistoryDaySheet extends StatelessWidget {
               macro('Carbs', d.carbs, t?.carbs, 'g'),
               macro('Fat', d.fat, t?.fat, 'g'),
               macro('Fibre', d.fiber, null, 'g'),
-              macro('Water', d.waterMl.toDouble(),
-                  waterTargetMl > 0 ? waterTargetMl.toDouble() : null, 'ml'),
+              macro(
+                  'Water',
+                  d.waterMl.toDouble(),
+                  day.waterTargetMl > 0 ? day.waterTargetMl.toDouble() : null,
+                  'ml'),
               if (t != null && t.assumed)
                 Padding(
                   padding: const EdgeInsets.only(top: 2, bottom: 4),

@@ -33,7 +33,7 @@ import '../../providers/train_provider.dart';
 import '../../services/past_week_days.dart';
 import 'package:icanbefitter/features/home/widgets/weight_log_sheet.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart'
-    show waterTargetProvider;
+    show waterNumbersProvider;
 import '../../widgets/create_custom_exercise_sheet.dart';
 import '../../widgets/edit_workout_log_sheet.dart';
 import '../../widgets/week_selector.dart';

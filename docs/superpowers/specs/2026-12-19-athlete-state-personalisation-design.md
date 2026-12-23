@@ -114,7 +114,7 @@ One pure Dart function per fact (values in, values out), one service that gather
 | Usual session length | completed workouts | not built: a workout log's `duration_seconds` has two meanings stored the same way (OI-721); it needs the door on the row first. T2 does not need it: it counts the sets left undone | to be set with OI-721 | OI-721 |
 | Session changes | the Active Workout's planned and final lists | new store (G8) | from the store's landing onward | AS1c store (OI-717), its sync (OI-718) |
 | Daily energy burn | mean intake on good days + trend weight change × the formula's own kcal-per-kg constant ÷ days | weight trend, good-day rule, the one exported constant (G2) | 3 good days a week for 4 weeks, a weekend day included (the same 3 days the app asks for) | AS4a |
-| Hydration need | training day, steps when present, urine colour when logged | `WaterTargetService` | none (works from the schedule alone) | AS4b |
+| Hydration need | weight, gender, job, training day of the plan. **Built 2026-12-23 with the founder's numbers** (plan `docs/plans/athlete-state-as4b1-water-target.md`): urine colour and steps are not in it | `WaterTargetService` | none (works from the profile and the schedule) | AS4b |
 | Progression rate per lift | exercise logs | the estimated one-rep max history the plateau, deload and titration scans read (`e1rm_history.dart`), and the plateau rule; not the resolver's rule, which says what to do next (AS5a-2 plan, 2026-12-22) | PROPOSED: 2 days in each of the last two 4-week blocks, about even; `high` from 4 | AS5a-2 |
 | Bonus, never required: sleep, steps, readiness taps, measurements | existing logs | existing readers (measurements through `HealthReadService`, which applies the L2b bounds) | shown when present. Built in AS2d4 (2026-12-22): sleep and steps are entries; readiness (`readinessOfLastDays`, the Reports card; the closed OI-725 still says the log will use it) and measurements (the Progress comparison card) are not, their cards show the same numbers | AS2 |
 
@@ -200,7 +200,7 @@ Flag: `enable_burn_correction` (OFF = the formula alone). Requires: `enable_prop
 ### AS4b — Hydration, and the diet plan from the user's foods (N3, N4)
 Scope: the hydration fact and its bounded daily movement of the water target; N3 and N4 in the curated generator only (OI-508's legacy generator is not extended), by name matching (an unmatched food is not used).
 The plan must: check OI-329, OI-280 (water entries) and OI-651 (diet strategy) for overlap; keep the seed stable per day.
-Flags: `enable_learned_water`, `enable_learned_diet_plan`. Requires: `enable_proposals` for N3 and N4.
+Flags: `enable_learned_diet_plan` (the water target is live, without a flag: the founder set its numbers on 2026-12-23). Requires: `enable_proposals` for N3 and N4.
 
 ### AS5a — Next weight on the Train screen
 Scope: a pure next-load function extracted from the resolver's graded rule, used by the Train screen in every phase; the resolver's own phase guard unchanged; the progression-rate fact.
@@ -260,7 +260,7 @@ New catalogue entries, each with its own evidence bar, once the loops have outco
 8. **Given** a safety flag of this section, **then** no calorie-lowering proposal is raised.
 9. **Given** a free user whose `free_lifetime` row exists, **then** the server refuses a further review after a reinstall and further proposals render locked.
 10. **Given** the snapshot with its flag ON, **then** every number in the `athlete_state` block equals the screen's number for the same instant, and the block survives the trim at a full snapshot.
-11. **Given** a user-set water override, **then** the learned water rule never changes the target; without one, the target stays inside 2500 to 4000 ml.
+11. **Given** a user-set water override, **then** the water rule never changes the target; without one, the target stays inside 2000 to 5000 ml (founder, 2026-12-23; before: 2500 to 4000).
 12. **Given** an early reminder sent to a user, **then** no 21:00 `workout_window` push is sent to that user that IST day.
 13. **Given** AS2 merged, **then** neither dead widget file exists and a full-path `grep` for them over `lib/`, `test/`, `supabase/`, `docs/sot_registry.yaml`, the nested `CLAUDE.md` files and `docs/architecture/` finds nothing (historical records under `docs/diagnoses`, `docs/plans`, `docs/audit` and the specs are left as written).
 

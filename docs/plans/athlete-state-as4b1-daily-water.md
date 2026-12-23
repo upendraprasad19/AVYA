@@ -24,7 +24,7 @@ Decision 18 says "hydration that learns", and the design lists the training day,
 Known effect: the target follows the weight as weighed (35 ml per kg), as it did at every start before; the calorie targets use the 7-day mean.
 Tests: `water_target_refresh_behavioral_test.dart` (new), `water_target_typing_test.dart`, `train_logged_so_far_behavioral_test.dart`. 12 mutants, all red.
 
-## D1. The rule (landing 2)
+## D1. The rule (landing 2; D1 to D3 are replaced by `athlete-state-as4b1-water-target.md`, 2026-12-23)
 `computeFromProfile(profile, {bool? trainingDay})`: the +500 is given on a training day instead of for 4 or more days a week; `null` (every caller of today) is the rule as it is. One function, no second copy.
 `targetOn(istDayKey)` gives `(ml, extraMl)`: the user's own target if set (every day, as today; acceptance 11), extra 0; OFF: `computeFromProfile(profile)`; ON: by the schedule row of that day. Done, planned or missed: with it. Rest: without. **A row the coach moved away or dropped: without** (its session is elsewhere; read from the raw row, because the schedule reader answers null for it). **A day with no row: the rule of today** (a new user, an ended plan, a restored phone without the rows).
 The day is an IST day key, turned into a day with `utcDateOfIstDateStr`; not the strip's local midnight, which lands on the day before on a phone east of India. The flag read and the row read fail to OFF.

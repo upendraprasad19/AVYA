@@ -509,13 +509,12 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
 
       // F17 · Water target — single source of truth via WaterTargetService.
       // Computed before the profile map so it can be inserted inline.
-      // Applies floor (2500 ml), ceiling (4000 ml), training-day and
-      // lifestyle bonuses so the onboarding seed matches the formula used
-      // at runtime by all 4 UI sites.
+      // The number of a rest day: a training day adds its part where the
+      // target is shown.
       final waterTargetMl = WaterTargetService.computeFromProfile({
         'current_weight_kg': currentWeightKg,
+        'gender': gender,
         'lifestyle_activity': lifestyleActivity,
-        'days_per_week': daysPerWeek,
       });
 
       final ownerId = HiveUserSession.currentOwnerFullId;

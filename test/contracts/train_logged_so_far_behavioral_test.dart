@@ -24,6 +24,8 @@ import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart'
+    show waterTodayProvider;
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/screens/train/screen.dart';
 import 'package:icanbefitter/features/train/services/workout_completion_bookkeeping.dart';
@@ -498,6 +500,23 @@ void main() {
       expect(find.text('🧘 Rest Day — Recovery'), findsOneWidget);
       expect(find.text('Drink about 3.7 L of water'), findsOneWidget,
           reason: "c8e4f1: the user's own target, not a fixed 3 L");
+      await _done(tester);
+    });
+
+    testWidgets("the rest sheet states a rest day's water, also while today is "
+        'a training day', (tester) async {
+      await open(tester);
+      await tester.runAsync(() => HiveService.instance.userBox
+          .delete('water_target_override_ml'));
+      final c = await _pumpTrain(tester);
+      expect(c.read(waterTodayProvider), (ml: 3000, training: true));
+      await _week(tester, c, 1);
+      await tester.tap(_rowLabel(3));
+      await tester.pumpAndSettle();
+      expect(find.text('Drink about 2.5 L of water'), findsOneWidget);
+      expect(find.textContaining('oday'), findsNothing,
+          reason: 'the sheet also opens for another day');
+      expect(find.textContaining('tonight'), findsNothing);
       await _done(tester);
     });
 

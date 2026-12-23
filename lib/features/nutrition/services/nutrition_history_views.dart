@@ -117,7 +117,7 @@ String? hitZeroReason(List<JudgedDay> days, HitKind kind, String todayKey) {
   if (t == null) return null;
   final counted = [
     for (final j in days)
-      if (j.date != todayKey && hitOf(j, kind, todayKey, 0) != null) j,
+      if (j.date != todayKey && hitOf(j, kind, todayKey) != null) j,
   ];
   if (kind == HitKind.calories) {
     var under = 0, over = 0;
@@ -287,7 +287,7 @@ List<({int counted, int hits})> weekdayProtein(
   final out = List.generate(7, (_) => (counted: 0, hits: 0));
   for (final j in days) {
     if (j.date == todayKey) continue;
-    final hit = hitOf(j, HitKind.protein, todayKey, 0);
+    final hit = hitOf(j, HitKind.protein, todayKey);
     if (hit == null) continue;
     final wd = parseDayKey(j.date)!.weekday - 1;
     final o = out[wd];

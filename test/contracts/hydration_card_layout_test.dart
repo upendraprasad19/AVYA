@@ -18,7 +18,7 @@ void main() {
 
     // Water row primitives
     expect(source.contains('WardGlassGrid'), isTrue,
-        reason: 'Water row must include WardGlassGrid (8-cell)');
+        reason: 'Water row must include WardGlassGrid');
     // OI-591: the two quick-add amounts are the GLASS (250) and BOTTLE (500)
     // entries of the one size table, labelled '+ <ml>ML' (was two literals).
     expect(source.contains("_quickAddButton(waterQuickSize('glass'))"), isTrue,

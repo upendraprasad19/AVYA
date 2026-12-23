@@ -406,7 +406,10 @@ class JudgedDay {
   final NutritionDay day;
   final DayTarget? target;
   final DayStatus status;
-  const JudgedDay(this.day, this.target, this.status);
+
+  /// The water target of the day; 0 where the reader asked for none.
+  final int waterTargetMl;
+  const JudgedDay(this.day, this.target, this.status, {this.waterTargetMl = 0});
 
   String get date => day.date;
   bool get isComplete => status.isComplete;
@@ -415,13 +418,15 @@ class JudgedDay {
 List<JudgedDay> judgeDays(
   List<NutritionDay> days,
   DayTargetOf targetOf,
-  String todayKey,
-) =>
+  String todayKey, {
+  int Function(String day)? waterTargetOf,
+}) =>
     [
       for (final d in days)
         () {
           final t = targetOf(d.date);
-          return JudgedDay(d, t, dayStatusOf(d, t, todayKey));
+          return JudgedDay(d, t, dayStatusOf(d, t, todayKey),
+              waterTargetMl: waterTargetOf?.call(d.date) ?? 0);
         }(),
     ];
 
@@ -446,8 +451,8 @@ double metricValue(NutritionDay d, NutritionMetric m) {
   }
 }
 
-/// The target of [m] on a day; null for fibre (no target), water (judged
-/// against the current water target by the caller) and an unknown target.
+/// The target of [m] on a day; null for fibre (no target), water (its own,
+/// [JudgedDay.waterTargetMl]) and an unknown target.
 double? metricTarget(DayTarget? t, NutritionMetric m) {
   if (t == null) return null;
   switch (m) {
@@ -583,8 +588,8 @@ enum HitKind { calories, protein, water }
 
 /// Whether [j] is a hit, a miss, or does not count (null) for [kind].
 /// Calories: within 10 % of the target. Protein: at least 90 %. Water: at
-/// least [waterTargetMl] (the CURRENT water target; the history holds none).
-bool? hitOf(JudgedDay j, HitKind kind, String todayKey, int waterTargetMl) {
+/// least the day's [JudgedDay.waterTargetMl].
+bool? hitOf(JudgedDay j, HitKind kind, String todayKey) {
   switch (kind) {
     case HitKind.calories:
       final t = j.target;
@@ -596,10 +601,10 @@ bool? hitOf(JudgedDay j, HitKind kind, String todayKey, int waterTargetMl) {
       if (!j.isComplete || t == null) return null;
       return j.day.protein >= t.protein * kOnTargetProteinShare;
     case HitKind.water:
-      if (j.date == todayKey || j.day.waterMl <= 0 || waterTargetMl <= 0) {
+      if (j.date == todayKey || j.day.waterMl <= 0 || j.waterTargetMl <= 0) {
         return null;
       }
-      return j.day.waterMl >= waterTargetMl;
+      return j.day.waterMl >= j.waterTargetMl;
   }
 }
 
@@ -639,7 +644,6 @@ HitStats hitStats(
   List<JudgedDay> days,
   HitKind kind,
   String todayKey, {
-  int waterTargetMl = 0,
   bool? skipUnjudged,
 }) {
   final skip = skipUnjudged ?? kind != HitKind.water;
@@ -647,7 +651,7 @@ HitStats hitStats(
   String? lastCounted;
   for (final j in days) {
     if (j.date == todayKey) continue; // in progress: neither hit nor break
-    final hit = hitOf(j, kind, todayKey, waterTargetMl);
+    final hit = hitOf(j, kind, todayKey);
     if (hit != null) {
       counted++;
       lastCounted = j.date;
