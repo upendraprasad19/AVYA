@@ -572,6 +572,8 @@ overwrite a present local row (`if (box.get(key) != null) continue;`).
   and `client_retry: true` (sent only by the Retry button): the newest complete text-only row
   of that key (not older than 6 h) is replayed, a young pending row answers 503 `in_progress`,
   anything else runs as before. Kill switch env `DISABLE_CLIENT_KEY_REPLAY` = `1`.
+  Without the marker (the app's own re-send, or the same words sent again) a `pending` row of the same
+  words up to 75 s old also answers 503 `in_progress` (scale 2c, diagnose `d7c41e`).
 - **Trade-off:** offline-first local-wins — a row edited on a 2nd device won't overwrite
   the local copy. Revisit with cloud-newer-wins if true multi-device editing is a goal.
 - **Deletion survives restore via a server-side rename-on-delete trigger, NOT via the

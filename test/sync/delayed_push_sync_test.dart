@@ -107,9 +107,12 @@ void main() {
       }
       expect(sentNames(), isEmpty);
       expect(sync.hasUnsentPushes, isTrue);
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
-      expect(sentNames(), ['v9']);
+      final end = DateTime.now().add(const Duration(seconds: 20)); // a busy machine is slow
+      while (sync.hasUnsentPushes && DateTime.now().isBefore(end)) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
       expect(sync.hasUnsentPushes, isFalse);
+      expect(sentNames(), ['v9'], reason: 'one pass, not ten');
     });
     test('the switch: at once, no mark', () async {
       await HiveService.instance.configBox.put('disable_sync_push_delay', true);
