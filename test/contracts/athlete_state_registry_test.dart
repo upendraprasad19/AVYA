@@ -718,7 +718,8 @@ void main() {
             '($_home). Direct calls found: $calls');
     expect(calls.single.startsWith('$_home:'), isTrue, reason: '$calls');
 
-    // ...and that one call sits inside targetsFor and forwards all nine fields.
+    // ...and that one call sits inside targetsFor, forwards all nine fields and
+    // the burn the correction asks for (AS4a-3).
     final home = _strip(lib[_home]!).replaceAll(RegExp(r'\s+'), ' ');
     expect(
         home.contains('NutritionTargets targetsFor(TargetInputs i) { '
@@ -727,8 +728,26 @@ void main() {
             'gender: i.gender, activityLevel: i.activityLevel, goal: i.goal, '
             'pacePreference: i.pacePreference, '
             'targetWeightKg: i.targetWeightKg, '
-            'bodyFatPercent: i.bodyFatPercent, ); }'),
+            'bodyFatPercent: i.bodyFatPercent, '
+            'tdeeKcal: _correctedTdee(i), ); }'),
         isTrue);
+    // The formula's own burn has one caller too: what is learned from the logs
+    // is compared with it, and a second copy could drift.
+    expect([
+      for (final MapEntry(:key, :value) in lib.entries)
+        if (key != 'lib/core/utils/bmr_calculator.dart' &&
+            _strip(value).contains(RegExp(r'\b(formulaTdee|calculateTdee)\(')))
+          key,
+    ], [_home]);
+  });
+
+  test('the two keys of the burn correction are named in their rule and in the '
+      'one adapter, nowhere else in lib/ (AS4a-3)', () {
+    final named = {
+      for (final MapEntry(:key, :value) in _dartSources('lib').entries)
+        if (_strip(value).contains(RegExp('burn_correction_(pct|basis)'))) key,
+    };
+    expect(named, {_home, 'lib/core/utils/burn_correction_rule.dart'});
   });
 
   test('the scan is live: a second direct call, in any spelling, is found', () {

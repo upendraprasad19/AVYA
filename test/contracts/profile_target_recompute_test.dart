@@ -19,6 +19,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
+import 'package:icanbefitter/features/profile/services/target_impact.dart';
 
 void main() {
   final now = DateTime.utc(2026, 8, 30);
@@ -160,9 +161,50 @@ void main() {
       // Every declared input must move the gate — otherwise the derived set
       // silently stops tracking it.
       for (final k in derivedTargetInputKeys) {
+        if (k.startsWith('burn_correction_')) continue; // a pair: below
         expect(derivedTargetInputsChanged(before, {...before, k: '__CHANGED__'}),
             isTrue,
             reason: '$k is a declared input but does not move the gate');
+      }
+    });
+
+    test('the burn correction is one input made of two keys (AS4a-3)', () {
+      final none = completeProfile();
+      const basis = 'desk_job|moderate|mifflin';
+      final on = {
+        ...none,
+        'burn_correction_pct': -10,
+        'burn_correction_basis': basis,
+      };
+      bool moved(Map<String, dynamic> a, Map<String, dynamic> b) {
+        // Edit Profile's twin of the gate answers the same.
+        expect(derivationInputsChangedForDialog(a, b),
+            derivedTargetInputsChanged(a, b));
+        return derivedTargetInputsChanged(a, b);
+      }
+
+      expect(moved(none, on), isTrue);
+      expect(moved(on, none), isTrue);
+      expect(moved(on, {...on, 'burn_correction_pct': -9}), isTrue);
+      expect(
+          moved(on, {
+            ...on,
+            'burn_correction_basis': 'desk_job|light|mifflin',
+          }),
+          isTrue);
+      expect(moved(on, {...on}), isFalse);
+      expect(moved(on, {...on, 'burn_correction_pct': -10.0}), isFalse);
+      // Absent, 0 (with any basis) and a damaged value are one: a phone that
+      // reads a cloud 0 for the first time recomputes nothing.
+      for (final zero in <Map<String, dynamic>>[
+        {'burn_correction_pct': 0},
+        {'burn_correction_pct': 0, 'burn_correction_basis': basis},
+        {'burn_correction_basis': basis},
+        {'burn_correction_pct': '__CHANGED__', 'burn_correction_basis': basis},
+        {'burn_correction_pct': -10, 'burn_correction_basis': '__CHANGED__'},
+      ]) {
+        expect(moved(none, {...none, ...zero}), isFalse, reason: '$zero');
+        expect(moved(on, {...none, ...zero}), isTrue, reason: '$zero');
       }
     });
 

@@ -26,6 +26,7 @@ import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/features/profile/services/burn_correction.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/photo_crop.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
@@ -119,6 +120,51 @@ class UserProfileNotifier extends Notifier<Map<String, dynamic>> {
         .patchProfileWith(build, stillOwner: stillOwner);
     if (wrote) state = UserRepository.instance.getProfile() ?? {};
     return wrote;
+  }
+
+  /// THE write door for the user's burn correction (AS4a-3, `burnCorrectionPatch`):
+  /// the pair and the calorie numbers it gives, in one write. [pct] 0 is back to
+  /// the formula; [basis] is for a revert, which hands back the pair it found.
+  /// [expected] is the correction the caller showed (0 for none): another one
+  /// stored by now refuses. The caller drops what is derived from the profile
+  /// with `invalidateProfileDerivedSurfaces`, as the weigh-in does.
+  Future<({BurnCorrectionWrite outcome, BurnCorrectionChange? change})>
+      setBurnCorrection(
+    int pct, {
+    String? basis,
+    int? expected,
+    required bool Function() stillOwner,
+  }) async {
+    var outcome = BurnCorrectionWrite.otherUser;
+    BurnCorrectionChange? change;
+    final wrote = await updateProfileIf((current) {
+      final made = burnCorrectionPatch(
+        current,
+        pct,
+        basis: basis,
+        now: nowWall(),
+        bodyFatCalcDisabled:
+            HiveService.instance.configBox.get('disable_bodyfat_calc') == true,
+      );
+      if (made == null) {
+        outcome = BurnCorrectionWrite.refused;
+        return null;
+      }
+      change = made;
+      if (made.patch.isEmpty) {
+        outcome = BurnCorrectionWrite.unchanged;
+        return null;
+      }
+      if (expected != null && expected != (made.was?.pct ?? 0)) {
+        outcome = BurnCorrectionWrite.changedSince;
+        return null;
+      }
+      return made.patch;
+    }, stillOwner: stillOwner);
+    return (
+      outcome: wrote ? BurnCorrectionWrite.written : outcome,
+      change: change,
+    );
   }
 
   /// THE write door for the user's food type (`diet_preference`), used by the

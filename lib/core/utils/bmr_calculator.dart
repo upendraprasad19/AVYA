@@ -106,6 +106,11 @@ class BmrCalculator {
     return bodyFatPercent;
   }
 
+  /// Whether the formula can use [bodyFatPercent]: Katch-McArdle when it can,
+  /// Mifflin-St Jeor when it cannot.
+  static bool usableBodyFat(double? bodyFatPercent) =>
+      bodyFatPercent != null && bodyFatPercent > 0 && bodyFatPercent < 70;
+
   /// Activity level multipliers.
   static const Map<String, double> activityMultipliers = {
     'sedentary': 1.2,
@@ -139,9 +144,9 @@ class BmrCalculator {
     }
 
     double raw;
-    if (bodyFatPercent != null && bodyFatPercent > 0 && bodyFatPercent < 70) {
+    if (usableBodyFat(bodyFatPercent)) {
       // Katch-McArdle: gender-neutral, based on lean mass.
-      final leanMass = weightKg * (1 - bodyFatPercent / 100);
+      final leanMass = weightKg * (1 - bodyFatPercent! / 100);
       raw = 370 + (21.6 * leanMass);
     } else {
       // Mifflin-St Jeor: uses gender, height, age.
@@ -168,6 +173,31 @@ class BmrCalculator {
     required String activityLevel,
     double? bodyFatPercent,
   }) {
+    return _tdeeOf(
+      calculateBmr(
+        weightKg: weightKg,
+        heightCm: heightCm,
+        age: age,
+        gender: gender,
+        bodyFatPercent: bodyFatPercent,
+      ),
+      activityLevel,
+    ).roundToDouble();
+  }
+
+  static double _tdeeOf(double bmr, String activityLevel) =>
+      bmr * (activityMultipliers[activityLevel] ?? 1.2) + _tdeeOffset;
+
+  /// The burn [calculateTargets] plans with, unrounded; null where the formula
+  /// has no BMR for these numbers.
+  static double? formulaTdee({
+    required double weightKg,
+    required double heightCm,
+    required int age,
+    required String gender,
+    required String activityLevel,
+    double? bodyFatPercent,
+  }) {
     final bmr = calculateBmr(
       weightKg: weightKg,
       heightCm: heightCm,
@@ -175,8 +205,8 @@ class BmrCalculator {
       gender: gender,
       bodyFatPercent: bodyFatPercent,
     );
-    final multiplier = activityMultipliers[activityLevel] ?? 1.2;
-    return (bmr * multiplier + _tdeeOffset).roundToDouble();
+    final tdee = _tdeeOf(bmr, activityLevel);
+    return bmr > 0 && tdee > 0 ? tdee : null;
   }
 
   /// Returns a full breakdown: BMR, TDEE, and macros based on goal.
@@ -186,6 +216,8 @@ class BmrCalculator {
   ///   below the current weight, the protein base is the HIGHER of the target
   ///   weight and 90 % of the current weight (a Cut keeps lean mass, so a far
   ///   target must not starve it; goal-change-targets B1). Other goals ignore it.
+  /// - [tdeeKcal]: the burn to plan with in place of the formula's (AS4a-3: the
+  ///   user's own correction, `targetsFor`). The BMR stays the formula's.
   static NutritionTargets calculateTargets({
     required double weightKg,
     required double heightCm,
@@ -196,6 +228,7 @@ class BmrCalculator {
     required String pacePreference, // Bug #24 — new required arg
     double? targetWeightKg,
     double? bodyFatPercent,
+    double? tdeeKcal,
   }) {
     final bmr = calculateBmr(
       weightKg: weightKg,
@@ -205,7 +238,7 @@ class BmrCalculator {
       bodyFatPercent: bodyFatPercent,
     );
 
-    final tdee = bmr * (activityMultipliers[activityLevel] ?? 1.2) + _tdeeOffset;
+    final tdee = tdeeKcal ?? _tdeeOf(bmr, activityLevel);
 
     // Bug #24 — Back-compute daily kcal delta from pace-based weekly rate.
     // weekly_kg_delta = current_weight × pace_rate (clamped to 1% BW max)
@@ -223,7 +256,9 @@ class BmrCalculator {
     final double proteinPerKg = goalSpec.proteinPerKg;
     final double fatPercentage = goalSpec.fatPercentage;
 
-    dailyCalories = dailyCalories.clamp(calorieFloorOf(gender), 5000);
+    final floor = calorieFloorOf(gender);
+    final floorHeld = dailyCalories < floor;
+    dailyCalories = dailyCalories.clamp(floor, 5000);
 
     // For lose_fat with a target below the current weight the base is the
     // higher of the target and 90 % of the current weight: an overweight user
@@ -256,6 +291,7 @@ class BmrCalculator {
       proteinGrams: proteinGrams,
       carbGrams: carbGrams.clamp(50, 800),
       fatGrams: fatGrams,
+      floorHeld: floorHeld,
     );
   }
 
@@ -339,6 +375,10 @@ class NutritionTargets {
   final int carbGrams;
   final int fatGrams;
 
+  /// True when the least the app plans raised [dailyCalories]: the goal's own
+  /// pace asks for less. Not part of [toMap]: nothing stores it.
+  final bool floorHeld;
+
   const NutritionTargets({
     required this.bmr,
     required this.tdee,
@@ -346,6 +386,7 @@ class NutritionTargets {
     required this.proteinGrams,
     required this.carbGrams,
     required this.fatGrams,
+    this.floorHeld = false,
   });
 
   Map<String, dynamic> toMap() => {

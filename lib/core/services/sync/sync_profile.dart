@@ -275,6 +275,9 @@ extension SyncServiceProfile on SyncService {
         'fat_grams': (p['fat_grams'] as num).round(),
       if (SyncService._hasNumber(p['water_target_ml']))
         'water_target_ml': (p['water_target_ml'] as num).round(),
+      // AS4a-3: the user's burn correction (migration 220), and what it was
+      // learned on. Absent stays absent; 0 is pushed.
+      ...burnCorrectionPushEntries(p),
     };
 
     if (_syncReliabilityEnabled && !fromQueue) {
@@ -970,8 +973,10 @@ extension SyncServiceProfile on SyncService {
       // cost the derived refresh, never the restore. Same reasoning as the two
       // kill-switch readers at `user_repository.dart:497-505 and :520-530`.
       try {
-        if (_hive.configBox.get(SyncService.kDisableProfileTargetRecomputeKey) !=
-                true &&
+        final mayRecompute = _hive.configBox
+                .get(SyncService.kDisableProfileTargetRecomputeKey) !=
+            true;
+        if (mayRecompute &&
             // ⚠ ONLY when the merge actually changed a derivation INPUT.
             //
             // Without this gate the recompute fires on every sign-in
@@ -995,6 +1000,9 @@ extension SyncServiceProfile on SyncService {
           // null = incomplete inputs; leave the merged map exactly as-is
           // rather than writing a partial or invented set.
           if (overlay != null) merged.addAll(overlay);
+        } else if (mayRecompute) {
+          // AS4a-3: a user with a burn correction keeps the calories it gives.
+          merged.addAll(keepCorrectedTargets(existingMap, merged));
         }
       } catch (e, st) {
         unawaited(ErrorTelemetry.recordNonFatal(e, st,

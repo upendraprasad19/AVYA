@@ -97,6 +97,7 @@ import 'package:icanbefitter/features/train/services/session_changes.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_supplements_flags.dart';
+import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 import 'package:icanbefitter/core/utils/diet_supplements_rule.dart';
 import 'package:icanbefitter/core/services/unit_pref_flags.dart';
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
