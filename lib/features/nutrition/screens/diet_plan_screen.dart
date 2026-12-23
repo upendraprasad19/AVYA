@@ -85,9 +85,8 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
   late List<_MealPlan> _mealPlans;
   bool _saved = false;
   late bool _checkedSaved = widget.fresh;
-  // Cached so _swapItem applies the SAME food-type rule as generation
-  // (plan-review round 2, finding 5: a veg user could be offered chicken).
-  // Read through the one normaliser (diet plan Unit 2a).
+  // Cached so _swapItem applies the SAME food-type rule as generation (a veg
+  // user could be offered chicken). Read through the one normaliser.
   FoodType _foodType = kDefaultFoodType;
   // True while a food-type change is being saved; chip taps are ignored.
   bool _changingFoodType = false;
@@ -101,10 +100,9 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
   int _planEpoch = 0;
   // Unit 4a: whether the shown plan was built with Supplements active.
   bool _planSupplements = false;
-  // goal-change-targets B4: the calorie / protein targets the shown plan was built for (null for a
-  // plan saved before the stamp existed, and for a profile that cannot produce real targets).
-  // Set by every generation and load; _savePlan writes exactly this, so a Save never launders a
-  // stale plan with the new numbers.
+  // goal-change-targets B4: the targets the shown plan was built for (null: saved before the stamp
+  // existed, or a profile without real targets). Set by every generation and load; _savePlan writes
+  // exactly this, so a Save never launders a stale plan with the new numbers.
   TargetStamp? _planStamp;
   // The (stamp, current) pair whose banner the user dismissed; the banner returns on a new pair.
   String? _dismissedStale;
@@ -130,9 +128,8 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
       ref.listenManual(dietSupplementsActiveProvider,
           (_, next) => _onSupplementsActive(next));
     }
-    // a2d9f4: the listeners above ignore the signed-out empty values, and a
-    // select fires only on a CHANGE, so re-decide once the token is real again
-    // (post-frame: the watched providers have rebuilt; no double generation).
+    // a2d9f4: the listeners above ignore the signed-out empty values, so re-decide once the
+    // token is real again (post-frame: the watched providers have rebuilt; no double generation).
     ref.listenManual(authUserIdTokenProvider, (prev, next) {
       if (prev != '<anon>' || next == '<anon>') return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
