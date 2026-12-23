@@ -62,6 +62,7 @@ import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/features/train/widgets/swap_picker_sheet.dart';
+import '../widgets/restore_issue_banner.dart';
 import '../widgets/water_quick_sheet.dart';
 import '../widgets/weight_log_sheet.dart';
 import 'package:icanbefitter/shared/widgets/streak_warning_banner.dart';
@@ -524,6 +525,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ],
           );
         }),
+        const RestoreIssueBanner(),
         _buildStreakWarning(ref),
         _buildExpiryBanner(ref),
         _buildRepeatNudge(ref),

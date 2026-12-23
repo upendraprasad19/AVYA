@@ -110,6 +110,13 @@ Future<void> _runUnitsPrefAdopter({required String reason}) async {
   }
 }
 
+/// The reload behind Home's Retry (`RestoreHealth`): the same restore, then the
+/// same heal, as the background path of this screen.
+Future<void> restoreAndHealForRetry() async {
+  final result = await SyncService.instance.restoreFromCloudForUser();
+  if (result.reachedEnd) await _healAfterRestoreInBackground();
+}
+
 /// b4e7a1 (B-pass reviewer C F1) — runs [heal] (the post-restore heal + streak
 /// reckon) once [restore] SUCCEEDS; a failed or cancelled restore never heals
 /// (partial Hive state — B-pass F-3). Ref-free, so it survives the screen's
@@ -136,6 +143,6 @@ void healAfterRestoreWhenSucceeded(
   unawaited(DayRolloverObserver.instance.resetUsageCountersInSession());
   if (restore == null) return;
   unawaited(restore.then((result) {
-    if (result.succeeded) return heal();
+    if (result.reachedEnd) return heal();
   }, onError: (Object _) {}));
 }
