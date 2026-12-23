@@ -35,10 +35,10 @@ import '../services/nutrition_history.dart' show parseDayKey, weekIndexOfDateKey
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
-    show restoreCompletedTickProvider;
+    show calendarWeekProvider, restoreCompletedTickProvider;
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
-    show subscriptionInfoProvider;
+    show subscriptionInfoProvider, userProfileProvider;
 // OI-36 (2026-05-17) — home_provider import dropped. deleteFoodLog now
 // delegates to NutritionWriteService.deleteLog which fires the canonical
 // provider invalidation batch (including aiInsightProvider /
@@ -473,6 +473,12 @@ class UrineColorNotifier extends Notifier<int> {
     // The raw box getter throws there, so serve the empty value; the token
     // flipping back re-runs build() with the real data.
     if (token == '<anon>') return -1;
+    // c8e4f1: the colour is today's: read again on a new day (the rollover
+    // refreshes the week; only its day is watched, as a rebuild between a tap
+    // and its write would drop the tap) and, once a start, after a restore.
+    ref.watch(calendarWeekProvider
+        .select((w) => w.where((d) => d.isToday).firstOrNull?.date));
+    ref.watch(restoreCompletedTickProvider);
     // audit-2026-05-16 task E.7 — IST-anchored read to match the
     // HealthWriteService.logUrine writer.
     final todayStr = istDateStr(DateTime.now());
@@ -1860,6 +1866,14 @@ final waterTargetProvider = Provider<int>((ref) {
   // A raw box read throws there; serve the empty value, and the token
   // flipping back re-runs this with the real data.
   if (token == '<anon>') return WaterTargetService.floorMl;
+  // c8e4f1: the fields the rule reads (WaterTargetService.computeFromProfile),
+  // and a restore, which does not touch the profile provider.
+  ref.watch(userProfileProvider.select((p) => (
+        p['current_weight_kg'],
+        p['lifestyle_activity'],
+        p['days_per_week'],
+      )));
+  ref.watch(restoreCompletedTickProvider);
   return WaterTargetService.instance.currentTargetMl();
 });
 

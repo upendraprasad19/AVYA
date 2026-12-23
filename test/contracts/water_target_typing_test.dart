@@ -127,6 +127,22 @@ void main() {
       expect(WaterTargetService.instance.currentTargetMl(), 3000);
     });
 
+    testWidgets('SAVE with the number the sheet opened with closes it and '
+        'stores nothing: the target goes on following the weight (c8e4f1)',
+        (tester) async {
+      await openTargetSheet(tester);
+      expect(saveEnabled(tester), isTrue);
+      await tester.tap(find.widgetWithText(WardButton, 'SAVE TARGET'));
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('SET WATER TARGET'), findsNothing);
+      expect(find.text('Target updated ✓'), findsNothing);
+      expect(WaterTargetService.instance.hasUserOverride(), isFalse);
+    });
+
     testWidgets('below the range: shown as typed, SAVE disabled, the range '
         'line in the warn colour', (tester) async {
       await openTargetSheet(tester);

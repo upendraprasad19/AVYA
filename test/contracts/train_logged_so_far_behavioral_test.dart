@@ -489,11 +489,15 @@ void main() {
     testWidgets('a rest row with NO logs still opens the rest sheet',
         (tester) async {
       await open(tester);
+      await tester.runAsync(() => HiveService.instance.userBox
+          .put('water_target_override_ml', 3700));
       final c = await _pumpTrain(tester);
       await _week(tester, c, 1);
       await tester.tap(_rowLabel(3));
       await tester.pumpAndSettle();
       expect(find.text('🧘 Rest Day — Recovery'), findsOneWidget);
+      expect(find.text('Drink about 3.7 L of water'), findsOneWidget,
+          reason: "c8e4f1: the user's own target, not a fixed 3 L");
       await _done(tester);
     });
 
