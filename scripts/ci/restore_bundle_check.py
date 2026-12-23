@@ -174,9 +174,14 @@ def main(api, anon, service, database):
             places = [[row[key] for row in rows] for rows, key in inner]
             check(any(len(p) > 2 for p in places) and all(p == sorted(p) for p in places), "exercises and foods are in their own order")
 
-    # The longer limit of the function reaches the API: a function with the same setting may take 10 s, not only 8.
+    # The longer limit of the function reaches the API: 10 s of sleep are cut off without the setting and allowed with it.
     limit = sql("-c", "SELECT s FROM pg_proc, unnest(proconfig) s WHERE proname = 'restore_bundle_away' AND s LIKE 'statement_timeout=%'")
     check(limit == "statement_timeout=20s", f"the function may run 20 s ({limit or 'no limit of its own'})")
+    sql("-c", "CREATE FUNCTION public.restore_bundle() RETURNS json LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(10); RETURN '{}'; END $$")
+    wait_for_rpc(500)
+    status, _, text = rpc(headers(D))
+    check(status == 500 and "57014" in str(text), f"without the setting 10 s are too long ({status})")
+    sql("-c", "DROP FUNCTION public.restore_bundle()")
     sql("-c", "CREATE FUNCTION public.restore_bundle() RETURNS json LANGUAGE plpgsql SET statement_timeout = '20s' AS $$ BEGIN PERFORM pg_sleep(10); RETURN '{}'; END $$")
     wait_for_rpc(200)
     started = time.monotonic()

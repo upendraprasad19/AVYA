@@ -3,8 +3,10 @@
 -- Rollback strategy: inline   -- reverse DDL commented at the end of this file
 -- Linked diagnose-doc: n/a   -- speed, not a bug fix; plan docs/plans/scale4-startup-sync.md section 7
 
--- The API reads this setting and applies it to the call of the function only. The Edge Function waits 25 s for it
--- (restore_bundle.ts BUNDLE_TIMEOUT_MS), and the app 120 s for the Edge Function, the way back included.
+-- Postgres alone would not do it (the timer of a running statement is not set again). PostgREST does, since version 12: it
+-- takes statement_timeout from the function and sets it for the transaction (db-hoisted-tx-settings, its default). Where it
+-- does not, the 8 s stay and the reads follow, as today. The Edge Function waits 31 s (restore_bundle.ts BUNDLE_TIMEOUT_MS),
+-- the app 120 s for the Edge Function, the way back included.
 ALTER FUNCTION public.restore_bundle() SET statement_timeout = '20s';
 
 NOTIFY pgrst, 'reload schema';

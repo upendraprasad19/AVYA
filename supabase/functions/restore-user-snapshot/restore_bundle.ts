@@ -25,8 +25,8 @@ export type BundleAnswer =
   | { kind: "reads"; reason: string }
   | { kind: "busy"; reason: string };
 
-/** Longer than the function's own limit in the database (20 s), so this only ends a connection that hangs. */
-export const BUNDLE_TIMEOUT_MS = 25_000;
+/** Longer than the API's wait for a free connection (10 s) and the function's own limit in the database (20 s) together, so this only ends a call that hangs. */
+export const BUNDLE_TIMEOUT_MS = 31_000;
 
 /** An answer shorter than this is not a bundle: the 31 keys alone are longer. */
 export const SHORTEST_BUNDLE = 400;
