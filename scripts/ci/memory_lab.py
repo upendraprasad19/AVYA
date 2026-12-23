@@ -45,10 +45,14 @@ print("bytes:", sql("-c", f"SET ROLE authenticated; SELECT set_config('request.j
 
 ids = {n: sh(f"docker inspect -f '{{{{.Id}}}}' supabase_{n}_avya-ci") for n in ("db", "rest", "auth")}
 scopes = {n: CG / "system.slice" / f"docker-{i}.scope" for n, i in ids.items()}
-swapdev = sh("swapon --show=NAME --noheadings | head -1")
-disk = sh(f"lsblk -no PKNAME $(df --output=source {swapdev} | tail -1) | head -1") or sh("lsblk -dno NAME | head -1")
-major = sh(f"lsblk -dno MAJ:MIN /dev/{disk}").strip()
-print("swap", swapdev, "disk", disk, major, {n: s.exists() for n, s in scopes.items()})
+# The runner's own swap may be compressed memory (zram): use a file on the disk, and limit that disk.
+print(sh("swapoff -a; dd if=/dev/zero of=/labswap bs=1M count=3000 status=none && chmod 600 /labswap && mkswap /labswap && swapon /labswap 2>&1; swapon --show"))
+dev = __import__("os").stat("/labswap").st_dev
+part = pathlib.Path(f"/sys/dev/block/{__import__('os').major(dev)}:{__import__('os').minor(dev)}").resolve()
+major = ((part.parent if (part / "partition").exists() else part) / "dev").read_text().strip()
+print("disk of the swap file:", part, major, {n: s.exists() for n, s in scopes.items()})
+if "zram" in str(part) or "loop" in str(part):
+    raise SystemExit("no real disk under the swap file")
 sh("echo +io > /sys/fs/cgroup/cgroup.subtree_control; echo +io > /sys/fs/cgroup/system.slice/cgroup.subtree_control")
 
 
@@ -141,13 +145,16 @@ def rounds(title, db_mb, iops, mbps, quiet_hour, scenes, names, times):
             mode(name)
             for scene, plan in scenes:
                 cool() if quiet_hour else time.sleep(5)
+                faults = stat("db", "pgmajfault")
                 got = opening(plan); r = next(x for x in got if x[0]); others = sorted(x[3] for x in got if not x[0])
                 bad = {}
                 for x in got:
                     if not x[0] and x[2] not in (200, 201, 206):
                         bad[str(x[2])] = bad.get(str(x[2]), 0) + 1
                 table.setdefault((scene, name), []).append((r[3] / 1000, r[2] == 200, others[len(others) // 2] / 1000, others[-1] / 1000, sum(bad.values())))
-                print(f"{scene:9} | {name:10} | reload {r[3]/1000:6.1f} s  {r[2]} {r[4]} | others: middle {others[len(others)//2]/1000:5.1f} s, slowest {others[-1]/1000:5.1f} s, failed {bad or 0}", flush=True)
+                print(f"{scene:9} | {name:10} | reload {r[3]/1000:6.1f} s  {r[2]} {r[4]} | others: middle {others[len(others)//2]/1000:5.1f} s, slowest {others[-1]/1000:5.1f} s, failed {bad or 0} | disk faults {stat('db', 'pgmajfault') - faults} | swap {int((scopes['db'] / 'memory.swap.current').read_text()) >> 20} MB", flush=True)
+        if quiet_hour and n == 1 and sum(x[0] for x in table[("web", "reads")]) / 2 < 5:
+            raise SystemExit("not like the live server: the reads took under 5 s, so the limits do not bite")
     for (scene, name), rows in table.items():
         ok = [r[0] for r in rows if r[1]]
         print(f"SUM {title} | {scene:9} | {name:10} | reload average {sum(ok)/max(1,len(ok)):5.1f} s, worst {max(ok or [0]):5.1f} s, {len(ok)} of {len(rows)} worked | others: middle {sum(r[2] for r in rows)/len(rows):5.1f} s, slowest {max(r[3] for r in rows):5.1f} s, failed {sum(r[4] for r in rows)}", flush=True)
