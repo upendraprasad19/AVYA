@@ -1,0 +1,52 @@
+// AS4b-2 (plan docs/plans/athlete-state-as4b2-usual-foods.md, D1): which
+// catalog foods a food name of the user's log stands for. PURE: no Hive, no
+// clock. The names are the Captain's Log's own fold (`topFoods`).
+
+import 'nutrition_history.dart';
+
+/// Words that say how a food was cooked or served, not which food it is.
+const Set<String> _notTheFood = {
+  'cooked', 'boiled', 'steamed', 'grilled', 'roasted', 'raw', //
+  'whole', 'wheat', 'plain', 'fresh', 'homemade',
+  'bowl', 'cup', 'plate', 'katori', 'piece', 'small', 'medium', 'large',
+};
+
+const Map<String, String> _sameWord = {'chapati': 'roti', 'chapathi': 'roti'};
+
+/// The words of [name] that say which food it is, each without a plural s, in
+/// order.
+List<String> _wordsOf(String name) => [
+      for (final t in foodTokens(foodNameKey(name)).map(_singular))
+        if (!_notTheFood.contains(t)) _sameWord[t] ?? t,
+    ];
+
+String _singular(String t) =>
+    t.length >= 3 && t.endsWith('s') ? t.substring(0, t.length - 1) : t;
+
+/// The ids of [catalog] (id to name) that [name] stands for:
+/// 1. a name with a family is every catalog food of that family; one without
+///    never matches a food that has one (the vegetable drumstick is no chicken);
+/// 2. else the foods with the same words;
+/// 3. else those with all its words and the same last word ("rice" is every
+///    rice, "onion" is no onion dosa).
+/// Never a guess: a name that fits none of them is not used.
+Set<String> usualCatalogFoods(String name, Map<String, String> catalog) {
+  final (_, family) = foodFamilyOf(name);
+  final words = _wordsOf(name);
+  final same = <String>{}, wider = <String>{};
+  for (final MapEntry(key: id, value: food) in catalog.entries) {
+    final (_, foodFamily) = foodFamilyOf(food);
+    if (foodFamily != family) continue;
+    if (family != null) {
+      same.add(id);
+      continue;
+    }
+    final foodWords = _wordsOf(food);
+    if (words.isEmpty || foodWords.isEmpty || foodWords.last != words.last) {
+      continue;
+    }
+    if (!foodWords.toSet().containsAll(words)) continue;
+    (words.toSet().containsAll(foodWords) ? same : wider).add(id);
+  }
+  return same.isNotEmpty ? same : wider;
+}

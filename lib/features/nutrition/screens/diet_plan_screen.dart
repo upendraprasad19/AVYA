@@ -39,6 +39,7 @@ import '../services/diet_plan_swap.dart';
 import '../services/diet_strategy_flags.dart';
 import '../services/diet_supplements_flags.dart';
 import '../services/diet_plan_strategy_state.dart';
+import '../services/usual_foods_for_plan.dart';
 import '../widgets/diet_plan_macro_cards.dart';
 import '../widgets/diet_plan_food_search_sheet.dart';
 import '../widgets/diet_plan_swap_sheet.dart';
@@ -47,6 +48,7 @@ import '../widgets/diet_plan_stale_banner.dart';
 import '../widgets/diet_plan_totals_row.dart';
 import '../widgets/diet_plan_settings_row.dart';
 import '../widgets/diet_supplements_section.dart';
+import '../widgets/usual_foods_line.dart';
 
 part 'diet_plan_screen_models.dart';
 part 'diet_plan_screen_swap.dart';
@@ -72,7 +74,8 @@ int? debugDietPlanSeedOverride;
 /// Generated from food database (zero API cost).
 /// User can preview the plan, swap food items, save, and download as PDF (FREE).
 class DietPlanScreen extends ConsumerStatefulWidget {
-  const DietPlanScreen({super.key});
+  const DietPlanScreen({super.key, this.fresh = false});
+  final bool fresh; // AS4b-2: opens with a new plan, not the saved one
 
   @override
   ConsumerState<DietPlanScreen> createState() => _DietPlanScreenState();
@@ -81,7 +84,7 @@ class DietPlanScreen extends ConsumerStatefulWidget {
 class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
   late List<_MealPlan> _mealPlans;
   bool _saved = false;
-  bool _checkedSaved = false;
+  late bool _checkedSaved = widget.fresh;
   // Cached so _swapItem applies the SAME food-type rule as generation
   // (plan-review round 2, finding 5: a veg user could be offered chicken).
   // Read through the one normaliser (diet plan Unit 2a).
@@ -340,12 +343,12 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
       calorieTarget: calorieTarget,
       proteinTarget: proteinTarget,
       dietPreference: _foodType.storageKey,
-      // Same source as DailyNutritionData.fiberTarget
-      // (nutrition_provider.dart:362) — no second default.
+      // Same source as DailyNutritionData.fiberTarget: no second default.
       fiberTarget: fiberTargetOf(profile).round(),
       seed: seed,
       strategy: request.strategy,
       carbTarget: request.carbTarget,
+      usualFoods: usualFoodsForPlan(_foodType, request),
     );
     final built = DietPlanFlags.curatedEnabled
         ? CuratedDietPlanGenerator.instance.generatePlan(inputs)
@@ -680,6 +683,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
                     const SizedBox(height: 8),
                     banner,
                   ],
+                  const UsualFoodsLine(),
                   const SizedBox(height: 12),
                   ..._mealPlans.asMap().entries.map((entry) {
                     return Padding(
