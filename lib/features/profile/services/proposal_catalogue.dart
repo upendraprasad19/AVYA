@@ -7,11 +7,13 @@
 enum ProposalCode { n1, n2, n5, n6, n3, n4, t1, t2, t3, t4, r1, fixture }
 
 /// IST days a declined (or accepted) proposal stays away (founder decision
-/// 17): 28 for the calorie and volume steps, 14 for the rest.
+/// 17): 28 for the calorie steps and those of the training volume, 14 for the
+/// rest.
 int returnDaysOf(ProposalCode code) => switch (code) {
       ProposalCode.n1 ||
       ProposalCode.n2 ||
       ProposalCode.n5 ||
+      ProposalCode.t2 ||
       ProposalCode.t3 =>
         28,
       _ => 14,

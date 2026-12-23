@@ -96,6 +96,7 @@ const _engine = <String>[
   '${_services}sync_service.dart',
   '${_services}sync_queue.dart',
   '${_services}sync_retry_controller.dart',
+  '${_services}delayed_push.dart',
   '${_services}request_gate.dart',
   '${_services}restore_health.dart',
   '${_services}sync_coalescer.dart',

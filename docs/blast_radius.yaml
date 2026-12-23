@@ -461,6 +461,8 @@ paths:
   - { glob: "lib/features/profile/services/proposal_decision_store.dart", tier: platform }   # AS3b-1: the decision log: the pushed row, the merge of the cloud rows, the refusal rule
   - { glob: "lib/features/train/services/training_days_mover.dart", tier: account }   # AS5b-2: moves the sessions of the coming weeks to other weekdays
   - { glob: "lib/features/train/services/training_days_proposal.dart", tier: account }   # AS5b-2: which weeks are moved, and the order of the exchanges
+  - { glob: "lib/features/train/services/session_length.dart", tier: account }   # AS5b-3: when the length card asks, and what it offers
+  - { glob: "lib/features/train/services/session_length_reader.dart", tier: account }   # AS5b-3: the walk that feeds it, and the minutes the phase was built for
   - { glob: "lib/features/train/services/volume_step.dart", tier: account }   # AS5c-2: which muscle the sets card asks about
   - { glob: "lib/features/train/services/volume_step_reader.dart", tier: account }   # AS5c-2: the walk that feeds it, and whether a set can go
   - { glob: "lib/features/train/services/volume_step_accepts.dart", tier: account }   # AS5c-2: the muscles a new phase plans a set less for
@@ -696,6 +698,7 @@ paths:
   - { glob: "lib/core/services/sync_service.dart", tier: platform }   # push + restore orchestrator
   - { glob: "lib/core/services/sync_queue.dart", tier: platform }   # persistent retry queue for failed writes
   - { glob: "lib/core/services/sync_retry_controller.dart", tier: platform }   # capped, probe-gated push retry (e5b2a9)
+  - { glob: "lib/core/services/delayed_push.dart", tier: platform }   # which rows a restore must leave alone: a mark removed too early loses an unsent edit
   - { glob: "lib/core/services/request_gate.dart", tier: platform }   # every Supabase request passes it: a place that leaks stops all background sync
   - { glob: "lib/core/services/restore_health.dart", tier: platform }   # decides when a full reload is retried: a missing gap or latch overloads the server (6d2f9b)
   - { glob: "lib/core/services/sync_coalescer.dart", tier: platform }   # collapses a burst of triggers into 1-2 passes

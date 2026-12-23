@@ -208,7 +208,9 @@ void main() {
     // Resume path reads _ref (the durable app-root ref stored by init()).
     // After the fix, _doRollover is a thin wrapper that extracts _ref and
     // delegates to _doRolloverWithRef.
-    expect(methodBody!.contains('_doRolloverWithRef(ref, today)'), isTrue,
+    expect(
+        methodBody!.contains('_doRolloverWithRef(ref, today, spread: spread)'),
+        isTrue,
         reason:
             '_doRollover must delegate to _doRolloverWithRef(ref, today) '
             'where ref = _ref. This keeps invalidation logic in one place.');

@@ -41,6 +41,7 @@ import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/pending_custom_exercise_deletes.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/features/train/widgets/create_custom_exercise_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -399,5 +400,7 @@ void main() {
         reason: 'the SAVE tapped during the delete was ignored');
     expect(find.byType(AlertDialog), findsNothing,
         reason: 'a second DELETE tap during the delete opened nothing');
+    // The upload and the summary wait for the writes to stop (scale 2b).
+    SyncService.instance.cancelDelayedPushes();
   });
 }

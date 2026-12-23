@@ -156,8 +156,10 @@ void main() {
     final src = File('lib/core/services/day_rollover_service.dart')
         .readAsStringSync();
     final body = src.substring(src.indexOf('Future<void> _doRolloverWithRef('));
+    // `_later` never awaits: at once, or a random moment after midnight (2b).
     final ensure = body.indexOf("unawaited(_runEnsure(site: 'rollover'))");
-    final rank = body.indexOf('unawaited(_runRankCatchUp())');
+    final rank = body.indexOf(
+        '_later(spread ? rankSpread : Duration.zero, _runRankCatchUp)');
     expect(ensure, isNonNegative);
     expect(rank, greaterThan(ensure));
     expect(src.contains('await _runRankCatchUp('), isFalse);

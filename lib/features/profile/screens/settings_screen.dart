@@ -9,6 +9,7 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/features/auth/models/sign_out_outcome.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/auth/services/sign_out_outcome_notice.dart';
+import 'package:icanbefitter/features/auth/services/unsent_before_sign_out.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 
@@ -357,6 +358,7 @@ class _SignOutButton extends StatelessWidget {
       onTap: () async {
         // OI-208 C2: the outcome says what the teardown could not. A thrown
         // call keeps today's path (outcome stays `completed`).
+        if (!await confirmUnsentBeforeSignOut(context)) return;
         var outcome = SignOutOutcome.completed;
         try {
           outcome = await ref.read(authNotifierProvider.notifier).signOut();

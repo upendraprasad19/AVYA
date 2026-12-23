@@ -79,6 +79,7 @@ const Set<String> kProductEvents = {
   'restoring_missionbrief_overridden_by_local_evidence',
   'sched_restore_kept_unpushed_swap',
   'schedule_hybrid_left_alone',
+  'signout_push_unfinished',
   'splash_late_tail_skipped',
   'streak_freeze_consume_done',
   'streak_freeze_first_pro_grant',

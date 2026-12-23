@@ -16,7 +16,6 @@ import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import '../providers/home_provider.dart';
 import '../../profile/providers/measurement_flag_provider.dart';
 import '../../profile/providers/measurement_prompt_provider.dart';
-import '../../profile/providers/profile_provider.dart';
 import '../../profile/repositories/progress_photo_repository.dart';
 import '../../profile/services/measurement_prompt_rules.dart';
 import '../../profile/widgets/body_measurements_sheet.dart';
@@ -159,7 +158,6 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
     if (!mounted) return;
     ref.invalidate(weightHistoryProvider);
     ref.invalidate(todayWeightLoggedProvider);
-    ref.invalidate(userProfileProvider);
 
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(

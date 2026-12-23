@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'dart:async';
@@ -840,6 +841,7 @@ class SendMessageNotifier extends Notifier<bool> {
 
     var registeredQueued = const <String>[];
     try {
+      await SyncService.instance.flushBeforeCoachTurn();
       final context = repo.buildAiContext();
 
       // OI-505 fix 2: a photo turn is bounded too (120 s), and an abandoned
@@ -1201,6 +1203,8 @@ class SendMessageNotifier extends Notifier<bool> {
     try {
       // Build FULL context from all Hive boxes via repository,
       // then enrich with historical data if the message is a historical query.
+      // The coach's tools read the cloud (scale phase 2b): at most 3 s.
+      await SyncService.instance.flushBeforeCoachTurn();
       final baseContext = repo.buildAiContext();
       final context = repo.enrichContextForQuery(message, baseContext);
 

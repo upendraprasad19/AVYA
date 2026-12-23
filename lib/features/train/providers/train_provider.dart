@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -2747,6 +2748,8 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         unawaited(ErrorTelemetry.recordNonFatal(e, st,
             reason: 'persist_completion_last_invalidate'));
       }
+      // A finished workout does not wait for the next quiet half minute.
+      SyncService.instance.flushWaiting();
     }
   }
 

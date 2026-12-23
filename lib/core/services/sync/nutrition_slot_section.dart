@@ -39,6 +39,7 @@ class NslotSection {
     required this.clearUndoStash,
     required this.schedulePush,
     this.hashSkipDisabled,
+    this.notAllSent,
   });
 
   final Box<dynamic> Function() nutritionBox;
@@ -49,6 +50,10 @@ class NslotSection {
   final void Function(String event, String message) logLow;
   final void Function() invalidate;
   final void Function() clearUndoStash;
+
+  /// Scale 2b: a push body ended without sending everything and without
+  /// reporting it (busy, gated, no RPC, over budget, a slot left in conflict).
+  final void Function()? notAllSent;
 
   /// `unawaited(syncNutritionData())` — the coalesced push entry.
   final void Function() schedulePush;
@@ -169,10 +174,21 @@ class NslotSection {
 
   // ------------------------------------------------------------------ push
 
+  /// Completes when nothing holds the ticket: a push that must not become
+  /// "owed" (a sign-out follows) waits for a running pull first.
+  Future<void> whenIdle(String userId) async {
+    if (!_slot.isBusy) return;
+    final gen = _gen;
+    final ticket = _slot.enter();
+    await ticket.turn;
+    _release(ticket, userId, gen);
+  }
+
   /// New-mode push body. Never waits for the ticket: busy → owed.
   Future<bool> pushBody(String userId) async {
     if (_slot.isBusy) {
       _pushOwed[userId] = true;
+      notAllSent?.call();
       return true;
     }
     final gen = _gen;
@@ -185,6 +201,7 @@ class NslotSection {
       final engine = _engine(userId, stale);
       if (!engine.rebaselined) {
         _lowOnce('nslot_push_gated_not_rebaselined', 'user gate closed');
+        notAllSent?.call();
         return true;
       }
       final probe = await _probe(userId);
@@ -192,6 +209,7 @@ class NslotSection {
         // Missing: nothing sent, nothing recorded. Network: outage-shaped,
         // so the retry sweep re-arms (R13 P2-1).
         if (!nslotIsRpcMissing(probe)) reportFailure('sync_nslot_put', probe);
+        notAllSent?.call();
         return true;
       }
       final index = SyncSkipIndex(
@@ -202,6 +220,7 @@ class NslotSection {
         reportFailure: (op, e, st) => reportFailure(op, e),
       );
       final out = await engine.push(index, Stopwatch()..start());
+      if (!out.allSent) notAllSent?.call();
       if (out.rpcMissing) _probeOk = false;
       if (out.stoppedOnBudget && out.confirmedRpcs > 0) {
         _pushOwed[userId] = true;

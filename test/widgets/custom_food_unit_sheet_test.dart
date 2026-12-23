@@ -26,6 +26,7 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/nutrition/widgets/custom_food_sheet.dart';
 import 'package:icanbefitter/features/nutrition/widgets/your_foods_section.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -357,5 +358,7 @@ void main() {
     expect(keyed('custom_food_unit_toggle'), findsOneWidget);
     expect(tester.takeException(), isNull,
         reason: 'M: a fixed-width label row overflows a 320 px column at 1.3x');
+    // The upload and the summary wait for the writes to stop (scale 2b).
+    SyncService.instance.cancelDelayedPushes();
   });
 }
