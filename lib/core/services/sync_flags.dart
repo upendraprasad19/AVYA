@@ -163,6 +163,29 @@ class SyncFlags {
     }
   }
 
+  /// `configBox['disable_gentle_function_retry'] = true`: every Edge Function
+  /// call is sent again after 2, 6 and 12 s, as before scale phase 2a.
+  static bool get gentleFunctionRetryEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_gentle_function_retry') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// `configBox['disable_restore_no_fanout'] = true`: a slow or failing server
+  /// gets the ~30 single reads of the legacy restore on top again.
+  static bool get restoreNoFanoutEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_restore_no_fanout') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for batched telemetry (plan `scale1-telemetry-batching`).
   /// Opt-OUT: `configBox['disable_telemetry_batching'] = true` sends one
   /// `log-client-error` call per event again. An unreadable box means ON. It

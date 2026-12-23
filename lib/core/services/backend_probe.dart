@@ -8,12 +8,15 @@
 /// ONE request per probe: the supabase SDK otherwise retries a GET that is
 /// answered 503/520 — or that throws — three more times (1 s, 2 s, 4 s;
 /// `postgrest` `_executeWithRetry`), and 503 is the real PGRST002 outage shape.
-/// The query therefore opts out with `.retry(enabled: false)`.
+/// The query therefore opts out with `.retry(enabled: false)`, and with
+/// [RequestGate.once] for the gate, which retries in the SDK's place. It never
+/// waits in line: it is what the waiting work is about.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException, SupabaseClient;
 
+import 'request_gate.dart';
 import 'sync_retry_controller.dart' show isOutageShapedFailure;
 
 /// Probes the signed-in user's own `users` row (existing RLS) through [client].
@@ -26,7 +29,8 @@ Future<bool> probeBackendWithClient(SupabaseClient client, String uid) async {
         .limit(1)
         .retry(enabled: false);
     // PostgREST builders are thenables — flatten before awaiting.
-    await Future<dynamic>.value(q);
+    await RequestGate.foreground(
+        () => RequestGate.once(() => Future<dynamic>.value(q)));
     return true;
   } catch (e) {
     // Only a PostgREST error that is NOT outage-shaped means the server

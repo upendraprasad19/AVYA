@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/coach_call_budget.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
@@ -394,6 +395,7 @@ class AiService {
           'client_key': ?clientKey,
           if (clientRetry) 'client_retry': true,
         },
+        maxColdStartRetries: _coachResends,
         budget: budget,
       );
 
@@ -457,6 +459,7 @@ class AiService {
           'message': message,
           'type': 'prediction',
         },
+        maxColdStartRetries: _coachResends,
       );
 
       if (response.status != 200) {
@@ -628,7 +631,16 @@ class AiService {
     required String functionName,
     CoachCallBudget? budget,
   }) =>
-      retryHttpColdStart(invoke, functionName: functionName, budget: budget);
+      retryHttpColdStart(invoke,
+          functionName: functionName,
+          budget: budget,
+          maxColdStartRetries: _coachResends);
+
+  /// Scale phase 2a: a coach turn is sent again ONCE after a gateway error, 12 s
+  /// later. The server knows a re-send only by its text, for 30 s. Null = the
+  /// old three.
+  static int? get _coachResends =>
+      SyncFlags.gentleFunctionRetryEnabled ? 1 : null;
 
   /// The loop behind [_retryHttpColdStart], static so a test can drive it with
   /// an invoker and a sleep (OI-505: an abandoned coach call stops sending).
@@ -638,7 +650,12 @@ class AiService {
     required String functionName,
     CoachCallBudget? budget,
     Future<void> Function(Duration)? sleep,
+    int? maxColdStartRetries,
   }) async {
+    // A capped call waits the LAST step, like `SupabaseService.retryColdStart`.
+    final backoffs = maxColdStartRetries == null
+        ? _httpColdStartBackoffsMs
+        : List.filled(maxColdStartRetries, _httpColdStartBackoffsMs.last);
     final wait = sleep ?? (d) => Future<void>.delayed(d);
     int coldStartAttempt = 0;
     int storageRaceAttempt = 0;
@@ -654,8 +671,8 @@ class AiService {
           _isStorageRaceBody(_bodyAsString(resp));
 
       if (isColdStart) {
-        if (coldStartAttempt >= _httpColdStartBackoffsMs.length) return resp;
-        final backoffMs = _httpColdStartBackoffsMs[coldStartAttempt];
+        if (coldStartAttempt >= backoffs.length) return resp;
+        final backoffMs = backoffs[coldStartAttempt];
         unawaited(ErrorTelemetry.logEvent(
           'edge_function_cold_start_retry',
           message:
@@ -742,6 +759,7 @@ class AiService {
           'snapshot_json': compact,
           'client_key': ?clientKey,
         },
+        maxColdStartRetries: _coachResends,
         budget: budget,
       );
 

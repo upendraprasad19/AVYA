@@ -1131,7 +1131,7 @@ extension SyncServiceNutrition on SyncService {
           reason: 'sync_nutrition_pull_copy_cleanup'));
     } finally {
       if (deleteStarted && !ownerChangedSince(userId)) {
-        NutritionWriteService.invalidateAfterSync();
+        RequestGate.foreground(NutritionWriteService.invalidateAfterSync);
       }
     }
   }
