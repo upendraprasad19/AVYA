@@ -119,6 +119,8 @@ const List<String> childEnvStrippedNames = <String>[
   'RECORD_DIET_FILTER_FIXTURE',
   // OI-702: the target-derivation characterisation fixture's recorder (test/contracts/target_inputs_characterisation_test.dart).
   'RECORD_TARGET_INPUTS_FIXTURE',
+  // AS5c-2: every profile instead of the sample, and the shares in build/ (test/train/volume_step_share_test.dart).
+  'RECORD_VOLUME_STEP_SHARE',
   // Generator step 1A: the plan audit's output directory (a child would write 4,608 plans there).
   'PLAN_AUDIT_OUT',
   // t108: the plan audit's physique focus (a child would audit focus plans under a no-focus label).

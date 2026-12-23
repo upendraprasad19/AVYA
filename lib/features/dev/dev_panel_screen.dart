@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/measurement_flags.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
+import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
@@ -343,6 +344,16 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('enable_learned_next_load = ${next ? 'ON' : 'OFF'}');
   }
 
+  /// AS5c-2: the only door to `enable_learned_volume_step` (default OFF).
+  Future<void> _toggleLearnedVolumeStep() async {
+    final next = !PlanEngineFlags.learnedVolumeStepEnabled;
+    await PlanEngineFlags.debugSetLearnedVolumeStep(next);
+    if (!mounted) return;
+    ref.invalidate(volumeStepCandidateProvider);
+    setState(() {});
+    _toast('enable_learned_volume_step = ${next ? 'ON' : 'OFF'}');
+  }
+
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since
   /// 2026-10-16; this toggle stores `false` as the debug-build kill switch).
   ///
@@ -596,6 +607,12 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn learned TRY OFF'
                         : 'Turn learned TRY ON',
                     () => _toggleLearnedNextLoad(),
+                  ),
+                  _btn(
+                    PlanEngineFlags.learnedVolumeStepEnabled
+                        ? 'Turn the volume step OFF'
+                        : 'Turn the volume step ON (needs suggestions)',
+                    () => _toggleLearnedVolumeStep(),
                   ),
                   // The sheet has no door on demand while the flag is OFF or the
                   // prompt is `none`; this debug-only button reaches it for the

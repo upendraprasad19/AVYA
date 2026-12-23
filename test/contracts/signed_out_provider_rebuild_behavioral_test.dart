@@ -27,6 +27,9 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
+import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -211,6 +214,73 @@ Future<void> _swappedAwayLift() async {
   }
 }
 
+/// Two of three chest sets done in four workouts, and a plan with room.
+Future<void> _chestSetsNotDone() async {
+  HiveUserSession.debugCurrentUidResolverForTests =
+      () => HiveUserSession.currentOwnerFullId;
+  _restoreSettled();
+  await CaptainsLogFlag.debugSet(true);
+  await ProposalsFlag.debugSet(true);
+  await PlanEngineFlags.debugSetLearnedVolumeStep(true);
+  await MigratedKey.write('isPro', true); // PRO cards
+  await _profile(
+      {'fitness_experience': 'beginner', 'primary_goal': 'build_muscle'});
+  await HiveService.instance.userBox.put('progress', {'current_phase': 1});
+  await MigratedKey.write('plan_end_date', '${_today}T00:00:00.000');
+  await HiveService.instance.exerciseBox.put('E002', {
+    'id': 'E002',
+    'name': 'Dumbbell Bench Press',
+    'primary_muscles': ['Chest'],
+    'logging_type': 'weight_reps',
+  });
+  for (final back in const [1, 3, 5, 7]) {
+    final d = DaySwapRules.addDays(_today, -back);
+    final box = HiveService.instance.workoutBox;
+    await box.put('schedule_$d', {
+      'date': d,
+      'phase': 1,
+      'week': 3,
+      'exercises': [
+        {
+          'exercise_id': 'E002',
+          'exercise_name': 'Dumbbell Bench Press',
+          'sets': 3,
+        },
+      ],
+    });
+    await box.put('session_changes_$d', {
+      'type': 'session_changes',
+      'v': 1,
+      'sessions': [
+        {
+          'id': 's$back',
+          'completed_at': '${d}T06:00:00.000Z',
+          'planned': [
+            {
+              'slot': 0,
+              'exercise_id': 'E002',
+              'name': 'Dumbbell Bench Press',
+              'sets': 3,
+            },
+          ],
+          'final': [
+            {
+              'slot': 0,
+              'exercise_id': 'E002',
+              'name': 'Dumbbell Bench Press',
+              'sets': 3,
+              'checked': 2,
+              'warmups': 0,
+              'write_failed': false,
+              'chat': 'none',
+            },
+          ],
+        },
+      ],
+    });
+  }
+}
+
 const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 
 /// Mentions of `authUserIdTokenProvider` per file under lib/ (import and
@@ -339,6 +409,18 @@ List<_Case> _cases() => <_Case>[
         swapAwayCandidateProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(swapAwayCandidateProvider),
+    onSignedIn: _restoreSettled,
+  ),
+  _Case(
+    'volumeStepCandidateProvider (AS5c-2)',
+    volumeStepCandidateProvider,
+    isEmpty: (v) => v == null,
+    seed: _chestSetsNotDone,
+    isSeeded: (v) => v is Proposal && v.key == 't3:Chest:fewer',
+    listen: (c, onError) => c.listen<Proposal?>(
+        volumeStepCandidateProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(volumeStepCandidateProvider),
     onSignedIn: _restoreSettled,
   ),
   _Case(

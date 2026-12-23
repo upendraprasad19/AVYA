@@ -99,6 +99,20 @@ class ProposalCopy {
       ', for a year. It is still used when nothing else fits, and when you '
       'repeat a phase. This plan stays as it is.';
 
+  // ── T3: a muscle whose planned sets are not done (AS5c-2) ──
+  static const String t3Ask = 'ONE SET FEWER';
+
+  /// The last [weeks] weeks, counted per set.
+  static String t3Reason(String muscle, int weeks,
+          {required int planned, required int done}) =>
+      'In the last $weeks weeks you did $done of $planned planned '
+      '${muscle.toLowerCase()} sets.';
+
+  static String t3Change(String muscle, int weeks) =>
+      'For the next $weeks weeks, each new phase plans one set a week less for '
+      '${muscle.toLowerCase()} than it normally would, if the week can spare it. '
+      'This plan, the easy weeks and a repeated phase stay as they are.';
+
   // ── The debug fixture (never in a release build) ──
   static const String fixtureReason =
       'A test suggestion, shown only in a debug build.';

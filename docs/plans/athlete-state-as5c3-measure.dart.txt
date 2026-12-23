@@ -1,0 +1,125 @@
+// Scratch: the card's REAL population: lifts of this plan that read `up` by the real rule on day 21 of the phase,
+// from a synthetic log in which every planned day is done and every lift gains.
+@Timeout(Duration(minutes: 20))
+library;
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/constants/fitness_goals.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/utils/day_key.dart';
+import 'package:icanbefitter/core/utils/e1rm.dart';
+import 'package:icanbefitter/features/train/services/volume_step_reader.dart';
+import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/core_list_selector.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/exercise_selector.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/models.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
+import '../helpers/hive_test_setup.dart';
+
+typedef Prev = Map<int, ({List<String> a, List<String> b})>;
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory tmp;
+  setUpAll(() async {
+    tmp = await setUpHiveForTests();
+    await HiveService.instance.exerciseBox.putAll({
+      for (final r in (jsonDecode(File('assets/data/exercise_library.json').readAsStringSync()) as List).whereType<Map>())
+        r['id'] as String: Map<String, dynamic>.from(r),
+    });
+  });
+  tearDownAll(() => tearDownHiveForTests(tmp));
+  test('measure', () {
+    final repo = ExerciseRepository.instance;
+    final start = DateTime(2027, 1, 4);
+    final gain = double.parse(Platform.environment['M_GAIN']!);
+    final out = <String, List<int>>{};
+    final hs = <String, Map<int, int>>{};
+    void c(String k, bool yes) { final l = out[k] ??= [0, 0]; l[1]++; if (yes) l[0]++; }
+    void hist(String k, int v) { final m = hs[k] ??= {}; m[v] = (m[v] ?? 0) + 1; }
+    for (final goal in [Platform.environment['M_GOAL']!])
+    for (final level in ['beginner', 'intermediate', 'advanced'])
+    for (final tier in ['home_dumbbells', 'full_gym'])
+    for (final days in [2, 3, 4, 5, 6])
+    for (final minutes in [30, 45, 60]) {
+      if (minutes != 60 && days.isOdd) continue; // keep it short
+      Phase gen(int phase, Prev? prev, Set<String> kept, int pos) {
+        ExerciseSelector.debugKept = kept; CoreListSelector.debugPos = pos;
+        final p = PlanGenerator.instance.generateV4(goal: goal, equipment: tier, daysPerWeek: days, phase: phase,
+            experienceLevel: level, injuries: const [], sessionDuration: minutes, previousPhaseByDay: prev, applyVolumeTitration: phase > 1);
+        ExerciseSelector.debugKept = const {};
+        return p;
+      }
+      Prev prevOf(Phase p) {
+        List<String> of(int w, int i) => i < p.weekPlans[w].workoutDays.length ? [for (final e in p.weekPlans[w].workoutDays[i].exercises) e.exerciseName.toLowerCase()] : [];
+        return {for (var i = 0; i < days; i++) i: (a: of(0, i), b: of(1, i))};
+      }
+      Map<String, int> count(Phase p) { final m = <String, int>{}; for (final w in p.weekPlans) { for (final d in w.workoutDays) { for (final e in d.exercises) { m[e.exerciseName] = (m[e.exerciseName] ?? 0) + 1; } } } return m; }
+      List<Map<String, int>> groups(Phase x) => [for (final w in x.weekPlans) () { final m = <String, int>{}; for (final d in w.workoutDays) { for (final e in d.exercises) { for (final g in budgetGroupsOf(repo.getByExactName(e.exerciseName))) { m[g] = (m[g] ?? 0) + e.sets; } } } return m; }()];
+      final byLift = <String, Map<String, BestSet>>{};
+      Prev? prev;
+      for (var phase = 1; phase <= 5; phase++) {
+        final p = gen(phase, prev, const {}, 0);
+        for (var w = 0; w < p.weekPlans.length && w < 4; w++) {
+          for (var i = 0; i < p.weekPlans[w].workoutDays.length; i++) {
+            final date = start.add(Duration(days: (phase - 1) * 28 + w * 7 + i * (7 ~/ days)));
+            for (final e in p.weekPlans[w].workoutDays[i].exercises) {
+              if (repo.getByExactName(e.exerciseName)?['logging_type'] != 'weight_reps') continue;
+              (byLift[e.exerciseName] ??= {})[dayKeyOf(date)] = () { final reps = int.parse(RegExp(r'\d+').firstMatch(e.reps)![0]!); final max = 80.0 * (1 + gain * date.difference(start).inDays / 7); final kg = (max / (1 + reps / 30) / 2.5).floor() * 2.5; return (weight: kg, reps: reps, e1rm: kg * (1 + reps / 30), heaviest: kg, fromSets: true); }();
+            }
+          }
+        }
+        if (phase >= 2) {
+          final now = count(p);
+          final nextLevel = PlanGenerator.effectiveLevel(level, phase + 1);
+          final asks = <int, List<String>>{};
+          for (final d in [10, 21]) {
+            final today = dayKeyOf(start.add(Duration(days: (phase - 1) * 28 + d)));
+            final up = <String, LiftProgress>{};
+            for (final e in byLift.entries) {
+              if (!now.containsKey(e.key) || !repo.isCompoundByExactName(e.key)) continue;
+              if (!CoreListSelector.isCoreAt(repo.getByExactName(e.key)!, nextLevel)) continue;
+              final r = liftProgressOf(e.value, today, plateaued: false);
+              if (r.movement == LiftMovement.up) up[e.key] = r;
+            }
+            asks[d] = (up.keys.toList()..sort((x, y) { final a = up[y]!.loggedDays.compareTo(up[x]!.loggedDays); return a != 0 ? a : x.compareTo(y); }));
+            hist('lifts to choose from, day $d', asks[d]!.length);
+          }
+          final next = gen(phase + 1, prevOf(p), const {}, 0);
+          final n = count(next);
+          for (final l in asks[21]!) c('all up lifts: stay today', n.containsKey(l));
+          final top = asks[21]!.take(3).toList();
+          c('a card', top.isNotEmpty); c('a card in phase $phase', top.isNotEmpty);
+          if (top.isNotEmpty) {
+            for (final l in top) { c('asked lift stays today', n.containsKey(l)); c('stays today $goal', n.containsKey(l)); }
+            c('today loses one of the asked', top.any((l) => !n.containsKey(l))); c('today loses one of the asked, phase $phase', top.any((l) => !n.containsKey(l)));
+            // the ones that would leave, first
+            final leaving = asks[21]!.where((l) => !n.containsKey(l)).take(3).toList();
+            c('some up lift would leave', leaving.isNotEmpty);
+            final kept = {for (final l in top) l.toLowerCase()};
+            for (final pos in [0, 1, 2, 3]) {
+              final k = gen(phase + 1, prevOf(p), kept, pos), kc = count(k);
+              for (final l in top) { c('pos$pos kept', kc.containsKey(l)); hist('pos$pos days in 4 weeks against this phase', (kc[l] ?? 0) - now[l]!); }
+              c('pos$pos changes next', kc.keys.toSet().difference(n.keys.toSet()).isNotEmpty);
+              final ga = groups(k), gb = groups(next);
+              final bottom = SessionBudget.weeklyBand(FitnessGoals.of(goal).planGoal, nextLevel).bottom;
+              for (var w = 0; w < ga.length; w++) { for (final g in {...ga[w].keys, ...gb[w].keys}) {
+                final a = ga[w][g] ?? 0, b = gb[w][g] ?? 0;
+                if (a < bottom && b >= bottom) { c('pos$pos muscle-weeks pushed under', true); c('pos$pos under $g', true); }
+                if (a >= bottom && b < bottom) c('pos$pos muscle-weeks lifted', true);
+                c('pos$pos muscle-weeks at or over today', b >= bottom);
+              } }
+              int least(Phase x) => [for (final w in x.weekPlans) for (final d in w.workoutDays) d.exercises.length].reduce((a, b) => a < b ? a : b);
+              hist('pos$pos least day', least(k) - least(next));
+            }
+          }
+        }
+        prev = prevOf(p);
+      }
+    }
+    for (final e in hs.entries) { print('MEASURE ${e.key}: ${{for (final k in e.value.keys.toList()..sort()) k: e.value[k]}}'); }
+    for (final k in out.keys.toList()..sort()) { print('MEASURE $k: ${out[k]![0]} of ${out[k]![1]} = ${(100 * out[k]![0] / out[k]![1]).round()}%'); }
+  });
+}
