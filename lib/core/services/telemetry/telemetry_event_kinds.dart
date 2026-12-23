@@ -75,6 +75,7 @@ const Set<String> kProductEvents = {
   'restore_completed',
   'restore_op_done',
   'restore_retry',
+  'signout_push_unfinished',
   'restore_started',
   'restoring_missionbrief_overridden_by_local_evidence',
   'sched_restore_kept_unpushed_swap',

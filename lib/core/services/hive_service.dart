@@ -173,6 +173,10 @@ class HiveService with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused) {
       _maybeCompact();
       onAppPaused?.call();
+    } else if (state == AppLifecycleState.hidden) {
+      // Flutter web never sends `paused`. On a phone this comes just before it,
+      // and the second call finds nothing left to send.
+      onAppPaused?.call();
     } else if (state == AppLifecycleState.resumed) {
       onAppResumed?.call();
     }

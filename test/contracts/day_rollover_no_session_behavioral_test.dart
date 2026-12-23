@@ -202,6 +202,36 @@ void main() {
       });
     });
 
+    testWidgets('T8 at midnight the date turns at once, the server work a random moment later, for the same account only',
+        (tester) async {
+      final ref = await captureRef(tester);
+      final roll = DayRolloverObserver.spreadRoll;
+      addTearDown(() => DayRolloverObserver.spreadRoll = roll);
+      DayRolloverObserver.spreadRoll = () => 0.0005; // rank 0.3 s, ensure 0.03 s
+      await tester.runAsync(() async {
+        Future<void> midnight() async {
+          await HiveService.instance.configBox.put('last_known_date', _staleDate);
+          await DayRolloverObserver.instance.debugCheckAndRolloverForTests(spread: true);
+          expect(HiveService.instance.configBox.get('last_known_date'), istTodayStr());
+        }
+
+        await HiveUserSession.openForUser(_user);
+        DayRolloverObserver.instance.init(ref);
+        await midnight();
+        expect(rankCalls, 0);
+        expect(DayRolloverObserver.debugLastEnsure, isNull);
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        expect(rankCalls, 1);
+        expect(DayRolloverObserver.debugLastEnsure, isNotNull);
+        await settle();
+
+        await midnight();
+        await HiveUserSession.closeAll();
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        expect(rankCalls, 1, reason: 'signed out in between');
+      });
+    });
+
     testWidgets('T4 reckonAndNotifyAfterRestore, no owner: no tick, nothing runs',
         (tester) async {
       await tester.runAsync(() async {

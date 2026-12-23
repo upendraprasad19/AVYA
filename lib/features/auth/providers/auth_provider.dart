@@ -1190,6 +1190,7 @@ class AuthNotifier extends Notifier<AuthState2> {
       // `_authRedirect` falls through to the ordinary `!isAuthenticated`
       // branch rather than the wiped-box one. Only the owning run lowers it.
       if (identical(_activeRun, token)) signOutInProgress = false;
+      if (identical(_activeRun, token)) SyncService.instance.endSignOut();
     }
 
     // `notSignedOut` leaves the state alone: the user may still be signed in
@@ -1233,6 +1234,10 @@ class AuthNotifier extends Notifier<AuthState2> {
     // restore the old thread. Bounded to 2 s inside `signOutTimeout`; never
     // throws; the session is still live here (`auth.signOut` runs third).
     final clearMarkerUid = _supabase.currentUser?.id;
+    // Scale phase 2b: a push now waits up to a minute, so the wipe below would
+    // take what was logged just before. At most 10 s, beside the three short
+    // pushes; never throws.
+    final unsent = SyncService.instance.flushForSignOut();
     if (clearMarkerUid != null) {
       try {
         await SyncService.instance
@@ -1263,6 +1268,7 @@ class AuthNotifier extends Notifier<AuthState2> {
         debugPrint('[auth/signOut] card-outcome push skipped: $e');
       }
     }
+    await unsent;
     // The wipe below clears the telemetry queue too. `flush` never throws.
     await ErrorTelemetry.batcher?.flushBeforeWipe();
     await debugTeardownStepHook?.call('clearAllData');

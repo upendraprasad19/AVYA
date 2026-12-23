@@ -14,6 +14,21 @@ library;
 class SignOutCopy {
   const SignOutCopy._();
 
+  /// The question before every sign-out. A sign-out empties the phone.
+  static const String confirm =
+      'Are you sure you want to sign out? Your data is removed from this '
+      'device and comes back when you sign in again.';
+
+  /// While what the cloud does not have yet is sent.
+  static const String savingFirst = 'Saving your latest changes…';
+
+  /// That did not work.
+  static const String unsentQuestion =
+      "Some changes haven't been saved online yet. If you sign out now, they "
+      'are lost. Sign out anyway?';
+  static const String stay = 'STAY SIGNED IN';
+  static const String leaveAnyway = 'Sign Out';
+
   /// The ceiling fired and the bounded identity release hit its bound or
   /// threw (phones only: nothing is bound on web).
   static const String unrecovered =

@@ -19,6 +19,7 @@ extension _PerformSignOut on _ProfileScreenState {
   Future<void> _performSignOut() async {
     // OI-208 C2: a thrown call keeps today's path (the outcome stays
     // `completed`).
+    if (!await confirmUnsentBeforeSignOut(context)) return;
     var outcome = SignOutOutcome.completed;
     try {
       outcome = await ref.read(authNotifierProvider.notifier).signOut();

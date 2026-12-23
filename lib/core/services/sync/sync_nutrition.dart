@@ -169,6 +169,10 @@ extension SyncServiceNutrition on SyncService {
       await syncNutritionDataNow();
       return;
     }
+    if (SyncFlags.syncPushDelayEnabled) {
+      _pushLater(UnsentKind.nutrition);
+      return;
+    }
     await _nutritionCoalescer.trigger(syncNutritionDataNow);
   }
 
@@ -176,6 +180,7 @@ extension SyncServiceNutrition on SyncService {
   /// awaited callers (the sim harness) and internally by [syncNutritionData]'s
   /// coalescer. Pinned by `sync_fanout_contract_test`: MUST call all 3 helpers.
   Future<void> syncNutritionDataNow() async {
+    if (_sealedForSignOut) return;
     try {
       // APK Test #12.7 — fire-and-forget call from
       // NutritionWriteService.logMeal. Same race as syncWorkoutData.
@@ -917,7 +922,8 @@ extension SyncServiceNutrition on SyncService {
   /// [preFetched] (C3 single-call): injected `water_logs` rows; legacy callers
   /// omit it → paginated network read. Plan §4.
   Future<void> _restoreWaterLogs(String userId, String since,
-      {Object? preFetched = _kNoInject}) async {
+      {Object? preFetched = _kNoInject, UnsentMark? mark}) async {
+    final unsent = mark ?? UnsentPushes.fetchMark();
     try {
       final rows = identical(preFetched, _kNoInject)
           ? await _fetchAllRows(
@@ -937,7 +943,10 @@ extension SyncServiceNutrition on SyncService {
         if (totalMl != null && totalMl > 0) {
           // Only restore if local doesn't already have data for this date
           final existing = healthBox.get(key);
-          if (existing == null || existing == 0) {
+          // 0 may be a glass taken back that the cloud has not heard of.
+          if (existing == null ||
+              (existing == 0 &&
+                  !UnsentPushes.protects(UnsentKind.nutrition, unsent))) {
             await healthBox.put(key, totalMl);
           }
         }
