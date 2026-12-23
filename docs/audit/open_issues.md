@@ -8089,13 +8089,3 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: no ref line on stdin means nothing is pushed: leave with 0 before any check. A test with an empty stdin.
 - **Tier**: S (one hook).
 
-## OI-737 — The time picker of the Workout Reminder notification does nothing: no server code reads workout_reminders.time
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-23, from the code at `4864c907a` and live data, not run on a device. The picker writes `notification_preferences.workout_reminders.time` (`notification_settings_screen.dart:202-208`, `:120-127`); its only reader is the same screen (`:99-103`). No Edge Function reads it, and the app schedules no local notification. The same holds for the time of the morning check-in (the push goes by `wake_up_time`) and the day of the weekly recap (always Sunday 20:00 IST): the server reads only `enabled` of these settings
-- **Identified**: 2026-12-23 · filed via mint_oi.sh from branch `as7-server-reminder`
-- **Found**: planning the server part of AS7 (OI-708)
-- **Symptom**: a user picks a time or a day and nothing changes: the workout reminder comes at 21:00 IST whatever the picker says. A stored 18:30 is also the app's default (`profile/screen.dart:287`), so it may never have been chosen. After AS7 is switched on, the workout picker would show a time that differs from the real one (both live rows say 18:30 beside a usual time of 07:00 and 07:29).
-- **Fix** (the plan chooses): the workout row shows and edits the usual training time (`preferred_workout_time`), which AS7 reads, or has no picker; the morning row does the same with `wake_up_time`; the recap row loses its day. It must land before the flip of AS7 (`docs/plans/athlete-state-as7-server-reminder.md` section 9).
-- **Tier**: M (settings screen; a write to the profile).

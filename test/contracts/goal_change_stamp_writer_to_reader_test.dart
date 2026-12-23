@@ -423,7 +423,7 @@ void main() {
       ]);
     });
 
-    test('the flag is read by exactly three product files, once each, plus the debug-only dev panel', () {
+    test('the flag is read by exactly four product files, once each, plus the debug-only dev panel', () {
       const devPanel = 'lib/features/dev/dev_panel_screen.dart';
       final reads = <String, int>{};
       for (final f in libDart()) {
@@ -434,6 +434,8 @@ void main() {
       expect(reads, {
         'lib/features/ai_coach/services/ai_snapshot_builder.dart': 1,
         'lib/features/ai_coach/services/tool_dispatcher.dart': 1,
+        // AS4a-4: the calorie card needs the day the goal last changed.
+        'lib/features/profile/services/burn_correction_flag.dart': 1,
         'lib/features/profile/services/profile_write_service.dart': 1,
       });
     });

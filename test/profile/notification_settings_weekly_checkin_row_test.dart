@@ -8,6 +8,7 @@
 // NotificationPrefsRepository; the repository half is pinned in
 // test/contracts/notification_pro_key_scoping_test.dart).
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/profile/screens/notification_settings_screen.dart';
 import 'package:icanbefitter/features/profile/widgets/profile_row.dart';
@@ -29,7 +30,9 @@ Future<List<Map<String, dynamic>>> _open(
   bool isPro = false,
 }) async {
   final saved = <Map<String, dynamic>>[];
-  await tester.pumpWidget(MaterialApp(
+  // The morning row reads the profile's wake-up time (OI-737).
+  await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
     home: NotificationSettingsScreen(
       notifPrefs: prefs,
       isPro: isPro,
@@ -40,7 +43,7 @@ Future<List<Map<String, dynamic>>> _open(
               : e.value,
       }),
     ),
-  ));
+  )));
   await tester.pump();
   return saved;
 }

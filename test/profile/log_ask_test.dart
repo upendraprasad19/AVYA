@@ -3,7 +3,6 @@
 // come from food days and weigh-ins, not from hand.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
-import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
 import 'package:icanbefitter/features/profile/services/burn_proposal.dart';
 import 'package:icanbefitter/features/profile/services/daily_burn.dart';

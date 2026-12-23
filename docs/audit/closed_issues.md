@@ -8859,3 +8859,15 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 - **Fix** (the plan chooses): in the copy, a `moved` source row becomes a rest row of that date (or the session goes back to its first day and the day it moved to rests), and `_layoutOnChosenDays` counts the same way. Test: a hold after a coach reschedule has as many sessions as the plan's days per week.
 - **Tier**: M (`workout_schedule_write_service.dart`).
 - **Closed**: 2026-12-24 (diagnose `7ad31c`). The copy gives a day the coach moved away a rest day, and the choice of training days counts it as one; tests in `test/contracts/hold_week_mechanic_behavioral_test.dart` and `test/contracts/chosen_training_days_behavioral_test.dart`.
+
+## OI-737 — The time picker of the Workout Reminder notification does nothing: no server code reads workout_reminders.time
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-23, from the code at `4864c907a` and live data, not run on a device. The picker writes `notification_preferences.workout_reminders.time` (`notification_settings_screen.dart:202-208`, `:120-127`); its only reader is the same screen (`:99-103`). No Edge Function reads it, and the app schedules no local notification. The same holds for the time of the morning check-in (the push goes by `wake_up_time`) and the day of the weekly recap (always Sunday 20:00 IST): the server reads only `enabled` of these settings
+- **Identified**: 2026-12-23 · filed via mint_oi.sh from branch `as7-server-reminder`
+- **Found**: planning the server part of AS7 (OI-708)
+- **Symptom**: a user picks a time or a day and nothing changes: the workout reminder comes at 21:00 IST whatever the picker says. A stored 18:30 is also the app's default (`profile/screen.dart:287`), so it may never have been chosen. After AS7 is switched on, the workout picker would show a time that differs from the real one (both live rows say 18:30 beside a usual time of 07:00 and 07:29).
+- **Fix** (the plan chooses): the workout row shows and edits the usual training time (`preferred_workout_time`), which AS7 reads, or has no picker; the morning row does the same with `wake_up_time`; the recap row loses its day. It must land before the flip of AS7 (`docs/plans/athlete-state-as7-server-reminder.md` section 9).
+- **Tier**: M (settings screen; a write to the profile).
+- **Closed**: 2026-12-24, branch `oi737-notification-rows` (diagnose `a3e7d5`). Each row says when its message comes; the morning row shows and sets the profile's wake-up time; the workout and the recap row have no picker. Test `test/contracts/notification_rows_writer_to_reader_test.dart`. The usual training time keeps its one place, Edit Profile; the card R1 offers to set it.

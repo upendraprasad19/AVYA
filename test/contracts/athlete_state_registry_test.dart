@@ -66,7 +66,7 @@ const _ruleFileImporters = <String, Set<String>>{
     _burnCardHome, // AS4a-4: the least movement the app calls one
   },
   'daily_burn.dart': {_burnProviderHome, _logHome, _logTextHome, _burnCardHome},
-  'daily_burn_provider.dart': {_logProviderHome, _proposalsProviderHome},
+  'daily_burn_provider.dart': {_logProviderHome, _proposalsHome},
   'goal_forecast.dart': {_viewHome},
   // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
   // AS1c pattern (OI-719): the usual training weekdays state a fact too.
@@ -105,8 +105,6 @@ const _logTextHome = 'lib/features/profile/services/captains_log_text.dart';
 /// AS4a-1: what the user burns (pure), and its one provider.
 const _burnHome = 'lib/features/profile/services/daily_burn.dart';
 const _burnCardHome = 'lib/features/profile/services/burn_proposal.dart';
-const _proposalsProviderHome =
-    'lib/features/profile/providers/proposals_provider.dart';
 const _burnProviderHome =
     'lib/features/profile/providers/daily_burn_provider.dart';
 const _habitsHome = 'lib/features/profile/services/health_habits.dart';
@@ -994,7 +992,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     expect(callers('dailyBurnOf'), [_burnProviderHome, _burnHome]);
     expect(callers('dailyBurnThisWeek'), [_burnProviderHome, _burnHome]);
     expect(callers('dailyBurnProvider'),
-        [_logProviderHome, _burnProviderHome, _proposalsProviderHome]);
+        [_logProviderHome, _burnProviderHome, _proposalsHome]);
     expect(callers('burnShownFromKg'),
         [_burnProviderHome, 'lib/features/profile/services/calorie_safety.dart']);
     // The energy of a kilogram and the calorie floor have one home each.
@@ -1218,8 +1216,8 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       '$_burnCardHome: LoggingWeek',
       '$_burnCardHome: kGoodLoggingDaysAskPerWeek',
       '$_burnCardHome: meetsLoggingAsk',
-      '$_proposalsProviderHome: kGoodLoggingDaysAskPerWeek',
-      '$_proposalsProviderHome: loggingConsistency',
+      '$_proposalsHome: kGoodLoggingDaysAskPerWeek',
+      '$_proposalsHome: loggingConsistency',
       '$_logProviderHome: loggingConsistency',
       '$_logProviderHome: proteinFullDays', // the same, protein by meal
       '$_logProviderHome: proteinShortFact',
