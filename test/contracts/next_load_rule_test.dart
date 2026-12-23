@@ -268,6 +268,21 @@ void main() {
   });
 
   group('topSetOf', () {
+    test('a weight that is no number is no set', () {
+      for (final bad in ['NaN', 'Infinity', double.nan, double.infinity]) {
+        final top = _top({
+          'weight_kg': 60,
+          'reps_completed': 24,
+          'sets': [
+            {'weight_kg': bad, 'reps': 10},
+            {'weight_kg': 50, 'reps': 8},
+          ],
+        });
+        expect((top?.weight, top?.reps), (50, 8), reason: '$bad');
+        expect(_top({'weight_kg': bad, 'reps_completed': 8}), isNull);
+      }
+    });
+
     test('the heaviest set with its own reps, first of equals', () {
       final t = _top({
         'sets': [

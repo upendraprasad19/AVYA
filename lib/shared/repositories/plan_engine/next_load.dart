@@ -81,7 +81,7 @@ LoggedTopSet? topSetOf(Map log, DateTime date) {
     for (final s in setsRaw) {
       if (s is! Map) continue;
       final w = _toDouble(s['weight_kg']);
-      if (w == null || w <= 0 || w < bestW) continue;
+      if (w == null || !w.isFinite || w <= 0 || w < bestW) continue;
       final reps = _toInt(s['reps_completed'] ?? s['reps']) ?? 0;
       if (w > bestW) {
         bestW = w;
@@ -96,7 +96,7 @@ LoggedTopSet? topSetOf(Map log, DateTime date) {
   if (bestW <= 0) {
     // Older rows without a `sets` array — fall back to top-level fields.
     final w = _toDouble(log['weight_kg']);
-    if (w == null || w <= 0) return null;
+    if (w == null || !w.isFinite || w <= 0) return null;
     bestW = w;
     // `reps_completed` here is cumulative (Σ set reps); a rough proxy.
     bestReps = _toInt(log['reps_completed']) ?? 0;
