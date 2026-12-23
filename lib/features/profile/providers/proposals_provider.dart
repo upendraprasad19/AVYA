@@ -97,7 +97,7 @@ bool _mayAsk(Ref ref, ProposalCode code) =>
     _ownLogsAreBack(ref);
 
 /// The required places of a day that the usual foods must fill at once before
-/// the card comes: from four on a plan holds 1.25 to 5 times as many of them
+/// the card comes: from four on a plan holds 1.25 to 5.3 times as many of them
 /// (measured, docs/plans/athlete-state-as4b2-usual-foods.md).
 const int kUsualFoodsMinPlaces = 4;
 

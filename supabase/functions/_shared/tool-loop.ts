@@ -77,6 +77,7 @@ import {
   refundableFailure,
 } from "./gemini.ts";
 import { type AttemptStatusLike, reportGeminiExhaustion } from "./gemini_failure_alert.ts";
+import { timeLeftMs, TURN_DEADLINE_ALERT_SOURCE, withinTime } from "./chat_turn_limit.ts";
 import {
   AUTO_RUN_INTENT_TYPES,
   COMPLETION_TILE_FC2_AUTO_TEXT,
@@ -189,6 +190,13 @@ export interface ToolLoopOptions {
    * are AUTO. Absent / null = every round AUTO, as before.
    */
   forceFirstTool?: string | null;
+  /**
+   * Scale 2c (`chatDeadlineAt`, _shared/chat_turn_limit.ts): epoch ms after
+   * which no model call and no tool may run. Out of time is a failed model call
+   * like any other (apology + refund, or the queued write's own text). Absent =
+   * no limit, as before.
+   */
+  deadlineAtMs?: number;
 }
 
 export interface ToolLoopResult {
@@ -406,6 +414,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
         maxTokens: 2048,
         requestId: opts.ctx.requestId,
         forcedFunction: round === 0 ? forcedFirst : undefined,
+        deadlineAtMs: opts.deadlineAtMs,
       });
       if (round === 0 && forcedFirst !== undefined) {
         // What was SENT (ai-proxy's size line says what was asked).
@@ -442,9 +451,14 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
       // `tileWillPush()`; otherwise a throw in the summarisation round would
       // apologise and refund over a tile the user is about to see.
       const hadQueuedIntent = intents.length > 0 || tileWillPush();
+      // Scale 2c: no attempt at all = the turn's time was up (a slow database, a
+      // slow tool, earlier rounds), not a Gemini outage. Its own source, so it
+      // neither reads as one nor hides one behind the 30-minute dedup.
+      const noAttempt = (e as { deadlineHit?: boolean } | null)?.deadlineHit === true &&
+        (e as { attemptStatuses?: AttemptStatusLike[] } | null)?.attemptStatuses?.length === 0;
       await reportGeminiExhaustion(
         opts.ctx.sb,
-        "ai_proxy_gemini_exhausted",
+        noAttempt ? TURN_DEADLINE_ALERT_SOURCE : "ai_proxy_gemini_exhausted",
         {
           status: (e as { status?: number | null } | null)?.status ?? null,
           message: (e as { geminiMessage?: string } | null)?.geminiMessage ??
@@ -660,20 +674,14 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
           continue;
         }
 
-        const maxLatency = tool.maxLatencyMs ?? 3000;
-        let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+        const maxLatency = Math.min(tool.maxLatencyMs ?? 3000, timeLeftMs(opts.deadlineAtMs));
+        const readHandler = tool.handler;
 
         try {
-          const data = await Promise.race<unknown>([
-            tool.handler(opts.ctx, parsed.data),
-            new Promise<never>((_, reject) => {
-              timeoutHandle = setTimeout(
-                () => reject(new Error("tool_timeout")),
-                maxLatency,
-              );
-            }),
-          ]);
-          if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+          const data = await withinTime<unknown>(
+            maxLatency,
+            () => readHandler(opts.ctx, parsed.data),
+          );
 
           toolCallsLog.push({
             name: call.name,
@@ -690,7 +698,6 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
             },
           });
         } catch (e) {
-          if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
           const isTimeout = (e as Error)?.message === "tool_timeout";
           toolCallsLog.push({
             name: call.name,
@@ -735,7 +742,12 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
           // intentBuilder is async-capable as of Phase C.1 (logMealByText).
           // `await` here works for both sync and async builders — sync values
           // are wrapped in a resolved promise automatically.
-          const partial = await tool.intentBuilder(parsed.data, opts.ctx);
+          // Scale 2c: a builder that asks the model itself gets the time left.
+          const buildIntent = tool.intentBuilder;
+          const partial = await withinTime(
+            timeLeftMs(opts.deadlineAtMs),
+            () => buildIntent(parsed.data, opts.ctx),
+          );
           const intent: ToolIntent = {
             ...partial,
             id: crypto.randomUUID(),

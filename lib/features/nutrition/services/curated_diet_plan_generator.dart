@@ -388,8 +388,9 @@ class CuratedDietPlanGenerator {
       {for (final c in _poolFor(foodType, strategy, carbTarget).$2) c.id};
 
   /// AS4b-2: how many of the day's required places foods of [usualFoods] can
-  /// fill at once. One walk over the slots, the first that fits, no draw: at
-  /// least what a plan can hold (docs/plans/athlete-state-as4b2-usual-foods.md, D4).
+  /// fill at once. One walk over the slots, the first that fits, no draw. A
+  /// place the food type keeps for egg, meat or fish counts too, so a plan can
+  /// hold fewer (docs/plans/athlete-state-as4b2-usual-foods.md, D4).
   int usualPlaces({
     required FoodType foodType,
     required DietStrategy strategy,

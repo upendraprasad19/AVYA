@@ -23526,7 +23526,7 @@ concepts:
       sends client_retry: true ONLY on its Retry button (AiService.chat, both
       transports, the 401 re-send included) with the turn's client_key (OI-503).
       ai-proxy then reads up to 5 rows of (user, client_key, channel app) BEFORE
-      the 30 s text dedup and the reservation, through _shared/chat_dedup.ts
+      the same-words dedup and the reservation, through _shared/chat_dedup.ts
       resolveKeyedReplay: the newest complete text-only row of the same message
       (not older than 6 h) is replayed through the existing replay_reply branch;
       a pending row younger than 150 s answers 503 in_progress; everything else
@@ -23559,6 +23559,35 @@ concepts:
         semantic: pass-through
         notes: logWriteClaimDetection stays at exactly 2 call sites.
     regression_test: test/contracts/coach_keyed_replay_ef_test.dart
+
+  - concept: coach_pending_guard
+    domain: ai_coach
+    behavioral_test_path: supabase/functions/_shared/chat_dedup_test.ts
+    behavioral_test_path_turn_limit: supabase/functions/_shared/tool-loop_deadline_test.ts
+    description: |
+      Scale 2c (diagnose d7c41e, plan docs/plans/scale2c-coach-deadline.md). A coach
+      message whose first run is still working is not answered twice: ai-proxy's
+      same-words query looks back 75 s and recentRowVerdict answers 503 in_progress
+      for a pending row in it; a finished or failed row counts for 30 s. The 75 s
+      hold because the run itself ends: the tool loop's deadline is 45 s from the
+      request, 60 s at the latest (chatDeadlineAt). Switches (secrets, exactly
+      "true"): DISABLE_CHAT_PENDING_GUARD, DISABLE_CHAT_TURN_LIMIT.
+    writers:
+      - file: supabase/functions/ai-proxy/index.ts
+        line_range: 1-9999
+        method: chat reservation (model_used pending) and its resolution UPDATE
+        notes: The only writer of channel app rows with model_used pending.
+    readers:
+      - file: supabase/functions/_shared/chat_dedup.ts
+        line_range: 1-9999
+        method: recentRowVerdict
+        semantic: in-progress-or-use-or-ignore
+        notes: Judges the query's own row only, never the row a keyed Retry replays.
+      - file: supabase/functions/ai-proxy/index.ts
+        line_range: 1-9999
+        method: the same-words query, before the reservation
+        semantic: pass-through
+    regression_test: supabase/functions/_shared/chat_dedup_test.ts
 
   - concept: cardio_duration_distance
     domain: workout

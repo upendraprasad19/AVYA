@@ -6,7 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/84201721f-review.md
 ---
 
 # Plan-review record: AS4b-2, diet plans from the foods the user often eats, dark

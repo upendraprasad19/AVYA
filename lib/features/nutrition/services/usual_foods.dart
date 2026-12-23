@@ -11,13 +11,17 @@ const Set<String> _notTheFood = {
   'bowl', 'cup', 'plate', 'katori', 'piece', 'small', 'medium', 'large',
 };
 
-const Map<String, String> _sameWord = {'chapati': 'roti', 'chapathi': 'roti'};
+const Map<String, String> _sameWord = {
+  'chapati': 'roti', 'chapathi': 'roti', //
+  'omelette': 'egg', 'omelet': 'egg', 'chaas': 'buttermilk',
+};
 
 /// The words of [name] that say which food it is, each without a plural s, in
 /// order.
 List<String> _wordsOf(String name) => [
-      for (final t in foodTokens(foodNameKey(name)).map(_singular))
-        if (!_notTheFood.contains(t)) _sameWord[t] ?? t,
+      for (final t in foodTokens(foodNameKey(name)))
+        if (!_notTheFood.contains(_singular(t)))
+          _sameWord[t] ?? _sameWord[_singular(t)] ?? _singular(t),
     ];
 
 String _singular(String t) =>
@@ -31,8 +35,9 @@ String _singular(String t) =>
 ///    rice, "onion" is no onion dosa).
 /// Never a guess: a name that fits none of them is not used.
 Set<String> usualCatalogFoods(String name, Map<String, String> catalog) {
-  final (_, family) = foodFamilyOf(name);
   final words = _wordsOf(name);
+  // Its words too: an omelette is an egg.
+  final family = foodFamilyOf(name).$2 ?? foodFamilyOf(words.join(' ')).$2;
   final same = <String>{}, wider = <String>{};
   for (final MapEntry(key: id, value: food) in catalog.entries) {
     final (_, foodFamily) = foodFamilyOf(food);
