@@ -3,6 +3,8 @@
 // docs/plans/athlete-state-as3a-proposals.md, D4. It never writes: a tap goes
 // to [onDecide].
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -14,8 +16,9 @@ import '../services/proposal_catalogue.dart';
 import '../services/proposal_engine.dart';
 
 /// True when the decision was recorded; false (signed out, another owner,
-/// the flag off) lets the user tap again.
-typedef ProposalDecide = bool Function(
+/// the flag off) lets the user tap again. A Future only where the accept first
+/// changes something (T1 moves the plan): the card waits for it.
+typedef ProposalDecide = FutureOr<bool> Function(
     ProposalCode code, String key, ProposalDecisionKind kind,
     {ProposalVariant? variant});
 
@@ -42,16 +45,35 @@ class _ProposalCardState extends State<ProposalCard> {
   /// (code review of PR 595, finding 2) is not a second decision.
   bool _decided = false;
 
+  /// An accept is being carried out: no button answers.
+  bool _running = false;
+
   void _decide(ProposalDecisionKind kind, {ProposalVariant? variant}) {
-    if (_decided) return;
-    _decided = widget.onDecide(_p.code, _p.key, kind, variant: variant);
+    if (_decided || _running) return;
+    final answer = widget.onDecide(_p.code, _p.key, kind, variant: variant);
+    if (answer is bool) {
+      _decided = answer;
+    } else {
+      unawaited(_wait(answer));
+    }
+  }
+
+  Future<void> _wait(Future<bool> answer) async {
+    setState(() => _running = true);
+    var done = false;
+    try {
+      done = await answer;
+    } finally {
+      _decided = done;
+      if (mounted) setState(() => _running = false);
+    }
   }
 
   void _accept(ProposalVariant v) =>
       _decide(ProposalDecisionKind.accepted, variant: v);
 
   Future<void> _notNow() async {
-    if (_decided) return;
+    if (_decided || _running) return;
     final kind = await showModalBottomSheet<ProposalDecisionKind>(
       context: context,
       backgroundColor: AppColors.card,
@@ -73,13 +95,17 @@ class _ProposalCardState extends State<ProposalCard> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: WardButton(
-              key: key, label: label, variant: variant, onPressed: onPressed),
+              key: key,
+              label: label,
+              variant: variant,
+              onPressed: _running ? null : onPressed),
         ),
       );
 
   @override
   Widget build(BuildContext context) {
     final gentle = _p.gentleChange;
+    final ask = _p.askLabel;
     final text = AppTypography.body.copyWith(color: AppColors.textPrimary);
     return WardCard(
       variant: widget.variant,
@@ -92,14 +118,16 @@ class _ProposalCardState extends State<ProposalCard> {
           const SizedBox(height: 6),
           Text(_p.reason, style: text),
           const SizedBox(height: 8),
-          Text(ProposalCopy.fullLine(_p.fullChange),
+          Text(ask == null ? ProposalCopy.fullLine(_p.fullChange) : _p.fullChange,
               style: text.copyWith(color: AppColors.textDim)),
           if (gentle != null)
             Text(ProposalCopy.gentleLine(gentle),
                 style: text.copyWith(color: AppColors.textDim)),
           const SizedBox(height: 4),
           // Full and Gentle weigh the same (decision 20): both outline.
-          _button(ProposalCopy.full, const Key('proposal_full'),
+          _button(
+              _running ? ProposalCopy.moving : ask ?? ProposalCopy.full,
+              const Key('proposal_full'),
               WardButtonVariant.outline, () => _accept(ProposalVariant.full)),
           if (gentle != null)
             _button(

@@ -25,6 +25,8 @@ class Proposal {
     required this.reason,
     required this.fullChange,
     this.gentleChange,
+    this.askLabel,
+    this.payload = const {},
   });
 
   final ProposalCode code;
@@ -41,6 +43,13 @@ class Proposal {
 
   /// What Gentle changes; null for an ask (no step to halve).
   final String? gentleChange;
+
+  /// An ask's own button text (no step to halve, so no FULL): the card then
+  /// shows [fullChange] without the "Full:" in front.
+  final String? askLabel;
+
+  /// What an accept sets and what was there before, stored with it.
+  final Map<String, dynamic> payload;
 }
 
 /// True for a card of the PRO weekly check. Open to everyone: `n5` (a move back

@@ -8,7 +8,8 @@
 // is a UTC calendar date built by `parseDayKey`: day arithmetic on it has no
 // daylight-saving hour, in any device zone.
 //
-// One reader in lib/: the Captain's Log (`captainsLogProvider`, AS2b1).
+// Readers in lib/: the Captain's Log (`captainsLogProvider`, AS2b1) and the
+// training-days suggestion (`training_days_proposal.dart`, AS5b-2).
 import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 
@@ -58,6 +59,10 @@ typedef TrainingPattern = ({
   /// ISO weekday (1 = Monday) to its session days; only weekdays above 0.
   Map<int, int> byWeekday,
 
+  /// ISO weekday to how often it came by from [fromDay] to the last counted
+  /// day; only weekdays above 0.
+  Map<int, int> occurrences,
+
   /// The usual weekdays, ascending ISO weekdays. Can be empty when the fact
   /// is usable: a reader shows the fact only when it is usable AND this is
   /// not empty.
@@ -104,6 +109,7 @@ const TrainingPattern _noToday = (
   spanDays: 0,
   sessions: 0,
   byWeekday: <int, int>{},
+  occurrences: <int, int>{},
   usualWeekdays: <int>[],
   confidence: FactConfidence.notEnoughData,
 );
@@ -141,6 +147,7 @@ TrainingPattern trainingPattern(Iterable<String> sessionDays, String todayKey) {
       spanDays: 0,
       sessions: 0,
       byWeekday: const <int, int>{},
+      occurrences: const <int, int>{},
       usualWeekdays: const <int>[],
       confidence: FactConfidence.notEnoughData,
     );
@@ -193,6 +200,7 @@ TrainingPattern trainingPattern(Iterable<String> sessionDays, String todayKey) {
     spanDays: spanDays,
     sessions: sessions,
     byWeekday: Map.unmodifiable(byWeekday),
+    occurrences: Map.unmodifiable(occurrences),
     usualWeekdays: List.unmodifiable(usual),
     confidence: confidence,
   );

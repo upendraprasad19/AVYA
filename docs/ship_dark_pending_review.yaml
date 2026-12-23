@@ -240,11 +240,13 @@ pending:
       op always runs, one read per sweep. AS5b-2 landing A
       (docs/plans/athlete-state-as5b2-training-days.md): OFF means
       chosenTrainingDays reads preferred_training_days only
-      (test/contracts/chosen_training_days_behavioral_test.dart). FLIP: its own commit
+      (test/contracts/chosen_training_days_behavioral_test.dart). Landing B is
+      the first real card, T1 (it moves schedule rows): its rule is evaluated
+      only while a proposals provider is watched. FLIP: its own commit
       with the full x2 review, bpass: accepted and the founder's go on the
-      words (lib/core/copy/proposal_copy.dart) and the return days; an ask
-      (n6, r1: no Gentle) shows a lone FULL button and a "Full: ..." line,
-      so the landing that first proposes an ask brings its own label.
+      words (lib/core/copy/proposal_copy.dart) and the return days, with T1's limits
+      (a changed week shows after about 6 weeks; no card for more or fewer
+      days than planned); an ask (n6, r1) sets Proposal.askLabel as T1 does.
       DELETION LIST: proposals_flag.dart, the dev-panel row and toggle, the
       condition of the three mount lines (home_screen.dart, captains_log_screen.dart twice),
       the flag's clause in proposal_decisions_provider.dart and in
