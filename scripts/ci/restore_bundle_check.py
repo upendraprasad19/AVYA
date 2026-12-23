@@ -141,6 +141,12 @@ def main(api, anon, service, database):
 
     flag = {"week_rows": True}
     wait_for_rpc(200)
+    for user in (D, A, B, C):
+        started = time.monotonic()
+        status, _, text = rpc(headers(user))
+        print(f"      {user[0]}: the database function alone: {status}, {int((time.monotonic() - started) * 1000)} ms, {len(text)} bytes {text[:60] if len(text) < 200 else ''}")
+        print("      in SQL: " + sql("-c", f"SET ROLE authenticated; SELECT set_config('request.jwt.claims', '{{\"sub\": \"{user}\"}}', false) IS NOT NULL; "
+              "EXPLAIN (ANALYZE, COSTS OFF) SELECT public.restore_bundle()").replace("\n", " | "))
     reload_app(D, flag, "bundle")  # the first call also starts the worker
     one = {A: reload_app(A, flag, "bundle"), B: reload_app(B, flag, "bundle"), C: reload_app(C, flag, "reads"), D: reload_app(D, flag, "bundle")}
     check("NOT-MINE" not in one[A][1], "nothing of B's in A's answer")

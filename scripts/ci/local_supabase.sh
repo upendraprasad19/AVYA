@@ -102,7 +102,12 @@ PY
 
 bundle() {
   eval "$(cd "$WORK" && supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
-  python3 "$ROOT/scripts/ci/restore_bundle_check.py" "$API_URL" "$ANON_KEY" "$SERVICE_ROLE_KEY" "$ADMIN"
+  python3 "$ROOT/scripts/ci/restore_bundle_check.py" "$API_URL" "$ANON_KEY" "$SERVICE_ROLE_KEY" "$ADMIN" && return 0
+  local part
+  for part in rest db edge_runtime; do
+    echo "== the last lines of $part"; docker logs --tail 25 "supabase_${part}_avya-ci" 2>&1 | cut -c1-300 | grep -viE 'key|secret|eyJ' || true
+  done
+  return 1
 }
 
 user() {
