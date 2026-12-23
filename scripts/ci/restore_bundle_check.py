@@ -113,6 +113,32 @@ def main(api, anon, service, database):
     sql("-f", str(pathlib.Path(__file__).with_name("restore_bundle_seed.sql")))
     sql("-c", "ANALYZE")
 
+    # TEMPORARY MEASUREMENTS
+    print("      " + sql("-c", "select string_agg(name || '=' || setting, ' ') from pg_settings where name in ('jit','work_mem','shared_preload_libraries','session_preload_libraries','default_toast_compression','server_version','debug_assertions','shared_buffers')"))
+    m = f"(select * from public.user_saved_meals where user_id = '{C}') r"
+    gen = "(select jsonb_agg(md5(n::text)) items from generate_series(1, %d) n) r"
+    for name, q in {
+        "text of the column": f"select length(items::text) from {m}",
+        "one element count": f"select jsonb_array_length(items) from {m}",
+        "generate 270000": "select pg_column_size(items) from " + gen % 270000,
+        "to_jsonb(column)": f"select pg_column_size(to_jsonb(items)) from {m}",
+        "to_jsonb(row)": f"select pg_column_size(to_jsonb(r)) from {m}",
+        "jsonb_agg(row)": f"select pg_column_size(jsonb_agg(to_jsonb(r))) from {m}",
+        "jsonb_agg(row order)": f"select pg_column_size(jsonb_agg(to_jsonb(r) order by r.created_at, r.id)) from {m}",
+        "build_object": f"select pg_column_size(jsonb_build_object('a', (select jsonb_agg(to_jsonb(r)) from {m})))",
+        "row 27000": "select pg_column_size(to_jsonb(r)) from " + gen % 27000,
+        "row 90000": "select pg_column_size(to_jsonb(r)) from " + gen % 90000,
+        "row 270000 plain": "select pg_column_size(to_jsonb(r)) from " + gen % 270000,
+        "many rows 90000": "select pg_column_size(jsonb_agg(to_jsonb(r))) from (select n id, md5(n::text) t from generate_series(1, 90000) n) r",
+        "many rows 90000 in object": "select pg_column_size(jsonb_build_object('a', (select jsonb_agg(to_jsonb(r)) from (select n id, md5(n::text) t from generate_series(1, 90000) n) r)))",
+        "json row": f"select length(row_to_json(r)::text) from {m}",
+        "json agg in object": f"select length(json_build_object('a', (select json_agg(r) from {m}))::text)",
+        "json many rows 90000": "select length(json_agg(r)::text) from (select n id, md5(n::text) t from generate_series(1, 90000) n) r",
+    }.items():
+        started = time.monotonic()
+        got = sql("-c", q)
+        print(f"      {name}: {int((time.monotonic() - started) * 1000)} ms, {got}")
+
     def headers(user):
         return {"apikey": anon, "Authorization": f"Bearer {tokens[user]}"}
 
