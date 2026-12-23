@@ -24,6 +24,7 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/custom_food_estimator.dart';
 import 'package:icanbefitter/features/nutrition/widgets/custom_food_sheet.dart';
@@ -335,5 +336,7 @@ void main() {
         reason: 'M: macros filled around calories 3x the typed ones');
     expect(tester.widget<Text>(noticeF()).data, contains('differ a lot'));
     await closeSheet();
+    // The upload and the summary wait for the writes to stop (scale 2b).
+    SyncService.instance.cancelDelayedPushes();
   });
 }

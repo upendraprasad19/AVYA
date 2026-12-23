@@ -29,6 +29,12 @@ import 'request_gate.dart';
 class SyncCoalescer {
   bool _inFlight = false;
   bool _dirty = false;
+  bool _foreground = false;
+  Completer<void>? _drain;
+
+  /// Completes when the running pass and everything it still owes are over; at
+  /// once when nothing runs.
+  Future<void> get idle => _drain?.future ?? Future<void>.value();
 
   /// True while a pass is currently running. Exposed for tests + the
   /// app-pause flush (which can skip a flush when a drain is already underway).
@@ -49,18 +55,30 @@ class SyncCoalescer {
   /// fan-out already routes failures to telemetry). A throwing [task] still
   /// clears the in-flight flag via the `finally`, so the coalescer can never
   /// wedge.
-  Future<void> trigger(Future<void> Function() task) async {
+  ///
+  /// [foreground]: somebody waits for it (a sign-out, a coach turn), so it does
+  /// not take its turn at the request gate. Said while a pass runs, it holds for
+  /// the pass after it.
+  Future<void> trigger(Future<void> Function() task,
+      {bool foreground = false}) async {
     if (_inFlight) {
       _dirty = true;
+      _foreground |= foreground;
       return;
     }
     _inFlight = true;
+    _foreground = foreground;
+    final drain = _drain = Completer<void>();
     try {
       do {
         _dirty = false;
+        final inFront = _foreground;
+        _foreground = false;
         try {
           // Nobody waits for it: it takes its turn at the gate (scale phase 2a).
-          await RequestGate.background(task);
+          await (inFront
+              ? RequestGate.foreground(task)
+              : RequestGate.background(task));
         } catch (_) {
           // [task] is expected to handle its own errors (the sync fan-out
           // routes failures to telemetry). Swallow defensively so a throwing
@@ -71,6 +89,8 @@ class SyncCoalescer {
     } finally {
       _inFlight = false;
       _dirty = false;
+      _drain = null;
+      drain.complete();
     }
   }
 }

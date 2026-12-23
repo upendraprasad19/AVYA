@@ -34,6 +34,8 @@ import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/services/template_identity.dart';
 import 'package:icanbefitter/features/auth/models/sign_out_outcome.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
@@ -73,6 +75,10 @@ void main() {
   late List<String> events;
   late String? authUid;
   Completer<void>? logoutGate;
+
+  /// Scale 2b: held writes of rows, and which tables they were for.
+  Completer<void>? writeGate;
+  final writes = <String>[];
   final cleanups = <Completer<void>>[];
 
   String nameOf(String root, String user) =>
@@ -90,6 +96,8 @@ void main() {
     events = <String>[];
     authUid = _a;
     logoutGate = null;
+    writeGate = null;
+    writes.clear();
     AuthNotifier.debugResetRunStateForTests();
     AuthNotifier.debugSignOutCeilings = (
       ceiling: const Duration(milliseconds: 400),
@@ -144,6 +152,10 @@ void main() {
           final gate = logoutGate;
           if (gate != null) await gate.future;
           return http.Response('', 204);
+        }
+        if (request.method != 'GET' && path.contains('/rest/v1/')) {
+          writes.add(path.split('/').last);
+          await writeGate?.future;
         }
         return http.Response('{}', 404, headers: _json);
       }),
@@ -222,6 +234,34 @@ void main() {
     expect(AuthNotifier.signOutInProgress, isFalse);
     expect(events.where((e) => e.startsWith('auth_signout_')), isEmpty,
         reason: 'none of the outcome events fire on the happy path');
+  });
+
+  test('scale 2b: the phone is emptied only after the unsent rows went out',
+      () async {
+    AuthNotifier.debugSignOutCeilings = (
+      ceiling: const Duration(seconds: 15),
+      recovery: const Duration(milliseconds: 300),
+    );
+    const id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    final key = templateKeyFor(id);
+    await HiveService.instance.workoutBox.put(key, {
+      'id': key,
+      'type': 'template',
+      'name': 'mine',
+      'workout_type': 'custom',
+      'exercises': <Object>[],
+    });
+    await SyncService.instance.syncWorkoutData();
+    expect(writes, isEmpty, reason: 'it waits');
+    writeGate = wedge();
+    final out = signOut();
+    await until(() => writes.contains('workout_templates'), 'the push');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(trace, isEmpty, reason: 'nothing is wiped while the push runs');
+    expect(allRows(_a, 'A data'), isTrue);
+    writeGate!.complete();
+    expect(await out, SignOutOutcome.completed);
+    expect(trace, contains('wipe:run'));
   });
 
   test('a) recovered: the network logout wedges AFTER the session is gone; '

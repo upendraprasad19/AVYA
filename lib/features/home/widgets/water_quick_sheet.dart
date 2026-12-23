@@ -475,13 +475,16 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
             ),
             const SizedBox(height: 24),
 
-            // SAVE button
+            // SAVE button. The number the sheet opened with is no new target:
+            // stored as one it would stop following the weight (c8e4f1).
             WardButton(
               label: 'SAVE TARGET',
               variant: WardButtonVariant.primary,
               onPressed: canSave
-                  ? () => Navigator.of(context)
-                      .pop((reset: false, newMl: _typedMl()!))
+                  ? () => Navigator.of(context).pop(
+                      _typedMl() == widget.currentMl
+                          ? null
+                          : (reset: false, newMl: _typedMl()!))
                   : null,
             ),
 

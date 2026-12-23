@@ -8070,3 +8070,25 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: a hold week whose source week (week 3, or week 4 on every fourth hold) had a session the coach moved has that session on two days: one session more than the plan's days per week. The user's chosen training days are then not used for that hold (another number of sessions gives the straight copy). A `dropped` day coming back is right: the user dropped it for one week only.
 - **Fix** (the plan chooses): in the copy, a `moved` source row becomes a rest row of that date (or the session goes back to its first day and the day it moved to rests), and `_layoutOnChosenDays` counts the same way. Test: a hold after a coach reschedule has as many sessions as the plan's days per week.
 - **Tier**: M (`workout_schedule_write_service.dart`).
+
+## OI-735 — A deleted saved meal is never deleted in the cloud, so a full restore brings it back
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-23, from the code at `6e36ab22d`, not run on a device. `NutritionWriteService` deletes the Hive row and starts the ordinary push; `_syncSavedMeals` only upserts the rows that exist, and nothing sends a delete to `user_saved_meals`; `_restoreSavedMeals` adds every cloud row the phone does not have
+- **Identified**: 2026-12-23 · filed via mint_oi.sh from branch `scale2b-delayed-push`
+- **Found**: the plan review of scale phase 2b
+- **Symptom**: a saved meal the user deleted is back after a sign-out and sign-in, or on a new phone.
+- **Fix** (the plan chooses): a pending-delete queue like `PendingTemplateDeletes`, or `deleted_at` on the table; scale phase 4 adds `deleted_at` to the user tables that lack it, so decide it there.
+- **Tier**: M (sync).
+
+## OI-736 — pre-push runs the whole local suite when a branch push has nothing new to send
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-22, seen on the founder's laptop: a second `safe_push.sh` of a branch whose commits were already on the remote ran the full `flutter test` (about 2 h) instead of the branch-push shortcut
+- **Identified**: 2026-12-23 · filed via mint_oi.sh from branch `scale2b-delayed-push`
+- **Found**: landing PR 590 (scale phase 1)
+- **Symptom**: git gives the hook no ref line when nothing is sent, so the hook cannot see that it is a branch push and takes the full path.
+- **Fix**: no ref line on stdin means nothing is pushed: leave with 0 before any check. A test with an empty stdin.
+- **Tier**: S (one hook).

@@ -26,6 +26,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show SignOutScope, FunctionException;
 
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -113,6 +114,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
       // ── Success path ──────────────────────────────────────────────
       // Clear all local Hive data, then sign out server-side.
+      SyncService.instance.cancelDelayedPushes();
       await UserRepository.instance.clearAllData();
       await SupabaseService.instance.client.auth
           .signOut(scope: SignOutScope.global);

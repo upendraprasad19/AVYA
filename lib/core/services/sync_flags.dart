@@ -186,6 +186,17 @@ class SyncFlags {
     }
   }
 
+  /// `configBox['disable_sync_push_delay'] = true`: every write starts its push at
+  /// once again, and unsent rows are not protected (scale phase 2b).
+  static bool get syncPushDelayEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_sync_push_delay') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for batched telemetry (plan `scale1-telemetry-batching`).
   /// Opt-OUT: `configBox['disable_telemetry_batching'] = true` sends one
   /// `log-client-error` call per event again. An unreadable box means ON. It

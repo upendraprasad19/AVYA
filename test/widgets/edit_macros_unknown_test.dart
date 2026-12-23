@@ -29,6 +29,7 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/nutrition/widgets/edit_macros_sheet.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -566,6 +567,8 @@ void main() {
           findsOneWidget,
         );
       }
+      // The upload and the summary wait for the writes to stop (scale 2b).
+      SyncService.instance.cancelDelayedPushes();
     },
   );
 }

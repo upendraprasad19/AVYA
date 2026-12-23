@@ -698,6 +698,7 @@ paths:
   - { glob: "lib/core/services/sync_service.dart", tier: platform }   # push + restore orchestrator
   - { glob: "lib/core/services/sync_queue.dart", tier: platform }   # persistent retry queue for failed writes
   - { glob: "lib/core/services/sync_retry_controller.dart", tier: platform }   # capped, probe-gated push retry (e5b2a9)
+  - { glob: "lib/core/services/delayed_push.dart", tier: platform }   # which rows a restore must leave alone: a mark removed too early loses an unsent edit
   - { glob: "lib/core/services/request_gate.dart", tier: platform }   # every Supabase request passes it: a place that leaks stops all background sync
   - { glob: "lib/core/services/restore_health.dart", tier: platform }   # decides when a full reload is retried: a missing gap or latch overloads the server (6d2f9b)
   - { glob: "lib/core/services/sync_coalescer.dart", tier: platform }   # collapses a burst of triggers into 1-2 passes
