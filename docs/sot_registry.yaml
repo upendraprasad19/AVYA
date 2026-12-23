@@ -12826,7 +12826,7 @@ concepts:
       Every Hive write routes through WorkoutWriteService.upsertScheduled.
     writers:
       - file: lib/core/services/workout_schedule_write_service.dart
-        line_range: 35-439
+        line_range: 35-471
         method: WorkoutScheduleWriteService
     reader_manifest_complete: false
 
@@ -12862,7 +12862,7 @@ concepts:
         line_range: 1260-1284
         method: activeHoldWeeks / activeHoldOrdinalFor / weekIdentity — the seam (no gate since Unit 3D-b; the covered rule lives in _holdDatesByOrdinal / holdOrdinalForDate)
       - file: lib/core/services/workout_schedule_write_service.dart
-        line_range: 118-438
+        line_range: 118-470
         method: holdWeek → stamps is_hold + hold_ordinal (unchanged; the identity is derived from these stamps, so a field rename silently empties every surface below)
     readers:
       - file: lib/features/train/providers/train_provider.dart
@@ -13034,7 +13034,7 @@ concepts:
       docs/plan-reviews/free-tier-hold-findings.md.
     writers:
       - file: lib/core/services/workout_schedule_write_service.dart
-        line_range: 118-438
+        line_range: 118-470
         method: holdWeek → stamps is_hold (bool) + hold_ordinal (int, gap-proof max+1)
     readers:
       - file: lib/core/services/workout_schedule_read_service.dart
@@ -14174,7 +14174,7 @@ concepts:
       gates nothing and moves no money (Hermes L1-F5 / L23-F4).
     writers:
       - file: lib/core/services/workout_schedule_write_service.dart
-        line_range: 118-438
+        line_range: 118-470
         method: holdWeek
         notes: |
           Emitted at the LAST statement of the successful path, so every earlier
