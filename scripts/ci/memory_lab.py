@@ -117,7 +117,7 @@ def mode(name):
         sql("-c", "DO $$ BEGIN IF to_regprocedure('public.restore_bundle()') IS NOT NULL THEN ALTER FUNCTION public.restore_bundle() RENAME TO restore_bundle_away; END IF; END $$")
     else:
         sql("-c", "DO $$ BEGIN IF to_regprocedure('public.restore_bundle()') IS NULL THEN ALTER FUNCTION public.restore_bundle_away() RENAME TO restore_bundle; END IF; END $$")
-        sql("-c", "ALTER FUNCTION public.restore_bundle() " + ("RESET statement_timeout" if name == "single 8s" else "SET statement_timeout = '25s'"))
+        sql("-c", "ALTER FUNCTION public.restore_bundle() " + ("RESET statement_timeout" if name == "single 8s" else "SET statement_timeout = '20s'"))
     want = 404 if name == "reads" else 200
     for _ in range(60):
         sql("-c", "NOTIFY pgrst, 'reload schema'"); time.sleep(1)
@@ -160,5 +160,5 @@ def rounds(title, db_mb, iops, mbps, quiet_hour, scenes, names, times):
         print(f"SUM {title} | {scene:9} | {name:10} | reload average {sum(ok)/max(1,len(ok)):5.1f} s, worst {max(ok or [0]):5.1f} s, {len(ok)} of {len(rows)} worked | others: middle {sum(r[2] for r in rows)/len(rows):5.1f} s, slowest {max(r[3] for r in rows):5.1f} s, failed {sum(r[4] for r in rows)}", flush=True)
 
 
-rounds("today's server", 170, 500, 20, True, (("web", WEB), ("old phone", PHONE), ("few", FEW)), ("reads", "single 25s"), 5)
-rounds("twice the memory", 600, 500, 20, False, (("web", WEB), ("old phone", PHONE), ("few", FEW)), ("reads", "single 25s"), 4)
+rounds("today's server", 170, 500, 20, True, (("web", WEB), ("few", FEW)), ("reads", "single 20s"), 8)
+rounds("even slower", 150, 350, 14, True, (("web", WEB), ("few", FEW)), ("reads", "single 20s"), 4)

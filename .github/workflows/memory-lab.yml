@@ -14,7 +14,7 @@ jobs:
           version: 3.7.0
       - name: Start
         run: |
-          sed -i 's/BUNDLE_TIMEOUT_MS = 12_000/BUNDLE_TIMEOUT_MS = 30_000/' supabase/functions/restore-user-snapshot/restore_bundle.ts
+          sed -i 's/BUNDLE_TIMEOUT_MS = 12_000/BUNDLE_TIMEOUT_MS = 25_000/' supabase/functions/restore-user-snapshot/restore_bundle.ts
           bash scripts/ci/local_supabase.sh up
           bash scripts/ci/local_supabase.sh migrate
           A=postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
