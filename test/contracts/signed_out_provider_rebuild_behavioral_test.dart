@@ -369,8 +369,9 @@ Future<void> _shortBreakfast() async {
     'fat_grams': 66,
   });
   NutritionRepository.instance.reconcileTargetHistory();
+  final today = _today; // read once, as above
   for (var back = 1; back <= 7; back++) {
-    final d = DaySwapRules.addDays(_today, -back);
+    final d = DaySwapRules.addDays(today, -back);
     // The lunch key is `_usualFoods`' own, so its row is replaced.
     for (final (key, meal, protein) in [
       ('nlog_b_$d', 'breakfast', 5),
