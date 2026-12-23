@@ -1,4 +1,6 @@
 // Scale phase 4a-2 (docs/plans/scale4-startup-sync.md): the waiting of an app start for the one full reload.
+import 'dart:io';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/launch_reload.dart';
@@ -155,6 +157,16 @@ void main() {
         r.end(next, RestoreOutcome.success);
         expect(r.running(a), isNull);
       }));
+
+  test('its own clock runs on, whatever the clock of the phone does', () async {
+    final src = File('lib/core/services/launch_reload.dart').readAsStringSync();
+    expect('DateTime.now'.allMatches(src).length, 1, reason: 'only where the steady clock begins');
+    expect(src, contains('_clock = clock ?? _steady;'));
+    final r = LaunchReload<RestoreOutcome>(outcomeOf: (o) => o)..expect(a);
+    expect(r.knows(a), isTrue);
+    r.end(r.started(a), RestoreOutcome.success);
+    expect(await r.settled(a), LaunchReloadEnd.success);
+  });
 
   test('the result reaches everybody who shares the run, and ending twice changes nothing', () => timed((async, r) {
         final run = r.started(a);

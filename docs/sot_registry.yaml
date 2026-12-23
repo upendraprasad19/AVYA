@@ -4598,7 +4598,7 @@ concepts:
         line_range: 1096-1143
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 3343-3391
+        line_range: 3348-3396
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -4862,7 +4862,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2937-3206
+        line_range: 2942-3211
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -4941,7 +4941,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3957-4028
+        line_range: 3962-4033
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -5261,7 +5261,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2676-2918
+        line_range: 2681-2923
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -7590,7 +7590,7 @@ concepts:
           `shouldSettleRestoreMarker` (result.succeeded, no streak-critical
           failure, uid non-null, live uid == uid, Hive owner == uid).
       - file: lib/core/services/sync_service.dart
-        line_range: 2582-2658
+        line_range: 2582-2663
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
@@ -7616,7 +7616,7 @@ concepts:
           a stale failure from the aborted attempt cannot hold the marker closed
           (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3768-3859
+        line_range: 3773-3864
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -9988,7 +9988,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3787-3787
+        line_range: 3792-3792
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -10006,7 +10006,7 @@ concepts:
           copy of the list. prepare() and send() are seams: the production ones
           are SyncService._supabase.ensureFreshToken and _sendQueuedReport.
       - file: lib/core/services/sync_service.dart
-        line_range: 3730-3759
+        line_range: 3735-3764
         method: drainTelemetryQueue
         semantic: pass-through
         fields_read: []
@@ -10088,7 +10088,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3768-3859
+        line_range: 3773-3864
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -16900,7 +16900,7 @@ concepts:
         fields_read: [streak_alerts.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 390-393
+        line_range: 430-433
         method: inline snapshot read
         semantic: flag-check
         fields_read: [workout_reminders.enabled]
@@ -17136,7 +17136,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 3565-3565
+        line_range: 3570-3570
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -17147,7 +17147,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 3593-3597
+        line_range: 3598-3602
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -17157,7 +17157,7 @@ concepts:
           blocks on a citation you shifted). Shifted again by task-20-fix1
           (diagnose a9d3f6, +14 lines, same method) for the same reason.
       - file: lib/core/services/sync_service.dart
-        line_range: 3613-3615
+        line_range: 3618-3620
         method: restoreFailureReason
         semantic: telemetry-reason-split
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
@@ -17173,7 +17173,7 @@ concepts:
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
-        line_range: 3617-3669
+        line_range: 3622-3674
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -21276,11 +21276,11 @@ concepts:
         fields_read: [type, status, completed_at, template_id]
         notes: Today strip-planned, not vetoed, not a ghost, AND fresh; users sorted by last_workout_date, 100-user chunks each read over [its own earliest last_workout_date .. today] (at most 57 days).
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 189-221
+        line_range: 214-251
         method: handler (listed users, today's planned rows, vetoes)
         semantic: flag-check
         fields_read: [type, status, completed_at, workout_name, template_id]
-        notes: Users whose plan lists this Monday (listUsersWithWeek); not vetoed, not a ghost; name from partialDayWorkoutName of today's row (422).
+        notes: Users whose plan lists this Monday (listUsersWithWeek); not vetoed, not a ghost; name from partialDayWorkoutName of today's row (463). The early run (AS7, server_workout_reminder_sends) lists its users from workout_reminder_due instead (216-219).
       - file: supabase/functions/morning-alert/today_facts.ts
         line_range: 76-197
         method: loadMorningFacts (stripDayStatusOf 145, streakIsCurrent 155)
@@ -22145,6 +22145,49 @@ concepts:
       2. A failed push releases the claim; a failed release leaves the lift silent (quiet direction).
       3. A row is deleted by its exact key (eq user_id, eq lift_key), never by an in.(...) list of names.
       4. plateau-alert never reads or writes coach_memory.last_proactive_type (proactive_dedup).
+  - concept: server_workout_reminder_sends
+    domain: ai_coach
+    behavioral_test_path: supabase/functions/workout-window-closing/index_test.ts
+    additional_tests:
+      - supabase/functions/_shared/send_notification_test.ts
+      - test/contracts/workout_reminder_sends_migration_test.dart
+    description: |
+      AS7 (OI-708; plan docs/plans/athlete-state-as7-server-reminder.md; founder decision 21 and three decisions of
+      2026-12-23). The workout reminder about 30 minutes before user_profile.preferred_workout_time, never at or before
+      the wake-up time; every other user keeps the 21:00 push. BUILT SWITCHED OFF: reminder_timing.ts
+      WORKOUT_REMINDER_TIMING_BUILT = false, no cron job, and the evening run makes none of these calls.
+      public.workout_reminder_sends (PK user_id, cascade from users, RLS on with no policy, service role only) holds the
+      last IST day a user's reminder was claimed. The time rule exists once, in the database function
+      workout_reminder_open; the pick (workout_reminder_due) and the claim (workout_reminder_claim) both ask it. The
+      claim is one INSERT ... ON CONFLICT DO UPDATE guarded by sent_day, so two runs cannot both remind.
+      test/sql/workout_reminder_sends_local.sh proves the rule, the claim, the grants and the cascade in docker.
+    writers:
+      - file: supabase/functions/workout-window-closing/index.ts
+        line_range: 470-523
+        method: handler (claim, send, release)
+        notes: The claim is last before the push; only "ok" sends; only a definite refusal ("refused") releases.
+      - file: supabase/functions/workout-window-closing/reminder_timing.ts
+        line_range: 54-96
+        method: claimReminder / releaseReminder
+        notes: rpc workout_reminder_claim and workout_reminder_release, the only writers of the table.
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/workout-window-closing/reminder_timing.ts
+        line_range: 25-52
+        method: dueUsers
+        semantic: derived
+        fields_read: [user_id, usual_minute]
+        notes: rpc workout_reminder_due, paged by the rows received until an empty page. It reads user_profile times, not the table; the table is read only inside the claim.
+    cloud:
+      table: workout_reminder_sends
+      columns: [user_id, sent_day, kind, claimed_at]
+      also_reads: "user_profile (preferred_workout_time, wake_up_time), inside the database functions"
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. No server code outside workout_reminder_open decides when a reminder is due (workout_reminder_due also reads the minutes out of the stored time, for the title's clock).
+      2. A push that may have been delivered (timeout, 408, 5xx, a throw) never releases its claim.
+      3. The early run never reads or writes coach_memory.last_proactive_type (proactive_dedup).
   - concept: partial_day_reminder_count
     domain: ai_coach
     behavioral_test_path: supabase/functions/_shared/partial_day_loader_test.ts
@@ -22182,8 +22225,8 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 357-357
-        method: handler (safeLoad call; pd -> selectWindowClosingMessage at 425 and windowClosingScreen at 437)
+        line_range: 389-389
+        method: handler (safeLoad call; pd -> selectWindowClosingMessage at 468 and windowClosingScreen at 498)
         semantic: aggregated
         fields_read: [left, workoutName]
         notes: The 9 pm push; the screen is /train for a partial user, /ai_coach otherwise.

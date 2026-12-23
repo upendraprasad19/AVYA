@@ -2585,6 +2585,7 @@ class SyncService {
     final going = single && !_restoreCancelled ? launchReload.running(uid) : null;
     if (going != null) return going.result;
     final run = single ? launchReload.started(uid) : null;
+    _progressRowRead = null;
     final healthToken = RestoreHealth.instance.begin(uid);
     RestoreResult? ended;
     try {
@@ -2616,16 +2617,20 @@ class SyncService {
       // OI-287: the swap count is part of the sign-in restore too (a sign-out
       // wiped the phone copy), whatever the restore's result.
       _refreshDaySwapAllowance(force: true);
-      RestoreHealth.instance.end(
-        healthToken,
-        liveUid: _liveUserId,
-        ownerUid: HiveUserSession.currentOwnerFullId,
-        outcome: ended?.outcome,
-        failedOps: ended?.failedOps ?? const {},
-      );
-      // Last: whoever waits goes on with everything above in place.
-      if (run != null) {
-        launchReload.end(run, ended ?? RestoreResult.failed('the restore threw'));
+      try {
+        RestoreHealth.instance.end(
+          healthToken,
+          liveUid: _liveUserId,
+          ownerUid: HiveUserSession.currentOwnerFullId,
+          outcome: ended?.outcome,
+          failedOps: ended?.failedOps ?? const {},
+        );
+      } finally {
+        // Last: whoever waits goes on with everything above in place. Whatever
+        // threw: a run that never ends would hold everybody who shares it.
+        if (run != null) {
+          launchReload.end(run, ended ?? RestoreResult.failed('the restore threw'));
+        }
       }
     }
   }
