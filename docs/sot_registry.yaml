@@ -4739,6 +4739,13 @@ concepts:
           token-derived v_uid (UUID-asserted → else 401); nutrition_log_items +
           template_exercises via parent embed; referral_redemptions dual-FK .or;
           coach_memory 10-col projection. ANY query error → non-200 (no partial 200).
+      - file: supabase/functions/restore-user-snapshot/restore_bundle.ts
+        line_range: 1-9999
+        method: askForBundle (scale phase 4a-1; public.restore_bundle() with the caller's token, all 31 parts in one statement; asked first when the app sends week_rows, the reads below are the way back; a database in trouble answers 500 at once)
+        notes: |
+          Same rows, columns, order and values as the reads: proven on a real database by scripts/ci/restore_bundle_check.py
+          (CI job Supabase Integration Tests); the key lists by test/contracts/restore_bundle_one_statement_test.dart.
+          A read changed in restore_reads.ts or paged_reads.ts needs a new version of the database function.
       - file: supabase/functions/restore-user-snapshot/restore_reads.ts
         line_range: 54-157
         method: READS (the 29 bundle reads, in key order, plus OI-530 Landing B's two week-row reads appended last and read only with the request flag week_rows (WEEK_ROW_READS; without it no request and no key; the client sends the flag on every call since Landing C, kSingleCallRestoreBody), each scoped to v_uid; run by assembleTables with at most RESTORE_READ_CONCURRENCY in flight, tables built by input index; OI-348 B10, a0d5f7). OI-530 Landing D (docs/plans/oi530-landing-d-cleanup.md 3.1; Landing A's singlePlanRead / deriveWorkoutPlan / RESTORE_SINGLE_PLAN_READ_OFF are gone) — the workout_plan slot is a "static" READS kind: always [] for every caller, no request, no timing; assembleTables returns withoutPlanJson(tables), so the user_progress row never carries plan_json; a week_rows: true response is byte-identical to v18's
