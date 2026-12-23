@@ -3,7 +3,7 @@ bug_id: 6d2f9b
 date: 2026-12-23
 batch: restore-honest-result (scale and cost board item 1c)
 status: fixed
-blast_radius: account
+blast_radius: platform
 related_bugs: [b4e7a1, b7e4c1]
 recurrence: "Same class as b4e7a1 (streak_decay_restore_settled_marker): a restore that swallows each step's failure is read as complete by its caller. That fix built the failure collector for ONE reader, the streak marker; the result, the log line and the screen kept saying success. b7e4c1 gave each step its 45 s ceiling and so made a timed-out step end quietly. This fix gives the collector's answer to every reader."
 symptom: |

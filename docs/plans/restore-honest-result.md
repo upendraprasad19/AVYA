@@ -1,6 +1,6 @@
 # A failed reload must not report success (board item 1c)
 
-Status: v3, after review round 2; built. Tier: account or higher (sync, auth screen). Execution: inline. No migration, no Edge Function, no change to how a restore op merges.
+Status: v3, after review round 2; built. Tier: platform (sync, auth screen). Execution: inline. No migration, no Edge Function, no change to how a restore op merges.
 
 ## 1. The defect (confirmed 2026-12-22, code and live data)
 Every step of `restoreFromCloudForUser()` runs in `_safeRestoreOp`, which swallows errors and the 45 s ceiling. Both exits then log
