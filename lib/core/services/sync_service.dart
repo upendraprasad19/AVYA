@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/restore_health.dart';
 import 'package:icanbefitter/core/services/telemetry/telemetry_event_kinds.dart';
 import 'package:icanbefitter/core/services/completed_title_healer.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
@@ -125,19 +126,46 @@ class RestoreResult {
   final bool cancelled;
   final Object? error;
 
+  /// The critical steps (`kStreakCriticalRestoreOpTypes`) that reported a
+  /// failure. Not empty only for [RestoreResult.partial].
+  final Set<String> failedOps;
+
   RestoreResult.success()
       : succeeded = true,
         cancelled = false,
-        error = null;
+        error = null,
+        failedOps = const {};
+
+  /// The run reached its end, but [ops] failed: NOT a success. What the other
+  /// steps brought has landed.
+  RestoreResult.partial(Set<String> ops)
+      : succeeded = false,
+        cancelled = false,
+        error = null,
+        failedOps = Set.unmodifiable(ops);
 
   RestoreResult.cancelled()
       : succeeded = false,
         cancelled = true,
-        error = null;
+        error = null,
+        failedOps = const {};
 
   RestoreResult.failed(this.error)
       : succeeded = false,
-        cancelled = false;
+        cancelled = false,
+        failedOps = const {};
+
+  /// The run reached its end, with or without failed steps: the background heal
+  /// runs, as it always did for both.
+  bool get reachedEnd => succeeded || failedOps.isNotEmpty;
+
+  RestoreOutcome get outcome => succeeded
+      ? RestoreOutcome.success
+      : cancelled
+          ? RestoreOutcome.cancelled
+          : failedOps.isNotEmpty
+              ? RestoreOutcome.partial
+              : RestoreOutcome.failed;
 }
 
 /// Handles background data sync between Hive (local) and Supabase (cloud).
@@ -254,6 +282,8 @@ class SyncService {
     // the 2026-09-17 spurious debit.)
     _restoreSettledUserId = null;
     _lastRestoreWithheldReason = null;
+    // A reload of another account may no longer report.
+    RestoreHealth.instance.ownerChanged(HiveUserSession.currentOwnerFullId);
     // Step 4b (OI-577): per-account custom-food state; up here so nothing
     // below can throw first (the slot reset only clears the tail).
     PendingCustomFoodDeletes.resetForUser();
@@ -2278,10 +2308,13 @@ class SyncService {
   /// sink is a zone value so a concurrent lightweight restore cannot pollute it.
   Future<RestoreResult> restoreFromCloudForUser() async {
     final uid = _liveUserId;
+    final healthToken = RestoreHealth.instance.begin(uid);
+    RestoreResult? ended;
     try {
       final failures = <String>{};
       final result = await RestoreFailureCollector.run(
           failures, () => _restoreFromCloudForUserCore());
+      ended = result;
       if (shouldHealAfterRestore(result)) {
         await healCompletedTitlesAfterRestore();
       }
@@ -2304,6 +2337,13 @@ class SyncService {
       // OI-287: the swap count is part of the sign-in restore too (a sign-out
       // wiped the phone copy), whatever the restore's result.
       _refreshDaySwapAllowance(force: true);
+      RestoreHealth.instance.end(
+        healthToken,
+        liveUid: _liveUserId,
+        ownerUid: HiveUserSession.currentOwnerFullId,
+        outcome: ended?.outcome,
+        failedOps: ended?.failedOps ?? const {},
+      );
     }
   }
 
@@ -2532,10 +2572,7 @@ class SyncService {
       // success path. If client_errors shows restore_started without a
       // matching restore_completed, the user had a silent abort
       // somewhere in steps A-C.
-      unawaited(ErrorTelemetry.logEvent('restore_completed',
-          message: 'userId=${userId.substring(0, 8)} status=success '
-              'total_ms=${swTotal.elapsedMilliseconds} path=$restorePath'));
-      return RestoreResult.success();
+      return _finishRestore(userId, swTotal, restorePath);
     } catch (e) {
       swTotal.stop();
       debugPrint('[SyncService.restoreFromCloudForUser] $e');
@@ -2547,6 +2584,24 @@ class SyncService {
               'total_ms=${swTotal.elapsedMilliseconds} path=$restorePath'));
       return RestoreResult.failed(e);
     }
+  }
+
+  /// The end of a full restore, on both paths. Every step swallows its own
+  /// failure, so the only honest answer is what the steps REPORTED: a critical
+  /// failure makes this a partial restore, never a success.
+  RestoreResult _finishRestore(String userId, Stopwatch sw, String path) {
+    final failed = SyncFlags.restoreHonestResultEnabled
+        ? RestoreFailureCollector.current
+        : const <String>{};
+    final status = failed.isEmpty ? 'success' : 'partial';
+    final suffix =
+        failed.isEmpty ? '' : ' failed=${(failed.toList()..sort()).join(',')}';
+    unawaited(ErrorTelemetry.logEvent('restore_completed',
+        message: 'userId=${userId.substring(0, 8)} status=$status '
+            'total_ms=${sw.elapsedMilliseconds} path=$path$suffix'));
+    return failed.isEmpty
+        ? RestoreResult.success()
+        : RestoreResult.partial(failed);
   }
 
   /// C3 single-call restore (plan `restore-single-call-c3.md` §2/§4/§5).
@@ -2786,10 +2841,7 @@ class SyncService {
 
       if (restoreAbortedFor(userId)) return RestoreResult.cancelled();
       sw.stop();
-      unawaited(ErrorTelemetry.logEvent('restore_completed',
-          message: 'userId=${userId.substring(0, 8)} status=success '
-              'total_ms=${sw.elapsedMilliseconds} path=singlecall'));
-      return RestoreResult.success();
+      return _finishRestore(userId, sw, 'singlecall');
     } catch (e, st) {
       // ANY throw → FAULT. Signal the caller to run the verbatim legacy path
       // THIS pass (H-2 fail-closed; the legacy ops are individually idempotent

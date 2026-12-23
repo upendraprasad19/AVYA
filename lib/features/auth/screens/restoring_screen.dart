@@ -334,7 +334,7 @@ class _RestoringScreenState extends ConsumerState<RestoringScreen> {
       // success so the heals never run on a cancelled/failed restore (partial
       // Hive state) — B-pass F-3.
       unawaited(restoreFuture.then((result) {
-        if (result.succeeded) _healAfterRestoreInBackground();
+        if (result.reachedEnd) _healAfterRestoreInBackground();
       }));
       return;
     }

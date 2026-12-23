@@ -12,13 +12,18 @@ import 'core/services/error_telemetry.dart';
 import 'core/services/nutrition_write_service.dart';
 import 'core/services/rank_service.dart';
 import 'core/services/razorpay_service.dart';
+import 'core/services/restore_health.dart';
 import 'core/services/subscription_service.dart';
+import 'core/services/sync_service.dart';
 import 'core/utils/crashlytics_guard.dart';
 import 'package:flutter/foundation.dart';
 import 'features/ai_coach/providers/ai_coach_provider.dart';
+import 'features/auth/screens/restoring_screen.dart' show restoreAndHealForRetry;
 import 'features/home/providers/home_provider.dart';
 import 'features/nutrition/providers/nutrition_provider.dart';
 import 'features/profile/providers/profile_provider.dart';
+import 'features/train/providers/train_provider.dart' show activeWorkoutProvider;
+import 'features/train/services/active_workout_persistence.dart';
 
 /// Root widget. Uses ConsumerStatefulWidget so it can attach the
 /// [DayRolloverObserver] which needs a [WidgetRef] to invalidate providers.
@@ -30,10 +35,23 @@ class ICanBeFitterApp extends ConsumerStatefulWidget {
 }
 
 class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
+  AppLifecycleListener? _resumeListener;
+
   @override
   void initState() {
     super.initState();
     DayRolloverObserver.instance.init(ref);
+    // A reload that was not complete is tried again, carefully, when the app
+    // comes back. Here and not on Home: Home may not have been opened yet.
+    RestoreHealth.instance.bind(
+      probe: SyncService.instance.probeBackendReachable,
+      restoreAndHeal: restoreAndHealForRetry,
+      busy: () =>
+          ref.read(activeWorkoutProvider).hasInProgressSession &&
+          ActiveWorkoutPersistence.readState() != null,
+    );
+    _resumeListener = AppLifecycleListener(
+        onResume: () => unawaited(RestoreHealth.instance.onResumed()));
     RazorpayService.navigatorKey = AppRouter.navigatorKey;
     // APK Test #12.2 — invalidate subscription-related providers
     // whenever SubscriptionService writes new state to Hive. Without
@@ -84,6 +102,7 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
 
   @override
   void dispose() {
+    _resumeListener?.dispose();
     DayRolloverObserver.instance.dispose();
     AiService.instance.dispose();
     SubscriptionService.onStateChanged = null;
