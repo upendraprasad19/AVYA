@@ -8847,3 +8847,15 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 - **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `review-board-filings` (the external review of `2bba0ee`, tests section; founder: "Yes, file the five entries")
 - **What**: a pull request that changes a migration or an Edge Function is tested against the backend that is ALREADY deployed, so CI proves the new app still works with the old server, never that the new app, the new functions and the new migration work together. That is first seen after the live apply. The per-migration docker rehearsals cover one migration's SQL, not the app against it.
 - **Delivered**: every pull request tests its own migrations and functions on a throwaway database without a live secret. **Not delivered**: building the database from zero (23 of 223 migrations fail; run 51065534511), because the structure now comes from a copy of live. OI-732 holds the ledger lie found on the way.
+
+## OI-734 — The hold week copies a session the coach moved to another day twice
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-23, from the code at `0c73d67a8`, not run on a device. The coach's reschedule leaves the old day as `status: moved` with its `type` and exercises (`tool_dispatcher.dart`, `movedOut`); `holdWeek` (`_holdWeekLocked`) copies the source week and sets `status` from `type` alone (`rest`, else `planned`), so the moved-out day comes back as a planned session beside the day it moved to
+- **Identified**: 2026-12-23 · filed via mint_oi.sh from branch `as5b2-training-days`
+- **Found**: the code review of AS5b-2 landing A (`docs/reviews/0c73d67a8-review.md`, finding 3)
+- **Symptom**: a hold week whose source week (week 3, or week 4 on every fourth hold) had a session the coach moved has that session on two days: one session more than the plan's days per week. The user's chosen training days are then not used for that hold (another number of sessions gives the straight copy). A `dropped` day coming back is right: the user dropped it for one week only.
+- **Fix** (the plan chooses): in the copy, a `moved` source row becomes a rest row of that date (or the session goes back to its first day and the day it moved to rests), and `_layoutOnChosenDays` counts the same way. Test: a hold after a coach reschedule has as many sessions as the plan's days per week.
+- **Tier**: M (`workout_schedule_write_service.dart`).
+- **Closed**: 2026-12-24 (diagnose `7ad31c`). The copy gives a day the coach moved away a rest day, and the choice of training days counts it as one; tests in `test/contracts/hold_week_mechanic_behavioral_test.dart` and `test/contracts/chosen_training_days_behavioral_test.dart`.

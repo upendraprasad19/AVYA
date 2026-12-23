@@ -19,6 +19,7 @@
 
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
@@ -26,11 +27,15 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/app_events_service.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_write_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart' show formatDateKey;
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
+import 'package:icanbefitter/features/ai_coach/services/reschedule_week_planner.dart';
+import 'package:icanbefitter/features/ai_coach/services/tool_dispatcher.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -43,6 +48,8 @@ class _FakePathProvider extends PathProviderPlatform
   @override
   Future<String?> getTemporaryPath() async => _tmp;
 }
+
+final _refProvider = Provider<Ref>((ref) => ref);
 
 void main() {
   late Directory tempDir;
@@ -318,5 +325,182 @@ void main() {
     expect(MigratedKey.read<String>('plan_end_date'),
         rollStart.add(const Duration(days: 6)).toIso8601String(),
         reason: 'exactly one hold — plan_end extended once, not twice');
+  });
+
+  // OI-734: the coach's reschedule leaves the old day as `status: moved` with
+  // its session on it, and the session stands on the new day too.
+  group('a source week the coach changed (OI-734)', () {
+    setUp(() => SyncService.pausedForSimulation = true);
+    tearDown(() => SyncService.pausedForSimulation = false);
+
+    DateTime dayOf(int week, int d) =>
+        planStart.add(Duration(days: (week - 1) * 7 + d));
+
+    /// Mon, Tue, Wed are sessions S0..S2 and the rest are rest days, in the
+    /// shape the plan writer gives both.
+    Future<void> seed(int week) async {
+      for (var d = 0; d < 7; d++) {
+        final session = d < 3;
+        await WorkoutWriteService.instance.upsertScheduled(
+          date: dayOf(week, d),
+          entry: {
+            'date': formatDateKey(dayOf(week, d)),
+            'phase': 1,
+            'week': week,
+            'day_of_week': d,
+            'type': session ? 'workout' : 'rest',
+            'workout_name': session ? 'S$d' : 'Rest Day',
+            'workout_focus': session ? 'Full Body' : 'Recovery & mobility',
+            'exercises': <Map<String, dynamic>>[
+              if (session) {'name': 'Squat', 'sets': 3, 'reps': '5'},
+            ],
+            'week_character': 'Peak',
+            'status': session ? 'planned' : 'rest',
+            'completed_at': null,
+            'is_swapped': false,
+            'original_date': null,
+          },
+          source: WriteSource.planGenerator,
+        );
+      }
+    }
+
+    var intents = 0;
+
+    /// The real coach reschedule; [to] null drops the day.
+    Future<void> coach(int week, int from, int? to) async {
+      // A used intent id is skipped without a word, also across tests.
+      final id = 'oi734-${DateTime.now().microsecondsSinceEpoch}-${intents++}';
+      RescheduleWeekPlanner.instance.cache(id, [
+        RescheduleMove(
+          fromDate: formatDateKey(dayOf(week, from)),
+          toDate: to == null ? null : formatDateKey(dayOf(week, to)),
+          action: to == null ? RescheduleAction.drop : RescheduleAction.move,
+          workoutName: 'S$from',
+        ),
+      ]);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final result = await ToolDispatcher.instance.execute(
+        container.read(_refProvider),
+        ToolIntent(
+          id: id,
+          type: 'reschedule_week',
+          payload: const {},
+          confirmationClass: ConfirmationClass.destructive,
+          previewSummary: 'x',
+          createdAt: DateTime.now(),
+        ),
+      );
+      expect(result.success, isTrue, reason: '$result');
+      expect(rowAt(dayOf(week, from))!['status'],
+          to == null ? 'dropped' : 'moved');
+    }
+
+    /// The hold's seven names, after a hold that starts on 29 June.
+    Future<List<Object?>> hold() async {
+      setTestClockTo(DateTime(2026, 6, 29, 10));
+      expect(await WorkoutScheduleWriteService.instance.holdWeek(),
+          HoldWeekOutcome.written);
+      return [
+        for (var d = 0; d < 7; d++) rowAt(dayOf(5, d))!['workout_name'],
+      ];
+    }
+
+    const rest = 'Rest Day';
+
+    test('a moved session is in the hold once, on its new day', () async {
+      await seed(3);
+      await coach(3, 1, 5);
+      expect(await hold(), ['S0', rest, 'S2', rest, rest, 'S1', rest]);
+      expect(rowAt(dayOf(5, 5))!['status'], 'planned');
+    });
+
+    test('the day it left is the plan\'s own rest day', () async {
+      await seed(3);
+      await coach(3, 1, 5);
+      await hold();
+      // Thursday was a rest day in the plan and is copied; Tuesday is built.
+      Map<String, dynamic> plain(int d) =>
+          Map<String, dynamic>.from(rowAt(dayOf(5, d))!)
+            ..remove('updated_at_ms');
+      expect(plain(1),
+          {...plain(3), 'date': formatDateKey(dayOf(5, 1)), 'day_of_week': 1});
+    });
+
+    test('moved twice: only where it ended', () async {
+      await seed(3);
+      await coach(3, 1, 4);
+      await coach(3, 4, 6);
+      expect(await hold(), ['S0', rest, 'S2', rest, rest, rest, 'S1']);
+    });
+
+    test('moved, then the new day swapped with a rest day: still once',
+        () async {
+      await seed(3);
+      await coach(3, 1, 5);
+      final sat = Map<String, dynamic>.from(rowAt(dayOf(3, 5))!);
+      final sun = Map<String, dynamic>.from(rowAt(dayOf(3, 6))!);
+      for (final (d, row) in [(5, sun), (6, sat)]) {
+        await WorkoutWriteService.instance.upsertScheduled(
+          date: dayOf(3, d),
+          entry: {...row, 'date': formatDateKey(dayOf(3, d)), 'day_of_week': d},
+          source: WriteSource.schedSwap,
+        );
+      }
+      expect(await hold(), ['S0', rest, 'S2', rest, rest, rest, 'S1']);
+    });
+
+    test('a dropped day comes back; no copied row keeps a reschedule stamp',
+        () async {
+      await seed(3);
+      await coach(3, 1, 5);
+      await coach(3, 2, null);
+      expect(await hold(), ['S0', rest, 'S2', rest, rest, 'S1', rest]);
+      for (var d = 0; d < 7; d++) {
+        expect(
+            rowAt(dayOf(5, d))!.keys.where((k) =>
+                '$k'.startsWith('moved_') ||
+                '$k'.startsWith('rescheduled_') ||
+                '$k'.startsWith('dropped_')),
+            isEmpty,
+            reason: 'day $d');
+      }
+    });
+
+    test('the fourth hold reads week 4 the same way', () async {
+      await seed(4);
+      await coach(4, 1, 5);
+      late List<Object?> names;
+      for (var n = 1; n <= 4; n++) {
+        setTestClockTo(DateTime(2026, 6, 29 + (n - 1) * 7, 10));
+        await WorkoutScheduleWriteService.instance.holdWeek();
+      }
+      names = [
+        for (var d = 0; d < 7; d++) rowAt(dayOf(8, d))!['workout_name'],
+      ];
+      expect(names, ['S0', rest, 'S2', rest, rest, 'S1', rest]);
+      expect(rowAt(dayOf(8, 0))!['hold_ordinal'], 4);
+    });
+
+    test('a day already trained in the hold week keeps its row', () async {
+      await seed(3);
+      await coach(3, 1, 5);
+      await WorkoutWriteService.instance.upsertScheduled(
+        date: dayOf(5, 1),
+        entry: {
+          'date': formatDateKey(dayOf(5, 1)),
+          'type': 'workout',
+          'workout_name': 'Trained',
+          'exercises': <Map<String, dynamic>>[],
+          'status': 'completed',
+          'moved_via': 'kept',
+        },
+        source: WriteSource.schedSwap,
+      );
+      expect((await hold())[1], 'Trained');
+      expect(rowAt(dayOf(5, 1))!['moved_via'], 'kept');
+      expect(rowAt(dayOf(5, 1))!['is_hold'], true);
+    });
   });
 }

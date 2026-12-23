@@ -391,6 +391,27 @@ void main() {
         }
       });
 
+      test('a session the coach moved counts once, so the chosen days are '
+          'used (OI-734)', () async {
+        await accept([2, 4, 6]);
+        final box = HiveService.instance.workoutBox;
+        Map at(int d) =>
+            box.get(key(planStart.add(Duration(days: 14 + d)))) as Map;
+        Future<void> put(int d, Map r) =>
+            box.put(key(planStart.add(Duration(days: 14 + d))), r);
+        // Tuesday's session goes to Friday, as the coach's reschedule leaves it.
+        await put(4, {...at(1), 'date': at(4)['date'], 'day_of_week': 4});
+        await put(1, {...at(1), 'status': 'moved', 'moved_to': at(4)['date']});
+        await run();
+        // In week order: Mon S0, Thu S2, Fri S1.
+        expect([for (final n in names()) if (!n.startsWith('Rest')) n],
+            ['S0', 'S2', 'S1']);
+        for (var i = 0; i < 7; i++) {
+          expect(row(i)['type'] == 'workout', [1, 3, 5].contains(i));
+          expect(row(i)['day_of_week'], i);
+        }
+      });
+
       test('the fourth hold copies week 4, on the chosen days', () async {
         await accept([2, 4, 6]);
         final box = HiveService.instance.workoutBox;
