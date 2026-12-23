@@ -129,6 +129,8 @@ The script (B3 deliverable from audit 2026-05-20), read from `deploy_via_api.js`
 
 The deployed payload is also archived under `backups/edge_function_payloads/<fn>/v<version>_<short-sha>.json`, in the checkout the script runs from, so a worktree commits it on its own branch (`<version>` is the Supabase function version the deploy returned; last 3 retained per function). If the version could not be learned, or the deploy's outcome is unknown (a thrown request, an unreadable body, a 5xx), the copy is kept as `vunknown_<sha>_<pid>.json` for manual triage; only a definite rejection (400/401/403/404/409/413/422/429) deletes it. A `vpending_*` file is left only when the deploy process was killed mid-run. Nothing is swept automatically.
 
+**`--rollback` always sends `verify_jwt=true`** (the flag has no place for it). For a function that runs with `false` (`ai-proxy`, the cron functions: read the live value with `list_edge_functions`) deploy the archived payload instead: `node .claude/deploy_via_api.js dedsavbjuwgarrhphgnl <fn> backups/edge_function_payloads/<fn>/v<N>_<sha>.json false --yes` (found 2026-12-23, scale 2c).
+
 ### 3.3 Communicate rollback
 
 Rollback is a production-state change. Document immediately:
