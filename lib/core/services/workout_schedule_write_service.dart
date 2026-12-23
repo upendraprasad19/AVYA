@@ -253,7 +253,10 @@ class WorkoutScheduleWriteService {
         final sourceKey = '$_schedulePrefix${formatDateKey(sourceDate)}';
         final raw = _hive.workoutBox.get(sourceKey);
         if (raw is! Map) continue;
-        entry = Map<String, dynamic>.from(raw);
+        entry = _movedAway(raw)
+            ? _restRowFor(raw)
+            : (Map<String, dynamic>.from(raw)
+              ..removeWhere((k, _) => _rescheduleStamps.contains(k)));
         entry['date'] = formatDateKey(targetDate);
         if (layout != null) entry['day_of_week'] = offset;
         entry['status'] = entry['type'] == 'rest' ? 'rest' : 'planned';
@@ -333,6 +336,35 @@ class WorkoutScheduleWriteService {
     return HoldWeekOutcome.written;
   }
 
+  /// A day whose session the coach moved to another day of its week (OI-734).
+  /// The row keeps its `type` and exercises, and the session stands on the
+  /// other day too, so a copy of both would hold it twice. `moved_to` is not
+  /// read: a later move or day swap can have taken the session further.
+  static bool _movedAway(Map row) => row['status'] == 'moved';
+
+  /// What the coach's reschedule wrote about the source week's own days.
+  static const _rescheduleStamps = {
+    'moved_to',
+    'moved_via',
+    'moved_at',
+    'rescheduled_via',
+    'rescheduled_at',
+    'dropped_via',
+    'dropped_at',
+  };
+
+  /// The rest day in place of [movedAway], in the shape the plan writer gives one
+  /// (`WorkoutScheduleReadService`); date, status and hold stamps: [_holdWeekLocked].
+  static Map<String, dynamic> _restRowFor(Map movedAway) => {
+        'phase': movedAway['phase'],
+        'day_of_week': movedAway['day_of_week'],
+        'type': 'rest',
+        'workout_name': 'Rest Day',
+        'workout_focus': 'Recovery & mobility',
+        'exercises': <Map<String, dynamic>>[],
+        'week_character': movedAway['week_character'],
+      };
+
   /// Which day of the source week each day of the hold takes, or null (day for
   /// day): no chosen days for the profile's days per week, a source row
   /// missing, or a source week with another number of sessions.
@@ -342,7 +374,7 @@ class WorkoutScheduleWriteService {
       final row = _hive.workoutBox.get('$_schedulePrefix'
           '${formatDateKey(sourceWeekStart.add(Duration(days: i)))}');
       if (row is! Map) return null;
-      isSession.add(row['type'] != 'rest');
+      isSession.add(row['type'] != 'rest' && !_movedAway(row));
     }
     final profile = _hive.userBox.get('profile');
     final perWeek = profile is Map ? profile['days_per_week'] : null;
