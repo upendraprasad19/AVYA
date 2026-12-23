@@ -4,8 +4,9 @@ staged_against: feaaea7c86b4f0c99744a32c50d24611700b03f0
 blast_radius: account
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, unawaited_no_error_sink, guard_without_its_mirror, test_vacuity, flag_off_identity]
-findings_count: 10
-verdict: pending
+findings_count: 14
+verdict: accepted
+verdict_note: accepted by the author under the founder's delegation, after a second seat on 072d87027 and with every finding terminal
 ---
 
 # Code Review — feaaea7c8 (AS4b-3, N3 protein meal, PR 618), base 39fd79156
@@ -109,8 +110,33 @@ Not done:
 - Did not verify any live state (no network, no Supabase).
 - No mutant on the Diet Plan screen's layout; the narrow-phone and text-scale review is by reading.
 
+## Second seat (2026-12-23, on 072d87027, the commit with the fixes above)
+
+It got the first seat's "Not done" list and the fixes. 0 P0, 0 P1, 1 P2, 3 P3; the ten answers above hold.
+
+### Finding 11 - P2 - guard_without_its_mirror (layout)
+- **file:line:** lib/shared/widgets/wardroom/ward_button.dart:93-111; lib/core/copy/proposal_copy.dart:136
+- **claim:** `PLAN MORE PROTEIN` is the longest label of the cards, and `WardButton` never wraps: rendered with DM Sans at twice the text size it is 284 px wide in a button of 254 (320 dp) and 294 (360 dp). The app's own font is wider, so it starts earlier.
+- **status:** fixed in the button, for every label of the app (diagnose 4d7b13): one line that shrinks when it does not fit. `test/widgets/wardroom/ward_button_label_fits_test.dart`: the button before the fix reddens 6 of 8.
+
+### Finding 12 - P3 - accessibility
+- **file:line:** lib/features/nutrition/widgets/usual_foods_line.dart:116
+- **claim:** the spoken name `TURN OFF: <line>` repeats the line that was read just before.
+- **status:** no change needed: a screen reader also reaches a button on its own (by control, by touch), and there the name has to say what it turns off
+
+### Finding 13 - P3 - docs
+- **claim:** diagnose 9e27c4 cites line 604, the write is at 616; the nutrition CLAUDE.md row names `configBox` and not the restore.
+- **status:** fixed (both, and the same wrong box in its troubleshooting row)
+
+### Finding 14 - P3 - cost
+- **file:line:** lib/features/profile/providers/proposals_provider.dart:157-163
+- **claim:** with ten years of history (21,900 rows) one rebuild of the candidate takes 25 ms on this server; not measured on a phone.
+- **status:** no change needed: it runs on a change of day, target, saved plan or answer, never per meal; the History screen reads the same rows the same way, and a user with one year has a tenth of them
+
+Its other lines: the words are true for a meal eaten on some days beside a smaller one eaten every day; the two lines and both buttons never overflow at 320, 360 and 430 dp and twice the text size, the buttons never under 44 px; a plan takes as long with the meal as without (96 to 102 ms against 97); the four test files are green in three time zones; the plan's numbers were counted again from the log. Not done by either seat: a timing on a phone, a render of the whole Diet Plan screen.
+
 ## Founder triage notes
 <filled in by founder during triage>
 
 ## Tuning entry
-- **2026-12-23** - blast-radius account - 10 findings; 0 false_alarm; tuning: none (a reason sentence that combines two averages over different day sets is worth a lens line: "the number printed must be over the same set of days as the choice it explains").
+- **2026-12-23** - blast-radius account - 14 findings (10, then 4 by a second seat that got the first one's "Not done" list); 0 false_alarm; tuning: none (a reason sentence that combines two averages over different day sets is worth a lens line: "the number printed must be over the same set of days as the choice it explains").

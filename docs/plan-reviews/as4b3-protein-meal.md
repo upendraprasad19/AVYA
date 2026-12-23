@@ -6,7 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/feaaea7c8-review.md
 ---
 
 # Plan-review record: AS4b-3, diet plans with enough protein at the short meal, dark

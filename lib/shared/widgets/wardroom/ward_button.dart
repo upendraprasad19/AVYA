@@ -102,13 +102,20 @@ class WardButton extends StatelessWidget {
                   leading!,
                   const SizedBox(width: 10),
                 ],
-                Text(
-                  label.toUpperCase(),
-                  style: AppTypography.h3.copyWith(
-                    fontSize: fontSize,
-                    color: fg,
-                    letterSpacing: 2.5,
-                    height: 1,
+                // One line: with large text on a narrow phone it shrinks to the
+                // button instead of being cut at its edge (4d7b13).
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label.toUpperCase(),
+                      style: AppTypography.h3.copyWith(
+                        fontSize: fontSize,
+                        color: fg,
+                        letterSpacing: 2.5,
+                        height: 1,
+                      ),
+                    ),
                   ),
                 ),
                 if (trailing != null) ...[

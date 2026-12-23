@@ -11,7 +11,7 @@ symptom: |
 concept: diet_plan_saved_loaded
 sot_registry_entry: diet_plan_saved_loaded
 writers:
-  - { file: lib/core/services/sync/sync_restore_completeness.dart, method_or_widget: "_restoreSavedDietPlan writes userBox['saved_diet_plan'] through MigratedKey and invalidates nothing", line: 604 }
+  - { file: lib/core/services/sync/sync_restore_completeness.dart, method_or_widget: "_restoreSavedDietPlan writes userBox['saved_diet_plan'] through MigratedKey and invalidates nothing", line: 616 }
 readers:
   - { file: lib/features/nutrition/providers/diet_plan_provider.dart, method_or_widget: "DietPlanNotifier.build (dietPlanProvider)", line: 126 }
 hive_key_prefix: saved_diet_plan

@@ -98,7 +98,7 @@ Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 35 export lines (recount
 | WardInsightQuote | ward_insight_quote.dart | Gradient card with gold quote watermark + `InsightSegment` list |
 | WardDashedBorder | ward_dashed_border.dart | `CustomPaint.foregroundPainter` for "empty / add new" affordances — empty meal slots, "+ Create custom exercise" rows, "Request deep analysis" CTAs. Mirrors handoff `borderStyle: 'dashed'` (1px `accent`-44 / radCard). |
 | **Action** | | |
-| WardButton | ward_button.dart | 4 variants — `primary` (solid gold), `outline` (1px gold), `ghost` (1px `line2`), `danger` (red-tinted). Fraunces w600 uppercase, +2.5 letter-spacing, sharp 2px corners. |
+| WardButton | ward_button.dart | 4 variants — `primary` (solid gold), `outline` (1px gold), `ghost` (1px `line2`), `danger` (red-tinted). Fraunces w600 uppercase, +2.5 letter-spacing, sharp 2px corners. The label is one line and shrinks when it does not fit (4d7b13). |
 | WardChip | ward_chip.dart | 6 `WardChipTone` — neutral / gold / ok / warn / bad / filled (gold-on-navy for the single most-important chip on a screen) |
 | WardRadioRow | ward_radio_row.dart | 44px tap row, 56dp label column, gold left-border when selected |
 | WardToggle | ward_toggle.dart | 36×20 pill toggle, 150ms crossfade |
