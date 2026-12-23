@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/delayed_push.dart';
 import 'package:icanbefitter/core/services/request_gate.dart';
+import 'package:icanbefitter/core/services/launch_reload.dart';
 import 'package:icanbefitter/core/services/restore_health.dart';
 import 'package:icanbefitter/core/services/telemetry/telemetry_event_kinds.dart';
 import 'package:icanbefitter/core/services/completed_title_healer.dart';
@@ -288,6 +289,7 @@ class SyncService {
     // A reload of another account may no longer report.
     RestoreHealth.instance.ownerChanged(HiveUserSession.currentOwnerFullId,
         liveUid: _liveUserId);
+    launchReload.accountChanged(_liveUserId);
     // Step 4b (OI-577): per-account custom-food state; up here so nothing
     // below can throw first (the slot reset only clears the tail).
     PendingCustomFoodDeletes.resetForUser();
@@ -974,6 +976,13 @@ class SyncService {
       HiveUserSession.ensureOpenedForCurrentSession();
 
   // ── Restore cancellation flag ───────────────────────────────
+
+  /// The full reload an app start waits for, and the one a second caller shares.
+  final LaunchReload<RestoreResult> launchReload =
+      LaunchReload(outcomeOf: (result) => result.outcome);
+
+  /// The `user_progress` row the last restore read, for the `sync_epoch` step.
+  ({String uid, List rows})? _progressRowRead;
 
   /// Set to true by [cancelInflightRestore] to abort a running
   /// [restoreFromCloudForUser] call between restore steps.
@@ -2190,12 +2199,18 @@ class SyncService {
   /// Checks if local Hive is empty and restores from Supabase if so.
   /// Called automatically by checkAndSync() on app launch.
   Future<void> _restoreIfNeeded(String userId) async {
+    // Scale phase 4a-2: `/restoring` reads all of this too; wait for it. What
+    // `checkAndSync` pushes afterwards must follow the merged cloud rows.
+    final covered = await _launchReloadCovers(userId);
+
     // Check if there's any workout data locally. If workoutBox has
     // exercise logs or workout logs, the user hasn't reinstalled.
     final hasLocalData = _hasLocalWorkoutHistory();
 
     try {
-      if (!hasLocalData) {
+      if (covered) {
+        debugPrint('[SyncService._restoreIfNeeded] the full reload covers it');
+      } else if (!hasLocalData) {
         await restoreFromCloud(userId);
       } else {
         // F6 · Even when Hive has workout data, pull lightweight pieces that
@@ -2210,9 +2225,37 @@ class SyncService {
       await LegacyGoalHealer.run(userId, liveUid: () => _liveUserId);
     } finally {
       // OI-287: the swap count is part of every launch restore, also one
-      // whose other steps threw (the caller swallows that).
-      _refreshDaySwapAllowance(force: true);
+      // whose other steps threw (the caller swallows that). The full reload
+      // asked for it already.
+      if (!covered) _refreshDaySwapAllowance(force: true);
     }
+  }
+
+  /// Whether the full reload of this app start makes the launch restore
+  /// needless. Waits for it; false at once when none is coming.
+  Future<bool> _launchReloadCovers(String userId) async {
+    if (!SyncFlags.singleLaunchRestoreEnabled || !launchReload.knows(userId)) {
+      return false;
+    }
+    final waited = Stopwatch()..start();
+    final end = await launchReload.settled(userId);
+    // Another account now, or none: nothing may be read for the old one.
+    if (_liveUserId != userId) return true;
+    final covers = switch (end) {
+      LaunchReloadEnd.success => true,
+      // The banner and Retry own an incomplete one; without them (switched off)
+      // this restore stays the second chance it was.
+      LaunchReloadEnd.incomplete => SyncFlags.restoreHonestResultEnabled &&
+          HiveUserSession.currentOwnerFullId == userId,
+      LaunchReloadEnd.never ||
+      LaunchReloadEnd.cancelled ||
+      LaunchReloadEnd.tooLong =>
+        false,
+    };
+    unawaited(ErrorTelemetry.logEvent(
+        covers ? 'launch_restore_joined' : 'launch_restore_second',
+        message: 'reload=${end.name} waited_ms=${waited.elapsedMilliseconds}'));
+    return covers;
   }
 
   /// day-swapper + sync-load Task 20 (spec §5.10 rule 3): the last cloud
@@ -2530,8 +2573,17 @@ class SyncService {
   /// reporting a failure settles the per-account marker that opens the streak
   /// decay persist (b4e7a1). The uid is captured BEFORE awaiting; the failure
   /// sink is a zone value so a concurrent lightweight restore cannot pollute it.
+  ///
+  /// Scale phase 4a-2: a call while a full restore of the same account is going
+  /// shares it instead of reading everything twice. Not one that was cancelled:
+  /// its result would be "cancelled" for a caller that wants the data.
   Future<RestoreResult> restoreFromCloudForUser() async {
     final uid = _liveUserId;
+    final single = uid != null && SyncFlags.singleLaunchRestoreEnabled;
+    final going = single && !_restoreCancelled ? launchReload.running(uid) : null;
+    if (going != null) return going.result;
+    final run = single ? launchReload.started(uid) : null;
+    _progressRowRead = null;
     final healthToken = RestoreHealth.instance.begin(uid);
     RestoreResult? ended;
     try {
@@ -2556,18 +2608,40 @@ class SyncService {
       if (result.succeeded && uid != null) {
         unawaited(syncProposalDecisions(uid));
       }
+      if (single && result.reachedEnd) await _applySyncEpochAfterReload(uid);
       return result;
     } finally {
       // OI-287: the swap count is part of the sign-in restore too (a sign-out
       // wiped the phone copy), whatever the restore's result.
       _refreshDaySwapAllowance(force: true);
-      RestoreHealth.instance.end(
-        healthToken,
-        liveUid: _liveUserId,
-        ownerUid: HiveUserSession.currentOwnerFullId,
-        outcome: ended?.outcome,
-        failedOps: ended?.failedOps ?? const {},
-      );
+      try {
+        RestoreHealth.instance.end(
+          healthToken,
+          liveUid: _liveUserId,
+          ownerUid: HiveUserSession.currentOwnerFullId,
+          outcome: ended?.outcome,
+          failedOps: ended?.failedOps ?? const {},
+        );
+      } finally {
+        // Last: whoever waits goes on with everything above in place. Whatever
+        // threw: a run that never ends would hold everybody who shares it.
+        if (run != null) {
+          launchReload.end(run, ended ?? RestoreResult.failed('the restore threw'));
+        }
+      }
+    }
+  }
+
+  /// The launch restore used to be the only reader of the `sync_epoch` lever.
+  Future<void> _applySyncEpochAfterReload(String uid) async {
+    final read = _progressRowRead;
+    if (read == null || read.uid != uid) return;
+    if (_liveUserId != uid || HiveUserSession.currentOwnerFullId != uid) return;
+    try {
+      await _applySyncEpochFromRestoreRow(read.rows);
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'sync_service_sync_epoch_after_reload'));
     }
   }
 

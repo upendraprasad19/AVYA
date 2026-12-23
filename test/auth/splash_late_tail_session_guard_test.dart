@@ -386,6 +386,8 @@ void main() {
           what: 'the last tail step');
       expect(c.h.log.lines, _sixSteps);
       expect(c.skipSeen, isFalse);
+      expect(c.h.sync.reloadAnnounced, isFalse,
+          reason: 'on /sign-in no reload follows (scale phase 4a-2)');
     });
   });
 

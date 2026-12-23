@@ -789,6 +789,19 @@ class SyncFlags {
     }
   }
 
+  /// `configBox['disable_single_launch_restore'] = true`: an app start reads the
+  /// same tables twice again (`checkAndSync` beside `/restoring`), and a second
+  /// full reload runs beside a first one.
+  static bool get singleLaunchRestoreEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_single_launch_restore') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Test-only setter. Production callers MUST NOT toggle flags in
   /// code — they flip via `configBox.put` from a one-shot migration
   /// or remote-config write only.
