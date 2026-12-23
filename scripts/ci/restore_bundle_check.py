@@ -20,7 +20,7 @@ import time
 import urllib.error
 import urllib.request
 
-A, B, C, D = (f"{x * 8}-0000-4000-8000-{x.rjust(12, '0')}" for x in "abcd")
+A, B, C, D, E = (f"{x * 8}-0000-4000-8000-{x.rjust(12, '0')}" for x in "abcde")
 # The reads give these no full order; everything else must come in the same order.
 NO_ORDER = {"workout_templates", "user_saved_meals", "template_exercises", "nutrition_log_items"}
 
@@ -101,7 +101,7 @@ def main(api, anon, service, database):
 
     admin = {"apikey": service, "Authorization": f"Bearer {service}"}
     tokens = {}
-    for user in (A, B, C, D):
+    for user in (A, B, C, D, E):
         login = {"email": f"{user[0]}@example.com", "password": secrets.token_hex(16)}
         status, _, text = request(f"{api}/auth/v1/admin/users", {"id": user, "email_confirm": True, **login}, admin)
         if status != 200:
@@ -112,32 +112,6 @@ def main(api, anon, service, database):
         tokens[user] = json.loads(text)["access_token"]
     sql("-f", str(pathlib.Path(__file__).with_name("restore_bundle_seed.sql")))
     sql("-c", "ANALYZE")
-
-    # TEMPORARY MEASUREMENTS
-    print("      " + sql("-c", "select string_agg(name || '=' || setting, ' ') from pg_settings where name in ('jit','work_mem','shared_preload_libraries','session_preload_libraries','default_toast_compression','server_version','debug_assertions','shared_buffers')"))
-    m = f"(select * from public.user_saved_meals where user_id = '{C}') r"
-    gen = "(select jsonb_agg(md5(n::text)) items from generate_series(1, %d) n) r"
-    for name, q in {
-        "text of the column": f"select length(items::text) from {m}",
-        "one element count": f"select jsonb_array_length(items) from {m}",
-        "generate 270000": "select pg_column_size(items) from " + gen % 270000,
-        "to_jsonb(column)": f"select pg_column_size(to_jsonb(items)) from {m}",
-        "to_jsonb(row)": f"select pg_column_size(to_jsonb(r)) from {m}",
-        "jsonb_agg(row)": f"select pg_column_size(jsonb_agg(to_jsonb(r))) from {m}",
-        "jsonb_agg(row order)": f"select pg_column_size(jsonb_agg(to_jsonb(r) order by r.created_at, r.id)) from {m}",
-        "build_object": f"select pg_column_size(jsonb_build_object('a', (select jsonb_agg(to_jsonb(r)) from {m})))",
-        "row 27000": "select pg_column_size(to_jsonb(r)) from " + gen % 27000,
-        "row 90000": "select pg_column_size(to_jsonb(r)) from " + gen % 90000,
-        "row 270000 plain": "select pg_column_size(to_jsonb(r)) from " + gen % 270000,
-        "many rows 90000": "select pg_column_size(jsonb_agg(to_jsonb(r))) from (select n id, md5(n::text) t from generate_series(1, 90000) n) r",
-        "many rows 90000 in object": "select pg_column_size(jsonb_build_object('a', (select jsonb_agg(to_jsonb(r)) from (select n id, md5(n::text) t from generate_series(1, 90000) n) r)))",
-        "json row": f"select length(row_to_json(r)::text) from {m}",
-        "json agg in object": f"select length(json_build_object('a', (select json_agg(r) from {m}))::text)",
-        "json many rows 90000": "select length(json_agg(r)::text) from (select n id, md5(n::text) t from generate_series(1, 90000) n) r",
-    }.items():
-        started = time.monotonic()
-        got = sql("-c", q)
-        print(f"      {name}: {int((time.monotonic() - started) * 1000)} ms, {got}")
 
     def headers(user):
         return {"apikey": anon, "Authorization": f"Bearer {tokens[user]}"}
@@ -167,14 +141,8 @@ def main(api, anon, service, database):
 
     flag = {"week_rows": True}
     wait_for_rpc(200)
-    for user in (D, A, B, C):
-        started = time.monotonic()
-        status, _, text = rpc(headers(user))
-        print(f"      {user[0]}: the database function alone: {status}, {int((time.monotonic() - started) * 1000)} ms, {len(text)} bytes {text[:60] if len(text) < 200 else ''}")
-        print("      in SQL: " + sql("-c", f"SET ROLE authenticated; SELECT set_config('request.jwt.claims', '{{\"sub\": \"{user}\"}}', false) IS NOT NULL; "
-              "EXPLAIN (ANALYZE, COSTS OFF) SELECT public.restore_bundle()").replace("\n", " | "))
     reload_app(D, flag, "bundle")  # the first call also starts the worker
-    one = {A: reload_app(A, flag, "bundle"), B: reload_app(B, flag, "bundle"), C: reload_app(C, flag, "reads"), D: reload_app(D, flag, "bundle")}
+    one = {A: reload_app(A, flag, "bundle"), B: reload_app(B, flag, "bundle"), C: reload_app(C, flag, "reads"), D: reload_app(D, flag, "bundle"), E: reload_app(E, flag, "bundle")}
     check("NOT-MINE" not in one[A][1], "nothing of B's in A's answer")
     check("TOO-OLD" not in one[A][1], "nothing older than 2020")
     check("server only" not in one[A][1] and "never be sent" not in one[A][1], "no server-only column, no plan_json")
@@ -188,7 +156,7 @@ def main(api, anon, service, database):
 
     sql("-c", "ALTER FUNCTION public.restore_bundle() RENAME TO restore_bundle_away")
     wait_for_rpc(404)
-    for user in (A, B, C, D):
+    for user in (A, B, C, D, E):
         reads, _ = reload_app(user, flag, "reads")
         check(len(reads) == 31, f"{user[0]}: the reads give 31 keys")
         found = differences(same_form(one[user][0]), same_form(reads))
@@ -202,7 +170,7 @@ def main(api, anon, service, database):
             check(live == sorted(live, reverse=True), "live templates come before deleted ones")
 
     # A database that does not answer in time: an error at once, not 60 more requests.
-    sql("-c", "CREATE FUNCTION public.restore_bundle() RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(60); RETURN '{}'; END $$")
+    sql("-c", "CREATE FUNCTION public.restore_bundle() RETURNS json LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(60); RETURN '{}'; END $$")
     sql("-c", "NOTIFY pgrst, 'reload schema'")
     time.sleep(5)
     started = time.monotonic()

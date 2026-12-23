@@ -56,7 +56,7 @@ void main() {
   });
 
   test('the function reads only, as the signed-in user, and takes no user id', () {
-    expect(sql, contains('FUNCTION public.restore_bundle()\nRETURNS jsonb\nLANGUAGE plpgsql\nSTABLE\nSECURITY INVOKER\n'));
+    expect(sql, contains('FUNCTION public.restore_bundle()\nRETURNS json\nLANGUAGE plpgsql\nSTABLE\nSECURITY INVOKER\n'));
     expect(sql, contains('v_uid    uuid := auth.uid();'));
     expect(sql, contains("SET search_path = public, pg_temp\nSET timezone = 'UTC'\n"));
     final body = sql.substring(sql.indexOf(r'AS $fn$'), sql.indexOf(r'$fn$;'));

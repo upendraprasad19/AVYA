@@ -1,6 +1,6 @@
 -- Two made-up users with rows in every table a reload reads (scripts/ci/restore_bundle_check.py). Throwaway database
 -- only, as supabase_admin: triggers and foreign keys are off while it runs. User A is the one compared; B's rows must
--- never appear in A's answer. Users C (too much data) and D (no rows) need nothing or one row.
+-- never appear in A's answer. C has more than one answer may hold, D has no rows, E has two busy years.
 SET session_replication_role = replica;
 SET client_min_messages = warning;
 
@@ -9,6 +9,7 @@ DECLARE
   a constant uuid := 'aaaaaaaa-0000-4000-8000-00000000000a';
   b constant uuid := 'bbbbbbbb-0000-4000-8000-00000000000b';
   c constant uuid := 'cccccccc-0000-4000-8000-00000000000c';
+  e constant uuid := 'eeeeeeee-0000-4000-8000-00000000000e';
   t0 constant timestamptz := '2026-03-04T05:06:07.891011Z';
   u uuid; tag text; tpl uuid; meal uuid; col record; v text;
 BEGIN
@@ -130,8 +131,19 @@ BEGIN
     VALUES (gen_random_uuid(), b, a, 'INVITED', 7, now());
   UPDATE public.referral_codes SET expires_at = now() - interval '1 day' WHERE user_id = b;
 
-  -- 4. C has one 9 MB row that does not compress.
+  -- 4. C has one 9 MB row, a single list of 270,000 items (jsonb_agg needed 33 s for it).
   INSERT INTO public.user_saved_meals (id, user_id, name, items, created_at)
     SELECT gen_random_uuid(), c, 'huge', jsonb_agg(md5(n::text)), t0 FROM generate_series(1, 270000) n;
+
+  -- 5. E: 730 days of four meals with three foods each, and four workouts of 20 sets a week.
+  INSERT INTO public.nutrition_logs (id, user_id, date, meal_type, rev, updated_at, legacy_rev, created_at, total_calories, total_protein, total_carbs, total_fat, total_fiber)
+    SELECT md5('m' || d || '-' || m)::uuid, e, date '2024-03-01' + d, 'meal ' || m, 1, t0, 0, t0 - (730 - d) * interval '1 day', 512.5, 31.25, 60, 14.5, 7.75
+    FROM generate_series(0, 729) d, generate_series(1, 4) m;
+  INSERT INTO public.nutrition_log_items (id, log_id, item_index, food_name, quantity_g, calories, protein, carbs, fat, fiber, created_at, entry_key)
+    SELECT gen_random_uuid(), md5('m' || d || '-' || m)::uuid, i, 'Moong dal chilla with paneer ' || i, 120.5, 170.8, 10.4, 20, 4.8, 2.6, t0, md5(d || '-' || m || '-' || i)
+    FROM generate_series(0, 729) d, generate_series(1, 4) m, generate_series(0, 2) i;
+  INSERT INTO public.workout_log_sets (id, user_id, workout_log_id, exercise_id, set_number, weight_kg, reps, completed_at, created_at)
+    SELECT gen_random_uuid(), e, md5('w' || w)::uuid, 'exercise-' || (s % 5), s, 42.5, 10, t0 - w * interval '40 hours', t0
+    FROM generate_series(1, 416) w, generate_series(1, 20) s;
 END;
 $seed$;
