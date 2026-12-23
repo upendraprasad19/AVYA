@@ -64,6 +64,19 @@ pending:
   #     biases toward LIFTING)"
   # So enable_readiness flips FIRST or those two are inert-to-wrong.
 
+  - flag: WORKOUT_REMINDER_TIMING_BUILT
+    branch: as7-server-reminder
+    build_commit: null
+    build_date: 2026-12-23
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS7 (OI-708), plan docs/plans/athlete-state-as7-server-reminder.md: a server constant in
+      workout-window-closing/reminder_timing.ts, not an app flag (kill switch DISABLE_WORKOUT_REMINDER_TIMING).
+      The build had three plan reviews. Before the flip: (1) OI-737, the dead time picker, is resolved in the app;
+      (2) the founder wants it on now rather than with R1's card; (3) the cron job goes live first, then the deploy
+      without the constant, each with its own founder go; (4) the flip has its own two reviews.
+
   - flag: enable_body_measurements
     branch: coach-measurement-sheet-ui
     build_commit: dcde6ac6
