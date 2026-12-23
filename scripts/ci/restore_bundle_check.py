@@ -169,6 +169,54 @@ def main(api, anon, service, database):
             live = [t["deleted_at"] is None for t in one[A][0]["workout_templates"]]
             check(live == sorted(live, reverse=True), "live templates come before deleted ones")
 
+    # TEMPORARY: broken versions, each must be noticed.
+    source = (pathlib.Path(__file__).parents[2] / "supabase/local/drafts/restore_bundle.sql").read_text("utf-8")
+    source = source[source.index("CREATE FUNCTION"):source.index("COMMENT ON")].replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION")
+    base = {u: reload_app(u, flag, "reads")[0] for u in (A, B)}
+    mutants = [
+        ("no change", "", ""),
+        ("old workout logs", "FROM public.workout_logs r WHERE r.user_id = v_uid AND r.created_at >= v_since)", "FROM public.workout_logs r WHERE r.user_id = v_uid)"),
+        ("steps > instead of >=", "FROM public.daily_steps r WHERE r.user_id = v_uid AND r.date >= v_since::date", "FROM public.daily_steps r WHERE r.user_id = v_uid AND r.date > v_since::date"),
+        ("53 weeks", "LIMIT 52", "LIMIT 53"),
+        ("999 messages", "LIMIT 1000", "LIMIT 999"),
+        ("the oldest messages", "ORDER BY created_at DESC, id DESC LIMIT 1000", "ORDER BY created_at, id LIMIT 1000"),
+        ("plan_json sent", "to_jsonb(r) - 'plan_json'", "to_jsonb(r)"),
+        ("template user filter (row security still hides it)", " AND t.user_id = v_uid", ""),
+        ("template deleted_at", "'deleted_at', t.deleted_at", "'deleted_at', NULL"),
+        ("expired code", " AND expires_at > now()", ""),
+        ("invited-by missing", " OR referee_id = v_uid", ""),
+        ("local time zone", "SET timezone = 'UTC'", "SET timezone = 'Asia/Kolkata'"),
+        ("coach column missing", "why_now, ", ""),
+        ("no tie-break", "json_agg(r ORDER BY r.completed_at, r.created_at, r.id), '[]')\n      FROM public.workout_log_sets", "json_agg(r ORDER BY r.completed_at, r.created_at), '[]')\n      FROM public.workout_log_sets"),
+        ("weeks backwards", "ORDER BY w.week_start", "ORDER BY w.week_start DESC"),
+        ("199 notifications", "LIMIT 200", "LIMIT 199"),
+        ("redemption column missing", "days_granted_each, ", ""),
+        ("deleted templates first", "x.deleted_at NULLS FIRST", "x.deleted_at NULLS LAST"),
+        ("no foods in a meal", "WHERE i.log_id = r.id", "WHERE false"),
+    ]
+    first = True
+    for name, old_text, new_text in mutants:
+        if name != "no change" and source.count(old_text) != 1:
+            print(f"MUT   {name}: NOT APPLIED ({source.count(old_text)})")
+            continue
+        path = pathlib.Path("/tmp/mutant.sql")
+        path.write_text(source.replace(old_text, new_text) if old_text else source, "utf-8")
+        sql("-f", str(path))
+        if first:
+            sql("-c", "GRANT EXECUTE ON FUNCTION public.restore_bundle() TO authenticated")
+            wait_for_rpc(200)
+            first = False
+        noticed = []
+        for u in (A, B):
+            status, _, text = rpc(headers(u))
+            got = json.loads(text, parse_float=decimal.Decimal)
+            noticed += differences(same_form(got), same_form(base[u])) if status == 200 else [f"status {status}"]
+            if u == A and status == 200:
+                live = [t["deleted_at"] is None for t in got["workout_templates"]]
+                noticed += [] if live == sorted(live, reverse=True) else ["deleted templates first"]
+        print(f"MUT   {name}: {'noticed ' + str(len(noticed)) + ' ' + noticed[0][:110] if noticed else 'NOT NOTICED'}")
+    sql("-c", "DROP FUNCTION public.restore_bundle()")
+
     # A database that does not answer in time: an error at once, not 60 more requests.
     sql("-c", "CREATE FUNCTION public.restore_bundle() RETURNS json LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(60); RETURN '{}'; END $$")
     sql("-c", "NOTIFY pgrst, 'reload schema'")
