@@ -264,6 +264,27 @@ pending:
       put_last_exercises.dart, the OFF half of
       the tests above.
 
+  - flag: enable_learned_diet_plan
+    branch: as4b2-own-foods
+    build_commit: null
+    build_date: 2026-12-23
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS4b-2, N4 "diet plans from foods you eat often", plan docs/plans/athlete-state-as4b2-usual-foods.md (full x2
+      plan review and a confirming pass; B-pass before the merge). OFF (default), or with enable_proposals OFF: no
+      card, no line on the Diet Plan screen, and every plan as before
+      (test/contracts/usual_foods_in_diet_plan_writer_to_reader_test.dart, the goldens of
+      curated_diet_plan_strategy_test.dart). NOT behind the flag: the food families of the Top foods list (cottage
+      cheese is Paneer; milk tea, dairy milk, milk cake, fish oil, soy sauce and dal moth have none). The accepts sync
+      and the switch is per device, which principle 6 allows only because the debug dev panel is its one writer.
+      ORDER: with or after enable_proposals. FLIP: its own commit with the full x2 review, bpass: accepted and the
+      founder's go on the words (n4Reason, n4Change, n4Ask, n4Done, usualFoodsLine, usualFoodsNone, usualFoodsOff,
+      nameN4 in proposal_copy.dart) and the limits: 7 days in 28, 3 days a food, 4 places; 1.25 to 5.3 times as many
+      of the user's foods, protein on Low carb up to 0.05 of the target lower on average.
+      DELETION LIST: learned_diet_plan_flag.dart (the legacy generator's clause goes with the generator), the
+      dev-panel button, the OFF half of the test.
+
   - flag: enable_learned_volume_step
     branch: as5c2-volume-step
     build_commit: null

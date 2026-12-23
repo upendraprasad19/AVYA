@@ -102,6 +102,11 @@ class DietPlanInputs {
   final DietStrategy strategy;
   final double? carbTarget;
 
+  /// AS4b-2: catalog foods the user often eats (`usual_foods.dart`). The
+  /// curated generator holds more of them; empty (the default) leaves every
+  /// plan as it was. The legacy generator does not read it.
+  final Set<String> usualFoods;
+
   const DietPlanInputs({
     required this.calorieTarget,
     required this.proteinTarget,
@@ -110,6 +115,7 @@ class DietPlanInputs {
     this.seed,
     this.strategy = DietStrategy.balanced,
     this.carbTarget,
+    this.usualFoods = const {},
   });
 }
 

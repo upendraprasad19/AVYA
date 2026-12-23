@@ -223,11 +223,13 @@ Map<String, String> _dartSources(String root) => {
 const _historyHome = 'lib/features/nutrition/services/nutrition_history.dart';
 const _viewsHome =
     'lib/features/nutrition/services/nutrition_history_views.dart';
+const _usualFoodsHome =
+    'lib/features/nutrition/services/usual_foods_for_plan.dart';
 const _mealsForDayHome =
     'lib/features/nutrition/repositories/nutrition_repository.dart';
 
 /// The names AS1b4 adds. In `lib/`, outside the two files that define them,
-/// only the Captain's Log (AS2b1) may use one. Three field names are
+/// only the Captain's Log (AS2b1) and the usual foods (AS4b-2) may use one. Three field names are
 /// ordinary words and are left out: `weeks` (a field of a record that only
 /// `loggingConsistency` gives, so a reader of it names something in this
 /// list), and `favourites` and `days` (fields of `TopFoods` and `FoodStat`,
@@ -1103,7 +1105,8 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
   });
   // ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ─
 
-  test('the logging facts have ONE reader in lib/: the Captain\'s Log (AS2b1)',
+  test('the logging facts have two readers in lib/: the Captain\'s Log (AS2b1) '
+      'and the usual foods of a diet plan (AS4b-2)',
       () {
     final lib = _dartSources('lib');
     // Each name is defined where the registry says.
@@ -1120,11 +1123,13 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       '$_logHome: LoggingConsistency',
       '$_logHome: ProteinShortFact',
       '$_logHome: favouriteFoodsConfidence',
-    ],
+      '$_usualFoodsHome: favouriteFoodsConfidence',
+      '$_usualFoodsHome: kLoggingWindowDays',
+    ]..sort(),
         reason: 'a reader of a logging fact appeared: add it to the registry '
             'row (docs/architecture/athlete-state.md) and to this test');
     // topFoods: the History data calls it with no `slot:` (the all-slots list),
-    // the Captain's Log once a meal.
+    // as do the usual foods of a diet plan (AS4b-2), the Captain's Log once a meal.
     expect(topFoodsSlotUses(lib), ['$_logProviderHome: slot']);
     // The scan leaves the History call out because that call is plain, not because it reads
     // nothing: the code-only text still holds the call, and the data's days.
@@ -1142,7 +1147,8 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         isTrue);
     // The widget that draws the food lists holds a TopFoods and its FoodStats:
     // it reads neither new field.
-    expect(foodFieldReaders(lib), ['$_logHome: favourites'],
+    expect(foodFieldReaders(lib),
+        ['$_logHome: favourites', '$_usualFoodsHome: favourites']..sort(),
         reason: 'a reader of TopFoods.favourites or FoodStat.days appeared: '
             'add it to the registry row and to this test');
   });

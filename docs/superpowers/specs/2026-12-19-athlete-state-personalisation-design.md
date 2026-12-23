@@ -133,7 +133,7 @@ A pure engine (athlete state + decision log + today in IST → at most 3 open pr
 | N5 | Move the burn correction back toward 0 (the trend runs faster than the chosen pace for 14 days) | `burn_correction_pct` | the synced profile value | never locked, any tier | AS4a |
 | N6 | Ask for 3 good logging days a week, so the app can learn the real burn (after an N1 with no result) | nothing is written; the card is the ask | the decision log itself | yes | AS4a |
 | N3 | Fix the protein-short meal | diet plan regeneration | the saved diet plan | yes | AS4b |
-| N4 | Diet plan from the user's own foods | generator candidates weighted by name-matched favourites; seed rule unchanged | the saved diet plan | yes | AS4b |
+| N4 | Diet plans from the foods the user often eats | generator candidates weighted by name-matched favourites; seed rule unchanged; the accept opens a new plan and saves none | the decision log itself (built so: `docs/plans/athlete-state-as4b2-usual-foods.md`) | yes | AS4b-2 |
 | T1 | Train on the weekdays the user really trains | `preferred_training_days` (device-only, G11) | the device key; after a reinstall the proposal is raised again | no | AS5b |
 | T2 | Shorter workouts when the last sets are not reached (from the session changes, no duration read) | `session_duration_minutes` | the synced profile value | no | AS5b-3 (`docs/plans/athlete-state-as5b3-session-length.md`) |
 | T3 | One set fewer for a muscle ("one set more" dropped, founder 2026-12-23) | inside `VolumeTitration.resolveDeltas` (phase 2 and above, at the next regeneration) | the decision log itself | no | AS5c |

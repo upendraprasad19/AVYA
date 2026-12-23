@@ -1895,7 +1895,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/diet_plan_provider.dart
-        line_range: 121-203
+        line_range: 122-204
         method: DietPlanNotifier.build (dietPlanProvider)
         semantic: aggregated
         fields_read: [meals[], meals[].name, meals[].items[], items[].name, items[].calories, items[].protein]
@@ -1922,6 +1922,8 @@ concepts:
         semantic: pass-through
         fields_read: [via UserRepository.instance.getSavedDietPlan() — Map<String, dynamic>?]
         notes: |
+          Skipped once for DietPlanScreen(fresh: true), the address of an accepted N4 suggestion (AS4b-2): the first
+          plan is a new one, and the saved plan stays stored.
           Shows the "Load saved plan?" dialog on first entry when a
           plan is present; otherwise generates a fresh plan.
           Since Unit 2a (6f5aaa): a saved plan whose top-level food_type
@@ -2032,6 +2034,8 @@ concepts:
       kRetiredCatalogFamilies keeps an unstamped saved plan holding it
       loading and counting toward the fish cap (dietCatalogFamily). Seed
       version 8 flips F0362 is_everyday false.
+      AS4b-2 (dark, concept usual_foods_in_diet_plan): DietPlanInputs.usualFoods, empty by default: the same draws
+      and the same plan.
     writers:
       - file: lib/features/nutrition/services/curated_diet_plan_generator.dart
         method: CuratedDietPlanGenerator.generate / generatePlan (template sampling per strategy, portion sizing, best of 40, builtFor) + curatedTemplatesFor + scaleServingDesc + dietPlanSeed
@@ -2153,12 +2157,12 @@ concepts:
     # map has two dozen readers of other fields (user_full_name owns that list).
     readers:
       - file: lib/features/nutrition/services/diet_plan_generator.dart
-        line_range: 1347-1384
+        line_range: 1353-1390
         method: passesDiet (normalises; eggetarian admits the egg family, pescatarian egg + fish, before both veg checks)
         semantic: filtered
         fields_read: [diet_preference via DietPlanInputs.dietPreference, is_veg, is_vegan, name, catalog family]
       - file: lib/features/nutrition/providers/diet_plan_provider.dart
-        line_range: 121-203
+        line_range: 122-204
         method: DietPlanNotifier.build (watches userProfileProvider.select(foodTypeOfProfile); {} for a saved plan of another food type)
         semantic: filtered
         fields_read: [diet_preference, saved plan food_type]
@@ -2317,7 +2321,7 @@ concepts:
         semantic: transformed
         fields_read: [strategy_index, carbs, diet_strategy (via resolveBaseMacroPack for the vegan pair)]
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 108-158
+        line_range: 109-158
         method: initState listener + _onEffectiveStrategy (Unit 3b-1b; regenerates once per change of planStrategyFor(effective, foodType))
         semantic: pass-through
         fields_read: [strategy_index]
@@ -2430,7 +2434,7 @@ concepts:
         line_range: 1-25
         method: savedPlanMatchesSupplements + dietPlanNeedsRegenerationForSupplements (the stamp's pure readers)
       - file: lib/features/nutrition/providers/diet_plan_provider.dart
-        line_range: 121-159
+        line_range: 122-160
         method: DietPlanNotifier.build (Nutrition-tab hints follow the state; no watch with the kill switch off, and then a stamped plan gives no hints)
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
         line_range: 172-183
@@ -2484,7 +2488,7 @@ concepts:
         line_range: 1-80
         method: DietServingViewToggle (the switch at the right end of the BMR / TDEE / TARGET card)
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 509-735
+        line_range: 509-736
         method: build (watches the view) + meal row text + _sharePlanAsPdf (PDF rows labelled at share time)
       - file: lib/features/nutrition/widgets/diet_plan_swap_sheet.dart
         line_range: 20-100
@@ -26486,6 +26490,68 @@ concepts:
     class_constraints: |
       1. A lift put last is a soft avoid name, never an exclusion: it is picked when nothing else fits.
       2. The name is the library's name of today by id; the stored name only when the row is gone.
+
+  - concept: usual_foods_in_diet_plan
+    domain: nutrition
+    behavioral_test_path: test/contracts/usual_foods_in_diet_plan_writer_to_reader_test.dart
+    behavioral_test_path_match: test/nutrition/usual_foods_test.dart
+    behavioral_test_path_plan: test/nutrition/usual_foods_plan_test.dart  # share, targets, caps, places, over 30 user and strategy pairs
+    description: |
+      AS4b-2 (plan docs/plans/athlete-state-as4b2-usual-foods.md): new diet plans hold more of the foods the user
+      often eats, once they accepted the N4 suggestion. Two sources, each read when a plan is built and never copied:
+      the food logs of the 28 days before today (TopFoods.favourites, all meals) and the latest N4 answer in the
+      decision log. Dark behind enable_learned_diet_plan and enable_proposals, and off with the legacy generator: OFF,
+      not accepted or nothing that fits gives an empty set, and every plan is byte-identical.
+    writers:
+      - file: lib/core/services/nutrition_write_service.dart
+        line_range: 1-9999
+        method: logMeal and every other writer of a nutrition log row (concept food_logs)
+        semantic: the-foods
+      - file: lib/features/profile/widgets/proposal_cards.dart
+        line_range: 1-9999
+        method: _openNewPlan (the accept; ProposalDecisionsNotifier.decide)
+        semantic: on
+      - file: lib/features/nutrition/widgets/usual_foods_line.dart
+        line_range: 1-9999
+        method: UsualFoodsLine._turnOff
+        semantic: off
+        notes: a not-now, never a stop; the card may come back after its 14 days.
+    readers:
+      - file: lib/features/nutrition/services/usual_foods_for_plan.dart
+        line_range: 1-9999
+        method: usualFoodsFor / usualFoodsOn / usualFoodsForPlan
+        semantic: catalog-ids-of-the-usual-foods
+        fields_read: [date, meal_type, items, code, kind]
+      - file: lib/features/nutrition/screens/diet_plan_screen.dart
+        line_range: 1-9999
+        method: _generateFreshPlan
+        semantic: pass-through
+        notes: a saved plan is loaded as before and is never changed or hidden.
+      - file: lib/features/nutrition/services/curated_diet_plan_generator.dart
+        line_range: 1-9999
+        method: _generate / _sampleDay (draw) / usualPlaces
+        semantic: a-chance-per-sample-and-a-term-in-the-day-score
+        fields_read: [usualFoods]
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: usualFoodsCandidateProvider
+        semantic: the-card
+    hive:
+      box: userBox
+      key: proposal_decisions
+      shape: "an n4 event: key 'n4', payload empty"
+    cloud:
+      table: user_proposal_decisions
+      columns: [code, kind]
+    sync_methods: [syncProposalDecisions]
+    restore_methods: [syncProposalDecisions]
+    forbidden_legacy_patterns:
+      - "a second match of a food name to the catalog beside usualCatalogFoods"
+    class_constraints: |
+      1. The legacy generator never reads usualFoods.
+      2. A food is matched by its family, its exact words, or its words inside a longer name with the same last word;
+         never by a word inside the logged name (Gulab Jamun is not the fruit).
+      3. The bounds in usual_foods_plan_test.dart are a contract, as the T5 and T10 floors are for plans without them.
 
   - concept: volume_step_accepts
     domain: train
