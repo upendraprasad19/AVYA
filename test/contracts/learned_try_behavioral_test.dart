@@ -3,21 +3,18 @@ library;
 
 // AS5a-1b (docs/plans/athlete-state-as5a1b-learned-try.md, T3 and T5): the TRY
 // line's number and reps from the user's own logged sessions, through the real
-// writer, box and provider. Switch OFF: the first set + 2.5 kg, as before.
+// writer, box and provider, and which set LAST names (flip-learned-try.md).
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/readiness.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
-import 'package:icanbefitter/features/dev/learned_next_load_toggle.dart';
-import 'package:icanbefitter/features/train/providers/preview_plan_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/progression_resolver.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -75,7 +72,6 @@ class _SeededNotifier extends ActiveWorkoutNotifier {
 
 /// "62.5 x 10 progress" for the card's [plan] reps, or null for no TRY.
 String? _line(LastPerformanceData d, String plan) {
-  expect(d.learned, isTrue);
   final t = d.learnedTry;
   return t == null
       ? null
@@ -91,7 +87,6 @@ void main() {
     addTearDown(() => tearDownHiveForTests(dir));
     setTestClockTo(_now);
     addTearDown(resetTestClock);
-    await PlanEngineFlags.debugSetLearnedNextLoad(true);
     await _library(_bench, '8-12');
     await _profile('intermediate');
   });
@@ -108,9 +103,103 @@ void main() {
     expect(_try(), '62.5 x 11 hold');
   });
 
-  test('the heaviest set is the base, with its own reps', () async {
-    await _log(_bench, 3, [(20, 12), (60, 8)]);
+  test('the heaviest set is the base, with its own reps, and what LAST names; '
+      'the card still prefills the first', () async {
+    await _log(_bench, 3, [(20, 12), (60, 8), (60, 6)]);
     expect(_try(), '60.0 x 9 hold', reason: 'the warm-up is not the base');
+    final d = _container().read(lastPerformanceProvider(_bench));
+    expect((d.topWeight, d.topReps), (60, 8));
+    expect((d.lastWeight, d.lastReps), (20, 12));
+  });
+
+  test('LAST without a loaded set, without reps, and of a type without load',
+      () async {
+    (double?, int?) top(String name) {
+      final d = _container().read(lastPerformanceProvider(name));
+      return (d.topWeight, d.topReps);
+    }
+
+    Map<String, dynamic> row(num kg, int reps) => {
+          'date': istDateStr(_ago(3)),
+          'sets': [
+            {'weight_kg': kg, 'reps': reps}
+          ],
+        };
+    await _raw('No Load', row(0, 9));
+    expect(top('No Load'), (0, 9), reason: 'the first set: no line is drawn');
+    await _raw('No Reps', row(60, 0));
+    expect(top('No Reps'), (60, null));
+    await _raw('Sum', {'date': istDateStr(_ago(3)), 'weight_kg': 60, 'reps_completed': 27});
+    expect(top('Sum'), (null, null), reason: 'a row total is no set');
+    await _raw('Dip', {...row(5, 9), 'logging_type': 'bodyweight_reps'});
+    expect(top('Dip'), (5, 9), reason: 'as before: its first set');
+  });
+
+  test("the plan's table, row by row (flip-learned-try.md, section 1)", () async {
+    await _library('Squat', '5-8');
+    await _library('Dumbbell Lunge', '8-12');
+    // (lift, what the day asked, sessions oldest first, after, a beginner)
+    const up = '62.5 x 10 progress';
+    for (final (lift, asked, sessions, after, beginner) in [
+      (_bench, '10', [[(60.0, 10), (60.0, 10), (60.0, 10)]], up, up),
+      (_bench, null, [[(60.0, 10), (60.0, 10), (60.0, 10)]], '60.0 x 11 hold', up),
+      (_bench, '10', [[(60.0, 8), (60.0, 7), (60.0, 6)]], '60.0 x 9 hold', up),
+      (_bench, '10', [[(60.0, 6)]], '60.0 x 7 hold', '60.0 x 7 hold'),
+      (_bench, '10', [[(60.0, 6)], [(60.0, 6)]], '58.8 x 10 backOff',
+          '60.0 x 7 hold'),
+      (_bench, '10', [[(20.0, 12), (60.0, 8)]], '60.0 x 9 hold', up),
+      ('Squat', '6', [[(80.0, 8)]], '85.0 x 6 progress', '85.0 x 6 progress'),
+      ('Dumbbell Lunge', '10', [[(10.0, 12)]], '12.5 x 10 progress',
+          '12.5 x 10 progress'),
+    ]) {
+      await HiveService.instance.workoutBox.clear();
+      for (final (i, sets) in sessions.indexed) {
+        final ago = 3 * (sessions.length - i);
+        await _log(lift, ago, sets);
+        if (asked == null) continue;
+        await HiveService.instance.workoutBox
+            .put('schedule_${istDateStr(_ago(ago))}', {
+          'type': 'workout',
+          'exercises': [
+            {'exercise_name': lift, 'reps': asked},
+          ],
+        });
+      }
+      for (final (who, want) in [
+        ('intermediate', after), ('beginner', beginner), //
+      ]) {
+        await _profile(who);
+        expect(_try(lift, asked ?? '10'), want, reason: '$who, $lift $sessions');
+      }
+    }
+  });
+
+  test('no TRY in a deload week, nor under a session cut', () {
+    final ex = ExerciseData(name: _bench, exerciseType: 'compound');
+    WorkoutDayData day(String? mode) =>
+        WorkoutDayData(dayNumber: 1, name: 'Push', weekMode: mode);
+    for (final (mode, shown) in [
+      ('Baseline', true), ('Overreach', true), ('Peak', true), (null, true), //
+      ('Deload', false),
+    ]) {
+      expect(ActiveWorkoutData(workoutDay: day(mode)).showsTry(ex), shown,
+          reason: '$mode');
+    }
+    expect(const ActiveWorkoutData().showsTry(ex), isTrue);
+    expect(
+        ActiveWorkoutData(workoutDay: day('Peak'), sessionDetrainingFactor: 0.925)
+            .showsTry(ex),
+        isFalse);
+    for (final (level, shown) in [
+      (ReadinessLevel.green, true), (ReadinessLevel.yellow, false), //
+      (ReadinessLevel.red, false),
+    ]) {
+      final data =
+          ActiveWorkoutData(workoutDay: day('Peak'), readinessLevel: level);
+      expect(data.showsTry(ex), shown, reason: '$level');
+      expect(data.showsTry(ExerciseData(name: 'Fly', exerciseType: 'isolation')),
+          isTrue, reason: 'the readiness cut is for compounds');
+    }
   });
 
   test("the plan's own reps done: the number the plan would start from (OI-730)",
@@ -285,39 +374,5 @@ void main() {
         '60.0 x 11 hold');
     expect(_line(c.read(lastPerformanceProvider(_bench)), '10'),
         '62.5 x 10 progress');
-  });
-
-  test('switch OFF: the first set + 2.5, no learned part; the toggle '
-      'refreshes a value already read', () async {
-    await _log(_bench, 3, [(20, 12), (60, 12)]);
-    final c = _container();
-    LastPerformanceData read() => c.read(lastPerformanceProvider(_bench));
-    void invalidate(ProviderOrFamily p) => c.invalidate(p);
-    expect(_line(read(), '10'), '62.5 x 10 progress');
-
-    await setLearnedNextLoad(false, invalidate);
-    expect(PlanEngineFlags.learnedNextLoadEnabled, isFalse);
-    expect(read().learned, isFalse);
-    expect(read().learnedTry, isNull);
-    expect((read().lastWeight, read().lastReps, read().suggestedWeight),
-        (20, 12, 22.5));
-
-    await setLearnedNextLoad(true, invalidate);
-    expect(_line(read(), '10'), '62.5 x 10 progress');
-    expect(read().suggestedWeight, 22.5, reason: 'unchanged, and not shown');
-  });
-
-  test('the toggle drops every cached value the rule feeds', () async {
-    final dropped = <ProviderOrFamily>[];
-    await setLearnedNextLoad(true, dropped.add);
-    expect(dropped, [lastPerformanceProvider, previewPlanProvider]);
-  });
-
-  test('default OFF, and OFF for any stored value but true', () async {
-    final config = HiveService.instance.configBox;
-    await config.delete('enable_learned_next_load');
-    expect(PlanEngineFlags.learnedNextLoadEnabled, isFalse);
-    await config.put('enable_learned_next_load', 'true');
-    expect(PlanEngineFlags.learnedNextLoadEnabled, isFalse);
   });
 }

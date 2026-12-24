@@ -498,26 +498,10 @@ int prefillReps({
   return lastReps > 2 * top ? fallback : lastReps;
 }
 
-/// The reps on the TRY line (`TRY: 52.5KG × 10`): the same rule as [prefillReps],
-/// so the line never suggests a stray stored value back. When the history is
-/// unusable it is the plan's own reps text (`"8-12"`), as with no history.
-String triedRepsText({
-  required int? lastReps,
-  required String planReps,
-  required String loggingType,
-}) {
-  const none = -1;
-  final kept = prefillReps(
-      lastReps: lastReps,
-      planReps: planReps,
-      loggingType: loggingType,
-      fallback: none);
-  return kept == none ? planReps : kept.toString();
-}
-
-/// AS5a-1b: the reps on the learned TRY line. Hold: one more than the last top
-/// set, the way to the next weight (never past the range's top: at the top the
-/// rule progresses, it does not hold). A new weight (progress, back-off) and a
+/// AS5a-1b: the reps on the TRY line (`TRY: 52.5KG × 10`). Hold: one more than the last top
+/// set, the way to the next weight (never past the range's top, where the rule
+/// progresses instead, but for an assisted machine at its last help step: more
+/// reps are the only way on there). A new weight (progress, back-off) and a
 /// set stored without reps: the reps the card prescribes ([planRepsPrefill]), or
 /// its text when that is no number.
 String tryRepsOf(NextTry next, String planReps) {

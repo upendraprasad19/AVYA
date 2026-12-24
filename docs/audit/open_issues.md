@@ -2648,7 +2648,7 @@ Unit 2's blocked question — what a regeneration does when the plan window is E
 - **Full research record**: `docs/research/returning-user-reentry.md` — 21-app table with per-row evidence grading, detraining timelines, UX patterns with verbatim copy, and an explicit list of what the evidence does NOT settle
 - **Related**: OI-166 (regen scope), OI-60 (hold-weeks flip — hold weeks are the *other* answer to the same moment; closed 2026-11-16, holds always on), OI-53 (ship-dark flag flips, incl. `sessionDetrainingCutEnabled`; closed 2026-11-16, all 13 flipped)
 
-- **2026-12-22 (AS5a-1b)**: the Train screen's learned TRY line (behind `enable_learned_next_load`, OFF) shows nothing from day 22 of a lift's OWN gap, so it prescribes no load after a long break; it picks no re-entry rule, and this entry stays open. For 8 to 21 days it builds on the undecayed weight, while the plan's resolver takes 7.5% off (⑦a).
+- **2026-12-22 (AS5a-1b)**: the Train screen's TRY line (on for everyone since `docs/plans/flip-learned-try.md`) shows nothing from day 22 of a lift's OWN gap, so it prescribes no load after a long break; it picks no re-entry rule, and this entry stays open. For 8 to 21 days it builds on the undecayed weight, while the plan's resolver takes 7.5% off (⑦a).
 ## OI-190 — Unit 1's §4.11 gate `check_single_schedule_row_builder.dart` is WARN-only past its window because the shared builder it guards was never built: the 2026-09-07 "one implementation" decision has no owner (P2, process/gate)
 
 - **Status**: OPEN
@@ -7853,9 +7853,9 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Status**: OPEN
 - **Blocked on**: OI-705 (AS3) landing first for the proposals (AS5a needs nothing but its own plan)
-- **Verified**: 2026-12-19 (design rows G7, G11): `suggested = lastWeight + 2.5` (`train_provider.dart:81-127`); `ProgressionResolver.resolve` returns `{}` in phase 1 (`progression_resolver.dart:55`); `weakMuscles` / `demotedExercises` default `recentDays = 84`
+- **Verified**: 2026-12-19 (design rows G7, G11): `suggested = lastWeight + 2.5` (`train_provider.dart:81-127`; gone since `docs/plans/flip-learned-try.md`: TRY is the plan's own rule for everyone, AS5a is finished); `ProgressionResolver.resolve` returns `{}` in phase 1 (`progression_resolver.dart:55`); `weakMuscles` / `demotedExercises` default `recentDays = 84`
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
-- **Why**: the graded progression rule exists but the Train screen does not use it, and a free user in phase 1 never benefits from it.
+- **Why**: the graded progression rule existed but the Train screen did not use it, so a free user in phase 1 never benefited from it (both true until `docs/plans/flip-learned-try.md`); AS5b and AS5c wait for the switch-on of the suggestions.
 - **Fix**: design §5 AS5a (a pure next-load function extracted from the resolver, used by the Train screen in every phase; no cold-start weight, OI-173), AS5b (full-history preferences; T1, T2), AS5c (T3 inside `resolveDeltas`, one set fewer only; T4, the swap card). "One set more" and favouring the lifts the user progresses on were dropped by the founder on 2026-12-23. T2 is AS5b-3 (`docs/plans/athlete-state-as5b3-session-length.md`), built dark; it did not need OI-721.
 
 ## OI-708 — Captain's Log AS7: the workout reminder ignores preferred_workout_time (fixed 21:00 IST)

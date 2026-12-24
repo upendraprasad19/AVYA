@@ -19,9 +19,9 @@ import 'plan_engine_flags.dart';
 /// upper on the 4-week max"). For each exercise we read the MOST RECENT logged
 /// session's top set (across full history, not a 4-week window — so an exercise
 /// that reappears after a gap still progresses from where the user left off),
-/// then decide progress / hold / back-off from how that session went:
-///   - reps >= 10 (hit the hypertrophy range with room to spare) → PROGRESS
-///     (+5kg lower / +2.5kg upper).
+/// then decide progress / hold / back-off from how that session went (the
+/// bars of the rule without a rep range; with one, see [nextLoad]):
+///   - reps >= 10 (hit the hypertrophy range with room to spare) → PROGRESS.
 ///   - 5 <= reps < 10 → HOLD (consolidate the current load before adding).
 ///   - reps < 5 (grinded it out) → small BACK-OFF to rebuild quality.
 /// est-1RM (Epley: w·(1+reps/30)) is a safety ceiling — we never prescribe a
@@ -119,8 +119,6 @@ class ProgressionResolver {
       // `onboarding_completed_at`. `DateTime.tryParse` (NOT parse): a null/malformed
       // ts ⇒ not-linear (realistically null on restored phase-2+ profiles).
       final beginnerLinear = graded && beginnerLinearNow();
-      // AS5a-1b: the founder's beginner rule, read once per call.
-      final beginnerNeedsReps = PlanEngineFlags.learnedNextLoadEnabled;
 
       // Match exercise names from the new plan to logged history + autoregulate.
       for (final exerciseName in exerciseNames) {
@@ -154,7 +152,6 @@ class ProgressionResolver {
           ],
           repRange: repRanges[exerciseName],
           beginnerLinear: beginnerLinear,
-          beginnerNeedsReps: beginnerNeedsReps,
           graded: graded,
           // ⑦(a) detraining decay (Batch 3b-i): a user resuming after a
           // training gap restarts lighter.

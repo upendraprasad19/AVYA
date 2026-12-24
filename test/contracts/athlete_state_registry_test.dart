@@ -2087,14 +2087,6 @@ class B {
     ];
     expect(callers.toSet(), wanted);
     expect(callers, hasLength(2));
-    // The switch's key is spelled in one file; everyone else asks the getter.
-    expect([
-      for (final f in Directory('lib').listSync(recursive: true))
-        if (f is File &&
-            f.path.endsWith('.dart') &&
-            f.readAsStringSync().contains("'enable_learned_next_load'"))
-          f.path,
-    ], ['lib/shared/repositories/plan_engine/plan_engine_flags.dart']);
     final row = File(_registry)
         .readAsStringSync()
         .split('\n')

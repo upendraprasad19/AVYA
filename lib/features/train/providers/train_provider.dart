@@ -33,6 +33,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/detraining.dart';
 import 'package:icanbefitter/core/utils/done_day_numbers.dart';
 import 'package:icanbefitter/core/utils/readiness.dart';
+import 'package:icanbefitter/core/utils/week_mode_label.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/asked_reps_reader.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_safety.dart';
@@ -79,16 +80,19 @@ class NextTry {
 }
 
 class LastPerformanceData {
+  /// The last session's FIRST set: what the card prefills and compares with.
   final double? lastWeight;
   final int? lastReps;
   final int? lastSets;
   final DateTime? lastDate;
-  final double? suggestedWeight; // lastWeight + 2.5, assisted - 2.5 (or null for bodyweight/timed/cardio)
 
-  /// AS5a-1b: true when the learned rule (`enable_learned_next_load`) built this
-  /// value. The TRY line then shows [learnedTry], or nothing when it is null,
-  /// and never [suggestedWeight].
-  final bool learned;
+  /// Its heaviest set (on an assisted lift the one with the least help): what
+  /// the LAST line names, the set [learnedTry] starts from. Without one given,
+  /// the first set.
+  final double? topWeight;
+  final int? topReps;
+
+  /// AS5a-1b: the load rule's answer for the next session. Null: no TRY line.
   final NextTry? learnedTry;
 
   const LastPerformanceData({
@@ -96,10 +100,11 @@ class LastPerformanceData {
     this.lastReps,
     this.lastSets,
     this.lastDate,
-    this.suggestedWeight,
-    this.learned = false,
+    double? topWeight,
+    int? topReps,
     this.learnedTry,
-  });
+  })  : topWeight = topWeight ?? lastWeight,
+        topReps = topWeight == null ? lastReps : topReps;
 
   bool get hasData => lastWeight != null || lastReps != null;
 }
@@ -142,27 +147,18 @@ LastPerformanceData _getLastPerformance(String exerciseName) {
   // `sets_completed` is legacy. Read both with fallback.
   final lastSets =
       (latest['set_number'] as int?) ?? (latest['sets_completed'] as int?);
-  final loggingType = latest['logging_type'] as String?;
+  final top = latestDate == null || sets is! List || sets.isEmpty
+      ? null
+      : topSetOf(latest, latestDate);
 
-  double? suggested;
-  if (lastWeight != null &&
-      lastWeight > 0 &&
-      (loggingType == 'weight_reps' || loggingType == 'weighted_bodyweight')) {
-    // OI-731: on an assisted machine the next step is less help.
-    suggested = isAssistedLift(exerciseName)
-        ? lessHelp(lastWeight)
-        : lastWeight + 2.5;
-  }
-
-  final learned = PlanEngineFlags.learnedNextLoadEnabled;
   return LastPerformanceData(
     lastWeight: lastWeight,
     lastReps: lastReps,
     lastSets: lastSets,
     lastDate: latestDate,
-    suggestedWeight: suggested,
-    learned: learned,
-    learnedTry: learned ? _learnedTry(exerciseName, logs) : null,
+    topWeight: top?.weight,
+    topReps: (top?.reps ?? 0) > 0 ? top!.reps : null,
+    learnedTry: _learnedTry(exerciseName, logs),
   );
 }
 
@@ -200,7 +196,6 @@ NextTry? _learnedTry(String exerciseName, List<Map<String, dynamic>> logs) {
       sessions: sessions,
       repRange: _libraryRepRange(exerciseName),
       beginnerLinear: graded && ProgressionResolver.beginnerLinearNow(),
-      beginnerNeedsReps: true,
       graded: graded,
       decayFactor: 1.0,
       askedReps: PlanEngineFlags.prescribedRepsProgressEnabled
@@ -403,6 +398,8 @@ class WorkoutDayData {
   /// train-header-b2: the week's character word for the hero label
   /// (`WorkoutScheduleService.weekModeForRow`), or null (the label is omitted).
   final String? weekMode;
+
+  bool get isDeloadWeek => weekMode == weekModeLabel('deload');
 
   /// The number of LOGGED exercises (the day's workout card list, `loggedExerciseCountForYmd`), or
   /// null when the builder did not read it. Set for a DONE row (60e11c: a done day shows what was
@@ -1665,9 +1662,15 @@ class ActiveWorkoutData {
     return rf < sessionDetrainingFactor ? rf : sessionDetrainingFactor;
   }
 
+  /// Whether the TRY line may stand for [ex]: not while a session cut is on
+  /// (6-B, "never shame"), and not in a deload week, whose point is less.
+  bool showsTry(ExerciseData ex) =>
+      effectiveLoadFactor(ex) >= 1.0 &&
+      !(workoutDay?.isDeloadWeek ?? false);
+
   /// What the kilos prefilled from the last session are multiplied by:
   /// [effectiveLoadFactor], but 1.0 on an assisted lift (OI-731), where fewer
-  /// kilos are less help. The TRY line stays hidden by [effectiveLoadFactor].
+  /// kilos are less help. The TRY line stays hidden by [showsTry].
   double prefillLoadFactor(ExerciseData ex) =>
       isAssistedLift(ex.name) ? 1.0 : effectiveLoadFactor(ex);
 

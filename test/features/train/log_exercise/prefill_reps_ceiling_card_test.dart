@@ -7,7 +7,6 @@
 @Timeout(Duration(minutes: 3))
 library;
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 
@@ -27,20 +26,6 @@ void main() {
     expect(controllerAt(tester, 1).text, '8');
     // The weight prefill is not touched by the reps rule.
     expect(controllerAt(tester, 0).text, '110');
-  });
-
-  testWidgets('the TRY line does not suggest the stray 35 back', (tester) async {
-    await pumpCard(tester,
-        seed: ActiveWorkoutData(exercises: [exercise()]),
-        logMode: true,
-        lastPerf: const LastPerformanceData(
-            lastWeight: 110, lastReps: 35, suggestedWeight: 112.5));
-    final tryText = find.byKey(const Key('exercise-try-line'));
-    expect(tryText, findsOneWidget);
-    expect(find.descendant(of: tryText, matching: find.text('TRY: 112.5KG × 8')),
-        findsOneWidget);
-    // The LAST line is the real history and still shows it.
-    expect(find.textContaining('35'), findsWidgets);
   });
 
   testWidgets('an ordinary last value (10 on a plan of 8) is prefilled',
