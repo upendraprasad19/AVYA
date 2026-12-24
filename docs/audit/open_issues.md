@@ -8043,17 +8043,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: bump the tick at the end of a launch `restoreFromCloud` that wrote rows, with a test that restores a row after LAST was read and reads it back. Check every other watcher of the tick (`home_provider.dart`) for the extra rebuild.
 - **Tier**: M (`sync_service.dart` is `account` tier).
 
-## OI-730 — A non-beginner who does exactly the prescribed reps never gets a heavier starting weight from phase to phase
-
-- **Status**: OPEN
-- **Blocked on**: the founder's choice of rule (it changes live plan weights); raised together with the flip of the learned next weight (AS5a-1b)
-- **Verified**: 2026-12-22, from the code at `cf4a9a00a`, not run on a device. `ProgressionResolver` adds weight only when the most recent session's top set reached the TOP of the library `rep_range` (`reps >= hi` in the graded rule, the default; with the kill switch `disable_graded_progression` it is 10 reps). The plan prescribes less: the middle of the range in a hypertrophy phase, the bottom in a strength phase (`GoalReps.todayBase`; a Cut or Maintain main lift takes 6 to 10 from `GoalReps.mainBase`), and the last session it can read is a week-3 one (one or two reps fewer) or a week-4 deload one (`round(base * 0.8)`), `PeriodizationEngine._waveReps`. So 8-12 prescribed as 10 and done as 10 holds, and even a metabolic phase, which starts at the top, is read after its reps were cut. Exceptions: a beginner in the first 120 days (always adds weight today), a user who does more reps than asked, and a Cut or Maintain accessory on a row whose range ends below 10 (prescribed 10, so it always adds weight)
-- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a1-next-load` (found writing the AS5a-1 plan v2, confirmed and widened by plan-review round 2, seat B; the founder's 2026-11-12 rule: a finding becomes an OI)
-- **Symptom**: the starting weights of the next phase (the phase preview, the coach's Log workout sheet, the week cue) stay where they were, or fall after a gap, for someone who follows the plan. The active workout is not affected: it starts from the last logged weight.
-- **Second part, same reader**: on plans of up to 5 days the weeks alternate variants (A, B, A, B; `periodization_engine.dart:87`), so when the next phase is built a lift that is in only one of them can be more than 7 days old and is cut 7.5% by the gap decay in normal training.
-- **Fix** (the plan chooses): judge the session against the reps the plan PRESCRIBED that day rather than the top of the library range, or read the phase's best working week instead of the deload; the decay band for a lift that was only scheduled every second week. One rule in `next_load.dart` (AS5a-1a), so the plan and the TRY line move together.
-- **Tier**: L (plan engine).
-
 ## OI-731 — Assisted machines count the assistance as the load: more weight reads as progress
 
 - **Status**: OPEN

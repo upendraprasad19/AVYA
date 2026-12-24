@@ -367,9 +367,10 @@ pending:
       build (the panel is not in a release build) and the founder's go on the
       list in the plan: LAST of a warm-up over TRY of the top set, the level and
       down arrows, a deload's lower base, +5 kg on lower body, no 7.5% cut
-      between 8 and 21 days, the 22-day limit, a beginner's long hold, the Cut
-      accessory's 10 above its range, the ramping lifter's back-off; raise
-      OI-730 (the plan's own stall) at the same time. For the
+      between 8 and 21 days (the plan does not cut up to 17 days either while the
+      user trains, OI-730), the 22-day limit, a beginner's long hold, the Cut
+      accessory's 10 above its range, the ramping lifter's back-off; OI-730 (the
+      plan's own reps count as success) is in both callers. For the
       device check restart the app after the toggle: an open session keeps its
       old TRY, and stored plan rows keep their weights until the next build.
       DELETION LIST: the getter, its key _learnedNextLoad and

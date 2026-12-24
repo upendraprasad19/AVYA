@@ -233,6 +233,9 @@ void main() {
     addTearDown(() => tearDownHiveForTests(dir));
     setTestClockTo(_now);
     addTearDown(resetTestClock);
+    // The frozen copy is from before OI-730.
+    await HiveService.instance.configBox
+        .put('disable_prescribed_reps_progress', true);
     _names.clear();
     _ranges.clear();
     _ids.clear();
