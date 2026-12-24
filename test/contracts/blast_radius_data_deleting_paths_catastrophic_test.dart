@@ -2,9 +2,10 @@
 //
 // Founder decision 2026-10-11 ("okay catastrophic"), asked at the close of OI-321 — the two Edge Function paths that
 // delete user data and were not yet catastrophic:
-//   * `supabase/functions/rolling-context/**`  the nightly cron that summarises, and tries to embed, a user's older
-//     `ai_coach_interactions` turns and then DELETES them, keeping the newest ten (the `.delete().in("id", batch)` loop
-//     in index.ts; a database row delete, not a Storage one). The embedding is best-effort: a turn whose embedding failed is deleted all the same.
+//   * `supabase/functions/rolling-context/**`  the nightly cron that embeds and summarises a user's older
+//     `ai_coach_interactions` turns and then DELETES them, keeping the newest ten (the `.delete().in("id", ...)` loop
+//     in index.ts; a database row delete, not a Storage one). Since AS6b-2a (b2a7e4) only a turn that memory_embeddings
+//     holds, or one whose reply was the hard-coded apology.
 //   * `supabase/functions/_shared/purge_user_storage*.ts`  the account-deletion Storage purge (and its Deno test). Its
 //     only production caller, delete-account/index.ts, is already catastrophic, but a diff confined to the purge does
 //     not touch that directory and was platform through `_shared/**`.

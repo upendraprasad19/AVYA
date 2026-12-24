@@ -5643,9 +5643,10 @@ Added 2026-11-12 (OI-500 close-out): one more local-midnight site, `train_provid
 ## OI-398 — rolling-context re-embeds the same coach interaction on several nights (no dedupe on original_interaction_id; 31 repeats in the week of 10-12)
 
 - **Status**: OPEN
-- **Blocked on**: its own plan + catastrophic-tier review and a separate EF deploy go (§4.3)
-- **Verified**: never
+- **Blocked on**: the founder's go for the deploy of `rolling-context` (§4.3); the code is written (AS6b-2a, diagnose `b2a7e4`)
+- **Verified**: 2026-12-24, live and read only: 1,527 archived memories hold 187 different texts; 60 of the 187 also stand there from the live turn (`ai-proxy`)
 - **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
+- **After the deploy**: close this entry. The copies already there are a live data change with its own founder go; until then the coach's five nearest memories can be copies of two
 
 `rolling-context` re-embeds the same `ai_coach_interactions` row on several nights: no dedupe on `original_interaction_id` (31 repeats in the week of 10-12, found during OI-390). Catastrophic-tier Edge Function; not OI-390's class.
 
@@ -8055,3 +8056,11 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: no ref line on stdin means nothing is pushed: leave with 0 before any check. A test with an empty stdin.
 - **Tier**: S (one hook).
 
+## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (dark; deploys and switch-ons)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's go for the deploys (`ai-proxy`, `rolling-context`, `weekly-report`) and, after them, for turning each part on (its own commit with two reviews: `docs/ship_dark_pending_review.yaml`)
+- **Verified**: 2026-12-24, by building it; nothing of it runs live
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
+- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a and AS6b-2b, the nightly chat memory: built on branch `as6b2a-chat-archive` (OI-398 closes with the deploy of the first). AS6b-1 (the coach knows the open suggestion), AS6b-1b (its card under the reply) and AS6b-3 (the weekly report beside the 7 days before): written, they follow in the branch of AS6a
+- **Tier**: L (Edge Functions, prompts)
