@@ -29,6 +29,7 @@ import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
+import '../providers/card_rights_provider.dart';
 import '../providers/profile_provider.dart' show userProfileProvider;
 import '../providers/profile_surface_invalidation.dart';
 import '../providers/proposal_decisions_provider.dart';
@@ -65,6 +66,9 @@ class ProposalCards extends ConsumerWidget {
     ];
     if (open.isEmpty) return const SizedBox.shrink();
     final decisions = ref.read(proposalDecisionsProvider.notifier);
+    // Of the frame that drew the card: one that stood on the last day of the
+    // review's window is still taken a moment after midnight.
+    final reviewOpen = ref.watch(cardRightsProvider).reviewOpen;
     return Padding(
       padding: padding,
       child: Column(
@@ -113,10 +117,12 @@ class ProposalCards extends ConsumerWidget {
                         _ => record(),
                       };
                   // What a user without PRO gets asks no gate.
-                  if (availableTo(code,
-                      pro: false,
-                      firstCorrectionFree: firstCorrectionIsFree(
-                          ref.read(proposalDecisionsProvider)))) {
+                  if (availableTo(code, (
+                    pro: false,
+                    firstCorrectionFree: firstCorrectionIsFree(
+                        ref.read(proposalDecisionsProvider)),
+                    reviewOpen: reviewOpen,
+                  ))) {
                     return accept();
                   }
                   // PRO may have run out since the card was drawn. The gate

@@ -65,10 +65,11 @@ import '../services/proposal_catalogue.dart';
 import '../services/proposal_decision_store.dart';
 import '../services/proposal_engine.dart';
 import '../services/reminder_time_flag.dart';
+import 'card_rights_provider.dart';
 import 'daily_burn_provider.dart';
 import 'goal_forecast_provider.dart';
 import 'own_logs_back.dart';
-import 'profile_provider.dart' show subscriptionInfoProvider, userProfileProvider;
+import 'profile_provider.dart' show userProfileProvider;
 import 'proposal_decisions_provider.dart';
 
 /// What the rules raise today, before the user's tier and decisions are asked.
@@ -92,11 +93,7 @@ final proposalCandidatesProvider =
 /// Whether a rule over the user's own logs may raise [code] now. A free user's
 /// logs are not walked for a card they cannot get.
 bool _mayAsk(Ref ref, ProposalCode code) =>
-    availableTo(code,
-        pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro)),
-        firstCorrectionFree: ref.watch(
-            proposalDecisionsProvider.select(firstCorrectionIsFree))) &&
-    ownLogsAreBack(ref);
+    availableTo(code, ref.watch(cardRightsProvider)) && ownLogsAreBack(ref);
 
 /// The required places of a day that the usual foods must fill at once before
 /// the card comes: from four on a plan holds 1.25 to 5.3 times as many of them
@@ -134,7 +131,7 @@ final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
     }
     if (p == null) return _askToLog(ref, burn);
     return _calories(p, burn, today,
-        pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro)),
+        pro: ref.watch(cardRightsProvider).pro,
         halfOnly: lastAnswerTo(p.code, decisions)?.kind ==
             ProposalDecisionKind.tooMuch);
   } catch (e, st) {
@@ -514,8 +511,7 @@ final proposalsProvider = Provider.autoDispose<List<Proposal>>((ref) {
         // Read after the watch: every change of the log in the box, the first
         // read of an empty cloud too, rebuilds this provider.
         pulled: ProposalDecisionStore.pulled,
-        pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro)),
-        firstCorrectionFree: firstCorrectionIsFree(decisions)),
+        rights: ref.watch(cardRightsProvider)),
     decisions: decisions,
     todayKey: istTodayStr(),
   );
@@ -526,12 +522,10 @@ final proposalsProvider = Provider.autoDispose<List<Proposal>>((ref) {
 /// list with PRO. Signed out, the decisions are empty, and so is this.
 final stoppedProposalsProvider =
     Provider.autoDispose<List<ProposalDecision>>((ref) {
-  final pro = ref.watch(subscriptionInfoProvider.select((s) => s.isPro));
-  final decisions = ref.watch(proposalDecisionsProvider);
-  final free = firstCorrectionIsFree(decisions);
+  final rights = ref.watch(cardRightsProvider);
   return [
-    for (final d in stoppedProposals(decisions))
-      if (availableTo(d.code, pro: pro, firstCorrectionFree: free)) d,
+    for (final d in stoppedProposals(ref.watch(proposalDecisionsProvider)))
+      if (availableTo(d.code, rights)) d,
   ];
 });
 

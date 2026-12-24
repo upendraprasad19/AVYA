@@ -29,6 +29,16 @@ class ProgressReviewFlag {
     }
   }
 
+  /// The stored switch alone, without the Captain's Log: for the dev panel,
+  /// which must be able to clear it whatever the log's flag says.
+  static bool get stored {
+    try {
+      return HiveService.instance.configBox.get(kProgressReviewFlag) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static bool get enabled {
     try {
       return HiveService.instance.configBox.get(kProgressReviewFlag) == true &&
