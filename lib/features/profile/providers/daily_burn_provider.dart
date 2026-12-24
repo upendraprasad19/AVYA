@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/utils/weight_change.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 
+import '../services/burn_correction_flag.dart';
 import '../services/calorie_safety.dart';
 import '../services/daily_burn.dart';
 import '../services/goal_change_stamp.dart' show goalChangeDayKey;
@@ -18,7 +19,8 @@ import 'profile_provider.dart';
 /// This week's [reading], and the least the app ever plans for this user: no
 /// number under it is printed. [lastWeeks] is the 28-day window of the same day,
 /// for a change of the target (AS4a-4): a long window averages over what changed
-/// since. Null when the reading is no number or is that window itself.
+/// since. Null when the reading is no number or is that window itself, and with
+/// the calorie cards switched off.
 typedef DailyBurnView = ({
   DailyBurn reading,
   DailyBurn? lastWeeks,
@@ -56,7 +58,9 @@ final dailyBurnProvider = Provider.autoDispose<DailyBurnView?>((ref) {
   return (
     reading: reading,
     lastWeeks:
-        reading.state == DailyBurnState.known && reading.windowDays > shortest
+        BurnCorrectionFlag.enabled &&
+                reading.state == DailyBurnState.known &&
+                reading.windowDays > shortest
             ? dailyBurnOf(days, ins,
                 asOfKey: reading.asOfKey,
                 sinceKey: who.sinceKey,

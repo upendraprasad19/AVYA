@@ -3,9 +3,12 @@
 // back. Not behind the cards' switch: a correction syncs, and whoever has one
 // must be able to undo it.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -33,13 +36,7 @@ class BurnCorrectionLine extends ConsumerWidget {
     final stored = storedBurnCorrection(
         profile[kBurnCorrectionPctKey], profile[kBurnCorrectionBasisKey]);
     if (stored == null) return const SizedBox.shrink();
-    final inForce = burnCorrectionInForce(stored,
-            lifestyle: profile['lifestyle_activity']) !=
-        null;
-    final inputs = inputsOfStoredTargets(profile,
-        now: nowWall(),
-        bodyFatCalcDisabled:
-            HiveService.instance.configBox.get('disable_bodyfat_calc') == true);
+    final inForce = _inForce(profile, stored);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: WardCard(
@@ -47,9 +44,8 @@ class BurnCorrectionLine extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              inForce && inputs != null
-                  ? ProposalCopy.burnLine(
-                      (burnShareInForce(inputs) * 100).round())
+              inForce
+                  ? ProposalCopy.burnLine(_shareNow(profile) ?? stored.pct)
                   : ProposalCopy.burnLineAtRest(stored.pct),
               key: const Key('burn_correction_line'),
               style: AppTypography.body.copyWith(color: AppColors.textPrimary),
@@ -72,6 +68,24 @@ class BurnCorrectionLine extends ConsumerWidget {
   }
 }
 
+bool _inForce(Map<String, dynamic> profile, BurnCorrection stored) =>
+    burnCorrectionInForce(stored, lifestyle: profile['lifestyle_activity']) !=
+    null;
+
+/// How far the target stands from the formula now, in percent. Null without the
+/// answers it is worked out from, one of a wrong type included.
+int? _shareNow(Map<String, dynamic> profile) {
+  try {
+    final inputs = inputsOfStoredTargets(profile,
+        now: nowWall(),
+        bodyFatCalcDisabled:
+            HiveService.instance.configBox.get('disable_bodyfat_calc') == true);
+    return inputs == null ? null : (burnShareInForce(inputs) * 100).round();
+  } catch (_) {
+    return null; // the line shows what is stored
+  }
+}
+
 /// Takes the correction off, after a dialog that says what happens to the target.
 /// The card that would bring the change back stays away for its days.
 Future<void> _useFormula(
@@ -79,18 +93,29 @@ Future<void> _useFormula(
   final owner = HiveUserSession.currentOwnerFullId;
   if (owner == null) return;
   final container = ProviderScope.containerOf(context, listen: false);
-  final change = burnCorrectionPatch(container.read(userProfileProvider), 0,
-      now: nowWall(),
-      bodyFatCalcDisabled:
-          HiveService.instance.configBox.get('disable_bodyfat_calc') == true);
+  final profile = container.read(userProfileProvider);
+  BurnCorrectionChange? change;
+  try {
+    change = burnCorrectionPatch(profile, 0,
+        now: nowWall(),
+        bodyFatCalcDisabled:
+            HiveService.instance.configBox.get('disable_bodyfat_calc') == true);
+  } catch (e, st) {
+    // An answer of a wrong type: no target can be worked out.
+    unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'use_the_formula'));
+  }
   if (change == null) {
     showProposalLine(context, ProposalCopy.calorieNotSaved);
     return;
   }
   final sure = await _ask(
       context,
-      ProposalCopy.targetMoves(
-          change.caloriesBefore ?? change.caloriesAfter, change.caloriesAfter));
+      [
+        ProposalCopy.targetMoves(
+            change.caloriesBefore ?? change.caloriesAfter,
+            change.caloriesAfter),
+        if (!_inForce(profile, stored)) ProposalCopy.formulaForgets(stored.pct),
+      ].join(' '));
   if (sure != true) return;
 
   final BurnCorrectionWrite outcome;

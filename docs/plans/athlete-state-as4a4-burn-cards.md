@@ -87,12 +87,13 @@ For a stored correction, for every tier, with the cards' switch on or off. It na
 Ship-dark row: the flip waits for the founder's words, the thresholds, the cap of rule 5, their yes to leave out the cards from the weight alone (someone who took a cut and stopped logging has only the line), and OI-281's device check, which also measures the card's length on a small phone.
 
 ## Words (the founder confirms them before the flip)
-- Reason: `Over the last 8 weeks your weight came out higher than planned. By your logs it holds at about 2,050 kcal a day; your target assumes 2,300.` (`lower` for a raise). A number under the least the app plans is not printed: `By your logs it holds on less than the 2,000 kcal a day your target assumes.` (`more` for a raise). To the nearest 50.
+- Reason: `Over the last 8 weeks your weight came out higher than planned. By your logs it holds at about 2,050 kcal a day; your target assumes 2,300.` (`lower` for a raise). A number under the least the app plans is not printed: `By your logs it holds on less than the 2,000 kcal a day your target assumes.` (`more` for a raise), nor a burn under it that the target stands on: `By your logs it holds at about 1,450 kcal a day, more than your target assumes.` To the nearest 50.
 - Rule 9: `Your calorie target stands under the formula. The app asks that only of adults whose weight, and target weight, are not low for their height.`
 - Full, Gentle: `1,843 kcal a day (now 1,985)`; at the least: `1,200 kcal a day, the lowest the app plans (now 1,310)`.
 - Note: `Your goal and pace settings stay. Carbs and fat follow; a saved diet plan stays as it is.` On a card that lowers also: `Not for pregnancy or breastfeeding, or if a doctor set your food.` Without PRO on N2 also: `Your first one is free.`
 - After: `Your target is now 1,843 kcal a day. The way back is in the Captain's Log.` On the formula only the first sentence.
-- Line: `Your calorie target follows your own logs: it is made for a burn 8% under the formula.` At rest: `You changed your job answer, so your calorie target is on the formula. The 8% learned before counts again if you change it back.`
+- Line: `Your calorie target follows your own logs: it is made for a burn 8% under the formula.` At rest: `You changed your job answer, so your calorie target is on the formula. The 8% learned before counts again if you change it back.` Where the formula has caught up with it: `Your calorie target follows your own logs. At the moment they say the same as the formula.`
+- The dialog: the two numbers, and at rest also `The 8% learned before is given up.`
 
 ## Files and pins
 New: `burn_proposal.dart`, `burn_correction_accepts.dart`, `burn_correction_flag.dart`, `burn_correction_line.dart`, the simulation. Changed: `daily_burn.dart`, `daily_burn_provider.dart`, `burn_correction.dart`, `calorie_safety.dart`, `proposal_catalogue.dart`, `proposals_provider.dart`, `proposal_card.dart`, `proposal_cards.dart`, `proposal_copy.dart`, `captains_log_screen.dart`, `dev_panel_screen.dart`.

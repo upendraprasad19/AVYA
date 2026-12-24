@@ -146,8 +146,11 @@ final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
       bodyFatCalcDisabled:
           HiveService.instance.configBox.get('disable_bodyfat_calc') == true,
     );
+    // The ask rests as long as a new target does, never the shorter way back.
+    if (calorieCardRests(p?.code ?? ProposalCode.n2, decisions, today)) {
+      return null;
+    }
     if (p == null) return _askToLog(ref, burn);
-    if (calorieCardRests(p.code, decisions, today)) return null;
     return _calories(p, burn, today,
         pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro)),
         halfOnly: lastAnswerTo(p.code, decisions)?.kind ==
@@ -217,7 +220,9 @@ Proposal _calories(BurnProposal p, DailyBurnView? view, String today,
             weeks: (reading.windowDays / 7).round(),
             higher: p.lower,
             burn: burn! < view!.floorKcal ? null : fifties(burn),
-            assumed: fifties(p.assumedKcal)),
+            assumed: p.assumedKcal < view.floorKcal
+                ? null
+                : fifties(p.assumedKcal)),
     fullChange: ProposalCopy.calorieChange(from, full.caloriesAfter,
         least: full.floorHeld),
     gentleChange: gentle == null

@@ -146,7 +146,7 @@ void main() {
       expect(
           ProposalCopy.n6Change(
               days: kGoodLoggingDaysAskPerWeek, weeks: kLogAskWeeks),
-          'Food at two or more meals, on 3 days a week, one of them at a '
+          'Log food in two or more meals, on 3 days a week, one of them at a '
           'weekend. After about 5 weeks of that, your logs can show about how '
           'many calories keep your weight level.');
       expect(kGoodLoggingDaySlots, 2);

@@ -30,7 +30,9 @@ import 'package:icanbefitter/features/profile/providers/proposal_decisions_provi
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/burn_correction.dart';
 import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
+import 'package:icanbefitter/features/profile/services/burn_proposal.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/daily_burn.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
@@ -317,6 +319,43 @@ void main() {
           'assumes.');
     });
 
+    test('the last four weeks say another thing than the eight: none', () async {
+      // Half the food of an eight-week reading at 1,800, half at 2,500: the
+      // whole says under 2,200, the last weeks say what the formula says.
+      await live(-60, -29, kcal: 1800);
+      await live(-28, 0, kcal: 2500);
+      expect(raised(), isNull);
+      final v = c.read(dailyBurnProvider)!;
+      expect((v.reading.windowDays, v.lastWeeks?.windowDays), (56, 28));
+      expect(v.reading.kcal, inInclusiveRange(2050, 2250));
+      expect(v.lastWeeks!.kcal, moreOrLessEquals(2500, epsilon: 5));
+      BurnProposal? without(DailyBurn? lastWeeks) => burnProposalOf(profile(),
+          reading: v.reading,
+          lastWeeks: lastWeeks,
+          kg: 80,
+          floorKcal: v.floorKcal,
+          now: nowWall(),
+          bodyFatCalcDisabled: false);
+      expect(without(null)?.code, ProposalCode.n2, reason: 'they decide it');
+      expect(without(v.lastWeeks), isNull);
+      // For the card alone: with its switch off they are not worked out.
+      await BurnCorrectionFlag.debugSet(false);
+      c.invalidate(dailyBurnProvider);
+      expect(c.read(dailyBurnProvider)!.lastWeeks, isNull);
+    });
+
+    test('weekends left out of the log: none, though the days in between say '
+        'less', () async {
+      await HiveService.instance.nutritionBox.deleteAll([
+        for (var d = -60; d <= 0; d++)
+          if (d % 7 >= 5 && d % 28 > 6) ...['nlog_l_$d', 'nlog_d_$d'],
+      ]);
+      expect(raised(), isNull);
+      final r = c.read(dailyBurnProvider)!.reading;
+      expect((r.state, r.weekendsThin), (DailyBurnState.known, true));
+      expect(r.kcal, moreOrLessEquals(2100, epsilon: 5));
+    });
+
     test('signed out, another user, or before the restore: none', () async {
       expect(open(), isNotNull);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
@@ -473,7 +512,7 @@ void main() {
       expect(
           p.reason,
           'Your weight has not moved toward your goal lately, and your food log '
-          'is too thin to say why.');
+          'cannot show why yet.');
       expect(p.fullChange, contains('on 3 days a week'));
       expect(p.fullChange, contains('about 5 weeks'));
       expect(p.askLabel, 'LOG 3 DAYS A WEEK');
@@ -536,8 +575,10 @@ void main() {
       }
 
       // The way back may speak after 14 days; the ask may not either way.
-      await thin(13);
-      expect(raised(), isNull);
+      for (final day in [13, 14, 27]) {
+        await thin(day);
+        expect(raised(), isNull, reason: 'day $day');
+      }
       await thin(28);
       expect(raised()?.code, ProposalCode.n6);
       await pro(false);
@@ -795,8 +836,12 @@ void main() {
       expect(stored(), (-10, _basis, 1868));
     });
 
+    for (final (basis, records) in [
+      (_basis, 1),
+      ('active_job|moderate|mifflin', 2), // the same percent of another answer
+    ])
     testWidgets('another phone\'s accept of the same arrives during the write: '
-        'not recorded twice', (tester) async {
+        'recorded $records', (tester) async {
       final wrote = Completer<void>();
       final held = ProfileWriteService.instance.debugHoldLockUntil(wrote.future);
       await pump(tester, one);
@@ -812,14 +857,15 @@ void main() {
         });
         c.read(proposalDecisionsProvider.notifier).decide(
             ProposalCode.n2, 'n2:theirs', ProposalDecisionKind.accepted,
-            payload: {'value': -10, 'basis': _basis, 'was_pct': 0});
+            payload: {'value': -10, 'basis': basis, 'was_pct': 0});
         await HiveService.instance.userBox.flush();
       });
       wrote.complete();
       await tester.runAsync(() => held);
       await settle(tester,
           () => find.text(ProposalCopy.saving).evaluate().isEmpty);
-      expect(log().single.key, 'n2:theirs');
+      expect(log(), hasLength(records));
+      expect(log().first.key, 'n2:theirs');
       expect(stored(), (-10, _basis, 1868));
     });
 
@@ -965,6 +1011,8 @@ void main() {
       await tester.tap(formula);
       await tester.pumpAndSettle();
       expect(find.textContaining('Your target stays at '), findsOneWidget);
+      expect(find.textContaining('The 10% learned before is given up.'),
+          findsOneWidget);
       await tester.tap(sure);
       await settle(tester, () => log().length == 3);
       expect(stored().$1, 0);
@@ -981,6 +1029,29 @@ void main() {
       again();
       await pump(tester, one);
       expect(tester.widget<Text>(line).data, contains('19% under'));
+      await settle(tester, () => true);
+    });
+
+    testWidgets('an answer of a wrong type: the line says what is stored, and '
+        'the way back says that it went wrong', (tester) async {
+      final reported = <String>[];
+      ErrorTelemetry.debugOnRecordNonFatalForTests =
+          (_, _, {required reason, extra}) => reported.add(reason);
+      addTearDown(() => ErrorTelemetry.debugOnRecordNonFatalForTests = null);
+      await tester.runAsync(() async {
+        await accept(-10);
+        await HiveService.instance.userBox
+            .put('profile', {...profile(), 'height_cm': '175'});
+      });
+      again();
+      await pump(tester, one);
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<Text>(line).data, contains('10% under'));
+      await tester.tap(formula);
+      await tester.pumpAndSettle();
+      expect(find.text(ProposalCopy.calorieNotSaved), findsOneWidget);
+      expect(reported, contains('use_the_formula'));
+      expect(stored().$1, -10);
       await settle(tester, () => true);
     });
   });

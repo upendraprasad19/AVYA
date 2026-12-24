@@ -6,7 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/8c62c608c-review.md
 ---
 
 # Plan-review record: AS4a-5, the ask to log, dark
@@ -16,3 +17,5 @@ bpass: pending
 **Mutants.** 22, one at a time in a copy; 20 reddened a test. One showed a second check that the first already makes (a burn that lacks something has a gap named, and only then): removed. One changes nothing that can be seen: reading the history once in place of watching it, because the burn watches it already and every good day changes both.
 
 Lands on the branch `as4a4-burn-cards` together with AS4a-4 (one push, one CI run).
+
+**Code review** (one seat for AS4a-4 and AS4a-5): 0 P0, 0 P1, 2 P2, 10 P3, every finding terminal. The rest in front of the ask was read with the code of the card that was due, so without one it did not hold: it now asks for N2's own 28 days.

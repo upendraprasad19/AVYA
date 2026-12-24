@@ -466,6 +466,7 @@ class _TimePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
+      tooltip: NotificationRowsCopy.wakeUpMenu,
       onOpened: onOpened,
       onSelected: onChanged,
       color: AppColors.card,

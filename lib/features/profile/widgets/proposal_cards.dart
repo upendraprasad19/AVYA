@@ -209,8 +209,8 @@ Future<bool> _planShorter(
 /// R1: the usual training time, in the shape Edit Profile writes.
 Future<bool> _setUsualTime(
     BuildContext context, Proposal p, bool Function() record) async {
-  final to = p.payload[kProposalValueKey];
-  if (to is! String) return false;
+  final to = clockOf(p.payload[kProposalValueKey]);
+  if (to == null) return false;
   final done = await _changeProfile(context, p, record,
       change: (profile) =>
           clockOf(profile['preferred_workout_time']) == p.payload[kWasTimeKey]

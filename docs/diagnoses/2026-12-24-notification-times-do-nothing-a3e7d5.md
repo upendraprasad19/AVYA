@@ -17,7 +17,7 @@ writers:
 readers:
   - { file: lib/features/profile/screens/notification_settings_screen.dart, method_or_widget: "_getTime and _getDay, the ONLY readers of time and day", line: 99 }
   - { file: lib/features/profile/screens/notification_settings_screen.dart, method_or_widget: "_getEnabled read `== true`", line: 89 }
-  - { file: supabase/functions/_shared/notification_prefs.ts, method_or_widget: "isNotificationEnabled: `=== false` alone", line: 29 }
+  - { file: supabase/functions/_shared/notification_prefs.ts, method_or_widget: "isNotificationEnabled: `=== false` alone", line: 258 }
   - { file: supabase/migrations/046_morning_alert_personalized_delivery_cron.sql, method_or_widget: "morning_alert_pick_quarter: wake_up_time", line: 16 }
 hive_key_prefix: "notification_preferences"
 hive_key_formula: "userBox['notification_preferences'][<key>]; userBox['profile']['wake_up_time']"
