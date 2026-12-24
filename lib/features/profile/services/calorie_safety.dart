@@ -10,7 +10,7 @@ import 'goal_change_stamp.dart' show storedGoalOf;
 /// A body mass index under this is underweight.
 const double kUnderweightBmi = 18.5;
 
-const int _adultYears = 18;
+const int kAdultYears = 18;
 
 /// The heights the profile editor takes, in cm: a height in another unit must
 /// not make a thin person look heavy.
@@ -53,8 +53,17 @@ double? lessCaloriesFromKg(Map<dynamic, dynamic> profile, DateTime now) {
 /// without a readable date of birth, under 18, or without a height.
 double? _thinUnderKg(Map<dynamic, dynamic> profile, DateTime now) {
   final age = ageYearsOn(profile['date_of_birth'], now);
-  if (age == null || age < _adultYears) return null;
-  final cm = profile['height_cm'];
-  if (cm is! num || !(cm >= _minHeightCm && cm <= _maxHeightCm)) return null;
-  return kUnderweightBmi * (cm / 100) * (cm / 100);
+  if (age == null || age < kAdultYears) return null;
+  final cm = heightCmOf(profile);
+  return cm == null ? null : thinUnderKgAt(cm);
 }
+
+/// The height the safety rules go by; null when it is none the profile editor
+/// takes.
+num? heightCmOf(Map<dynamic, dynamic> profile) {
+  final cm = profile['height_cm'];
+  return cm is num && cm >= _minHeightCm && cm <= _maxHeightCm ? cm : null;
+}
+
+/// The weight of a body mass index of [kUnderweightBmi] at [cm].
+double thinUnderKgAt(num cm) => kUnderweightBmi * (cm / 100) * (cm / 100);

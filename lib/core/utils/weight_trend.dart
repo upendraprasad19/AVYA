@@ -100,7 +100,9 @@ WeightMovement weightMovementOf(WeightTrend t) {
   return rate < 0 ? WeightMovement.down : WeightMovement.up;
 }
 
-double _median(List<double> values) {
+/// The middle one of [values], of two middle ones their mean. Not for an empty
+/// list.
+double medianOf(List<double> values) {
   final sorted = [...values]..sort();
   final mid = sorted.length ~/ 2;
   return sorted.length.isOdd ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
@@ -190,12 +192,12 @@ WeightTrend weightTrend(
     return none(fromKey, todayKey, earlyKg.length, lateKg.length);
   }
 
-  final earlyCentre = _median(earlyDay);
-  final lateCentre = _median(lateDay);
+  final earlyCentre = medianOf(earlyDay);
+  final lateCentre = medianOf(lateDay);
   // Above 0 by construction: every early day is before every late day.
   final gap = lateCentre - earlyCentre;
-  final lateMid = _median(lateKg);
-  final earlyMid = _median(earlyKg);
+  final lateMid = medianOf(lateKg);
+  final earlyMid = medianOf(earlyKg);
   final rate = _round3((lateMid - earlyMid) / (gap / 7));
   // A median scatters by about a quarter more than a mean.
   final error = _round3(1.25 *

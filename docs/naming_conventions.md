@@ -1016,6 +1016,7 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - **what's coming** (`WHAT'S COMING`, `CaptainsLogProgress`, `CaptainsLogEntry.progress`, `tells`, `proteinFullDays`, AS4a-2): the entries of the Captain's Log that cannot be shown yet, what each will tell and how far it is. Not the news (what became known today), not a suggestion, not a goal's progress. **full day** (protein), **food day** (burn) and **good day** (food logging) are three rules; `proteinFullDays` counts the first.
 - **introduction** (`kCaptainsLogIntro`, `captainsLogIntroOn`, `CaptainsLogNews.intro`, AS4a-2): Home's one card about a log that has never shown anything.
 - **burn shown from** (`burnShownFromKg`, `calorie_safety.dart`): from which body weight on a user sees a calorie number learned from their logs (null: at none, 0: at any), compared with the forecast's current weight, not with the profile's. Not the rule for who may be offered FEWER calories (AS4a-4, stricter).
+- **review safety flags** (`reviewSafetyFlags`, `review_safety.dart`, `_shared/review_safety.ts`, AS6d-1): what speaks against goal, weight and food talk in a Progress Review. **rapid loss** is a trend faster than 1.5% of body weight a week, or a **drop**: the newest weigh-in more than 3% under the median of the 5 to 14 days before it. A review without that talk is **reduced**. Not `burnShownFromKg` / `lessCaloriesFromKg` (who sees a calorie number, who may be asked to eat less).
 
 ### Session changes (AS1c, OI-717, 2026-12-20)
 
