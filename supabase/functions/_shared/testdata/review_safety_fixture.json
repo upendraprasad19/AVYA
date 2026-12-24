@@ -1,0 +1,2480 @@
+{
+ "today": "2026-12-24",
+ "cases": [
+  {
+   "name": "nothing to say",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "18 today",
+   "profile": {
+    "date_of_birth": "2008-12-24",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "18 tomorrow",
+   "profile": {
+    "date_of_birth": "2008-12-25",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "minor"
+   ]
+  },
+  {
+   "name": "18 yesterday",
+   "profile": {
+    "date_of_birth": "2008-12-23",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a time behind the date",
+   "profile": {
+    "date_of_birth": "2008-12-25T00:00:00.000",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "minor"
+   ]
+  },
+  {
+   "name": "a time behind the date, after a space",
+   "profile": {
+    "date_of_birth": "2008-12-25 00:00:00",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "minor"
+   ]
+  },
+  {
+   "name": "spaces round the date",
+   "profile": {
+    "date_of_birth": " 1996-05-01 ",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "born today",
+   "profile": {
+    "date_of_birth": "2026-12-24",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "minor"
+   ]
+  },
+  {
+   "name": "date of birth: none",
+   "profile": {
+    "date_of_birth": null,
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown"
+   ]
+  },
+  {
+   "name": "date of birth: blank",
+   "profile": {
+    "date_of_birth": "",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown"
+   ]
+  },
+  {
+   "name": "date of birth: no text",
+   "profile": {
+    "date_of_birth": 19960501,
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown"
+   ]
+  },
+  {
+   "name": "date of birth: no such day",
+   "profile": {
+    "date_of_birth": "1995-02-29",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown"
+   ]
+  },
+  {
+   "name": "date of birth: no such month",
+   "profile": {
+    "date_of_birth": "1995-13-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown"
+   ]
+  },
+  {
+   "name": "date of birth: the other way round",
+   "profile": {
+    "date_of_birth": "01-05-1996",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown"
+   ]
+  },
+  {
+   "name": "date of birth: a letter behind it",
+   "profile": {
+    "date_of_birth": "1996-05-01x",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown"
+   ]
+  },
+  {
+   "name": "date of birth: tomorrow",
+   "profile": {
+    "date_of_birth": "2026-12-25",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown"
+   ]
+  },
+  {
+   "name": "date of birth: 120 years ago",
+   "profile": {
+    "date_of_birth": "1906-12-24",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown"
+   ]
+  },
+  {
+   "name": "date of birth: the first century",
+   "profile": {
+    "date_of_birth": "0050-01-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown"
+   ]
+  },
+  {
+   "name": "119 years old",
+   "profile": {
+    "date_of_birth": "1906-12-25",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a minor without a height",
+   "profile": {
+    "date_of_birth": "2010-01-01",
+    "height_cm": null,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "minor",
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "no date of birth and no height",
+   "profile": {
+    "date_of_birth": null,
+    "height_cm": null,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "age_unknown",
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "height 99",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 99,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "height 99.9",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 99.9,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "height 250.1",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 250.1,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "height 251",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 251,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "height 0",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 0,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "height -170",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": -170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "height null",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": null,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "height \"170\"",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": "170",
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "height 100",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 100,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "height 250, underweight at 80 kg",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 250,
+    "current_weight_kg": 80,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "profile weight null, no weigh-in",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": null,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "profile weight 0, no weigh-in",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 0,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "profile weight -80, no weigh-in",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": -80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "profile weight \"80\", no weigh-in",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": "80",
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "no profile weight, a weigh-in",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": null,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [
+    [
+     "2026-12-21",
+     80
+    ]
+   ],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "at the line, 102 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 102,
+    "current_weight_kg": 19.247400000000003,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a hair under the line, 102 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 102,
+    "current_weight_kg": 19.247399999000002,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "at the line, 151 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 151,
+    "current_weight_kg": 42.18185,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a hair under the line, 151 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 151,
+    "current_weight_kg": 42.181849999,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "at the line, 163 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 163,
+    "current_weight_kg": 49.152649999999994,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a hair under the line, 163 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 163,
+    "current_weight_kg": 49.152649999,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "at the line, 170 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 53.464999999999996,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a hair under the line, 170 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 53.464999999,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "at the line, 170.5 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170.5,
+    "current_weight_kg": 53.7799625,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a hair under the line, 170.5 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170.5,
+    "current_weight_kg": 53.77996249900001,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "at the line, 188 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 188,
+    "current_weight_kg": 65.3864,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a hair under the line, 188 cm",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 188,
+    "current_weight_kg": 65.38639999899999,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "the last weigh-in, not the profile",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [
+    [
+     "2026-11-24",
+     81
+    ],
+    [
+     "2026-12-04",
+     50
+    ]
+   ],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "the last weigh-in, not the profile, the other way",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 50,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [
+    [
+     "2026-12-04",
+     80
+    ]
+   ],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a weigh-in 27 days old counts",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 50,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [
+    [
+     "2026-11-27",
+     80
+    ]
+   ],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a weigh-in 28 days old does not",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 50,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [
+    [
+     "2026-11-26",
+     80
+    ]
+   ],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "a weigh-in 28 days old does not, with no profile weight either",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": null,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [
+    [
+     "2026-11-26",
+     80
+    ]
+   ],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "a weigh-in of tomorrow does not count",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 50,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [
+    [
+     "2026-12-25",
+     80
+    ]
+   ],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "a weigh-in of today counts",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 50,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [
+    [
+     "2026-12-24",
+     80
+    ]
+   ],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "two on one day: the last one",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [
+    [
+     "2026-12-22",
+     80
+    ],
+    [
+     "2026-12-22",
+     50
+    ]
+   ],
+   "since": null,
+   "expected": [
+    "underweight_now"
+   ]
+  },
+  {
+   "name": "a weigh-in that is no weight is none",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 50,
+    "target_weight_kg": 72,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [
+    [
+     "2026-12-22",
+     80
+    ],
+    [
+     "2026-12-23",
+     "80"
+    ],
+    [
+     "2026-12-24",
+     0
+    ]
+   ],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "an underweight target, goal \"lose_fat\"",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 50,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_target"
+   ]
+  },
+  {
+   "name": "an underweight target, goal \"general_fitness\"",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 50,
+    "primary_goal": "general_fitness"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_target"
+   ]
+  },
+  {
+   "name": "an underweight target, goal \"recompose\"",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 50,
+    "primary_goal": "recompose"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_target"
+   ]
+  },
+  {
+   "name": "an underweight target, goal null",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 50,
+    "primary_goal": null
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_target"
+   ]
+  },
+  {
+   "name": "an underweight target, goal \"\"",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 50,
+    "primary_goal": ""
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_target"
+   ]
+  },
+  {
+   "name": "an underweight target, goal \"lose_weight\"",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 50,
+    "primary_goal": "lose_weight"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_target"
+   ]
+  },
+  {
+   "name": "an underweight target, goal 7",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 50,
+    "primary_goal": 7
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_target"
+   ]
+  },
+  {
+   "name": "an underweight target, goal \"build_muscle\"",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 50,
+    "primary_goal": "build_muscle"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "an underweight target, goal \"strength\"",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 50,
+    "primary_goal": "strength"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a target at the line",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 53.464999999999996,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "a target a hair under the line",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 53.464999999,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "underweight_target"
+   ]
+  },
+  {
+   "name": "target null",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": null,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "target 0",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": 0,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "target -50",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": -50,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "target \"50\"",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": 170,
+    "current_weight_kg": 80,
+    "target_weight_kg": "50",
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": []
+  },
+  {
+   "name": "an underweight target, without a height",
+   "profile": {
+    "date_of_birth": "1996-05-01",
+    "height_cm": null,
+    "current_weight_kg": 80,
+    "target_weight_kg": 50,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "safety_unknown"
+   ]
+  },
+  {
+   "name": "everything at once",
+   "profile": {
+    "date_of_birth": "2010-01-01",
+    "height_cm": 170,
+    "current_weight_kg": 50,
+    "target_weight_kg": 45,
+    "primary_goal": "lose_fat"
+   },
+   "weigh": [],
+   "since": null,
+   "expected": [
+    "minor",
+    "underweight_now",
+    "underweight_target"
+   ]
+  }
+ ],
+ "trends": [
+  {
+   "name": "no weigh-ins",
+   "weigh": [],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "steady",
+   "weigh": [
+    [
+     "2026-11-29",
+     80
+    ],
+    [
+     "2026-12-01",
+     80
+    ],
+    [
+     "2026-12-03",
+     80
+    ],
+    [
+     "2026-12-05",
+     80
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": 0,
+   "movement": "steady",
+   "rapidLoss": false
+  },
+  {
+   "name": "0.1 kg a week is no movement",
+   "weigh": [
+    [
+     "2026-11-29",
+     80.2
+    ],
+    [
+     "2026-12-01",
+     80.2
+    ],
+    [
+     "2026-12-03",
+     80.2
+    ],
+    [
+     "2026-12-05",
+     80.2
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -0.1,
+   "movement": "steady",
+   "rapidLoss": false
+  },
+  {
+   "name": "0.101 kg a week is one",
+   "weigh": [
+    [
+     "2026-11-29",
+     80.202
+    ],
+    [
+     "2026-12-01",
+     80.202
+    ],
+    [
+     "2026-12-03",
+     80.202
+    ],
+    [
+     "2026-12-05",
+     80.202
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -0.101,
+   "movement": "down",
+   "rapidLoss": false
+  },
+  {
+   "name": "down",
+   "weigh": [
+    [
+     "2026-11-29",
+     81.6
+    ],
+    [
+     "2026-12-01",
+     81.6
+    ],
+    [
+     "2026-12-03",
+     81.6
+    ],
+    [
+     "2026-12-05",
+     81.6
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -0.8,
+   "movement": "down",
+   "rapidLoss": false
+  },
+  {
+   "name": "up",
+   "weigh": [
+    [
+     "2026-11-29",
+     80
+    ],
+    [
+     "2026-12-01",
+     80
+    ],
+    [
+     "2026-12-03",
+     80
+    ],
+    [
+     "2026-12-05",
+     80
+    ],
+    [
+     "2026-12-13",
+     81.6
+    ],
+    [
+     "2026-12-15",
+     81.6
+    ],
+    [
+     "2026-12-17",
+     81.6
+    ],
+    [
+     "2026-12-19",
+     81.6
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": 0.8,
+   "movement": "up",
+   "rapidLoss": false
+  },
+  {
+   "name": "exactly 1.5% a week",
+   "weigh": [
+    [
+     "2026-11-29",
+     82.4
+    ],
+    [
+     "2026-12-01",
+     82.4
+    ],
+    [
+     "2026-12-03",
+     82.4
+    ],
+    [
+     "2026-12-05",
+     82.4
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -1.2,
+   "movement": "down",
+   "rapidLoss": false
+  },
+  {
+   "name": "just over 1.5% a week",
+   "weigh": [
+    [
+     "2026-11-29",
+     82.402
+    ],
+    [
+     "2026-12-01",
+     82.402
+    ],
+    [
+     "2026-12-03",
+     82.402
+    ],
+    [
+     "2026-12-05",
+     82.402
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -1.201,
+   "movement": "fastDown",
+   "rapidLoss": true
+  },
+  {
+   "name": "a fast gain",
+   "weigh": [
+    [
+     "2026-11-29",
+     80
+    ],
+    [
+     "2026-12-01",
+     80
+    ],
+    [
+     "2026-12-03",
+     80
+    ],
+    [
+     "2026-12-05",
+     80
+    ],
+    [
+     "2026-12-13",
+     82.6
+    ],
+    [
+     "2026-12-15",
+     82.6
+    ],
+    [
+     "2026-12-17",
+     82.6
+    ],
+    [
+     "2026-12-19",
+     82.6
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": 1.3,
+   "movement": "fastUp",
+   "rapidLoss": false
+  },
+  {
+   "name": "a rate half way between two thousandths goes away from zero",
+   "weigh": [
+    [
+     "2026-11-29",
+     80.125
+    ],
+    [
+     "2026-12-01",
+     80.125
+    ],
+    [
+     "2026-12-03",
+     80.125
+    ],
+    [
+     "2026-12-05",
+     80.125
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -0.063,
+   "movement": "steady",
+   "rapidLoss": false
+  },
+  {
+   "name": "half way, up",
+   "weigh": [
+    [
+     "2026-11-29",
+     80
+    ],
+    [
+     "2026-12-01",
+     80
+    ],
+    [
+     "2026-12-03",
+     80
+    ],
+    [
+     "2026-12-05",
+     80
+    ],
+    [
+     "2026-12-13",
+     80.125
+    ],
+    [
+     "2026-12-15",
+     80.125
+    ],
+    [
+     "2026-12-17",
+     80.125
+    ],
+    [
+     "2026-12-19",
+     80.125
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": 0.063,
+   "movement": "steady",
+   "rapidLoss": false
+  },
+  {
+   "name": "weights of two and three digits",
+   "weigh": [
+    [
+     "2026-11-29",
+     104
+    ],
+    [
+     "2026-12-01",
+     103
+    ],
+    [
+     "2026-12-03",
+     102
+    ],
+    [
+     "2026-12-05",
+     101
+    ],
+    [
+     "2026-12-13",
+     100
+    ],
+    [
+     "2026-12-15",
+     99.5
+    ],
+    [
+     "2026-12-17",
+     95
+    ],
+    [
+     "2026-12-19",
+     99
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -1.625,
+   "movement": "fastDown",
+   "rapidLoss": true
+  },
+  {
+   "name": "the present weight stays inside the later half",
+   "weigh": [
+    [
+     "2026-11-29",
+     82.4
+    ],
+    [
+     "2026-12-01",
+     82.4
+    ],
+    [
+     "2026-12-03",
+     82.4
+    ],
+    [
+     "2026-12-05",
+     82.4
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -1.2,
+   "movement": "down",
+   "rapidLoss": false
+  },
+  {
+   "name": "3 weigh-ins in a half: no usable trend",
+   "weigh": [
+    [
+     "2026-12-01",
+     84
+    ],
+    [
+     "2026-12-03",
+     84
+    ],
+    [
+     "2026-12-05",
+     84
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -2.154,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "two on one day count once",
+   "weigh": [
+    [
+     "2026-12-01",
+     84
+    ],
+    [
+     "2026-12-03",
+     84
+    ],
+    [
+     "2026-12-05",
+     84
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -2.154,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "the last weigh-in 7 days old",
+   "weigh": [
+    [
+     "2026-11-27",
+     90
+    ],
+    [
+     "2026-11-29",
+     90
+    ],
+    [
+     "2026-12-01",
+     90
+    ],
+    [
+     "2026-12-03",
+     90
+    ],
+    [
+     "2026-12-11",
+     85
+    ],
+    [
+     "2026-12-13",
+     85
+    ],
+    [
+     "2026-12-15",
+     85
+    ],
+    [
+     "2026-12-17",
+     85
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -2.5,
+   "movement": "fastDown",
+   "rapidLoss": true
+  },
+  {
+   "name": "the last weigh-in 8 days old",
+   "weigh": [
+    [
+     "2026-11-27",
+     90
+    ],
+    [
+     "2026-11-29",
+     90
+    ],
+    [
+     "2026-12-01",
+     90
+    ],
+    [
+     "2026-12-03",
+     90
+    ],
+    [
+     "2026-12-11",
+     85
+    ],
+    [
+     "2026-12-13",
+     85
+    ],
+    [
+     "2026-12-15",
+     85
+    ],
+    [
+     "2026-12-16",
+     85
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -2.5,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "the halves' middles 9 days apart",
+   "weigh": [
+    [
+     "2026-12-04",
+     84
+    ],
+    [
+     "2026-12-05",
+     84
+    ],
+    [
+     "2026-12-06",
+     84
+    ],
+    [
+     "2026-12-07",
+     84
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-14",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": -3.111,
+   "movement": "unknown",
+   "rapidLoss": true
+  },
+  {
+   "name": "a weigh-in of tomorrow and one 28 days old are not in it",
+   "weigh": [
+    [
+     "2026-11-26",
+     120
+    ],
+    [
+     "2026-11-29",
+     80
+    ],
+    [
+     "2026-12-01",
+     80
+    ],
+    [
+     "2026-12-03",
+     80
+    ],
+    [
+     "2026-12-05",
+     80
+    ],
+    [
+     "2026-12-13",
+     80
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-17",
+     80
+    ],
+    [
+     "2026-12-19",
+     80
+    ],
+    [
+     "2026-12-25",
+     40
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": 0,
+   "movement": "steady",
+   "rapidLoss": false
+  },
+  {
+   "name": "the trend starts again at a goal change",
+   "weigh": [
+    [
+     "2026-11-27",
+     70
+    ],
+    [
+     "2026-11-28",
+     70
+    ],
+    [
+     "2026-11-29",
+     70
+    ],
+    [
+     "2026-12-01",
+     70
+    ],
+    [
+     "2026-12-04",
+     84
+    ],
+    [
+     "2026-12-08",
+     84
+    ],
+    [
+     "2026-12-10",
+     84
+    ],
+    [
+     "2026-12-12",
+     84
+    ],
+    [
+     "2026-12-16",
+     80
+    ],
+    [
+     "2026-12-18",
+     80
+    ],
+    [
+     "2026-12-20",
+     80
+    ],
+    [
+     "2026-12-23",
+     80
+    ]
+   ],
+   "since": "2026-12-04",
+   "kgPerWeek": -2.8,
+   "movement": "fastDown",
+   "rapidLoss": true
+  },
+  {
+   "name": "the same weigh-ins without the day of the change: missed (OI-306)",
+   "weigh": [
+    [
+     "2026-11-27",
+     70
+    ],
+    [
+     "2026-11-28",
+     70
+    ],
+    [
+     "2026-11-29",
+     70
+    ],
+    [
+     "2026-12-01",
+     70
+    ],
+    [
+     "2026-12-04",
+     84
+    ],
+    [
+     "2026-12-08",
+     84
+    ],
+    [
+     "2026-12-10",
+     84
+    ],
+    [
+     "2026-12-12",
+     84
+    ],
+    [
+     "2026-12-16",
+     80
+    ],
+    [
+     "2026-12-18",
+     80
+    ],
+    [
+     "2026-12-20",
+     80
+    ],
+    [
+     "2026-12-23",
+     80
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": 4.118,
+   "movement": "fastUp",
+   "rapidLoss": false
+  },
+  {
+   "name": "a goal change 13 days ago: just long enough",
+   "weigh": [
+    [
+     "2026-12-11",
+     82.4
+    ],
+    [
+     "2026-12-12",
+     82.4
+    ],
+    [
+     "2026-12-13",
+     82.4
+    ],
+    [
+     "2026-12-14",
+     82.4
+    ],
+    [
+     "2026-12-19",
+     80
+    ],
+    [
+     "2026-12-20",
+     80
+    ],
+    [
+     "2026-12-22",
+     80
+    ],
+    [
+     "2026-12-23",
+     80
+    ]
+   ],
+   "since": "2026-12-11",
+   "kgPerWeek": -1.976,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "a goal change 12 days ago: too short",
+   "weigh": [
+    [
+     "2026-12-11",
+     82.4
+    ],
+    [
+     "2026-12-12",
+     82.4
+    ],
+    [
+     "2026-12-13",
+     82.4
+    ],
+    [
+     "2026-12-14",
+     82.4
+    ],
+    [
+     "2026-12-19",
+     80
+    ],
+    [
+     "2026-12-20",
+     80
+    ],
+    [
+     "2026-12-22",
+     80
+    ],
+    [
+     "2026-12-23",
+     80
+    ]
+   ],
+   "since": "2026-12-12",
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "a goal change on a day that is none: set aside",
+   "weigh": [
+    [
+     "2026-11-27",
+     70
+    ],
+    [
+     "2026-11-28",
+     70
+    ],
+    [
+     "2026-11-29",
+     70
+    ],
+    [
+     "2026-12-01",
+     70
+    ],
+    [
+     "2026-12-04",
+     84
+    ],
+    [
+     "2026-12-08",
+     84
+    ],
+    [
+     "2026-12-10",
+     84
+    ],
+    [
+     "2026-12-12",
+     84
+    ],
+    [
+     "2026-12-16",
+     80
+    ],
+    [
+     "2026-12-18",
+     80
+    ],
+    [
+     "2026-12-20",
+     80
+    ],
+    [
+     "2026-12-23",
+     80
+    ]
+   ],
+   "since": "2026-13-04",
+   "kgPerWeek": 4.118,
+   "movement": "fastUp",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: exactly 3% in 10 days",
+   "weigh": [
+    [
+     "2026-12-12",
+     100
+    ],
+    [
+     "2026-12-22",
+     97
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: just over 3% in 10 days",
+   "weigh": [
+    [
+     "2026-12-12",
+     100
+    ],
+    [
+     "2026-12-22",
+     96.9
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": true
+  },
+  {
+   "name": "drop: 4 days apart",
+   "weigh": [
+    [
+     "2026-12-18",
+     100
+    ],
+    [
+     "2026-12-22",
+     95
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: 5 days apart",
+   "weigh": [
+    [
+     "2026-12-17",
+     100
+    ],
+    [
+     "2026-12-22",
+     95
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": true
+  },
+  {
+   "name": "drop: 14 days apart",
+   "weigh": [
+    [
+     "2026-12-08",
+     100
+    ],
+    [
+     "2026-12-22",
+     95
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": true
+  },
+  {
+   "name": "drop: 15 days apart",
+   "weigh": [
+    [
+     "2026-12-07",
+     100
+    ],
+    [
+     "2026-12-22",
+     95
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: the last weigh-in 7 days old",
+   "weigh": [
+    [
+     "2026-12-07",
+     100
+    ],
+    [
+     "2026-12-17",
+     95
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": true
+  },
+  {
+   "name": "drop: the last weigh-in 8 days old",
+   "weigh": [
+    [
+     "2026-12-06",
+     100
+    ],
+    [
+     "2026-12-16",
+     95
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: a gain",
+   "weigh": [
+    [
+     "2026-12-12",
+     95
+    ],
+    [
+     "2026-12-22",
+     100
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: one weigh-in",
+   "weigh": [
+    [
+     "2026-12-22",
+     95
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: 13 days before the newest, 20 before today",
+   "weigh": [
+    [
+     "2026-12-04",
+     100
+    ],
+    [
+     "2026-12-17",
+     95
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": true
+  },
+  {
+   "name": "drop: one day before the newest, 8 before today",
+   "weigh": [
+    [
+     "2026-12-16",
+     100
+    ],
+    [
+     "2026-12-17",
+     95
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: one heavy day before",
+   "weigh": [
+    [
+     "2026-12-09",
+     104
+    ],
+    [
+     "2026-12-12",
+     100
+    ],
+    [
+     "2026-12-15",
+     100
+    ],
+    [
+     "2026-12-22",
+     97.5
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: one light day before",
+   "weigh": [
+    [
+     "2026-12-09",
+     100
+    ],
+    [
+     "2026-12-12",
+     100
+    ],
+    [
+     "2026-12-15",
+     90
+    ],
+    [
+     "2026-12-22",
+     96.9
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": true
+  },
+  {
+   "name": "drop: 15 kg too much typed once",
+   "weigh": [
+    [
+     "2026-12-09",
+     80
+    ],
+    [
+     "2026-12-12",
+     95
+    ],
+    [
+     "2026-12-15",
+     80
+    ],
+    [
+     "2026-12-22",
+     79.5
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: two days before: their mean, 2.8% under",
+   "weigh": [
+    [
+     "2026-12-09",
+     102
+    ],
+    [
+     "2026-12-12",
+     98
+    ],
+    [
+     "2026-12-22",
+     97.2
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": false
+  },
+  {
+   "name": "drop: two days before: their mean, 3.1% under",
+   "weigh": [
+    [
+     "2026-12-09",
+     102
+    ],
+    [
+     "2026-12-12",
+     98
+    ],
+    [
+     "2026-12-22",
+     96.9
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": true
+  },
+  {
+   "name": "drop: 10 kg too little typed today: flagged until the next weigh-in",
+   "weigh": [
+    [
+     "2026-12-09",
+     80
+    ],
+    [
+     "2026-12-12",
+     80
+    ],
+    [
+     "2026-12-22",
+     70
+    ]
+   ],
+   "since": null,
+   "kgPerWeek": null,
+   "movement": "unknown",
+   "rapidLoss": true
+  }
+ ]
+}

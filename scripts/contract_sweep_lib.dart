@@ -11,6 +11,8 @@
 // the full test/contracts/ subset: uncertainty must never look like a clean
 // sweep (feedback_green_check_input_set_width #47).
 
+import 'dart:convert';
+
 const ubiquitousBasenames = <String>{'index.ts', 'index.dart', 'main.dart', 'mod.ts', 'pubspec.yaml'};
 
 bool isDartTest(String p) => p.startsWith('test/') && p.endsWith('_test.dart');
@@ -143,4 +145,42 @@ SweepSelection buildSelection({
     droppedMissing: dropped..sort(),
     unmappedChanged: unmapped..sort(),
   );
+}
+
+/// The bases `.github/workflows/test.yml` runs a pull request's CI for.
+const ciPullRequestBases = <String>{'main', 'develop'};
+
+/// Whether the sweep may be skipped for a push, and the line that says why (docs/plans/push-sweep-open-pr.md).
+class PushSweepDecision {
+  final bool skip;
+  final String reason;
+  const PushSweepDecision(this.skip, this.reason);
+}
+
+/// [prListByBranch]: each pushed branch -> stdout of `gh pr list --head=<b> --state=open --json=number,baseRefName,
+/// isCrossRepository`, or null when gh gave no usable answer. Skips ONLY when every branch has an open pull request from
+/// this repository (a fork's branch may have the same name) into a base CI runs for. Everything else runs the sweep.
+PushSweepDecision decidePushSweep(Map<String, String?> prListByBranch) {
+  if (prListByBranch.isEmpty) return const PushSweepDecision(false, 'no pushed branch to look up');
+  final numbers = <int>[];
+  for (final e in prListByBranch.entries) {
+    final raw = e.value;
+    if (raw == null) return PushSweepDecision(false, 'gh gave no answer for ${e.key}');
+    final Object? json;
+    try {
+      json = jsonDecode(raw);
+    } on FormatException {
+      return PushSweepDecision(false, 'gh gave an unreadable answer for ${e.key}');
+    }
+    if (json is! List) return PushSweepDecision(false, 'gh gave an unreadable answer for ${e.key}');
+    int? found;
+    for (final pr in json) {
+      if (pr is! Map) continue;
+      final n = pr['number'];
+      if (n is int && pr['isCrossRepository'] == false && ciPullRequestBases.contains(pr['baseRefName'])) found = n;
+    }
+    if (found == null) return PushSweepDecision(false, '${e.key} has no open pull request into main or develop');
+    numbers.add(found);
+  }
+  return PushSweepDecision(true, 'open pull request ${numbers.map((n) => '#$n').join(', ')}');
 }

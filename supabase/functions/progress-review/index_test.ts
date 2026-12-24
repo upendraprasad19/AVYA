@@ -12,12 +12,20 @@ interface World {
   /** What another request stores between our look and our write. */
   winner?: Record<string, unknown>;
   loseWrite?: boolean;
+  /** What the safety check reads: null = no profile, "error" = a read that fails, "throw" = one that throws. */
+  profile?: Record<string, unknown> | null | "error" | "throw";
+  weights?: { user_id: string; date: string; weight_kg: unknown }[] | "error" | "throw";
 }
 
-/** The two tables the function touches, with the real rule of the write: a conflict changes nothing. */
+const PROFILE = {
+  user_id: USER, date_of_birth: "1996-05-01", height_cm: 170, current_weight_kg: 80, target_weight_kg: 72, primary_goal: "lose_fat",
+};
+
+/** The tables the function touches, with the real rule of the write: a conflict changes nothing. */
 function world(w: World = {}) {
   const rows = w.rows ?? [];
   const calls: string[] = [];
+  const range: string[] = [];
   const client = {
     auth: {
       getUser: (token: string) => {
@@ -29,12 +37,30 @@ function world(w: World = {}) {
     },
     from(table: string) {
       const filters: Record<string, unknown> = {};
+      let columns: string[] = [];
+      let from = "", to = "9999";
       const q = {
-        select: () => q,
+        select: (c: string) => (columns = c.split(", "), q),
         eq: (k: string, v: unknown) => (filters[k] = v, q),
         gt: () => q,
+        gte: (k: string, v: string) => (assertEquals(k, "date"), from = v, q),
+        lte: (k: string, v: string) => (assertEquals(k, "date"), to = v, q),
         limit: () => {
           calls.push(`read ${table}`);
+          if (table === "user_profile" || table === "weight_logs") {
+            if (table === "weight_logs") range.push(from, to);
+            const has = table === "user_profile" ? (w.profile === undefined ? PROFILE : w.profile) : w.weights ?? [];
+            if (has === "throw") return Promise.reject(new TypeError(`fetch failed: https://x/${filters.user_id}`));
+            if (has === "error") return Promise.resolve({ data: null, error: { code: "57014", message: "x" } });
+            // deno-lint-ignore no-explicit-any
+            const all = (Array.isArray(has) ? has : has === null ? [] : [has]) as any[];
+            return Promise.resolve({
+              data: all
+                .filter((r) => r.user_id === filters.user_id && (r.date === undefined || (r.date >= from && r.date <= to)))
+                .map((r) => Object.fromEntries(columns.map((c) => [c, r[c]]))),
+              error: null,
+            });
+          }
           if (table === "subscriptions") {
             return Promise.resolve(
               w.pro === "error" ? { data: null, error: { code: "57014", message: "x" } } : { data: w.pro ? [{ user_id: USER }] : [], error: null },
@@ -59,7 +85,7 @@ function world(w: World = {}) {
       return q;
     },
   };
-  return { client, rows, calls };
+  return { client, rows, calls, range };
 }
 
 const LIFT = { code: "lift_up", values: { lift: "Secret Curl", from: { kg: 61.7, reps: 8 }, to: { kg: 66.7, reps: 8 } } };
@@ -96,16 +122,67 @@ async function call(w: ReturnType<typeof world>, send: unknown, over: Partial<De
 }
 const wrote = (w: ReturnType<typeof world>) => w.calls.includes("write progress_reviews");
 
-Deno.test("as shipped: off for everybody, and the real safety check clears nobody", async () => {
+Deno.test("as shipped: off for everybody", async () => {
   assertEquals(PROGRESS_REVIEW_BUILT, false);
-  assertEquals(await serverSafety(USER), "unknown");
   const w = world();
   const r = await call(w, body(), { built: undefined });
   assertEquals([r.status, r.json], [200, { status: "disabled" }]);
   assertEquals(w.calls, ["getUser tok"], "the token first, then nothing");
-  // Turned on by mistake before AS6d: reduced, and nothing stored.
-  const on = await call(w, body(), { safety: undefined });
-  assertEquals([on.json.stored, on.json.review.reduced, wrote(w)], [false, true, false]);
+});
+
+const TODAY = "2026-12-24";
+const on = (date: string, weight_kg: unknown, user_id = USER) => ({ user_id, date, weight_kg });
+
+Deno.test("the real safety check: the user's own profile and weigh-ins of 28 days, today included", async () => {
+  const says = (w: World) => serverSafety(USER, world(w).client, TODAY);
+  assertEquals(await says({}), "clear");
+  assertEquals(await says({ profile: null }), "unknown");
+  for (
+    const over of [
+      { date_of_birth: null }, { date_of_birth: "2010-01-01" }, { height_cm: null }, { current_weight_kg: null },
+      { current_weight_kg: 50 }, { target_weight_kg: 50 },
+    ]
+  ) assertEquals(await says({ profile: { ...PROFILE, ...over } }), "flagged", JSON.stringify(over));
+  // The weigh-in goes before the profile's weight, on its first and its last day, and not outside them.
+  const thin = (date: string, user?: string) => says({ weights: [on(date, 50, user)] });
+  assertEquals([await thin("2026-11-27"), await thin(TODAY)], ["flagged", "flagged"]);
+  assertEquals([await thin("2026-11-26"), await thin("2026-12-25")], ["clear", "clear"]);
+  assertEquals(await thin(TODAY, "somebody else"), "clear");
+  assertEquals(await says({ profile: { ...PROFILE, user_id: "somebody else" } }), "unknown");
+  assertEquals(await says({ weights: [on("2026-12-10", 84), on("2026-12-20", 80)] }), "flagged", "lost 4 kg in ten days");
+  const w = world();
+  await serverSafety(USER, w.client, TODAY);
+  assertEquals(w.range, ["2026-11-27", TODAY]);
+});
+
+Deno.test("with the real safety check: a clear one is stored, a flagged one reduced and not stored, and the log names no flag", async () => {
+  const real = { safety: undefined };
+  const clear = world();
+  const r = await call(clear, body(), real);
+  assertEquals([r.json.stored, r.json.review.reduced, wrote(clear)], [true, false, true]);
+  assertEquals(clear.calls.slice(0, 4), ["getUser tok", "read user_profile", "read weight_logs", "read subscriptions"]);
+  for (const profile of [{ ...PROFILE, date_of_birth: "2010-01-01" }, null]) {
+    const w = world({ profile });
+    const flagged = await call(w, body(), real);
+    assertEquals([flagged.json.stored, flagged.json.review.reduced, wrote(w)], [false, true, false]);
+    assertEquals(flagged.log.includes("minor"), false);
+    assert(flagged.log.includes(`"server_safety":"${profile === null ? "unknown" : "flagged"}"`), flagged.log);
+    assertEquals(JSON.stringify(flagged.json).includes("minor"), false);
+  }
+  // The phone's own flag is enough: nothing is read.
+  const phone = world();
+  await call(phone, body({ safety_flags: ["minor"] }), real);
+  assertEquals(phone.calls, ["getUser tok"]);
+});
+
+Deno.test("a safety read that fails is no review at all, not a thin one", async () => {
+  for (const broken of [{ profile: "error" }, { weights: "error" }, { profile: "throw" }, { weights: "throw" }] as World[]) {
+    const w = world(broken);
+    const r = await call(w, body(), { safety: undefined });
+    assertEquals([r.status, r.json.error, wrote(w)], [503, "try_later", false], JSON.stringify(broken));
+    assertEquals(w.calls, ["getUser tok", "read user_profile", "read weight_logs"]);
+    assertEquals(r.log.includes(USER), false, "the address of a failed request holds the user's id");
+  }
 });
 
 Deno.test("the off switch of the environment", async () => {
@@ -190,7 +267,6 @@ Deno.test("any flag, or a server check that does not clear: no goal or weight, n
     [{ safety_flags: ["minor"] }, {}],
     [{}, { safety: () => Promise.resolve("flagged") }],
     [{}, { safety: () => Promise.resolve("unknown") }],
-    [{}, { safety: () => Promise.reject(new Error("down")) }],
   ];
   for (const [over, deps] of cases) {
     const w = world({ rows: [{ ...stored }] });
@@ -198,11 +274,11 @@ Deno.test("any flag, or a server check that does not clear: no goal or weight, n
     assertEquals([r.json.stored, r.json.review.reduced, r.json.review.id], [false, true, undefined]);
     assertEquals(r.json.review.findings.map((f: { code: string }) => f.code), ["lift_up"]);
     assertEquals(w.calls, ["getUser tok"], "neither the subscription nor the stored review is read");
-    assertEquals((await call(w, body({ ...over, findings: [GOAL] }), deps)).json, { status: "insufficient_data" });
+    assertEquals((await call(w, body({ ...over, findings: [GOAL] }), deps)).json, { status: "insufficient_data", reduced: true });
   }
-  let asked = "";
-  await call(world(), body(), { safety: (u) => (asked = u, Promise.resolve("clear")) });
-  assertEquals(asked, USER);
+  const asked: unknown[] = [];
+  await call(world(), body(), { safety: (user, _client, today) => (asked.push(user, today), Promise.resolve("clear")) });
+  assertEquals(asked, [USER, TODAY]);
 });
 
 Deno.test("a finding left out: the review comes back, and uses nothing up", async () => {
@@ -210,6 +286,8 @@ Deno.test("a finding left out: the review comes back, and uses nothing up", asyn
   const r = await call(w, body({ findings: [LIFT, { code: "goal_behind", values: { date: "soon" } }] }));
   assertEquals([r.json.stored, r.json.review.reduced, r.json.review.findings.length, wrote(w)], [false, false, 1, false]);
   assertEquals((await call(w, body())).json.stored, true);
+  // Nothing left at all: not called reduced, because it is not about safety.
+  assertEquals((await call(world(), body({ findings: [{ code: "goal_behind", values: { date: "soon" } }] }))).json, { status: "insufficient_data" });
 });
 
 Deno.test("a second finding of a group, or a fourth lift: returned and not stored either", async () => {
