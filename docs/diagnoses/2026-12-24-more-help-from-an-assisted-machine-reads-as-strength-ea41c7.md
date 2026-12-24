@@ -51,7 +51,7 @@ proposed_fix: >
   Home, green arrow for less. The coach reads the least help with a note on what it is.
   Kill switch disable_assisted_lift_rule; the Captain's Log leaves these lifts out also when
   it is set, as before (and now keeps "Unassisted" and "Non-assisted" lifts). Server: the same in the PR value, the plateau
-  scan and the history tool (live after five deploys, which need the founder's go).
+  scan and the history tool (live since 2026-12-24, five deploys with the founder's go).
 regression_test_planned: >
   assisted_lift_behavioral_test.dart (rows from the real writer: next phase, TRY line,
   prefill, records, flags, badges, strength history, snapshot, best lift, each also with
@@ -72,7 +72,7 @@ impact_analysis: >
 touched_layers_checked:
   - { tier: 1, status: fixed_in_this_batch, evidence: "the readers above; whole-project analyze clean" }
   - { tier: 2, status: verified, evidence: "real Hive rows from the log writer in the behaviour test" }
-  - { tier: 6, status: verified, evidence: "server code changed, not deployed: five functions wait for the founder's go; OI-731 stays open until then" }
+  - { tier: 6, status: fixed_in_this_batch, evidence: "deployed 2026-12-24 from main 3c2f776c6: ai-proxy v153, pr-detection v29, i-see-you-callout v25, weekly-report v63, plateau-alert v27; the live files equal main; each answers its own 401 without a user" }
   - { tier: 7, status: verified, evidence: "cron.job read live 2026-12-24: pr-detection, plateau-alert and i-see-you run; weekly-recalc has no job" }
 ---
 
