@@ -2,7 +2,7 @@
 
 Founder go 2026-12-24 (chat): all free files, split by topic, words moved unchanged, merge each pull request once reviews and CI are green. Tier L (rule files), no app code.
 Execution mode: inline; the coordinator writes every file; read-only Sonnet subagents (at most 4 at once, no worktree of their own) review.
-One branch, worktree (`scripts/new-worktree.sh`) and pull request per rule file; first `shorter-services-rules`. Each worktree is retired after its merge (CLAUDE.md 4.13.6, 4.13.8).
+One branch, worktree (`scripts/new-worktree.sh`) and pull request for core services (`shorter-services-rules`, 649), one for the three features, one for the files that wait. Each worktree is retired after its merge (CLAUDE.md 4.13.6, 4.13.8).
 Board for the founder: https://claude.ai/artifact/HZLALXDvqoBKMWjtcJQaJA
 
 ## Why
@@ -54,7 +54,7 @@ It walks every `.claude/rules` folder under `lib/` and `supabase/`, so the later
 2. every code file that a topic's text NAMES, by file name or by a type, function, getter or constant declared only in that file, matches the topic's `paths`. Exceptions (a helper every topic calls, a passing mention)
    are listed with a reason, and an exception nobody needs fails;
 3. every path is a literal path or `dir/**` and matches something (a rename fails); every topic has at least one;
-4. the index in the folder's `CLAUDE.md` and the topic files agree, both ways, and it names every row of every topic;
+4. the index in the folder's `CLAUDE.md` and the topic files agree, both ways, and the row of each topic names every row, bullet and bold paragraph of that topic. It also says to read the topic BEFORE writing a new file, which belongs to no topic yet;
 5. size: a topic at most 25,000 characters (then split it by code files), `CLAUDE.md` at most 40,000. A band per topic like the budget gate's would block one new row in a 1 KB file; `CLAUDE.md` itself stays in that gate.
 
 What it cannot see: a caller that a rule governs without naming it. For that, review 1 listed the callers of every named function; the `paths` lists include them.
@@ -76,9 +76,19 @@ root `CLAUDE.md` and the scripts make the pull request platform.
 
 ## The other files
 
-`nutrition`, `ai_coach`, `home`, then `supabase/migrations`, `auth`, `onboarding`: each measured first. A folder whose rules fall into topics with their own code files is split the same way; one that does
-not stays whole, and the plan-review record says so with the numbers. `nutrition` and `home` join the size check (`kTrackedArtifacts`, the pinned list of its test, a baseline). Unchanged: `wardroom`, `admin`, `lib`
-(30 KB). Waiting for their pull request: `supabase/functions` (635), `profile` (643), `train` and `plan_engine` (648).
+Split the same way, together in one pull request (branch `nutrition-rules-by-topic`; they share the test, the baseline and the mapping, so three requests would only conflict). Bytes, before and after:
+
+| Folder | Before | `CLAUDE.md` now | Topics | Median load per code file | Largest load |
+|---|---|---|---|---|---|
+| `nutrition` | 78,314 | 10,006 | 8 | 30 KB | 87 KB (`nutrition_provider.dart`, every topic but `portions`) |
+| `ai_coach` | 67,177 | 15,293 | 9 | 28 KB | 74 KB (`ai_coach_provider.dart`) |
+| `home` | 42,688 | 9,840 | 6 | 14 KB | 48 KB (`home_provider.dart`) |
+
+The `paths` are the files a topic's text names (by the test's own rule) plus the files that use two or more of the names it explains, each looked at once.
+`nutrition` and `home` join the size check (`kTrackedArtifacts`, the pinned list of its test, a baseline).
+
+Measured and left whole: `supabase/migrations` (33 KB; its rules bind every migration, no code file separates them), `auth` (28 KB, 16 code files, one sign-in flow), `onboarding` (25 KB, 13 code files, one flow).
+All three are below the 40,000 characters at which an on-demand file is cut. Unchanged: `wardroom`, `admin`, `lib` (30 KB). Waiting for their pull request: `supabase/functions` (635), `profile` (643), `train` and `plan_engine` (648).
 
 ## Per pull request
 
@@ -86,8 +96,8 @@ not stays whole, and the plan-review record says so with the numbers. `nutrition
 2. Review, fixes, second review, code review pass (B-pass).
 3. `docs/plan-reviews/<branch>.md` (`branch:`, `review_rounds: 2`, `bpass: accepted`, `bpass_review:`), `docs/reviews/<branch>-bpass.md` (line `verdict: accepted`, a dated `## Tuning entry`), `land_pr.sh`.
    A sentence that another session adds to the old file meanwhile is carried into its topic; the script runs again.
-4. OI-742 on the board says which files are done. No `closes-oi` trailer before the last of the eleven. `docs/audit/shorter-feature-rules.closure.yaml` lands with the seventh pull request: 14 entries
-   (done `closed_in_commit`, three `verified_clean`, the waiting ones `upstream_blocked` with `reopen_when: the pull request is merged`; each later pull request flips its own).
+4. OI-742 on the board says which files are done. No `closes-oi` trailer before the last of the eleven. `docs/audit/shorter-feature-rules.closure.yaml` lands with the features pull request: 14 entries
+   (done `closed_in_commit`, six `verified_clean`, the waiting ones `upstream_blocked` with `reopen_when: the pull request is merged`; each later pull request flips its own).
 
 ## Rollback
 
@@ -100,3 +110,10 @@ First method (shorten each row): two rounds on 2026-12-24, 1 P1 and 10 P2 folded
 Topic split, round 1 (2026-12-24, context-blind Sonnet): 2 P1, 4 P2, 3 P3. Folded in: names of functions checked and not only file names, a size limit for topics, rows 67, 138 and 150 stay in `CLAUDE.md`, literal paths
 instead of wildcards, the `paths` lists completed from the reviewer's table of callers, 126-129 described correctly, the hubs named.
 Topic split, round 2 (on the split itself): 5 P3, converged; code review pass: 1 P2, 6 P3. See the record and the review file.
+Features, round 1 (2026-12-24, on the split at ec60ff914, CI green): 4 P2, 7 P3. Fixed: `tool_dispatcher.dart` loads `cards`, the index names moved bullets, the sentence on new files. One P2 was wrong (`meals` loads the search tab through `widgets/log_food_modes/**`).
+Features, round 2 (a18c3a5d6, CI green): 5 P3, converged. Fixed: four `paths` entries, "below" and "above" that crossed files. Code review pass: 1 P2, 9 P3. Fixed: the index check reads the topic's own row (proved by
+a break on the real tree), and names that were false before the move, the only words changed in a rule:
+
+- `ai_coach`: `appendInteraction` is `saveInteraction`; `ToolResult` is `ToolExecutionResult`; `syncDomain()` is the `SyncService` call; `ai_coach_screen.dart` and `food_search_sheet.dart` are the files that exist.
+- `home`: the widget list and `homeNutritionProvider` (`nutritionSummaryProvider`); the count of invalidated providers left out.
+- `nutrition`: five ways to log food, not two; `TodayMacrosCard`, `_buildNutritionTargets`, `_buildProjectionSubtitle` have their real names; the scan and cart limits per feature beside the shared ceiling.
