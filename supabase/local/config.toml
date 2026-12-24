@@ -78,6 +78,9 @@ verify_jwt = false
 [functions.pr-detection]
 verify_jwt = false
 
+[functions.progress-review]
+verify_jwt = true
+
 [functions.proactive-coach-promotion]
 verify_jwt = false
 

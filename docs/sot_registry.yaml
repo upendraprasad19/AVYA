@@ -22196,6 +22196,39 @@ concepts:
       1. No server code outside workout_reminder_open decides when a reminder is due (workout_reminder_due also reads the minutes out of the stored time, for the title's clock).
       2. A push that may have been delivered (timeout, 408, 5xx, a throw) never releases its claim.
       3. The early run never reads or writes coach_memory.last_proactive_type (proactive_dedup).
+  - concept: server_progress_reviews
+    domain: ai_coach
+    behavioral_test_path: supabase/functions/progress-review/index_test.ts
+    additional_tests:
+      - supabase/functions/progress-review/contract_test.ts
+      - supabase/functions/progress-review/compose_test.ts
+      - test/contracts/progress_reviews_migration_test.dart
+    description: |
+      AS6c (OI-300; plan docs/plans/athlete-state-as6c-progress-review-server.md). The stored Progress Reviews: one for
+      life for a free user, one per IST month for a PRO user (UNIQUE user_id, period_key). BUILT SWITCHED OFF:
+      progress-review/index.ts PROGRESS_REVIEW_BUILT = false, and serverSafety clears nobody until AS6d. The app sends
+      typed findings (contract.ts); the server orders them and writes our own sentences; no AI model. Safety is judged
+      before the stored review is read. A reduced review, one with a finding left out, or notes alone are never stored.
+      test/sql/progress_reviews_local.sh proves the quota, the access and two sessions at once in docker.
+    writers:
+      - file: supabase/functions/progress-review/index.ts
+        method: handle (one upsert with ignoreDuplicates)
+        notes: The service role holds SELECT and INSERT only; a conflict changes nothing, and the stored row is read back.
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/progress-review/index.ts
+        method: readStored
+        semantic: verbatim
+        fields_read: [id, period_key, review, created_at]
+    cloud:
+      table: progress_reviews
+      columns: [id, user_id, period_key, review, created_at]
+    sync_methods: []
+    restore_methods: []
+    class_constraints: |
+      1. Nobody updates or deletes a row; only the account's deletion removes it.
+      2. A flagged user never gets a stored review back.
+      3. An unreadable subscription is never treated as free.
   - concept: partial_day_reminder_count
     domain: ai_coach
     behavioral_test_path: supabase/functions/_shared/partial_day_loader_test.ts
