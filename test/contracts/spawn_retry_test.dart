@@ -168,6 +168,7 @@ void main() {
   group('spawnRetryDecision: the whole decision, pure', () {
     SpawnRetryReason? decide(
       int code, {
+      Object? stdout = '',
       Object? stderr = '',
       String exe = 'dart',
       int race = 0,
@@ -175,7 +176,7 @@ void main() {
       bool windows = false,
     }) =>
         spawnRetryDecision(
-            exe: exe, exitCode: code, stderr: stderr, raceRetriesUsed: race, lostStatusRetriesUsed: lost, isWindows: windows);
+            exe: exe, exitCode: code, stdout: stdout, stderr: stderr, raceRetriesUsed: race, lostStatusRetriesUsed: lost, isWindows: windows);
 
     test('the race needs ALL of: a dart exe, exit exactly 254, the signature in STDERR', () {
       expect(decide(254, stderr: _sig), SpawnRetryReason.nativeAssetsRace);
@@ -223,6 +224,24 @@ void main() {
       }
       for (final code in [0, 1, 2, 127, 128, 253, 254, 255, -1, -9, -15, -64, -254, -255]) {
         expect(decide(code), isNull, reason: 'a real status $code is never retried');
+      }
+    });
+
+    test('a git that ends with 3 to 255 and says nothing: its status was lost (5e9c27)', () {
+      for (final code in [3, 16, 127, 128, 129, 255]) {
+        expect(decide(code, exe: 'git'), SpawnRetryReason.lostStatus, reason: '$code');
+        expect(decide(code, exe: '/usr/bin/git', windows: true), SpawnRetryReason.lostStatus, reason: '$code');
+        expect(decide(code, exe: 'git', stdout: <int>[], stderr: <int>[]), SpawnRetryReason.lostStatus);
+        // a word on either stream, or another child: that is its answer
+        expect(decide(code, exe: 'git', stderr: 'error: remote origin already exists.'), isNull);
+        expect(decide(code, exe: 'git', stdout: 'CONFLICT'), isNull);
+        expect(decide(code, exe: 'sh'), isNull, reason: 'sh $code');
+        expect(decide(code), isNull, reason: 'dart $code');
+        expect(decide(code, exe: 'mygit'), isNull, reason: 'mygit $code');
+        expect(decide(code, exe: 'git', lost: 1), isNull, reason: 'the budget is the same one');
+      }
+      for (final code in [0, 1, 2, -1, -9, -15]) {
+        expect(decide(code, exe: 'git'), isNull, reason: 'git gives $code without a word');
       }
     });
 
@@ -326,6 +345,15 @@ void main() {
     final drive = entry.value;
 
     group('$name: the loop, scripted child (the SAME fakes against both loops)', () {
+      test('a silent git status is run again; with a word on stdout or stderr it is the answer', () async {
+        final lost = await drive((n) => n == 1 ? _r(16) : _r(0, out: 'fine'), exe: 'git');
+        expect(lost.calls, 2);
+        expect(lost.result.stdout, 'fine');
+        expect(lost.notes.single, startsWith('[spawn-retry] lost-status retry 1 of 1 w | exit=16 (0x10) | '));
+        expect((await drive((n) => _r(16, out: 'x'), exe: 'git')).calls, 1);
+        expect((await drive((n) => _r(16, err: 'x'), exe: 'git')).calls, 1);
+      });
+
       test('a race, then success: 2 attempts, one note, the LAST result returned', () async {
         final run = await drive((n) => n == 1 ? _race() : _r(0, out: 'fine'));
         expect(run.calls, 2);
