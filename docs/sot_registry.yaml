@@ -961,6 +961,53 @@ concepts:
           source's created_at is why a moved food does not become the newest
           recent.
 
+  - concept: logged_item_amount_text
+    domain: nutrition
+    behavioral_test_path: test/contracts/logged_amount_writer_to_reader_test.dart
+    behavioral_test_path_rules: test/contracts/logged_amount_rules_test.dart
+    behavioral_test_path_scan: test/widgets/scan_amount_test.dart
+    behavioral_test_path_slot_sync: test/sync/nutrition_slot_amount_test.dart
+    description: |
+      The amount of a logged food in words, as the AI gave it ("2 rotis",
+      "250 ml"); plan docs/plans/food-amount-text.md. Optional key `amount_text`
+      on an item, present only when `cleanAmountText` gives a text. A LABEL: no
+      total, key, hash or sync signature reads it. It exists because the AI tab,
+      the scan and the coach name an amount but no grams, so the item stores the
+      100 g placeholder.
+    writers:
+      - file: lib/features/nutrition/providers/nutrition_provider.dart
+        line_range: 1-9999
+        method: AiBreakdownNotifier._saveMealOnce / FoodLogNotifier.logFood
+        notes: the AI tab keeps the card's text also after its numbers were corrected; logFood writes "<amount> ml" for a food in ml, no text otherwise.
+      - file: lib/features/nutrition/widgets/scan_meal_section.dart
+        line_range: 1-9999
+        method: _EditableItem.amountText
+        notes: only while the six field texts are what the scan put there; the scan screen does not show the amount.
+      - file: lib/features/ai_coach/services/coach_meal_log.dart
+        line_range: 1-9999
+        method: coachItemsFromParsedMeal
+      - file: lib/core/services/nutrition_write_source.dart
+        line_range: 1-9999
+        method: FoodItem.toMap / FoodItem.fromMap / relogItem
+        notes: cleaned in both directions; every copier of a logged food goes through these or copies the whole map.
+      - file: lib/core/services/sync/nutrition_slot_remote.dart
+        line_range: 1-9999
+        method: NslotCloudRow.toLocalEntries
+        notes: from the cloud entry key `qi`, by position within the entry.
+    readers:
+      - file: lib/features/nutrition/services/past_meals.dart
+        line_range: 1-9999
+        method: buildPastDay (PastFood.amount)
+        semantic: display-only
+        fields_read: [items[].amount_text, items[].quantity_g]
+      - file: lib/core/services/sync/nutrition_slot_engine.dart
+        line_range: 1-9999
+        method: NslotEngine.buildPayload
+        semantic: sync-payload
+        fields_read: [items[].amount_text]
+        notes: sent as `qi` (one text or null per item) only when at least one is set. NOT signed, so a phone whose copy has no texts never deletes them on the phone that logged them; the cases where a text is still lost are in the plan's Stated limits.
+    forbidden_legacy_patterns: []
+
   - concept: nutrition_logged_unknown
     domain: nutrition
     behavioral_test_path: test/contracts/logged_unknown_behavioral_test.dart
@@ -1053,7 +1100,7 @@ concepts:
           the union items (entryUnknownOf), never copied from the cloud row, a stale key removed.
       - file: lib/core/services/sync/nutrition_slot_engine.dart
         line_range: 374-468
-        method: NslotEngine.buildPayload (the cloud entry and item builder; the u / ui keys)
+        method: NslotEngine.buildPayload (the cloud entry and item builder; the u / ui keys, and qi: concept logged_item_amount_text)
         notes: |
           Step 6d-ii. Sends the normalised entry set as `u` and the per-item sets as `ui`
           (built in the SAME loop as the items, so position = within the entry), each only

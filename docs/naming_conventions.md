@@ -255,6 +255,7 @@ Every term that has SPECIFIC meaning in this app. New features that use any of t
 
 | Term | Meaning | What it is NOT |
 |---|---|---|
+| **amount_text** (`FoodItem.amountText`, `kItemAmountKey`, `cleanAmountText`; cloud entry key `qi`) | The amount of a logged food in words, as the AI gave it ("2 rotis"). A label. | NOT `quantity_g` (grams, 100 = placeholder) and NOT the `quantity` of an AI answer (raw, uncleaned). |
 | **past day** (`PastDay`, `PastSlot`, `PastFood`, `MealDays`, `mealsViewDayProvider`) | The day before today that TODAY'S MEALS shows (`lib/features/nutrition/services/past_meals.dart`): view only, derived from the stored meal rows. | NOT `selectedDateProvider` (the day of the whole daily-nutrition provider, always today in the app) and NOT the History screen's `NutritionDay` / `JudgedDay`. |
 | **mealRelog** (`NutritionWriteSource.mealRelog`, `relogMeals`, `RelogReceipt`, `canRelog`) | LOG AGAIN TODAY: a past day's meal copied into today, taken back with its receipt. | NOT `savedMealRelog` (a saved template) and NOT the Search tab's recents (`relogItem` on one food). |
 | **logging run** | Nutrition History only (`loggingRun`, nutrition-history-v2): consecutive IST days with at least one meal logged, counted back from today when today is logged, else from yesterday. | NOT the app streak (`streakProvider`, freezes, workout-based). NOT a hit-rate run (`HitStats.bestRun`, full days that hit a target). |
