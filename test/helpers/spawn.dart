@@ -55,7 +55,8 @@
 //
 // FIXTURE REBUILD (OI-528). A lost-status retry of a non-idempotent child inside a fixture
 // build is cured one level up: [rebuildOnLostStatus] repeats the whole build once when
-// [lostStatusRetriesSeen] moved during it. Used by `SyncCli.create`.
+// [lostStatusRetriesSeen] moved during it. Used by `SyncCli.create` and by the fixtures of
+// test/scripts that clone while they are built (listed in spawn_retry_test.dart).
 //
 // WHAT THIS DOES NOT CLAIM. The child is not hermetic: variables an EXTERNAL tool
 // reads (git's HOME / ~/.gitconfig, XDG_*) still flow unless a scenario removes or

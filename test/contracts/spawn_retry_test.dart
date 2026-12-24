@@ -825,5 +825,18 @@ Future<void> main(List<String> a) async {
       expect(src, contains("rebuildOnLostStatus(() => _build(files), what: 'SyncCli.create')"));
       expect(RegExp(r'static SyncCli create\(').allMatches(src).length, 1);
     });
+
+    test('wiring (PRESENCE): the other fixtures that clone while they are built do too', () {
+      for (final (file, call) in const [
+        ('mint_migration_e2e_test', "rebuildOnLostStatus(() => _build(tag, clones), what: '_Fixture.create')"),
+        ('mint_oi_e2e_test', "rebuildOnLostStatus(() => _build(tag, clones), what: '_Fixture.create')"),
+        ('oi_numbering_gate_e2e_test', "rebuildOnLostStatus(() => _build(tag), what: '_Fx.create')"),
+        ('safe_push_test', "rebuildOnLostStatus(() => _buildRepo(tmp, srcRoot), what: '_setupRepo')"),
+        ('safe_merge_test', 'setUpAll(() => rebuildOnLostStatus(build,'),
+        ('check_migration_number_reserved_e2e_test', 'setUp(() => rebuildOnLostStatus(build,'),
+      ]) {
+        expect(File('test/scripts/$file.dart').readAsStringSync(), contains(call), reason: file);
+      }
+    });
   });
 }
