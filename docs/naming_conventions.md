@@ -1027,6 +1027,7 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 
 - **usual start** (`usualStartMinute`, `recentStarts`, `clockMinutesBetween`): the minute of the IST day at which the user usually STARTS a workout, to the quarter hour, from the stored sessions. Not the **usual training hour** (the whole hour of the finish), not `preferred_workout_time` (what the profile says: the **usual training time**, which R1 offers to set).
 - **R1** (`reminderTimeCandidateProvider`, `enable_reminder_time`, `ReminderTimeFlag`): the card. It changes the usual training time and names no reminder time: that rule is the server's (`workout_reminder_open`).
+- **mutant** (`scripts/run_mutants*.dart`, `mutants.yml`): one deliberate break of the code, given as `from` and `to` text, made to see whether a test notices. **caught** = a counted test failed twice; **survived** = none did. The **control** is the run with only a comment added to the same files: a test that fails there reacts to any edit and is not **counted**. Not a "mutation" of a Hive or Postgres row.
 
 ## 10. Cross-references
 

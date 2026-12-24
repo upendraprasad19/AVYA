@@ -422,6 +422,12 @@ paths:
   - { glob: ".github/workflows/test.yml", tier: platform }
   # OI-632: the files that build the integration job's database, and the live job.
   - { glob: ".github/workflows/live-integration.yml", tier: platform }
+  # Deliberate breaks on GitHub (docs/plans/remote-tests.md): a wrong verdict is a false proof under rule 21.
+  - { glob: ".github/workflows/mutants.yml", tier: platform }
+  - { glob: "scripts/run_mutants.dart", tier: platform }
+  - { glob: "scripts/run_mutants_lib.dart", tier: platform }
+  - { glob: "scripts/remote_mutants.dart", tier: platform }
+  - { glob: "scripts/remote_mutants.sh", tier: platform }
   - { glob: "scripts/ci/**", tier: platform }
   - { glob: "supabase/local/**", tier: platform }
   - { glob: ".claude/settings.json", tier: platform }
