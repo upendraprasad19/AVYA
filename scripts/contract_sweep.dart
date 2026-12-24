@@ -11,14 +11,20 @@
 // Usage:
 //   dart run scripts/contract_sweep.dart [--warn-only] [--dry-run]
 //       [--range <spec>] [--flutter-bin <path>]
+//       [--pushed-branches=<names, space-separated>] [--gh-bin <path>] [--gh-timeout-ms <n>]
 // Env guards (checked FIRST): CONTRACT_SWEEP_SKIP=1 -> exit 0 untouched;
 //   CONTRACT_SWEEP_NESTED=1 -> exit 0 (set by this runner on the flutter it
 //   spawns, so a test that runs the real pre-push hook cannot recurse).
+// Open pull request (founder 2026-12-24): with a non-empty --pushed-branches the runner asks gh whether every branch has
+//   an open PR into main/develop. If so it prints that and exits 0: the PR's CI runs the same files. No answer within
+//   20 s in total, or any other doubt, runs the sweep. CONTRACT_SWEEP_ALWAYS=1 and --dry-run never ask.
 // Exit: 0 when the selected tests pass (or --warn-only / --dry-run / nothing
 // selected / flutter exit 79 "No tests ran"); otherwise flutter test's exit
 // code. Any internal error selects the FULL test/contracts/ subset (fail-safe
 // to more testing, never none).
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'contract_sweep_lib.dart';
 import 'regression_catalog_lib.dart' show applySuiteZone;
@@ -64,7 +70,51 @@ int _spawn(List<String> files, String flutterBin) {
   return r.exitCode;
 }
 
-void main(List<String> args) {
+/// `--flag=<value>`; null when absent. The value may be empty, or start with a dash (a legal branch name).
+String? _eqArg(List<String> args, String flag) {
+  for (final a in args) {
+    if (a.startsWith('$flag=')) return a.substring(flag.length + 1);
+  }
+  return null;
+}
+
+/// Asks gh for the open pull requests of each branch, one after another within ONE [limit] for all. A branch without a
+/// usable answer maps to null. No shell: a branch name is one argument whatever it contains (a `.bat` test stub needs one).
+/// gh is told the repository `origin` pushes to: on its own it would take GH_REPO, or a remote named `upstream`, and a pull
+/// request with the same branch name THERE is no reason to skip.
+/// At the limit the child is killed and its output is NOT awaited: a grandchild may keep the pipe open.
+Future<Map<String, String?>> _openPrLists(
+    List<String> branches, String ghBin, Duration limit, Map<String, String> parentEnv) async {
+  final ghEnv = Map<String, String>.from(parentEnv)
+    ..removeWhere((k, _) => k.toUpperCase().startsWith('GIT_'))
+    ..addAll({'GH_PROMPT_DISABLED': '1'});
+  final clock = Stopwatch()..start();
+  final out = <String, String?>{for (final b in branches) b: null};
+  final repo = _gitLines(['remote', 'get-url', '--push', 'origin'])?.firstOrNull;
+  if (repo == null) return out;
+  for (final b in branches) {
+    final left = limit - clock.elapsed;
+    if (left <= Duration.zero) break;
+    try {
+      final p = await Process.start(
+          ghBin, ['pr', 'list', '--repo=$repo', '--head=$b', '--state=open', '--limit=20', '--json=number,baseRefName,isCrossRepository'],
+          environment: ghEnv, includeParentEnvironment: false, runInShell: ghBin.toLowerCase().endsWith('.bat'));
+      unawaited(p.stdin.close().catchError((_) {}));
+      unawaited(p.stderr.drain<void>().catchError((_) {}));
+      final text = p.stdout.transform(const Utf8Decoder(allowMalformed: true)).join();
+      final answer = await Future.wait<Object>([text, p.exitCode]).timeout(left, onTimeout: () {
+        p.kill(ProcessSignal.sigkill);
+        return const <Object>[];
+      });
+      if (answer.length == 2 && answer[1] == 0) out[b] = answer[0] as String;
+    } catch (_) {
+      // gh is missing, or its output could not be read: no answer, so the sweep runs.
+    }
+  }
+  return out;
+}
+
+Future<void> main(List<String> args) async {
   final env = Platform.environment;
   if (env['CONTRACT_SWEEP_SKIP'] == '1') {
     stdout.writeln('$_tag skipped (CONTRACT_SWEEP_SKIP=1).');
@@ -76,6 +126,17 @@ void main(List<String> args) {
   }
   final warnOnly = args.contains('--warn-only');
   final flutterBin = _arg(args, '--flutter-bin') ?? 'flutter';
+  final branches = (_eqArg(args, '--pushed-branches') ?? '').split(' ').where((b) => b.isNotEmpty).toList();
+  if (branches.isNotEmpty && env['CONTRACT_SWEEP_ALWAYS'] != '1' && !args.contains('--dry-run')) {
+    final limit = Duration(milliseconds: int.tryParse(_arg(args, '--gh-timeout-ms') ?? '') ?? 20000);
+    final decision = decidePushSweep(await _openPrLists(branches, _arg(args, '--gh-bin') ?? 'gh', limit, env));
+    if (decision.skip) {
+      stdout.writeln('$_tag skipped -- ${decision.reason}: its CI on GitHub runs these files, and safe_pr_merge.sh '
+          'needs it green. A pull request with a merge conflict gets no CI until it is synced with main.');
+      exit(0);
+    }
+    stdout.writeln('$_tag running here -- ${decision.reason}.');
+  }
   try {
     exit(_run(args, warnOnly: warnOnly, flutterBin: flutterBin));
   } catch (e, st) {
