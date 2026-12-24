@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/shared/repositories/food_repository.dart';
@@ -411,7 +412,7 @@ Future<void> _relogFromHistory(
     WidgetRef ref, FoodItem stored, String slot) async {
   final item = relogItem(stored);
   await NutritionWriteService.instance.logMeal(
-    date: DateTime.now(),
+    date: nowWall(),
     mealType: slot,
     items: [item],
     source: NutritionWriteSource.manualSearch,

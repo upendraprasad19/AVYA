@@ -19,6 +19,7 @@ writers:
 readers:
   - { file: lib/features/nutrition/providers/nutrition_provider.dart, method: "SelectedDateNotifier.build returned DateTime.now(); dailyNutritionProvider filters the meals by that day", line: 228 }
   - { file: lib/features/nutrition/providers/nutrition_provider.dart, method: "the same real-clock day in nextDay, the water and urine reads and writes, hydration save, the week chart, and the two meal logs of this file", line: 236 }
+  - { file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart, method: "the four meal writers of the tab's sheets dated the meal by the device clock: a recent item logged again (here), widgets/barcode_scan_sheet.dart, widgets/scan_meal_section.dart, widgets/saved_meals_section.dart", line: 415 }
   - { file: lib/features/nutrition/providers/meals_by_day_provider.dart, method: "mealDaysProvider / pastDayProvider read istTodayStr() (the seam)", line: 29 }
 hive_key_prefix: "nlog_, water_ml_, urine_color_ (read side and date argument only)."
 hive_key_formula: unchanged.
@@ -46,12 +47,16 @@ forbidden_patterns_checked: >
   the dates of its two meals moved.
 proposed_fix: >
   Eleven day-deciding DateTime.now() in nutrition_provider.dart become nowWall() (lines 228, 236, 417, 429, 442, 490,
-  507, 533, 1043, 1343, 1794); the file already did this at two other places. The screen test's clock moves to 2031.
+  507, 533, 1043, 1343, 1794); the file already did this at two other places. The four meal writers in the tab's sheets
+  and the date line of its header follow (review 1, F1 and F2: with only the provider changed, a meal logged by search,
+  barcode, photo or Saved Meals under a moved clock went to a day the ring did not show). The screen test's clock moves
+  to 2031. The line numbers here are those after the fix.
 regression_test_planned: >
   test/contracts/nutrition_tab_one_clock_test.dart: under the 2031 clock the shown day, the ring, the week chart, water
-  and urine all answer for 2031-03-06, and a source pin lists the three real-clock reads that stay.
+  and urine all answer for 2031-03-06, and two source pins: one lists the three real-clock reads that stay in the provider file, one allows
+  no `date: DateTime.now()` in any file of the tab.
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "eleven reads on nowWall; the 99 test files that name the provider or the screen pass (1,329 tests); whole-project analyze shows no warning." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "eleven reads on nowWall; four sheets and the header too; the 99 test files that name the provider file, the screen or its two day providers pass (1,329 tests), and after review 1 the 37 that name the sheets (310 tests); whole-project analyze shows no warning." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "the new test writes water and urine through the providers into the real health box and reads both back under the same day key." }
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no server code." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "none." }
@@ -77,9 +82,16 @@ both were the same day. From 25 December the meal of the 24th is no longer "toda
 
 ## The fix
 - `nutrition_provider.dart`: every read that decides a day goes through `nowWall()`.
+- The tab's four sheets that log a meal, and the date in its header, ask `nowWall()` too.
 - `meals_by_day_on_screen_test.dart`: the clock stands in 2031, at 01:30 IST. All its assertions are unchanged.
 
 ## Proof that the tests notice
 - The reported test failed on the old provider on 2026-12-25 (CI and locally) and passes on the new one.
 - Eleven breaks, one per changed line, each put back to `DateTime.now()` alone in a copy: all eleven red. Seven are
   caught by the behavioural tests, four (water decrement, hydration save, the two meal logs) by the source pin only.
+- One more break per sheet writer (4): each red in the pin over the whole tab.
+
+## What stays on the device clock
+The meal slot (breakfast, lunch, ...) is picked by the real hour in both places that pick it. The writers of weight,
+sleep and body measurements (Home, Profile, the coach) also date by the device clock, as before this change; the
+Nutrition tab shows none of them by day. In a user's build there is only one clock.

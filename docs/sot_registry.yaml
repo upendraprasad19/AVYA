@@ -730,13 +730,13 @@ concepts:
           render the slot's kcal label. Earliest created_at is the
           slot time.
       - file: lib/features/nutrition/widgets/saved_meals_section.dart
-        line_range: 45-60
+        line_range: 46-61
         method: SavedMealsSection.build (chip kcal)
         semantic: display-only
         fields_read: [total_calories]
         notes: Reads saved-meal preset rows (is_saved_meal=true), not pure nlog_*.
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 293-425
+        line_range: 294-426
         method: _RecentLogs (recentLoggedItems tile) + _relogFromHistory
         semantic: display-only
         fields_read: [created_at, logged_at, items[] (name, quantity_g, calories, protein, carbs, fat, fiber)]
@@ -745,7 +745,7 @@ concepts:
           lowercased name, top 8); relogs the stored item (0 g -> 100 g).
           Was a read of a top-level food_name the writer never writes.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 713-811
+        line_range: 714-812
         method: _confirmAndDeleteLog (delete confirmation chip)
         semantic: display-only
         fields_read: [total_calories, total_protein]
@@ -952,7 +952,7 @@ concepts:
         semantic: aggregated
         fields_read: [meal_type, total_calories, total_protein, items]
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 354-387
+        line_range: 355-388
         method: recentLoggedItems
         semantic: derived
         fields_read: [items, created_at, logged_at]
@@ -1256,14 +1256,14 @@ concepts:
       directly from a widget.
     writers:
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 914-979
+        line_range: 915-980
         method: _confirmAndDeleteFoodLog
         notes: |
           Legacy 5s-undo path. Reads the Hive row before delete, stashes
           it locally, then calls FoodLogNotifier.deleteFoodLog and shows
           a 5-second SnackBar with UNDO → FoodLogNotifier.restoreFoodLog.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 713-811
+        line_range: 714-812
         method: _confirmAndDeleteLog
         notes: |
           Plan C-14 path. Confirm sheet → NutritionWriteService.deleteLog
@@ -1319,7 +1319,7 @@ concepts:
           acknowledge corrections like "you removed your lunch Biryani"
           without the user re-explaining.
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 288-345
+        line_range: 289-346
         method: _RecentLogs recent-foods scan (recentLoggedItems)
         semantic: historical-series
         fields_read: [created_at, logged_at, items[]]
@@ -1646,7 +1646,7 @@ concepts:
         semantic: display-only
         fields_read: [isPro]
       - file: lib/features/nutrition/widgets/scan_meal_section.dart
-        line_range: 37-134
+        line_range: 38-135
         method: ScanMealSection build
         semantic: display-only
         fields_read: [isPro]
@@ -1877,7 +1877,7 @@ concepts:
         semantic: display-only
         fields_read: [waterTargetProvider]
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 351-352
+        line_range: 352-353
         method: self-contained
         semantic: display-only
         fields_read: [waterTargetProvider]
@@ -1984,7 +1984,7 @@ concepts:
           planStrategyFor(effective, foodType) (savedPlanMatchesStrategy;
           unstamped = Balanced). No watch, no check with the flag off.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 287-305
+        line_range: 288-306
         method: nutrition tab (TODAY'S MEALS section)
         semantic: pass-through
         fields_read: [via ref.watch(dietPlanProvider)]
@@ -3295,7 +3295,7 @@ concepts:
         notes: |
           One entry per row: two servings are listed twice (residual).
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 354-387
+        line_range: 355-388
         method: recentLoggedItems
         semantic: aggregated
         fields_read: [items[], logged_at]
@@ -3366,7 +3366,7 @@ concepts:
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 288-345
+        line_range: 289-346
         method: _RecentLogs recent-foods scan (recentLoggedItems)
         semantic: historical-series
         fields_read: [created_at, logged_at, items[]]
@@ -3826,7 +3826,7 @@ concepts:
         method: getById + search
         semantic: hive-read (own first, shared second)
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 178-286
+        line_range: 179-287
         method: _SearchResultsList (the Yours tag)
         semantic: render
     hive:
@@ -6920,7 +6920,7 @@ concepts:
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 351-351
+        line_range: 352-352
         method: self-contained
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
@@ -7042,7 +7042,7 @@ concepts:
           Plan C-15 surfaces BOTH legacy is_saved_meal=true rows AND
           new meal_*+is_template=true rows. Sorts by times_used desc.
       - file: lib/features/nutrition/widgets/saved_meals_section.dart
-        line_range: 8-30
+        line_range: 9-31
         method: SavedMealsSection
         semantic: pass-through
         fields_read: [via savedMealsProvider — name, total_calories, items[], id, times_used]

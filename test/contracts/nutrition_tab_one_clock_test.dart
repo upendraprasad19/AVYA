@@ -96,4 +96,21 @@ void main() {
       'String build() => inferMealSlot(DateTime.now());',
     ]);
   });
+
+  test('no widget of the tab dates a meal by the real clock (source pin)', () {
+    // The ring, the days before today and the week chart ask the app's clock:
+    // a meal dated by the device clock would be written to a day they do not
+    // show. Search, Saved Meals, the barcode and the photo scan each did.
+    final files = Directory('lib/features/nutrition')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList();
+    expect(files.length, greaterThan(40), reason: 'the folder was read');
+    int hits(RegExp r) =>
+        files.fold(0, (n, f) => n + r.allMatches(f.readAsStringSync()).length);
+    expect(hits(RegExp(r'date:\s*DateTime\.now\(')), 0);
+    // Four in the widgets, seven in nutrition_provider.dart.
+    expect(hits(RegExp(r'date:\s*nowWall\(')), 11);
+  });
 }
