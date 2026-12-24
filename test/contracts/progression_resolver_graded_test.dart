@@ -148,11 +148,13 @@ void main() {
   });
 
   group('beginner auto-linear window (flag ON — LIVE default)', () {
-    test('beginner + <120d training-age → always progress (mid-range reps)',
-        () async {
+    test('beginner + <120d training-age → progress from the bottom of the '
+        'range, below it hold', () async {
       await setProfile('beginner', onboardedDaysAgo: 30);
       await seedExlog('Bench', weight: 100, reps: 7, daysAgo: 3); // below-range
-      expect(resolved('Bench', repRange: '8-12'), 102.5); // linear → progress
+      expect(resolved('Bench', repRange: '8-12'), 100.0);
+      await seedExlog('Row', weight: 100, reps: 8, daysAgo: 3); // its bottom
+      expect(resolved('Row', repRange: '8-12'), 102.5);
     });
 
     test('beginner + ≥120d → normal range rule (below-range, 1 session → hold)',

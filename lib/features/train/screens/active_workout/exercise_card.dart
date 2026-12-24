@@ -1621,11 +1621,8 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
                         if (!_showHeaderTile)
                           ExerciseLastTryLines(
                             exerciseName: widget.exercise.name,
-                            showTry: widget.data
-                                    .effectiveLoadFactor(widget.exercise) >=
-                                1.0,
+                            showTry: widget.data.showsTry(widget.exercise),
                             fallbackReps: widget.exercise.reps,
-                            loggingType: widget.exercise.loggingType,
                           ),
 
                         const SizedBox(height: 8),
@@ -1853,11 +1850,8 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
                         ),
                       ExerciseLastTryLines(
                         exerciseName: widget.exercise.name,
-                        showTry:
-                            widget.data.effectiveLoadFactor(widget.exercise) >=
-                                1.0,
+                        showTry: widget.data.showsTry(widget.exercise),
                         fallbackReps: widget.exercise.reps,
-                        loggingType: widget.exercise.loggingType,
                         lastMaxLines: 2,
                       ),
                     ],

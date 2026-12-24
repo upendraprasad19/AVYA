@@ -319,9 +319,8 @@ class _ExerciseMediaViewerState extends ConsumerState<ExerciseMediaViewer> {
               children: [
                 ExerciseLastTryLines(
                   exerciseName: widget.exerciseName,
-                  showTry: data.effectiveLoadFactor(exercise) >= 1.0,
+                  showTry: data.showsTry(exercise),
                   fallbackReps: exercise.reps,
-                  loggingType: exercise.loggingType,
                   inline: true,
                 ),
                 if (entry != null) ...[

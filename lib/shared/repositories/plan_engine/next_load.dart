@@ -6,8 +6,7 @@ import 'models.dart';
 /// no box here, the caller passes them in; only [topSetOf] asks one switch
 /// (`isAssistedLift`), and [nextLoad] reads its stamp.
 /// Callers: `ProgressionResolver.resolve` (a new phase's starting weights) and
-/// the Train screen's TRY line (`train_provider.dart`, AS5a-1b, behind
-/// `enable_learned_next_load`).
+/// the Train screen's TRY line (`train_provider.dart`, AS5a-1b).
 
 /// The words that make a lift a lower-body one (its full step: [kFullLegStepFromKg]).
 const _lowerBodyKeywords = {
@@ -157,8 +156,8 @@ bool beginnerLinearOf(Map? profile, DateTime now) {
 /// The next load for [exerciseName] in kg, rounded to 0.1, from its [last]
 /// session's top set. [sessions] (any order, [last] included) feed only the
 /// two-bad-days back-off. [decayFactor] scales the start, never the cap.
-/// [beginnerNeedsReps] (founder, 2026-12-22): a beginner adds weight only from
-/// the bottom of the range (5 with no range), else holds; false adds always.
+/// In [beginnerLinear] (founder, 2026-12-22) weight is added only from the bottom
+/// of the range (5 with no range), else held, never taken off.
 /// [askedReps] (OI-730): what the plan asked for in the [last] session
 /// (`askedRepsOf`); null, or not [graded], is the rule without it.
 NextLoad nextLoad({
@@ -167,7 +166,6 @@ NextLoad nextLoad({
   required List<LoggedTopSet> sessions,
   required String? repRange,
   required bool beginnerLinear,
-  required bool beginnerNeedsReps,
   required bool graded,
   required double decayFactor,
   int? askedReps,
@@ -195,7 +193,6 @@ NextLoad nextLoad({
           askedReps: askedReps,
           repRange: repRange,
           beginnerLinear: beginnerLinear,
-          beginnerNeedsReps: beginnerNeedsReps,
           sessions: sessions,
         )
       : _fixedSuggestion(exerciseName,
@@ -254,7 +251,6 @@ NextLoad _nextHelp(double help, NextLoadStep step, {required bool afterBreak}) {
   required int? askedReps,
   required String? repRange,
   required bool beginnerLinear,
-  required bool beginnerNeedsReps,
   required List<LoggedTopSet> sessions,
 }) {
   final increment =
@@ -262,7 +258,7 @@ NextLoad _nextHelp(double help, NextLoadStep step, {required bool afterBreak}) {
   final parsed = parseRepRange(repRange);
   if (beginnerLinear) {
     // Linear ramp for true newbies.
-    return beginnerNeedsReps && reps < (parsed?.$1 ?? 5)
+    return reps < (parsed?.$1 ?? 5)
         ? (base, NextLoadStep.hold)
         : (base + increment, NextLoadStep.progress);
   }

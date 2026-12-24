@@ -14,11 +14,7 @@ import 'card_harness.dart';
 const _line = Key('exercise-try-line');
 
 LastPerformanceData _learned(NextTry? t) => LastPerformanceData(
-    lastWeight: 20,
-    lastReps: 12,
-    suggestedWeight: 22.5,
-    learned: true,
-    learnedTry: t);
+    lastWeight: 20, lastReps: 12, topWeight: 60, topReps: 8, learnedTry: t);
 
 NextTry _next(double w, NextLoadStep step, int top) =>
     NextTry(weight: w, step: step, topReps: top);
@@ -76,17 +72,6 @@ void main() {
     expect(_icon(tester), Icons.arrow_upward);
     await _pump(tester, _learned(_next(40, NextLoadStep.hold, 8)), name: name);
     expect(_icon(tester), Icons.arrow_forward);
-    await _pump(
-        tester,
-        const LastPerformanceData(
-            lastWeight: 40, lastReps: 12, suggestedWeight: 37.5),
-        name: name);
-    expect(_icon(tester), Icons.arrow_downward);
-    await _pump(
-        tester,
-        const LastPerformanceData(
-            lastWeight: 40, lastReps: 12, suggestedWeight: 42.5));
-    expect(_icon(tester), Icons.arrow_upward);
   });
 
   testWidgets('each step: its words and its arrow', (tester) async {
@@ -104,26 +89,21 @@ void main() {
         reason: '22.25 shown as 22.3 is still a hold');
   });
 
-  testWidgets('no learned answer: no TRY, never the old number; LAST stays',
+  testWidgets('no answer: no TRY; LAST stays, and names the heaviest set',
       (tester) async {
     await _pump(tester, _learned(null));
     expect(find.byKey(_line), findsNothing);
-    expect(find.byKey(const Key('exercise-last-line')), findsOneWidget);
+    expect(find.text('LAST: 60.0KG × 8 REPS'), findsOneWidget);
+    await _pump(tester, const LastPerformanceData(topWeight: 60, lastReps: 8));
+    expect(find.text('LAST: 60.0KG × ? REPS'), findsOneWidget);
+    await _pump(tester, const LastPerformanceData(lastWeight: 0, lastReps: 8));
+    expect(find.byKey(const Key('exercise-last-line')), findsNothing);
   });
 
   testWidgets('a session cut hides the learned TRY too', (tester) async {
     await _pump(tester, _learned(_next(62.5, NextLoadStep.progress, 12)),
         showTry: false);
     expect(find.byKey(_line), findsNothing);
-  });
-
-  testWidgets('a value of the old rule is drawn as before', (tester) async {
-    await _pump(
-        tester,
-        const LastPerformanceData(
-            lastWeight: 20, lastReps: 12, suggestedWeight: 22.5));
-    expect(_text(tester), 'TRY: 22.5KG × 12');
-    expect(_icon(tester), Icons.arrow_upward);
   });
 
   testWidgets('126 dp wide at text scale 2.0 does not overflow',

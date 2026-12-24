@@ -480,37 +480,6 @@ pending:
       debugSetLearnedVolumeStep (plan_engine_flags.dart), the dev-panel button,
       volumeStepEnabled in volume_step_accepts.dart, the OFF half of the test.
 
-  - flag: enable_learned_next_load
-    branch: as5a1b-learned-try
-    build_commit: 45e2ae31b
-    build_date: 2026-12-22
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      AS5a-1b, plan docs/plans/athlete-state-as5a1b-learned-try.md (three review
-      rounds and a confirming pass; B-pass before the merge). OFF (default): the
-      TRY line is the first set + 2.5 kg and every plan weight is as before
-      (test/contracts/learned_try_behavioral_test.dart, next_load_resolver_parity_test.dart).
-      ON: the TRY line follows nextLoad, and a beginner below the rep range
-      holds, on the TRY line AND in the plan's starting weights. The only writer
-      is the debug-only dev panel; sign-out clears configBox. FLIP: its own
-      commit with the full x2 review, bpass: accepted, a device check on a debug
-      build (the panel is not in a release build) and the founder's go on the
-      list in the plan: LAST of a warm-up over TRY of the top set, the level and
-      down arrows, a deload's lower base, +5 kg on lower body, no 7.5% cut
-      between 8 and 21 days (the plan does not cut up to 17 days either while the
-      user trains, OI-730), the 22-day limit, a beginner's long hold, the Cut
-      accessory's 10 above its range, the ramping lifter's back-off; OI-730 (the
-      plan's own reps count as success) is in both callers. For the
-      device check restart the app after the toggle: an open session keeps its
-      old TRY, and stored plan rows keep their weights until the next build.
-      DELETION LIST: the getter, its key _learnedNextLoad and
-      debugSetLearnedNextLoad (plan_engine_flags.dart),
-      learned_next_load_toggle.dart, the dev-panel button and import, the pin
-      on the key's one file (athlete_state_registry_test.dart), `learned` and
-      `suggestedWeight` with the old arm of exercise_last_try_lines.dart and
-      triedRepsText, `beginnerNeedsReps`, the OFF half of the tests above.
-
   - flag: enable_one_forecast
     branch: as1b3-one-forecast-sentence
     build_commit: e28c25f81
@@ -606,6 +575,19 @@ pending:
 # one (FOB-4's deploy is blocked_on_user; it does not block the flip).
 
 resolved:
+  # ── Captain's Log, wave 2: TRY follows what was lifted, FLIPPED by deletion (plan docs/plans/flip-learned-try.md) ──
+  - flag: enable_learned_next_load
+    branch: flip-learned-try
+    build_commit: 45e2ae31b
+    build_date: 2026-12-22
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-learned-try.md
+    note: >
+      The flag, its key and setter, the dev panel's toggle, the old "first set + 2.5 kg" (suggestedWeight,
+      triedRepsText) and nextLoad's beginnerNeedsReps are deleted: TRY is the plan's own load rule for everyone, LAST
+      names the heaviest set, no TRY in a deload week, and a beginner adds weight from the bottom of the range in the
+      plan's starting weights too.
   # ── OI-530 Landing C: schedule sync by week row FLIPPED by deletion (plan docs/plans/oi530-landing-c-flip.md) ──
   # The two client switches and the Edge Function env are deleted, not flipped: the week rows + plan row are the only
   # schedule sync path, the user_progress.plan_json bundle push and restore are removed in the same batch (CLAUDE.md

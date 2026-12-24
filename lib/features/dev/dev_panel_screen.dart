@@ -29,7 +29,6 @@ import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.d
 import 'package:icanbefitter/features/train/services/log_exercise_flags.dart';
 import 'package:icanbefitter/features/dev/simulation_service.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
-import 'package:icanbefitter/features/dev/learned_next_load_toggle.dart';
 import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
 import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
@@ -342,15 +341,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
         '${ProposalsFlag.enabled ? 'ON' : 'OFF'}');
   }
 
-  /// AS5a-1b: the only door to `enable_learned_next_load` (default OFF).
-  Future<void> _toggleLearnedNextLoad() async {
-    final next = !PlanEngineFlags.learnedNextLoadEnabled;
-    await setLearnedNextLoad(next, ref.invalidate);
-    if (!mounted) return;
-    setState(() {});
-    _toast('enable_learned_next_load = ${next ? 'ON' : 'OFF'}');
-  }
-
   /// AS5c-2: the only door to `enable_learned_volume_step` (default OFF).
   Future<void> _toggleLearnedVolumeStep() async {
     final next = !PlanEngineFlags.learnedVolumeStepEnabled;
@@ -659,12 +649,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn suggestions OFF'
                         : 'Turn suggestions ON (needs the Captain\'s Log)',
                     () => _toggleProposals(),
-                  ),
-                  _btn(
-                    PlanEngineFlags.learnedNextLoadEnabled
-                        ? 'Turn learned TRY OFF'
-                        : 'Turn learned TRY ON',
-                    () => _toggleLearnedNextLoad(),
                   ),
                   _btn(
                     PlanEngineFlags.learnedVolumeStepEnabled

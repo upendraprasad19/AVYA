@@ -33,6 +33,7 @@ import 'package:icanbefitter/features/train/screens/active_workout/exercise_medi
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_animation_view.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_sheet.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_thumb.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
 
 import '../../../helpers/fake_exercise_media_repository.dart';
 import '../../../helpers/image_fixture.dart';
@@ -84,11 +85,15 @@ final _rows = <Map<String, dynamic>>[
 /// A history with a suggested weight, so a TRY row builds (the default
 /// `LastPerformanceData(60, 8)` has none).
 const _perfWithTry =
-    LastPerformanceData(lastWeight: 100, lastReps: 8, suggestedWeight: 102.5);
+    LastPerformanceData(lastWeight: 100, lastReps: 8, learnedTry: NextTry(
+        weight: 102.5, step: NextLoadStep.progress, topReps: 8));
 
 ActiveWorkoutData _seed(String name,
-        {double? factor, Map<String, bool>? checked}) =>
+        {double? factor, Map<String, bool>? checked, String? weekMode}) =>
     ActiveWorkoutData(
+      workoutDay: weekMode == null
+          ? null
+          : WorkoutDayData(dayNumber: 1, name: 'Push', weekMode: weekMode),
       exercises: [exercise(name: name)],
       sessionDetrainingFactor: factor ?? 1.0,
       checkedSets: checked ?? const {},
@@ -483,17 +488,22 @@ void main() {
   group('TRY gate (never shame): both header layouts', () {
     for (final focused in [false, true]) {
       final layout = focused ? 'tile' : 'thumb';
-      testWidgets('$layout layout: TRY hidden under a session cut, shown '
-          'without one', (tester) async {
-        await pumpCard(tester,
-            seed: _seed(_bench, factor: 0.9),
-            logMode: true,
-            isFocused: focused,
-            lastPerf: _perfWithTry,
-            libraryRows: _rows);
-        expect(find.textContaining('LAST:'), findsOneWidget);
-        expect(find.textContaining('TRY:'), findsNothing,
-            reason: 'a TRY directive would contradict the reduced prefill');
+      testWidgets('$layout layout: TRY hidden under a session cut and in a '
+          'deload week, shown without either', (tester) async {
+        for (final seed in [
+          _seed(_bench, factor: 0.9),
+          _seed(_bench, weekMode: 'Deload'),
+        ]) {
+          await pumpCard(tester,
+              seed: seed,
+              logMode: true,
+              isFocused: focused,
+              lastPerf: _perfWithTry,
+              libraryRows: _rows);
+          expect(find.textContaining('LAST:'), findsOneWidget);
+          expect(find.textContaining('TRY:'), findsNothing,
+              reason: 'a TRY directive would contradict the reduced prefill');
+        }
 
         await pumpCard(tester,
             seed: _seed(_bench, factor: 1.0),

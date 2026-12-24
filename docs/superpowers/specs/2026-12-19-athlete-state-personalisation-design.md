@@ -206,7 +206,7 @@ Flags: `enable_learned_diet_plan` (the water target is live, without a flag: the
 ### AS5a — Next weight on the Train screen
 Scope: a pure next-load function extracted from the resolver's graded rule, used by the Train screen in every phase; the resolver's own phase guard unchanged; the progression-rate fact.
 The plan must: check OI-188 (returning-user deload) for overlap.
-Flag: `enable_learned_next_load` in `PlanEngineFlags` (the `enable_logged_counts_as_phase_training_day` precedent; a per-device flag is acceptable here because a suggested load is shown, not synced; OFF = `lastWeight + 2.5`). Requires: nothing.
+Flag: `enable_learned_next_load` (retired with its flip, `docs/plans/flip-learned-try.md`). Requires: nothing.
 
 ### AS5b — Preferences over full history; T1, T2
 Scope: T1 and T2. (Amended 2026-12-22: "the analyzer windows read full history and session changes" moved to AS5c. Its only effect is T4's retire signal, and decision 12 lets nothing but the next weight and the water target apply without a tap. `weakMuscles` stays at 84 days: a weak point is about now.)
