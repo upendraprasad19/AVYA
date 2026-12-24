@@ -4906,7 +4906,7 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 ## OI-300 — Progress Review: a grounded, coach-generated multi-month review (new progress-review EF + progress_reviews table + Reports entry) replacing the Predictions row
 
 - **Status**: OPEN
-- **Blocked on**: OI-299 (same landing, L3) of the 2026-10-03 progress-review spec, which needs the §4.12 ×2 plan review before code. The `progress_reviews` migration's live apply and every Edge Function deploy need their own explicit founder go (§4.3).
+- **Blocked on**: the server part AS6c is built and switched off (2026-12-24, branch `as6c-progress-review-server`, plan `docs/plans/athlete-state-as6c-progress-review-server.md`): the table and `progress-review` from our own sentences, without an AI model. Open: AS6d (the server's safety checks and the model), AS6e (the screen, the card, the free unlock), then the flip with its own go.
 - **Verified**: 2026-10-03: the only multi-period report is `weekly-report` (7-day window, `weekly-report/index.ts:~166`); Reports offers `WeeklyReportCard` + the Predictions row (`profile_content.dart:~299-345`); chat runs thinking off and only `weekly-report` turns it on (`ai.md:114`).
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `coach-progress-review`
 - **Why**: a user six months in has no way to get a whole-journey verdict whose numbers are traceable to their data.
@@ -7874,7 +7874,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-708 — Captain's Log AS7: the workout reminder ignores preferred_workout_time (fixed 21:00 IST)
 
 - **Status**: OPEN
-- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. Open: the deploy of the switched-off function (founder's go given 2026-12-23); then the flip, which needs OI-737 (the time picker that does nothing) resolved in the app, its own two reviews, and a go each for the cron job and the deploy. R1's card belongs to the app session
+- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. The switched-off function is deployed since 2026-12-24 (version 31; a dry run and the early mode answered as planned). Open: the flip, which needs OI-737 (the time picker that does nothing) resolved in the app, its own two reviews, and a go each for the cron job and the deploy. R1's card belongs to the app session
 - **Verified**: 2026-12-19 (design row G10): `workout-window-closing` runs once at `30 15 * * *` UTC (migration 031, command rewritten by 107); `user_profile.preferred_workout_time` is user-set and synced (22 of 50 live profiles) and no push reads it
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: founder decision 21: the 21:00 reminder moves to the user's usual training time, with no additional push.
@@ -8051,17 +8051,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: on these machines a higher number is more help, so the exercise gets easier. The app reads it the other way: TRY asks for last + 2.5 kg, the plan's starting weight goes up after good reps (`nextLoad`), a back-off lowers the help, and every reader of the load or the estimated best (PRs, plateau, the deload and titration scans) takes more help for more strength.
 - **Fix** (the plan chooses): one named rule "this load is assistance" (a library field, or the three ids), read by the load rule (progress = less help), the PR value and the estimated-best history; or log these three as `bodyweight_reps`, like the other assisted rows, which drops the number. The coach's server twin of the plateau scan follows the same rule (CLAUDE.md rule 25).
 - **Tier**: L (plan engine; a library change if the field is chosen).
-
-## OI-734 — The hold week copies a session the coach moved to another day twice
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-23, from the code at `0c73d67a8`, not run on a device. The coach's reschedule leaves the old day as `status: moved` with its `type` and exercises (`tool_dispatcher.dart`, `movedOut`); `holdWeek` (`_holdWeekLocked`) copies the source week and sets `status` from `type` alone (`rest`, else `planned`), so the moved-out day comes back as a planned session beside the day it moved to
-- **Identified**: 2026-12-23 · filed via mint_oi.sh from branch `as5b2-training-days`
-- **Found**: the code review of AS5b-2 landing A (`docs/reviews/0c73d67a8-review.md`, finding 3)
-- **Symptom**: a hold week whose source week (week 3, or week 4 on every fourth hold) had a session the coach moved has that session on two days: one session more than the plan's days per week. The user's chosen training days are then not used for that hold (another number of sessions gives the straight copy). A `dropped` day coming back is right: the user dropped it for one week only.
-- **Fix** (the plan chooses): in the copy, a `moved` source row becomes a rest row of that date (or the session goes back to its first day and the day it moved to rests), and `_layoutOnChosenDays` counts the same way. Test: a hold after a coach reschedule has as many sessions as the plan's days per week.
-- **Tier**: M (`workout_schedule_write_service.dart`).
 
 ## OI-735 — A deleted saved meal is never deleted in the cloud, so a full restore brings it back
 

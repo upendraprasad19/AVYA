@@ -146,11 +146,16 @@ void main() {
   });
 
   group('A3 — subscription refresh folded into SyncService', () {
-    test('SyncService calls refreshFromSupabase inside restoreFromCloudForUser', () {
+    test('both ends of restoreFromCloudForUser refresh the subscription', () {
+      // Scale phase 4b: through `refreshUnlessJustAnswered`, which calls
+      // `refreshFromSupabase` unless the logo screen just got the answer
+      // (behaviour: test/sync/ask_once_test.dart).
       expect(
-        syncSrc,
-        contains('SubscriptionService.instance.refreshFromSupabase'),
-        reason: 'A3: subscription refresh must be called as the last step of restoreFromCloudForUser',
+        RegExp(r'await SubscriptionService\.instance\s*\.refreshUnlessJustAnswered\(\)')
+            .allMatches(syncSrc)
+            .length,
+        2,
+        reason: 'A3: the last step of the single call and of the single reads',
       );
     });
 

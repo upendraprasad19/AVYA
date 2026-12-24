@@ -66,7 +66,7 @@ pending:
 
   - flag: WORKOUT_REMINDER_TIMING_BUILT
     branch: as7-server-reminder
-    build_commit: null
+    build_commit: b7d99c944
     build_date: 2026-12-23
     flip_reviewed: false
     flip_commit: null
@@ -76,6 +76,19 @@ pending:
       The build had three plan reviews. Before the flip: (1) OI-737, the dead time picker, is resolved in the app;
       (2) the founder wants it on now rather than with R1's card; (3) the cron job goes live first, then the deploy
       without the constant, each with its own founder go; (4) the flip has its own two reviews.
+
+  - flag: PROGRESS_REVIEW_BUILT
+    branch: as6c-progress-review-server
+    build_commit: null
+    build_date: 2026-12-24
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS6c (OI-300), plan docs/plans/athlete-state-as6c-progress-review-server.md: a server constant in
+      progress-review/index.ts, not an app flag (kill switch DISABLE_PROGRESS_REVIEW). The build had two plan
+      reviews. Before the flip: (1) AS6d replaces serverSafety, which clears nobody today, and puts a limit per user in
+      front of the model it adds; (2) AS6e has the screen, and the founder has read our sentences (contract.ts);
+      (3) the founder's go for the deploy; (4) the flip has its own two reviews.
 
   - flag: enable_body_measurements
     branch: coach-measurement-sheet-ui

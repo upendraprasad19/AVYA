@@ -13,6 +13,7 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/launch_reload.dart';
 import 'package:icanbefitter/core/services/sync_queue.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/scheduled_workouts_resync_migrator.dart';
@@ -27,8 +28,8 @@ import 'package:onesignal_flutter/onesignal_flutter.dart';
 ///
 /// On mount, runs deferred heavy initialization (Supabase, seed data,
 /// OneSignal) so [main] can call [runApp] immediately and show this screen
-/// without a black-screen delay. Once init completes (minimum 3s for
-/// branding), navigates based on auth state:
+/// without a black-screen delay. Once init completes (and [logoTime] is
+/// over), navigates based on auth state:
 ///   - Authenticated + onboarded -> /home
 ///   - Authenticated + not onboarded -> /onboarding
 ///   - Not authenticated -> /sign-in
@@ -54,6 +55,23 @@ class SplashScreen extends ConsumerStatefulWidget {
     if (isRecovery) return '/reset';
     if (!isAuthenticated) return '/sign-in';
     return AppRouter.restoringRedirectFor(next ?? '');
+  }
+
+  /// How long the logo stays up at least: 3 s, and 1 s on a phone that holds
+  /// the user's data (founder 2026-12-23). `SyncService` writes that word when a
+  /// full restore reached its end. Kill switch `configBox['disable_short_logo']`.
+  @visibleForTesting
+  static Duration logoTime() {
+    try {
+      final box = HiveService.instance.configBox;
+      if (box.get(kDataOnDeviceKey) == true &&
+          box.get('disable_short_logo') != true) {
+        return const Duration(seconds: 1);
+      }
+    } catch (_) {
+      // The box is not open: the long one.
+    }
+    return const Duration(seconds: 3);
   }
 
   /// Test seam: skips the native-only plugin block and `pruneOld` (they throw
@@ -185,7 +203,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
     _fadeController.forward();
 
-    // Run all deferred init in parallel with a minimum 3s splash duration.
+    // Run all deferred init in parallel with the time the logo stays up.
     _initAndNavigate();
   }
 
@@ -222,7 +240,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     }
     await Future.wait([
       guardedInit,
-      Future.delayed(const Duration(milliseconds: 3000)),
+      Future.delayed(SplashScreen.logoTime()),
     ]);
     _navigateNext();
   }
@@ -331,7 +349,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       // Trigger background sync check (weekly full sync, cross-channel pull).
       // Fire-and-forget — checkAndSync() has its own try-catch.
       // A7 / B5 D9-D10 — canonical provider path.
-      // It takes its turn at the request gate (scale phase 2a).
+      // It takes its turn at the request gate (scale phase 2a), and leaves the
+      // reading to the reload of `/restoring` (phase 4a-2).
+      final uid = SupabaseService.instance.currentUser?.id;
+      if (uid != null &&
+          !AppRouter.isPasswordRecovery &&
+          _routedToGate != false) {
+        _read(syncServiceProvider).launchReload.expect(uid);
+      }
       RequestGate.background(
           () => unawaited(_read(syncServiceProvider).checkAndSync()));
       // APK Test #3 / Obs 1: catch-up promotions for users who passed a
@@ -447,6 +472,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // OI-563: the late tail reads this to tell a user on the gate path from
     // one parked elsewhere. `/restoring?next=%2Fadmin` is the gate too.
     _routedToGate = destination.startsWith('/restoring');
+    if (_routedToGate != true) {
+      _read(syncServiceProvider).launchReload.withdraw();
+    }
     context.go(destination);
   }
 
