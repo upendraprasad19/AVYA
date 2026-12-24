@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/services/logged_amount_rules.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_merge.dart';
@@ -399,6 +400,8 @@ class NslotEngine {
       // Step 6d-ii: one normalised marker list per item that goes into `own`
       // (same loop, same order: `ui[i]` is the position WITHIN THE ENTRY).
       final ownUnknown = <List<String>>[];
+      // The amount in words, by the same position; null = none.
+      final ownAmounts = <String?>[];
       for (final raw in rawItems) {
         if (raw is! Map) continue;
         final name = (raw['name'] ?? raw['food_name'] ?? '').toString().trim();
@@ -415,6 +418,7 @@ class NslotEngine {
         }
         own.add(it);
         ownUnknown.add(normalizeUnknownFields(raw[kItemUnknownKey]));
+        ownAmounts.add(cleanAmountText(raw[kItemAmountKey]));
       }
       final t = <String, dynamic>{};
       for (final f in sums.keys.toList()) {
@@ -439,6 +443,11 @@ class NslotEngine {
       if (entryUnknown.isNotEmpty) entry[kEntryCloudUnknownKey] = entryUnknown;
       if (ownUnknown.any((l) => l.isNotEmpty)) {
         entry[kEntryCloudItemUnknownKey] = ownUnknown;
+      }
+      // Not in the signature on purpose (docs/plans/food-amount-text.md): a
+      // phone without the texts must not delete them on the one that has them.
+      if (ownAmounts.any((a) => a != null)) {
+        entry[kEntryCloudItemAmountKey] = ownAmounts;
       }
       for (final k in const ['id', 'k', 's', 'la', 'ca', 'src']) {
         if (tooLong(entry[k])) return null;

@@ -22,11 +22,15 @@ import 'package:icanbefitter/features/nutrition/widgets/meals_by_day_section.dar
 
 const _longName = 'Homemade chicken biryani with raita and onion';
 
+/// The longest amount the app stores (40 characters).
+const _longAmount = '2 medium bowls with a little extra gravy';
+
 const _lunch = PastSlot(
   slot: 'lunch',
   foods: [
     PastFood(name: _longName, kcal: 680, protein: 34),
     PastFood(name: 'Own mix', kcal: 1035, amount: '150 g'),
+    PastFood(name: 'Thali', kcal: 0, protein: 0, amount: _longAmount),
   ],
   kcal: 1715,
   protein: 105,
@@ -480,11 +484,16 @@ void main() {
           p.getTransformTo(null), Offset.zero & p.size);
       expect(box.left, greaterThanOrEqualTo(0));
       expect(box.right, lessThanOrEqualTo(320));
-      final last = p.getBoxesForSelection(TextSelection(
-          baseOffset: 0, extentOffset: p.text.toPlainText().length));
-      expect(last, isNotEmpty);
-      expect(last.map((b) => b.right).reduce((a, b) => a > b ? a : b),
-          lessThanOrEqualTo(p.size.width + 1.5)); // letter spacing, rounded
+      // Word by word: the space a line ends with hangs over the edge.
+      final words = RegExp(r'\S+').allMatches(p.text.toPlainText());
+      expect(words, isNotEmpty);
+      for (final w in words) {
+        for (final b in p.getBoxesForSelection(
+            TextSelection(baseOffset: w.start, extentOffset: w.end))) {
+          expect(b.right, lessThanOrEqualTo(p.size.width + 1.5),
+              reason: w[0]); // letter spacing, rounded
+        }
+      }
     }
 
     final title = find.text('MEALS · TUE 22 DEC');
@@ -497,6 +506,8 @@ void main() {
         of: find.textContaining('1,715 of 2,000 kcal', findRichText: true),
         matching: find.byWidgetPredicate((w) => w is Text)));
     whole(find.text(_longName));
+    expect(_longAmount, hasLength(40));
+    whole(find.text(_longAmount));
 
     await t.tap(tip('Pick a day'));
     await t.pumpAndSettle();

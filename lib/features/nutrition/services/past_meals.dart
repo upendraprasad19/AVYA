@@ -27,7 +27,8 @@ class PastFood {
 
   final String name;
 
-  /// Null when the app does not know it ([foodAmountText]).
+  /// The AI's own words ("2 rotis"), else the grams; null when the app knows
+  /// neither ([foodAmountText]).
   final String? amount;
 
   /// Grams; null when the user never entered it (a blank own-food value).
@@ -205,7 +206,7 @@ PastSlot _slotOf(String slot, List<Map<String, dynamic>> unordered) {
       foodKcal += f.kcalWithFallback;
       foods.add(PastFood(
         name: f.name.trim().isEmpty ? 'Food' : f.name.trim(),
-        amount: foodAmountText(f.quantityG),
+        amount: f.amountText ?? foodAmountText(f.quantityG),
         protein: f.unknown.contains('protein')
             ? null
             : f.protein.round(),

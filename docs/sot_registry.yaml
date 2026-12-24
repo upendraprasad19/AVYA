@@ -1052,14 +1052,14 @@ concepts:
           The legacy restore's merged row (kill-switch path): the entry key is DERIVED from
           the union items (entryUnknownOf), never copied from the cloud row, a stale key removed.
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 373-459
+        line_range: 374-468
         method: NslotEngine.buildPayload (the cloud entry and item builder; the u / ui keys)
         notes: |
           Step 6d-ii. Sends the normalised entry set as `u` and the per-item sets as `ui`
           (built in the SAME loop as the items, so position = within the entry), each only
           when non-empty; the creation switch is never read here.
       - file: lib/core/services/sync/nutrition_slot_remote.dart
-        line_range: 116-179
+        line_range: 117-188
         method: NslotCloudRow.toLocalEntries (the cloud-to-local row rebuild; reads u / ui)
         notes: |
           Step 6d-ii. Writes `unknown_fields` and each item's `unknown` from `u` / `ui`
@@ -4657,16 +4657,16 @@ concepts:
         line_range: 96-222
         method: logMeal (stamps entry_id = uuid v4 on every new meal row)
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 486-640
+        line_range: 495-649
         method: NslotEngine.applyLocked (3-way merge of one date's cloud winners into nlog_ rows + ledger)
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 644-812
+        line_range: 653-821
         method: NslotEngine.push / _pushSlot (conditional put / delete per slot; ledger written from the payload SENT on ok)
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 946-1009
+        line_range: 955-1018
         method: NslotEngine._applyWinners / restoreSteady (pull + restore apply)
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 1013-1346
+        line_range: 1022-1355
         method: NslotEngine.rebaseline (one-time FULL re-baseline: snapshot S0, replaceable set R, kept set K, inflight_sigs)
       - file: lib/core/services/sync/nutrition_slot_section.dart
         line_range: 129-412
@@ -4677,7 +4677,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/nutrition_slot_engine.dart
-        line_range: 816-944
+        line_range: 825-953
         method: NslotEngine.pull / winnersOf (keyset cursor over rows and tombstones; newest rev per slot wins)
         semantic: latest
         fields_read: [rev, updated_at, entries, legacy_rev, nutrition_log_items.entry_key, nutrition_slot_tombstones.rev]

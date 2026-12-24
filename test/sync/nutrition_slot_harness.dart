@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/services/logged_amount_rules.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_engine.dart';
@@ -88,11 +89,13 @@ class Dev {
   /// [unknown] marks EVERY item (and so the entry) with those macros;
   /// [unknownByItem] (index -> macros) marks only those items. A marked macro
   /// is 0 in the item and in the totals (the writer's shape, step 6d-i).
+  /// [amounts] (index -> text) is written RAW, as a broken build could.
   Future<String> log(String date, String meal, List<(String, num, num)> items,
       {String? entryId,
       bool withId = true,
       List<String>? unknown,
-      Map<int, List<String>>? unknownByItem}) async {
+      Map<int, List<String>>? unknownByItem,
+      Map<int, String> amounts = const {}}) async {
     final marks = <int, List<String>>{
       if (unknown != null)
         for (var i = 0; i < items.length; i++) i: unknown,
@@ -110,6 +113,7 @@ class Dev {
           'fiber': 1.0,
           if (marks[idx] != null && marks[idx]!.isNotEmpty)
             kItemUnknownKey: normalizeUnknownFields(marks[idx]),
+          kItemAmountKey: ?amounts[idx],
         },
     ];
     final entryUnknown = entryUnknownOf(its);
