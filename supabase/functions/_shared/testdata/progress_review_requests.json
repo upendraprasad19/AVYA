@@ -1,0 +1,145 @@
+{
+  "today": "2026-12-24",
+  "note": "Written by hand. The app builds each request from a user's rows (test/profile/progress_review_findings_test.dart, same names); the server reads it with its real parser and writes the review (supabase/functions/progress-review/requests_test.ts).",
+  "requests": [
+    {
+      "name": "logs everything and loses on time",
+      "request": {
+        "contract_version": 1,
+        "ask": "review",
+        "for_user": "11111111-1111-4111-8111-111111111111",
+        "findings": [
+          { "code": "goal_on_track", "values": { "date": "2027-05-17" } },
+          { "code": "training_days", "values": { "days": [1, 4] } },
+          { "code": "lift_down", "values": { "lift": "Back Squat", "from": { "kg": 100, "reps": 5 }, "to": { "kg": 90, "reps": 5 } } },
+          { "code": "lift_up", "values": { "lift": "Bench Press", "from": { "kg": 60, "reps": 8 }, "to": { "kg": 65, "reps": 8 } } },
+          { "code": "lift_steady", "values": { "lift": "Cable Row", "from": { "kg": 40, "reps": 10 }, "to": { "kg": 40, "reps": 10 } } },
+          { "code": "usual_sleep", "values": { "minutes": 430, "nights": 20 } },
+          { "code": "usual_steps", "values": { "steps": 8200, "days": 24 } },
+          { "code": "logging_good", "values": { "good_days": 28, "window_days": 28 } },
+          { "code": "protein_short", "values": { "slot": "breakfast" } },
+          { "code": "weight_down", "values": { "per_week": 0.33 } }
+        ],
+        "safety_flags": []
+      },
+      "wins": ["goal_on_track", "lift_up", "training_days"],
+      "watchouts": ["lift_down", "protein_short"],
+      "notes": ["lift_steady", "weight_down", "usual_sleep", "usual_steps"]
+    },
+    {
+      "name": "only trains",
+      "request": {
+        "contract_version": 1,
+        "ask": "review",
+        "for_user": "11111111-1111-4111-8111-111111111111",
+        "findings": [
+          { "code": "training_days", "values": { "days": [1, 4] } },
+          { "code": "lift_steady", "values": { "lift": "Bench Press 💪", "from": { "kg": 80, "reps": 12 }, "to": { "kg": 90, "reps": 5 } } },
+          { "code": "lift_up", "values": { "lift": "Incline Dumbbell Press with a Pause at the Bottom and a Slow", "from": { "kg": 20, "reps": 10 }, "to": { "kg": 22.5, "reps": 10 } } }
+        ],
+        "safety_flags": []
+      },
+      "wins": ["lift_up", "training_days"],
+      "watchouts": [],
+      "notes": ["lift_steady"]
+    },
+    {
+      "name": "holds the weight, logs a few days",
+      "request": {
+        "contract_version": 1,
+        "ask": "review",
+        "for_user": "11111111-1111-4111-8111-111111111111",
+        "findings": [
+          { "code": "goal_held", "values": {} },
+          { "code": "logging_thin", "values": { "good_days": 5, "window_days": 28 } },
+          { "code": "protein_even", "values": {} },
+          { "code": "weight_steady", "values": {} }
+        ],
+        "safety_flags": []
+      },
+      "wins": ["goal_held", "protein_even"],
+      "watchouts": ["logging_thin"],
+      "notes": ["weight_steady"]
+    },
+    {
+      "name": "over the weight to hold",
+      "request": {
+        "contract_version": 1,
+        "ask": "review",
+        "for_user": "11111111-1111-4111-8111-111111111111",
+        "findings": [
+          { "code": "goal_drifted", "values": { "gap": 5 } }
+        ],
+        "safety_flags": []
+      },
+      "wins": [],
+      "watchouts": ["goal_drifted"],
+      "notes": []
+    },
+    {
+      "name": "gains far slower than planned",
+      "request": {
+        "contract_version": 1,
+        "ask": "review",
+        "for_user": "11111111-1111-4111-8111-111111111111",
+        "findings": [
+          { "code": "goal_behind", "values": {} },
+          { "code": "weight_up", "values": { "per_week": 0.12 } }
+        ],
+        "safety_flags": []
+      },
+      "wins": [],
+      "watchouts": ["goal_behind"],
+      "notes": ["weight_up"]
+    },
+    {
+      "name": "at the goal",
+      "request": {
+        "contract_version": 1,
+        "ask": "review",
+        "for_user": "11111111-1111-4111-8111-111111111111",
+        "findings": [
+          { "code": "goal_reached", "values": {} },
+          { "code": "weight_steady", "values": {} }
+        ],
+        "safety_flags": []
+      },
+      "wins": ["goal_reached"],
+      "watchouts": [],
+      "notes": ["weight_steady"]
+    },
+    {
+      "name": "wants to lose, has not moved",
+      "request": {
+        "contract_version": 1,
+        "ask": "review",
+        "for_user": "11111111-1111-4111-8111-111111111111",
+        "findings": [
+          { "code": "goal_not_moving", "values": {} },
+          { "code": "weight_steady", "values": {} }
+        ],
+        "safety_flags": []
+      },
+      "wins": [],
+      "watchouts": ["goal_not_moving"],
+      "notes": ["weight_steady"]
+    },
+    {
+      "name": "eats very little",
+      "request": {
+        "contract_version": 1,
+        "ask": "review",
+        "for_user": "11111111-1111-4111-8111-111111111111",
+        "findings": [
+          { "code": "training_days", "values": { "days": [1, 4] } },
+          { "code": "logging_good", "values": { "good_days": 28, "window_days": 28 } },
+          { "code": "protein_short", "values": { "slot": "breakfast" } }
+        ],
+        "safety_flags": ["very_low_intake"]
+      },
+      "wins": ["training_days"],
+      "watchouts": [],
+      "notes": []
+    }
+  ]
+}

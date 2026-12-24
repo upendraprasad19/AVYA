@@ -301,14 +301,15 @@ void main() {
       }
 
       const names = [
-        'daily-snapshot', 'restore-user-snapshot', 'verify-subscription', 'get-community-review-items', //
+        'daily-snapshot', 'restore-user-snapshot', 'verify-subscription', 'get-community-review-items',
+        'progress-review', //
         'create-razorpay-order', 'redeem-referral', 'delete-account', 'weekly-report', 'log-client-error',
         'verify-payment', 'ai-proxy', 'ai-media-proxy', 'something-new',
       ];
       expect(by(names), {
-        FunctionRetryKind.gentle: names.sublist(0, 4),
-        FunctionRetryKind.never: names.sublist(4, 9),
-        FunctionRetryKind.coldStart: names.sublist(9),
+        FunctionRetryKind.gentle: names.sublist(0, 5),
+        FunctionRetryKind.never: names.sublist(5, 10),
+        FunctionRetryKind.coldStart: names.sublist(10),
       });
     });
     Future<int> sends(String name, {int status = 503}) async {
