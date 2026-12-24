@@ -22300,8 +22300,9 @@ concepts:
     description: |
       AS7 (OI-708; plan docs/plans/athlete-state-as7-server-reminder.md; founder decision 21 and three decisions of
       2026-12-23). The workout reminder about 30 minutes before user_profile.preferred_workout_time, never at or before
-      the wake-up time; every other user keeps the 21:00 push. BUILT SWITCHED OFF: reminder_timing.ts
-      WORKOUT_REMINDER_TIMING_BUILT = false, no cron job, and the evening run makes none of these calls.
+      the wake-up time; every other user keeps the 21:00 push. The job workout_reminder_early
+      asks every quarter of an hour (docs/plans/athlete-state-as7-switch-on.md); with
+      DISABLE_WORKOUT_REMINDER_TIMING = true the evening run makes none of these calls.
       public.workout_reminder_sends (PK user_id, cascade from users, RLS on with no policy, service role only) holds the
       last IST day a user's reminder was claimed. The time rule exists once, in the database function
       workout_reminder_open; the pick (workout_reminder_due) and the claim (workout_reminder_claim) both ask it. The
@@ -22313,13 +22314,13 @@ concepts:
         method: handler (claim, send, release)
         notes: The claim is last before the push; only "ok" sends; only a definite refusal ("refused") releases.
       - file: supabase/functions/workout-window-closing/reminder_timing.ts
-        line_range: 54-96
+        line_range: 53-95
         method: claimReminder / releaseReminder
         notes: rpc workout_reminder_claim and workout_reminder_release, the only writers of the table.
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/reminder_timing.ts
-        line_range: 25-52
+        line_range: 24-51
         method: dueUsers
         semantic: derived
         fields_read: [user_id, usual_minute]

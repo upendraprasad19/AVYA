@@ -27,6 +27,19 @@ String _sqlFile() {
   return _read(migrations.isEmpty ? draft.path : migrations.single.path);
 }
 
+/// The scheduled job: the numbered migration once it is applied, else its draft. Never both.
+String _jobFile() {
+  final migrations = Directory('supabase/migrations')
+      .listSync()
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.sql') && _code(_read(f.path), '--').contains('workout_reminder_early'))
+      .toList();
+  final draft = File('test/sql/workout_reminder_early_job_draft.sql');
+  expect(migrations.length + (draft.existsSync() ? 1 : 0), 1,
+      reason: 'the draft goes in the commit that adds the migration');
+  return _read(migrations.isEmpty ? draft.path : migrations.single.path);
+}
+
 void main() {
   late String whole, sql;
   setUpAll(() {
@@ -79,12 +92,26 @@ void main() {
     expect(RegExp(r'security\s+definer', caseSensitive: false).hasMatch(whole), isFalse);
   });
 
-  test('built switched off, and no migration schedules the early run yet', () {
-    expect(ts, contains('export const WORKOUT_REMINDER_TIMING_BUILT = false;'));
-    final scheduled = Directory('supabase/migrations')
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.sql') && _code(_read(f.path), '--').contains('workout_reminder_early'));
-    expect(scheduled, isEmpty, reason: 'the cron job comes with the flip (plan section 9)');
+  test('switched on, but for one kill switch', () {
+    expect(ts, contains('Deno.env.get("DISABLE_WORKOUT_REMINDER_TIMING")'));
+    expect(ts, contains('return killSwitch !== "true";'));
+  });
+
+  test('one job, every quarter of an hour: only when somebody is due, as the early run, with the secret from the vault',
+      () {
+    final job = _jobFile();
+    final code = _code(job, '--').replaceAll(RegExp(r'\s+'), ' ');
+    expect('cron.schedule('.allMatches(code).length, 1);
+    expect(code, contains("cron.schedule( 'workout_reminder_early', '*/15 * * * *', "));
+    // A wrong address answers 404 every quarter while the job itself counts as succeeded.
+    expect(code, contains("url := 'https://dedsavbjuwgarrhphgnl.supabase.co/functions/v1/workout-window-closing',"));
+    expect(code, contains('timeout_milliseconds := 120000 )'));
+    expect(code, contains("'Authorization', 'Bearer ' || private.cron_get_secret()"));
+    expect(code, contains("body := '{\"mode\": \"early\"}'::jsonb"));
+    expect(code, contains('WHERE EXISTS (SELECT 1 FROM public.workout_reminder_due(0, 1));'));
+    // The mode is one the function takes.
+    expect(_read('supabase/functions/workout-window-closing/index.ts'), contains('modes: ["evening", "early"]'));
+    // Gate 31 reads a quoted name in it as "the job is gone", in a comment too.
+    expect(RegExp(r"unschedule\s*\(\s*'").hasMatch(job), isFalse);
   });
 }

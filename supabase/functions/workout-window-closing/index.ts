@@ -1,8 +1,8 @@
 /**
  * workout-window-closing — Brainstorm §5 trigger #2.
  *
- * Cron: 30 15 * * * (UTC) = 21:00 IST = 9pm IST daily.
- * Cron registration deferred to T6 (batched migration).
+ * Cron: 30 15 * * * (UTC) = 21:00 IST daily, and `workout_reminder_early` every quarter of an hour in which a
+ * reminder is due (AS7, below).
  *
  * Scans all users whose day today is `planned` on the app's week strip (OI-538 Landing 4a, diagnose 85e99f: the
  * app's schedule through `_shared/schedule_rows.ts`, drawn by `_shared/strip_day.ts`; never `scheduled_workouts`,
@@ -17,13 +17,13 @@
  * nothing; its `cron_call_log` row carries `error_summary` `dry_run` and stays `success`. An empty body or `{}` is a
  * real run; any other body answers 400 and ends the row `failed` (`_shared/cron_run_body.ts`).
  *
- * AS7 (OI-708), built and switched OFF (`reminder_timing.ts`; plan docs/plans/athlete-state-as7-server-reminder.md): a
+ * AS7 (OI-708; plans docs/plans/athlete-state-as7-server-reminder.md and athlete-state-as7-switch-on.md): a
  * user with a usual training time (`user_profile.preferred_workout_time`) is reminded about 30 minutes before it, by a
  * run every quarter hour with the body `{"mode": "early"}`, and not at 21:00 that day; no early reminder at or before
- * the wake-up time or together with the morning message. An empty body or `{}` stays the 21:00 run. While it is on,
- * each push of either run first claims the user's day in the database (`workout_reminder_claim`): at most one workout
- * reminder per user per IST day. While it is off the 21:00 run makes no new call and an early run answers `disabled`,
- * except an early dry run, which reads and writes nothing.
+ * the wake-up time or together with the morning message. An empty body or `{}` stays the 21:00 run. Each push of
+ * either run first claims the user's day in the database (`workout_reminder_claim`): at most one workout reminder per
+ * user per IST day. With the kill switch (`reminder_timing.ts`) the 21:00 run makes none of these calls and an early
+ * run answers `disabled`, except an early dry run, which reads and writes nothing.
  *
  * Tier: both free + PRO (this is operational nudging, not a PRO feature).
  *
@@ -95,7 +95,7 @@ export interface WindowClosingDeps {
   logCronEnd?: typeof logCronEndReal;
   /** Test seam (4a B-pass seat C F5/F7): the IST date key of the run; absent = the real clock. */
   todayIST?: () => string;
-  /** AS7: is the reminder at the usual training time on; absent = the real switch (off). */
+  /** AS7: is the reminder at the usual training time on; absent = the real switch (on, unless killed). */
   timingOn?: () => boolean;
   /** AS7: the sender that tells a refusal from an unknown answer, used only while the switch is on; absent = the real one. */
   sendDetailed?: typeof sendPushNotificationDetailed;

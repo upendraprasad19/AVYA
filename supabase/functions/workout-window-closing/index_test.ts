@@ -361,6 +361,8 @@ function mkDeps(
       return true;
     }) as any,
     todayIST: () => TODAY,
+    // The 21:00 run without the claims of AS7; `mkTimed` below has them.
+    timingOn: () => false,
     logCronEnd: (async (_id: unknown, status: string, opts?: Record<string, unknown>) => {
       cronEnds.push({ status, errorSummary: (opts?.errorSummary as string | undefined) ?? null });
     }) as any,
@@ -909,7 +911,6 @@ import {
   claimReminder,
   dueUsers,
   releaseReminder,
-  WORKOUT_REMINDER_TIMING_BUILT,
   workoutReminderTimingOn,
 } from "./reminder_timing.ts";
 import { sendPushNotificationDetailed } from "../_shared/send_notification.ts";
@@ -958,7 +959,8 @@ function mkTimed(opts: {
       order.push(`push:${p.userId}`);
       return opts.result ?? "sent";
     }) as any,
-    ...(opts.on === undefined ? {} : { timingOn: () => opts.on! }),
+    // Absent = the real switch, read from the environment.
+    timingOn: opts.on === undefined ? undefined : () => opts.on!,
   };
   const named = (n: string) => calls.filter((c) => c.name === `workout_reminder_${n}`);
   return { ...base, deps, fake, calls, order, detailed, named };
@@ -967,24 +969,35 @@ const EARLY = '{"mode": "early"}';
 const EARLY_DRY = '{"mode": "early", "dry_run": true}';
 const slotWrites = (t: ReturnType<typeof mkTimed>) => t.fake.writes.filter((w) => w.table === "coach_memory");
 
-Deno.test("AS7: the switch is built off; on needs the constant and no kill switch, which is exactly lowercase true", () => {
-  assertEquals(WORKOUT_REMINDER_TIMING_BUILT, false);
-  assertEquals(workoutReminderTimingOn(), false);
-  assertEquals(workoutReminderTimingOn(true, undefined), true);
-  assertEquals(workoutReminderTimingOn(true, "TRUE"), true);
-  assertEquals(workoutReminderTimingOn(true, "true"), false);
-  assertEquals(workoutReminderTimingOn(false, undefined), false);
+Deno.test("AS7: on, unless the kill switch is exactly lowercase true", () => {
+  for (const v of ["", "false", "TRUE", "1", " true"]) assertEquals(workoutReminderTimingOn(v), true, `"${v}"`);
+  assertEquals(workoutReminderTimingOn("true"), false);
 });
 
 Deno.test("AS7: the kill switch is read from DISABLE_WORKOUT_REMINDER_TIMING", async () => {
-  await withEnv("DISABLE_WORKOUT_REMINDER_TIMING", "true", async () => assertEquals(workoutReminderTimingOn(true), false));
-  await withEnv("DISABLE_WORKOUT_REMINDER_TIMING", undefined, async () => assertEquals(workoutReminderTimingOn(true), true));
+  await withEnv("DISABLE_WORKOUT_REMINDER_TIMING", "true", async () => assertEquals(workoutReminderTimingOn(), false));
+  await withEnv("DISABLE_WORKOUT_REMINDER_TIMING", undefined, async () => assertEquals(workoutReminderTimingOn(), true));
 });
 
-Deno.test("AS7 off (the real switch): the 21:00 run calls no reminder function and sends with today's sender and words", async () => {
+/** One run with the REAL switch, thrown. */
+const runKilled = (deps: any, reqBody?: string) =>
+  withEnv("DISABLE_WORKOUT_REMINDER_TIMING", "true", () => run(deps, reqBody));
+
+Deno.test("AS7 with the real switch and nothing set: both runs claim, and use the sender that tells a refusal", async () => {
+  await withEnv("DISABLE_WORKOUT_REMINDER_TIMING", undefined, async () => {
+    for (const reqBody of [EARLY, "{}"]) {
+      const t = mkTimed({});
+      await run(t.deps, reqBody);
+      assertEquals(t.named("claim").map((c) => c.args.p_kind), Array(2).fill(reqBody === EARLY ? "early" : "evening"));
+      assertEquals([t.detailed.length, t.sent.length], [2, 0]);
+    }
+  });
+});
+
+Deno.test("AS7 killed (the real switch): the 21:00 run calls no reminder function and sends with today's sender and words", async () => {
   for (const reqBody of [undefined, "{}", '{"mode": "evening"}']) {
     const t = mkTimed({});
-    const { body } = await run(t.deps, reqBody);
+    const { body } = await runKilled(t.deps, reqBody);
     assertEquals(t.calls, []);
     assertEquals(t.detailed, []);
     assertEquals(t.sent.map((p) => p.title), ["Workout window closing", "Workout window closing"]);
@@ -994,28 +1007,28 @@ Deno.test("AS7 off (the real switch): the 21:00 run calls no reminder function a
   }
 });
 
-Deno.test("AS7 off: a push that fails at 21:00 is an error as before: no release, no new field, a successful row", async () => {
+Deno.test("AS7 killed: a push that fails at 21:00 is an error as before: no release, no new field, a successful row", async () => {
   for (const push of [async () => false, async () => { throw new Error("network"); }]) {
     const t = mkTimed({});
     t.deps.sendPushNotification = push as any;
-    const { body } = await run(t.deps);
+    const { body } = await runKilled(t.deps);
     assertEquals([t.calls, body.errors, body.notifications_sent], [[], 2, 0]);
     assertEquals(Object.keys(body).filter((k) => k.startsWith("release")), []);
     assertEquals(t.cronEnds, [{ status: "success", errorSummary: null }]);
   }
 });
 
-Deno.test("AS7 off: an early run answers disabled, reads nothing and sends nothing", async () => {
+Deno.test("AS7 killed: an early run answers disabled, reads nothing and sends nothing", async () => {
   const t = mkTimed({});
-  const { status, body } = await run(t.deps, EARLY);
+  const { status, body } = await runKilled(t.deps, EARLY);
   assertEquals([status, body], [200, { status: "disabled" }]);
   assertEquals([t.calls, t.fake.queries, t.listCalls, t.scheduleCalls, t.sent, t.detailed], [[], [], [], [], [], []]);
   assertEquals(t.cronEnds, [{ status: "success", errorSummary: "mode=early; disabled" }]);
 });
 
-Deno.test("AS7 off: an early DRY run looks, writes nothing and sends nothing", async () => {
+Deno.test("AS7 killed: an early DRY run looks, writes nothing and sends nothing", async () => {
   const t = mkTimed({ claim: (a) => a.p_user === "u1" ? "ok" : "not_open" });
-  const { body } = await run(t.deps, EARLY_DRY);
+  const { body } = await runKilled(t.deps, EARLY_DRY);
   assertEquals([body.would_send, body.claim_not_open, body.notifications_sent, body.mode], [1, 1, 0, "early"]);
   assertEquals(t.named("claim").map((c) => c.args.p_dry), [true, true]);
   assertEquals([t.named("release"), t.detailed, t.sent, t.fake.writes], [[], [], [], []]);
