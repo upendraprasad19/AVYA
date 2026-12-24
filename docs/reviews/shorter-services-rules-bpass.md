@@ -78,7 +78,7 @@ false (carried over), and three stale pointers. Per the brief I read 40+ moved c
 - The other roughly 150 moved rules (only a sample, about 40 claims, was read against code); `schedule.md`, `food.md` and `sync-restore.md` were sampled lightly.
 - No full test suite or gate loop was run (CI green is taken as given); only the new test, Gate 26 and `validate_markdown_links.dart` were run, the last prints many pre-existing broken links under docs/ and exits 1 (unwired, advisory).
 - Whether the plan-review record and the `## Triage
-Four fixed, one fixed in part, two accepted with the reason; no P0 or P1. Coordinator, 2026-12-24.
+Three fixed (1, 5, 6), two fixed in part (2, 4), two accepted with the reason (3, 7); no P0 or P1. Coordinator, 2026-12-24.
 
 ## Tuning entry` of this review satisfy the merge gate: the record `docs/plan-reviews/shorter-services-rules.md` does not exist yet on this head.
 - `origin/main` movement after this head (a new sentence added to the old file by another session would be lost: the plan says the script runs again).
