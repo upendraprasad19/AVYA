@@ -11,7 +11,7 @@ AS6b-1 has the coach end such an answer with one fixed sentence: "The card is on
 
 Not a tag, as v1 of AS6b-1 had it. Both reviews of that found: the standing rules forbid a tag in an answer to a question and allow one a reply; a tag makes a Retry spend another of the day's messages; the 30-second replay of the same words drops it; a reply that is only a tag leaves an empty bubble. The sentence is plain text: a replay has it too, and nothing on the server changes.
 **What a miss costs**: nothing. The model words it otherwise, or answers in Hindi: no card under the reply, and the sentence or its likeness still names Home, where the card is. The reader decides about a convenience, never about a change.
-**What a wrong hit costs**: the user's own open suggestion stands under a reply. To make it rare the whole sentence is asked for, with "Your call.", which the coach is told NOT to say when a health reason was named.
+**What a wrong hit costs**: the user's own open suggestion stands under a reply. To make it rare the whole sentence is asked for, with "Your call.", which the coach is told NOT to say when a health reason was named. One way to it is known and accepted: the same words sent again within 30 seconds, after the card was answered on Home, bring the first answer back while the next suggestion is already open.
 
 ## D1. What is remembered
 `coachShownSuggestionProvider`: `({String replyKey, ProposalCode code, String key})?`, in memory only.
@@ -22,7 +22,7 @@ Not a tag, as v1 of AS6b-1 had it. Both reviews of that found: the standing rule
 - A photo turn never sets it: its request carries no suggestion.
 
 ## D2. What is drawn
-In the bubble's own list item (`chat_area.dart`, the message branch), under the bubble whose `replyKey` it names, and only when that is the newest reply (`suggestionKeyAt`: the same words sent twice within a minute give two bubbles one key): `ProposalCards(limit: 1, only: (code, key))`. `only` is new: the first open suggestion, and nothing unless it is exactly that one. So the card disappears when it is answered here or on Home, when it no longer holds, when a stronger one took its place, and when a switch goes off. Accept, not now, the reasons, the paywall and the line afterwards are `ProposalCards`' own: nothing is written a second time. `layoutChatRows` does not change.
+In the bubble's own list item (`chat_area.dart`, the message branch), under the bubble whose `replyKey` it names, and only when that is the newest reply (`suggestionKeyAt`: the same words sent twice within a minute give two bubbles one key): `ProposalCards(limit: 1, only: (code, key))`. `only` is new: the first open suggestion, and nothing unless it is exactly that one. So the card disappears when it is answered here or on Home, when it no longer holds, when a stronger one took its place, and at the next draw once `enable_proposals` is off (`enable_coach_athlete_state` acts at the next message). Accept, not now, the reasons, the paywall and the line afterwards are `ProposalCards`' own: nothing is written a second time. `layoutChatRows` does not change.
 The bubble keeps its text: the card is on Home as well.
 
 ## Rule 25

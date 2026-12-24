@@ -1,4 +1,4 @@
-// AS6a (OI-707): the coach reads four entries of the Captain's Log, in the words
+// AS6a (OI-299): the coach reads four entries of the Captain's Log, in the words
 // of its screen. Plan docs/plans/athlete-state-as6a-coach-reads-log.md.
 // AS6b-1: and the suggestion Home shows, in the words of its card. Plan
 // docs/plans/athlete-state-as6b1-open-suggestion.md.
@@ -625,6 +625,18 @@ void main() {
       }
     });
 
+    test('the re-send reads again: what may no longer be told is not sent',
+        () async {
+      await ProposalsFlag.debugSet(true);
+      // Another account settles while the session is refreshed.
+      SendMessageNotifier.refreshSessionOverride = () async =>
+          SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      final calls = await turn(container(), authErrorFirst: true);
+      expect(calls, hasLength(2));
+      expect(sentLog(calls.first), _wanted());
+      expect(calls.last.context, calls.last.bare);
+    });
+
     group('the card under the reply (AS6b-1b)', () {
       const pointing = 'The app suggests 2,100 kcal a day.\n\n'
           'The card is on your\nHome screen. Your call.';
@@ -663,8 +675,9 @@ void main() {
         await turn(c, reply: 'The app suggests 2,100 kcal a day.');
         expect(c.read(coachShownSuggestionProvider), isNull);
         open = () => const [];
-        await turn(container(), reply: pointing);
-        expect(c.read(coachShownSuggestionProvider), isNull);
+        final none = container();
+        await turn(none, reply: pointing);
+        expect(none.read(coachShownSuggestionProvider), isNull);
         // Too long for the room that is left: not sent, so nothing to show.
         open = () => [
               Proposal(

@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/eb371059d-review.md
 ---
 
 # Plan-review record: AS6b-3, the weekly report beside the 7 days before, dark

@@ -165,6 +165,24 @@ Deno.test("protein: 3 complete days in both windows, or nothing", () => {
   );
 });
 
+Deno.test("both go by the clock they are given, not by the day the report runs", () => {
+  const then = new Date("2026-03-04T04:00:00Z"); // a day that is over
+  const d = istDatesEnding(14, then);
+  const rows = new Map([[d[1], plan("completed")], [d[9], plan("completed")]]);
+  const week = workoutAdherence(rows, null, d[7], d[13], NO_CLOUD);
+  assertEquals(sessionsBeforeText({ rows, cloud: NO_CLOUD }, week, null, then), " (the 7 days before: 1 of 1)");
+  const days = [0, 3, 6, 7, 8, 9].map((i) => ({ ...meal(i, 2000, 100), date: d[i] }));
+  assertEquals(proteinBeforeText(food(days), then), " (the 7 days before: 100g over 3 complete days)");
+});
+
+Deno.test("a fault leaves the addition out: it never costs the report", () => {
+  const broken = { get rows(): never { throw new TypeError("x"); }, cloud: NO_CLOUD };
+  const week = { completed: 1, planned: 1 } as Adherence;
+  assertEquals(sessionsBeforeText(broken, week, null, NOW), "");
+  const food = { get nutritionRows(): never { throw new TypeError("x"); }, targetHistory: null, profileFailed: false };
+  assertEquals(proteinBeforeText(food, NOW), "");
+});
+
 Deno.test("the report's own week: the same with 14 days read as with 7, but for the one addition", () => {
   const before = [meal(0, 2000, 92), meal(3, 2500, 100), meal(6, 2000, 101)];
   const seven = weeklyNutritionBlock(food(NOW3), D.slice(7), TODAY);
@@ -195,7 +213,8 @@ Deno.test("index.ts: both reads ask for the same dates, both additions, the rule
   has(
     'const weekBeforeRule = sessionsBefore === "" && proteinBefore === "" ? "" : `\n- "The 7 days before" are the 7 days ' +
       'BEFORE the 7 days this report covers. Call them that; "last week" in this report is the report\'s own 7 days. Give ' +
-      "that number beside the report's own and do not judge the difference; the difference is not a risk factor.`;",
+      "the number in the brackets beside the report's own and do not judge the difference; neither it nor a session missed " +
+      "in those days is a risk factor. Volume and top lift have no number for the 7 days before.`;",
   );
   has("say \"no data\" — do not invent.${weekBeforeRule}\n");
 });

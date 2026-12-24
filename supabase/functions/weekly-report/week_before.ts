@@ -32,12 +32,31 @@ export function weekReads(now: Date, on: boolean): { from: string; days: number 
   return { from: istDatesEnding(days, now)[0], days };
 }
 
+/** Nothing in here may cost the report: a fault leaves the addition out. */
+function orNothing(what: string, text: () => string): string {
+  try {
+    return text();
+  } catch (e) {
+    console.error(`[weekly-report] ${what} of the 7 days before failed: ${e instanceof Error ? e.name : "error"}`);
+    return "";
+  }
+}
+
 /**
  * " (the 7 days before: 3 of 4)" or "". The earlier window is the 14 dates less this window's 7, both counted by the
  * app's rule up to TODAY: that rule leaves out an unfinished last day, so asking it for the earlier window directly
  * would drop a session missed on that window's last day.
  */
 export function sessionsBeforeText(
+  inputs: { rows: ReadonlyMap<string, ScheduleDayRow>; cloud: ReadonlyMap<string, CloudDay> } | null,
+  thisWeek: Adherence | null,
+  anchorKey: string | null,
+  now: Date,
+): string {
+  return orNothing("sessions", () => sessionsText(inputs, thisWeek, anchorKey, now));
+}
+
+function sessionsText(
   inputs: { rows: ReadonlyMap<string, ScheduleDayRow>; cloud: ReadonlyMap<string, CloudDay> } | null,
   thisWeek: Adherence | null,
   anchorKey: string | null,
@@ -55,6 +74,13 @@ export function sessionsBeforeText(
 
 /** " (the 7 days before: 96g over 5 complete days)" or "". */
 export function proteinBeforeText(
+  reads: { nutritionRows: ReadonlyArray<unknown> | null; targetHistory: unknown; profileFailed: boolean },
+  now: Date,
+): string {
+  return orNothing("protein", () => proteinText(reads, now));
+}
+
+function proteinText(
   reads: { nutritionRows: ReadonlyArray<unknown> | null; targetHistory: unknown; profileFailed: boolean },
   now: Date,
 ): string {

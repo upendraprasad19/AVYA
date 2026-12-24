@@ -632,9 +632,10 @@ final coachTagCoveredProvider =
 /// spoke of the suggestion of that time.
 void _showSuggestionCard(
     Ref ref, String replyKey, Proposal? told, String reply) {
+  if (told == null) return;
   final text =
       detectAndStripJsonShapedReply(reply, allowYamlHeuristic: false) ?? reply;
-  if (told == null || !pointsToCard(text)) return;
+  if (!pointsToCard(text)) return;
   ref.read(coachShownSuggestionProvider.notifier).show(replyKey, told);
 }
 

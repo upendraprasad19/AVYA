@@ -26,12 +26,9 @@ class CoachReplySuggestion extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!ProposalsFlag.enabled) return bubble;
     final shown = ref.watch(coachShownSuggestionProvider);
-    if (shown == null ||
-        shown.replyKey != replyKey ||
-        !ProposalsFlag.enabled) {
-      return bubble;
-    }
+    if (shown == null || shown.replyKey != replyKey) return bubble;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

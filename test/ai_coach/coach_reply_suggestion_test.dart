@@ -179,6 +179,7 @@ void main() {
         (tester) async {
       await tester.runAsync(() => ProposalsFlag.debugSet(false));
       await pump(tester);
+      expect(container.exists(coachShownSuggestionProvider), isFalse);
       shown().show('coach_1', _n1);
       await tester.pump();
       expect(find.byType(ProposalCard), findsNothing);

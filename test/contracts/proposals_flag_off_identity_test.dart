@@ -184,7 +184,9 @@ void main() {
     expect('ProposalCards('.allMatches(home).length, 1);
     // AS6b-1b: under a coach reply; drawn in coach_reply_suggestion_test.dart.
     expect(
-        RegExp(r'!ProposalsFlag\.enabled\) \{\s*return bubble;\s*\}'
+        RegExp(r'\{\s*if \(!ProposalsFlag\.enabled\) return bubble;\s*'
+                r'final shown = ref\.watch\(coachShownSuggestionProvider\);\s*'
+                r'if \(shown == null \|\| shown\.replyKey != replyKey\) return bubble;'
                 r'\s*return Column\(\s*crossAxisAlignment: [\w.]+,\s*'
                 r'children: \[\s*bubble,\s*ProposalCards\(\s*limit: 1,')
             .allMatches(

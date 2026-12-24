@@ -384,7 +384,7 @@ serve(async (req: Request) => {
         adherence = null;
       }
     }
-    // AS6b-3: after the fold above, so that nothing here can cost this window's own number.
+    // AS6b-3: after the fold above, so that nothing here can cost this window's own number. Neither text can throw.
     const sessionsBefore = weekBeforeOn ? sessionsBeforeText(adherenceInputs, adherence, anchor, now) : "";
     const adherencePct = adherencePctForTone(adherence);
     const weekFacts = {
@@ -432,7 +432,7 @@ serve(async (req: Request) => {
 
     // AS6b-3: only when one of the two lines below holds a number of the 7 days before.
     const weekBeforeRule = sessionsBefore === "" && proteinBefore === "" ? "" : `
-- "The 7 days before" are the 7 days BEFORE the 7 days this report covers. Call them that; "last week" in this report is the report's own 7 days. Give that number beside the report's own and do not judge the difference; the difference is not a risk factor.`;
+- "The 7 days before" are the 7 days BEFORE the 7 days this report covers. Call them that; "last week" in this report is the report's own 7 days. Give the number in the brackets beside the report's own and do not judge the difference; neither it nor a session missed in those days is a risk factor. Volume and top lift have no number for the 7 days before.`;
 
     const systemPrompt = `${captainManual()}
 
