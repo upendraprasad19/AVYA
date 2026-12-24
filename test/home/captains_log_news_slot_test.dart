@@ -26,14 +26,15 @@ import '../helpers/captains_log_fixture.dart';
 import '../helpers/hive_test_setup.dart';
 
 class _News extends CaptainsLogNewsNotifier {
-  _News(this.initial);
-  final List<CaptainsLogKind> initial;
+  _News(this.kinds, {this.intro = false});
+  final List<CaptainsLogKind> kinds;
+  final bool intro;
   int checks = 0, reads = 0;
   final opens = <Set<CaptainsLogKind>>[];
   bool accepts = true;
 
   @override
-  List<CaptainsLogKind> build() => initial;
+  CaptainsLogNews build() => (kinds: kinds, intro: intro);
   @override
   void check() => checks++;
   @override
@@ -44,7 +45,7 @@ class _News extends CaptainsLogNewsNotifier {
   @override
   void markRead() {
     reads++;
-    state = const [];
+    state = (kinds: const [], intro: false);
   }
 }
 
@@ -69,8 +70,8 @@ final _oneKnown = _log(CaptainsLogState.known);
 
 void main() {
   Future<_News> pump(WidgetTester tester, List<CaptainsLogKind> kinds,
-      {double scale = 1}) async {
-    final news = _News(kinds);
+      {double scale = 1, bool intro = false}) async {
+    final news = _News(kinds, intro: intro);
     final router = GoRouter(routes: [
       GoRoute(
           path: '/',
@@ -163,6 +164,37 @@ void main() {
     expect(find.text('LOG'), findsOneWidget);
   });
 
+  testWidgets('an empty log is introduced on the same card, once',
+      (tester) async {
+    const line = 'It learns from what you log. Open it to see what is coming '
+        'and how far it is.';
+    final a = await pump(tester, const [], intro: true);
+    expect(find.text("YOUR CAPTAIN'S LOG"), findsOneWidget);
+    expect(find.text(line), findsOneWidget);
+    expect(find.textContaining('NEW IN'), findsNothing);
+    await tester.tap(find.byKey(_dismiss));
+    await tester.pump();
+    expect(a.reads, 1);
+    expect(find.byKey(_card), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    final b = await pump(tester, const [], intro: true);
+    await tester.tap(find.byKey(_open));
+    await tester.pumpAndSettle();
+    expect(b.reads, 1);
+    expect(find.text('LOG'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final handle = tester.ensureSemantics();
+    await pump(tester, const [], intro: true, scale: 2);
+    expect(tester.takeException(), isNull);
+    expect(find.bySemanticsLabel("YOUR CAPTAIN'S LOG. $line"), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('two buttons for a screen reader, the X 44 dp, and no overflow '
       'at text scale 2.0 on a 320 px phone', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -173,8 +205,8 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
         find.bySemanticsLabel("NEW IN YOUR CAPTAIN'S LOG. Your logs now show: "
-            'training days, lift progress, weight direction, food logging, '
-            'protein by meal, usual foods, usual sleep and usual steps.'),
+            'training days, lift progress, weight direction, daily burn, '
+            'food logging, protein by meal, usual foods, usual sleep and usual steps.'),
         findsOneWidget);
     expect(find.bySemanticsLabel('Dismiss'), findsOneWidget);
     expect(tester.getSize(find.byKey(_dismiss)), const Size(44, 44));
@@ -211,14 +243,14 @@ void main() {
           restoreCompletedTickProvider, (_, _) => news.check());
       addTearDown(tick.close);
       news.check();
-      expect(c.read(captainsLogNewsProvider), isEmpty);
+      expect(c.read(captainsLogNewsProvider).kinds, isEmpty);
       final rows = eightWeeks();
       await HiveService.instance.nutritionBox.putAll(rows.food);
       await HiveService.instance.workoutBox.putAll(rows.workouts);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
       SyncService.instance.bumpRestoreCompleted();
       await c.pump();
-      expect(c.read(captainsLogNewsProvider), [
+      expect(c.read(captainsLogNewsProvider).kinds, [
         CaptainsLogKind.trainingDays,
         CaptainsLogKind.loggingDays,
         CaptainsLogKind.favouriteFoods,
@@ -274,17 +306,21 @@ void main() {
       log = _log(CaptainsLogState.failed);
       c.invalidate(captainsLogProvider);
       await open();
-      expect(news.opens, hasLength(1), reason: 'nothing known');
+      expect(news.opens, hasLength(2), reason: 'a new opening');
+      expect(news.opens.last, isEmpty, reason: 'nothing known: said all the same');
+      log = _log(CaptainsLogState.failed);
+      await again();
+      expect(news.opens, hasLength(3), reason: 'it was not taken');
       log = _oneKnown;
       await again();
-      expect(news.opens, hasLength(2), reason: 'a new opening');
+      expect(news.opens, hasLength(4));
       news.accepts = true;
       log = _log(CaptainsLogState.known);
       await again();
-      expect(news.opens, hasLength(3), reason: 'it was not taken');
+      expect(news.opens, hasLength(5), reason: 'it was not taken');
       log = _log(CaptainsLogState.known);
       await again();
-      expect(news.opens, hasLength(3), reason: 'it was taken');
+      expect(news.opens, hasLength(5), reason: 'it was taken');
       // A retry brings a second entry back while the log is open.
       log = _log(CaptainsLogState.known, also: CaptainsLogKind.loggingDays);
       await again();
@@ -294,7 +330,7 @@ void main() {
       await close();
       await tester.runAsync(() => CaptainsLogFlag.debugSet(false));
       await open();
-      expect(news.opens, hasLength(4), reason: 'switched off');
+      expect(news.opens, hasLength(6), reason: 'switched off');
       await close();
       await tester.pump(const Duration(milliseconds: 20));
     });

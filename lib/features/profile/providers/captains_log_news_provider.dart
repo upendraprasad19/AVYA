@@ -1,5 +1,6 @@
 // AS2c (design decision 13): what Home's "new in your Captain's Log" card
-// shows. Plan docs/plans/athlete-state-as2c-home-news.md, D2.
+// shows. Plan docs/plans/athlete-state-as2c-home-news.md, D2; and its one word
+// about a log that is still empty, docs/plans/athlete-state-as4a2-whats-coming.md.
 
 import 'dart:async';
 
@@ -16,12 +17,17 @@ import '../services/captains_log_announced.dart';
 import '../services/captains_log_flag.dart';
 import 'captains_log_provider.dart';
 
-/// The entries announced today, in the log's order; empty: no card.
-///
+/// What Home's one card says: the entries announced today, in the log's order,
+/// or ([intro]) that the log is there. Neither: no card. Never both
+/// ([captainsLogAfterLook]).
+typedef CaptainsLogNews = ({List<CaptainsLogKind> kinds, bool intro});
+
+const CaptainsLogNews _nothing = (kinds: [], intro: false);
+
 /// It does NOT watch the log: Home is always alive, and the log is worked out
 /// anew on every meal, water, weight and workout write. [check] reads it once a
 /// day at most.
-class CaptainsLogNewsNotifier extends Notifier<List<CaptainsLogKind>> {
+class CaptainsLogNewsNotifier extends Notifier<CaptainsLogNews> {
   /// The account this build answered for.
   String? _token;
   String? _owner;
@@ -32,11 +38,11 @@ class CaptainsLogNewsNotifier extends Notifier<List<CaptainsLogKind>> {
   bool _reported = false;
 
   @override
-  List<CaptainsLogKind> build() {
+  CaptainsLogNews build() {
     _token = ref.watch(authUserIdTokenProvider);
     _owner = HiveUserSession.currentOwnerFullId;
     _lookedOn = null;
-    return const [];
+    return _nothing;
   }
 
   /// The one guard. The restore marker is part of it for every call: a log
@@ -68,18 +74,21 @@ class CaptainsLogNewsNotifier extends Notifier<List<CaptainsLogKind>> {
       });
 
   /// The X, or a tap on the card.
-  void markRead() => _guarded((map, _) => _readEntries(map, state));
+  void markRead() => _guarded((map, _) => _read(map, [
+        for (final k in state.kinds) k.name,
+        if (state.intro) kCaptainsLogIntro,
+      ]));
 
-  /// [known] are on the open log. False when nothing could be stored now (the
-  /// restore has not settled, say): the screen then says it again later.
-  bool opened(Set<CaptainsLogKind> known) =>
-      _guarded((map, _) => _readEntries(map, known));
+  /// The log is open and shows [known], maybe nothing: who has seen it needs no
+  /// introduction. False when nothing could be stored now (the restore has not
+  /// settled, say): the screen then says it again later.
+  bool opened(Set<CaptainsLogKind> known) => _guarded((map, _) =>
+      _read(map, [for (final k in known) k.name, kCaptainsLogIntro]));
 
-  Map<String, String>? _readEntries(
-      Map<dynamic, dynamic>? map, Iterable<CaptainsLogKind> kinds) {
+  Map<String, String>? _read(Map<dynamic, dynamic>? map, List<String> names) {
     final add = {
-      for (final k in kinds)
-        if (map?[k.name] != kCaptainsLogRead) k.name: kCaptainsLogRead,
+      for (final n in names)
+        if (map?[n] != kCaptainsLogRead) n: kCaptainsLogRead,
     };
     return add.isEmpty ? null : add;
   }
@@ -95,7 +104,7 @@ class CaptainsLogNewsNotifier extends Notifier<List<CaptainsLogKind>> {
       final today = istDateStr(nowWall());
       final stored = CaptainsLogAnnounced.read();
       if (!stored.readable) {
-        _show(const []);
+        _show(_nothing);
         return false;
       }
       var map = stored.map;
@@ -104,11 +113,14 @@ class CaptainsLogNewsNotifier extends Notifier<List<CaptainsLogKind>> {
         map = {...?map, ...add};
         unawaited(CaptainsLogAnnounced.write(map));
       }
-      _show(captainsLogAnnouncedOn(map, today));
+      _show((
+        kinds: captainsLogAnnouncedOn(map, today),
+        intro: captainsLogIntroOn(map, today),
+      ));
       return true;
     } catch (e, st) {
       debugPrint('[captainsLogNewsProvider] $e');
-      _show(const []); // yesterday's card must not outlive a failed look
+      _show(_nothing); // yesterday's card must not outlive a failed look
       if (!_reported) {
         _reported = true;
         unawaited(
@@ -118,8 +130,11 @@ class CaptainsLogNewsNotifier extends Notifier<List<CaptainsLogKind>> {
     }
   }
 
-  void _show(List<CaptainsLogKind> kinds) {
-    if (!listEquals(state, kinds)) state = kinds;
+  /// By its fields: two records with equal lists are not equal.
+  void _show(CaptainsLogNews news) {
+    if (state.intro != news.intro || !listEquals(state.kinds, news.kinds)) {
+      state = news;
+    }
   }
 }
 
@@ -130,5 +145,5 @@ Set<CaptainsLogKind> knownKindsOf(CaptainsLog log) => {
     };
 
 final captainsLogNewsProvider =
-    NotifierProvider<CaptainsLogNewsNotifier, List<CaptainsLogKind>>(
+    NotifierProvider<CaptainsLogNewsNotifier, CaptainsLogNews>(
         CaptainsLogNewsNotifier.new);
