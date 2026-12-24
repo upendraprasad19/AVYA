@@ -15,18 +15,18 @@ import '../../services/log_exercise_logic.dart';
 
 /// "LAST: 50.0KG × 10 REPS" and "TRY: 52.5KG × 10" for [exerciseName].
 ///
-/// [showTry] is the caller's "never shame" gate: ⑦(b) + ⑥ 6-B suppress the TRY
-/// directive whenever any session cut is active (the effective load factor is
-/// below 1.0), because "TRY: +2.5kg" would contradict the reduced prefill. The
-/// factual LAST line stays. The card owns that decision (it holds the data), so
-/// the gate arrives as a plain bool and BOTH header layouts pass the same one.
+/// LAST names the heaviest set of the last session, the one TRY starts from.
+///
+/// [showTry] is `ActiveWorkoutData.showsTry`: no TRY while a session cut is on
+/// (⑦b, ⑥ 6-B: it would contradict the reduced prefill) and none in a deload
+/// week. The factual LAST line stays. The caller holds the data, so the gate
+/// arrives as a plain bool.
 class ExerciseLastTryLines extends ConsumerWidget {
   const ExerciseLastTryLines({
     super.key,
     required this.exerciseName,
     required this.showTry,
     required this.fallbackReps,
-    this.loggingType = 'weight_reps',
     this.lastMaxLines = 1,
     this.inline = false,
   });
@@ -34,13 +34,8 @@ class ExerciseLastTryLines extends ConsumerWidget {
   final String exerciseName;
   final bool showTry;
 
-  /// Reps shown on the TRY line when the history carries none.
+  /// The plan's reps: what TRY asks for at a new weight (`tryRepsOf`).
   final String fallbackReps;
-
-  /// The exercise's logging type: the TRY reps follow the same ceiling as the
-  /// reps prefill (`triedRepsText`, diagnose 7c3e91), so a stray stored value is
-  /// not suggested back. The LAST line stays the real history.
-  final String loggingType;
 
   /// The header column passes 2: "LAST: 60.0KG × 8 REPS" is about 152 dp of the
   /// 166 dp column and would lose "REPS" from about 1.1x text scale.
@@ -59,7 +54,8 @@ class ExerciseLastTryLines extends ConsumerWidget {
     final children = <Widget>[];
 
     // "Last: 50.0kg × 10 reps" line
-    if (lastPerf.lastWeight != null && lastPerf.lastWeight! > 0) {
+    final topWeight = lastPerf.topWeight;
+    if (topWeight != null && topWeight > 0) {
       children.add(Padding(
         key: const Key('exercise-last-line'),
         padding: const EdgeInsets.only(top: 4),
@@ -72,7 +68,7 @@ class ExerciseLastTryLines extends ConsumerWidget {
             // overflowed (flip R4A-03).
             Flexible(
               child: Text(
-                'LAST: ${lastPerf.lastWeight!.toStringAsFixed(1)}KG × ${lastPerf.lastReps ?? '?'} REPS',
+                'LAST: ${topWeight.toStringAsFixed(1)}KG × ${lastPerf.topReps ?? '?'} REPS',
                 maxLines: lastMaxLines,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.monoXs.copyWith(
@@ -86,42 +82,32 @@ class ExerciseLastTryLines extends ConsumerWidget {
       ));
     }
 
-    // "Try: 52.5kg × 10" suggestion line, suppressed by [showTry].
-    // AS5a-1b: a value the learned rule built shows that rule's answer or
-    // nothing; it never falls back to the old number.
-    final learned = lastPerf.learnedTry;
-    final tryWeight =
-        lastPerf.learned ? learned?.weight : lastPerf.suggestedWeight;
-    if (tryWeight != null && tryWeight > 0 && showTry) {
-      final tryReps = learned != null
-          ? tryRepsOf(learned, fallbackReps)
-          : triedRepsText(
-              lastReps: lastPerf.lastReps,
-              planReps: fallbackReps,
-              loggingType: loggingType);
+    // "Try: 52.5kg × 10": the load rule's answer, or nothing.
+    final next = lastPerf.learnedTry;
+    if (next != null && next.weight > 0 && showTry) {
+      // Which way the kilos go, for a screen reader too: on an assisted lift
+      // (OI-731) progress is less help.
+      final (arrow, spoken) = switch (next.step) {
+        NextLoadStep.hold => (Icons.arrow_forward, 'Same weight'),
+        final step
+            when (step == NextLoadStep.backOff) !=
+                isAssistedLift(exerciseName) =>
+          (Icons.arrow_downward, 'Weight down'),
+        _ => (Icons.arrow_upward, 'Weight up'),
+      };
       children.add(Padding(
         key: const Key('exercise-try-line'),
         padding: const EdgeInsets.only(top: 2),
         child: Row(
           mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
           children: [
-            Icon(
-                // Which way the kilos go: on an assisted lift (OI-731) progress
-                // is less help.
-                switch (learned?.step) {
-                  NextLoadStep.hold => Icons.arrow_forward,
-                  final step
-                      when (step == NextLoadStep.backOff) !=
-                          isAssistedLift(exerciseName) =>
-                    Icons.arrow_downward,
-                  _ => Icons.arrow_upward,
-                },
-                size: 10,
-                color: AppColors.accent),
+            Icon(arrow,
+                size: 10, color: AppColors.accent, semanticLabel: spoken),
             const SizedBox(width: 3),
             Flexible(
               child: Text(
-                'TRY: ${tryWeight.toStringAsFixed(1)}KG × $tryReps',
+                'TRY: ${next.weight.toStringAsFixed(1)}KG × '
+                '${tryRepsOf(next, fallbackReps)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.monoXs.copyWith(

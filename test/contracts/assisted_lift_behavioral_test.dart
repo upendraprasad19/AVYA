@@ -28,7 +28,6 @@ import 'package:icanbefitter/shared/models/achievement_badge.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/e1rm_history.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress_reader.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/progression_resolver.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -65,7 +64,6 @@ LoggedTopSet _help(double kg, int reps, [int daysAgo = 0]) => LoggedTopSet(
       sessions: sessions ?? [last],
       repRange: '8-12',
       beginnerLinear: false,
-      beginnerNeedsReps: true,
       graded: graded,
       decayFactor: decay,
       askedReps: asked);
@@ -200,18 +198,19 @@ void main() {
       return c.read(lastPerformanceProvider(name));
     }
 
-    test('the TRY line: 2.5 kg less than the first set, or none', () async {
-      await _log(_pullUp, 2, [(40, 12)]);
+    test('the TRY line: 2.5 kg less help than the set with the least, which '
+        'LAST names too', () async {
+      await _log(_pullUp, 2, [(45, 12), (40, 12)]);
       await _log('Assisted Chin Up', 2, [(4, 12)]);
       await _log(_row, 2, [(40, 12)]);
-      expect(last(_pullUp).suggestedWeight, 37.5);
-      expect(last('Assisted Chin Up').suggestedWeight, isNull);
-      expect(last(_row).suggestedWeight, 42.5);
-      await PlanEngineFlags.debugSetLearnedNextLoad(true);
       expect(last(_pullUp).learnedTry!.weight, 37.5);
+      expect((last(_pullUp).topWeight, last(_pullUp).lastWeight), (40, 45));
+      expect(last('Assisted Chin Up').learnedTry!.step, NextLoadStep.hold,
+          reason: 'the last step a machine has');
+      expect(last(_row).learnedTry!.weight, 42.5);
       await off();
-      expect(last(_pullUp).suggestedWeight, 42.5);
-      expect(last(_pullUp).learnedTry!.weight, 42.5);
+      expect(last(_pullUp).learnedTry!.weight, 47.5);
+      expect(last(_pullUp).topWeight, 45);
     });
 
     test('a reduced day prefills the last help, and still hides TRY', () async {

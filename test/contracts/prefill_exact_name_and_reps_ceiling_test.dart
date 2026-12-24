@@ -108,24 +108,6 @@ void main() {
     });
   });
 
-  group('triedRepsText (the TRY line follows the same ceiling)', () {
-    String go(int? last, String plan, {String type = 'weight_reps'}) =>
-        triedRepsText(lastReps: last, planReps: plan, loggingType: type);
-
-    test('a stray 35 on a plan of 8-12 shows the plan text, not 35', () {
-      expect(go(35, '8-12'), '8-12');
-    });
-    test('an ordinary last value is shown', () {
-      expect(go(10, '8-12'), '10');
-    });
-    test('no history shows the plan text (unchanged)', () {
-      expect(go(null, '8-12'), '8-12');
-    });
-    test('a plan with no number keeps the stored value', () {
-      expect(go(35, 'AMRAP'), '35');
-    });
-  });
-
   group('prefillReps ceiling (twice the plan top)', () {
     int go(int? last, String plan, {String type = 'weight_reps'}) => prefillReps(
         lastReps: last, planReps: plan, loggingType: type, fallback: 8);
