@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/0a5a11dee-review.md
 ---
 
 # Plan-review record: the switch-on of the day a goal last changed (`enable_goal_change_stamp`, OI-306)

@@ -548,7 +548,7 @@ resolved:
     branch: flip-goal-change-stamp
     build_commit: ef3fff329
     build_date: 2026-12-19
-    flip_reviewed: false
+    flip_reviewed: true
     flip_commit: null
     flip_review_record: docs/plan-reviews/flip-goal-change-stamp.md
     note: >

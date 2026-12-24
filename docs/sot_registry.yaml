@@ -24557,7 +24557,6 @@ concepts:
       (the later sound instant, in the app's form; else what the phone holds, word for word). The server reads it in progress-review (goalChangeDay). Proved end to end by
       test/contracts/goal_change_stamp_sync_writer_to_reader_test.dart. Stated limits: a restore that changes the goal
       without a later cloud day stamps restore time; an app too old for the stamp leaves the older day in the cloud.
-      The first app reader of the day is AS1b3's forecast provider (OI-711).
     writers:
       - file: lib/features/profile/services/goal_change_stamp.dart
         method: withGoalChangeStamp / isGoalChange / storedGoalOf
@@ -24576,13 +24575,22 @@ concepts:
         semantic: the first sign-in's merge, same rule
     readers:
       - file: lib/features/profile/services/goal_change_stamp.dart
-        method: goalChangeDayKey
-        semantic: the stamp as an IST day, or null
+        method: goalChangeDayKey / goalRestartDayKey / dayUpTo
+        semantic: the stamp as an IST day, or null; for whoever counts from it, none for a day after today
+      - file: lib/features/profile/services/goal_forecast_view.dart
+        method: goalForecastViewOf (goalRestartDayKey)
+        semantic: the weight trend restarts on that day
+      - file: lib/features/profile/providers/daily_burn_provider.dart
+        method: dailyBurnProvider (dayUpTo)
+        semantic: the daily burn counts from that day
+      - file: lib/features/profile/services/review_safety.dart
+        method: reviewSafetyFlags (dayUpTo)
+        semantic: the safety check's trend starts on that day
       - file: supabase/functions/_shared/review_safety.ts
         method: goalChangeDay
         semantic: user_profile.goal_changed_at as an IST day, or null; read by progress-review (serverSafety)
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        method: _getGoalChangedAt
+        method: _getGoalChangedAt (goalRestartDayKey)
         semantic: the IST day for the coach snapshot
     contract_test_path: test/contracts/goal_change_stamp_writer_to_reader_test.dart
 
