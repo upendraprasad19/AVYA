@@ -802,6 +802,18 @@ class SyncFlags {
     }
   }
 
+  /// `configBox['disable_launch_restore_tells_screens'] = true`: a launch
+  /// restore that runs without the full reload ends in silence again (OI-728).
+  static bool get launchRestoreTellsScreensEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_launch_restore_tells_screens') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// `configBox['disable_ask_once'] = true`: the rank check and the end of a
   /// restore (subscription) ask the server again at every trigger of an app
   /// start (scale phase 4b).

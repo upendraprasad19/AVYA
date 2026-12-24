@@ -4645,7 +4645,7 @@ concepts:
         line_range: 1096-1143
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 3349-3397
+        line_range: 3362-3410
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -4909,7 +4909,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2943-3212
+        line_range: 2956-3225
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -4988,7 +4988,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3963-4034
+        line_range: 3976-4047
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -5308,7 +5308,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2682-2924
+        line_range: 2695-2937
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -5327,7 +5327,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 2391-2397
+        line_range: 2405-2411
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -5528,8 +5528,8 @@ concepts:
     behavioral_test_path: test/contracts/background_restore_test.dart
     description: |
       Home cards refresh when the cold-start restore heals in the background.
-      SyncService.restoreFromCloudForUser bumps a ValueNotifier tick after
-      the bg heal; home listens and invalidates. Slow-boot guard (c5a1f2):
+      The heal after SyncService.restoreFromCloudForUser bumps a ValueNotifier
+      tick as its last step; the tabs listen and invalidate. Slow-boot guard (c5a1f2):
       background-restore is now opt-OUT — returning users (local profile
       present) DEFAULT to the bg path (home in ~3s); the disable_bg_restore
       kill-switch preserves the old blocking path (§4.6); fresh installs still
@@ -5544,11 +5544,18 @@ concepts:
         line_range: 1-9999
         method: bumpRestoreCompleted (restoreCompletedTick ValueNotifier<int>)
         notes: |
-          single-writer monotonic tick; bumped LAST by
+          monotonic tick, one method that counts it up; bumped LAST by
           DayRolloverObserver.reckonAndNotifyAfterRestore after the bg heal
           completes (b4e7a1). It is a UI-refresh tick; it gates streak decay
           ONLY under the kill switch `disable_streak_reckon_user_gate`
           (concept streak_decay_restore_settled_marker).
+          Also bumped by StreakSettle (it wrote completions), by the phase
+          advance, and (b29c39, OI-728) by `_tellScreensOfLaunchRestore` after a
+          launch restore the full reload does not cover: never under
+          disable_streak_reckon_user_gate, never for an account that left or
+          whose boxes are not the open ones; its own kill switch is
+          disable_launch_restore_tells_screens. Behavioral
+          test/contracts/launch_restore_tells_screens_behavioral_test.dart.
       - file: lib/core/services/supabase_service.dart
         line_range: 1-9999
         method: warmConnection (best-effort user_profile probe, un-flagged)
@@ -7702,14 +7709,14 @@ concepts:
       before the legacy fan-out re-runs the ops.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2548-2566
+        line_range: 2561-2579
         method: _settleRestoreMarker
         notes: |
           The ONE marker writer; the decision is the pure
           `shouldSettleRestoreMarker` (result.succeeded, no streak-critical
           failure, uid non-null, live uid == uid, Hive owner == uid).
       - file: lib/core/services/sync_service.dart
-        line_range: 2583-2664
+        line_range: 2596-2677
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
@@ -7735,7 +7742,7 @@ concepts:
           a stale failure from the aborted attempt cannot hold the marker closed
           (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3774-3865
+        line_range: 3787-3878
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -10108,7 +10115,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3793-3793
+        line_range: 3806-3806
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -10126,7 +10133,7 @@ concepts:
           copy of the list. prepare() and send() are seams: the production ones
           are SyncService._supabase.ensureFreshToken and _sendQueuedReport.
       - file: lib/core/services/sync_service.dart
-        line_range: 3736-3765
+        line_range: 3749-3778
         method: drainTelemetryQueue
         semantic: pass-through
         fields_read: []
@@ -10208,7 +10215,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3774-3865
+        line_range: 3787-3878
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -17326,7 +17333,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 3571-3571
+        line_range: 3584-3584
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -17337,7 +17344,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 3599-3603
+        line_range: 3612-3616
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -17347,7 +17354,7 @@ concepts:
           blocks on a citation you shifted). Shifted again by task-20-fix1
           (diagnose a9d3f6, +14 lines, same method) for the same reason.
       - file: lib/core/services/sync_service.dart
-        line_range: 3619-3621
+        line_range: 3632-3634
         method: restoreFailureReason
         semantic: telemetry-reason-split
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
@@ -17363,7 +17370,7 @@ concepts:
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
-        line_range: 3623-3675
+        line_range: 3636-3688
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -23795,9 +23802,8 @@ concepts:
       finally (its own try, so a failed mark after the rows were written
       still refreshes it) and the edit sheet adds it to its batch. The
       provider watches authUserIdTokenProvider (empty LastPerformanceData on
-      '<anon>' before any box read) and restoreCompletedTickProvider; the
-      launch restore of a device with no workout history does not bump that
-      tick (OI-728). Code review: _persistCompletion keeps each lift's pre-save
+      '<anon>' before any box read) and restoreCompletedTickProvider, which a
+      launch restore without the full reload bumps too (b29c39). Code review: _persistCompletion keeps each lift's pre-save
       LAST once in ActiveWorkoutData.lastBeforeSave, and the active-workout
       readers read sessionLastPerformanceProvider (that copy when present), so
       REVIEW WORKOUT compares with the session before, never with itself.
