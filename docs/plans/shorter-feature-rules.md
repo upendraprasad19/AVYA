@@ -2,7 +2,7 @@
 
 Founder go 2026-12-24 (chat): all free files, split by topic, words moved unchanged, merge each pull request once reviews and CI are green. Tier L (rule files), no app code.
 Execution mode: inline; the coordinator writes every file; read-only Sonnet subagents (at most 4 at once, no worktree of their own) review.
-One branch, worktree (`scripts/new-worktree.sh`) and pull request per rule file; first `shorter-services-rules`. Each worktree is retired after its merge (CLAUDE.md 4.13.6, 4.13.8).
+One branch, worktree (`scripts/new-worktree.sh`) and pull request for core services (`shorter-services-rules`, 649), one for the three features, one for the files that wait. Each worktree is retired after its merge (CLAUDE.md 4.13.6, 4.13.8).
 Board for the founder: https://claude.ai/artifact/HZLALXDvqoBKMWjtcJQaJA
 
 ## Why
@@ -76,9 +76,19 @@ root `CLAUDE.md` and the scripts make the pull request platform.
 
 ## The other files
 
-`nutrition`, `ai_coach`, `home`, then `supabase/migrations`, `auth`, `onboarding`: each measured first. A folder whose rules fall into topics with their own code files is split the same way; one that does
-not stays whole, and the plan-review record says so with the numbers. `nutrition` and `home` join the size check (`kTrackedArtifacts`, the pinned list of its test, a baseline). Unchanged: `wardroom`, `admin`, `lib`
-(30 KB). Waiting for their pull request: `supabase/functions` (635), `profile` (643), `train` and `plan_engine` (648).
+Split the same way, together in one pull request (branch `nutrition-rules-by-topic`; they share the test, the baseline and the mapping, so three requests would only conflict). Bytes, before and after:
+
+| Folder | Before | `CLAUDE.md` now | Topics | Median load per code file | Largest load |
+|---|---|---|---|---|---|
+| `nutrition` | 78,314 | 9,601 | 8 | 29 KB | 86 KB (`nutrition_provider.dart`, every topic) |
+| `ai_coach` | 67,177 | 14,892 | 9 | 28 KB | 74 KB (`ai_coach_provider.dart`) |
+| `home` | 42,688 | 9,079 | 6 | 13 KB | 47 KB (`home_provider.dart`) |
+
+The `paths` are the files a topic's text names (by the test's own rule) plus the files that use two or more of the names it explains, each looked at once.
+`nutrition` and `home` join the size check (`kTrackedArtifacts`, the pinned list of its test, a baseline).
+
+Measured and left whole: `supabase/migrations` (33 KB; its rules bind every migration, no code file separates them), `auth` (28 KB, 16 code files, one sign-in flow), `onboarding` (25 KB, 13 code files, one flow).
+All three are below the 40,000 characters at which an on-demand file is cut. Unchanged: `wardroom`, `admin`, `lib` (30 KB). Waiting for their pull request: `supabase/functions` (635), `profile` (643), `train` and `plan_engine` (648).
 
 ## Per pull request
 
@@ -86,8 +96,8 @@ not stays whole, and the plan-review record says so with the numbers. `nutrition
 2. Review, fixes, second review, code review pass (B-pass).
 3. `docs/plan-reviews/<branch>.md` (`branch:`, `review_rounds: 2`, `bpass: accepted`, `bpass_review:`), `docs/reviews/<branch>-bpass.md` (line `verdict: accepted`, a dated `## Tuning entry`), `land_pr.sh`.
    A sentence that another session adds to the old file meanwhile is carried into its topic; the script runs again.
-4. OI-742 on the board says which files are done. No `closes-oi` trailer before the last of the eleven. `docs/audit/shorter-feature-rules.closure.yaml` lands with the seventh pull request: 14 entries
-   (done `closed_in_commit`, three `verified_clean`, the waiting ones `upstream_blocked` with `reopen_when: the pull request is merged`; each later pull request flips its own).
+4. OI-742 on the board says which files are done. No `closes-oi` trailer before the last of the eleven. `docs/audit/shorter-feature-rules.closure.yaml` lands with the features pull request: 14 entries
+   (done `closed_in_commit`, six `verified_clean`, the waiting ones `upstream_blocked` with `reopen_when: the pull request is merged`; each later pull request flips its own).
 
 ## Rollback
 

@@ -31,6 +31,29 @@ const _generalOnly = <String, Map<String, String>>{
     'user_config_migrator.dart': 'its rule is in CLAUDE.md (migrators)',
     'write_result.dart': 'a type',
   },
+  'lib/features/ai_coach': {
+    'screens/ai_coach/quick_prompts.dart': 'no topic rule names it',
+    'screens/ai_coach/status_pill.dart': 'looks only',
+    'screens/ai_coach/welcome_view.dart': 'no topic rule names it',
+    'services/induction_service.dart': 'the onboarding commitment, no topic rule names it',
+    'widgets/coach_deep_analysis_card.dart': 'no topic rule names it',
+    'widgets/coach_insight_section.dart': 'no topic rule names it',
+    'widgets/coach_patterns_card.dart': 'no topic rule names it',
+    'widgets/coach_suggested_actions.dart': 'no topic rule names it',
+    'widgets/compass_tools_sheet.dart': 'no topic rule names it',
+    'widgets/context_chip.dart': 'looks only',
+    'widgets/prediction_card.dart': 'no topic rule names it',
+  },
+  'lib/features/home': {
+    'widgets/ai_insight_card.dart': 'no topic rule names it',
+    'widgets/completeness_nudge.dart': 'no topic rule names it',
+    'widgets/quick_action_button.dart': 'looks only',
+    'widgets/quote_card.dart': 'looks only',
+  },
+  'lib/features/nutrition': {
+    'widgets/calorie_ring_painter.dart': 'looks only',
+    'widgets/macro_bar.dart': 'looks only',
+  },
 };
 
 /// Code files a topic mentions only in passing: `file` (any topic) or `topic/file` -> reason.

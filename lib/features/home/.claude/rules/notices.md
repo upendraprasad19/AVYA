@@ -1,0 +1,31 @@
+---
+paths:
+  - "providers/home_provider.dart"
+  - "screens/home_screen.dart"
+  - "widgets/captains_log_news_slot.dart"
+  - "widgets/goal_reached_slot.dart"
+  - "widgets/home_notice_card.dart"
+  - "widgets/profile_nudge_card.dart"
+  - "widgets/progress_review_news_slot.dart"
+  - "widgets/referral_credit_slot.dart"
+  - "widgets/restore_issue_banner.dart"
+---
+
+# Notices: news, suggestions, referral, expiry
+
+## What lives here
+
+- `widgets/captains_log_news_slot.dart` (AS2c, plan `docs/plans/athlete-state-as2c-home-news.md`; dark behind `enable_captains_log`) — "new in your Captain's Log": names the entries that became known today, never a value, or once introduces a log that is still empty (AS4a-2). One line in `home_screen.dart`, `if (CaptainsLogFlag.enabled)`, directly after `GoalReachedSlot` (Home's list is lazy: a slot far below would never look). It owns its triggers: first frame, app resume, the restore tick. The body marks it read, then goes to `/profile/captains-log`; the X only marks. Not a modal, no push, free. Tests `test/home/captains_log_news_slot_test.dart`.
+- `widgets/progress_review_news_slot.dart` (AS6e-3b, plan `docs/plans/athlete-state-as6e3b-review-news.md`; dark behind `enable_progress_review`) — says once that a Progress Review can be written. One line in `home_screen.dart`, between `GoalReachedSlot` and `CaptainsLogNewsSlot`; the triggers and the box are the log card's (`widgets/home_notice_card.dart`, one box for both). It says nothing of what is in the review and no word about a tier. Tests `test/contracts/progress_review_news_behavioral_test.dart`.
+- Suggestion card (AS3a, dark behind `enable_proposals`): `if (ProposalsFlag.enabled) const ProposalCards(limit: 1, ...)` sits after `_buildQuickActions(context)` and before `ProfileNudgeCard`, so the week, TODAY and the quick actions keep their place; the widget lives in `lib/features/profile/widgets/proposal_cards.dart` (`lib/features/profile/CLAUDE.md`). Pinned by `test/contracts/proposals_flag_off_identity_test.dart`.
+- `widgets/referral_credit_slot.dart` (unit C, OI-336) — the in-app referral credit notice card: the slot asks `referralCreditNoticeProvider` for ONE check on mount and renders nothing unless a credit is waiting; the other triggers are `home_screen` resume (throttled to 6 hours inside the notifier) and `invalidateOnBackgroundRestore`. Tapping the card body dismisses AND opens the Invite Friends sheet; the X only dismisses. Not a modal, no push.
+
+## Common pitfalls
+
+| Pitfall | How to avoid | Source |
+|---|---|---|
+| PRO-expiry banner never shows after expiry | The Home expiry banner's `lapsed` state relies on `SubscriptionService.proLapsedAt` because `_downgradeLocally` **deletes** `expiresAt` on expiry. `isPro()` must keep stamping `pro_lapsed_at` on the genuine-expiry downgrade (NOT cross-account); `writeSubscriptionState` clears it on renewal. Banner = pure `SubscriptionService.expiryBannerSeverity` (amber `<7d` / red lapsed) via `subscriptionExpiryBannerProvider` → `_buildExpiryBanner`; once-per-day dismiss (`expiry_banner_dismissed_date`, IST; re-shown via the day-rollover invalidation set) + kill-switch `configBox['disable_expiry_banner']`. **Cross-account:** both keys are registered in `UserConfigMigrator.userScopedKeys` AND the stamp is session-gated (`HiveUserSession.currentOwnerFullId != null`) — without both they leak the banner to another account on the same device (review P0). Diagnose 2026-06-06. | `subscription_expiry_banner_behavioral_test.dart` |
+
+## Tests pinning the rules here
+
+- `test/contracts/subscription_expiry_banner_test.dart`
