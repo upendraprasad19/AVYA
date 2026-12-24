@@ -24,7 +24,7 @@ present below).
 
 ## Origin
 
-A real user (chintamani78987@gmail.com) never received their signup-confirmation
+A real user (tester5@example.com) never received their signup-confirmation
 email. Diagnosis found two independent problems: Brevo SMTP was configured correctly
 but a first-send from a new domain/shared IP with zero sender reputation likely landed
 in spam, and separately — by design, not a bug — the confirmation link opened a

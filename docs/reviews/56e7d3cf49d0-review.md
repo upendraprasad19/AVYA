@@ -41,21 +41,21 @@ verdict: accepted
 
 ## Finding 2 — P1 — asserted_fixture_value
 - **file:line:** `docs/diagnoses/2026-08-30-profile-full-name-restore-race-d4e9a2.md` (symptom section), mirrored into `docs/sot_registry.yaml`
-- **claim:** The diagnose-doc's central telemetry evidence misidentified the second affected account as `amar@gmail.com`; live `client_errors`/`users` data shows it is actually `anoopdd13@gmail.com` ("Bruce Wayne") — a genuinely different account. Per-account occurrence counts (2/3 split) were also wrong (actual: founder 4×, other account 2×).
+- **claim:** The diagnose-doc's central telemetry evidence misidentified the second affected account as `amar@gmail.com`; live `client_errors`/`users` data shows it is actually `tester4@example.com` ("Bruce Wayne") — a genuinely different account. Per-account occurrence counts (2/3 split) were also wrong (actual: founder 4×, other account 2×).
 - **verification:** Independently re-ran both SQL queries myself (not just trusted the reviewer's transcript):
   ```sql
   select ce.created_at, ce.user_id, u.email, u.full_name, ce.op_type
   from public.client_errors ce left join public.users u on u.id = ce.user_id
   where ce.op_type = 'profile_full_name_empty_at_read' order by ce.created_at;
-  -- 6 rows: 4× d7a67a37... (upendraprasad19@gmail.com), 2× 8c8a1d03... (anoopdd13@gmail.com)
+  -- 6 rows: 4× d7a67a37... (upendraprasad19@gmail.com), 2× 8c8a1d03... (tester4@example.com)
 
   select id, email, full_name from public.users
-  where email in ('amar@gmail.com','anoopdd13@gmail.com') or id = '8c8a1d03-c844-4307-9789-6717028155e0';
+  where email in ('amar@gmail.com','tester4@example.com') or id = '8c8a1d03-c844-4307-9789-6717028155e0';
   -- confirms these are two distinct users; amar@gmail.com has zero matching client_errors rows
   ```
   Confirmed correct — this was a real mistake in the original investigation, not a reviewer hallucination.
 - **suggested-fix:** Correct the account identity and occurrence split in the diagnose-doc and SoT note.
-- **status:** accepted — fixed. Symptom section rewritten with the corrected account (`anoopdd13@gmail.com`) and occurrence split (4/2), with an explicit "CORRECTED (B-pass review)" note explaining what changed and that it doesn't affect the diagnosis or fix — only the evidence citation. `docs/sot_registry.yaml`'s note corrected identically.
+- **status:** accepted — fixed. Symptom section rewritten with the corrected account (`tester4@example.com`) and occurrence split (4/2), with an explicit "CORRECTED (B-pass review)" note explaining what changed and that it doesn't affect the diagnosis or fix — only the evidence citation. `docs/sot_registry.yaml`'s note corrected identically.
 
 ## Finding 3 — P2 — guard_without_its_mirror
 - **file:line:** `lib/core/services/sync/sync_profile.dart:700-701` (pre-fix)

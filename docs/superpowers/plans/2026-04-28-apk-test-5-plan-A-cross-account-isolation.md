@@ -139,7 +139,7 @@ Create `docs/superpowers/notes/2026-04-28-cross-account-leak-trace.md` with this
 # Cross-account leak trace — +3 APK (APK Test #4 ship)
 
 **Date:** 2026-04-28
-**Affected accounts:** `upendra.prasad@thinkingcode.com`, `avyaaanshfit@gmail.com`
+**Affected accounts:** `upendra.prasad@thinkingcode.com`, `tester2@example.com`
 **Symptom (OBS-5):** Sign out as Upendra → sign in as Avyaansh → AI coach screen shows Upendra's 13 chat messages locally even though cloud `ai_coach_interactions` is correctly scoped (Avyaansh = 2 rows, Upendra = 13 rows, separate user_id).
 
 ## Sign-out paths (all callers of clearAllData)
@@ -1793,7 +1793,7 @@ account `myfitnessjourney1988@gmail.com`):
 
 ```sql
 DELETE FROM auth.users
-WHERE email IN ('upendra.prasad@thinkingcode.com', 'avyaaanshfit@gmail.com');
+WHERE email IN ('upendra.prasad@thinkingcode.com', 'tester2@example.com');
 ```
 
 Migration 039's `ON DELETE CASCADE` chain cleans:
@@ -1817,7 +1817,7 @@ Verify cleanup:
 ```sql
 SELECT email, deleted_at IS NOT NULL AS deleted
 FROM auth.users
-WHERE email IN ('upendra.prasad@thinkingcode.com', 'avyaaanshfit@gmail.com');
+WHERE email IN ('upendra.prasad@thinkingcode.com', 'tester2@example.com');
 -- Expected: 0 rows (rows physically removed, not soft-deleted)
 ```
 
@@ -1853,7 +1853,7 @@ SELECT user_id, primary_goal, fitness_experience, onboarding_completed_at
 FROM user_profile
 WHERE user_id IN (
   SELECT id FROM auth.users
-  WHERE email IN ('upendra.prasad@thinkingcode.com', 'avyaaanshfit@gmail.com')
+  WHERE email IN ('upendra.prasad@thinkingcode.com', 'tester2@example.com')
 );
 -- Expected: 2 rows, both with onboarding_completed_at populated
 ```
