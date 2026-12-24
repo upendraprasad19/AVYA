@@ -24,7 +24,10 @@ NextTry _next(double w, NextLoadStep step, int top) =>
     NextTry(weight: w, step: step, topReps: top);
 
 Future<void> _pump(WidgetTester tester, LastPerformanceData data,
-    {bool showTry = true, double width = 400, double scale = 1}) async {
+    {bool showTry = true,
+    double width = 400,
+    double scale = 1,
+    String name = 'Bench Press'}) async {
   await tester.pumpWidget(ProviderScope(
     key: UniqueKey(),
     overrides: [
@@ -39,7 +42,7 @@ Future<void> _pump(WidgetTester tester, LastPerformanceData data,
             child: SizedBox(
               width: width,
               child: ExerciseLastTryLines(
-                  exerciseName: 'Bench Press',
+                  exerciseName: name,
                   showTry: showTry,
                   fallbackReps: '8-12'),
             ),
@@ -60,6 +63,31 @@ IconData? _icon(WidgetTester tester) => tester
 
 void main() {
   testWidgets('fonts degrade before any Hive mock', renderFontsFirst);
+
+  testWidgets('OI-731: on an assisted lift the arrow shows less help',
+      (tester) async {
+    const name = 'Assisted Pull Up';
+    await _pump(tester, _learned(_next(37.5, NextLoadStep.progress, 12)),
+        name: name);
+    expect(_text(tester), 'TRY: 37.5KG × 10');
+    expect(_icon(tester), Icons.arrow_downward);
+    await _pump(tester, _learned(_next(42.5, NextLoadStep.backOff, 4)),
+        name: name);
+    expect(_icon(tester), Icons.arrow_upward);
+    await _pump(tester, _learned(_next(40, NextLoadStep.hold, 8)), name: name);
+    expect(_icon(tester), Icons.arrow_forward);
+    await _pump(
+        tester,
+        const LastPerformanceData(
+            lastWeight: 40, lastReps: 12, suggestedWeight: 37.5),
+        name: name);
+    expect(_icon(tester), Icons.arrow_downward);
+    await _pump(
+        tester,
+        const LastPerformanceData(
+            lastWeight: 40, lastReps: 12, suggestedWeight: 42.5));
+    expect(_icon(tester), Icons.arrow_upward);
+  });
 
   testWidgets('each step: its words and its arrow', (tester) async {
     await _pump(tester, _learned(_next(62.5, NextLoadStep.progress, 12)));

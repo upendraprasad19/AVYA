@@ -7948,18 +7948,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Why**: a `Row` never wraps and an unflexed `Text` in it never shrinks. Same class as OI-714 (diagnose `4d9a2f`) and the diagnoses `c9e0a4`, `7e3c91`, `e5c1a2`; this one is a plain sentence with no action inside it
 - **Fix**: make the sentence wrap (`Flexible` around the `Text`, centred, no `maxLines`: a sentence wraps, it is not cut; the rule is in the bug-class entry OI-714 adds). Regression test: pump `PrSnapshot` with no PRs at 320 px wide and text size x1.3 and expect no overflow and the whole sentence drawn; mutate the `Flexible` away and see it redden. While there, grep for other one-line sentences that are an unflexed `Text` in a `Row` (this one was found by pumping a real screen narrow, not by a grep). Tier S by path if it stays in `lib/features/home/**`, but a recurrence class, so the full diagnose template. Next step: its own fix, taken before or with OI-715's sweep (both are the layout class of OI-714)
 
-## OI-720 — Streak warning banner: rounded corners with two border colours trip Flutter's paint assertion in debug builds
-
-- **Status**: OPEN
-- **Blocked on**: none (a design choice between two one-line fixes; S-tier)
-- **Verified**: 2026-12-20, by a widget test. Pumping `StreakWarningBanner` alone (`test/widgets/streak_warning_banner_clock_test.dart`, AS1c1) reports, on every pump, "A borderRadius can only be given on borders with uniform colors. The following is not uniform: BorderSide.color", thrown during paint by the banner's `Container` (`lib/shared/widgets/streak_warning_banner.dart:46`; line 68 on `3fd846e03`, where the code review pumped the base banner and got the same report). The decoration is the same on `3fd846e03`, before AS1c1 touched the file (AS1c1 changed the hours-left line, deleted the unused `shouldShow` and edited the imports; the `Container` and its decoration are untouched, which is why the line number moved)
-- **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `as1c-session-changes-training-hour` (found while writing AS1c1's banner test; founder's 2026-11-12 rule: a measurement's finding becomes an OI for the next step)
-- **Symptom**: in a DEBUG build the streak-at-risk banner on Home fails its paint assertion when it shows (an error in the log on every paint; what is drawn in its place was not observed: a pump of the banner shows no error widget, so the banner's content is still built). A release build has no assertions: there Flutter paints the two-colour border with square corners over a fill rounded by 2 px. Not seen on a device; no user of a release build sees an error.
-- **Why**: `BoxDecoration` with `borderRadius: BorderRadius.circular(AppRadius.sharp)` (2 px) and a `Border` whose left side is solid `AppColors.bad` at 3 px while the other three are `bad` at 33 % alpha. Flutter allows a radius only on a border of ONE colour. Same class as OBS-10 (`lib/features/profile/screens/profile/flush_card.dart:26`), which solved it for the profile cards.
-- **Fix** (the choice): (a) drop the radius on this container (square corners: what a release build already draws for the border; the smallest change), or (b) keep the 2 px radius with a uniform border and draw the 3 px left rail as a child (a `Row` with a coloured strip, clipped), which keeps the handoff's look exactly. Either way: remove the one allowed report from `test/widgets/streak_warning_banner_clock_test.dart` (the constant `kKnownPaintReport` and its filter) so the test fails on ANY paint error, and grep `lib/` for other containers with a radius and a multi-colour `Border`.
-- **Tier**: S (one widget under `lib/shared/widgets/`; if the S filter's path rule excludes `lib/shared`, M).
-
-
 ## OI-723 — Remove the unbatched telemetry path and the disable_telemetry_batching switch
 
 - **Status**: OPEN
@@ -8048,7 +8036,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-731 — Assisted machines count the assistance as the load: more weight reads as progress
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's go for five server deploys (`ai-proxy`, `pr-detection`, `i-see-you-callout`, `weekly-report`, `plateau-alert`) from merged `main`. The app half is fixed (diagnose `ea41c7`, 2026-12-24): progress is less help, no personal record, no estimated best. Until the deploys the coach's history tool, the weekly report and the plateau notice still read more help as more strength; record pushes stop with the app update, which stops flagging these rows
 - **Verified**: 2026-12-22, from the code at `79532d9a1`, not run on a device. The library holds three `weight_reps` rows whose number is the machine's help: `G0009` Assisted Chest Dip, `G0572` Assisted Chin Up, `G0017` Assisted Pull Up (the other "assisted" rows are `bodyweight_reps`). Custom lifts named so have the same meaning. Related, not the same: 12 resistance-band rows are `weight_reps` too, where the number is whatever the user writes for the band. No line in `lib/` or `supabase/functions/` treated them apart; since AS5a-2 one does, `isAssistedLift` (`plan_engine/lift_progress_reader.dart`), which only leaves them out of the Captain's Log entry
 - **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a2-lift-progress`
 - **Found**: writing the AS5a-2 plan (progression per lift)

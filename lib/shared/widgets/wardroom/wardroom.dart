@@ -51,6 +51,7 @@ export 'ward_phase_dots.dart';
 // regression — use WardRankInsignia (+ optional `color: AppColors.textMute`
 // for the "dimmed" variant) instead.
 export 'ward_radio_row.dart';
+export 'ward_rail_box.dart';
 export 'ward_rank_insignia.dart';
 export 'ward_rank_pill.dart';
 export 'ward_ring.dart';

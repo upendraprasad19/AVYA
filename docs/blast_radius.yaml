@@ -610,6 +610,7 @@ paths:
   # lib/features/train/** feature rule below (first match wins).
   - { glob: "lib/features/train/services/exercise_pr_flags.dart", tier: platform }   # prFlagsOf / prFlagsOfYielding: the is_pr push rule; prFlagDetailsOf: the device readers' details (same walk)
   - { glob: "lib/features/train/services/exercise_pr_series.dart", tier: platform }   # the PR value and replace rules prFlagsOf applies
+  - { glob: "lib/core/utils/assisted_lift.dart", tier: platform }   # OI-731: isAssistedLift, which rows have no PR value, so the is_pr the push sends
   # OI-718: the session changes store's cloud rules (what is pushed, which restored session is added).
   - { glob: "lib/features/train/services/session_changes.dart", tier: platform }   # sessionChangesRow, restoredSessionOf, withRestoredSessions
 

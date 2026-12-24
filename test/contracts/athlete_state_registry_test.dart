@@ -2044,7 +2044,9 @@ class B {
       'lib/shared/repositories/plan_engine/progression_resolver.dart',
       'lib/features/train/providers/train_provider.dart',
     };
-    expect(importsOf(File(home).readAsStringSync()), ['models.dart']);
+    // OI-731: the assisted-lift rule, which reads one switch and no row.
+    expect(importsOf(File(home).readAsStringSync()),
+        ['../../../core/utils/assisted_lift.dart', 'models.dart']);
     final callers = <String>[
       for (final f in Directory('lib').listSync(recursive: true))
         if (f is File &&

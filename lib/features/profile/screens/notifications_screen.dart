@@ -314,20 +314,13 @@ class _NotificationTile extends StatelessWidget {
       // Read notifications fade slightly — gives the user an honest
       // sense of "already seen vs. new" without another UI affordance.
       opacity: item.read ? 0.6 : 1.0,
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          border: Border(
-            top: BorderSide(color: AppColors.line2),
-            right: BorderSide(color: AppColors.line2),
-            bottom: BorderSide(color: AppColors.line2),
-            left: BorderSide(
-              color: gold ? AppColors.accent : AppColors.line2,
-              width: gold ? 2 : 1,
-            ),
-          ),
-          borderRadius: BorderRadius.circular(AppRadius.card),
-        ),
+      child: WardRailBox(
+        color: AppColors.card,
+        lineColor: AppColors.line2,
+        // The line is see-through: a second one on it would show stronger.
+        railColor: gold ? AppColors.accent : Colors.transparent,
+        railWidth: gold ? 2 : 1,
+        radius: AppRadius.card,
         child: Row(
           children: [
             Container(

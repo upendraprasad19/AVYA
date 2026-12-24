@@ -11,13 +11,15 @@
 
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'package:icanbefitter/core/utils/assisted_lift.dart';
 import 'package:icanbefitter/core/utils/e1rm.dart';
 
 /// Builds `exerciseName → (istDate → the day's best set)` from the user's
 /// `exlog_*` rows in [workoutBox], counting only rows whose IST `date` is on/after
 /// [cutoff] (a `YYYY-MM-DD` string; lexical `>=`). A row with no positive load
 /// (bodyweight / timed) contributes nothing (`sessionBestSet` returns null), nor
-/// does one [where] refuses. Pure read — never mutates the box; crash-safe for a
+/// does an assisted lift (OI-731: its kilos are help, so an estimate from them
+/// rises when the user gets weaker) or a row [where] refuses. Pure read — never mutates the box; crash-safe for a
 /// well-formed box.
 Map<String, Map<String, BestSet>> buildBestSetByDate(
   Box workoutBox, {
@@ -33,7 +35,7 @@ Map<String, Map<String, BestSet>> buildBestSetByDate(
     final dateStr = log['date'] as String?;
     if (dateStr == null || dateStr.compareTo(cutoff) < 0) continue;
     final name = log['exercise_name'] as String?;
-    if (name == null) continue;
+    if (name == null || isAssistedLift(name)) continue;
     final best = sessionBestSet(log);
     if (best == null) continue;
     if (where != null && !where(log, best)) continue;

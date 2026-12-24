@@ -5,6 +5,7 @@ import { numOrNull, intOrNull, bestOf, loadExerciseValues, type PrBest, prNameKe
 import { prJourneyNote } from "../../pr_journey.ts";
 import { appPrFields } from "./getPRTimeline.ts";
 import { volumeOfLog } from "../../set_rows.ts";
+import { isAssistedLift, leastHelpKg } from "../../assisted_lift.ts";
 
 // OI-538 Landing 4e-i-a (diagnose 4e1a7c): the sessions are the logs the app holds after its restore (one per workout
 // day and name, `_shared/pr_value.ts`), each valued by the app's PR rule (kg, reps, time or km by type), never as a
@@ -23,7 +24,7 @@ type Args = z.infer<typeof schema>;
 
 interface HistoryEntry {
   date: string; // YYYY-MM-DD
-  weight_kg: number;
+  weight_kg: number | null; // an assisted lift: the least help of its sets, null when they are not known
   total_reps: number; // cumulative reps across ALL sets of the session
   sets: number;
   is_pr: boolean;
@@ -59,6 +60,9 @@ interface ExerciseHistoryResponse {
   history: HistoryEntry[]; // Chronological, oldest first
   notes: string[];
 }
+
+const ASSISTED_NOTE =
+  "weight_kg on this lift is the machine's help in the hardest set: less help is harder, so a falling number is progress. It has no personal record.";
 
 const WEIGHT_TYPES = new Set(["weight_reps", "weighted_bodyweight"]);
 
@@ -124,8 +128,13 @@ async function handler(
     };
   }
 
+  const newestType = data[data.length - 1].log.logging_type;
+  const loadType = typeof newestType === "string" && WEIGHT_TYPES.has(newestType);
+  // OI-731: the kilos of an assisted machine are its help, so neither the most nor a rise is progress.
+  const assisted = loadType && isAssistedLift(args.exerciseId);
+  const weighted = loadType && !assisted;
   const history: HistoryEntry[] = data.map((l) => {
-    const w = numOrNull(l.log.weight_kg) ?? 0;
+    const w = assisted ? leastHelpKg(l.log.sets) : numOrNull(l.log.weight_kg) ?? 0;
     const reps = intOrNull(l.log.reps_completed) ?? 0;
     return {
       date: l.day,
@@ -143,13 +152,11 @@ async function handler(
   });
 
   const prCount = history.filter((h) => h.is_pr).length;
-  const newestType = data[data.length - 1].log.logging_type;
-  const weighted = typeof newestType === "string" && WEIGHT_TYPES.has(newestType);
-  const bestWeight = Math.max(...history.map((h) => h.weight_kg));
+  const bestWeight = Math.max(...history.map((h) => h.weight_kg ?? 0));
   const volumes = history.map((h) => h.total_volume_kg).filter((v): v is number => v !== null);
   const bestVolume = volumes.length > 0 ? Math.max(...volumes) : null;
   const currentWeight = history[history.length - 1].weight_kg;
-  const weightChange = Number((currentWeight - history[0].weight_kg).toFixed(2));
+  const weightChange = Number(((currentWeight ?? 0) - (history[0].weight_kg ?? 0)).toFixed(2));
   const best = bestOf(data);
 
   const notes: string[] = [];
@@ -163,6 +170,7 @@ async function handler(
     );
   }
   if (journey) notes.push(journey);
+  if (assisted) notes.push(ASSISTED_NOTE);
 
   return {
     exercise_id: args.exerciseId,
@@ -171,7 +179,7 @@ async function handler(
     pr_count: prCount,
     best_weight_kg: weighted ? bestWeight : null,
     best_volume_kg: bestVolume,
-    current_weight_kg: weighted ? currentWeight : null,
+    current_weight_kg: loadType ? currentWeight : null,
     weight_change_kg: weighted ? weightChange : null,
     ...windowBest(best),
     ...appPrFields(values.pr),
