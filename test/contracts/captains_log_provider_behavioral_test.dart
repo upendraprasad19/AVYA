@@ -22,8 +22,6 @@ import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.d
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
-import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/train/providers/workout_surface_invalidation.dart';
 
 import '../helpers/captains_log_fixture.dart';
@@ -260,8 +258,7 @@ void main() {
     List<String> lines(CaptainsLog? log) =>
         captainsLogTextOf(entry(log, CaptainsLogKind.weightDirection)).lines;
 
-    test('the rate from the box, with the forecast switch off', () async {
-      expect(OneForecastFlag.enabled, isFalse);
+    test('the rate from the box', () async {
       await weighIns();
       await profile();
       final log = container().read(captainsLogProvider);
@@ -316,9 +313,8 @@ void main() {
       expect(lines(sub.read()), ['Going down about 0.9 lbs a week']);
     });
 
-    test('a goal day stored while its own switch is off still cuts the window, '
-        'and the words do not say the goal changed', () async {
-      expect(GoalChangeStampFlag.enabled, isFalse);
+    test('a stored goal day cuts the window, and the words do not say the '
+        'goal changed', () async {
       await weighIns();
       await profile({'goal_changed_at': '${daysAgo(10)}T12:00:00.000'});
       expect(lines(container().read(captainsLogProvider)), [

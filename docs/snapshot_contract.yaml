@@ -670,10 +670,8 @@ keys:
     readers: []
     prompt_passthrough: true
     notes: |
-      The day the goal last changed. With configBox['enable_goal_change_stamp'] on (AS1b2, OI-306): the IST day,
-      YYYY-MM-DD (goalChangeDayKey), or null; since AS6d-2 also a day another phone stored
-      (user_profile.goal_changed_at). With it off (the default until the flip): the raw stored string (the
-      coach goal switch's local time, no zone), else the zero-writer fallback primary_goal_updated_at, else null.
+      The day the goal last changed, by any door and on any phone (user_profile.goal_changed_at): the IST day,
+      YYYY-MM-DD (goalRestartDayKey: none for a day after today), or null (OI-306).
 
   - key: body_measurements
     type: map

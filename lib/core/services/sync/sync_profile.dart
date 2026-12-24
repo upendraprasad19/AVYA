@@ -279,7 +279,7 @@ extension SyncServiceProfile on SyncService {
       // learned on. Absent stays absent; 0 is pushed.
       ...burnCorrectionPushEntries(p),
       // AS6d-2: the day the goal last changed (migration 223), with the goal.
-      if (GoalChangeStampFlag.enabled) ...goalStampPushEntry(p, nowWall()),
+      ...goalStampPushEntry(p, nowWall()),
     };
 
     if (_syncReliabilityEnabled && !fromQueue) {
@@ -959,8 +959,7 @@ extension SyncServiceProfile on SyncService {
       TargetHistoryService.stripFromProfile(merged);
       // AS6d-2 (OI-306): the later of two goal-change stamps, before the
       // comparison below (the cloud writes one instant in another form).
-      mergeGoalStamp(existingMap, merged, nowWall(),
-          stampOn: GoalChangeStampFlag.enabled);
+      mergeGoalStamp(existingMap, merged, nowWall());
 
       // ── OI-150 Unit 2a: regenerate the DERIVED half ──────────────────────
       //

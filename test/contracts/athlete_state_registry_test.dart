@@ -188,8 +188,12 @@ List<String> formulaCalls(Map<String, String> sources) {
 /// (comments stripped): its definition, a call, a tear-off
 /// (`final f = BmrCalculator.calculateTargets;`), an unqualified call from a
 /// sibling static. `recalculateTargets` is another identifier and not counted.
-List<String> formulaNameMentions(Map<String, String> sources) {
-  final name = RegExp(r'(?<![A-Za-z0-9_$])calculateTargets(?![A-Za-z0-9_$])');
+List<String> formulaNameMentions(Map<String, String> sources) =>
+    nameMentions(sources, 'calculateTargets');
+
+/// The same for any [wanted] name.
+List<String> nameMentions(Map<String, String> sources, String wanted) {
+  final name = RegExp('(?<![A-Za-z0-9_\$])$wanted(?![A-Za-z0-9_\$])');
   final out = <String>[];
   sources.forEach((path, src) {
     final lines = _strip(src).split('\n');
@@ -856,6 +860,41 @@ void main() {
             'name scan exists');
   });
 
+  // OI-711: the day a goal is reached is worked out in ONE file. These two names
+  // are reached through files that half the app imports, so an import scan
+  // cannot guard them.
+  test('the two rules behind a goal date are named only where they are defined '
+      'and in the forecast', () {
+    final lib = _dartSources('lib');
+    for (final (name, home) in [
+      ('projectGoalDate', 'lib/core/utils/bmr_calculator.dart'),
+      ('canProjectGoalDate', 'lib/features/onboarding/target_weight_check.dart'),
+    ]) {
+      final files = {
+        for (final m in nameMentions(lib, name)) m.substring(0, m.lastIndexOf(':')),
+      };
+      expect(files, {home, _forecastHome}, reason: name);
+    }
+  });
+
+  test('that scan is live: a call, a tear-off, an alias, a list of functions and '
+      'a name with a line break after it are found; a longer name and a comment '
+      'are not', () {
+    final fake = {
+      'lib/a.dart': 'final p = b.BmrCalculator.projectGoalDate(currentKg: 1);',
+      'lib/b.dart': 'final f = BmrCalculator.projectGoalDate;',
+      'lib/c.dart': 'final g = pairs.where(canProjectGoalDate);',
+      'lib/d.dart': 'final p = BmrCalculator.projectGoalDate\n    (currentKg: 1);',
+      'lib/e.dart': 'final all = [canProjectGoalDate, other];',
+      'lib/f.dart': '// projectGoalDate and canProjectGoalDate\n'
+          'final reprojectGoalDate = 1; projectGoalDateLabel();',
+    };
+    expect(nameMentions(fake, 'projectGoalDate'),
+        ['lib/a.dart:1', 'lib/b.dart:1', 'lib/d.dart:1']);
+    expect(nameMentions(fake, 'canProjectGoalDate'),
+        ['lib/c.dart:1', 'lib/e.dart:1']);
+  });
+
   // B-pass b68c860a4, finding 2: the keys the derivation READS and the keys
   // the restore gate WATCHES (derivedTargetInputKeys) are two lists in two
   // files since the reads moved to target_inputs.dart. A key read and not
@@ -1205,8 +1244,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         'lib/features/onboarding/target_weight_check.dart',
         '`goalForecastViewOf` (`$_viewHome`)',
         '`goalForecastProvider` (`$_providerHome`)',
-        '`enable_one_forecast`, default OFF',
-        'test/contracts/one_forecast_flag_off_identity_test.dart',
+        'test/profile/one_forecast_sites_test.dart',
         'test/contracts/goal_forecast_provider_behavioral_test.dart',
       ],
       '| Weight trend (smoothed kg per week) |': ['`weightTrend`', 'AS1b'],
@@ -1216,8 +1254,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         '`goalChangeDayKey`',
         '(`lib/features/profile/services/goal_change_stamp.dart`)',
         'test/contracts/goal_change_stamp_writer_to_reader_test.dart',
-        'test/contracts/goal_change_stamp_flag_off_identity_test.dart',
-        '`enable_goal_change_stamp`, default OFF',
+        'test/contracts/goal_change_stamp_sync_writer_to_reader_test.dart',
       ],
     };
     wants.forEach((start, needles) {

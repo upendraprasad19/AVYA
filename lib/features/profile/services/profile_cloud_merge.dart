@@ -42,14 +42,13 @@ Map<String, dynamic> mergeCloudProfileWithTargets({
   required DateTime now,
   required bool bodyFatCalcDisabled,
   required bool recomputeDisabled,
-  required bool goalStampOn,
 }) {
   final merged = TargetHistoryService.stripFromProfile(<String, dynamic>{
     ...?existing,
     for (final e in cloud.entries)
       if (e.value != null) e.key: e.value,
   });
-  mergeGoalStamp(existing, merged, now, stampOn: goalStampOn); // AS6d-2, OI-306
+  mergeGoalStamp(existing, merged, now); // AS6d-2, OI-306
   if (recomputeDisabled || !_holdsRealProfile(existing)) return merged;
   try {
     if (!derivationInputsChangedForDialog(existing!, merged)) {

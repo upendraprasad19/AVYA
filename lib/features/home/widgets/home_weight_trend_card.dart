@@ -8,7 +8,6 @@ import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
 import 'package:icanbefitter/features/profile/screens/photo_timeline_viewer.dart';
-import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 
 import '../providers/home_provider.dart';
@@ -100,6 +99,7 @@ class _HomeWeightTrendCardState extends ConsumerState<HomeWeightTrendCard>
     // The rich date-aware trend chart (range chips + dashed goal line): it
     // carries the last pre-window point in so a post-gap weigh-in always
     // shows a connecting line (Obs 4, 2026-06-02).
+    final forecastView = ref.watch(goalForecastProvider);
     return WeightTrendChart(
       entries: [
         for (final e in entries)
@@ -109,17 +109,11 @@ class _HomeWeightTrendCardState extends ConsumerState<HomeWeightTrendCard>
       goal: rawGoal is String ? rawGoal : '',
       chartHeight: widget.chartHeight,
       footerBuilder: widget.footerBuilder,
-      // AS1b3 (OI-711), dark: with the switch on the footer's "reached" row
-      // follows the ONE forecast (null = the chart's own rule, as before).
-      reachedOverride: oneForecastOr<bool?>(
-        legacy: () => null,
-        forecast: () {
-          final view = ref.watch(goalForecastProvider);
-          return view == null
-              ? null
-              : forecastReachedOverride(view.forecast.kind);
-        },
-      ),
+      // The footer's "reached" row follows the ONE forecast (null = the
+      // chart's own rule: no forecast, or Maintain on target).
+      reachedOverride: forecastView == null
+          ? null
+          : forecastReachedOverride(forecastView.forecast.kind),
       onViewFullHistory: widget.onViewFullHistory,
       photos: weightTrendPhotosOf(photos),
       // A tap on a ring opens the viewer on that ring's LATEST photo, with

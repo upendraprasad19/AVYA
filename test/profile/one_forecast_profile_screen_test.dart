@@ -1,17 +1,12 @@
-// AS1b3 (OI-711), T6b: the REAL ProfileScreen on real Hive, with the real
-// `goalForecastProvider`: the Journey card, the MY TARGETS row and the pace
-// sheet behind its tap.
+// OI-711: the REAL ProfileScreen on real Hive, with the real
+// `goalForecastProvider`: the ONE goal sentence stands once on the tab, on MY
+// TARGETS, with the pace sheet behind its tap; the Journey card says what has
+// changed so far and nothing about the future.
 //
-// ONE boot. Switch OFF first: today's two wordings (which disagree: 36 weeks
-// on the Journey card, 25 on MY TARGETS), the row's and the sheet's child
-// lists. Then the switch is turned ON the way the dev panel does it (the real
-// `OneForecastFlag.debugSet`, then the two invalidates) and four states are
-// walked through the same screen.
-// Plan docs/plans/athlete-state-as1b3.md.
+// ONE boot; every state of the fixture is walked through the same screen.
+// Plan docs/plans/flip-one-forecast.md.
 @Timeout(Duration(minutes: 5))
 library;
-
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,7 +18,6 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/screens/profile/screen.dart';
-import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 
 import '../helpers/one_forecast_fixture.dart';
 import '../helpers/real_screen_boot.dart';
@@ -49,10 +43,7 @@ void main() {
   final rig = RealScreenBoot('one_forecast_profile_');
   rig.install();
 
-  setUp(() {
-    expect(OneForecastFlag.debugOverride, isNull);
-    setTestClockTo(kOneForecastNow);
-  });
+  setUp(() => setTestClockTo(kOneForecastNow));
   tearDown(resetTestClock);
 
   // ── finders ───────────────────────────────────────────────────────────
@@ -68,16 +59,9 @@ void main() {
   final sheetColumn =
       find.ancestor(of: sheetTitle, matching: find.byType(Column)).first;
 
-  // Today's wordings. MY TARGETS prints the device clock's date with no
-  // year: a pattern, never compared with the forecast's date.
-  final legacyTargets = find.textContaining(RegExp(
-      r"^At this pace, you'll reach 70 kg on [A-Z][a-z]{2} \d{1,2} \(~25 weeks\)$"));
-  final legacyJourney = find.textContaining('At this rate: ~');
-  final legacySheet = find.textContaining('At this pace, projected');
   final basis = find.textContaining('body-weight change per week');
 
-  // The sheet's two lines keep their look whichever arm wrote them (code
-  // review B1: the build re-wrapped both Texts, and nothing held their style).
+  // The look of the sheet's two lines.
   // Built inside the test: GoogleFonts needs a test zone.
   TextStyle goalLineStyle() =>
       AppTypography.body.copyWith(color: AppColors.textDim);
@@ -108,9 +92,8 @@ void main() {
     expect(sheetTitle, findsNothing);
   }
 
-  testWidgets('the Journey card, MY TARGETS and the pace sheet: today\'s '
-      'wordings with the switch off, the ONE sentence once it is on',
-      (tester) async {
+  testWidgets('the ONE sentence stands once on the tab, on MY TARGETS, in '
+      'every state; the sheet behind it says the same', (tester) async {
     final first = kPlanOnlyState;
     await rig.boot(
       tester,
@@ -121,7 +104,7 @@ void main() {
     final ProviderContainer c =
         rig.containerOf(tester, find.byType(ProfileScreen));
 
-    /// The dev toggle's refresh, then time for it to land.
+    /// What a write of the profile and of a weigh-in does, then time to land.
     Future<void> refresh() async {
       c.invalidate(userProfileProvider);
       c.invalidate(weightHistoryProvider);
@@ -136,52 +119,17 @@ void main() {
           reason: 'the stored state reached the provider: ${s.name}');
     }
 
-    // ═══ OFF ═════════════════════════════════════════════════════════════
-    expect(tester.takeException(), isNull);
-    // Two calculations, two answers, on one screen (the reason for AS1b3).
-    expect(find.text('At this rate: ~36 weeks to goal'), findsOneWidget);
-    expect(legacyTargets, findsOneWidget);
-    expect(inTargets(legacyTargets), findsOneWidget);
-    expect(find.text(first.sentence), findsNothing);
-    // The row: the line, a 6 px gap, the chevron.
-    expect(shapes(tester, lineRow(legacyTargets)),
-        ['expanded', 'gap w6', 'chevron']);
-    expect(targetsTap, findsOneWidget);
-
-    await openSheet(tester);
-    expect(sheetTitle, findsOneWidget);
-    // The legacy sheet counts from the PROFILE weight.
-    expect(find.text('Current: 80.0 kg → Target: 70.0 kg'), findsOneWidget);
-    expect(find.text('At this pace, projected ~25 weeks to goal.'),
-        findsOneWidget);
-    expect(basis, findsOneWidget);
-    expect(
-        styleOf(tester, find.text('At this pace, projected ~25 weeks to goal.')),
-        goalLineStyle());
-    expect(styleOf(tester, basis), basisStyle());
-    expect(shapes(tester, sheetColumn), [
-      'text', 'gap h8', 'text', 'gap h4', 'text', 'gap h12', //
-      'text', 'gap h4', 'text', 'gap h16', 'align',
-    ]);
-    await closeSheet(tester);
-    expect(c.exists(goalForecastProvider), isFalse,
-        reason: 'OFF: nothing on the Profile tab reads the forecast');
-
-    // ═══ ON, through the real writer and the toggle's two invalidates ═════
-    unawaited(OneForecastFlag.debugSet(true));
-    await rig.settle(tester);
-    expect(OneForecastFlag.enabled, isTrue);
-    expect(legacyTargets, findsOneWidget,
-        reason: 'nothing has rebuilt the screen yet');
-    await refresh();
-    expect(c.exists(goalForecastProvider), isTrue);
+    // The sentence once, on MY TARGETS.
+    void once(OneForecastState s) {
+      expect(find.text(s.sentence), findsOneWidget, reason: s.name);
+      expect(inTargets(find.text(s.sentence)), findsOneWidget, reason: s.name);
+      expect(find.textContaining('At this rate'), findsNothing);
+      expect(find.textContaining('At this pace'), findsNothing);
+      expect(tester.takeException(), isNull, reason: s.name);
+    }
 
     // ── planOnly ─────────────────────────────────────────────────────────
-    // ONE sentence, on both cards.
-    expect(find.text(first.sentence), findsNWidgets(2));
-    expect(inTargets(find.text(first.sentence)), findsOneWidget);
-    expect(legacyTargets, findsNothing);
-    expect(legacyJourney, findsNothing);
+    once(first);
     expect(shapes(tester, lineRow(find.text(first.sentence))),
         ['expanded', 'gap w6', 'chevron']);
     expect(targetsTap, findsOneWidget);
@@ -192,7 +140,6 @@ void main() {
     expect(
         find.descendant(of: sheetColumn, matching: find.text(first.sentence)),
         findsOneWidget);
-    expect(legacySheet, findsNothing);
     // A date from the pace alone: the basis line and its gap are there.
     expect(basis, findsOneWidget);
     expect(
@@ -210,10 +157,10 @@ void main() {
 
     // ── onTrack: a date from the user's own rate ─────────────────────────
     await seed(kOnTrackState);
-    expect(find.text(kOnTrackState.sentence), findsNWidgets(2));
+    once(kOnTrackState);
     expect(find.text(first.sentence), findsNothing);
-    expect(legacyTargets, findsNothing);
-    expect(legacyJourney, findsNothing);
+    // The Journey card: 84.0 on 26 May to 81.2 on 21 June.
+    expect(find.text('Lost 2.8kg in 4 weeks'), findsOneWidget);
     expect(inTargets(find.byIcon(Icons.chevron_right)), findsOneWidget);
     await openSheet(tester);
     expect(
@@ -224,7 +171,6 @@ void main() {
         find.descendant(
             of: sheetColumn, matching: find.text(kOnTrackState.sentence)),
         findsOneWidget);
-    expect(legacySheet, findsNothing);
     // Not a pace-based date: no basis line, and no stray 4 px gap.
     expect(basis, findsNothing);
     expect(shapes(tester, sheetColumn), [
@@ -235,9 +181,7 @@ void main() {
 
     // ── Maintain, on target: a sentence, nothing to open ─────────────────
     await seed(kMaintainOnState);
-    expect(find.text(kMaintainOnState.sentence), findsNWidgets(2));
-    expect(legacyTargets, findsNothing);
-    expect(legacyJourney, findsNothing);
+    once(kMaintainOnState);
     expect(inTargets(find.byIcon(Icons.chevron_right)), findsNothing);
     expect(shapes(tester, lineRow(find.text(kMaintainOnState.sentence))),
         ['expanded']);
@@ -248,7 +192,7 @@ void main() {
 
     // ── reached: the same ────────────────────────────────────────────────
     await seed(kReachedState);
-    expect(find.text(kReachedState.sentence), findsNWidgets(2));
+    once(kReachedState);
     expect(inTargets(find.byIcon(Icons.chevron_right)), findsNothing);
     expect(targetsTap, findsNothing);
     await tester.tap(find.text('MY TARGETS'), warnIfMissed: false);
@@ -257,7 +201,7 @@ void main() {
 
     // ── back to a Cut not yet reached: the row opens the sheet again ─────
     await seed(kNotMovingState);
-    expect(find.text(kNotMovingState.sentence), findsNWidgets(2));
+    once(kNotMovingState);
     expect(targetsTap, findsOneWidget);
     await openSheet(tester);
     expect(
@@ -268,14 +212,51 @@ void main() {
     await closeSheet(tester);
     expect(tester.takeException(), isNull);
 
-    // ═══ OFF again: the legacy arms are back, from the same stored state ══
-    await seed(first);
-    unawaited(OneForecastFlag.debugSet(false));
-    await rig.settle(tester);
-    expect(OneForecastFlag.enabled, isFalse);
+    // ── the other states of the fixture ──────────────────────────────────
+    for (final s in kOneForecastStates) {
+      await seed(s);
+      once(s);
+      expect(inTargets(find.byIcon(Icons.chevron_right)),
+          forecastOpensPaceSheet(s.kind) ? findsOneWidget : findsNothing,
+          reason: s.name);
+    }
+
+    // ── no goal, no target: no sentence, and the targets stand ───────────
+    await rig.seedState(tester, profile: {
+      ...first.profile,
+      'primary_goal': null,
+      'target_weight_kg': null,
+    }, healthRows: first.healthRows);
     await refresh();
-    expect(find.text('At this rate: ~36 weeks to goal'), findsOneWidget);
-    expect(legacyTargets, findsOneWidget);
-    expect(find.text(first.sentence), findsNothing);
+    expect(c.read(goalForecastProvider)?.sentence, isNull);
+    expect(inTargets(find.byIcon(Icons.chevron_right)), findsNothing);
+    expect(targetsTap, findsNothing);
+    expect(find.text('MY TARGETS'), findsOneWidget);
+
+    // ── the Journey card's empty line: only without two weigh-ins ────────
+    const empty = 'Log your weight to see your change';
+    expect(find.text(empty), findsNothing);
+    for (final (rows, shown) in [
+      (<String, double>{}, true),
+      ({'2026-06-20': 80.0}, true),
+      ({'2026-06-01': 80.0, '2026-06-20': 80.0}, false), // steady: not told to log
+      ({'2026-06-01': 82.0, '2026-06-20': 80.0}, false),
+    ]) {
+      await rig.seedState(tester, profile: first.profile, healthRows: {
+        for (final e in rows.entries)
+          'weight_${e.key}': {
+            'type': 'weight_log', 'date': e.key, 'weight_kg': e.value, //
+          },
+      });
+      await refresh();
+      expect(find.text(empty), shown ? findsOneWidget : findsNothing,
+          reason: '$rows');
+    }
+    expect(find.text('Lost 2.0kg in 3 weeks'), findsOneWidget);
+    // Without a target weight the card has no change to show, so it asks nothing.
+    await rig.seedState(tester,
+        profile: {...first.profile, 'target_weight_kg': null}, healthRows: {});
+    await refresh();
+    expect(find.text(empty), findsNothing);
   });
 }

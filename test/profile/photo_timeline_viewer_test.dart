@@ -15,6 +15,7 @@ import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
 import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
 import 'package:icanbefitter/features/profile/screens/photo_then_vs_now_screen.dart';
 import 'package:icanbefitter/features/profile/screens/photo_timeline_viewer.dart';
@@ -23,6 +24,7 @@ import 'package:icanbefitter/features/profile/services/progress_photo_bytes.dart
 import 'package:icanbefitter/features/profile/widgets/photo_timeline_graph_view.dart';
 
 import '../helpers/image_fixture.dart';
+import '../helpers/one_forecast_fixture.dart';
 import '../helpers/photo_timeline_harness.dart';
 
 void main() {
@@ -878,7 +880,7 @@ void main() {
       expect(readout, findsNothing);
     });
 
-    testWidgets('the prediction uses the real first and last weigh-in',
+    testWidgets('the prediction is the goal sentence of the provider',
         (tester) async {
       const weekly = [
         WeightEntryData(date: '2026-10-05', weight: 90.0), // week mean 89.5
@@ -897,10 +899,11 @@ void main() {
           group: const ['last'],
           weighIns: weekly,
           profile: const {'primary_goal': 'lose_fat', 'target_weight_kg': 79.0},
-          answer: ptPng);
-      // 90.0 -> 86.0 in 38 days = 0.737 kg a week; 7 kg to go = 9.5 -> 10.
-      expect(ptText(tester, 'photo_viewer_prediction'),
-          'At this rate: ~10 weeks to goal');
+          answer: ptPng,
+          extraOverrides: [
+            goalForecastProvider.overrideWithValue(kOnTrackState.view),
+          ]);
+      expect(ptText(tester, 'photo_viewer_prediction'), kOnTrackState.sentence);
       expect(ptText(tester, 'photo_viewer_stats'), '4.0 of 11.0 kg done');
     });
 

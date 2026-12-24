@@ -14,10 +14,8 @@
 // dates.
 library;
 
-import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:icanbefitter/features/profile/services/goal_forecast_view.dart';
-import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 
 /// 12:00 IST on 21 June 2026.
 final DateTime kOneForecastNow = DateTime.utc(2026, 6, 21, 6, 30);
@@ -264,10 +262,3 @@ final List<OneForecastState> kOneForecastStates = [
   kLongestState,
 ];
 
-/// Sets the flag's test override for the running test and resets it to null
-/// in a tear-down. The ONLY place a test assigns the override (pinned by
-/// `test/contracts/one_forecast_flag_off_identity_test.dart`).
-void useOneForecast(bool on) {
-  OneForecastFlag.debugOverride = on;
-  addTearDown(() => OneForecastFlag.debugOverride = null);
-}

@@ -9,10 +9,6 @@
 // every profile write; no caller stamps. Its reader is [goalChangeDayKey].
 // It syncs as the column of the same name (AS6d-2): [goalStampPushEntry] sends
 // it, [mergeGoalStamp] takes the later of two when a cloud row comes in.
-//
-// OFF until the flip: the service, the coach tool, the coach snapshot, the push
-// and the two merges use this file only while `GoalChangeStampFlag.enabled`
-// (`goal_change_stamp_flag.dart`).
 
 import 'package:icanbefitter/core/constants/fitness_goals.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
@@ -21,9 +17,6 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 
 /// The profile key of the stamp.
 const String kGoalChangedAtKey = 'goal_changed_at';
-
-/// The `configBox` key of the flag (read in `goal_change_stamp_flag.dart`).
-const String kGoalChangeStampFlag = 'enable_goal_change_stamp';
 
 /// The goal [profile] holds, as one of the three selectable tokens, or null.
 ///
@@ -93,11 +86,10 @@ Map<String, dynamic> withGoalChangeStamp(
 /// before the merge asks whether anything changed: the later instant in our own
 /// form, else what [existing] holds word for word, or none. The cloud writes
 /// one instant in another form (`+00:00` for `Z`), and a profile must not be
-/// written at every start for that. While the flag is off ([stampOn] false) the
-/// cloud's stamp is not taken: it would reach the coach's snapshot.
+/// written at every start for that.
 void mergeGoalStamp(Map<dynamic, dynamic>? existing,
-    Map<String, dynamic> merged, DateTime now, {required bool stampOn}) {
-  final later = stampOn ? _laterStamp(existing, merged, now) : null;
+    Map<String, dynamic> merged, DateTime now) {
+  final later = _laterStamp(existing, merged, now);
   if (later != null) {
     merged[kGoalChangedAtKey] = utcInstantStamp(later);
   } else if (existing != null && existing.containsKey(kGoalChangedAtKey)) {
@@ -161,8 +153,8 @@ DateTime? _instantOf(Map<dynamic, dynamic>? profile) {
 /// refused rather than guessed. A stamp with no zone (written by the coach's
 /// goal switch before this rule, only on the phone that reads it) is read as
 /// that phone's local time, which is what it was written as. A day after today
-/// is returned as it is; the caller decides (`weightTrend` treats it as "no
-/// window").
+/// is returned as it is: a reader that starts something on the day asks
+/// [goalRestartDayKey].
 ///
 /// Total: an instant outside the years 1 to 9998 (UTC) is unreadable too. A day
 /// key is `YYYY-MM-DD`, and the IST shift of a later instant gives a five-digit
@@ -173,3 +165,15 @@ String? goalChangeDayKey(Map<dynamic, dynamic>? profile) {
   final at = _instantOf(profile);
   return at == null ? null : istDateStr(at);
 }
+
+/// [goalChangeDayKey] for whoever counts from it: none for a day after
+/// [todayKey].
+String? goalRestartDayKey(Map<dynamic, dynamic>? profile,
+        {required String todayKey}) =>
+    dayUpTo(goalChangeDayKey(profile), todayKey);
+
+/// [dayKey], and none for one after [todayKey]: a wrong clock wrote it, and it
+/// would switch a trend that starts there off until it comes. The server does
+/// the same in `reviewSafetyFlags` (`_shared/review_safety.ts`).
+String? dayUpTo(String? dayKey, String todayKey) =>
+    dayKey == null || dayKey.compareTo(todayKey) > 0 ? null : dayKey;

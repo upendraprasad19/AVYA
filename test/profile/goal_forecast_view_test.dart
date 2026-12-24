@@ -227,8 +227,14 @@ void main() {
       expect(_view(withStamp(wall), ins).forecast.kind, ForecastKind.planOnly);
     });
 
-    test('an unreadable stamp is "no restart"', () {
-      for (final stamp in ['2026-06-16', 'yesterday', '']) {
+    test('an unreadable stamp, and one after today, is "no restart"', () {
+      // The last one is 00:00 IST of tomorrow; a minute before it is today.
+      expect(_view(withStamp('2026-06-21T18:29:00.000Z'), ins).forecast.kind,
+          ForecastKind.planOnly);
+      for (final stamp in [
+        '2026-06-16', 'yesterday', '', '2031-01-01T06:30:00.000Z', //
+        '2026-06-21T18:30:00.000Z',
+      ]) {
         expect(_view(withStamp(stamp), ins).forecast.kind, ForecastKind.onTrack,
             reason: stamp);
       }

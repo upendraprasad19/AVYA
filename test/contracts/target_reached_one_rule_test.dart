@@ -1,8 +1,8 @@
 // OI-638 (founder 2026-12-07, "one rule: within 0.5 kg"): every place that
 // says or acts on "the target weight is reached" asks ONE function,
 // `targetReached` (lib/features/onboarding/target_weight_check.dart). One
-// table of cases is run through the function, the real Home chart, the Weekly
-// Report callout's decision, the Home "Target reached" card's rule and the
+// table of cases is run through the function, the real Home chart, the one
+// goal forecast, the Home "Target reached" card's rule and the
 // date gate, so they cannot drift apart again.
 // Plan: docs/plans/oi638-target-reached-one-rule.md.
 library;
@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
+import 'package:icanbefitter/features/profile/services/goal_forecast_view.dart';
 import 'package:icanbefitter/features/profile/services/goal_reached.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 
@@ -184,30 +185,23 @@ void main() {
     });
   });
 
-  group('3. the Weekly Report callout decides reached by the same rule', () {
-    for (final r in _rows) {
-      if (r.goal == 'general_fitness') continue; // Maintain: onTarget / offTarget
+  group('3. the one forecast decides reached by the same rule', () {
+    for (final r in _rows.where(_directed)) {
       test(_name(r), () {
         // Both directions of travel: reached is asked before the trend.
         for (final first in [r.latest + 1, r.latest - 1]) {
-          final kind = projectionCalloutKind(
-              goal: r.goal,
-              firstW: first,
-              lastW: r.latest,
-              weeksDiff: 2,
-              target: r.target);
-          expect(kind == ProjectionCalloutKind.reached, r.reached,
+          final kind = goalForecastViewOf(
+            profile: {'primary_goal': r.goal, 'target_weight_kg': r.target},
+            ins: [('2026-12-01', first), ('2026-12-15', r.latest)],
+            now: DateTime.utc(2026, 12, 15, 6),
+          ).forecast.kind;
+          expect(kind == ForecastKind.reached, r.reached,
               reason: 'first $first gave $kind');
+          // What the Home chart is told.
+          expect(forecastReachedOverride(kind) ?? false, r.reached);
         }
       });
     }
-
-    test('no real target, a last weigh-in near 0: none, never reached', () {
-      expect(
-          projectionCalloutKind(
-              goal: 'lose_fat', firstW: 0.5, lastW: 0.3, weeksDiff: 2, target: 0),
-          ProjectionCalloutKind.none);
-    });
   });
 
   group('4. the Home "Target reached" card', () {
@@ -262,25 +256,21 @@ void main() {
       expect(RegExp(r'gap\s*[<>]=?\s*0').hasMatch(card), isFalse);
     });
 
-    test('the callout asks it BEFORE the trend, and has no reached line of its own',
+    test('the forecast asks it BEFORE the trend, and has no window of its own',
         () {
-      final body = _slice(_src(rulePath),
-          'ProjectionCalloutKind projectionCalloutKind(', 'bool journeyEtaAllowed(');
+      final body = _slice(_src('lib/features/profile/services/goal_forecast.dart'),
+          'GoalForecast goalForecast(', 'String _dateLabel(');
       final ask = body.indexOf('targetReached(');
-      final adjust = body.indexOf('ProjectionCalloutKind.adjust');
-      final rate = body.indexOf('final weeklyRate');
+      final rate = body.indexOf('trend.kgPerWeek');
       expect(ask, greaterThanOrEqualTo(0));
-      expect(adjust, greaterThanOrEqualTo(0));
-      expect(rate, greaterThanOrEqualTo(0));
-      expect(ask, lessThan(rate));
-      expect(ask, lessThan(adjust));
-      expect('ProjectionCalloutKind.reached'.allMatches(body).length, 1);
+      expect(rate, greaterThan(ask));
+      expect('ForecastKind.reached'.allMatches(body).length, 1);
       expect(RegExp(r'abs\(\)\s*<=?\s*0\.5').hasMatch(body), isFalse);
     });
 
     test('the date gate asks it', () {
       final body = _slice(
-          _src(rulePath), 'bool canProjectGoalDate(', 'enum ProjectionCalloutKind');
+          _src(rulePath), 'bool canProjectGoalDate(', 'String? journeyChangeSoFar(');
       expect(body, contains('targetReached('));
     });
 

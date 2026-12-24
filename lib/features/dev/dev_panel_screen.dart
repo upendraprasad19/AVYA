@@ -12,18 +12,14 @@ import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/measurement_flags.dart';
-import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
 import 'package:icanbefitter/features/profile/providers/card_rights_provider.dart';
 import 'package:icanbefitter/features/profile/providers/progress_review_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
-import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_flags.dart';
@@ -286,34 +282,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     if (!mounted) return;
     setState(() {});
     _toast('${LogExerciseFlags.key} = ${next ? 'ON' : 'KILLED'}');
-  }
-
-  /// AS1b2 (OI-306): the only writer of `enable_goal_change_stamp` (default
-  /// OFF; this panel is debug-only, so a release build cannot turn it on).
-  /// The stored value is `GoalChangeStampFlag.debugSet`'s, beside the flag's
-  /// read. Sign-out clears `configBox`, so the flag falls back to OFF there.
-  Future<void> _toggleGoalChangeStamp() async {
-    final next = !GoalChangeStampFlag.enabled;
-    await GoalChangeStampFlag.debugSet(next);
-    if (!mounted) return;
-    setState(() {});
-    _toast('$kGoalChangeStampFlag = ${next ? 'ON' : 'OFF'}');
-  }
-
-  /// AS1b3 (OI-711): the only writer of `enable_one_forecast` (default OFF;
-  /// this panel is debug-only, so a release build cannot turn it on). The
-  /// flag is one static read with no provider of its own, so the two
-  /// invalidates are what makes the open screens re-read it: every forecast
-  /// site watches the profile provider, or is drawn by the Home weight card,
-  /// which watches the weigh-ins. Both re-read Hive and write nothing.
-  Future<void> _toggleOneForecast() async {
-    final next = !OneForecastFlag.enabled;
-    await OneForecastFlag.debugSet(next);
-    if (!mounted) return;
-    ref.invalidate(userProfileProvider);
-    ref.invalidate(weightHistoryProvider);
-    setState(() {});
-    _toast('$kOneForecastFlag = ${next ? 'ON' : 'OFF'}');
   }
 
   /// AS2b1 (OI-299): the only writer of `enable_captains_log` (default OFF).
@@ -588,11 +556,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
               // DEFAULT ON since 2026-10-16: a stored `false` means killed.
               _kv('enable_body_measurements',
                   MeasurementFlags.bodyMeasurementsEnabled ? 'ON' : 'KILLED'),
-              // DEFAULT OFF (AS1b2, OI-306): dark until its flip commit.
-              _kv(kGoalChangeStampFlag,
-                  GoalChangeStampFlag.enabled ? 'ON' : 'OFF'),
-              // DEFAULT OFF (AS1b3, OI-711): dark until its flip commit.
-              _kv(kOneForecastFlag, OneForecastFlag.enabled ? 'ON' : 'OFF'),
               // DEFAULT OFF (AS2b1, OI-299): dark until its flip commit.
               _kv(kCaptainsLogFlag, CaptainsLogFlag.enabled ? 'ON' : 'OFF'),
               _kv(kProposalsFlag,
@@ -625,18 +588,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn body measurements OFF'
                         : 'Turn body measurements ON',
                     () => _toggleBodyMeasurements(),
-                  ),
-                  _btn(
-                    GoalChangeStampFlag.enabled
-                        ? 'Turn goal-change stamp OFF'
-                        : 'Turn goal-change stamp ON',
-                    () => _toggleGoalChangeStamp(),
-                  ),
-                  _btn(
-                    OneForecastFlag.enabled
-                        ? 'Turn one forecast sentence OFF'
-                        : 'Turn one forecast sentence ON',
-                    () => _toggleOneForecast(),
                   ),
                   _btn(
                     CaptainsLogFlag.enabled

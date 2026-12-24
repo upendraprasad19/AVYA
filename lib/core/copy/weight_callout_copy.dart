@@ -11,6 +11,12 @@
 // the rule calls beyond 3.0 kg can never print "3.0", and one it calls inside can
 // never print "3.1". This file imports nothing from `lib/features` (the caller
 // computes the tenths), and a test pins both.
+/// The sentence of the goal reached: the Home chart footer's row and the one
+/// forecast's `reached` kind print this ONE constant. It lives here, not in
+/// `goal_forecast.dart`, because only `goal_forecast_view.dart` may import the
+/// forecast (the import scan of `athlete_state_registry_test.dart`).
+const String kGoalReachedSentence = "You've reached your goal weight!";
+
 class WeightCalloutCopy {
   WeightCalloutCopy._();
 
@@ -22,9 +28,8 @@ class WeightCalloutCopy {
 
   /// The target as the Maintain lines print it: whole when it is whole to the
   /// tenth ("75"), else one decimal ("74.8"). Precondition: `target > 0` and
-  /// finite; anything else prints the empty string (the callout never reaches it:
-  /// `projectionCalloutKind` returns `none` for a non-positive or non-finite
-  /// target).
+  /// finite; anything else prints the empty string (the forecast never reaches it:
+  /// `validateTargetWeight` calls a non-positive or non-finite target `missing`).
   static String targetLabel(double target) {
     if (!target.isFinite || target <= 0) return '';
     final t = (target * 10).round();

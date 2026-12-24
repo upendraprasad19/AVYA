@@ -1,6 +1,6 @@
 // AS1b3 (OI-711): the ONE forecast sentence as a line with an icon, drawn
-// where the Weekly Report's weight card drew its projection callout. Built
-// only with `enable_one_forecast` ON (`WeightProjectionLine` returns it).
+// as the footer of the Weekly Report's weight card (the card's old projection
+// callout is gone).
 // Plan docs/plans/athlete-state-as1b3.md, Design 3 (S4).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
