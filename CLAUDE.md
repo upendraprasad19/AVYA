@@ -2,7 +2,7 @@
 
 Rules for Claude Code in this repository.
 
-> **Scope:** every session and every subagent loads this file, so it holds only rules that bind everywhere, one short sentence each. Reasons, incidents and measurements, mostly: `docs/architecture/process-invariants-detail.md` (§4.3, 4.4, 4.10, 4.12, 4.13), `docs/architecture/hooks.md` (§0, §7), `docs/playbook/common-pitfalls.md` (§4.9). Per-feature rules: nested `lib/.../CLAUDE.md`. Section and rule numbers are cited all over the repo: never renumber. No gate or test counts here (derive them).
+> **Scope:** every session and every subagent loads this file, so it holds only rules that bind everywhere, one short sentence each. Reasons, incidents and measurements, mostly: `docs/architecture/process-invariants-detail.md` (§4.3, 4.4, 4.10, 4.12, 4.13), `docs/architecture/hooks.md` (§0, §7), `docs/playbook/common-pitfalls.md` (§4.9). Per-feature rules: nested `lib/.../CLAUDE.md` and, by topic, `<folder>/.claude/rules/*.md`. Section and rule numbers are cited all over the repo: never renumber. No gate or test counts here (derive them).
 
 ---
 
@@ -287,7 +287,7 @@ A batch that surfaced a new bug-class, red flag or anti-pattern adds it to the m
 | Topic | Path |
 |---|---|
 | Train / nutrition / home / ai_coach / onboarding / auth / profile | `lib/features/<feature>/CLAUDE.md` |
-| WriteServices, sync fan-out, Hive contracts | `lib/core/services/CLAUDE.md` |
+| WriteServices, sync fan-out, Hive contracts | `lib/core/services/CLAUDE.md`; its rules by topic: `lib/core/services/.claude/rules/<topic>.md`, loaded by the code file you open |
 | Plan generator V4; Wardroom design system | `lib/shared/repositories/plan_engine/CLAUDE.md`; `lib/shared/widgets/wardroom/CLAUDE.md` |
 | Edge Functions + AI architecture; migrations | `supabase/functions/CLAUDE.md`; `supabase/migrations/CLAUDE.md` |
 | AI / sync / database / subscription / payment / business rules / test charter | `docs/architecture/{ai,sync,database,subscription,payment,business-rules,functionality-flow}.md` |

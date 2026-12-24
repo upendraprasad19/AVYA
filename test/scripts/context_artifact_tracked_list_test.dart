@@ -41,6 +41,8 @@ const _pinned = <String>{
   'lib/shared/repositories/plan_engine/CLAUDE.md',
   'supabase/migrations/CLAUDE.md',
   'lib/features/onboarding/CLAUDE.md',
+  'lib/features/nutrition/CLAUDE.md',
+  'lib/features/home/CLAUDE.md',
 };
 
 void main() {
