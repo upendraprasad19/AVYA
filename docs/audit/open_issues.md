@@ -4901,7 +4901,7 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 ## OI-300 — Progress Review: a grounded, coach-generated multi-month review (new progress-review EF + progress_reviews table + Reports entry) replacing the Predictions row
 
 - **Status**: OPEN
-- **Blocked on**: the server part AS6c is built and switched off (2026-12-24, branch `as6c-progress-review-server`, plan `docs/plans/athlete-state-as6c-progress-review-server.md`): the table and `progress-review` from our own sentences, without an AI model. Open: AS6d (the server's safety checks and the model), AS6e (the screen, the card, the free unlock), then the flip with its own go.
+- **Blocked on**: the server part AS6c is built and switched off (2026-12-24, branch `as6c-progress-review-server`, plan `docs/plans/athlete-state-as6c-progress-review-server.md`): the table and `progress-review` from our own sentences, without an AI model. AS6d-1, the server's own safety check, is built (2026-12-24, plan `docs/plans/athlete-state-as6d-review-safety.md`; not deployed). Open: AS6d-2 (the sync half of OI-306), who writes the words (the founder; recommended: our own sentences, no AI model), AS6e (the screen, the card, the free unlock, and the five points at the end of that plan's section 5: the list of earlier reviews asks the safety rule too, no automatic retry of a 503, a setting that turns weight talk off, two or three wordings for each fact, the button to the coach), then the flip with its own go.
 - **Verified**: 2026-10-03: the only multi-period report is `weekly-report` (7-day window, `weekly-report/index.ts:~166`); Reports offers `WeeklyReportCard` + the Predictions row (`profile_content.dart:~299-345`); chat runs thinking off and only `weekly-report` turns it on (`ai.md:114`).
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `coach-progress-review`
 - **Why**: a user six months in has no way to get a whole-journey verdict whose numbers are traceable to their data.
@@ -8043,3 +8043,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
 - **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a and AS6b-2b, the nightly chat memory: built on branch `as6b2a-chat-archive` (OI-398 closes with the deploy of the first). AS6b-1 (the coach knows the open suggestion), AS6b-1b (its card under the reply) and AS6b-3 (the weekly report beside the 7 days before): written, they follow in the branch of AS6a
 - **Tier**: L (Edge Functions, prompts)
+
+## OI-740 — A meal deleted or taken back comes to life again when the answer to its push was lost
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-24, by running it on the two-device harness of `test/sync/` with a remote that stores the put and then throws: 400 kcal are back on BOTH devices, for LOG AGAIN with UNDO and for an ordinary log followed by a delete alike. Not seen live
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `meal-history-by-day`
+- **Found**: the code review of PR 637 (`docs/reviews/dc7c2aa9f-review.md`, finding 4)
+- **Symptom**: a meal the user deleted (or took back with UNDO) is there again after the next sync, on every device. It needs the server to have stored the push while its answer never arrived (`kNslotRpcTimeout`, 10 s, or the connection dropped), and the delete before the next successful pass. LOG AGAIN with UNDO makes "log, push, remove" more common.
+- **Cause**: `NslotEngine._pushSlot` (`lib/core/services/sync/nutrition_slot_engine.dart`) writes the ledger only from an answer. After a lost one the ledger does not know the entry; the next put or pull finds it in the cloud row, not on the device and not in the base, which the merge reads as "new from another device".
+- **Fix** (the plan chooses): remember the entry ids and signatures about to be sent BEFORE the RPC, durably, and let the merge treat a cloud entry that is in that set and gone locally as deleted here. The tests: the lost answer, then a delete; the delete while the put is out; a real other device adding a meal at the same time (it must stay).
+- **Tier**: L (sync).

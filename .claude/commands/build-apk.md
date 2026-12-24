@@ -496,7 +496,7 @@ if [ "$SHA" != "$(git rev-parse origin/main 2>/dev/null)" ]; then
   # -> run the normal gates; do NOT skip.
 fi
 # 2. Best-effort CI confirmation (authoritative when gh is available).
-CI=$(gh run list --branch main --json headSha,conclusion --limit 20 \
+CI=$(gh run list --branch main --workflow "Test & Analyze" --json headSha,conclusion --limit 20 \
        --jq "[.[] | select(.headSha==\"$SHA\")][0].conclusion" 2>/dev/null || true)
 ```
 

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../constants/app_constants.dart';
 import '../utils/ist_date.dart';
+import '../utils/meal_card_slot.dart';
 import '../../features/home/providers/home_provider.dart'
     show aiInsightProvider, nutritionSummaryProvider, recentFoodLogsProvider;
 import '../../features/nutrition/providers/nutrition_provider.dart'
@@ -1137,6 +1138,7 @@ class NutritionWriteService {
       case NutritionWriteSource.manualSearch:
       case NutritionWriteSource.barcode:
       case NutritionWriteSource.savedMealRelog:
+      case NutritionWriteSource.mealRelog:
       case NutritionWriteSource.prelog:
         return null; // free unlimited
     }
@@ -2251,4 +2253,178 @@ class NutritionWriteService {
   @visibleForTesting
   static String? counterFeatureForSource(NutritionWriteSource s) =>
       instance._counterFeatureForSource(s);
+
+  // ---- Log a past meal again (docs/plans/meal-history-by-day.md) ----------
+
+  /// Test seam: called right after the write of [relogMeals] or [undoRelog]; a
+  /// throw stands for "Hive threw after committing" (compaction).
+  @visibleForTesting
+  static void Function()? debugAfterRelogWriteForTests;
+
+  /// The rows that log [sources] again on [todayKey], by their new key. Pure;
+  /// the writer and the slot-sync test harness both call it.
+  ///
+  /// The STORED totals are copied, so a hand edit survives (recomputing them
+  /// from the foods, as [logMeal] does, would lose it). So are the unknown
+  /// markers: the entry's own set is taken as it is, because a value the user
+  /// has typed since is known although its foods still carry the marker.
+  /// Every source must be [canRelog].
+  static Map<String, Map<String, dynamic>> relogRows({
+    required List<Map<String, dynamic>> sources,
+    required String todayKey,
+    required String nowIso,
+    required String Function() newEntryId,
+    required bool Function(String key) taken,
+  }) {
+    num total(Map<String, dynamic> row, String key) {
+      final v = row[key];
+      return v is num ? v : 0;
+    }
+
+    final out = <String, Map<String, dynamic>>{};
+    for (final src in sources) {
+      final slot = mealCardSlotOf(src);
+      final mealType = slot == 'snack' ? 'snacks' : slot;
+      final items = [
+        for (final e in src['items'] as List)
+          relogItem(readFoodItem(e)!).toMap(),
+      ];
+      final key = destinationKeyFor(todayKey, mealType, items,
+          (k) => out.containsKey(k) || taken(k));
+      out[key] = withEntryUnknown({
+        'id': key,
+        'log_key': key,
+        'date': todayKey,
+        'meal_type': mealType,
+        for (final t in const [
+          'total_calories',
+          'total_protein',
+          'total_carbs',
+          'total_fat',
+          'total_fiber',
+        ])
+          t: total(src, t),
+        'items': items,
+        'source': NutritionWriteSource.mealRelog.name,
+        'logged_at': nowIso,
+        'created_at': nowIso,
+        'entry_id': newEntryId(),
+      }, normalizeUnknownFields(src[kEntryUnknownKey]));
+    }
+    return out;
+  }
+
+  /// Logs the meals under [logKeys] again today, each into its own slot: all
+  /// of them in one `putAll`, or none. The receipt takes them back
+  /// ([undoRelog]). Spends no counter.
+  Future<({WriteResult result, RelogReceipt? receipt})> relogMeals(
+      {required List<String> logKeys}) async {
+    var keys = const <String>[];
+    RelogReceipt? receipt;
+    try {
+      final box = HiveService.instance.nutritionBox;
+      final sources = <Map<String, dynamic>>[];
+      for (final k in logKeys) {
+        final raw = box.get(k);
+        if (raw is! Map || !canRelog(raw)) {
+          return (
+            result: WriteResult.fail('relogMeals: $k cannot be logged again'),
+            receipt: null,
+          );
+        }
+        sources.add(Map<String, dynamic>.from(raw));
+      }
+      if (sources.isEmpty) {
+        return (
+          result: WriteResult.fail('relogMeals: nothing to log'),
+          receipt: null,
+        );
+      }
+      final rows = relogRows(
+        sources: sources,
+        todayKey: istTodayStr(),
+        nowIso: nowWall().toUtc().toIso8601String(),
+        newEntryId: _entryIdGen.v4,
+        taken: box.containsKey,
+      );
+      rows.values.forEach(_clampMealPayload);
+      keys = rows.keys.toList();
+      receipt = RelogReceipt(
+        entryIds: {for (final r in rows.values) r['entry_id'] as String},
+        at: undoNow(),
+      );
+      // The choice of the keys and this put have no `await` between (OI-493).
+      await box.putAll(rows);
+      debugAfterRelogWriteForTests?.call();
+      _afterMoveItemWrite();
+      return (result: WriteResult.ok(keys.first), receipt: receipt);
+    } catch (e, st) {
+      debugPrint('[NutritionWriteService] relogMeals failed: $e\n$st');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'nutrition_write_service_relog_meals'));
+      // Written although Hive threw (see [moveMealItem]): a success, or the
+      // user would tap again and log the meal twice.
+      if (_relogKeysAre(keys, present: true)) {
+        _afterMoveItemWrite();
+        return (result: WriteResult.ok(keys.first), receipt: receipt);
+      }
+      return (
+        result: WriteResult.fail('relogMeals failed: $e'),
+        receipt: null,
+      );
+    }
+  }
+
+  /// Takes a [relogMeals] back: removes the rows it added, wherever they were
+  /// moved since, and returns how many (one FOOD moved out of a row is an entry
+  /// of its own by then and stays). Nothing once [kUndoWindow] has passed
+  /// or the clock was set back. No `recent_deletes` line (the meal was never
+  /// eaten) and the UNDO of a deleted meal is left alone. Never throws.
+  Future<int> undoRelog(RelogReceipt receipt) async {
+    final age = undoNow().difference(receipt.at);
+    if (age.isNegative || age > kUndoWindow) return 0;
+    var keys = const <String>[];
+    try {
+      final box = HiveService.instance.nutritionBox;
+      keys = [
+        for (final k in box.keys)
+          if (k is String)
+            if (box.get(k) case final Map row
+                when receipt.entryIds.contains(row['entry_id']))
+              k,
+      ];
+      if (keys.isEmpty) return 0;
+      await box.deleteAll(keys);
+      debugAfterRelogWriteForTests?.call();
+      _afterMoveItemWrite();
+      return keys.length;
+    } catch (e, st) {
+      debugPrint('[NutritionWriteService] undoRelog failed: $e\n$st');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'nutrition_write_service_undo_relog'));
+      if (!_relogKeysAre(keys, present: false)) return 0;
+      _afterMoveItemWrite();
+      return keys.length;
+    }
+  }
+
+  /// Whether every one of [keys] is (or is not) in the box; false for none,
+  /// and when the box cannot be read.
+  static bool _relogKeysAre(List<String> keys, {required bool present}) {
+    if (keys.isEmpty) return false;
+    try {
+      final box = HiveService.instance.nutritionBox;
+      return keys.every((k) => box.containsKey(k) == present);
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/// What one [NutritionWriteService.relogMeals] added.
+class RelogReceipt {
+  const RelogReceipt({required this.entryIds, required this.at});
+
+  final Set<String> entryIds;
+  final DateTime at;
 }

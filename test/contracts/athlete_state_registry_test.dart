@@ -24,6 +24,8 @@ const _forecastHome = 'lib/features/profile/services/goal_forecast.dart';
 const _viewHome = 'lib/features/profile/services/goal_forecast_view.dart';
 const _providerHome =
     'lib/features/profile/providers/goal_forecast_provider.dart';
+// AS6d-1 (OI-300): the review's safety flags read the trend and the weight.
+const _reviewSafetyHome = 'lib/features/profile/services/review_safety.dart';
 const _ruleHomes = <String, String>{
   'weightTrend': _trendHome,
   'forecastWeightKg': _forecastHome,
@@ -64,10 +66,11 @@ const _ruleFileImporters = <String, Set<String>>{
     _logTextHome,
     _burnHome,
     _burnCardHome, // AS4a-4: the least movement the app calls one
+    _reviewSafetyHome,
   },
   'daily_burn.dart': {_burnProviderHome, _logHome, _logTextHome, _burnCardHome},
   'daily_burn_provider.dart': {_logProviderHome, _proposalsHome},
-  'goal_forecast.dart': {_viewHome},
+  'goal_forecast.dart': {_viewHome, _reviewSafetyHome},
   // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
   // AS1c pattern (OI-719): the usual training weekdays state a fact too.
   'fact_confidence.dart': {
@@ -975,14 +978,18 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
           reason: '$home no longer defines $name');
     });
     // The view calls all four rules; no other file calls any, but the daily
-    // burn, which reads the weight trend (AS4a-1).
+    // burn, which reads the weight trend (AS4a-1), and the review's safety
+    // flags, which read it and the current weight (AS6d-1).
     final view = _strip(lib[_viewHome]!);
     for (final name in _ruleHomes.keys) {
       expect(RegExp('\\b$name\\(').hasMatch(view), isTrue,
           reason: 'the view no longer calls $name: fix the registry row');
     }
-    expect(ruleUsesOutsideHome(Map.of(lib)..remove(_viewHome)),
-        ['$_burnHome: weightTrend']);
+    expect(ruleUsesOutsideHome(Map.of(lib)..remove(_viewHome)), [
+      '$_burnHome: weightTrend',
+      '$_reviewSafetyHome: forecastWeightKg',
+      '$_reviewSafetyHome: weightTrend',
+    ]);
     // The call scan above sees only `name(`. This one sees every spelling.
     expect(ruleFileImportsOutsideAllowlist(lib), isEmpty);
   });
@@ -1026,7 +1033,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
             RegExp(r'\bweightMovementOf\b').hasMatch(_strip(e.value)))
           e.key,
     ]..sort();
-    expect(readers, [_logHome, _burnHome]);
+    expect(readers, [_logHome, _burnHome, _reviewSafetyHome]);
     final lib = _dartSources('lib');
     String collapse(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
     String import(String path) => collapse(

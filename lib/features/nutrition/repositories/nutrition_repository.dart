@@ -432,4 +432,18 @@ class NutritionRepository {
   // _nutritionSyncNamespace constant was unused after the deletion and
   // also removed.
 
+  // ── Meals by day (docs/plans/meal-history-by-day.md) ──────────────
+
+  /// Every stored nutrition value; the pure builders keep only counted rows
+  /// (a day key under `date`, not a saved meal), as for [loadHistoryInputs].
+  List<Object?> nutritionRows() =>
+      _hive.nutritionBox.values.toList(growable: false);
+
+  /// The recorded targets, oldest first.
+  List<TargetEntry> recordedTargets() => TargetHistoryService.read();
+
+  /// The rows the totals of [dayKey] count, a row without a meal type
+  /// included: [mealsForDay] leaves that one out, today's card shows it.
+  List<Map<String, dynamic>> loggedRowsForDay(String dayKey) =>
+      NutritionReadService.instance.loggedRowsForDayKey(dayKey);
 }

@@ -5,21 +5,27 @@
  *
  * Triggers: the app, when the user asks for a review (none yet: AS6e).
  * Input:  { contract_version, findings: [{code, values}], safety_flags: [] }   (contract.ts)
- * Output: { status: "ready", stored, review } | { status: "insufficient_data" } | { status: "disabled" }
+ * Output: { status: "ready", stored, review } | { status: "insufficient_data", reduced? } | { status: "disabled" }
  *     or: { error: <code>, request_id: <8-hex> }   (400 / 401 / 405 / 500 / 503)
  *
  * One review for life for a free user, one per IST month for a PRO user: UNIQUE (user_id, period_key) in
  * `progress_reviews`, one insert that does nothing on a conflict, then the stored row is what everybody gets.
  * A review that is reduced for safety, or that had to leave a finding out, is returned but not stored, so it uses
- * nothing up. The numbers are the app's; no AI model is called here (AS6d brings it, with the server's safety checks).
+ * nothing up. The numbers are the app's; no AI model is called here. Whether goal, weight and food talk is safe is
+ * checked here too, over the server's own copy of the profile and the weigh-ins (AS6d-1, `_shared/review_safety.ts`);
+ * a check that cannot be made is `try_later`.
  *
  * Requires JWT auth (`verify_jwt = true`), checked again with getUser (contract e8a1c3).
  * Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; `DISABLE_PROGRESS_REVIEW=true` turns it off after the switch-on.
- * Plan: docs/plans/athlete-state-as6c-progress-review-server.md
+ * Plans: docs/plans/athlete-state-as6c-progress-review-server.md, athlete-state-as6d-review-safety.md
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { istDateStr } from "../_shared/ist_date.ts";
+import { reviewSafetyFlags } from "../_shared/review_safety.ts";
+import { addDaysToKey } from "../_shared/schedule_rows.ts";
 import { readProState } from "../_shared/subscription.ts";
+import { weighIns } from "../_shared/weight_change.ts";
+import { TREND_WINDOW_DAYS } from "../_shared/weight_trend.ts";
 import { composeReview } from "./compose.ts";
 import { type Finding, parseRequest } from "./contract.ts";
 
@@ -33,14 +39,31 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-/** Whether the server's own data says that goal and weight talk is safe for this user. */
-export type ServerSafety = (userId: string) => Promise<"clear" | "flagged" | "unknown">;
-
-/** AS6d replaces this with the real checks. Until then no review can hold goal or weight talk, or be stored. */
-export const serverSafety: ServerSafety = () => Promise.resolve("unknown");
-
 // deno-lint-ignore no-explicit-any
 type Client = any;
+
+/** Whether the server's own data says that goal and weight talk is safe for this user. */
+export type ServerSafety = (userId: string, client: Client, today: string) => Promise<"clear" | "flagged" | "unknown">;
+
+/**
+ * The app's safety rule over the server's copy of the profile and of the last 28 days of weigh-ins (AS6d-1): a flag that
+ * a faulty or old app version forgets is found here. `unknown` = there is no profile. A read that fails throws.
+ */
+export const serverSafety: ServerSafety = async (userId, client, today) => {
+  const from = addDaysToKey(today, 1 - TREND_WINDOW_DAYS);
+  const [profiles, weights] = await Promise.all([
+    client.from("user_profile").select("date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal")
+      .eq("user_id", userId).limit(1),
+    // One a day (unique index), so 28 at most.
+    client.from("weight_logs").select("date, weight_kg").eq("user_id", userId).gte("date", from).lte("date", today).limit(100),
+  ]);
+  if (profiles.error || weights.error) {
+    throw new StoreError(`safety read ${(profiles.error ?? weights.error).code || "failed"}`);
+  }
+  const profile = profiles.data?.[0];
+  if (!profile) return "unknown";
+  return reviewSafetyFlags(profile, weighIns(weights.data ?? []), today).length === 0 ? "clear" : "flagged";
+};
 
 export interface Deps {
   client: Client;
@@ -103,10 +126,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     let safe = parsed.flags.length === 0;
     if (safe) {
       try {
-        safe = (await (deps.safety ?? serverSafety)(userId)) === "clear";
-      } catch (_) {
-        safe = false;
+        // Which flag it was stands nowhere, not in the log either.
+        facts.server_safety = await (deps.safety ?? serverSafety)(userId, deps.client, today);
+      } catch (e) {
+        facts.error = e instanceof StoreError ? e.message : "safety read failed";
+        return answer(503, { error: "try_later" }, "safety_read_failed");
       }
+      safe = facts.server_safety === "clear";
     }
     facts.reduced = !safe;
     facts.flags = parsed.flags.length;
@@ -150,7 +176,7 @@ function unstored(
   const review = composeReview(findings, { reduced });
   return review
     ? answer(200, { status: "ready", stored: false, review }, "not_stored")
-    : answer(200, { status: "insufficient_data" }, "insufficient_data");
+    : answer(200, { status: "insufficient_data", ...(reduced ? { reduced: true } : {}) }, "insufficient_data");
 }
 
 async function readStored(client: Client, userId: string, periodKey: string): Promise<Record<string, unknown> | null> {

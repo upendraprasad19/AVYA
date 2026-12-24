@@ -74,6 +74,8 @@ Our sentences and next steps contain no digit and no number word: every number t
 
 Flags from the device: `minor`, `age_unknown`, `underweight_now`, `underweight_target`, `safety_unknown`, `rapid_loss`, `very_low_intake`. Any of them, or a server check that does not say "clear" (a failure included), makes the review **reduced**: no finding of the groups `goal`, `weight`, `logging` and `protein` (no forecast, no weight talk, no remark about eating; the last two since the code review), and not stored.
 
+(AS6d-1, 2026-12-24, changes two things here: the real check exists, and a check that fails is `try_later`, not a reduced review. Plan `athlete-state-as6d-review-safety.md`, section 3.)
+
 The server check is a function passed in. In this landing the real one always answers `unknown`, so until AS6d replaces it every review of the live function would be reduced and nothing would be stored, even if the switch were turned on by mistake. The answer says `reduced: true`, never which flag; the log names the number of flags only.
 
 ## 6. Writing the review
