@@ -8066,3 +8066,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: a food whose name holds a NUL or half a surrogate pair (a broken emoji): Postgres refuses such text, so the push of that meal slot fails every time and the slot is never backed up.
 - **Fix**: clean the name where it is WRITTEN (`FoodItem`), not in the push: the signature reads the name, so a name cleaned only in the push would differ from the stored one and be sent again and again. Old rows need the same cleaning once.
 - **Tier**: M (sync).
+
+## OI-742 — The per-feature rule files are up to three times the root rule file: shorten them like the root one
+
+- **Status**: OPEN
+- **Blocked on**: the founder's go, and open pull requests that edit these files (2026-12-24: 635 `supabase/functions`, 643 `lib/features/profile`); check the open ones again before starting
+- **Verified**: 2026-12-24, by size: 699 KB in 13 files; `supabase/functions` 106 KB, `lib/core/services` 100 KB, `lib/features/profile` 87 KB, `nutrition` 78 KB, `ai_coach` 67 KB, `train` 56 KB, `plan_engine` 51 KB. The root file is 35 KB
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `oi-shorter-feature-rules`
+- **Found**: change 4 of the discipline work (PR 646, `docs/plans/shorter-rules.md`, "Not now")
+- **Symptom**: a session that touches a folder loads that folder's `CLAUDE.md` whole, so a fix in sync starts with about 28,000 tokens of rules, much of it history of past incidents. Slower, dearer, and the rule that matters is harder to see.
+- **Sooner than it looks**: `lib/core/services/CLAUDE.md` stands at +41.5% over its recorded size (70,971 bytes). `scripts/check_context_artifact_budget.dart` BLOCKS every commit of every session at +50% (106,456 bytes), 6 KB away. So start with this file.
+- **Fix**: as done for the root file (51 to 35 KB): each rule in one short sentence, history moved word for word into the matching `docs/architecture/*-detail.md`, headings and numbers unchanged, tests that read the file's text searched first, two independent comparisons of old against new, then one check of the new text against the code. One file per pull request; the recorded size updated for that file only.
+- **Tier**: L (rule files); no app code.
