@@ -312,3 +312,12 @@ Plan `docs/plans/custom-food-adopt-cloud-edit.md` v3. A device that HOLDS a cust
 - **One stall budget**: `adoptCloudApprovedFoods` and `adoptCloudFoodEdits` share ONE `.timeout(customItemRequestTimeout)` wrapper; a timeout in the first means the second never starts that pass. A late run after the timeout is safe (it re-reads the keys, owner, queue inside the lock and refuses a stale baseline).
 - **Stated limits**: two devices that edit one food before syncing, the one that pushes second wins; a cleared index adopts nothing and the next full push can overwrite another device's edit (as today); a food another device deleted is not removed here (OI-580); a push pass that began before an adoption compares against its own snapshot and can push content equal to the cloud (the restore is not inside `_customItemsSlot`; taking it would stall behind a long pass and risks a deadlock across the restore callers); a rename onto another food's name waits for the next restore and a true name swap never adopts; an id with two keys of different content is never adopted.
 - **Switch** `disable_custom_food_adopt_edit` (`SyncFlags.customFoodAdoptEditEnabled`, opt-out, read in exactly two places: `adoptCloudFoodEdits` and the first-time record; pinned by `custom_food_adopt_edit_switch_reads_test.dart`; removal OI-640). The adoption also honours `customFoodEditSyncEnabled`.
+
+## ScheduleHybridRepairMigrator: the duplicated sentence (merged 2026-12-24, OI-742)
+
+_The file said this twice in a row (old lines 126 to 129, verbatim). `.claude/rules/schedule.md` keeps the first sentence and the longer second form._
+
+`swapScheduledDays` (`workout_write_service.dart`) is the day-swap engine's one atomic write (`WriteSource.daySwap`, two-date lock, all-four-keys-or-none); its `carriesArrangement` helper is the sole decider of when `upsertScheduled` carries an `arranged_at_ms` stamp forward. `ScheduleHybridRepairMigrator` is a ONE-TIME PER-USER repair gated by `workoutBox['hybrid_schedule_repair_v1_done']` (NOT `migrationBox`, which is one shared box per device).
+repair gated by `workoutBox['hybrid_schedule_repair_v1_done']` — deliberately NOT `migrationBox`
+(a single shared box opened once per device), because `workoutBox` is opened per-user via
+`HiveUserSession.openForUser`, so a second account signing into the same device is repaired too.

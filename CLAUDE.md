@@ -287,7 +287,7 @@ A batch that surfaced a new bug-class, red flag or anti-pattern adds it to the m
 | Topic | Path |
 |---|---|
 | Train / nutrition / home / ai_coach / onboarding / auth / profile | `lib/features/<feature>/CLAUDE.md` |
-| WriteServices, sync fan-out, Hive contracts | `lib/core/services/CLAUDE.md` |
+| WriteServices, sync fan-out, Hive contracts | `lib/core/services/CLAUDE.md`; its rules by topic: `lib/core/services/.claude/rules/<topic>.md`, loaded by the code file you open |
 | Plan generator V4; Wardroom design system | `lib/shared/repositories/plan_engine/CLAUDE.md`; `lib/shared/widgets/wardroom/CLAUDE.md` |
 | Edge Functions + AI architecture; migrations | `supabase/functions/CLAUDE.md`; `supabase/migrations/CLAUDE.md` |
 | AI / sync / database / subscription / payment / business rules / test charter | `docs/architecture/{ai,sync,database,subscription,payment,business-rules,functionality-flow}.md` |
