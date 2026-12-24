@@ -33,6 +33,8 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show FunctionException, FunctionResponse;
 
+import '../helpers/pump_until.dart';
+
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
   _FakePathProvider(this._tmp);
@@ -239,9 +241,9 @@ void main() {
     // ── Save keeps the exact per-100 value (300 kcal / 150 g = 200) ─────
     await tester.ensureVisible(find.text('Save Custom Food'));
     await tester.tap(find.text('Save Custom Food'));
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
-    await tester.pumpAndSettle();
+    await pumpUntil(
+        tester, () => find.text('Save Custom Food').evaluate().isEmpty,
+        what: 'the save');
     final saved = HiveService.instance.customBox.values
         .map((v) => Map<String, dynamic>.from(v as Map))
         .where((m) => m['name'] == 'Dal')

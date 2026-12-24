@@ -224,9 +224,11 @@ void main() {
         expect(rankCalls, 1);
         await settle();
 
+        // Later than the first: closing the boxes takes 0.3 s on a busy machine.
+        DayRolloverObserver.spreadRoll = () => 0.005; // 3 s
         await midnight();
         await HiveUserSession.closeAll();
-        await Future<void>.delayed(const Duration(milliseconds: 600));
+        await Future<void>.delayed(const Duration(milliseconds: 3300));
         expect(rankCalls, 1, reason: 'signed out in between');
       });
     });
