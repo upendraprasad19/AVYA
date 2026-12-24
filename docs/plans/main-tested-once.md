@@ -86,3 +86,8 @@ Round 1 (2026-12-24): 0 P0, 2 P1 (tests that pin `analyze` and `supabase-tests` 
 except the tree annotation (section 4); its proposal to reuse `evaluateCheckRuns` replaced the run lookup.
 Round 2 (2026-12-24): rule found sound; 2 P1 (the pins of the shape test not listed, how the two lines become outputs), 6 P2 (leg count, the MIRROR list, what proves the core, old checks of another base, the delay), P3s. All adopted; GitHub's semantics, which it could not quote,
 are shown by the throwaway workflow of section 6.
+
+## 8. Mutations
+
+29 on the final code, run on GitHub 2026-12-24 (`sh scripts/remote_mutants.sh`, its first real use; run 51560632414): `result: all-caught`, 16 minutes, nothing on the VPS.
+Two in the workflow (the job's minutes, one right removed) were run here: one test red each. The code review's 24 are in its own file.
