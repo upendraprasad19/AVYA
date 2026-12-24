@@ -155,6 +155,10 @@ void main() {
         reviewSentence((code: 'x', text: text, values: values), metric: true);
     expect(of('No place.', {}), 'No place.');
     expect(of('{{new_thing}}', {'new_thing': 3}), isNull);
+    // A place in another form, or a name that looks like one.
+    expect(of('{{ lift }} improved.', {'lift': 'Row'}), isNull);
+    expect(of('{{per-week}} a week', {'per_week': 1}), isNull);
+    expect(of('{{lift}} improved.', {'lift': '{{date}} row'}), isNull);
     expect(of('{{lift}} and {{date}}', {'lift': 'Row'}), isNull);
     expect(of('{{date}} and {{lift}}', {'lift': 'Row'}), isNull);
     for (final (name, value) in <(String, Object?)>[

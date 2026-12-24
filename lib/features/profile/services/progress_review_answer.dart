@@ -32,7 +32,8 @@ class ReviewDoc {
   final bool reduced;
   final List<ReviewLine> wins, watchouts, notes, next;
 
-  /// Null for a review that was not stored.
+  /// Null for a review that was not stored, and for a period this app does not
+  /// know.
   final String? periodKey;
   final DateTime? createdAt;
 
@@ -74,7 +75,8 @@ class ReviewDoc {
       watchouts: watchouts,
       notes: notes,
       next: next,
-      periodKey: period is String ? period : null,
+      periodKey:
+          period is String && _period.hasMatch(period) ? period : null,
       createdAt: at is String ? DateTime.tryParse(at) : null,
     );
   }
@@ -169,7 +171,10 @@ ReviewAnswer reviewAnswerOf(Object? data) {
     case 'ready':
       final doc = ReviewDoc.of(data['review']);
       if (doc == null) return later(data['review']) ?? _unreachable;
-      return ReviewWritten(doc, stored: data['stored'] == true);
+      final stored = data['stored'] == true;
+      // Stored, but for no period this app knows: where the user stands says it.
+      if (stored && doc.periodKey == null) return _unreachable;
+      return ReviewWritten(doc, stored: stored);
     case 'state':
       if (data['reduced'] == true) return const ReviewStanding(reduced: true);
       final raw = data['review'], period = data['period'];

@@ -171,7 +171,7 @@ void main() {
     };
     expect([
       for (final e in sources.entries)
-        if (RegExp(r'\(owner: owner, ready: ready\)').hasMatch(e.value)) e.key,
+        if (RegExp(r'FreeReviewYes \w+ =').hasMatch(e.value)) e.key,
     ], [
       'lib/features/profile/widgets/progress_review/free_review_sheet.dart',
     ]);
@@ -232,7 +232,10 @@ void _screen() {
                 path: 'progress-review',
                 builder: (_, _) => const ProgressReviewScreen()),
             GoRoute(
-                path: 'captains-log', builder: (_, _) => const Text('THE LOG')),
+                path: 'captains-log',
+                builder: (context, _) => TextButton(
+                    onPressed: () => context.pop(),
+                    child: const Text('THE LOG'))),
             GoRoute(
                 path: 'edit',
                 builder: (context, _) => TextButton(
@@ -304,7 +307,8 @@ void _screen() {
     ]);
     expect(news.reads, greaterThan(0), reason: "Home's notice has done its work");
     await tap(tester, button('open_log'));
-    expect(find.text('THE LOG'), findsOneWidget);
+    await tap(tester, find.text('THE LOG')); // and back
+    expect(button('open_log'), findsOneWidget);
   });
 
   testWidgets('a free user: the sheet, NOT YET sends nothing, WRITE IT sends '
@@ -389,15 +393,133 @@ void _screen() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the numbers of the sheet are old by the time of the yes: '
-      'nothing is sent', (tester) async {
-    final server = _Server([const ReviewStanding()]);
+  testWidgets('the parts change under the open sheet: it says the new number, '
+      'and the yes is to that', (tester) async {
+    final server = _Server([
+      const ReviewStanding(),
+      ReviewWritten(_doc(period: 'free_lifetime'), stored: true),
+    ]);
     await pump(tester, _facts(), server);
     await tap(tester, button('ask'));
     c.read(facts.notifier).set(_facts(parts: {..._three, ReviewPart.protein}));
+    await tester.pump();
+    expect(find.textContaining('4 of 5 parts are ready today'), findsOneWidget);
     await tap(tester, find.byKey(const Key('free_review_yes')));
+    expect(server.asked, ['status', 'free_review']);
+  });
+
+  testWidgets('a flag, or too little left, under the open sheet: it goes on the '
+      'next frame, and nothing is sent that nobody asked for', (tester) async {
+    for (final (why, now) in <(String, ReviewInputs)>[
+      ('a flag', _facts(flags: ['minor'])),
+      ('two parts', _facts(parts: {ReviewPart.goal, ReviewPart.lifts})),
+      ('a part that failed', _facts(failed: true)),
+      ('the logs away', const ReviewInputsWaiting()),
+    ]) {
+      final server = _Server([const ReviewStanding()]);
+      await pump(tester, _facts(), server);
+      await tap(tester, button('ask'));
+      expect(find.byKey(const Key('free_review_yes')), findsOneWidget);
+      c.read(facts.notifier).set(now);
+      await tester.pump();
+      expect(find.byKey(const Key('free_review_yes')), findsNothing,
+          reason: why);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(server.asked, ['status']);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the screen is left with the sheet open: nothing is sent',
+      (tester) async {
+    final server = _Server([const ReviewStanding()]);
+    await pump(tester, _facts(), server);
+    await tap(tester, button('ask'));
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('free_review_yes')), findsNothing);
+    expect(find.text('PROFILE'), findsOneWidget);
     expect(server.asked, ['status']);
-    expect(find.textContaining('4 of 5 parts are ready.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('what the server said before is not drawn: opened again, the logs '
+      'away and back, a flag that came and went', (tester) async {
+    final done =
+        ReviewStanding(done: true, review: _doc(period: 'free_lifetime'));
+    final server = _Server([done]);
+    await pump(tester, _facts(), server);
+    expect(texts(tester), containsAll(review));
+    void none(String why) {
+      for (final line in review) {
+        expect(find.text(line), findsNothing, reason: why);
+      }
+    }
+
+    for (final (why, away) in <(String, ReviewInputs?)>[
+      ('opened again', null),
+      ('the logs were away', const ReviewInputsWaiting()),
+      ('a flag', _facts(flags: ['minor'])),
+    ]) {
+      final before = server.asked.length;
+      server.hold = Completer();
+      if (away == null) {
+        router.go('/profile');
+        await tester.pumpAndSettle();
+        router.go('/profile/progress-review');
+      } else {
+        c.read(facts.notifier).set(away);
+        await tester.pumpAndSettle();
+        none(why);
+        c.read(facts.notifier).set(_facts());
+      }
+      for (var frame = 0; frame < 4; frame++) {
+        await tester.pump();
+        none('$why, frame $frame');
+      }
+      expect(find.byKey(const Key('review_checking')), findsOneWidget);
+      server.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(server.asked.skip(before), ['status'], reason: why);
+      expect(texts(tester), containsAll(review), reason: why);
+    }
+    // Opened while the logs were away.
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    c.read(facts.notifier).set(const ReviewInputsWaiting());
+    router.go('/profile/progress-review');
+    await tester.pumpAndSettle();
+    final before = server.asked.length;
+    server.hold = Completer();
+    c.read(facts.notifier).set(_facts());
+    await tester.pump();
+    none('opened without logs');
+    server.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(server.asked.skip(before), ['status']);
+    expect(texts(tester), containsAll(review));
+  });
+
+  testWidgets('closed while a review is being written, and opened again: it is '
+      'shown when it is there', (tester) async {
+    final server = _Server([
+      const ReviewStanding(),
+      ReviewWritten(_doc(period: 'free_lifetime'), stored: true),
+    ]);
+    await pump(tester, _facts(), server);
+    await tap(tester, button('ask'));
+    server.hold = Completer();
+    await tap(tester, find.byKey(const Key('free_review_yes')));
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    router.go('/profile/progress-review');
+    await tester.pump();
+    await tester.pump();
+    server.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(server.asked, ['status', 'free_review']);
+    expect(texts(tester), containsAll(review));
   });
 
   testWidgets('another account under the open sheet: it closes, and theirs is '
@@ -532,6 +654,31 @@ void _screen() {
     expect(sent, [
       'progress_review_sentence Bad state: no words for later null',
     ]);
+  });
+
+  testWidgets('a review of which nothing can be said: one line, not an empty '
+      'review', (tester) async {
+    await pump(
+        tester,
+        _facts(),
+        _Server([
+          ReviewStanding(
+              done: true,
+              review: ReviewDoc(
+                  reduced: false,
+                  wins: const [(code: 'later', text: '{{x}}', values: {})],
+                  watchouts: const [],
+                  notes: const [],
+                  next: const [],
+                  periodKey: 'free_lifetime',
+                  createdAt: DateTime.utc(2026, 12, 23, 20))),
+        ]));
+    expect(texts(tester).take(2), [
+      'This version of the app cannot show your review. Update the app to read '
+          'it.',
+      'This was your one free review. It stays here.',
+    ]);
+    expect(find.textContaining('Written on'), findsNothing);
   });
 
   testWidgets('the way back is Profile', (tester) async {

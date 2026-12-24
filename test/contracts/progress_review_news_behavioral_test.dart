@@ -286,6 +286,60 @@ void main() {
       expect(stored(), {'for': 'pro_2026-12', 'on': 'read'});
     });
 
+    test('a record of another period shows nothing before the server has '
+        'answered, and nothing when it does not', () async {
+      for (final (before, answer, shown) in [
+        ('free_lifetime', _pro, true), // PRO since today
+        ('free_lifetime', const ReviewNone(ReviewProblem.unreachable), false),
+        // The server's tier was ahead, the notice of yesterday stands on.
+        ('pro_2026-12', _pro, true),
+      ]) {
+        await HiveService.instance.userBox
+            .put(ReviewNewsStore.key, {'for': before, 'on': '2026-12-23'});
+        pro(before == 'free_lifetime');
+        server
+          ..answer = answer
+          ..hold = Completer();
+        c.invalidate(progressReviewNewsProvider);
+        final look = c.read(progressReviewNewsProvider.notifier).check();
+        expect(c.read(progressReviewNewsProvider), isFalse, reason: before);
+        server.hold!.complete();
+        await look;
+        expect(c.read(progressReviewNewsProvider), shown, reason: '$answer');
+      }
+      expect(stored(), {'for': 'pro_2026-12', 'on': '2026-12-23'});
+    });
+
+    test('an answer after midnight: told today, for three days', () async {
+      server.hold = Completer();
+      final look = c.read(progressReviewNewsProvider.notifier).check();
+      onDay('2026-12-25');
+      server.hold!.complete();
+      await look;
+      expect(stored(), {'for': 'free_lifetime', 'on': '2026-12-25'});
+    });
+
+    test('the switch goes off, or the logs are away again, while the answer is '
+        'on its way: nothing is stored or shown', () async {
+      for (final stop in [
+        () => ProgressReviewFlag.debugSet(false),
+        () async =>
+            SyncService.instance.debugSetRestoreSettledUserIdForTest(null),
+      ]) {
+        await ProgressReviewFlag.debugSet(true);
+        SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+        server.hold = Completer();
+        c.invalidate(progressReviewNewsProvider);
+        final look = c.read(progressReviewNewsProvider.notifier).check();
+        await stop();
+        server.hold!.complete();
+        await look;
+        expect(stored(), isNull);
+        expect(c.read(progressReviewNewsProvider), isFalse);
+      }
+      expect(server.asked, hasLength(2));
+    });
+
     test('not enough, a part that failed, a flag of the phone: nobody is asked; '
         'the logs not back: the next trigger looks again', () async {
       for (final f in <ReviewInputs>[

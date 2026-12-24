@@ -528,8 +528,6 @@ const _kTokenWatchSites = <String, int>{
   // AS6e-3b: 2 = the watch in build() + the read in the guard; build() reads no
   // box (progress_review_news_behavioral_test.dart).
   'lib/features/profile/providers/progress_review_news_provider.dart': 2,
-  // AS6e-1d: the sheet of the free review closes when the account changes.
-  'lib/features/profile/widgets/progress_review/free_review_sheet.dart': 1,
   'lib/features/profile/providers/proposals_provider.dart': 1,
   'lib/features/profile/screens/photo_then_vs_now_screen.dart': 1,
   'lib/features/profile/screens/photo_timeline_viewer.dart': 1,

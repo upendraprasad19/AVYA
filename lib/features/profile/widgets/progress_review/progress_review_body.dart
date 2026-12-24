@@ -175,25 +175,31 @@ class ProgressReviewBody extends StatelessWidget {
         ],
       ];
 
-  Widget _doc(ReviewDoc doc) => Semantics(
-        liveRegion: true,
-        container: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _say(ProgressReviewCopy.written(reviewDayOf(doc, todayKey))),
-            _section('wins', ProgressReviewCopy.wins, doc.wins, large: true),
-            _section('watchouts', ProgressReviewCopy.watchouts, doc.watchouts,
-                large: doc.wins.isEmpty),
-            _section('notes', ProgressReviewCopy.notes, doc.notes),
-            _section('next', ProgressReviewCopy.next, doc.next),
-          ],
-        ),
-      );
+  Widget _doc(ReviewDoc doc) {
+    final wins = _texts(doc.wins), watchouts = _texts(doc.watchouts);
+    final notes = _texts(doc.notes), next = _texts(doc.next);
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // A review of a newer server, of which this app can say nothing.
+          _say([...wins, ...watchouts, ...notes, ...next].isEmpty
+              ? ProgressReviewCopy.unreadable
+              : ProgressReviewCopy.written(reviewDayOf(doc, todayKey))),
+          _section('wins', ProgressReviewCopy.wins, wins, large: true),
+          _section('watchouts', ProgressReviewCopy.watchouts, watchouts,
+              large: wins.isEmpty),
+          _section('notes', ProgressReviewCopy.notes, notes),
+          _section('next', ProgressReviewCopy.next, next),
+        ],
+      ),
+    );
+  }
 
-  /// [large]: the first line is the headline of the review.
-  Widget _section(String key, String title, List<ReviewLine> lines,
-      {bool large = false}) {
+  /// The sentences of [lines] that can be said.
+  List<String> _texts(List<ReviewLine> lines) {
     final texts = <String>[];
     for (final line in lines) {
       final text = reviewSentence(line, metric: metric);
@@ -206,6 +212,12 @@ class ProgressReviewBody extends StatelessWidget {
             reason: 'progress_review_sentence'));
       }
     }
+    return texts;
+  }
+
+  /// [large]: the first line is the headline of the review.
+  Widget _section(String key, String title, List<String> texts,
+      {bool large = false}) {
     if (texts.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

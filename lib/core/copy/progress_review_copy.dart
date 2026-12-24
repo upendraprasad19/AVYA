@@ -74,6 +74,9 @@ class ProgressReviewCopy {
 
   // ── A review ──
   static String written(String day) => 'Written on $day, from your logs.';
+  static const String unreadable =
+      'This version of the app cannot show your review. Update the app to read '
+      'it.';
   static const String wins = 'WHAT WENT WELL';
   static const String watchouts = 'WHAT TO WATCH';
   static const String notes = 'ALSO NOTED';

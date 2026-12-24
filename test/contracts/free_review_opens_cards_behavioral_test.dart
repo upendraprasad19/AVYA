@@ -32,6 +32,7 @@ import 'package:icanbefitter/features/profile/services/free_review_window.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
+import 'package:icanbefitter/features/profile/services/progress_review_view.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
@@ -189,7 +190,11 @@ void main() {
       await say(const ReviewStanding());
       server.answer = ReviewWritten(_doc(), stored: true);
       await c.read(progressReviewProvider.notifier).ask(_inputs,
-          yes: (owner: kTestUserId, ready: 3));
+          yes: (
+            owner: kTestUserId,
+            parts: readyPartsOf(
+                reviewViewOf(_inputs, c.read(progressReviewProvider)))
+          ));
       expect(open(), [_n1, _n3, _n4]);
       c.invalidate(freeReviewOnProvider);
       expect(c.read(freeReviewOnProvider), '2026-12-24');
@@ -237,7 +242,13 @@ void main() {
       await HiveService.instance.userBox.put(FreeReviewDay.key, 'soon');
       c.invalidate(freeReviewOnProvider);
       expect(c.read(freeReviewOnProvider), isNull);
+      // Signed out a moment ago: the boxes are open, the day in them is good.
+      await HiveService.instance.userBox
+          .put(FreeReviewDay.key, istTodayStr());
+      c.invalidate(freeReviewOnProvider);
+      expect(c.read(cardRightsProvider).reviewOpen, isTrue);
       c.read(token.notifier).set('<anon>');
+      expect(c.read(freeReviewOnProvider), isNull);
       expect(c.read(cardRightsProvider).reviewOpen, isFalse);
     });
 

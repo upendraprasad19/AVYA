@@ -7,6 +7,8 @@ review_rounds: 1
 tier: ship_dark_build
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/d43624915-review.md
 ---
 
 # Plan-review record: AS6e-1d, AS6e-3a and AS6e-3b (the screen of the Progress Review, what the free one opens, and Home's word that one can be written)

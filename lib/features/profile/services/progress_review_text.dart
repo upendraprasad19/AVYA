@@ -24,7 +24,8 @@ String? reviewSentence(ReviewLine line, {required bool metric}) {
     whole = whole && value != null;
     return value ?? '';
   });
-  return whole ? text : null;
+  // A place in another form is one nobody filled.
+  return whole && !text.contains('{{') ? text : null;
 }
 
 String? _valueOf(String name, Object? v, bool metric) => switch ((name, v)) {

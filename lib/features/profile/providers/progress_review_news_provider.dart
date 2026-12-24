@@ -89,8 +89,10 @@ class ProgressReviewNewsNotifier extends Notifier<bool> {
         !reviewCanBeAsked(facts, reduced: false)) {
       return;
     }
-    state = stands;
-    if (covered) return;
+    if (covered) {
+      state = stands;
+      return;
+    }
     final owner = _token!;
     final reads = _reads;
     final answer = await ref
@@ -103,7 +105,10 @@ class ProgressReviewNewsNotifier extends Notifier<bool> {
     if (answer.done || _reads != reads) {
       _write((period: answer.period, on: kReviewNewsRead));
     } else if (news?.period != answer.period) {
-      _write((period: answer.period, on: today));
+      _write((period: answer.period, on: istTodayStr()));
+    } else {
+      // The phone holds the tier behind the server's: the record was right.
+      state = reviewNewsShows(news, istTodayStr());
     }
   }
 

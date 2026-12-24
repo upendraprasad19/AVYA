@@ -501,6 +501,8 @@ paths:
   - { glob: "lib/features/train/services/chosen_training_days.dart", tier: account }   # AS5b-2: the weekdays the plan builders and the hold week use
   - { glob: "lib/features/profile/providers/proposals_provider.dart", tier: account }   # AS3a: the open proposals every mount reads; AS3b-2: free or PRO, and the stopped ones
   - { glob: "lib/features/profile/providers/card_rights_provider.dart", tier: account }   # AS6e-3a: PRO, the free correction, the free review: who gets which suggestion
+  - { glob: "lib/features/profile/services/proposal_catalogue.dart", tier: account }   # AS6e-3a: `availableTo`, who can get which suggestion
+  - { glob: "lib/features/profile/widgets/proposal_cards.dart", tier: account }   # AS6e-3a: the accept that asks no gate for what a user without PRO gets
   - { glob: "lib/features/profile/services/free_review_window.dart", tier: account }   # AS6e-3a: the 14 days of the free review and the one read and write of its day
   - { glob: "lib/features/profile/providers/progress_review_news_provider.dart", tier: account }   # AS6e-3b: writes the user's record of what Home told (token, owner and restore-marker guard)
   - { glob: "lib/features/profile/services/review_news.dart", tier: account }   # AS6e-3b: the one read and write of userBox progress_review_news

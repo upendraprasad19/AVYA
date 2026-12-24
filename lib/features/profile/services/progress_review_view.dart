@@ -70,8 +70,14 @@ typedef ReviewView = ({
   bool busy,
 });
 
-/// The yes to the sheet: whose it was, and how many parts the sheet named.
-typedef FreeReviewYes = ({String owner, int ready});
+/// The yes to the sheet: whose it was, and which parts were ready in it.
+typedef FreeReviewYes = ({String owner, String parts});
+
+/// The parts of a [FreeReviewYes], as text: two sets are never equal.
+String readyPartsOf(ReviewView view) => [
+      for (final p in ReviewPart.values)
+        if (view.ready.contains(p)) p.name,
+    ].join(' ');
 
 /// The one rule for the button. A failed part would be a hole in the review of a
 /// lifetime.

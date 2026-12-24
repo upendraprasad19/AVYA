@@ -31,6 +31,11 @@ class ProgressReviewScreen extends ConsumerStatefulWidget {
 }
 
 class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
+  /// The server has been asked since this screen opened, and since the facts
+  /// were last missing or flagged. What it said before that is not drawn: it may
+  /// say less now.
+  bool _asked = false;
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +44,8 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
 
   ReviewInputs get _inputs => ref.read(progressReviewInputsProvider);
 
+  static bool _free(ReviewInputs i) => i is ReviewInputsRead && i.flags.isEmpty;
+
   void _openAfterFrame() =>
       WidgetsBinding.instance.addPostFrameCallback((_) => _open());
 
@@ -46,19 +53,17 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
     if (!mounted) return;
     // Home's notice has done its work.
     ref.read(progressReviewNewsProvider.notifier).markRead();
+    _asked = _free(_inputs);
     ref.read(progressReviewProvider.notifier).open(_inputs);
   }
 
   /// A free user is asked first, with the numbers of this moment. The notifier
   /// decides: without a yes, or with one to anything else, nothing is sent.
   Future<void> _ask() async {
-    final state = ref.read(progressReviewProvider);
-    final view = reviewViewOf(_inputs, state);
-    final owner = state.owner;
-    final yes = view.asksFirst && owner != null
-        ? await askForFreeReview(context, owner: owner, view: view)
-        : null;
-    if (!mounted) return;
+    final view = reviewViewOf(_inputs, ref.read(progressReviewProvider));
+    final yes = view.asksFirst ? await askForFreeReview(context) : null;
+    // A sheet that went by itself is no request for another kind of review.
+    if (!mounted || view.asksFirst && yes == null) return;
     await ref.read(progressReviewProvider.notifier).ask(_inputs, yes: yes);
   }
 
@@ -72,7 +77,20 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
     final inputs = ref.watch(progressReviewInputsProvider);
     final state = ref.watch(progressReviewProvider);
     ref.watch(userProfileProvider.select((p) => p[kUnitsSystemKey]));
-    final view = reviewViewOf(inputs, state);
+    final free = _free(inputs);
+    if (!free) _asked = false;
+    final view = reviewViewOf(
+        inputs,
+        free && !_asked
+            ? (
+                owner: state.owner,
+                run: state.run,
+                standing: null,
+                problem: null,
+                passing: null,
+                busy: state.busy,
+              )
+            : state);
     // The logs came back, another account, a flag that went.
     if (view.stage == ReviewStage.checking && !view.busy) _openAfterFrame();
     return Scaffold(
@@ -111,7 +129,7 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
                 onAsk: _ask,
                 onOpen: _open,
                 onRetryLog: () => retryCaptainsLog(ref),
-                onOpenLog: () => context.go('/profile/captains-log'),
+                onOpenLog: () => context.push('/profile/captains-log'),
                 onEditProfile: _editProfile,
               ),
               // AS6e-3a: what the user can change now.

@@ -427,8 +427,9 @@ pending:
       nor written and every suggestion is the one of today (test/contracts/free_review_opens_cards_behavioral_test.dart).
       AS6e-2 comes after the flip. TO THE FOUNDER BEFORE THE FLIP: a review cannot be read without a
       network (nothing of it is kept on the phone, an exception to Hive-first); a review reduced for safety still says how
-      much somebody walks and sleeps. FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go, and
-      one real call of a signed-in test user before it.
+      much somebody walks and sleeps. FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go,
+      one real call of a signed-in test user before it, and a listen with TalkBack on a phone (that WRITING and the review
+      are spoken when they appear is read in the code, not heard).
       DELETION LIST: progress_review_flag.dart, the dev-panel toggle, the clause in progressReviewInputsProvider, the
       condition of the row in profile_content.dart, the route's redirect, the condition of ProgressReviewNewsSlot's line in
       home_screen.dart, the flag's clause in card_rights_provider.dart and progress_review_news_provider.dart, the OFF
