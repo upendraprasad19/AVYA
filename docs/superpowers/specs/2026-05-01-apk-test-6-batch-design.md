@@ -1049,7 +1049,7 @@ Used by `RankService._qualifies()` for ranks with `completionRateMinimum`.
 
 ```sql
 DELETE FROM auth.users
-WHERE email IN ('upendra.prasad@thinkingcode.com', 'avyaaanshfit@gmail.com');
+WHERE email IN ('upendra.prasad@thinkingcode.com', 'tester2@example.com');
 ```
 
 (per migration 039 cascade chain)

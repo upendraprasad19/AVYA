@@ -46,7 +46,7 @@ Postgres (`dedsavbjuwgarrhphgnl`) rather than carried forward from prose — by 
 and independently by both review rounds:
 
 - 6 `profile_full_name_empty_at_read` rows, split 4x `upendraprasad19@gmail.com`
-  / 2x `anoopdd13@gmail.com`, all `platform: web`.
+  / 2x `tester4@example.com`, all `platform: web`.
 - Exactly 2 accounts with `user_progress.current_phase > 1` (of 17 total), both
   matching their cited states exactly.
 - The `deployments_complete = current_phase - 1` invariant holds across all 17
@@ -62,7 +62,7 @@ code gaps: the retry was unreachable on the primary (C3 single-call) restore pat
 (now logs `restore_users_row_null_via_singlecall` distinctly there), and the
 hard-refresh call had no catch of its own (now wrapped, logs
 `restore_users_row_retry_threw`). One corrected a factual error in my own live-data
-investigation: the second telemetry account was `anoopdd13@gmail.com`, not
+investigation: the second telemetry account was `tester4@example.com`, not
 `amar@gmail.com` as originally written. Three were citation/reasoning fixes.
 
 **Round 1** — independent context-blind plan review. **3 findings, all real, all

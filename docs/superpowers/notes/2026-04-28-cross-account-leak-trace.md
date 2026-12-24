@@ -2,7 +2,7 @@
 
 **Date:** 2026-04-28
 **Branch under audit:** `feat/apk-test-5-batch` (off `main` post-`feat/apk-test-1-batch`; **does not contain RestoringScreen**)
-**Affected accounts:** `upendra.prasad@thinkingcode.com`, `avyaaanshfit@gmail.com`
+**Affected accounts:** `upendra.prasad@thinkingcode.com`, `tester2@example.com`
 **Symptom (OBS-5):** Sign out as Upendra → sign in as Avyaansh → AI coach screen shows Upendra's 13 chat messages locally even though cloud `ai_coach_interactions` is correctly scoped (Avyaansh = 2 rows, Upendra = 13 rows, separate `user_id`).
 
 ---
