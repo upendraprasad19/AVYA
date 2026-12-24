@@ -35,3 +35,7 @@ Deno.test("29 February: 18 on 1 March of a year without one, on the day itself i
   assertEquals([ageYearsOn("2008-02-29", "2026-02-28"), ageYearsOn("2008-02-29", "2026-03-01")], [17, 18]);
   assertEquals([ageYearsOn("2008-02-29", "2028-02-28"), ageYearsOn("2008-02-29", "2028-02-29")], [19, 20]);
 });
+
+Deno.test("a day key that is none: nothing is known", () => {
+  assertEquals(reviewSafetyFlags({ ...ADULT, date_of_birth: "2015-01-01" }, [], "today"), ["age_unknown", "safety_unknown"]);
+});

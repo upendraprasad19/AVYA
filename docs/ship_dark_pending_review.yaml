@@ -86,8 +86,8 @@ pending:
     note: >
       AS6c (OI-300), plan docs/plans/athlete-state-as6c-progress-review-server.md: a server constant in
       progress-review/index.ts, not an app flag (kill switch DISABLE_PROGRESS_REVIEW). The build had two plan
-      reviews. Before the flip: (1) serverSafety asks the app's rule since AS6d-1; the deploy of it, one real read of both
-      tables through it (progress-review was never tried with a signed-in user), and AS6d-2 (OI-306: the server knows
+      reviews. Before the flip: (1) serverSafety asks the app's rule since AS6d-1; the deploy of it (from the host shell: its
+      files hold _shared/tools/iso_date.ts, a nested path), one real read of both tables through it (progress-review was never tried with a signed-in user), and AS6d-2 (OI-306: the server knows
       the day the goal changed) are open, and so is the founder's word on 1.5% a week and 3% (OQ-L3b);
       (2) AS6e has the screen, and the founder has read our sentences (contract.ts) and said who writes the words;
       (3) the founder's go for the deploy; (4) the flip has its own two reviews.

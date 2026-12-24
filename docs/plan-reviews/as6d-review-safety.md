@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/91edadb1b-review.md
 ---
 
 # Plan-review record: AS6d-1 (the Progress Review's own safety check)

@@ -6,6 +6,7 @@
  * `very_low_intake` is not here: the server has no reading of a complete food day.
  */
 import { ageYearsOn } from "./age_years.ts";
+import { isRealCalendarDate } from "./tools/iso_date.ts";
 import type { WeighIn } from "./weight_change.ts";
 import { dayNumber, median, TREND_WINDOW_DAYS, weightMovementOf, weightTrend } from "./weight_trend.ts";
 
@@ -32,6 +33,7 @@ export function reviewSafetyFlags(
   today: string,
   since: string | null = null,
 ): string[] {
+  if (!isRealCalendarDate(today)) return ["age_unknown", "safety_unknown"];
   const flags: string[] = [];
   const age = ageYearsOn(profile.date_of_birth, today);
   if (age === null) flags.push("age_unknown");

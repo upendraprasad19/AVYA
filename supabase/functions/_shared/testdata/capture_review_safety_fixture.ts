@@ -39,6 +39,7 @@ export function buildFixture() {
   c("18 tomorrow", { date_of_birth: "2008-12-25" }, [], ["minor"]);
   c("18 yesterday", { date_of_birth: "2008-12-23" }, [], []);
   c("a time behind the date", { date_of_birth: "2008-12-25T00:00:00.000" }, [], ["minor"]);
+  c("a time behind the date, after a space", { date_of_birth: "2008-12-25 00:00:00" }, [], ["minor"]);
   c("spaces round the date", { date_of_birth: " 1996-05-01 " }, [], []);
   c("born today", { date_of_birth: TODAY }, [], ["minor"]);
   for (
@@ -152,7 +153,11 @@ function trends(): Trend[] {
   ];
   t("the trend starts again at a goal change", turned, -2.8, "fastDown", true, ago(20));
   t("the same weigh-ins without the day of the change: missed (OI-306)", turned, 4.118, "fastUp", false);
-  t("a goal change 12 days ago: too short", two(same(82.402), same(80)), null, "unknown", false, ago(12));
+  // 8.5 days between the middles: a rate, but no usable one.
+  const short: [string, number][] = [13, 12, 11, 10, 5, 4, 2, 1].map((n) => [ago(n), n > 9 ? 82.4 : 80]);
+  t("a goal change 13 days ago: just long enough", short, -1.976, "unknown", false, ago(13));
+  t("a goal change 12 days ago: too short", short, null, "unknown", false, ago(12));
+  t("a goal change on a day that is none: set aside", turned, 4.118, "fastUp", false, "2026-13-04");
 
   // The drop, for people who weigh themselves too seldom for a trend.
   const d = (name: string, weigh: [string, number][], flagged: boolean) => t(`drop: ${name}`, weigh, null, "unknown", flagged);
