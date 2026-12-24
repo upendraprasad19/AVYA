@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/services/logged_amount_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -455,7 +456,7 @@ class _ScanResultEditorState extends ConsumerState<_ScanResultEditor> {
     final result = await SingleFlight.run<WriteResult>('scan', () {
       setState(() => _saving = true);
       return NutritionWriteService.instance.logMeal(
-        date: DateTime.now(),
+        date: nowWall(),
         mealType: mealType,
         items: items,
         overrideTotalCals: _totalKcal,

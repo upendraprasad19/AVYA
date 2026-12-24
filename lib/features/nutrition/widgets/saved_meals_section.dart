@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
 
@@ -215,7 +216,7 @@ class SavedMealsSection extends ConsumerWidget {
                       // one atomic place.
                       await NutritionWriteService.instance.relogSavedMeal(
                         savedMealKey: id,
-                        date: DateTime.now(),
+                        date: nowWall(),
                         mealType: entry.$1,
                       );
                       ref.invalidate(savedMealsProvider);

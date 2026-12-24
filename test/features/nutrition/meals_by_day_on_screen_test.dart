@@ -38,7 +38,9 @@ void main() {
   final rig = RealScreenBoot('meals_by_day_screen_');
   rig.install();
 
-  setUp(() => setTestClockTo(DateTime.utc(2026, 12, 24, 6)));
+  // Years ahead of the real clock, never the day this file was written: a
+  // reader that asks the device clock then finds no meal on any day (5d1e7c).
+  setUp(() => setTestClockTo(DateTime.utc(2031, 3, 5, 20)));
   tearDown(resetTestClock);
 
   testWidgets('one step back shows yesterday while the ring stays on today; '
@@ -57,8 +59,8 @@ void main() {
     );
     unawaited(HiveService.instance.nutritionBox.putAll({
       for (final m in [
-        _meal('2026-12-24', 'Poha today', 613),
-        _meal('2026-12-23', 'Rajma yesterday', 847),
+        _meal('2031-03-06', 'Poha today', 613),
+        _meal('2031-03-05', 'Rajma yesterday', 847),
       ])
         m['id'] as String: m,
     }));

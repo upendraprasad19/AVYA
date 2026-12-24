@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/home/widgets/streak_explainer_sheet.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
@@ -89,7 +90,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
                 // redundant). Streak pill collapses onto the title row,
                 // saving ~38 dp.
                 Builder(builder: (_) {
-                  final now = DateTime.now();
+                  final now = nowWall();
                   const weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
                   const monthShort = [
                     'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',

@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/services/barcode_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
@@ -181,7 +182,7 @@ class _BarcodeBodyState extends ConsumerState<BarcodeBody> {
     final result = await SingleFlight.run<WriteResult>(
       'barcode|$name|$grams|$slot',
       () => NutritionWriteService.instance.logMeal(
-        date: DateTime.now(),
+        date: nowWall(),
         mealType: slot,
         items: [
           FoodItem(
