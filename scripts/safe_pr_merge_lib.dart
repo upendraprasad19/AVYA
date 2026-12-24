@@ -36,6 +36,7 @@ const List<String> requiredSuccessJobs = <String>[
 /// check-run is tolerated (it is not a PR-time job).
 const List<String> skippedOkJobs = <String>[
   'Plan-review record (>=account merge-to-main)',
+  'Already tested?',
 ];
 
 /// Every job name that has its own rule in [evaluateCheckRuns].
@@ -281,8 +282,15 @@ CiJudgement classifyCheckRuns(List<Map<String, dynamic>>? runs) {
 /// green without proving anything. Merging such a PR needs a deliberate
 /// acknowledgement (`--allow-workflow-change`) after its diff has been read.
 /// `scripts/ci/` and `supabase/local/` build the integration job's database: the same reason.
+/// `scripts/ci_already_tested*` and the two libraries it takes its judgement from decide on `main` that tests need not run
+/// again, already for the very merge that changes them (docs/plans/main-tested-once.md).
 bool isCiConfigPath(String path) =>
-    path.startsWith('.github/') || path.startsWith('scripts/ci/') || path.startsWith('supabase/local/');
+    path.startsWith('.github/') ||
+    path.startsWith('scripts/ci/') ||
+    path.startsWith('supabase/local/') ||
+    path.startsWith('scripts/ci_already_tested') ||
+    path == 'scripts/safe_pr_merge_lib.dart' ||
+    path == 'scripts/land_pr_lib.dart';
 
 /// Judges the changed-file list. [files] null (unreadable) refuses.
 MergeDecision evaluateChangedFiles(List<String>? files, {required bool allowWorkflowChange}) {

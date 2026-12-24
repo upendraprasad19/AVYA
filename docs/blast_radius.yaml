@@ -406,6 +406,9 @@ paths:
   - { glob: "scripts/data/ci_sweep_durations.json", tier: platform }
   - { glob: "scripts/ci_sweep_scope.dart", tier: platform }
   - { glob: "scripts/ci_sweep_scope_lib.dart", tier: platform }
+  # A wrong "tested" leaves main green on tests nobody ran (docs/plans/main-tested-once.md).
+  - { glob: "scripts/ci_already_tested.dart", tier: platform }
+  - { glob: "scripts/ci_already_tested_lib.dart", tier: platform }
   - { glob: "scripts/validate_audit_closure.dart", tier: platform }
   - { glob: "scripts/check_no_deferral_euphemism.dart", tier: platform }
   # The rule-22 diagnose-doc chain commit-msg.sh drives, promoted with it.
