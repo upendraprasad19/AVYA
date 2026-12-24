@@ -2228,11 +2228,25 @@ class SyncService {
       // still holds (a failed push, an old build on another device) comes back on every launch with local data, which
       // never passes through /restoring. Heal it here too (same owner check as the restore wrapper).
       await LegacyGoalHealer.run(userId, liveUid: () => _liveUserId);
+      if (!covered) _tellScreensOfLaunchRestore(userId);
     } finally {
       // OI-287: the swap count is part of every launch restore, also one
       // whose other steps threw (the caller swallows that). The full reload
       // asked for it already.
       if (!covered) _refreshDaySwapAllowance(force: true);
+    }
+  }
+
+  /// OI-728: the full reload tells the screens when it is over (the heal after
+  /// `/restoring`); the launch restore, which runs without one, says so itself.
+  /// Not under `disable_streak_reckon_user_gate`: there the tick also opens the
+  /// streak debit, and the light restore brings no completed workouts.
+  void _tellScreensOfLaunchRestore(String userId) {
+    if (SyncFlags.launchRestoreTellsScreensEnabled &&
+        SyncFlags.streakReckonUserGateEnabled &&
+        HiveUserSession.currentOwnerFullId == userId &&
+        !ownerChangedSince(userId)) {
+      bumpRestoreCompleted();
     }
   }
 
@@ -2445,9 +2459,8 @@ class SyncService {
         eagerError: false,
       );
       // OI-284 — logs + scheduled-workouts overlay have landed; make a
-      // completed non-template row's title follow its log. No UI refresh is
-      // needed here: this path runs only when the device holds no local logs
-      // (a reinstall), before the tabs have read anything.
+      // completed non-template row's title follow its log. The screens are told
+      // by the caller (OI-728).
       await healCompletedTitlesAfterRestore();
     } catch (e, st) {
       // Partial restore is fine — app works offline with whatever we got.

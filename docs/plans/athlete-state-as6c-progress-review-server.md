@@ -47,6 +47,8 @@ The app sends the facts it already computed ("findings"). The server checks them
 
 `review`: `contract_version`, `source` (`template`), `reduced`, `headline`, `wins[]`, `watchouts[]`, `notes[]`, `next_four_weeks[]` (all `{finding_id, text}`), `findings[]` (`id`, `code`, `kind`, `values`), `numbers_from: "device"`, `doctor_line: true` (the app shows its standing line). A stored one also has `id`, `period_key`, `created_at`. Texts carry `{{name}}` placeholders; the app fills them from the typed values in the user's units (AS6e). The app reads old reviews straight from the table.
 
+(AS6e-1b, 2026-12-24, adds two keys to the request, `ask` and `for_user`, and the answers `state`, `confirm_free` and 409 `other_user`. Plan `athlete-state-as6e1b-review-app.md`, section 2.)
+
 ## 4. The findings contract, version 1
 
 Closed list, one row per code: `kind`, `group`, values, our sentence, our next step (or none). Every fact exists in the app today.

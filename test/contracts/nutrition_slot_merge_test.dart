@@ -202,6 +202,11 @@ void main() {
       expect(nutritionSlotUnion(local, cloud).length, 2);
     });
 
+    test("the phone's own item wins: only it holds the amount in words", () {
+      final mine = {..._item('Roti', 60), 'amount_text': '2 rotis'};
+      expect(nutritionSlotUnion([mine], [_item('Roti', 60)]).single, mine);
+    });
+
     test('distinct items union without loss (partial-restore)', () {
       final u = nutritionSlotUnion(
         [_item('Salad', 100)],

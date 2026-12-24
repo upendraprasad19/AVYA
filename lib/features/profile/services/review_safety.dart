@@ -14,11 +14,11 @@ import 'goal_change_stamp.dart' show storedGoalOf;
 import 'goal_forecast.dart' show forecastWeightKg;
 
 /// The second half of `rapid_loss`: the newest weigh-in, at most
-/// [_dropMaxAgeDays] old, is more than [_dropShare] under the median of the ones
+/// [_dropMaxAgeDays] old, is more than [kDropShare] under the median of the ones
 /// [_dropMinDays] to [_dropMaxDays] days before it. For people who weigh
 /// themselves too seldom for a trend. The median, not the heaviest: one heavy or
 /// mistyped day would flag somebody who holds their weight.
-const double _dropShare = 0.03;
+const double kDropShare = 0.03;
 const int _dropMinDays = 5;
 const int _dropMaxDays = 14;
 const int _dropMaxAgeDays = 7;
@@ -89,5 +89,5 @@ bool _dropped(List<(String, double)> ins, int Function(String key) age) {
   ];
   if (before.isEmpty) return false;
   final was = medianOf(before);
-  return was - last.$2 > was * _dropShare;
+  return was - last.$2 > was * kDropShare;
 }

@@ -1,0 +1,731 @@
+{
+  "answers": [
+    {
+      "name": "switched off",
+      "status": 200,
+      "body": {
+        "status": "disabled"
+      }
+    },
+    {
+      "name": "stands: free, nothing written",
+      "status": 200,
+      "body": {
+        "status": "state",
+        "reduced": false,
+        "period": "free_lifetime",
+        "done": false,
+        "review": null
+      }
+    },
+    {
+      "name": "stands: free, written",
+      "status": 200,
+      "body": {
+        "status": "state",
+        "reduced": false,
+        "period": "free_lifetime",
+        "done": true,
+        "review": {
+          "contract_version": 1,
+          "source": "template",
+          "reduced": false,
+          "headline": {
+            "finding_id": "f1",
+            "text": "{{lift}} improved, from {{from}} to {{to}}."
+          },
+          "wins": [
+            {
+              "finding_id": "f1",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Your usual training days: {{days}}."
+            }
+          ],
+          "watchouts": [],
+          "notes": [
+            {
+              "finding_id": "f3",
+              "text": "Your weight is holding steady."
+            }
+          ],
+          "next_four_weeks": [
+            {
+              "finding_id": "f1",
+              "text": "Keep building {{lift}} in small steps."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Keep your training days as fixed as they are now."
+            }
+          ],
+          "findings": [
+            {
+              "id": "f1",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Secret Curl",
+                "from": {
+                  "kg": 61.7,
+                  "reps": 8
+                },
+                "to": {
+                  "kg": 66.7,
+                  "reps": 8
+                }
+              }
+            },
+            {
+              "id": "f2",
+              "code": "training_days",
+              "kind": "win",
+              "values": {
+                "days": [
+                  1,
+                  4
+                ]
+              }
+            },
+            {
+              "id": "f3",
+              "code": "weight_steady",
+              "kind": "note",
+              "values": {}
+            }
+          ],
+          "numbers_from": "device",
+          "doctor_line": true,
+          "id": "new",
+          "period_key": "free_lifetime",
+          "created_at": "2026-10-02T08:00:00+00:00"
+        }
+      }
+    },
+    {
+      "name": "stands: PRO, nothing written",
+      "status": 200,
+      "body": {
+        "status": "state",
+        "reduced": false,
+        "period": "pro_2026-12",
+        "done": false,
+        "review": null
+      }
+    },
+    {
+      "name": "stands: PRO, this month's is written",
+      "status": 200,
+      "body": {
+        "status": "state",
+        "reduced": false,
+        "period": "pro_2026-12",
+        "done": true,
+        "review": {
+          "contract_version": 1,
+          "source": "template",
+          "reduced": false,
+          "headline": {
+            "finding_id": "f1",
+            "text": "{{lift}} improved, from {{from}} to {{to}}."
+          },
+          "wins": [
+            {
+              "finding_id": "f1",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Your usual training days: {{days}}."
+            }
+          ],
+          "watchouts": [],
+          "notes": [
+            {
+              "finding_id": "f3",
+              "text": "Your weight is holding steady."
+            }
+          ],
+          "next_four_weeks": [
+            {
+              "finding_id": "f1",
+              "text": "Keep building {{lift}} in small steps."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Keep your training days as fixed as they are now."
+            }
+          ],
+          "findings": [
+            {
+              "id": "f1",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Secret Curl",
+                "from": {
+                  "kg": 61.7,
+                  "reps": 8
+                },
+                "to": {
+                  "kg": 66.7,
+                  "reps": 8
+                }
+              }
+            },
+            {
+              "id": "f2",
+              "code": "training_days",
+              "kind": "win",
+              "values": {
+                "days": [
+                  1,
+                  4
+                ]
+              }
+            },
+            {
+              "id": "f3",
+              "code": "weight_steady",
+              "kind": "note",
+              "values": {}
+            }
+          ],
+          "numbers_from": "device",
+          "doctor_line": true,
+          "id": "new",
+          "period_key": "pro_2026-12",
+          "created_at": "2026-10-02T08:00:00+00:00"
+        }
+      }
+    },
+    {
+      "name": "stands: PRO, the free one is there",
+      "status": 200,
+      "body": {
+        "status": "state",
+        "reduced": false,
+        "period": "pro_2026-12",
+        "done": false,
+        "review": {
+          "contract_version": 1,
+          "source": "template",
+          "reduced": false,
+          "headline": {
+            "finding_id": "f1",
+            "text": "{{lift}} improved, from {{from}} to {{to}}."
+          },
+          "wins": [
+            {
+              "finding_id": "f1",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Your usual training days: {{days}}."
+            }
+          ],
+          "watchouts": [],
+          "notes": [
+            {
+              "finding_id": "f3",
+              "text": "Your weight is holding steady."
+            }
+          ],
+          "next_four_weeks": [
+            {
+              "finding_id": "f1",
+              "text": "Keep building {{lift}} in small steps."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Keep your training days as fixed as they are now."
+            }
+          ],
+          "findings": [
+            {
+              "id": "f1",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Secret Curl",
+                "from": {
+                  "kg": 61.7,
+                  "reps": 8
+                },
+                "to": {
+                  "kg": 66.7,
+                  "reps": 8
+                }
+              }
+            },
+            {
+              "id": "f2",
+              "code": "training_days",
+              "kind": "win",
+              "values": {
+                "days": [
+                  1,
+                  4
+                ]
+              }
+            },
+            {
+              "id": "f3",
+              "code": "weight_steady",
+              "kind": "note",
+              "values": {}
+            }
+          ],
+          "numbers_from": "device",
+          "doctor_line": true,
+          "id": "new",
+          "period_key": "free_lifetime",
+          "created_at": "2026-10-02T08:00:00+00:00"
+        }
+      }
+    },
+    {
+      "name": "stands: PRO ended, the free one is not used",
+      "status": 200,
+      "body": {
+        "status": "state",
+        "reduced": false,
+        "period": "free_lifetime",
+        "done": false,
+        "review": {
+          "contract_version": 1,
+          "source": "template",
+          "reduced": false,
+          "headline": {
+            "finding_id": "f1",
+            "text": "{{lift}} improved, from {{from}} to {{to}}."
+          },
+          "wins": [
+            {
+              "finding_id": "f1",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Your usual training days: {{days}}."
+            }
+          ],
+          "watchouts": [],
+          "notes": [
+            {
+              "finding_id": "f3",
+              "text": "Your weight is holding steady."
+            }
+          ],
+          "next_four_weeks": [
+            {
+              "finding_id": "f1",
+              "text": "Keep building {{lift}} in small steps."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Keep your training days as fixed as they are now."
+            }
+          ],
+          "findings": [
+            {
+              "id": "f1",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Secret Curl",
+                "from": {
+                  "kg": 61.7,
+                  "reps": 8
+                },
+                "to": {
+                  "kg": 66.7,
+                  "reps": 8
+                }
+              }
+            },
+            {
+              "id": "f2",
+              "code": "training_days",
+              "kind": "win",
+              "values": {
+                "days": [
+                  1,
+                  4
+                ]
+              }
+            },
+            {
+              "id": "f3",
+              "code": "weight_steady",
+              "kind": "note",
+              "values": {}
+            }
+          ],
+          "numbers_from": "device",
+          "doctor_line": true,
+          "id": "new",
+          "period_key": "pro_2026-12",
+          "created_at": "2026-10-02T08:00:00+00:00"
+        }
+      }
+    },
+    {
+      "name": "stands: flagged, with a stored one",
+      "status": 200,
+      "body": {
+        "status": "state",
+        "reduced": true
+      }
+    },
+    {
+      "name": "asked without the yes",
+      "status": 200,
+      "body": {
+        "status": "confirm_free"
+      }
+    },
+    {
+      "name": "asked with the yes: written",
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "stored": true,
+        "review": {
+          "contract_version": 1,
+          "source": "template",
+          "reduced": false,
+          "headline": {
+            "finding_id": "f1",
+            "text": "At your current pace you will reach your goal around {{date}}."
+          },
+          "wins": [
+            {
+              "finding_id": "f1",
+              "text": "At your current pace you will reach your goal around {{date}}."
+            },
+            {
+              "finding_id": "f2",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            }
+          ],
+          "watchouts": [],
+          "notes": [],
+          "next_four_weeks": [
+            {
+              "finding_id": "f2",
+              "text": "Keep building {{lift}} in small steps."
+            }
+          ],
+          "findings": [
+            {
+              "id": "f1",
+              "code": "goal_on_track",
+              "kind": "win",
+              "values": {
+                "date": "2027-03-01"
+              }
+            },
+            {
+              "id": "f2",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Secret Curl",
+                "from": {
+                  "kg": 61.7,
+                  "reps": 8
+                },
+                "to": {
+                  "kg": 66.7,
+                  "reps": 8
+                }
+              }
+            }
+          ],
+          "numbers_from": "device",
+          "doctor_line": true,
+          "id": "new",
+          "period_key": "free_lifetime",
+          "created_at": "2026-12-24T10:00:00+00:00"
+        }
+      }
+    },
+    {
+      "name": "asked: written before",
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "stored": true,
+        "review": {
+          "contract_version": 1,
+          "source": "template",
+          "reduced": false,
+          "headline": {
+            "finding_id": "f1",
+            "text": "{{lift}} improved, from {{from}} to {{to}}."
+          },
+          "wins": [
+            {
+              "finding_id": "f1",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Your usual training days: {{days}}."
+            }
+          ],
+          "watchouts": [],
+          "notes": [
+            {
+              "finding_id": "f3",
+              "text": "Your weight is holding steady."
+            }
+          ],
+          "next_four_weeks": [
+            {
+              "finding_id": "f1",
+              "text": "Keep building {{lift}} in small steps."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Keep your training days as fixed as they are now."
+            }
+          ],
+          "findings": [
+            {
+              "id": "f1",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Secret Curl",
+                "from": {
+                  "kg": 61.7,
+                  "reps": 8
+                },
+                "to": {
+                  "kg": 66.7,
+                  "reps": 8
+                }
+              }
+            },
+            {
+              "id": "f2",
+              "code": "training_days",
+              "kind": "win",
+              "values": {
+                "days": [
+                  1,
+                  4
+                ]
+              }
+            },
+            {
+              "id": "f3",
+              "code": "weight_steady",
+              "kind": "note",
+              "values": {}
+            }
+          ],
+          "numbers_from": "device",
+          "doctor_line": true,
+          "id": "new",
+          "period_key": "free_lifetime",
+          "created_at": "2026-10-02T08:00:00+00:00"
+        }
+      }
+    },
+    {
+      "name": "asked: a finding was left out",
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "stored": false,
+        "review": {
+          "contract_version": 1,
+          "source": "template",
+          "reduced": false,
+          "headline": {
+            "finding_id": "f1",
+            "text": "{{lift}} improved, from {{from}} to {{to}}."
+          },
+          "wins": [
+            {
+              "finding_id": "f1",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            }
+          ],
+          "watchouts": [],
+          "notes": [],
+          "next_four_weeks": [
+            {
+              "finding_id": "f1",
+              "text": "Keep building {{lift}} in small steps."
+            }
+          ],
+          "findings": [
+            {
+              "id": "f1",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Secret Curl",
+                "from": {
+                  "kg": 61.7,
+                  "reps": 8
+                },
+                "to": {
+                  "kg": 66.7,
+                  "reps": 8
+                }
+              }
+            }
+          ],
+          "numbers_from": "device",
+          "doctor_line": true
+        }
+      }
+    },
+    {
+      "name": "asked: flagged",
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "stored": false,
+        "review": {
+          "contract_version": 1,
+          "source": "template",
+          "reduced": true,
+          "headline": {
+            "finding_id": "f1",
+            "text": "{{lift}} improved, from {{from}} to {{to}}."
+          },
+          "wins": [
+            {
+              "finding_id": "f1",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            }
+          ],
+          "watchouts": [],
+          "notes": [],
+          "next_four_weeks": [
+            {
+              "finding_id": "f1",
+              "text": "Keep building {{lift}} in small steps."
+            }
+          ],
+          "findings": [
+            {
+              "id": "f1",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Secret Curl",
+                "from": {
+                  "kg": 61.7,
+                  "reps": 8
+                },
+                "to": {
+                  "kg": 66.7,
+                  "reps": 8
+                }
+              }
+            }
+          ],
+          "numbers_from": "device",
+          "doctor_line": true
+        }
+      }
+    },
+    {
+      "name": "asked: flagged, nothing left",
+      "status": 200,
+      "body": {
+        "status": "insufficient_data",
+        "reduced": true
+      }
+    },
+    {
+      "name": "asked: nothing to say",
+      "status": 200,
+      "body": {
+        "status": "insufficient_data"
+      }
+    },
+    {
+      "name": "a later version",
+      "status": 400,
+      "body": {
+        "error": "unsupported_version",
+        "request_id": "00000000"
+      }
+    },
+    {
+      "name": "no findings",
+      "status": 400,
+      "body": {
+        "error": "no_findings",
+        "request_id": "00000000"
+      }
+    },
+    {
+      "name": "a body nobody can read",
+      "status": 400,
+      "body": {
+        "error": "bad_request",
+        "request_id": "00000000"
+      }
+    },
+    {
+      "name": "a finding nobody knows",
+      "status": 400,
+      "body": {
+        "error": "bad_finding",
+        "request_id": "00000000"
+      }
+    },
+    {
+      "name": "another method",
+      "status": 405,
+      "body": {
+        "error": "method_not_allowed",
+        "request_id": "00000000"
+      }
+    },
+    {
+      "name": "another user",
+      "status": 409,
+      "body": {
+        "error": "other_user",
+        "request_id": "00000000"
+      }
+    },
+    {
+      "name": "no user",
+      "status": 401,
+      "body": {
+        "error": "unauthorized",
+        "request_id": "00000000"
+      }
+    },
+    {
+      "name": "the tier cannot be read",
+      "status": 503,
+      "body": {
+        "error": "try_later",
+        "request_id": "00000000"
+      }
+    },
+    {
+      "name": "the store fails",
+      "status": 500,
+      "body": {
+        "error": "internal_error",
+        "request_id": "00000000"
+      }
+    }
+  ]
+}

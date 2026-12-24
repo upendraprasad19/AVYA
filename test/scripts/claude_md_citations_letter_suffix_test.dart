@@ -116,6 +116,17 @@ See §2a for the project identity.
             'truncated "2".\n${r.out}');
   });
 
+  test('a dead citation in a rule file that loads by topic is found (OI-742)', () {
+    writeRoot('# Root\n\n## 4. PROCESS INVARIANTS\nbody\n');
+    final rule = File('${fixture.path}/lib/x/.claude/rules/topic.md')..createSync(recursive: true);
+    rule.writeAsStringSync('# Topic\n\nSee §4.\n');
+    expect(runGate().code, 0);
+    rule.writeAsStringSync('# Topic\n\nSee §99.\n');
+    final r = runGate();
+    expect(r.code, isNot(0), reason: r.out);
+    expect(r.out, contains('topic.md'));
+  });
+
   test('plain §N and §N.M citations still behave (no collateral change)', () {
     writeRoot('''
 # Root

@@ -356,6 +356,15 @@ extension _ProfileContent on _ProfileScreenState {
                     showBorder: CaptainsLogFlag.enabled,
                     onTap: () => context.go('/profile/photos'),
                   ),
+                  if (ProgressReviewFlag.enabled) // AS6e-1d (OI-300), OFF
+                    ProfileRow(
+                      icon: Icons.fact_check_outlined,
+                      title: ProgressReviewCopy.title,
+                      subtitle: ProgressReviewCopy.rowSubtitle,
+                      trailing: const ProfileRowChevron(),
+                      showBorder: true, // the log's row is always below it
+                      onTap: () => context.go('/profile/progress-review'),
+                    ),
                   if (CaptainsLogFlag.enabled) // AS2b1 (OI-299), default OFF
                     ProfileRow(
                       icon: Icons.menu_book_outlined,

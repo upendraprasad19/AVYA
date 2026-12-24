@@ -104,6 +104,19 @@ void main() {
     ]));
   });
 
+  test('every question about CI on main names the workflow (d7a4c1)', () {
+    // `gh run list --branch main` alone answers with the newest run of ANY workflow: a green nightly
+    // live-integration run then stood for "Test & Analyze", and a red one blocked a good build.
+    final md = File('.claude/commands/build-apk.md').readAsStringSync().replaceAll(RegExp(r'\\\r?\n'), ' ');
+    final asks = [for (final m in RegExp(r'gh run list[^|)]*').allMatches(md)) m.group(0)!];
+    expect(asks, hasLength(2), reason: 'Gate 3.5 and --from-green; a new one belongs under this rule too');
+    for (final a in asks) {
+      expect(a, contains('--workflow "Test & Analyze"'), reason: a);
+    }
+    final ci = File('.github/workflows/test.yml').readAsStringSync();
+    expect(ci, contains(RegExp(r'^name: Test & Analyze$', multiLine: true)), reason: 'the name the command asks for');
+  });
+
   test('MIRROR: the .opencode copy of the command carries the same text', () {
     // The other tool reads .opencode/command/build-apk.md. B1 changed one line of the .claude
     // command and missed the copy, and B2 rewrites Gate 2: a stale copy would tell that tool to

@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/core/services/logged_amount_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -439,6 +441,7 @@ class _ScanResultEditorState extends ConsumerState<_ScanResultEditor> {
               carbs: i.carbs,
               fat: i.fat,
               fiber: i.fiber,
+              amountText: i.amountText,
             ))
         .toList();
 
@@ -453,7 +456,7 @@ class _ScanResultEditorState extends ConsumerState<_ScanResultEditor> {
     final result = await SingleFlight.run<WriteResult>('scan', () {
       setState(() => _saving = true);
       return NutritionWriteService.instance.logMeal(
-        date: DateTime.now(),
+        date: nowWall(),
         mealType: mealType,
         items: items,
         overrideTotalCals: _totalKcal,
@@ -781,6 +784,23 @@ class _EditableItem {
   final TextEditingController fiberCtrl;
   bool expanded;
 
+  /// The amount the AI saw ("1 roti") and the six texts the fields started
+  /// with. This screen does not show the amount, so a user who corrects the
+  /// food in any way must not keep it unseen.
+  String? _amount;
+  List<String> _asScanned = const [];
+
+  List<String> get _texts => [
+        for (final c in [
+          nameCtrl, kcalCtrl, proteinCtrl, carbsCtrl, fatCtrl, fiberCtrl,
+        ])
+          c.text,
+      ];
+
+  /// Compares TEXTS, never the parsed values with the AI's map: 0 and a
+  /// missing value both start as an empty field.
+  String? get amountText => listEquals(_texts, _asScanned) ? _amount : null;
+
   _EditableItem({
     required this.nameCtrl,
     required this.kcalCtrl,
@@ -802,7 +822,7 @@ class _EditableItem {
       return v.toString();
     }
 
-    return _EditableItem(
+    final item = _EditableItem(
       nameCtrl: TextEditingController(text: (map['name'] as String?) ?? ''),
       kcalCtrl: TextEditingController(text: numStr(map['calories'])),
       proteinCtrl: TextEditingController(text: numStr(map['protein'])),
@@ -810,6 +830,9 @@ class _EditableItem {
       fatCtrl: TextEditingController(text: numStr(map['fat'])),
       fiberCtrl: TextEditingController(text: numStr(map['fiber'])),
     );
+    return item
+      .._amount = amountTextOf(map['quantity'])
+      .._asScanned = item._texts;
   }
 
   factory _EditableItem.empty() {

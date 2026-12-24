@@ -97,10 +97,13 @@ void main() {
   group('push-only jobs', () {
     for (final job in skippedOkJobs) {
       test('"$job" skipped or success is fine; failed or running refuses; missing is tolerated', () {
-        expect(evaluateCheckRuns(_with(job, conclusion: 'skipped')).ok, isTrue);
-        expect(evaluateCheckRuns(_with(job, conclusion: 'success')).ok, isTrue);
-        expect(evaluateCheckRuns(_with(job, conclusion: 'failure')).ok, isFalse);
-        expect(evaluateCheckRuns(_with(job, status: 'in_progress', conclusion: null)).ok, isFalse);
+        // The recorded pull request is older than `Already tested?`, so the job's run is put in by hand.
+        List<Map<String, dynamic>> having({String status = 'completed', String? conclusion}) =>
+            [..._fixture().where((r) => r['name'] != job), _run(1, job, status: status, conclusion: conclusion)];
+        expect(evaluateCheckRuns(having(conclusion: 'skipped')).ok, isTrue);
+        expect(evaluateCheckRuns(having(conclusion: 'success')).ok, isTrue);
+        expect(evaluateCheckRuns(having(conclusion: 'failure')).ok, isFalse);
+        expect(evaluateCheckRuns(having(status: 'in_progress')).ok, isFalse);
         expect(evaluateCheckRuns(_fixture().where((r) => r['name'] != job).toList()).ok, isTrue);
       });
     }
@@ -126,11 +129,12 @@ void main() {
   });
 
   test('OI-632: the files that build the test database count as CI configuration', () {
-    for (final f in ['scripts/ci/local_supabase.sh', 'supabase/local/live_structure.sql', '.github/workflows/x.yml']) {
+    for (final f in ['scripts/ci/local_supabase.sh', 'supabase/local/live_structure.sql', '.github/workflows/x.yml',
+        'scripts/ci_already_tested.dart', 'scripts/ci_already_tested_lib.dart', 'scripts/safe_pr_merge_lib.dart', 'scripts/land_pr_lib.dart']) {
       expect(evaluateChangedFiles([f], allowWorkflowChange: false).ok, isFalse, reason: f);
       expect(evaluateChangedFiles([f], allowWorkflowChange: true).ok, isTrue, reason: f);
     }
-    expect(evaluateChangedFiles(['supabase/migrations/219_x.sql'], allowWorkflowChange: false).ok, isTrue);
+    expect(evaluateChangedFiles(['supabase/migrations/219_x.sql', 'scripts/land_pr.dart', 'test/scripts/ci_already_tested_test.dart'], allowWorkflowChange: false).ok, isTrue);
   });
 
   group('fail closed on anything unreadable', () {

@@ -9,10 +9,12 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/water_sizes.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
-import 'package:icanbefitter/core/services/custom_food_rules.dart' show customFoodLocked;
+import 'package:icanbefitter/core/services/custom_food_rules.dart'
+    show customFoodLocked, customFoodServingUnit;
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/logged_amount_rules.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
@@ -218,9 +220,12 @@ double? _extractNumber(String text, List<String> units) {
 
 // ── Selected Date ────────────────────────────────────────────────
 
+// "Today" on the Nutrition tab is read through the clock seam (`nowWall`), as
+// the days before today are (`meals_by_day_provider.dart`): one screen, one
+// clock (5d1e7c).
 class SelectedDateNotifier extends Notifier<DateTime> {
   @override
-  DateTime build() => DateTime.now();
+  DateTime build() => nowWall();
 
   void select(DateTime date) => state = date;
 
@@ -228,7 +233,7 @@ class SelectedDateNotifier extends Notifier<DateTime> {
 
   void nextDay() {
     final tomorrow = state.add(const Duration(days: 1));
-    if (!tomorrow.isAfter(DateTime.now())) {
+    if (!tomorrow.isAfter(nowWall())) {
       state = tomorrow;
     }
   }
@@ -409,7 +414,7 @@ class WaterIntakeNotifier extends Notifier<int> {
     final healthBox = HiveService.instance.healthBox;
     // audit-2026-05-16 task E.7 — read with IST date to match the
     // canonical writer in HealthWriteService.setWaterMl.
-    final todayStr = istDateStr(DateTime.now());
+    final todayStr = istDateStr(nowWall());
     final raw = healthBox.get('water_ml_$todayStr');
     return (raw as int?) ?? 0;
   }
@@ -421,7 +426,7 @@ class WaterIntakeNotifier extends Notifier<int> {
     // the sync fan-out / telemetry pattern.
     state = (state + ml).clamp(0, 5000);
     await HealthWriteService.instance.setWaterMl(
-      date: DateTime.now(),
+      date: nowWall(),
       totalMl: state,
       source: WriteSource.manual,
     );
@@ -434,7 +439,7 @@ class WaterIntakeNotifier extends Notifier<int> {
     if (state <= 0) return;
     state = (state - waterQuickSize('glass').ml).clamp(0, 5000);
     await HealthWriteService.instance.setWaterMl(
-      date: DateTime.now(),
+      date: nowWall(),
       totalMl: state,
       source: WriteSource.manual,
     );
@@ -482,7 +487,7 @@ class UrineColorNotifier extends Notifier<int> {
     ref.watch(restoreCompletedTickProvider);
     // audit-2026-05-16 task E.7 — IST-anchored read to match the
     // HealthWriteService.logUrine writer.
-    final todayStr = istDateStr(DateTime.now());
+    final todayStr = istDateStr(nowWall());
     final saved = HiveService.instance.healthBox.get('urine_color_$todayStr');
     if (saved is Map) {
       return (saved['index'] as int?) ?? -1;
@@ -499,7 +504,7 @@ class UrineColorNotifier extends Notifier<int> {
     final label =
         index >= 0 && index < _labels.length ? _labels[index] : 'unknown';
     unawaited(HealthWriteService.instance.logUrine(
-      date: DateTime.now(),
+      date: nowWall(),
       color: label,
       source: WriteSource.manual,
       colorIndex: index,
@@ -525,7 +530,7 @@ class HydrationSaveNotifier extends Notifier<bool> {
     // captured one; callers can pass a real score once the scoring rule
     // lives somewhere canonical.
     await HealthWriteService.instance.logHydration(
-      date: DateTime.now(),
+      date: nowWall(),
       totalMl: waterMl,
       hydrationScore: 0,
       source: WriteSource.manual,
@@ -788,7 +793,12 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
                   final extras = savedFoodExtrasOf(item);
                   return AiFoodItem(
                     name: item['name'] as String? ?? 'Unknown',
-                    quantity: item['quantity'] as String? ?? '1 serving',
+                    // A number or a list here used to throw, and a usable
+                    // answer read "Could not analyse" (6b8e2d).
+                    quantity: switch (item['quantity']) {
+                      final String text => text,
+                      final other => amountTextOf(other) ?? '1 serving',
+                    },
                     calories: (item['calories'] as num?)?.toInt() ?? 0,
                     protein: '${(item['protein'] as num?)?.toInt() ?? 0}g',
                     carbs: '${(item['carbs'] as num?)?.toInt() ?? 0}g',
@@ -1016,6 +1026,7 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
         fat: fat,
         fiber: item.fiber.toDouble(),
         unknown: item.unknown,
+        amountText: item.quantity,
       );
     }).toList();
 
@@ -1029,7 +1040,7 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
         throw throwBeforeLogMealForTest!;
       }
       final result = await NutritionWriteService.instance.logMeal(
-        date: DateTime.now(),
+        date: nowWall(),
         mealType: mealType.toLowerCase(),
         items: items,
         overrideTotalCals: data.totalKcal,
@@ -1134,6 +1145,10 @@ class FoodLogNotifier extends Notifier<void> {
           unknown: FoodRepository.isOwnFoodResult(food)
               ? unknownOfCustomFoodRow(food)
               : const [],
+          // A logged item keeps no unit, so a drink says it in words.
+          amountText: customFoodServingUnit(food) == 'ml'
+              ? '${amountNumber(quantityG)} ml'
+              : null,
         ),
       ],
       source: NutritionWriteSource.manualSearch,
@@ -1325,7 +1340,7 @@ class SavedMealsNotifier extends Notifier<List<Map<String, dynamic>>> {
 
     final result = await NutritionWriteService.instance.relogSavedMeal(
       savedMealKey: savedId,
-      date: DateTime.now(),
+      date: nowWall(),
       mealType: mealType.toLowerCase(),
     );
     if (!result.success) {
@@ -1776,7 +1791,7 @@ class WeeklyNutritionNotifier extends Notifier<WeeklyNutritionData> {
 
     // The IST week of today, by date KEY (diagnose d7b3f1: a Monday taken
     // from `now` kept the time of day and put every later day one bar early).
-    final todayKey = istDateStr(DateTime.now());
+    final todayKey = istDateStr(nowWall());
 
     final weekCalories = <double>[0, 0, 0, 0, 0, 0, 0];
     final weekProtein = <double>[0, 0, 0, 0, 0, 0, 0];

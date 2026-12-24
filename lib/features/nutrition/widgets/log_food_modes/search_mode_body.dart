@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/shared/repositories/food_repository.dart';
@@ -17,6 +18,11 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../providers/nutrition_provider.dart';
 import '../ai_breakdown_card.dart' show MealSlotChip;
 import '../saved_meals_section.dart';
+
+// `relogItem` moved to the write source (meals by day); its importers of this
+// file keep working.
+export 'package:icanbefitter/core/services/nutrition_write_source.dart'
+    show relogItem;
 
 /// SEARCH mode body for `LogFoodSheet`. Three sub-filters at the top:
 ///   `[All] [Saved Meals] [Recent]`.
@@ -299,7 +305,7 @@ class _RecentLogs extends ConsumerWidget {
       if (raw is Map) rows.add(Map<String, dynamic>.from(raw));
     }
     final list = recentLoggedItems(rows,
-        cutoff: DateTime.now().subtract(const Duration(days: 14)));
+        cutoff: nowWall().subtract(const Duration(days: 14)));
     if (list.isEmpty) {
       return Center(
         child: Padding(
@@ -386,30 +392,6 @@ List<FoodItem> recentLoggedItems(Iterable<Map<String, dynamic>> rows,
   return out;
 }
 
-/// Re-log an item from the "recent" list exactly as it was stored (name,
-/// grams, macros, fibre; no rescale), so a coach item at the 100 g sentinel and
-/// a screen item with real grams each log as first written. A 0 g item is
-/// relogged at the 100 g sentinel. Routed through `NutritionWriteService.logMeal`
-/// (T-12) so the new row has the canonical shape.
-/// The item a tap on a recent entry logs again: the stored item as it is,
-/// except a 0 g item (an old coach write) takes the 100 g sentinel the other
-/// AI writers use, so the copy shows a portion and edits like them.
-@visibleForTesting
-FoodItem relogItem(FoodItem stored) => stored.quantityG > 0
-    ? stored
-    : FoodItem(
-        name: stored.name,
-        quantityG: 100.0,
-        calories: stored.calories,
-        protein: stored.protein,
-        carbs: stored.carbs,
-        fat: stored.fat,
-        fiber: stored.fiber,
-        // Programme step 6d-i: the 100 g sentinel copy keeps what the stored
-        // item remembers as unknown.
-        unknown: stored.unknown,
-      );
-
 /// OI-493 Landing B (B7): the `SingleFlight` key of a search result tap:
 /// the food (id, else name), the grams and the slot.
 @visibleForTesting
@@ -421,11 +403,16 @@ String searchTapFlightKey(Map<String, dynamic> food, double grams, String slot) 
 String recentTapFlightKey(FoodItem stored, String slot) =>
     'recent|${stored.name}|${relogItem(stored).quantityG}|$slot';
 
+/// Re-log an item from the "recent" list exactly as it was stored (name,
+/// grams, macros, fibre; no rescale), so a coach item at the 100 g sentinel and
+/// a screen item with real grams each log as first written. A 0 g item is
+/// relogged at the 100 g sentinel. Routed through `NutritionWriteService.logMeal`
+/// (T-12) so the new row has the canonical shape.
 Future<void> _relogFromHistory(
     WidgetRef ref, FoodItem stored, String slot) async {
   final item = relogItem(stored);
   await NutritionWriteService.instance.logMeal(
-    date: DateTime.now(),
+    date: nowWall(),
     mealType: slot,
     items: [item],
     source: NutritionWriteSource.manualSearch,

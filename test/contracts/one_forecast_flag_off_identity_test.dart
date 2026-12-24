@@ -296,6 +296,8 @@ void main() {
           // calorie card may ask (AS4a-4): `weightKg`.
           '$_p/providers/daily_burn_provider.dart',
           '$_p/providers/proposals_provider.dart',
+          // The same weight, and the forecast a review states (AS6e-1c).
+          '$_p/providers/progress_review_inputs_provider.dart',
           '$_p/widgets/one_forecast_line.dart',
         ]..sort(),
       );

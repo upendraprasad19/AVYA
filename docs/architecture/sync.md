@@ -513,6 +513,9 @@ Cross-device meal sync per slot (`date` + `meal_type`). Spec: `docs/plans/nutrit
   `nslotCanonicalText` signs both sets (`~u=` after the fifth total and after a marked item's fiber
   number), so a marker-only change is pushed and equal signatures mean equal markers. An older
   build's `buildPayload` rewrites every entry of its slot from the fixed key set and so strips them.
+  A third key, `qi` (`docs/plans/food-amount-text.md`): the amount of each food in words, one text or
+  null by the same position, each read and written through `cleanAmountText`. It is deliberately NOT
+  signed: a phone whose copy has no texts would otherwise delete them on the phone that logged them.
 - **Legacy.** A row written by an older app (or `legacy_rev` above the ledger) stops the pass and
   schedules a FULL re-baseline. Kill switch `disable_nutrition_slot_sync` runs the old push / restore
   verbatim and forces a FULL re-baseline when it is cleared. Until the RPCs exist (migration 181
@@ -807,7 +810,7 @@ The freeze columns of `user_progress` (`streak_freezes_available`, `_used_dates`
 `_first_pro_grant_done`, plus `streak_freezes_server_owned` and `streak_freezes_last_gap_reset`) are NOT synced by
 push and merge any more. One database function, `settle_streak_freezes(p_client_ist_date, p_candidates,
 p_gap_start)`, is their only writer; a device asks and replaces its cache with the answer. Plan
-`docs/plans/streak-freeze-spend-integrity.md`; device row in `lib/core/services/CLAUDE.md`
+`docs/plans/streak-freeze-spend-integrity.md`; device row in `lib/core/services/.claude/rules/streak-rank-phase.md`
 (`streak_freeze_server_settle`).
 
 Why: every device used to decide a spend from its OWN copy of the schedule, and two devices then reconciled by

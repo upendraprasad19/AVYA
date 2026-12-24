@@ -309,7 +309,9 @@ void main() {
     final body = src.substring(start, src.indexOf('\n  }\n', start) + 4);
     final tail = RegExp(r'await restoreLightweightAlways\(userId\);\s*\}\s*'
         // OI-287: the body is wrapped in try / finally (the swap count refresh); the heal still follows both branches.
-        r'await LegacyGoalHealer\.run\(userId, liveUid: \(\) => _liveUserId\);\s*\}\s*finally\s*\{[^{}]*\}\s*\}$');
+        // OI-728: then, and only then, the screens are told.
+        r'await LegacyGoalHealer\.run\(userId, liveUid: \(\) => _liveUserId\);\s*'
+        r'if \(!covered\) _tellScreensOfLaunchRestore\(userId\);\s*\}\s*finally\s*\{[^{}]*\}\s*\}$');
     expect(tail.hasMatch(body.trimRight()), isTrue, reason: body);
   });
 }

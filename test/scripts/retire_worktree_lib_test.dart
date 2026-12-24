@@ -321,6 +321,8 @@ void main() {
       // file" forever — the same silent decay OI-128 fixed for test outputs,
       // reintroduced two days after that hook shipped.
       expect(isRegenerableIgnored('.claude/.batch_close_state'), isTrue);
+      expect(isRegenerableIgnored('.claude/.batch_close_sessions'), isTrue); // c4e19b
+      expect(isRegenerableIgnored('.claude/.batch_close_sessions.bak'), isFalse);
       // Still EXACT-match only. The three review rounds recorded in the lib
       // header each found a P0 from looser matching, so a neighbour must NOT
       // inherit regenerability.
