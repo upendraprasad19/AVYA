@@ -76,7 +76,9 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
           key: const Key('captains_log_back'),
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => context.go('/profile'),
+          // Back to a Progress Review it was opened from.
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/profile'),
         ),
         title: Text(
           CaptainsLogCopy.title,

@@ -416,15 +416,24 @@ pending:
     flip_commit: null
     note: >
       AS6e-1c, asking for a Progress Review, plan docs/plans/athlete-state-as6e1b-review-app.md (two plan reviews; B-pass
-      before the merge). No screen before AS6e-1d. OFF (default), or with enable_captains_log OFF: no fact is worked out
-      and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart). ORDER: after enable_captains_log,
+      before the merge). The screen is AS6e-1d (branch as6e1d-review-screen). OFF (default), or with enable_captains_log
+      OFF: no fact is worked out and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart), no row under
+      REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after enable_captains_log,
       enable_goal_change_stamp and enable_proposals, after the deploy of progress-review with PROGRESS_REVIEW_BUILT on
-      (its own founder go), after AS6e-1d, -2 and -3. TO THE FOUNDER BEFORE THE FLIP: a review cannot be read without a
+      (its own founder go), after AS6e-3c's lines for PRO (they go in with the flip). AS6e-3b (plan
+      docs/plans/athlete-state-as6e3b-review-news.md) hangs on the same switch: OFF, Home has the children it had, and
+      nothing is read, stored or asked (test/contracts/progress_review_news_behavioral_test.dart). AS6e-3a (same branch, plan
+      docs/plans/athlete-state-as6e3-review-opens.md) reads the same switch: OFF, the day of the free review is neither read
+      nor written and every suggestion is the one of today (test/contracts/free_review_opens_cards_behavioral_test.dart).
+      AS6e-2 comes after the flip. TO THE FOUNDER BEFORE THE FLIP: a review cannot be read without a
       network (nothing of it is kept on the phone, an exception to Hive-first); a review reduced for safety still says how
-      much somebody walks and sleeps. FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go, and
-      one real call of a signed-in test user before it.
+      much somebody walks and sleeps. FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go,
+      one real call of a signed-in test user before it, and a listen with TalkBack on a phone (that WRITING and the review
+      are spoken when they appear is read in the code, not heard).
       DELETION LIST: progress_review_flag.dart, the dev-panel toggle, the clause in progressReviewInputsProvider, the
-      OFF half of the test.
+      condition of the row in profile_content.dart, the route's redirect, the condition of ProgressReviewNewsSlot's line in
+      home_screen.dart, the flag's clause in card_rights_provider.dart and progress_review_news_provider.dart, the OFF
+      halves of the tests above.
 
   - flag: enable_coach_athlete_state
     branch: as6-coach-reads-log

@@ -151,7 +151,7 @@ void main() {
     expect(find.text("NEW IN YOUR CAPTAIN'S LOG"), findsOneWidget);
     expect(find.text('Your logs now show: weight direction.'), findsOneWidget);
     await tester.tap(find.byKey(_dismiss));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(a.reads, 1);
     expect(find.byKey(_card), findsNothing);
     expect(find.text('LOG'), findsNothing);
@@ -342,6 +342,8 @@ void main() {
         File('lib/features/home/screens/home_screen.dart').readAsStringSync();
     expect(
         RegExp(r'const GoalReachedSlot\(\),\s*(?://[^\n]*\n\s*)*'
+                r'if \(ProgressReviewFlag\.enabled\) const ProgressReviewNewsSlot\(\),'
+                r'\s*(?://[^\n]*\n\s*)*'
                 r'if \(CaptainsLogFlag\.enabled\) const CaptainsLogNewsSlot\(\),'
                 r'\s*(?://[^\n]*\n\s*)*const PwaInstallBanner\(\),')
             .allMatches(home)

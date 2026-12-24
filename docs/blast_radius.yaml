@@ -478,6 +478,7 @@ paths:
   - { glob: "lib/features/profile/services/progress_review_view.dart", tier: account }   # AS6e-1c: what a flagged user sees, and when the one free review can be spent
   - { glob: "lib/features/profile/services/progress_review_answer.dart", tier: account }   # AS6e-1c: what the server's answer means
   - { glob: "lib/features/profile/providers/progress_review_*.dart", tier: account }   # AS6e-1c: the facts and the request of a Progress Review
+  - { glob: "lib/features/profile/widgets/progress_review/*.dart", tier: account }   # AS6e-1d: the question before the one free review is spent; what a flagged user reads
   - { glob: "lib/features/profile/providers/own_logs_back.dart", tier: account }   # AS5b-2: nothing is judged from half a history
   - { glob: "lib/features/profile/services/burn_proposal.dart", tier: account }   # AS4a-4: when a calorie card comes and what it sets
   - { glob: "lib/features/profile/services/burn_correction_accepts.dart", tier: account }   # AS4a-4: the rest between cards; whose first one is free
@@ -499,6 +500,12 @@ paths:
   - { glob: "lib/features/train/services/put_last_exercises.dart", tier: account }   # AS5c-1: the lifts a new phase plans last
   - { glob: "lib/features/train/services/chosen_training_days.dart", tier: account }   # AS5b-2: the weekdays the plan builders and the hold week use
   - { glob: "lib/features/profile/providers/proposals_provider.dart", tier: account }   # AS3a: the open proposals every mount reads; AS3b-2: free or PRO, and the stopped ones
+  - { glob: "lib/features/profile/providers/card_rights_provider.dart", tier: account }   # AS6e-3a: PRO, the free correction, the free review: who gets which suggestion
+  - { glob: "lib/features/profile/services/proposal_catalogue.dart", tier: account }   # AS6e-3a: `availableTo`, who can get which suggestion
+  - { glob: "lib/features/profile/widgets/proposal_cards.dart", tier: account }   # AS6e-3a: the accept that asks no gate for what a user without PRO gets
+  - { glob: "lib/features/profile/services/free_review_window.dart", tier: account }   # AS6e-3a: the 14 days of the free review and the one read and write of its day
+  - { glob: "lib/features/profile/providers/progress_review_news_provider.dart", tier: account }   # AS6e-3b: writes the user's record of what Home told (token, owner and restore-marker guard)
+  - { glob: "lib/features/profile/services/review_news.dart", tier: account }   # AS6e-3b: the one read and write of userBox progress_review_news
   - { glob: "lib/features/profile/services/captains_log_announced.dart", tier: account }   # AS2c: the one read and write of userBox captains_log_announced
   - { glob: "lib/features/profile/services/profile_write_service.dart", tier: account }   # f2c8a5: this named lib/core/services/profile_write_service.dart, a path that never existed, so the rule never fired
   - { glob: "lib/core/services/workout_schedule_service.dart", tier: account }
@@ -765,6 +772,7 @@ paths:
   - { glob: "lib/core/services/coach_chat_clear.dart", tier: platform }   # restore merge of the coach clear marker (raiseTo, max-wins; OI-479, diagnose 5970aa)
   - { glob: "lib/core/services/coach_card_outcome_outbox.dart", tier: platform }   # the outbox pushCoachCardOutcomes sends and the link coachRowFromCloud restores (coachRestoredCardLink; OI-663, diagnose 6c3d9e)
   - { glob: "lib/core/services/target_history_service.dart", tier: platform }   # restore merge of the nutrition target history (adoptFromCloud / mergedHistories) and the list the profile sync pushes (docs/plans/target-history-cloud.md)
+  - { glob: "lib/core/services/logged_amount_rules.dart", tier: platform }   # the amount of a logged food in words: cleanAmountText decides what the slot sync sends and takes (buildPayload, toLocalEntries) and holds its cloud entry key (docs/plans/food-amount-text.md)
   - { glob: "lib/core/services/logged_unknown_rules.dart", tier: platform }   # step 6d-i: entryUnknownOf / withEntryUnknown derive the entry marker of the row the legacy nutrition restore merge writes (nutritionMergedSlotRow); step 6d-ii: also the shared normaliser and the two cloud entry key constants of the slot sync (buildPayload, toLocalEntries, nslotCanonicalText)
   - { glob: "lib/core/constants/fitness_goals.dart", tier: platform }   # FitnessGoals.legacyTargets decides the goal the legacy heal writes and the profile push sends (Unit 3B); also the goal SoT every calculator reads
   - { glob: "lib/core/services/legacy_goal_healer.dart", tier: platform }   # runs inside restoreFromCloudForUser on every succeeded restore and rewrites what the profile push sends (strength / recompose -> Build / Cut + targets; Unit 3B, diagnose 21da5f)

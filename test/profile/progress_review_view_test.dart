@@ -47,6 +47,21 @@ ReviewState _state({
     );
 
 void main() {
+  test('a review can be asked for: the bar, and nothing of the log unread', () {
+    bool can(ReviewInputsRead f, {bool reduced = false}) =>
+        reviewCanBeAsked(f, reduced: reduced);
+    expect(can(_facts()), isTrue);
+    expect(can(_facts(partFailed: true)), isFalse);
+    expect(can(_facts(parts: const {ReviewPart.goal, ReviewPart.lifts})),
+        isFalse);
+    expect(
+        can(_facts(
+            parts: const {ReviewPart.goal, ReviewPart.lifts}, strong: true)),
+        isTrue);
+    expect(can(_facts(parts: const {ReviewPart.goal, ReviewPart.foodLog}),
+        reduced: true), isFalse);
+  });
+
   final stored = _doc(period: 'free_lifetime');
   final left = _doc();
   final reducedDoc = _doc(reduced: true);

@@ -21,6 +21,7 @@ import 'package:icanbefitter/features/auth/services/unsent_before_sign_out.dart'
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
+import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/constants/fitness_goals.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -53,6 +54,7 @@ import '../../providers/referral_eligibility_provider.dart';
 import '../../utils/profile_image_url.dart';
 import '../../providers/goal_forecast_provider.dart';
 import '../../services/captains_log_flag.dart';
+import '../../services/progress_review_flag.dart';
 import '../../services/est_seal_date.dart';
 import '../../services/one_forecast_flag.dart';
 import '../apply_referral_sheet.dart';

@@ -35,6 +35,7 @@ import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
+import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -69,6 +70,7 @@ import 'package:icanbefitter/features/profile/providers/measurement_flag_provide
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/notifications_inbox_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/card_rights_provider.dart';
 import 'package:icanbefitter/features/profile/providers/daily_burn_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
@@ -521,6 +523,11 @@ const _kTokenWatchSites = <String, int>{
   // AS6e-1c: build() reads no box, so no `_cases()` entry
   // (progress_review_app_behavioral_test.dart).
   'lib/features/profile/providers/progress_review_provider.dart': 1,
+  // AS6e-3a: reads userBox (a case below).
+  'lib/features/profile/providers/card_rights_provider.dart': 1,
+  // AS6e-3b: 2 = the watch in build() + the read in the guard; build() reads no
+  // box (progress_review_news_behavioral_test.dart).
+  'lib/features/profile/providers/progress_review_news_provider.dart': 2,
   'lib/features/profile/providers/proposals_provider.dart': 1,
   'lib/features/profile/screens/photo_then_vs_now_screen.dart': 1,
   'lib/features/profile/screens/photo_timeline_viewer.dart': 1,
@@ -576,6 +583,21 @@ List<_Case> _cases() => <_Case>[
         wakeUpTimeProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(wakeUpTimeProvider),
+  ),
+  _Case(
+    'freeReviewOnProvider (AS6e-3a)',
+    freeReviewOnProvider,
+    isEmpty: (v) => v == null,
+    seed: () async {
+      await CaptainsLogFlag.debugSet(true);
+      await ProgressReviewFlag.debugSet(true);
+      await HiveService.instance.userBox.put('free_review_on', '2026-12-20');
+    },
+    isSeeded: (v) => v == '2026-12-20',
+    listen: (c, onError) => c.listen<String?>(
+        freeReviewOnProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(freeReviewOnProvider),
   ),
   _Case(
     'proposalDecisionsProvider (AS3b-1)',
