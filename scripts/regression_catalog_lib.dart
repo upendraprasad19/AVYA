@@ -108,6 +108,8 @@ const List<String> childEnvStrippedNames = <String>[
   'AVYA_SUITE_LOCK_HELD',
   // The session that runs the tests: a child inheriting it would record fixture commits as that session's (c4e19b).
   'CLAUDE_CODE_SESSION_ID',
+  // main-tested-once: the repository variable that makes a push to main test everything (scripts/ci_already_tested.dart)
+  'CI_ALWAYS_TEST_MAIN',
   // Test fixture / report re-record switches: a child inheriting one would rewrite a fixture.
   'RECORD_GENERATOR_GOLDEN',
   'RECORD_LIBRARY_REFERENCE',
