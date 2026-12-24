@@ -99,9 +99,10 @@ class FoodItem { final String? amountText; } // fromMap / toMap through cleanAmo
 
 - Meals logged before this change have no amount and cannot get one.
 - A phone that already held a meal before it was updated never gets that meal's text (equal content is not exchanged again). Meals logged on the web between the web update and the new Android build show no amount on that phone.
-- Any change in a slot (logging, editing, moving, deleting) made on a phone whose copy has no text removes the texts of that slot from the server. The phone that logged the meal keeps them; a new phone would not get them.
+- Any change in a slot (logging, editing, moving, deleting) made on a phone whose copy has no text removes the texts of that slot from the server. The phone that logged the meal keeps them, and the server gets them back when that phone next pushes the slot; a new phone set up in between would not get them.
 - When such a phone edits or moves that very entry, the text is gone on the phone that logged it too. The same after a full rebuild of the nutrition sync (only after the kill switch was used, or a legacy write was seen).
-- A drink logged by barcode still reads in grams: the product data gives no unit.
+- A drink logged by barcode or through the coach's `log_food` tag still reads in grams: neither gives a unit.
+- A text over 40 characters is dropped whole, although the AI card showed it.
 - The legacy sync path (kill switch `disable_nutrition_slot_sync`) does not carry the text.
 
 It is a label: in every one of these cases the food, its calories and its macros are untouched.

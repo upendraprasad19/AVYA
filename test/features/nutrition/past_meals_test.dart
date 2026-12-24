@@ -148,6 +148,24 @@ void main() {
     expect(s.foods.map((f) => f.amount), [null, '150 g']);
   });
 
+  test('the amount in words wins over the grams, and is cleaned', () {
+    Map<String, dynamic> food(Object? text, num grams) =>
+        {..._item('Roti', 100, grams: grams), 'amount_text': text};
+    final s = _slot(
+        _build([
+          _row('a', kcal: 500, items: [
+            food('2 rotis', 100),
+            food('250 ml', 250),
+            food('x' * 300, 150),
+            food(7, 100),
+            food('1 serving', 100),
+          ])
+        ]),
+        'lunch');
+    expect(s.foods.map((f) => f.amount),
+        ['2 rotis', '250 ml', '150 g', null, null]);
+  });
+
   test('a protein value the user never entered is unknown, not 0', () {
     final s = _slot(
         _build([

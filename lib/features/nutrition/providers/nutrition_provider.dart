@@ -9,10 +9,12 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/water_sizes.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
-import 'package:icanbefitter/core/services/custom_food_rules.dart' show customFoodLocked;
+import 'package:icanbefitter/core/services/custom_food_rules.dart'
+    show customFoodLocked, customFoodServingUnit;
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/logged_amount_rules.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
@@ -788,7 +790,12 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
                   final extras = savedFoodExtrasOf(item);
                   return AiFoodItem(
                     name: item['name'] as String? ?? 'Unknown',
-                    quantity: item['quantity'] as String? ?? '1 serving',
+                    // A number or a list here used to throw, and a usable
+                    // answer read "Could not analyse" (6b8e2d).
+                    quantity: switch (item['quantity']) {
+                      final String text => text,
+                      final other => amountTextOf(other) ?? '1 serving',
+                    },
                     calories: (item['calories'] as num?)?.toInt() ?? 0,
                     protein: '${(item['protein'] as num?)?.toInt() ?? 0}g',
                     carbs: '${(item['carbs'] as num?)?.toInt() ?? 0}g',
@@ -1016,6 +1023,7 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
         fat: fat,
         fiber: item.fiber.toDouble(),
         unknown: item.unknown,
+        amountText: item.quantity,
       );
     }).toList();
 
@@ -1134,6 +1142,10 @@ class FoodLogNotifier extends Notifier<void> {
           unknown: FoodRepository.isOwnFoodResult(food)
               ? unknownOfCustomFoodRow(food)
               : const [],
+          // A logged item keeps no unit, so a drink says it in words.
+          amountText: customFoodServingUnit(food) == 'ml'
+              ? '${amountNumber(quantityG)} ml'
+              : null,
         ),
       ],
       source: NutritionWriteSource.manualSearch,

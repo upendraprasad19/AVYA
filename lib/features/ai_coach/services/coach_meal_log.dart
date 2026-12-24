@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/services/badge_service.dart';
 import '../../../core/services/error_telemetry.dart';
 import '../../../core/services/hive_service.dart';
+import '../../../core/services/logged_amount_rules.dart';
 import '../../../core/services/nutrition_write_service.dart';
 import '../../../core/services/saved_food_item.dart';
 import '../../../core/services/nutrition_write_source.dart';
@@ -113,6 +114,7 @@ List<FoodItem> coachItemsFromParsedMeal(Map<String, dynamic> payload) {
         fat: _num(e['fat_g']),
         fiber: _num(e['fiber_g']),
         unknown: extras.unknown,
+        amountText: amountTextOf(e['quantity']),
       ));
     }
   }
