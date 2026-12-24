@@ -4,7 +4,7 @@ import 'logged_unknown_rules.dart';
 /// usage counter (if any) increments after a successful write.
 ///
 /// Free, unlimited sources (manualSearch / barcode / savedMealRelog /
-/// prelog) do NOT increment any counter. AI/vision sources do.
+/// mealRelog / prelog) do NOT increment any counter. AI/vision sources do.
 enum NutritionWriteSource {
   /// Add-from-search row in the Log Food sheet.
   manualSearch,
@@ -23,6 +23,9 @@ enum NutritionWriteSource {
 
   /// Re-log of a saved meal template from SAVED MEALS tab.
   savedMealRelog,
+
+  /// LOG AGAIN TODAY on a past day's meal.
+  mealRelog,
 
   /// AI coach `logMealByText` tool dispatch (server-confirmed text).
   aiCoachTool,
@@ -115,3 +118,21 @@ bool canRelog(Map row) {
       items.isNotEmpty &&
       items.every((e) => readFoodItem(e) != null);
 }
+
+/// The item a tap on a recent entry logs again: the stored item as it is,
+/// except a 0 g item (an old coach write) takes the 100 g sentinel the other
+/// AI writers use, so the copy shows a portion and edits like them.
+FoodItem relogItem(FoodItem stored) => stored.quantityG > 0
+    ? stored
+    : FoodItem(
+        name: stored.name,
+        quantityG: 100.0,
+        calories: stored.calories,
+        protein: stored.protein,
+        carbs: stored.carbs,
+        fat: stored.fat,
+        fiber: stored.fiber,
+        // Programme step 6d-i: the 100 g sentinel copy keeps what the stored
+        // item remembers as unknown.
+        unknown: stored.unknown,
+      );
