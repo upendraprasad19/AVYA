@@ -46,12 +46,13 @@ void main() {
     );
   });
 
-  test('manualSearch / barcode / savedMealRelog / prelog map to no counter',
+  test('manualSearch / barcode / the two relogs / prelog map to no counter',
       () {
     for (final s in [
       NutritionWriteSource.manualSearch,
       NutritionWriteSource.barcode,
       NutritionWriteSource.savedMealRelog,
+      NutritionWriteSource.mealRelog,
       NutritionWriteSource.prelog,
     ]) {
       expect(
@@ -64,7 +65,7 @@ void main() {
 
   // -------- Behavioral check: write succeeds end-to-end for each source ----
 
-  test('logMeal succeeds for all 8 sources', () async {
+  test('logMeal succeeds for every source', () async {
     for (var i = 0; i < NutritionWriteSource.values.length; i++) {
       final s = NutritionWriteSource.values[i];
       // Vary item name per iteration so the deterministic key differs;

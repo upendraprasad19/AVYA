@@ -219,6 +219,21 @@ class Dev {
 
   Future<void> delete(String key) => nut.delete(key);
 
+  /// LOG AGAIN TODAY: the writer's own rows, one `putAll`. Returns their keys.
+  Future<List<String>> relog(List<String> keys, String today) async {
+    final rows = NutritionWriteService.relogRows(
+      sources: [
+        for (final k in keys) Map<String, dynamic>.from(nut.get(k) as Map),
+      ],
+      todayKey: today,
+      nowIso: nowIso(),
+      newEntryId: const Uuid().v4,
+      taken: nut.containsKey,
+    );
+    await nut.putAll(rows);
+    return rows.keys.toList();
+  }
+
   // ---- sync -------------------------------------------------------------
 
   Future<void> push() => section.pushBody(kUser);
