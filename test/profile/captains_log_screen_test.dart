@@ -9,12 +9,15 @@ import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/daily_burn_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
+import 'package:icanbefitter/features/profile/services/daily_burn.dart';
 import 'package:icanbefitter/features/profile/widgets/captains_log/captains_log_entry_card.dart';
 import 'package:icanbefitter/core/utils/e1rm.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 CaptainsLogEntry known(CaptainsLogKind kind, CaptainsLogReading reading,
         [FactConfidence c = FactConfidence.medium]) =>
@@ -27,12 +30,37 @@ CaptainsLogEntry known(CaptainsLogKind kind, CaptainsLogReading reading,
 WeightDirectionReading weight(WeightMovement m) => WeightDirectionReading(
     movement: m, perWeek: 0.9, metric: false, windowDays: 28);
 
+DailyBurnReading burn(DailyBurnState s, {int? from, int? to, DailyBurnGap? missing}) =>
+    DailyBurnReading(
+      state: s,
+      missing: missing,
+      fromKcal: from,
+      toKcal: to,
+      foodDays: 41,
+      weighInDays: 38,
+      windowDays: 56,
+      asOfKey: '2026-12-21',
+      lowDaysWiden: true,
+    );
+
 CaptainsLogEntry more(CaptainsLogKind kind) => CaptainsLogEntry(
     kind: kind,
     state: CaptainsLogState.needsMore,
-    reading: kind == CaptainsLogKind.weightDirection
-        ? weight(WeightMovement.unknown)
-        : null);
+    progress: switch (kind) {
+      CaptainsLogKind.trainingDays => (have: 4, need: 6, slot: null),
+      CaptainsLogKind.proteinMeal => (have: 0, need: 3, slot: null),
+      CaptainsLogKind.favouriteFoods => (have: 5, need: 7, slot: 'breakfast'),
+      CaptainsLogKind.usualSleep => (have: 9, need: 14, slot: null),
+      _ => null,
+    },
+    reading: switch (kind) {
+      CaptainsLogKind.weightDirection => weight(WeightMovement.unknown),
+      CaptainsLogKind.dailyBurn =>
+        burn(DailyBurnState.needsMore, missing: DailyBurnGap.foodDays),
+      CaptainsLogKind.trainingDays =>
+        TrainingSoFarReading(sessions: 4, spanDays: 16),
+      _ => null,
+    });
 
 /// From 102.25 kg × 12 to 101.25 kg × 15, called [movement].
 ({String name, LiftProgress progress}) _lift(
@@ -63,6 +91,8 @@ final full = CaptainsLog([
     _lift('Kettlebell Bottoms Up Clean From the Hang Position', LiftMovement.steady),
   ])),
   known(CaptainsLogKind.weightDirection, weight(WeightMovement.down)),
+  known(CaptainsLogKind.dailyBurn,
+      burn(DailyBurnState.known, from: 2100, to: 2700)),
   known(CaptainsLogKind.loggingDays,
       const LoggingDaysReading(goodDays: 11, windowDays: 28)),
   known(
@@ -90,7 +120,7 @@ final full = CaptainsLog([
 
 final empty = CaptainsLog([for (final k in CaptainsLogKind.values) more(k)]);
 
-/// [full] with a weight that moved too fast to be a pace.
+/// [full] with a weight that moved too fast to be a pace, or to read a burn.
 final fast = CaptainsLog([
   for (final e in full.entries)
     e.kind == CaptainsLogKind.weightDirection
@@ -99,7 +129,12 @@ final fast = CaptainsLog([
             state: CaptainsLogState.noPattern,
             confidence: FactConfidence.high,
             reading: weight(WeightMovement.fastDown))
-        : e,
+        : e.kind == CaptainsLogKind.dailyBurn
+            ? CaptainsLogEntry(
+                kind: e.kind,
+                state: CaptainsLogState.noPattern,
+                reading: burn(DailyBurnState.tooFast))
+            : e,
 ]);
 
 void main() {
@@ -170,6 +205,15 @@ void main() {
           'ones, over the last 28 days.',
       'GOOD READING',
     ]);
+    expect(await textsOf(tester, CaptainsLogKind.dailyBurn), [
+      'DAILY BURN',
+      'By your logs, your weight holds at about 2,100 to 2,700 kcal a day',
+      'Worked out from 41 good logging days and 38 weigh-in days in the 56 '
+          'days up to 21 Dec. This is not your calorie target. Some of those '
+          'days hold under half of your usual food. If food is missing there, '
+          'logging it narrows this.',
+      'ROUGH READING',
+    ]);
     expect(await textsOf(tester, CaptainsLogKind.loggingDays), [
       'FOOD LOGGING',
       '11 good days out of 28',
@@ -189,12 +233,78 @@ void main() {
 
   testWidgets('nothing known: the empty intro and what fills each entry',
       (tester) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pump(tester, () => empty);
     expect(find.text('Your log opens here. Each entry fills in as you log.'),
         findsOneWidget);
+    final heading = find.byKey(const Key('captains_log_coming'));
+    expect(find.descendant(of: heading, matching: find.text("WHAT'S COMING")),
+        findsOneWidget);
+    expect(await textsOf(tester, CaptainsLogKind.trainingDays), [
+      'TRAINING DAYS',
+      'Which days you usually train.',
+      '4 of 6 training days, covering 16 of 21 days.',
+    ]);
+    WardBar? bar(CaptainsLogKind k) => tester
+        .widgetList<WardBar>(
+            find.descendant(of: card(k), matching: find.byType(WardBar)))
+        .singleOrNull;
+    expect(bar(CaptainsLogKind.trainingDays)!.pct, 4 / 6);
+    // No count: what it needs, as before. A count of nothing: where it starts.
+    expect((await textsOf(tester, CaptainsLogKind.weightDirection)).last,
+        startsWith('Needs weigh-ins spread well'));
+    expect(bar(CaptainsLogKind.weightDirection), isNull);
+    expect(await textsOf(tester, CaptainsLogKind.proteinMeal), [
+      'PROTEIN BY MEAL',
+      'How your protein spreads over your meals.',
+      'Starts with your next full day of food.',
+    ]);
+    expect(bar(CaptainsLogKind.proteinMeal), isNull);
     for (final k in CaptainsLogKind.values) {
-      expect((await textsOf(tester, k)).last, 'NOT ENOUGH DATA YET');
+      expect(await textsOf(tester, k), hasLength(greaterThan(2)),
+          reason: k.name);
+      expect(find.descendant(of: card(k), matching: find.byType(WardChip)),
+          findsNothing);
     }
+  });
+
+  testWidgets('what is coming stands under what is known, each in the order of '
+      'the log; TRY AGAIN between them', (tester) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final handle = tester.ensureSemantics();
+    final log = CaptainsLog([
+      more(CaptainsLogKind.trainingDays),
+      const CaptainsLogEntry.failed(CaptainsLogKind.weightDirection),
+      known(CaptainsLogKind.loggingDays,
+          const LoggingDaysReading(goodDays: 11, windowDays: 28)),
+      more(CaptainsLogKind.proteinMeal),
+      const CaptainsLogEntry(
+          kind: CaptainsLogKind.favouriteFoods,
+          state: CaptainsLogState.noPattern),
+    ]);
+    await pump(tester, () => log);
+    final heading = find.byKey(const Key('captains_log_coming'));
+    final order = [
+      card(CaptainsLogKind.weightDirection),
+      card(CaptainsLogKind.loggingDays),
+      card(CaptainsLogKind.favouriteFoods),
+      find.byKey(const Key('captains_log_retry')),
+      heading,
+      card(CaptainsLogKind.trainingDays),
+      card(CaptainsLogKind.proteinMeal),
+    ];
+    final tops = [for (final f in order) tester.getTopLeft(f).dy];
+    expect(tops, [...tops]..sort());
+    expect(tester.getSemantics(heading),
+        isSemantics(label: "WHAT'S COMING", isHeader: true));
+    handle.dispose();
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, () => full);
+    expect(heading, findsNothing);
   });
 
   testWidgets('a fast change: the line, its detail and no quality chip',
@@ -204,6 +314,11 @@ void main() {
       'WEIGHT DIRECTION',
       'Down more than 1.5% of your weight a week.',
       'If it goes on, check that you are eating enough.',
+    ]);
+    expect(await textsOf(tester, CaptainsLogKind.dailyBurn), [
+      'DAILY BURN',
+      'Your weight is moving too fast to read a number from your logs.',
+      'It reads again when the weeks are steadier.',
     ]);
   });
 
@@ -240,7 +355,7 @@ void main() {
   });
 
   // Each source on its own: its error is kept until it is told to go.
-  for (final source in ['food history', 'forecast', 'weigh-ins']) {
+  for (final source in ['food history', 'forecast', 'weigh-ins', 'burn']) {
     testWidgets('TRY AGAIN also re-reads a source that threw: $source',
         (tester) async {
       var broken = true;
@@ -259,10 +374,12 @@ void main() {
             ref.watch(weightHistoryProvider);
             return or('forecast', null);
           }),
+          dailyBurnProvider.overrideWith((ref) => or('burn', null)),
           captainsLogProvider.overrideWith((ref) {
             try {
               ref.watch(nutritionHistoryProvider);
               ref.watch(goalForecastProvider);
+              ref.watch(dailyBurnProvider);
               return full;
             } catch (_) {
               return CaptainsLog([
@@ -289,12 +406,15 @@ void main() {
     });
   }
 
-  testWidgets('text scale 2.0 on a 320 px phone: nothing overflows',
+  testWidgets('text scale 2.0 on a 320 px and a 430 px phone: nothing overflows',
       (tester) async {
-    tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    for (final log in [full, fast, empty]) {
+    for (final (width, log) in [
+      for (final w in [320.0, 430.0])
+        for (final l in [full, fast, empty]) (w, l),
+    ]) {
+      tester.view.physicalSize = Size(width, 640);
       await pump(tester, () => log, scale: 2);
       for (final k in CaptainsLogKind.values) {
         await textsOf(tester, k);

@@ -158,7 +158,7 @@ void main() {
       'Shows once you log a weighted lift about as often in each of the last '
           'two four-week blocks, two days or more in each.'
     ]);
-    expect((t.detail, t.chip), (null, 'NOT ENOUGH DATA YET'));
+    expect((t.detail, t.chip), (null, null));
   });
 
   test('three lifts: the most logged, then the later one, then the name; one '

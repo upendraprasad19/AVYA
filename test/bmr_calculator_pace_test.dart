@@ -71,6 +71,15 @@ void main() {
       expect(t.dailyCalories, greaterThanOrEqualTo(1500));
     });
 
+    // AS4a-1: the floor has one home, read by the Captain's Log too.
+    test('the floor: 1,500 for a man, 1,200 for anyone else', () {
+      expect(BmrCalculator.calorieFloorOf('male'), 1500);
+      expect(BmrCalculator.calorieFloorOf('Male'), 1500);
+      for (final g in ['female', 'other', 'prefer_not_to_say', '', null]) {
+        expect(BmrCalculator.calorieFloorOf(g), 1200, reason: '$g');
+      }
+    });
+
     test('physiological floor: female never below 1200 kcal', () {
       final t = BmrCalculator.calculateTargets(
         weightKg: 45, heightCm: 155, age: 40, gender: 'female',

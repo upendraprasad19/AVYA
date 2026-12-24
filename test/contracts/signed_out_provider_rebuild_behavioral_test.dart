@@ -63,9 +63,11 @@ import 'package:icanbefitter/features/profile/providers/measurement_flag_provide
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/notifications_inbox_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/daily_burn_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
+import 'package:icanbefitter/features/profile/services/daily_burn.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_completeness_provider.dart';
@@ -425,6 +427,7 @@ const _kTokenWatchSites = <String, int>{
   // no `_cases()` entry (captains_log_announced_behavioral_test.dart).
   'lib/features/profile/providers/captains_log_news_provider.dart': 2,
   'lib/features/profile/providers/captains_log_provider.dart': 1,
+  'lib/features/profile/providers/daily_burn_provider.dart': 1,
   'lib/features/profile/providers/goal_forecast_provider.dart': 1,
   // 2 = the watch in build() + the read in dismiss().
   'lib/features/profile/providers/goal_reached_provider.dart': 2,
@@ -819,6 +822,21 @@ List<_Case> _cases() => <_Case>[
     listen: (c, onError) => c.listen(captainsLogProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(captainsLogProvider),
+  ),
+  _Case(
+    'dailyBurnProvider (AS4a-1, what the user burns)',
+    dailyBurnProvider,
+    isEmpty: (v) => v == null,
+    seed: () => HiveService.instance.userBox.put('profile', {
+      'date_of_birth': '1996-05-01',
+      'height_cm': 175.0,
+      'current_weight_kg': 80.0,
+    }),
+    isSeeded: (v) =>
+        v is DailyBurnView && v.reading.state == DailyBurnState.needsMore,
+    listen: (c, onError) => c.listen(dailyBurnProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(dailyBurnProvider),
   ),
   _Case(
     'goalForecastProvider (AS1b3, the one forecast sentence)',

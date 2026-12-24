@@ -1,4 +1,5 @@
 import 'package:icanbefitter/core/services/water_target_service.dart';
+import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 import 'package:icanbefitter/core/utils/target_inputs.dart';
 
 /// The weight (kg) the stored calorie / protein targets were last built from (goal-change-targets
@@ -29,6 +30,19 @@ const List<String> derivedTargetInputKeys = <String>[
   'target_weight_kg',
   'body_fat_percent',
   'activity_level',
+  kBurnCorrectionPctKey,
+  kBurnCorrectionBasisKey,
+];
+
+/// The calorie numbers a burn correction moves. Not the BMR, the activity level
+/// or the water, which do not depend on it.
+const List<String> correctedTargetKeys = <String>[
+  'tdee',
+  'daily_calories',
+  'protein_grams',
+  'carb_grams',
+  'carbs_grams',
+  'fat_grams',
 ];
 
 /// True when [after] differs from [before] on any key the derivation reads.
@@ -51,9 +65,37 @@ bool derivedTargetInputsChanged(
   Map<String, dynamic> after,
 ) {
   for (final k in derivedTargetInputKeys) {
+    if (_burnKeys.contains(k)) continue;
     if (before[k] != after[k]) return true;
   }
-  return false;
+  // One question for the two: absent and 0 are the same correction, so a phone
+  // without the key that reads a cloud 0 has no reason to recompute.
+  return burnCorrectionDiffers(before, after);
+}
+
+const Set<String> _burnKeys = {kBurnCorrectionPctKey, kBurnCorrectionBasisKey};
+
+/// AS4a-3: what a merge of the cloud row must put back when it changed NO input
+/// ([derivedTargetInputsChanged] or its dialog twin said so) and a correction
+/// is in force: the phone's own calorie numbers. They already are the
+/// derivation of those very inputs, on the weight they stand on
+/// ([kTargetsBasisWeightKey], which never leaves the phone). The cloud's can be
+/// older, or a device's that does not know the correction, and would undo what
+/// the user accepted. Empty for everybody without a correction.
+Map<String, dynamic> keepCorrectedTargets(
+  Map<String, dynamic> before,
+  Map<String, dynamic> merged,
+) {
+  final burn = burnCorrectionInForce(
+    storedBurnCorrection(
+        merged[kBurnCorrectionPctKey], merged[kBurnCorrectionBasisKey]),
+    lifestyle: merged['lifestyle_activity'],
+  );
+  if (burn == null) return const {};
+  return {
+    for (final k in correctedTargetKeys)
+      if (before[k] != null) k: before[k],
+  };
 }
 
 /// Recomputes the DERIVED half of the profile map from its INPUT half (OI-150).

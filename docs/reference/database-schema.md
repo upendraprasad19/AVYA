@@ -16,7 +16,8 @@ user_profile (user_id uuid FK→users, date_of_birth date, gender text,
   height_cm numeric, current_weight_kg numeric, target_weight_kg numeric,
   primary_goal text, fitness_experience text, days_per_week int,
   equipment_access text, activity_level text, diet_preference text,
-  injuries text, wake_up_time time, city text, bmr numeric, tdee numeric)
+  injuries text, wake_up_time time, city text, bmr numeric, tdee numeric,
+  burn_correction_pct int, burn_correction_basis text)
 
 user_preferences (user_id uuid FK→users, motivational_style text,
   biggest_obstacle text, preferred_language text DEFAULT 'English',
