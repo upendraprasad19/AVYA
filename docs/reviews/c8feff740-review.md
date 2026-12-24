@@ -4,8 +4,8 @@ staged_against: c8feff740
 blast_radius: platform
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, guard_without_its_mirror, asserted_fixture_value, blast_radius_mismatch, missing_input]
-findings_count: 5
-verdict: pending
+findings_count: 10
+verdict: accepted
 verdict_note: accepted by the author under the founder's delegation. 0 P0, 0 P1, 1 P2, 4 P3; the code is sound in every cell and mutant I tried; the findings are documents that say more than the diff does, and a parity claim wider than the two readers
 ---
 
@@ -55,8 +55,17 @@ Read-only on the worktree; every test and mutant ran in my own copy of the tree.
 4. **Fixed in words.** The record says "pinned in the source by two tests". The flag itself is deleted by the next landing.
 5. **Settled.** The number is 223, minted before and applied under it.
 
+## Second seat (the commit with the server's read, and the merge of main)
+Sound: 0 P0, 0 P1, 2 P2, 3 P3. Its own copy, the uncommitted change on top of e5dc8ae9d. The merge: nothing of either side lost, all 26 line ranges of `sync_service.dart` right; the ledger's hash, byte count and md5 are the file's; 48 columns.
+
+6. **P2, fixed.** The new test did not notice the day cut one too early, or the UTC day for the IST day. A weigh-in of the day before and weights where it matters were added; both breaks are red now, as are one day too late, today three days off, the fourth argument dropped, the column not selected.
+7. **P2, not so.** "The draft is still beside the migration" was the reviewer's copy: the commit renames it (`git ls-tree` of the commit holds no draft).
+8. **P3, fixed.** This file's verdict.
+9. **P3, fixed.** The plan's sentence that the server hands in no day.
+10. **P3, fixed.** A goal changed today has its own test: steady loss stays flagged, because the two latest weigh-ins say it without the trend. Without that second path the test is red.
+
 ## Tuning entry
-- **2026-12-24** - blast-radius platform - 5 findings; 0 false_alarm; tuning: none (an old/new parser comparison on a list of 47 texts found what a clean-fixture parity test cannot; the document-vs-diff check found four present-tense claims about a commit that is not there yet).
+- **2026-12-24** - blast-radius platform - 10 findings in two seats; 1 false_alarm (a copy that kept a renamed file); tuning: none (an old/new parser comparison on a list of 47 texts found what a clean-fixture parity test cannot; the document-vs-diff check found four present-tense claims about a commit that is not there yet).
 
 ## Seat notes
 **Result lines**

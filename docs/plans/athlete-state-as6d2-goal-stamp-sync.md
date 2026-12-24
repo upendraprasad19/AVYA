@@ -8,7 +8,7 @@ Date: 2026-12-24 (v3, after reviews A and B). OI-306, OI-300. Design: `docs/supe
 - The stamp `goal_changed_at` lives in the phone's profile only, written by one rule (`withGoalChangeStamp`, `lib/features/profile/services/goal_change_stamp.dart`) under the profile lock, behind `enable_goal_change_stamp` (off everywhere). It is lost with a new phone, a reinstall and a sign-out.
 - The push names its columns (`_syncUserProfile`, `lib/core/services/sync/sync_profile.dart`) and does not name this one. Both merges of the cloud row (`_restoreUserProfile`, on every start; `mergeCloudProfileWithTargets`, the first sign-in) take every column that is not null, so a column that exists would arrive by itself, whatever the flag says.
 - The rule has no answer for two stamps: a stored one beats the caller's, and a goal that differs in a reload is stamped with the time of the reload (`athlete-state-as1b2.md`, edge v; said on OI-306).
-- The server's trend (`_shared/weight_trend.ts`) takes the day as an argument since AS6d-1; `serverSafety` hands in none.
+- The server's trend (`_shared/weight_trend.ts`) takes the day as an argument since AS6d-1; `serverSafety` handed in none until this landing.
 
 **What is wrong without it, once the stamp is on.** Somebody who changed from gaining to losing 15 days ago and loses fast since then: the phone's trend starts at the change and says so, the server's mixes the two phases and does not. And on a new phone the forecast, the daily burn and the calorie card read the weigh-ins across the change until 28 days are over.
 
