@@ -65,9 +65,10 @@ paths:
   - { glob: "supabase/functions/admin-*/**", tier: catastrophic }
   - { glob: "supabase/functions/_shared/cron_auth.ts", tier: catastrophic }
   # The two other Edge Function paths that delete user data (founder decision 2026-10-11, asked at the close of OI-321).
-  # `rolling-context` (nightly cron) summarises, and tries to embed, a user's older `ai_coach_interactions` turns, then
-  # DELETES them, keeping the newest ten (the `.delete().in("id", batch)` loop in index.ts): a database row delete, not a Storage one. The embedding is
-  # best-effort (a turn whose embedding failed is deleted all the same), which is the data-loss path this tier is for.
+  # `rolling-context` (nightly cron) embeds and summarises a user's older `ai_coach_interactions` turns, then
+  # DELETES them, keeping the newest ten (the `.delete().in("id", ...)` loop in index.ts): a database row delete, not a Storage one. Since AS6b-2a
+  # (b2a7e4) a turn goes only when memory_embeddings holds it, or when its reply was the hard-coded apology (then the
+  # question goes with it and stands nowhere else); before, one whose embedding failed was deleted all the same.
   # The whole directory, tests and docs included, as for delete-account/** above. Its edits are mostly cross-cutting
   # (Gemini-wide, prompt-wide), so the next such batch that includes it becomes catastrophic as a whole; that is the
   # price of this rule, stated in the plan.
@@ -453,6 +454,9 @@ paths:
   - { glob: "lib/features/profile/services/one_forecast_flag.dart", tier: account }   # AS1b3: enable_one_forecast (default OFF) decides which forecast six screens print; deleted with the flag at the flip
   - { glob: "lib/features/profile/providers/goal_forecast_provider.dart", tier: account }   # AS1b3: the one provider every forecast site reads (sign-out, owner and restore guards)
   - { glob: "lib/features/profile/services/goal_forecast_view.dart", tier: account }   # AS1b3: the ONE reader of the forecast rules (profile map + weigh-ins to the sentence)
+  - { glob: "lib/features/profile/services/coach_block.dart", tier: account }   # AS6a: what the coach reads of the Captain's Log
+  - { glob: "lib/features/ai_coach/services/coach_log_for_turn.dart", tier: account }   # AS6a: whose log goes into a chat request (token, owner and restore-marker guard)
+  - { glob: "lib/features/profile/services/coach_athlete_state_flag.dart", tier: account }   # AS6a: enable_coach_athlete_state (default OFF); deleted with the flag at the flip
   - { glob: "lib/features/profile/services/captains_log_flag.dart", tier: account }   # AS2b1: enable_captains_log (default OFF); deleted with the flag at the flip
   - { glob: "lib/features/profile/providers/captains_log_provider.dart", tier: account }   # AS2b1: the one provider of the learned facts' screen (sign-out and owner guards)
   - { glob: "lib/features/profile/providers/captains_log_news_provider.dart", tier: account }   # AS2c: writes the user's announced map (token, owner and restore-marker guard)

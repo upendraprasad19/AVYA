@@ -126,7 +126,7 @@ Deno.test("index.ts holds none of the invented defaults (source, comments stripp
 
 Deno.test("index.ts wiring: the shared loader, the app's rule, the IST bound, the whole-read flag (source)", async () => {
   const code = await indexCode();
-  assert(/const adherenceP = readAdherenceInputs\(supabase, targetUserId, sevenDaysAgoStr, todayStr, 7, \{\s*label: "weekly-report",\s*deadlineMs: 10000,\s*\}\);/.test(code));
+  assert(/const adherenceP = readAdherenceInputs\(supabase, targetUserId, reads\.from, todayStr, reads\.days, \{\s*label: "weekly-report",\s*deadlineMs: 10000,\s*\}\);/.test(code));
   assert(code.indexOf("const adherenceP = readAdherenceInputs(") < code.indexOf('.from("nutrition_logs")'), "started before the other reads");
   assert(code.includes("adherence = workoutAdherence(adherenceInputs.rows, anchor, sevenDaysAgoStr, todayStr, adherenceInputs.cloud);"));
   assert(code.includes("if (adherenceInputs !== null && !profileFailed) {"));
