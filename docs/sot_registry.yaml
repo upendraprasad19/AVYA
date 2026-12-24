@@ -736,8 +736,8 @@ concepts:
         fields_read: [total_calories]
         notes: Reads saved-meal preset rows (is_saved_meal=true), not pure nlog_*.
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 288-439
-        method: _RecentLogs (recentLoggedItems tile) + relogItem / _relogFromHistory
+        line_range: 293-425
+        method: _RecentLogs (recentLoggedItems tile) + _relogFromHistory
         semantic: display-only
         fields_read: [created_at, logged_at, items[] (name, quantity_g, calories, protein, carbs, fat, fiber)]
         notes: |
@@ -1041,8 +1041,8 @@ concepts:
         line_range: 1192-1226
         method: updateFoodLog
         notes: A null protein/carbs/fat omits the total; statedFields reach editLog.
-      - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 389-411
+      - file: lib/core/services/nutrition_write_source.dart
+        line_range: 122-138
         method: relogItem
         notes: Copies the stored item's `unknown` (also on the 0 g branch).
       - file: lib/core/services/sync/sync_nutrition.dart
@@ -6635,6 +6635,78 @@ concepts:
         fields_read: [via TargetHistoryService.targetFor]
     regression_test: test/contracts/day_rollover_provider_invalidation_behavioral_test.dart
 
+  - concept: meals_by_day
+    domain: nutrition
+    behavioral_test_path: test/features/nutrition/past_meals_test.dart
+    behavioral_test_path_providers: test/features/nutrition/meals_by_day_provider_test.dart
+    behavioral_test_path_screen: test/features/nutrition/meals_by_day_on_screen_test.dart
+    description: |
+      A past day under TODAY'S MEALS (plan docs/plans/meal-history-by-day.md).
+      DERIVED, no writer and nothing stored. The chosen day is
+      `mealsViewDayProvider` (null = today, so midnight changes nothing) and
+      only that section follows it: the ring, the water and every log button
+      stay on today, which is why it is not `selectedDateProvider`. The rows
+      of a day are the ones its total counts (`loggedRowsForDayKey`), a row
+      with no meal type included; the slots are `mealCardSlotOf`, the day and
+      its status the History screen's own builder and rule. Totals are the
+      STORED ones. View only, and never judged by a colour.
+    writers:
+      - file: lib/core/services/nutrition_write_service.dart
+        line_range: 1-9999
+        method: logMeal
+        notes: the meal rows; this concept adds no write
+    readers:
+      - file: lib/features/nutrition/services/past_meals.dart
+        line_range: 1-9999
+        method: buildPastDay / mealDaysOf / foodAmountText / mealsDayTitle
+        semantic: historical-day
+        fields_read: [id, log_key, date, meal_type, created_at, total_calories, total_protein, items]
+        notes: Pure. A quantity of exactly 100 g is the placeholder of the AI tab, the scan and the coach and is never shown. A target is compared only on a day that is not partial and whose target was recorded.
+      - file: lib/features/nutrition/providers/meals_by_day_provider.dart
+        line_range: 1-9999
+        method: mealDaysProvider / pastDayProvider / mealsViewDayProvider
+        semantic: historical-day
+        fields_read: [via buildPastDay, target_history]
+      - file: lib/features/nutrition/widgets/meals_by_day_section.dart
+        line_range: 1-9999
+        method: MealsByDaySection / MealsDayResetWhenHidden
+        semantic: display-only
+        fields_read: [via the three providers]
+    forbidden_legacy_patterns: []
+
+  - concept: meal_relog
+    domain: nutrition
+    behavioral_test_path: test/contracts/meal_relog_writer_to_reader_test.dart
+    behavioral_test_path_slot_sync: test/sync/nutrition_slot_relog_test.dart
+    description: |
+      LOG AGAIN TODAY: the meals of one slot of a past day, logged again into
+      the same slot of today, and the UNDO that takes them back. The rows are
+      COPIES: the stored totals (a hand edit included) and the unknown markers
+      as they are, never worked out again; new id, key, times and source
+      `mealRelog`. All entries in one putAll, or none (`canRelog`).
+    writers:
+      - file: lib/core/services/nutrition_write_service.dart
+        line_range: 1-9999
+        method: relogRows / relogMeals / undoRelog
+        notes: relogRows is pure and also builds the rows of the slot-sync harness. undoRelog finds the rows by entry_id (a move keeps it), only inside kUndoWindow, writes no recent_deletes line and leaves the delete UNDO stash alone.
+      - file: lib/core/services/nutrition_write_source.dart
+        line_range: 1-9999
+        method: canRelog / readFoodItem / relogItem
+        notes: the one rule for "can be logged again", asked by the button and the writer.
+    readers:
+      - file: lib/core/services/nutrition_read_service.dart
+        line_range: 1-9999
+        method: totalMacrosForDate
+        semantic: sum
+        fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber]
+      - file: lib/features/nutrition/providers/meals_by_day_provider.dart
+        line_range: 1-9999
+        method: mealReloggerProvider
+        semantic: refresh
+        fields_read: []
+        notes: refreshes weeklyNutritionProvider, which the writer's own hook (app.dart) does not reach.
+    forbidden_legacy_patterns: []
+
   - concept: nutrition_history
     domain: nutrition
     behavioral_test_path: test/contracts/nutrition_history_writer_to_reader_test.dart
@@ -12074,7 +12146,7 @@ concepts:
         fields_read: []
         notes: Fired at :58/:285/:883; invalidates subscriptionInfoProvider + messageLimitProvider.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1799-1799
+        line_range: 1801-1801
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []

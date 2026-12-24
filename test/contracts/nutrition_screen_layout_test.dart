@@ -28,10 +28,13 @@ void main() {
         isTrue,
         reason: 'LOG HYDRATION must call showHydrationSheet on tap.');
     expect(
-        RegExp(r'onLogFood:\s*\(\)\s*=>\s*showLogFoodSheet\(context\)')
+        RegExp(r'onLogFood:\s*\(\)\s*\{\s*'
+                r'ref\.read\(mealsViewDayProvider\.notifier\)\.today\(\);\s*'
+                r'showLogFoodSheet\(context\);\s*\}')
             .hasMatch(code),
         isTrue,
-        reason: 'LOG FOOD must call showLogFoodSheet on tap.');
+        reason: 'LOG FOOD must take the page back to today (food is always '
+            'logged today) and open showLogFoodSheet.');
     expect(source.contains('LogActionRow('), isTrue,
         reason: 'NutritionScreen must render the LOG FOOD | LOG HYDRATION row.');
     expect(source.contains('YourFoodsSection()'), isTrue,
@@ -43,6 +46,14 @@ void main() {
     // Existing kept widgets
     expect(source.contains('TodaysMealsCard'), isTrue,
         reason: 'TodaysMealsCard must still render (kept, repositioned).');
+    expect(
+        RegExp(r'MealsDayResetWhenHidden\(\s*child:\s*_buildMealsTab\(\)')
+            .hasMatch(code),
+        isTrue,
+        reason: 'the reset wraps the whole list, not a row inside it.');
+    expect(
+        RegExp(r'MealsByDaySection\(\s*today:').hasMatch(code), isTrue,
+        reason: "today's card sits in the section with the days before it.");
     // The INSIGHTS section moved to its own widget (nutrition-history plan):
     // the page mounts it, and the weekly pair lives there.
     expect(source.contains('const NutritionInsightsSection()'), isTrue,

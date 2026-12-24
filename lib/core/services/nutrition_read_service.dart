@@ -100,13 +100,17 @@ class NutritionReadService {
   /// that is not a saved meal. [totalMacrosForDate] sums exactly these, and
   /// the coach snapshot's `meals_today` groups exactly these (OI-538 Landing
   /// 3b), so a meal is in the day's total if and only if it is in the list.
-  List<Map<String, dynamic>> loggedRowsForDate(DateTime date) {
-    final dateStr = istDateStr(date);
+  List<Map<String, dynamic>> loggedRowsForDate(DateTime date) =>
+      loggedRowsForDayKey(istDateStr(date));
+
+  /// [loggedRowsForDate] for a day already named by its IST key: a past day
+  /// must not go through a `DateTime` (diagnose 5b2d71).
+  List<Map<String, dynamic>> loggedRowsForDayKey(String dayKey) {
     final rows = <Map<String, dynamic>>[];
     for (final raw in HiveService.instance.nutritionBox.values) {
       if (raw is! Map) continue;
       final log = Map<String, dynamic>.from(raw);
-      if (log['date'] != dateStr) continue;
+      if (log['date'] != dayKey) continue;
       if (log['is_saved_meal'] == true) continue;
       rows.add(log);
     }
