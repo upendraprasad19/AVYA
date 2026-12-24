@@ -18,3 +18,4 @@ Two context-blind Sonnet rounds, the second on the text after the first, and a r
 
 Ground truth: the rule was replayed on the last 80 merges (77 hold), and the finished command was run against the real GitHub on the
 last six (core tested on all six, the sweeps on three) and once with a wrong push base (refused).
+GitHub's `needs`, `if` and `continue-on-error` behaviour was shown by a throwaway workflow on the pull request (plan section 6).

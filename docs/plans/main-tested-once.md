@@ -71,6 +71,15 @@ First, GitHub's own behaviour is shown, not assumed: a throwaway workflow on thi
 `.github/` change: `--allow-workflow-change`. The merge of this pull request is the first push judged by the rule: read its `main` run by hand (which jobs were skipped, conclusion `success`, summary line), then the next two merges.
 Way back: the variable, then a revert.
 
+Shown on GitHub, run 51548244915 of the throwaway workflow (pull request 640), conclusion `success`:
+
+| The first job | Test legs | Gate |
+|---|---|---|
+| skipped (a pull request) | both ran | ran, green |
+| said `core=true` | skipped | skipped |
+| said `core=false` | both ran | ran, green |
+| failed, with `continue-on-error` | both ran | ran, green |
+
 ## 7. Review log
 
 Round 1 (2026-12-24): 0 P0, 2 P1 (tests that pin `analyze` and `supabase-tests` without conditions; sweeps without core turns the gate red), 5 P2 (cold caches, the new job turning `main` red, texts, drift, the proof), P3s. All adopted
