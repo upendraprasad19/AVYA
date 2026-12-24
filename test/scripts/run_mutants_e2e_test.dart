@@ -25,7 +25,7 @@ class Fx {
     // CRLF, a byte order mark and no line end at the end of the file.
     file('lib/b.dart').writeAsBytesSync([...bom, ...utf8.encode('int b(int x) => x;\r\nconst v = \'ü\';')]);
     write('scripts/s.sh', 'echo hi\n');
-    write('test/a_test.dart', "import '../lib/a.dart';\nvoid main() => a();\n");
+    write('test/a_test.dart', "import '../lib/a.dart';\nvoid main() => a(); // not s.sh\nconst script = 'scripts/s.sh';\n");
     write('test/b_test.dart', 'void main() {}\n');
     write('stub/flutter', r'''
 #!/bin/sh
@@ -41,6 +41,7 @@ t1=success; z=success
 case "$code" in *BREAK*) t1=failure ;; esac
 case "$code" in *ONCE*) [ -f stub/once ] || t1=failure; : > stub/once ;; esac
 [ -f stub/red ] && t1=failure
+[ -f stub/after ] && [ "$(grep -c '^run ' stub/log)" -gt "$(cat stub/after)" ] && t1=failure
 [ -n "$control" ] && z=failure
 id=0
 {
@@ -141,12 +142,17 @@ void main() {
     fx.expectRestored();
 
     const both = 'run test/a_test.dart test/b_test.dart |';
-    expect(fx.log.take(4), [
+    expect(fx.log.take(6), [
       both,
       '$both lib/a.dart lib/b.dart scripts/s.sh',
       both,
       'run test/a_test.dart |',
-    ], reason: 'unbroken, one control in EVERY file to be broken, the first mutant, then again only the file that failed');
+      'run test/a_test.dart |',
+      both,
+    ], reason: 'unbroken, one control in EVERY file to be broken, the first mutant, then only the file that failed: again, and on the restored code');
+    final notes = {for (final r in fx.report['results'] as List) (r as Map)['name']: (r['notes'] as List).join('\n')};
+    expect(notes['a script that can'], contains('test/a_test.dart names s.sh: it runs that file, or only reads its text'));
+    expect(notes['caught'], isNot(contains('names')), reason: 'an import is no text');
 
     final hung = fx.log.lastWhere((l) => l.startsWith('hang ')).split(' ').last;
     // A killed process ends a moment after the signal, later on a busy machine.
@@ -185,7 +191,31 @@ void main() {
     expect(fx.verdicts, {'m': 'caught'});
   });
 
-  test('without the time for two more runs a mutant is not started', () {
+  test('a test that starts to fail after some runs is no proof (code review, finding 2)', () {
+    final fx = Fx()
+      ..spec([('harmless', 'lib/a.dart', "'ok'", "'fine'")])
+      ..write('stub/after', '2');
+    expect(fx.run(flags: ['--allow-here']).exitCode, 0);
+    expect(fx.verdicts, {'harmless': 'survived'});
+    expect('${fx.check().stdout}', contains('fails on the restored code too: test/a_test.dart|t1|1'));
+  });
+
+  test('the shell of a script is the one its first line names', () {
+    final fx = Fx();
+    fx.write('scripts/s.sh', '#!/usr/bin/env bash\necho hi\n');
+    fx.spec([('no bash', 'scripts/s.sh', 'echo hi', '( ) BREAK'), ('bash only', 'scripts/s.sh', 'echo hi', 'a=(1 2) # BREAK')]);
+    expect(fx.run(flags: ['--allow-here']).exitCode, 0);
+    expect(fx.verdicts, {'no bash': 'didNotCompile', 'bash only': 'caught'});
+  });
+
+  test('the time the job spent before the runner counts', () {
+    final fx = Fx()..spec([('m', 'lib/a.dart', "'ok'", "'BREAK'")]);
+    final started = DateTime.now().subtract(const Duration(minutes: 54)).millisecondsSinceEpoch ~/ 1000;
+    expect(fx.run(flags: ['--allow-here', '--run-ms', '4000', '--started', '$started']).exitCode, 0);
+    expect(fx.verdicts, {'m': 'notRun'});
+  });
+
+  test('without the time for three more runs a mutant is not started', () {
     final fx = Fx()..spec([('m', 'lib/a.dart', "'ok'", "'BREAK'")]);
     expect(fx.run(flags: ['--allow-here', '--run-ms', '4000', '--job-ms', '180000']).exitCode, 0);
     expect(fx.verdicts, {'m': 'notRun'});
@@ -197,21 +227,23 @@ void main() {
     final fx = Fx()
       ..spec([('m', 'lib/a.dart', "'ok'", "'BREAK'")])
       ..write('stub/red', '');
-    expect(fx.run().exitCode, 4);
+    expect(fx.run().exitCode, 0, reason: 'a red job would hold a merge back; the report says what is wrong');
     expect(fx.report['error'], contains('on the unbroken code these tests fail: test/a_test.dart|t1|1'));
     expect(fx.log, hasLength(1));
     final c = fx.check();
-    expect((c.exitCode, last(c)), (1, 'result: error'));
+    expect((c.exitCode, last(c)), (0, 'result: error'));
+    fx.write('want.json', '{}');
+    expect(fx.check(['--expect', 'want.json']).exitCode, 1, reason: 'the self-test must be red on an error');
   });
 
   test('a file or test that is not there is an error, not a verdict', () {
     final fx = Fx()..spec([('m', 'lib/none.dart', 'a', 'b')]);
-    expect(fx.run().exitCode, 4);
+    expect(fx.run().exitCode, 0);
     expect(fx.report['error'], contains('no such file: lib/none.dart'));
     fx
       ..spec([('m', 'lib/a.dart', "'ok'", "'BREAK'")])
       ..file('test/b_test.dart').deleteSync();
-    expect(fx.run().exitCode, 4);
+    expect(fx.run().exitCode, 0);
     expect(fx.report['error'], contains('no such test file: test/b_test.dart'));
     expect(fx.log, isEmpty);
   });
@@ -235,7 +267,7 @@ void main() {
     reportSpawn(code, await out, await err, 'a runner that is killed');
     expect(fx.verdicts, {'first': 'caught'});
     final c = fx.check();
-    expect((c.exitCode, last(c)), (1, 'result: error'));
+    expect((c.exitCode, last(c)), (0, 'result: error'));
     expect('${c.stdout}', contains('exactly the mutants'));
   });
 }

@@ -401,10 +401,10 @@ machines instead of the VPS or the laptop (free while the repository is public; 
 |---|---|
 | **Use** | Commit and push the branch, write a spec outside the work tree, run the command in the background. `{"tests": ["test/..._test.dart"], "mutants": [{"name", "file", "from", "to"}]}`; `from` must be in `file` exactly once. Every mutant runs against ALL listed tests, so list few files. The spec and the log are public. |
 | **Answer** | One line per mutant, then `result: all-caught` (exit 0), `not-all-caught` (1), `refused` (2, nothing started) or `error` (4). |
-| **What counts as caught** | The code compiles, and a test that passed on the unbroken code and under a mere comment (the control) failed twice. `didNotCompile`, `timedOut`, `notRun`, `noTestRan`, `notApplied` and `survived` are not proof. A `.ts` or `.js` file is not compiled; its line says so. |
+| **What counts as caught** | The code compiles, and a test that passed on the unbroken code and under a mere comment (the control) failed twice on the broken code and passed again on the restored code. It says that a test NOTICED, not that the behaviour is protected: a test that only reads the text of the file notices as well, so a line "names <file>" asks you to look (rule 21: a source pin proves presence only). `didNotCompile`, `timedOut`, `notRun`, `noTestRan`, `notApplied` and `survived` are not proof. TypeScript is refused: a Flutter test can only read its text. |
 | **Where it runs** | `.github/workflows/mutants.yml`, one job per 15 mutants, set up like a unit-test shard (pinned by `test/contracts/mutants_workflow_shape_test.dart`). The runner `scripts/run_mutants.dart` edits the checkout it is in, so it refuses anywhere but on GitHub. |
 | **On a pull request** | One that changes the workflow or the runner runs the self-test: three mutants with known verdicts (`test/fixtures/mutants/`). |
-| **The merge** | `safe_pr_merge` judges every check on the head commit. A finished run is green whatever its verdicts, so it never blocks and never proves a merge; a run still going holds the merge back until it ends. |
+| **The merge** | `safe_pr_merge` judges every check on the head commit. A finished run is green whatever its verdicts or its `error`, so it proves nothing for a merge. A run still going, one somebody cancelled, or a step that broke holds the merge back; the way out is the end of the run, a re-run of it, or a new commit. |
 
 ### CI lockfile guard — the `Analyze` job fails a PR whose `pubspec.lock` `pub get` would change (OI-520, 2026-11-22)
 

@@ -4,8 +4,9 @@
 // verdict for one mutant (docs/plans/remote-tests.md). No I/O and no clock.
 //
 // The one mistake this file exists to prevent is a false `caught`: calling a deliberate break "noticed by a test" when the
-// code did not compile, when the test fails for any edit of the tree, or when it failed by chance. So `caught` needs a
-// COUNTED test (it passed on the unbroken code and under a mere comment, in the same job) that failed twice.
+// code did not compile, when the test fails for any edit of the tree, when it failed by chance, or when it fails because
+// it has run before. So `caught` needs a COUNTED test (it passed on the unbroken code and under a mere comment, in the same
+// job) that failed twice on the broken code and then PASSED on the restored code.
 
 import 'dart:convert';
 
@@ -14,9 +15,10 @@ const int maxSpecBytes = 60000;
 const int mutantsPerShard = 15;
 const int maxShards = 6;
 
-/// File ending -> line comment token. The control run appends a comment, so only files with a known token are allowed.
-const Map<String, String> commentTokens = {'.dart': '//', '.ts': '//', '.js': '//', '.sh': '#', '.py': '#'};
-const List<String> mutableRoots = ['lib/', 'scripts/', 'supabase/functions/'];
+/// File ending -> line comment token. The control run appends a comment, so only files with a known token are allowed. No
+/// `.ts` or `.js`: a Flutter test cannot run them, so a test that fails there has only read their text.
+const Map<String, String> commentTokens = {'.dart': '//', '.sh': '#', '.py': '#'};
+const List<String> mutableRoots = ['lib/', 'scripts/'];
 
 final RegExp _testPath = RegExp(r'^test/[A-Za-z0-9_./+-]+_test\.dart$');
 final RegExp _filePath = RegExp(r'^[A-Za-z0-9_./+-]+$');
@@ -232,9 +234,11 @@ class MutantResult {
 /// The counted tests that failed in [r].
 Set<String> countedFailures(TestReport r, Set<String> counted) => r.withResult(TestResult.failed).intersection(counted);
 
-/// The verdict from the first run, and from the [second] run of the files that failed (null when none was needed).
+/// The verdict from the first run, from the [second] run of the files that failed, and from the run of those files on the
+/// [restored] code (both null when nothing failed). A test that is red there too did not notice the break: it fails by
+/// chance, or because it has run before.
 /// A run that was killed is decided by the caller; an incomplete report here is never a proof.
-MutantResult judgeMutant(String name, {required TestReport first, required Set<String> counted, TestReport? second}) {
+MutantResult judgeMutant(String name, {required TestReport first, required Set<String> counted, TestReport? second, TestReport? restored}) {
   if (first.notLoaded.isNotEmpty) {
     return MutantResult(name, Verdict.didNotCompile, ['does not load: ${first.notLoaded.join(', ')}']);
   }
@@ -248,8 +252,16 @@ MutantResult judgeMutant(String name, {required TestReport first, required Set<S
       return MutantResult(name, Verdict.notRun, [...notes, 'the second run gave no usable report']);
     }
     final twice = failed.intersection(second.withResult(TestResult.failed));
-    if (twice.isNotEmpty) return MutantResult(name, Verdict.caught, [...twice, ...notes]);
-    notes.add('failed only once: ${failed.join('; ')}');
+    if (twice.isEmpty) {
+      notes.add('failed only once: ${failed.join('; ')}');
+    } else {
+      if (restored == null || !restored.complete || restored.notLoaded.isNotEmpty) {
+        return MutantResult(name, Verdict.notRun, [...notes, 'the run on the restored code gave no usable report']);
+      }
+      final proof = twice.intersection(restored.withResult(TestResult.passed));
+      if (proof.isNotEmpty) return MutantResult(name, Verdict.caught, [...proof, ...notes]);
+      notes.add('fails on the restored code too: ${twice.join('; ')}');
+    }
   }
   if (_real({...first.withResult(TestResult.passed), ...first.withResult(TestResult.failed)}).isEmpty) {
     return MutantResult(name, Verdict.noTestRan, notes);

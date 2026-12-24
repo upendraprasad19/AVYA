@@ -5,7 +5,8 @@
 # known verdicts. Which of the two it is comes from the EVENT, never from an empty input.
 #
 # scripts/safe_pr_merge_lib.dart judges every check on the head commit, so a finished job is green whatever the verdicts are;
-# the verdicts are in the reports. Only a self-test with a wrong verdict, or a job that could not work, is red.
+# the verdicts, and the reason when a shard could not work, are in the reports. Only a self-test with a wrong verdict, or a
+# step that broke, is red.
 # The set-up steps equal a core shard of test.yml (pinned by test/contracts/mutants_workflow_shape_test.dart).
 name: Mutants
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Mutants on {0}', github.sha) || 'Mutants self-test' }}
@@ -67,6 +68,7 @@ jobs:
         with:
           name: mutants-spec
           path: spec.json
+          overwrite: true
           retention-days: 3
 
   run:
@@ -78,6 +80,8 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
+      - name: Note when the job started
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -97,11 +101,12 @@ jobs:
       - name: Break, test, restore
         env:
           SHARD: ${{ matrix.shard }}
-        run: dart scripts/run_mutants.dart run --spec "$RUNNER_TEMP/spec/spec.json" --shard "$SHARD" --out "$RUNNER_TEMP/report/shard-$SHARD.json"
+        run: dart scripts/run_mutants.dart run --spec "$RUNNER_TEMP/spec/spec.json" --shard "$SHARD" --out "$RUNNER_TEMP/report/shard-$SHARD.json" --started "$JOB_STARTED"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mutants-report-${{ matrix.shard }}
+          overwrite: true # a second attempt of the job replaces its first report
           path: ${{ runner.temp }}/report/
           retention-days: 3
 

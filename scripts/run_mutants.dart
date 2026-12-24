@@ -7,14 +7,15 @@
 // Usage:
 //   dart scripts/run_mutants.dart plan  --spec <file>                          prints {"shard":[1,..],"total":[n]}
 //   dart scripts/run_mutants.dart run   --spec <file> --shard <i> --out <file> [--flutter <bin>] [--dart <bin>]
-//                                                                              [--job-ms <n>] [--run-ms <n>] (tests)
+//                                                                              [--started <epoch s>] [--job-ms <n>] [--run-ms <n>] (tests)
 //   dart scripts/run_mutants.dart check --spec <file> --reports <dir> [--expect <file>]
 //
 // `run` EDITS the checkout it is started in, so it refuses unless GITHUB_ACTIONS=true; a test passes --allow-here in its
 // own throwaway repository. Never use --allow-here in a session's worktree.
 //
-// Exit: 0 the command did its work (whatever the verdicts), 1 `check` found that the reports do not answer for the whole
-// spec or differ from --expect, 2 refused, 4 `run` could not work (the report then carries the reason).
+// Exit: 0 the command did its work, whatever the verdicts and also when `run` could not work: the report then carries the
+// reason, and `check` prints `result: error`. 1 `check --expect` found another answer than expected. 2 refused. A red job
+// would hold a merge back (safe_pr_merge judges every check on the commit), and a report is what a person reads.
 //
 // Run it with plain `dart`, not `dart run`: the latter prints a build-hooks line on stdout (see ci_test_partition.dart).
 
@@ -60,13 +61,17 @@ Future<void> main(List<String> args) async {
       if (Platform.environment['GITHUB_ACTIONS'] != 'true' && !args.contains('--allow-here')) {
         _refuse('this breaks files in the current checkout; it runs on GitHub only (sh scripts/remote_mutants.sh)');
       }
+      final started = int.tryParse(_value(args, '--started') ?? '');
       final run = _Run(spec, shard, total, _need(args, '--out'), _value(args, '--flutter') ?? 'flutter',
           _value(args, '--dart') ?? Platform.resolvedExecutable,
           Duration(milliseconds: int.tryParse(_value(args, '--job-ms') ?? '') ?? _jobMinutes * 60000),
-          Duration(milliseconds: int.tryParse(_value(args, '--run-ms') ?? '') ?? _maxRun.inMilliseconds));
-      exit(await run.go() ? 0 : 4);
+          Duration(milliseconds: int.tryParse(_value(args, '--run-ms') ?? '') ?? _maxRun.inMilliseconds),
+          started == null ? Duration.zero : DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(started * 1000)));
+      await run.go();
+      exit(0);
     case 'check':
-      exit(_check(spec, _need(args, '--reports'), _value(args, '--expect')) ? 0 : 1);
+      final want = _value(args, '--expect');
+      exit(_check(spec, _need(args, '--reports'), want) || want == null ? 0 : 1);
     default:
       _refuse('usage: plan | run | check');
   }
@@ -103,7 +108,7 @@ class _TestRun {
 }
 
 class _Run {
-  _Run(this.spec, this.shard, this.total, this.outPath, this.flutter, this.dart, this.jobLimit, this.maxRun);
+  _Run(this.spec, this.shard, this.total, this.outPath, this.flutter, this.dart, this.jobLimit, this.maxRun, this.before);
   final MutantSpec spec;
   final int shard;
   final int total;
@@ -112,6 +117,9 @@ class _Run {
   final String dart;
   final Duration jobLimit;
   final Duration maxRun;
+
+  /// Job time already spent before this process started: checkout, Flutter, packages.
+  final Duration before;
 
   final clock = Stopwatch()..start();
   final results = <MutantResult>[];
@@ -177,15 +185,15 @@ class _Run {
 
   /// Null when [file] (now broken) compiles, else why not. A broken script that a test only SPAWNS fails that test like
   /// any other, so the test report cannot tell; the direct importers are read too, for a changed signature.
-  Future<String?> _compiles(String file, List<String> notes) async {
-    if (file.endsWith('.sh')) return Process.runSync('sh', ['-n', file]).exitCode == 0 ? null : 'sh cannot read it';
+  Future<String?> _compiles(String file) async {
+    if (file.endsWith('.sh')) {
+      final first = File(file).readAsStringSync().split('\n').first;
+      final shell = first.startsWith('#!') && first.contains('bash') ? 'bash' : 'sh';
+      return Process.runSync(shell, ['-n', file]).exitCode == 0 ? null : '$shell cannot read it';
+    }
     if (file.endsWith('.py')) {
       final r = Process.runSync('python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())', file]);
       return r.exitCode == 0 ? null : 'python cannot read it';
-    }
-    if (!file.endsWith('.dart')) {
-      notes.add('not compiled here');
-      return null;
     }
     final base = RegExp.escape(file.split('/').last);
     final names = RegExp('''^\\s*(?:import|export|part)\\b[^;]*['"/]$base['"]''', multiLine: true);
@@ -247,7 +255,7 @@ class _Run {
     _write();
 
     for (final m in mine) {
-      if (clock.elapsed + limit * 2 + const Duration(minutes: 3) > jobLimit) {
+      if (before + clock.elapsed + limit * 3 + const Duration(minutes: 3) > jobLimit) {
         results.add(MutantResult(m.name, Verdict.notRun, const ['no time left in this job']));
         _write();
         continue;
@@ -265,14 +273,23 @@ class _Run {
     final notes = <String>[];
     try {
       File(m.file).writeAsBytesSync(utf8.encode(broken), flush: true);
-      final bad = await _compiles(m.file, notes);
+      final bad = await _compiles(m.file);
       if (bad != null) return MutantResult(m.name, Verdict.didNotCompile, [bad]);
       final first = await _test(spec.tests, limit);
       if (first.report == null) return MutantResult(m.name, Verdict.timedOut, notes);
-      TestReport? second;
-      final failed = countedFailures(first.report!, counted);
-      if (failed.isNotEmpty) second = (await _test({for (final k in failed) suiteOf(k)}.toList()..sort(), limit)).report;
-      final r = judgeMutant(m.name, first: first.report!, counted: counted, second: second);
+      TestReport? second, restored;
+      final suites = {for (final k in countedFailures(first.report!, counted)) suiteOf(k)}.toList()..sort();
+      if (suites.isNotEmpty) {
+        second = (await _test(suites, limit)).report;
+        _restore(m.file);
+        restored = (await _test(suites, limit)).report;
+      }
+      final r = judgeMutant(m.name, first: first.report!, counted: counted, second: second, restored: restored);
+      final base = m.file.split('/').last;
+      for (final s in suites) {
+        final naming = File(s).readAsLinesSync().any((l) => l.contains(base) && !RegExp(r'^\s*(import|export|part|//)').hasMatch(l));
+        if (r.verdict == Verdict.caught && naming) notes.add('$s names $base: it runs that file, or only reads its text');
+      }
       return MutantResult(r.name, r.verdict, [...r.notes, ...notes]);
     } finally {
       _restore(m.file);

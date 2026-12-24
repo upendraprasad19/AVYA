@@ -27,15 +27,15 @@ Nothing uncommitted is ever sent, so the snapshot, the `rt/` branches, the hook 
    Each shard job equals a CI core shard up to the test command: Flutter `'3.41.4'`, `flutter pub get`, `dart run scripts/build_local_indexes.dart`, workflow-level
    `TZ: Asia/Kolkata`, `--exclude-tags golden`. Job limit 60 minutes. Report uploaded with `if: always()`, one name per shard, kept 3 days.
 2. **The spec**: `{"tests": ["test/..._test.dart", ...], "mutants": [{"name", "file", "from", "to"}, ...]}`. One test list for all mutants; 1 to 90 mutants with unique names; at most 60,000 bytes;
-   `from` differs from `to` and occurs exactly once in `file`; `file` under `lib/`, `scripts/` or `supabase/functions/`, ending in
-   `.dart`, `.ts`, `.js`, `.sh` or `.py` (a known comment token), and not `scripts/run_mutants*`. Anything else refuses the whole spec before a job starts.
+   `from` differs from `to` and occurs exactly once in `file`; `file` under `lib/` or `scripts/`, ending in
+   `.dart`, `.sh` or `.py` (a known comment token), and not `scripts/run_mutants*`. Anything else refuses the whole spec before a job starts.
 3. **`scripts/run_mutants.dart`** + pure `scripts/run_mutants_lib.dart`. `plan` prints the shard matrix: one shard per 15 mutants, at most 6. `run --shard i/n` does, in order: the tests on the
    unbroken code; the **control** (ONE test run with a comment line, in each file's own comment token and line ending, appended to EVERY file this shard will break); then each mutant: write, compile check, test,
    restore the exact bytes, compare them. The compile check is `dart analyze` (errors only) on the broken `.dart` file and on every Dart file that names it in an `import`, `export` or `part` line, so a changed signature shows, and `sh -n` / `python3 -m py_compile` for a script: a test that SPAWNS a broken
-   script fails like any other, so the test report alone cannot tell. A `.ts` or `.js` mutant has no check; its verdict line says "not compiled here". The report is rewritten after every mutant, so a job that dies loses one mutant, not all.
+   script fails like any other, so the test report alone cannot tell. TypeScript is refused: a Flutter test can only read its text. The report is rewritten after every mutant, so a job that dies loses one mutant, not all.
    **It refuses to run unless `GITHUB_ACTIONS=true`** (tests pass `--allow-here` in their own throwaway repository): it never edits a session's work tree. A
    test run is stopped at three times the unbroken run plus a minute, at most 10 minutes; it is killed with its children: flutter is started through `setsid`, so the child leads its own group, and the kill is `kill -KILL -- -<pid>` (without `setsid` it
-   would hit the runner's own group; without `--` the tester survives; both probed). A shard starts a mutant only when two such runs and 3 minutes still fit before minute 55, and marks the rest `not-run`, so it
+   would hit the runner's own group; without `--` the tester survives; both probed). A shard starts a mutant only when three such runs and 3 minutes still fit before minute 55, and marks the rest `not-run`, so it
    ends by itself before the 60 minute limit; a job GitHub cancels would leave a "cancelled" check that holds the merge back until a later run of the same name.
 4. **`sh scripts/remote_mutants.sh <spec.json>`** (over `scripts/remote_mutants.dart`): refuses unless HEAD is the pushed tip of its branch, the work tree is clean and the repository is public.
    Starts the run (`gh api --input`, JSON body, `return_run_details: true`; without a run id it looks for a dispatch run on this branch and commit that was not in the list read before the call, 2 minutes at most; none or more than one is `error`), waits, downloads,
@@ -48,9 +48,9 @@ Nothing uncommitted is ever sent, so the snapshot, the `rt/` branches, the hook 
 
 | Verdict | When | Proof? |
 |---|---|---|
-| `caught` | complete report, it compiles, at least one COUNTED test failed, and failed again when its file ran a second time | yes |
+| `caught` | complete report, it compiles, at least one COUNTED test failed, failed again when its file ran a second time, and passed when that file ran on the restored code | yes |
 | `did-not-compile` | the compile check fails, or a suite's first entry is exactly `loading <its path>` with an error, whatever else failed | no |
-| `survived` | complete report, no counted test failed; prints failures that were not counted, tests that failed only once, and tests missing against the unbroken run | no |
+| `survived` | complete report, no counted test failed so; prints failures that were not counted, tests that failed only once, tests that fail on the restored code too, and tests missing against the unbroken run | no |
 | `timed-out` / `not-run` / `no-test-ran` | killed / out of time / every test skipped | no |
 
 A test is **counted** when it passed (not skipped) on the unbroken code in the same job AND passed in the control. A test that reacts to a mere comment is printed as "reacts to any edit" and never
@@ -60,7 +60,7 @@ A report is complete when it ends with the `done` event; lines that are not JSON
 
 **The merge wrapper judges every check on the head commit** (`safe_pr_merge_lib.dart:231-257`). A finished mutants job is therefore always green and carries its verdict in the report only (the
 self-test excepted); a run still going holds a merge back until it ends, which is right. `run` exits 0 for every verdict and
-non-zero only when it could not work.
+also when it could not work: the report then carries the reason and the last line is `error`.
 
 ## 3. Also in this batch
 
@@ -108,3 +108,7 @@ adopted with its own fixes; **converged**.
 56 on the final code, run 2026-12-24 in a separate clone, one at a time, each confirmed in the file: 19 in `run_mutants_lib.dart`, 11 in `run_mutants.dart`, 12 in
 `remote_mutants.dart` and its wrapper, 4 in the version gate, 7 in the workflow, 3 in the build command. All 56 turned at least one test red.
 The self-test spec with the real Flutter gave the three expected verdicts in 100 seconds on the VPS.
+
+After the code review (two ways to a false `caught` shown with the real Flutter: a test that fails by chance, and one that fails once it has run a few times), the
+run on the restored code and the other folds got 17 mutants of their own: all 17 turned at least one test red. What is left: a test that fails by chance with probability p is still taken as
+proof with p² × (1 - p); at 1 in 100 that is 1 in 10,000 per mutant.

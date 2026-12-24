@@ -36,9 +36,9 @@ const pass = TestResult.passed, fail = TestResult.failed, skip = TestResult.skip
 void main() {
   group('parseSpec', () {
     test('reads a good spec', () {
-      final s = parseSpec(spec(mutants: [mutant(), mutant(name: 'n', file: 'supabase/functions/x/index.ts', to: '')]));
+      final s = parseSpec(spec(mutants: [mutant(), mutant(name: 'n', file: 'scripts/x.sh', to: '')]));
       expect(s.tests, ['test/a_test.dart']);
-      expect(s.mutants.map((m) => '${m.name} ${m.file} ${m.from}>${m.to}'), ['m lib/a.dart a>b', 'n supabase/functions/x/index.ts a>']);
+      expect(s.mutants.map((m) => '${m.name} ${m.file} ${m.from}>${m.to}'), ['m lib/a.dart a>b', 'n scripts/x.sh a>']);
     });
 
     final bad = <String, (String, String)>{
@@ -60,6 +60,7 @@ void main() {
       'a file outside the code folders': (spec(mutants: [mutant(file: 'test/a_test.dart')]), 'must be under'),
       'a file path that climbs out': (spec(mutants: [mutant(file: 'lib/../.github/x.sh')]), 'must be under'),
       'a file kind without a known comment': (spec(mutants: [mutant(file: 'lib/a.json')]), 'files can be broken'),
+      'a TypeScript file, which a Flutter test can only read': (spec(mutants: [mutant(file: 'scripts/a.ts')]), 'files can be broken'),
       'a file without an ending': (spec(mutants: [mutant(file: 'scripts/tool')]), 'files can be broken'),
       'the runner itself': (spec(mutants: [mutant(file: 'scripts/run_mutants_lib.dart')]), 'cannot break itself'),
       'an empty "from"': (spec(mutants: [mutant(from: '')]), 'must be text'),
@@ -179,18 +180,29 @@ void main() {
 
   group('the verdict', () {
     const counted = {'t|a|1', 't|b|1'};
-    MutantResult judge(TestReport first, [TestReport? second]) =>
-        judgeMutant('m', first: first, counted: counted, second: second);
+    final healed = report({'t|a': pass, 't|b': pass});
+    MutantResult judge(TestReport first, [TestReport? second, TestReport? restored]) =>
+        judgeMutant('m', first: first, counted: counted, second: second, restored: restored ?? healed);
 
-    test('caught: a counted test failed twice', () {
+    test('caught: a counted test failed twice and passes on the restored code', () {
       final r = judge(report({'t|a': fail, 't|b': pass}), report({'t|a': fail}));
       expect(r.verdict, Verdict.caught);
       expect(r.notes, ['t|a|1']);
     });
     test('caught: a set-up that passed before and fails now', () {
       final r = judgeMutant('m',
-          first: report({'t|(setUpAll)': fail}), counted: {'t|a|1', 't|(setUpAll)|1'}, second: report({'t|(setUpAll)': fail}));
+          first: report({'t|(setUpAll)': fail}), counted: {'t|a|1', 't|(setUpAll)|1'}, second: report({'t|(setUpAll)': fail}), restored: report({'t|(setUpAll)': pass}));
       expect(r.verdict, Verdict.caught);
+    });
+    test('survived: the test fails on the restored code too (by chance, or because it has run before)', () {
+      final f = report({'t|a': fail, 't|b': pass});
+      final r = judge(f, f, f);
+      expect(r.verdict, Verdict.survived);
+      expect(r.notes.join(), contains('fails on the restored code too: t|a|1'));
+      expect(judge(f, f, report({'t|b': pass})).verdict, Verdict.survived, reason: 'it did not run there: no proof');
+      expect(judge(f, f, report({'t|a': skip})).verdict, Verdict.survived);
+      final both = report({'t|a': fail, 't|b': fail});
+      expect(judge(both, both, report({'t|a': fail, 't|b': pass})).notes, ['t|b|1'], reason: 'only b is a proof');
     });
     test('survived: it failed only once', () {
       final r = judge(report({'t|a': fail, 't|b': pass}), report({'t|a': pass}));
@@ -217,6 +229,12 @@ void main() {
       expect(judge(f).verdict, Verdict.notRun);
       expect(judge(f, report({'t|a': fail}, complete: false)).verdict, Verdict.notRun);
       expect(judge(f, report({'t|a': fail}, notLoaded: {'u'})).verdict, Verdict.notRun);
+    });
+    test('never caught: no run on the restored code, a cut-off or a broken one', () {
+      final f = report({'t|a': fail});
+      expect(judgeMutant('m', first: f, counted: counted, second: f).verdict, Verdict.notRun);
+      expect(judge(f, f, report({'t|a': pass}, complete: false)).verdict, Verdict.notRun);
+      expect(judge(f, f, report({'t|a': pass}, notLoaded: {'u'})).verdict, Verdict.notRun);
     });
     test('no test ran: all skipped', () {
       expect(judge(report({'t|a': skip, 't|b': skip})).verdict, Verdict.noTestRan);

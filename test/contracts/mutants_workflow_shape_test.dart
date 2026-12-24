@@ -75,6 +75,11 @@ void main() {
     expect(File('.github/workflows/test.yml').readAsStringSync(), contains('--exclude-tags golden'));
   });
 
+  test('the runner is told when the job started, by its first step', () {
+    expect(steps(w, 'run').first['run'], r'echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"');
+    expect(steps(w, 'run').singleWhere((s) => s['name'] == 'Break, test, restore')['run'], endsWith(r'--started "$JOB_STARTED"'));
+  });
+
   test('the job limit is above the runner\'s own', () {
     final own = int.parse(RegExp(r'const _jobMinutes = (\d+);').firstMatch(File('scripts/run_mutants.dart').readAsStringSync())!.group(1)!);
     expect((jobs['run'] as YamlMap)['timeout-minutes'] as int, greaterThanOrEqualTo(own + 5));
@@ -92,5 +97,9 @@ void main() {
     final up = steps(w, 'run').singleWhere((s) => '${s['uses']}'.startsWith('actions/upload-artifact@'));
     expect(up['if'], 'always()');
     expect((up['with'] as YamlMap)['name'], r'mutants-report-${{ matrix.shard }}');
+    expect((up['with'] as YamlMap)['overwrite'], isTrue, reason: 'a second attempt must not leave the first report');
+    expect((jobs['verdict'] as YamlMap)['if'], r"${{ !cancelled() && needs.plan.result == 'success' }}",
+        reason: 'the verdicts are printed when a shard broke, too');
+    expect(steps(w, 'verdict').last['run'], contains(r'"$RUNNER_TEMP/reports/" || true'), reason: 'no report at all is answered by `check`');
   });
 }

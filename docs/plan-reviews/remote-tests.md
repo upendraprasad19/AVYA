@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 4
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/remote-tests-bpass.md
 ---
 
 # Plan-review record: deliberate breaks (mutants) on GitHub's machines
