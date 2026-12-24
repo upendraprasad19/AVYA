@@ -23,7 +23,7 @@ Every chat turn now embeds the user's message via `getEmbedding(text, "RETRIEVAL
 
 **Gating:** all users (free + PRO). Per-turn cost ~$0.00001 via Gemini embedding API — PRO-gating added complexity without meaningful savings. Retrieval latency: ~150 ms p50, hard-bound at 3 s.
 
-**Phase A (accumulation)** has been running since 2026-03-31 (migration `20260331000001_add_pgvector_memory.sql`): `ai-proxy/index.ts:635` + `rolling-context/index.ts:210` embed every chat turn + nightly summary into `memory_embeddings`. No Phase B backfill needed — older coaching_notes reach the coach via the recent-N fallback. Retrieval hit rates become meaningful only after users accumulate ~10+ conversations.
+**Phase A (accumulation)** has been running since 2026-03-31 (migration `20260331000001_add_pgvector_memory.sql`): `ai-proxy/index.ts` embeds every chat turn into `memory_embeddings` when it happens, and `rolling-context/index.ts` the ones it archives that are not there yet (each turn once since AS6b-2a, `b2a7e4`; before, a turn could stand there several times). No Phase B backfill needed — older coaching_notes reach the coach via the recent-N fallback. Retrieval hit rates become meaningful only after users accumulate ~10+ conversations.
 
 ## Tool-calling (since ai-proxy v44, 2026-04-20) — 21 AI coach tools (derive-only surface)
 
@@ -112,7 +112,7 @@ that still calls an LLM (6, as of the same batch).
 | `ai-media-proxy` | `gemini-3.1-flash-lite` | Photo-upload chat — 5 free LIFETIME image reads (`usage_counters` key `free_image_analysis`), then PRO; PRO is capped **10 images / 5 videos per IST day** (lowered from 50/10 by Part B, 2026-10-01) (keys `pro_image_daily` / `pro_video_daily`, OI-153, 2026-09-12) via ONE atomic `consume_quota` after the Storage fetch and before Gemini; a reached cap is an HTTP 200 `gated: true` coach reply (`gate_reason: pro_image_daily_limit_reached` / `pro_video_daily_limit_reached`, `resets_at` = next IST midnight), never the paywall and never a 429. Fails CLOSED on a ledger error (`pro_quota_unavailable`) or a tier-read error (`tier_unavailable`). Video has no client picker today — the cap protects the API surface |
 | `assess-body-composition` | `gemini-3.1-flash-lite` | Body-fat % from photo |
 | `daily-snapshot` (coaching notes) | `gemini-3.1-flash-lite` | Extract facts from daily conversations |
-| `rolling-context` | `gemini-3.1-flash-lite` | Nightly conversation summary |
+| `rolling-context` | `gemini-3.1-flash-lite` | Nightly conversation summary; a turn is deleted only when `memory_embeddings` holds it or its reply was the hard-coded apology (AS6b-2a); written from the last summary too once `CUMULATIVE_SUMMARY_ON` is true (AS6b-2b, dark) |
 | `weekly-report` | `gemini-3.1-flash-lite` (`thinking: "on"`, 4096 cap) | PRO-only weekly report; planned sessions and protein beside the 7 days before once `WEEK_BEFORE_ON` is true (AS6b-3, dark) |
 | `_shared/embeddings.ts` | `gemini-embedding-001` | Memory retrieval vectors |
 

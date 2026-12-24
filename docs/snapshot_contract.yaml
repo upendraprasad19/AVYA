@@ -251,7 +251,7 @@ keys:
     prompt_passthrough: true
     notes: |
       Bidirectional: WRITTEN by rolling-context into
-      user_daily_snapshots.snapshot_json.fitness_summary (line 246-274).
+      user_daily_snapshots.snapshot_json.fitness_summary (`archiveUser`).
       Client READS it from Hive coachBox (SyncService restores it down).
       The snapshot key is one-way for ai-proxy prompt passthrough only.
       Dropped last in _compactContext.
@@ -813,8 +813,9 @@ extra_server_written_keys:
       as absent, which every reader treats as "send".
 
   - key: fitness_summary
-    written_by: rolling-context (nightly cron) -> upserts into
-      snapshot_json.fitness_summary
+    written_by: rolling-context (nightly cron, `archiveUser`) -> upserts into
+      snapshot_json.fitness_summary; none under 200 characters is written. Dark (AS6b-2b):
+      it also READS the newest non-blank one (`readSummarySoFar`)
     readers: []
     notes: |
       Also emitted by buildAiContext (line 83) — bidirectional, see

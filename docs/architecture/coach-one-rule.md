@@ -176,7 +176,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 | `fn:re-engagement` | none | - | - | - | none: the message states no number; its silence trigger is never shown |
 | `fn:revenuecat-reconcile` | none | - | - | - | none: store reconcile plumbing; nothing shown to a user |
 | `fn:revenuecat-webhook` | none | - | - | - | none: store event mirroring; nothing shown to a user |
-| `fn:rolling-context` | none | - | - | - | none: nightly summary of coach chat for later prompts; states no number |
+| `fn:rolling-context` | none | - | - | - | none: nightly summary of coach chat for later prompts; states no number the app shows (AS6b-2b, dark: its prompt leaves the daily targets and what a formula worked out aside) |
 | `fn:telegram-admin-bot` | none | - | - | - | none: founder-only bot (its price literals are pinned by `test/contracts/server_constants_parity_test.dart`) |
 | `fn:verify-subscription` | none | - | - | - | none: returns the Play display fields the client stores; no number of its own |
 | `fn:video-render-trigger` | none | - | - | - | none: queues a render job; no user-visible rule |

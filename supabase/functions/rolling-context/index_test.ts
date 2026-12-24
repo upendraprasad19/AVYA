@@ -14,13 +14,9 @@
 // same-day LIVE ai-proxy alert to "warn" for the rest of that source's
 // 30-minute dedup window).
 //
-// index.ts calls `serve(...)` at module scope with no `import.meta.main`
-// guard (same shape as weekly-report/index.ts and assess-body-composition/
-// index.ts — see either file's own index_test.ts header; daily-snapshot/
-// index.ts GAINED this guard in the single-owner-a2a batch, 2026-09-27, so
-// it is no longer a same-shaped sibling here), so importing this file
-// directly would boot a real HTTP server. This is a SOURCE-GREP wiring
-// test, position-scoped to the
+// Since AS6b-2a (2026-12-24) index.ts serves only under `import.meta.main`, and
+// archive_user_test.ts runs one user's whole night through archiveUser. The
+// alert's branch stays a SOURCE-GREP wiring test, position-scoped to the
 // `if (!content)` branch inside summarizeMessages() and comment-stripped
 // before any `.includes()` check.
 //
@@ -60,13 +56,13 @@ Deno.test("summarizeMessages takes a Supabase client parameter (needed to alert)
 
 Deno.test("the call site passes supabaseClient into summarizeMessages", () => {
   assert(
-    source.includes("await summarizeMessages(forMemory, supabaseClient)"),
-    "summarizeMessages must be called with the loop's supabaseClient",
+    /await summarizeMessages\(\s*forMemory,\s*supabaseClient,\s*deps\.chat,/.test(source),
+    "summarizeMessages must be called with the client archiveUser was given",
   );
 });
 
 Deno.test("summarizeMessages destructures lastError from its geminiChat call (OI-238)", () => {
-  const callIdx = source.indexOf("await geminiChat({");
+  const callIdx = source.indexOf("await geminiChatFn({");
   assert(callIdx >= 0, "geminiChat call not found");
   const destructureLine = source.slice(Math.max(0, callIdx - 200), callIdx);
   assert(
