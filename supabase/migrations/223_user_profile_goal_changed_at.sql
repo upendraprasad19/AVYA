@@ -6,9 +6,9 @@
 -- ---------------------------------------------------------------------
 -- Plan docs/plans/athlete-state-as6d2-goal-stamp-sync.md, D1.
 --
--- Writer: the client profile push (sync_profile.dart, goalStampPushEntry), while
--- enable_goal_change_stamp is on (off everywhere today). Readers: both merges of
--- the row on the client (the later of two instants wins) and progress-review.
+-- Writer: the client profile push (sync_profile.dart, goalStampPushEntry).
+-- Readers: both merges of the row on the client (the later of two instants wins)
+-- and progress-review.
 -- NULL = not known. The restore (restore_bundle(), restore-user-snapshot) hands
 -- the whole row to its owner, so it needs no new version.
 --

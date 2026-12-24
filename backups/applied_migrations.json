@@ -1798,5 +1798,14 @@
     "diagnose": "n/a",
     "slug": "user_profile_burn_correction",
     "note": "AS4a-3 (OI-706; founder go in chat 2026-12-23, \"The 2 yeses granted\"). Two NULLABLE columns on public.user_profile, no default: burn_correction_pct integer CHECK (-20 to 20) and burn_correction_basis text CHECK (at most 60 characters). No row rewritten, no policy, grant or function touched. Reviewed as the draft supabase/local/drafts/user_profile_burn_correction.sql (three plan reviews, docs/reviews/794881d0f-review.md and docs/reviews/5eeae03c1-review.md), copied byte for byte (cmp identical). Applied via MCP apply_migration (schema_migrations version 20261223212846, stored statement 3071 bytes, md5 f5b8544cf67961a2e3a9fa3c6118b7e1 equal to the file). Live read after: both columns nullable without a default, both constraints validated, 50 rows as before, 0 of them with either column set. Number 221 is reserved by another branch and not applied yet. Written by the client profile push only for a user whose profile holds a correction; nothing sets one before AS4a-4. Rollback: inline."
+  },
+  {
+    "migration": "223",
+    "applied_at": "2026-12-25T01:20:38+05:30",
+    "hash": "sha256:e66fc1a3948060c8e9c356b3ae2124c7371ad7e428cae6b7f3769baf067eeb1d",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "n/a",
+    "slug": "user_profile_goal_changed_at",
+    "note": "AS6d-2 (OI-306; founder go in chat 2026-12-25, \"Number 2, the empty column. Yeah, go ahead and add it.\"). One NULLABLE column on public.user_profile, no default: goal_changed_at timestamptz, with a comment. No row rewritten, no policy, grant or function touched. Reviewed as the draft supabase/local/drafts/user_profile_goal_changed_at.sql (two plan reviews, docs/reviews/c8feff740-review.md); before the apply only its comment lost the words about the switch that the next landing deletes. Applied via MCP apply_migration (schema_migrations version 20261224195038, stored statement 1987 bytes, md5 643d1de641f00d20ff21a27c63bbd62d equal to the file). Live read after: nullable, no default, 48 columns, 53 rows as before, 0 of them set. Written by the client profile push only while enable_goal_change_stamp is on. Rollback: inline."
   }
 ]
