@@ -157,7 +157,15 @@ check_bugfix_commits_have_diagnose.dart:
   grandfathered: 2026-08-10
 
 check_ci_flutter_version.dart:
-  grandfathered: 2026-08-10
+  mutation_proven: true
+  test_path:
+    - test/scripts/check_ci_flutter_version_e2e_test.dart
+  evidence: >
+    Extended 2026-12-24 (docs/plans/remote-tests.md): the gate read test.yml only, so a second workflow that
+    runs tests could sit on another Flutter unseen. It now reads every workflow file and fails on a Flutter
+    set-up step without a single-quoted pin. Moved off `grandfathered:` with its first test.
+    Four mutations run 2026-12-24, each confirmed applied: only test.yml read (5 tests red), `.yaml` files
+    skipped (1), set-ups not counted against pins (3), pins in comments accepted (1).
 
 check_claude_md_citations.dart:
   grandfathered: 2026-08-10

@@ -7,8 +7,10 @@
 // (Flutter 3.41.x), so `flutter pub get` died on EVERY CI job and CI was
 // silently red for days (it died before any test/gate ran). This gate asserts:
 //
-//   1. Every `flutter-version:` pin in the CI workflow is identical (no per-job
-//      drift).
+//   1. Every `flutter-version:` pin in EVERY workflow file is identical (no per-job
+//      and no per-workflow drift; until 2026-12-24 only test.yml was read). A
+//      workflow that sets up no Flutter has no pin and passes; one that sets it up
+//      without a single-quoted pin fails.
 //   2. The CI pin is an EXACT version (x.y.z) — not a wildcard / channel that
 //      lets CI float onto a Dart that violates the pubspec sdk constraint.
 //   3. The CI pin equals `scripts/vercel_build.sh`'s FLUTTER_VERSION, so the
@@ -43,14 +45,33 @@ void main(List<String> args) {
 
   if (errors.isEmpty) {
     // 1. CI workflow flutter-version pins (all jobs must agree).
-    final wf = workflow.readAsStringSync();
-    final ciVersions = RegExp(r"flutter-version:\s*'([^']+)'")
-        .allMatches(wf)
-        .map((m) => m.group(1)!.trim())
-        .toList();
+    final ciVersions = <String>[];
+    final files = Directory('.github/workflows')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.yml') || f.path.endsWith('.yaml'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final f in files) {
+      final wf = f
+          .readAsStringSync()
+          .split('\n')
+          .where((l) => !l.trimLeft().startsWith('#'))
+          .join('\n');
+      final pins = RegExp(r"flutter-version:\s*'([^']+)'")
+          .allMatches(wf)
+          .map((m) => m.group(1)!.trim())
+          .toList();
+      final setups = 'subosito/flutter-action@'.allMatches(wf).length;
+      if (setups != pins.length) {
+        errors.add('${f.path.split(Platform.pathSeparator).last}: $setups Flutter set-up step(s) '
+            "but ${pins.length} single-quoted flutter-version: '<pin>'");
+      }
+      ciVersions.addAll(pins);
+    }
     if (ciVersions.isEmpty) {
       errors.add(
-          "no flutter-version: '<pin>' found in .github/workflows/test.yml");
+          "no flutter-version: '<pin>' found in .github/workflows/");
     } else {
       final distinct = ciVersions.toSet();
       if (distinct.length > 1) {
@@ -99,7 +120,7 @@ void main(List<String> args) {
     stderr.writeln('  - $e');
   }
   stderr.writeln('\nFix: pin every `flutter-version:` in '
-      '.github/workflows/test.yml to the same exact x.y.z that '
+      '.github/workflows/ to the same exact x.y.z that '
       'scripts/vercel_build.sh uses, and ensure that Flutter ships a Dart '
       'satisfying pubspec environment.sdk.');
   exit(warnOnly ? 0 : 1);
