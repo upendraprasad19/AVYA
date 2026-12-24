@@ -40,6 +40,18 @@ token = json.loads(urllib.request.urlopen(urllib.request.Request(API + "/auth/v1
 ME = {"apikey": ANON, "Authorization": f"Bearer {token}"}
 print(sh("free -m; swapon --show; uname -r; nproc"))
 print("settings:", sql("-c", "select string_agg(name||'='||setting,' ') from pg_settings where name in ('shared_buffers','work_mem','jit')"))
+# Step 4c, the simple form: the same answer, but only the last 7 days of everything that is written day by day.
+recent = next(pathlib.Path(__file__).resolve().parents[2].glob("supabase/migrations/219_*.sql")).read_text(encoding="utf-8").replace("restore_bundle", "lab_recent")
+for old, new, times in (("constant timestamptz := '2020-01-01T00:00:00Z'", "timestamptz := now() - interval '7 days'", 1),
+                        ("public.weight_logs r WHERE r.user_id = v_uid AND r.created_at >= v_since", "public.weight_logs r WHERE r.user_id = v_uid AND r.date >= v_since::date", 1),
+                        ("public.nutrition_logs r WHERE r.user_id = v_uid AND r.created_at >= v_since", "public.nutrition_logs r WHERE r.user_id = v_uid AND r.date >= v_since::date", 1),
+                        ("FROM public.user_schedule_weeks w WHERE w.user_id = v_uid", "FROM public.user_schedule_weeks w WHERE w.user_id = v_uid AND w.week_start >= v_since::date - 7", 1)):
+    assert recent.count(old) == times, old
+    recent = recent.replace(old, new)
+pathlib.Path("/tmp/lab_recent.sql").write_text(recent)
+sql("-f", "/tmp/lab_recent.sql"); sql("-c", "ALTER FUNCTION public.lab_recent() SET statement_timeout = '20s'", "-c", "ALTER FUNCTION public.restore_bundle() SET statement_timeout = '20s'")
+for fn in ("restore_bundle", "lab_recent"):
+    print("size", fn, sql("-c", f"SET ROLE authenticated; SELECT set_config('request.jwt.claims', '{{\"sub\": \"{F}\"}}', false) IS NULL; SELECT length(public.{fn}()::text); SELECT string_agg(key || ' ' || length(value::text), ', ' ORDER BY length(value::text) DESC) FROM json_each(public.{fn}()) WHERE length(value::text) > 3000").replace("\n", " "))
 print("statement:", sql("-c", f"SET ROLE authenticated; SELECT set_config('request.jwt.claims', '{{\"sub\": \"{F}\"}}', false) IS NULL; EXPLAIN (ANALYZE, BUFFERS, COSTS OFF) SELECT public.restore_bundle()").replace("\n", " | "))
 print("bytes:", sql("-c", f"SET ROLE authenticated; SELECT set_config('request.jwt.claims', '{{\"sub\": \"{F}\"}}', false) IS NULL; SELECT length(public.restore_bundle()::text)").replace("\n", " "))
 
@@ -86,6 +98,7 @@ def get(table, extra=""):
     return ("GET", f"/rest/v1/{table}?select=*&{who}=eq.{F}{extra}", None)
 
 
+DIRECT = ("POST", "/rest/v1/rpc/restore_bundle", {})
 RELOAD = ("POST", "/functions/v1/restore-user-snapshot", {"week_rows": True})
 LOG = ("POST", "/functions/v1/log-client-error", {"error_code": "event", "error_message": "op=x", "op_type": "restore_op_done", "retry_count": 0, "client_version": "1.0.0+53", "platform": "android"})
 WEB = [(0, get(t)) for t in ("rank_promotions", "subscriptions", "user_profile", "user_progress")] \
@@ -104,7 +117,7 @@ def opening(plan):
 
     def one(at, req):
         time.sleep(max(0, start + at - time.monotonic()))
-        results.append((req is RELOAD, at, *call(*req[:2], req[2], ME), time.monotonic() - start))
+        results.append((req is RELOAD or req is DIRECT, at, *call(*req[:2], req[2], ME), time.monotonic() - start))
     for at, req in plan:
         threads.append(threading.Thread(target=one, args=(at, req))); threads[-1].start()
     for t in threads:
@@ -112,13 +125,19 @@ def opening(plan):
     return results
 
 
+active = "lab_full"  # what is called restore_bundle right now
+SOURCE = {"reads": None, "single trip": "lab_full", "7 days": "lab_recent", "7 days direct": "lab_recent"}
+
+
 def mode(name):
-    if name == "reads":
-        sql("-c", "DO $$ BEGIN IF to_regprocedure('public.restore_bundle()') IS NOT NULL THEN ALTER FUNCTION public.restore_bundle() RENAME TO restore_bundle_away; END IF; END $$")
-    else:
-        sql("-c", "DO $$ BEGIN IF to_regprocedure('public.restore_bundle()') IS NULL THEN ALTER FUNCTION public.restore_bundle_away() RENAME TO restore_bundle; END IF; END $$")
-        sql("-c", "ALTER FUNCTION public.restore_bundle() " + ("RESET statement_timeout" if name == "single 8s" else "SET statement_timeout = '20s'"))
-    want = 404 if name == "reads" else 200
+    global active
+    if SOURCE[name] != active:
+        if active:
+            sql("-c", f"ALTER FUNCTION public.restore_bundle() RENAME TO {active}")
+        active = SOURCE[name]
+        if active:
+            sql("-c", f"ALTER FUNCTION public.{active}() RENAME TO restore_bundle")
+    want = 200 if active else 404
     for _ in range(60):
         sql("-c", "NOTIFY pgrst, 'reload schema'"); time.sleep(1)
         if call("POST", "/rest/v1/rpc/restore_bundle", {}, ME)[0] == want:
@@ -150,13 +169,13 @@ def rounds(title, db_mb, iops, mbps, quiet_hour, scenes, names, times):
                 mode(name)  # before every opening, not only before the first scene: the same start for all
                 cool() if quiet_hour else time.sleep(5)
                 faults = stat("db", "pgmajfault")
-                got = opening(plan); r = next(x for x in got if x[0]); others = sorted(x[3] for x in got if not x[0])
+                got = opening([(at, DIRECT if req is RELOAD and name == '7 days direct' else req) for at, req in plan]); r = next(x for x in got if x[0]); others = sorted(x[3] for x in got if not x[0])
                 bad = {}
                 for x in got:
                     if not x[0] and x[2] not in (200, 201, 206):
                         bad[str(x[2])] = bad.get(str(x[2]), 0) + 1
                 table.setdefault((scene, name), []).append((r[3] / 1000, r[2] == 200, others[len(others) // 2] / 1000, others[-1] / 1000, sum(bad.values())))
-                print(f"{scene:9} | {name:10} | place {place + 1} | reload {r[3]/1000:6.1f} s  {r[2]} {r[4]} | others: middle {others[len(others)//2]/1000:5.1f} s, slowest {others[-1]/1000:5.1f} s, failed {bad or 0} | disk faults {stat('db', 'pgmajfault') - faults} | swap {int((scopes['db'] / 'memory.swap.current').read_text()) >> 20} MB", flush=True)
+                print(f"{scene:9} | {name:13} | place {place + 1} | reload {r[3]/1000:6.1f} s  {r[2]} {r[4]} | others: middle {others[len(others)//2]/1000:5.1f} s, slowest {others[-1]/1000:5.1f} s, failed {bad or 0} | disk faults {stat('db', 'pgmajfault') - faults} | swap {int((scopes['db'] / 'memory.swap.current').read_text()) >> 20} MB", flush=True)
         if quiet_hour and n == 1 and sum(x[0] for x in table[(scenes[0][0], "reads")]) / 2 < 5:
             raise SystemExit("not like the live server: the reads took under 5 s, so the limits do not bite")
     for (scene, name), rows in table.items():
@@ -164,4 +183,4 @@ def rounds(title, db_mb, iops, mbps, quiet_hour, scenes, names, times):
         print(f"SUM {title} | {scene:9} | {name:10} | reload average {sum(ok)/max(1,len(ok)):5.1f} s, worst {max(ok or [0]):5.1f} s, {len(ok)} of {len(rows)} worked | others: middle {sum(r[2] for r in rows)/len(rows):5.1f} s, slowest {max(r[3] for r in rows):5.1f} s, failed {sum(r[4] for r in rows)}", flush=True)
 
 
-rounds("today's server", 170, 500, 20, True, (("web", WEB), ("few", FEW)), ("reads", "single 20s"), 12)
+rounds("today's server", 170, 500, 20, True, (("few", FEW),), ("reads", "single trip", "7 days", "7 days direct"), 12)
