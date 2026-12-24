@@ -5,6 +5,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/days_until_expiry.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_rail_box.dart';
 
 /// Home PRO-expiry banner (diagnose 2026-06-06) — sticky, dismiss-per-day.
 ///
@@ -40,18 +41,12 @@ class SubscriptionExpiryBanner extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.gutter, 0, AppSpacing.gutter, 14),
-      child: Container(
+      child: WardRailBox(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(AppRadius.sharp),
-          border: Border(
-            top: BorderSide(color: accent.withValues(alpha: 0.33)),
-            right: BorderSide(color: accent.withValues(alpha: 0.33)),
-            bottom: BorderSide(color: accent.withValues(alpha: 0.33)),
-            left: BorderSide(color: accent, width: 3),
-          ),
-        ),
+        color: accent.withValues(alpha: 0.14),
+        lineColor: accent.withValues(alpha: 0.33),
+        railColor: accent,
+        radius: AppRadius.sharp,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [

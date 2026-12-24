@@ -34,6 +34,7 @@ import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/template_names.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
+import 'package:icanbefitter/core/utils/assisted_lift.dart';
 import 'package:icanbefitter/core/utils/diet_supplements_rule.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
@@ -1354,10 +1355,16 @@ class AiSnapshotBuilder {
     final loggingType = log['logging_type'] as String?;
     final isWeighted =
         loggingType == 'weight_reps' || loggingType == 'weighted_bodyweight';
+    // OI-731: on an assisted lift the hardest set has the LEAST help above 0.
+    final assisted = isWeighted && isAssistedLift('${log['exercise_name']}');
     double topWeightOf() => sets
         .map((s) =>
             (((s is Map ? s['weight_kg'] : null) as num?) ?? 0).toDouble())
-        .fold<double>(0, (a, b) => b > a ? b : a);
+        .fold<double>(
+            0,
+            (a, b) => assisted
+                ? (b > 0 && (a == 0 || b < a) ? b : a)
+                : (b > a ? b : a));
     final cardio = cardioFields &&
         (loggingType == 'cardio' || loggingType == 'distance');
     final secs =
@@ -1388,6 +1395,8 @@ class AiSnapshotBuilder {
       'top_set_weight_kg': ?(topWeight != null && topWeight.isFinite
           ? topWeight
           : null),
+      if (assisted)
+        'top_set_weight_note': "the machine's help in kg: less is harder",
       'logging_type': loggingType,
       'is_pr': ?isPr,
       if (durationMin > 0) 'duration_min': durationMin,

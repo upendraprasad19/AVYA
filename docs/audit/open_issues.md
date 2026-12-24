@@ -4908,7 +4908,7 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 ## OI-300 — Progress Review: a grounded, coach-generated multi-month review (new progress-review EF + progress_reviews table + Reports entry) replacing the Predictions row
 
 - **Status**: OPEN
-- **Blocked on**: OI-299 (same landing, L3) of the 2026-10-03 progress-review spec, which needs the §4.12 ×2 plan review before code. The `progress_reviews` migration's live apply and every Edge Function deploy need their own explicit founder go (§4.3).
+- **Blocked on**: the server part AS6c is built and switched off (2026-12-24, branch `as6c-progress-review-server`, plan `docs/plans/athlete-state-as6c-progress-review-server.md`): the table and `progress-review` from our own sentences, without an AI model. Open: AS6d (the server's safety checks and the model), AS6e (the screen, the card, the free unlock), then the flip with its own go.
 - **Verified**: 2026-10-03: the only multi-period report is `weekly-report` (7-day window, `weekly-report/index.ts:~166`); Reports offers `WeeklyReportCard` + the Predictions row (`profile_content.dart:~299-345`); chat runs thinking off and only `weekly-report` turns it on (`ai.md:114`).
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `coach-progress-review`
 - **Why**: a user six months in has no way to get a whole-journey verdict whose numbers are traceable to their data.
@@ -7880,7 +7880,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-708 — Captain's Log AS7: the workout reminder ignores preferred_workout_time (fixed 21:00 IST)
 
 - **Status**: OPEN
-- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. Open: the deploy of the switched-off function (founder's go given 2026-12-23); then the flip, which needs OI-737 (the time picker that does nothing) resolved in the app, its own two reviews, and a go each for the cron job and the deploy. R1's card is built dark behind `enable_reminder_time` (2026-12-24, `docs/plans/athlete-state-r1-usual-start.md`); it goes on after the flip
+- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. The switched-off function is deployed since 2026-12-24 (version 31; a dry run and the early mode answered as planned). Open: the flip, which needs OI-737 (the time picker that does nothing) resolved in the app, its own two reviews, and a go each for the cron job and the deploy. R1's card is built dark behind `enable_reminder_time` (2026-12-24, `docs/plans/athlete-state-r1-usual-start.md`); it goes on after the flip
 - **Verified**: 2026-12-19 (design row G10): `workout-window-closing` runs once at `30 15 * * *` UTC (migration 031, command rewritten by 107); `user_profile.preferred_workout_time` is user-set and synced (22 of 50 live profiles) and no push reads it
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: founder decision 21: the 21:00 reminder moves to the user's usual training time, with no additional push.
@@ -7949,18 +7949,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: a user with no personal record yet and the phone's text size raised (about 1.11 times or more on a 320 dp phone) gets the line "Log workouts to see your PRs here" clipped at the right edge of the card on Home and on Train (striped in a debug build). Not seen on a device; derived from the layout and the font's widths
 - **Why**: a `Row` never wraps and an unflexed `Text` in it never shrinks. Same class as OI-714 (diagnose `4d9a2f`) and the diagnoses `c9e0a4`, `7e3c91`, `e5c1a2`; this one is a plain sentence with no action inside it
 - **Fix**: make the sentence wrap (`Flexible` around the `Text`, centred, no `maxLines`: a sentence wraps, it is not cut; the rule is in the bug-class entry OI-714 adds). Regression test: pump `PrSnapshot` with no PRs at 320 px wide and text size x1.3 and expect no overflow and the whole sentence drawn; mutate the `Flexible` away and see it redden. While there, grep for other one-line sentences that are an unflexed `Text` in a `Row` (this one was found by pumping a real screen narrow, not by a grep). Tier S by path if it stays in `lib/features/home/**`, but a recurrence class, so the full diagnose template. Next step: its own fix, taken before or with OI-715's sweep (both are the layout class of OI-714)
-
-## OI-720 — Streak warning banner: rounded corners with two border colours trip Flutter's paint assertion in debug builds
-
-- **Status**: OPEN
-- **Blocked on**: none (a design choice between two one-line fixes; S-tier)
-- **Verified**: 2026-12-20, by a widget test. Pumping `StreakWarningBanner` alone (`test/widgets/streak_warning_banner_clock_test.dart`, AS1c1) reports, on every pump, "A borderRadius can only be given on borders with uniform colors. The following is not uniform: BorderSide.color", thrown during paint by the banner's `Container` (`lib/shared/widgets/streak_warning_banner.dart:46`; line 68 on `3fd846e03`, where the code review pumped the base banner and got the same report). The decoration is the same on `3fd846e03`, before AS1c1 touched the file (AS1c1 changed the hours-left line, deleted the unused `shouldShow` and edited the imports; the `Container` and its decoration are untouched, which is why the line number moved)
-- **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `as1c-session-changes-training-hour` (found while writing AS1c1's banner test; founder's 2026-11-12 rule: a measurement's finding becomes an OI for the next step)
-- **Symptom**: in a DEBUG build the streak-at-risk banner on Home fails its paint assertion when it shows (an error in the log on every paint; what is drawn in its place was not observed: a pump of the banner shows no error widget, so the banner's content is still built). A release build has no assertions: there Flutter paints the two-colour border with square corners over a fill rounded by 2 px. Not seen on a device; no user of a release build sees an error.
-- **Why**: `BoxDecoration` with `borderRadius: BorderRadius.circular(AppRadius.sharp)` (2 px) and a `Border` whose left side is solid `AppColors.bad` at 3 px while the other three are `bad` at 33 % alpha. Flutter allows a radius only on a border of ONE colour. Same class as OBS-10 (`lib/features/profile/screens/profile/flush_card.dart:26`), which solved it for the profile cards.
-- **Fix** (the choice): (a) drop the radius on this container (square corners: what a release build already draws for the border; the smallest change), or (b) keep the 2 px radius with a uniform border and draw the 3 px left rail as a child (a `Row` with a coloured strip, clipped), which keeps the handoff's look exactly. Either way: remove the one allowed report from `test/widgets/streak_warning_banner_clock_test.dart` (the constant `kKnownPaintReport` and its filter) so the test fails on ANY paint error, and grep `lib/` for other containers with a radius and a multi-colour `Border`.
-- **Tier**: S (one widget under `lib/shared/widgets/`; if the S filter's path rule excludes `lib/shared`, M).
-
 
 ## OI-723 — Remove the unbatched telemetry path and the disable_telemetry_batching switch
 
@@ -8047,21 +8035,10 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: bump the tick at the end of a launch `restoreFromCloud` that wrote rows, with a test that restores a row after LAST was read and reads it back. Check every other watcher of the tick (`home_provider.dart`) for the extra rebuild.
 - **Tier**: M (`sync_service.dart` is `account` tier).
 
-## OI-730 — A non-beginner who does exactly the prescribed reps never gets a heavier starting weight from phase to phase
-
-- **Status**: OPEN
-- **Blocked on**: the founder's choice of rule (it changes live plan weights); raised together with the flip of the learned next weight (AS5a-1b)
-- **Verified**: 2026-12-22, from the code at `cf4a9a00a`, not run on a device. `ProgressionResolver` adds weight only when the most recent session's top set reached the TOP of the library `rep_range` (`reps >= hi` in the graded rule, the default; with the kill switch `disable_graded_progression` it is 10 reps). The plan prescribes less: the middle of the range in a hypertrophy phase, the bottom in a strength phase (`GoalReps.todayBase`; a Cut or Maintain main lift takes 6 to 10 from `GoalReps.mainBase`), and the last session it can read is a week-3 one (one or two reps fewer) or a week-4 deload one (`round(base * 0.8)`), `PeriodizationEngine._waveReps`. So 8-12 prescribed as 10 and done as 10 holds, and even a metabolic phase, which starts at the top, is read after its reps were cut. Exceptions: a beginner in the first 120 days (always adds weight today), a user who does more reps than asked, and a Cut or Maintain accessory on a row whose range ends below 10 (prescribed 10, so it always adds weight)
-- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a1-next-load` (found writing the AS5a-1 plan v2, confirmed and widened by plan-review round 2, seat B; the founder's 2026-11-12 rule: a finding becomes an OI)
-- **Symptom**: the starting weights of the next phase (the phase preview, the coach's Log workout sheet, the week cue) stay where they were, or fall after a gap, for someone who follows the plan. The active workout is not affected: it starts from the last logged weight.
-- **Second part, same reader**: on plans of up to 5 days the weeks alternate variants (A, B, A, B; `periodization_engine.dart:87`), so when the next phase is built a lift that is in only one of them can be more than 7 days old and is cut 7.5% by the gap decay in normal training.
-- **Fix** (the plan chooses): judge the session against the reps the plan PRESCRIBED that day rather than the top of the library range, or read the phase's best working week instead of the deload; the decay band for a lift that was only scheduled every second week. One rule in `next_load.dart` (AS5a-1a), so the plan and the TRY line move together.
-- **Tier**: L (plan engine).
-
 ## OI-731 — Assisted machines count the assistance as the load: more weight reads as progress
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's go for five server deploys (`ai-proxy`, `pr-detection`, `i-see-you-callout`, `weekly-report`, `plateau-alert`) from merged `main`. The app half is fixed (diagnose `ea41c7`, 2026-12-24): progress is less help, no personal record, no estimated best. Until the deploys the coach's history tool, the weekly report and the plateau notice still read more help as more strength; record pushes stop with the app update, which stops flagging these rows
 - **Verified**: 2026-12-22, from the code at `79532d9a1`, not run on a device. The library holds three `weight_reps` rows whose number is the machine's help: `G0009` Assisted Chest Dip, `G0572` Assisted Chin Up, `G0017` Assisted Pull Up (the other "assisted" rows are `bodyweight_reps`). Custom lifts named so have the same meaning. Related, not the same: 12 resistance-band rows are `weight_reps` too, where the number is whatever the user writes for the band. No line in `lib/` or `supabase/functions/` treated them apart; since AS5a-2 one does, `isAssistedLift` (`plan_engine/lift_progress_reader.dart`), which only leaves them out of the Captain's Log entry
 - **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a2-lift-progress`
 - **Found**: writing the AS5a-2 plan (progression per lift)

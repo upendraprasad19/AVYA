@@ -8,10 +8,8 @@
 // IST wall time whatever zone this process runs in: these cases do not need
 // TZ=Asia/Kolkata. The banner is pumped alone: no Hive, no providers.
 //
-// The banner's Container has a 2 px corner radius and a border of two colours,
-// which Flutter's debug paint assertion refuses (OI-720, older than this
-// landing; a release build has no assertion). Each case records the reported
-// errors and allows that one message only, so any other error still fails.
+// No report is allowed: until OI-720 (diagnose 7a20c5) the banner's border had
+// two colours and a corner radius, which Flutter's debug paint assertion refuses.
 //
 // Plan: docs/plans/athlete-state-as1c1.md (T2, the banner case).
 import 'package:flutter/material.dart';
@@ -19,20 +17,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/shared/widgets/streak_warning_banner.dart';
 
-import '../helpers/flutter_error_capture.dart';
-
-/// OI-720: the one report these cases allow.
-const kKnownPaintReport =
-    'A borderRadius can only be given on borders with uniform colors';
-
-final capture = FlutterErrorCapture();
-
 Future<void> pumpBanner(
   WidgetTester tester, {
   int freezes = 0,
   int? hoursLeft,
 }) async {
-  capture.start();
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: StreakWarningBanner(
@@ -44,11 +33,7 @@ Future<void> pumpBanner(
       ),
     ),
   ));
-  capture.stop();
-  expect(
-      capture.messages.where((m) => !m.contains(kKnownPaintReport)).toList(),
-      isEmpty,
-      reason: 'only the OI-720 paint report is allowed');
+  expect(tester.takeException(), isNull);
 }
 
 /// The one meta line the banner shows (it holds `H LEFT`).
@@ -64,8 +49,6 @@ String metaLine(WidgetTester tester) {
 
 void main() {
   tearDown(() {
-    capture.stop();
-    capture.clear();
     resetTestClock();
   });
 

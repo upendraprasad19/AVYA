@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/assisted_lift.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
 
 import '../../providers/train_provider.dart';
@@ -105,9 +106,14 @@ class ExerciseLastTryLines extends ConsumerWidget {
           mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
           children: [
             Icon(
+                // Which way the kilos go: on an assisted lift (OI-731) progress
+                // is less help.
                 switch (learned?.step) {
                   NextLoadStep.hold => Icons.arrow_forward,
-                  NextLoadStep.backOff => Icons.arrow_downward,
+                  final step
+                      when (step == NextLoadStep.backOff) !=
+                          isAssistedLift(exerciseName) =>
+                    Icons.arrow_downward,
                   _ => Icons.arrow_upward,
                 },
                 size: 10,

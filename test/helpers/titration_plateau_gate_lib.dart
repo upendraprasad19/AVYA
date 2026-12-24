@@ -280,7 +280,7 @@ const Map<String, int> titrationGateTotals = {
   'sore3 plans': 192,
   'flat focus rows above lead + 1 that gained': 51,
   'decline leads trimmed': 689,
-  'mixed groups with both': 1613,
+  'mixed groups with both': 1603,
   'sore2 plans changed': 48,
   'progress plans changed': 126,
   'decline plans changed': 373,
@@ -295,13 +295,16 @@ const Map<String, int> titrationGateTotals = {
 /// Library v30 (OI-443, 2026-11-28; library data only, no plan-engine code change): re-measured; the totals above moved with them.
 /// Library v32 (2026-12-05; library data only): build_muscle and general_fitness under-bottom counts re-measured (E254 for E282 in
 /// bodyweight Biceps pools); the totals above moved with them.
+/// OI-731 (2026-12-24, diagnose ea41c7): `mixed groups with both` re-measured (10 fewer of 1,613). An assisted lift left the
+/// strength history, so a group no longer counts as plateaued because of it. With `disable_assisted_lift_rule` set the old
+/// numbers return (run for lose_fat and general_fitness); no other printed counter moved.
 const Map<String, Map<String, int>> titrationGatePins = {
   'build_muscle': {
     'progress plans': 192,
     'sore3 plans': 64,
     'flat focus rows above lead + 1 that gained': 36,
     'decline leads trimmed': 149,
-    'mixed groups with both': 677,
+    'mixed groups with both': 676,
     'sore2 plans changed': 16,
     'progress plans changed': 43,
     'decline plans changed': 132,
@@ -316,7 +319,7 @@ const Map<String, Map<String, int>> titrationGatePins = {
     'sore3 plans': 64,
     'flat focus rows above lead + 1 that gained': 3,
     'decline leads trimmed': 148,
-    'mixed groups with both': 466,
+    'mixed groups with both': 460,
     'sore2 plans changed': 15,
     'progress plans changed': 47,
     'decline plans changed': 119,
@@ -331,7 +334,7 @@ const Map<String, Map<String, int>> titrationGatePins = {
     'sore3 plans': 64,
     'flat focus rows above lead + 1 that gained': 12,
     'decline leads trimmed': 392,
-    'mixed groups with both': 470,
+    'mixed groups with both': 467,
     'sore2 plans changed': 17,
     'progress plans changed': 36,
     'decline plans changed': 122,
