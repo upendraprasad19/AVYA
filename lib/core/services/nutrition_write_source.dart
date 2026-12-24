@@ -91,3 +91,27 @@ class FoodItem {
         unknown: normalizeUnknownFields(m[kItemUnknownKey]),
       );
 }
+
+/// [raw] (one member of a stored `items[]`) as a food, or null when it cannot
+/// be read: not a Map, a value of the wrong type, or a number that is not
+/// finite. Never throws.
+FoodItem? readFoodItem(Object? raw) {
+  if (raw is! Map) return null;
+  try {
+    final f = FoodItem.fromMap(Map<String, dynamic>.from(raw));
+    final numbers = [f.quantityG, f.calories, f.protein, f.carbs, f.fat, f.fiber];
+    return numbers.every((n) => n.isFinite) ? f : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Whether a logged row can be logged again (meals by day): it has foods and
+/// EVERY one of them reads. One bad food and a copy would hold the full total
+/// with a food missing, so the row is refused.
+bool canRelog(Map row) {
+  final items = row['items'];
+  return items is List &&
+      items.isNotEmpty &&
+      items.every((e) => readFoodItem(e) != null);
+}
