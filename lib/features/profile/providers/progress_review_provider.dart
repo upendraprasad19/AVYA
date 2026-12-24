@@ -12,6 +12,7 @@ import '../repositories/progress_review_repository.dart';
 import '../services/progress_review_answer.dart';
 import '../services/progress_review_findings.dart';
 import '../services/progress_review_view.dart';
+import 'card_rights_provider.dart';
 import 'progress_review_inputs_provider.dart';
 
 /// Everything it knows is in [state]: Riverpod keeps this object, its fields and
@@ -105,6 +106,11 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
       return null;
     }
     final standing = was.standing;
+    ref.read(freeReviewOnProvider.notifier).learn(switch (answer) {
+          ReviewStanding(:final review) => review,
+          ReviewWritten(:final doc, stored: true) => doc,
+          _ => null,
+        });
     switch (answer) {
       case ReviewStanding():
         _set(standing: answer, passing: answer.done ? null : was.passing);

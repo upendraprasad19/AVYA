@@ -1,6 +1,6 @@
 # AS6e-3: what a review leads to
 
-Programme: Captain's Log (`docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, §4 "Tiers", §5 AS6e). Builds on AS6e-1 (`docs/plans/athlete-state-as6e1b-review-app.md`) and its screen (AS6e-1d). OI-300. Status: v3, after two reviews (section 9). Everything dark. Three parts; this plan is the one of **3a**, which goes up in one pull request with the screen (AS6e-1d), a commit each. What the second review found lies in 3b and 3c: they get a plan and reviews of their own, and sections 4 and 5 hold what is decided for them.
+Programme: Captain's Log (`docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, §4 "Tiers", §5 AS6e). Builds on AS6e-1 (`docs/plans/athlete-state-as6e1b-review-app.md`) and its screen (AS6e-1d). OI-300. Status: v3, after two reviews (section 9). Everything dark. Three parts; this plan is the one of **3a**, which goes up in one pull request with the screen (AS6e-1d) and 3b (`docs/plans/athlete-state-as6e3b-review-news.md`). What the second review found lies in 3b and 3c: they get a plan and reviews of their own, and sections 4 and 5 hold what is decided for them.
 
 | Part | What |
 |---|---|

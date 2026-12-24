@@ -73,6 +73,11 @@ typedef ReviewView = ({
 /// The yes to the sheet: whose it was, and how many parts the sheet named.
 typedef FreeReviewYes = ({String owner, int ready});
 
+/// The one rule for the button. A failed part would be a hole in the review of a
+/// lifetime.
+bool reviewCanBeAsked(ReviewInputsRead read, {required bool reduced}) =>
+    !read.partFailed && reviewReady(read.material, reduced: reduced);
+
 /// The first row that fits decides. A flag comes before everything the server
 /// ever sent, so what it takes away is gone on the next frame.
 ReviewView reviewViewOf(ReviewInputs inputs, ReviewState state) {
@@ -120,8 +125,7 @@ ReviewView reviewViewOf(ReviewInputs inputs, ReviewState state) {
   // A review with goal, weight or food in it is not shown to somebody who is
   // flagged now, nor a reduced one to somebody who no longer is.
   final passing = state.passing?.reduced == reduced ? state.passing : null;
-  final canAsk =
-      !read.partFailed && reviewReady(read.material, reduced: reduced);
+  final canAsk = reviewCanBeAsked(read, reduced: reduced);
   if (reduced) {
     final problem = state.problem;
     return problem != null

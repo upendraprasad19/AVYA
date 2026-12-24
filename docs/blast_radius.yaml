@@ -478,6 +478,7 @@ paths:
   - { glob: "lib/features/profile/services/progress_review_view.dart", tier: account }   # AS6e-1c: what a flagged user sees, and when the one free review can be spent
   - { glob: "lib/features/profile/services/progress_review_answer.dart", tier: account }   # AS6e-1c: what the server's answer means
   - { glob: "lib/features/profile/providers/progress_review_*.dart", tier: account }   # AS6e-1c: the facts and the request of a Progress Review
+  - { glob: "lib/features/profile/widgets/progress_review/*.dart", tier: account }   # AS6e-1d: the question before the one free review is spent; what a flagged user reads
   - { glob: "lib/features/profile/providers/own_logs_back.dart", tier: account }   # AS5b-2: nothing is judged from half a history
   - { glob: "lib/features/profile/services/burn_proposal.dart", tier: account }   # AS4a-4: when a calorie card comes and what it sets
   - { glob: "lib/features/profile/services/burn_correction_accepts.dart", tier: account }   # AS4a-4: the rest between cards; whose first one is free
@@ -499,6 +500,10 @@ paths:
   - { glob: "lib/features/train/services/put_last_exercises.dart", tier: account }   # AS5c-1: the lifts a new phase plans last
   - { glob: "lib/features/train/services/chosen_training_days.dart", tier: account }   # AS5b-2: the weekdays the plan builders and the hold week use
   - { glob: "lib/features/profile/providers/proposals_provider.dart", tier: account }   # AS3a: the open proposals every mount reads; AS3b-2: free or PRO, and the stopped ones
+  - { glob: "lib/features/profile/providers/card_rights_provider.dart", tier: account }   # AS6e-3a: PRO, the free correction, the free review: who gets which suggestion
+  - { glob: "lib/features/profile/services/free_review_window.dart", tier: account }   # AS6e-3a: the 14 days of the free review and the one read and write of its day
+  - { glob: "lib/features/profile/providers/progress_review_news_provider.dart", tier: account }   # AS6e-3b: writes the user's record of what Home told (token, owner and restore-marker guard)
+  - { glob: "lib/features/profile/services/review_news.dart", tier: account }   # AS6e-3b: the one read and write of userBox progress_review_news
   - { glob: "lib/features/profile/services/captains_log_announced.dart", tier: account }   # AS2c: the one read and write of userBox captains_log_announced
   - { glob: "lib/features/profile/services/profile_write_service.dart", tier: account }   # f2c8a5: this named lib/core/services/profile_write_service.dart, a path that never existed, so the rule never fired
   - { glob: "lib/core/services/workout_schedule_service.dart", tier: account }
