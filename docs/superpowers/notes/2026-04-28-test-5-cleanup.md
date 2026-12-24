@@ -11,7 +11,7 @@ account `myfitnessjourney1988@gmail.com`):
 
 ```sql
 DELETE FROM auth.users
-WHERE email IN ('upendra.prasad@thinkingcode.com', 'avyaaanshfit@gmail.com');
+WHERE email IN ('upendra.prasad@thinkingcode.com', 'tester2@example.com');
 ```
 
 Migration 039's `ON DELETE CASCADE` chain cleans:
@@ -35,7 +35,7 @@ Verify cleanup:
 ```sql
 SELECT email, deleted_at IS NOT NULL AS deleted
 FROM auth.users
-WHERE email IN ('upendra.prasad@thinkingcode.com', 'avyaaanshfit@gmail.com');
+WHERE email IN ('upendra.prasad@thinkingcode.com', 'tester2@example.com');
 -- Expected: 0 rows (rows physically removed, not soft-deleted)
 ```
 
@@ -71,7 +71,7 @@ SELECT user_id, primary_goal, fitness_experience, onboarding_completed_at
 FROM user_profile
 WHERE user_id IN (
   SELECT id FROM auth.users
-  WHERE email IN ('upendra.prasad@thinkingcode.com', 'avyaaanshfit@gmail.com')
+  WHERE email IN ('upendra.prasad@thinkingcode.com', 'tester2@example.com')
 );
 -- Expected: 2 rows, both with onboarding_completed_at populated
 ```
