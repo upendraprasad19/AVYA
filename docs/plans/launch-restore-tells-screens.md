@@ -1,6 +1,6 @@
 # Plan: the launch restore tells the screens when it is over (OI-728)
 
-Version 3 (both reviews answered, sections 8 and 9), 2026-12-24, branch `launch-restore-tick`, base `origin/main` af7ee1143. Tier L (a sync file), measured `platform`. App only: no migration, no Edge Function, no live test. Execution: inline, one coordinator. Diagnose `b29c39`.
+Version 4 (both plan reviews and the code review answered, sections 8, 9 and 11), 2026-12-24, branch `launch-restore-tick`, base `origin/main` af7ee1143. Tier L (a sync file), measured `platform`. App only: no migration, no Edge Function, no live test. Execution: inline, one coordinator. Diagnose `b29c39`.
 
 ## 1. What is wrong
 
@@ -31,10 +31,10 @@ Both kinds of restore bump: the full one (`restoreFromCloud`, no local history) 
 
 ## 3. What the extra bump makes run
 
-Once per start, and only in the starts of section 1. A full reload that begins or ends late (after 15 seconds, or 5 minutes), or that nobody waits for (`disable_single_launch_restore`), still tells the screens itself, so there it is twice. A second time does no harm: the freeze notice is taken once, the referral check asks once more, Train goes back to the current week, the chat goes to its end again. Every reader was looked up (`grep -rn "restoreCompletedTick" lib`):
+Once per start, and only in the starts of section 1. A full reload that begins or ends late (after 15 seconds, or 5 minutes), or that nobody waits for (`disable_single_launch_restore`), still tells the screens itself, so there it is twice. A second time does no harm: the freeze notice is taken once, the referral check asks once more, Train goes back to the current week and closes an opened past week, the chat goes to its end again. Every reader was looked up (`grep -rn "restoreCompletedTick" lib`):
 
-- **Home, Train, Nutrition, Profile.** `HiveTabScaffoldMixin._onRestoreCompleted` runs each mounted tab's `invalidateOnBackgroundRestore`; no skeleton is shown. Nutrition leaves out the AI breakdown, so an open Log Food sheet stays; Profile does not touch a units switch that is being written, and reads the subscription again, which writes one log line for a free user with a payment under way.
-- **The coach screen** has its own listener: it reads its chat again and goes to its end, so somebody reading older messages in that moment is moved down.
+- **Home, Train, Nutrition, Profile.** `HiveTabScaffoldMixin._onRestoreCompleted` runs each mounted tab's `invalidateOnBackgroundRestore`; no skeleton is shown. Train goes back to the current week, and an opened past week closes. Nutrition leaves out the AI breakdown, so an open Log Food sheet stays; Profile does not touch a units switch that is being written, and reads the subscription again, which writes one log line for a free user with a payment under way.
+- **The coach screen** has its own listener: it reads its chat again and goes to its end, so somebody reading older messages in that moment is moved down. A reply under way keeps its dots since `6f1d28` (section 11).
 - **Home**, besides its providers: a waiting freeze notice (it is taken once) and the referral credit check (one small request).
 - **22 `ref.watch` lines** in Home, Train, Nutrition and Profile providers and widgets: they read the phone again.
 - **Two `ref.listen` lines** (the Captain's Log line and the Progress Review line on Home): they check again; both are still switched off.
@@ -59,10 +59,11 @@ Nothing in this list writes the user's data to the server (the one log line abov
 8. The boxes of another account open, the live account the same: no bump.
 9. With `disable_launch_restore_tells_screens`: no bump, and the rows are restored as before.
 10. An old goal in the cloud: at the bump the stored profile holds the healed one.
+11. Started in the background line of requests (as the app starts it): what the screens ask for at the bump goes in the front one.
 
 `legacy_goal_heal_behavioral_test.dart` pins the end of `_restoreIfNeeded` by its text; it now names the one new statement (review 1 found it red).
 
-**Broken on purpose:** the bump removed; each of the five checks removed; any open boxes instead of this account's; a cancelled reload counted as covering; the bump only with history; only without history; the bump before the heal; the heal not awaited (the text pin catches it); the bump before the restore. Thirteen of thirteen red. A bump in the `finally` block would be the same thing today: neither restore nor the heal throws.
+**Broken on purpose:** the bump removed; each of the five checks removed; any open boxes instead of this account's; a cancelled reload counted as covering; the bump only with history; only without history; the bump before the heal; the heal not awaited (the text pin catches it); the bump before the restore; the tick counted up without `bumpRestoreCompleted`. Fourteen of fourteen red. A bump in the `finally` block would be the same thing today: neither restore nor the heal throws.
 
 Neighbours to run before the push: `test/sync/`, every test file that names the tick or `_restoreIfNeeded` (46, of them 34 under `test/contracts/`).
 
@@ -88,3 +89,7 @@ Docs and plan first (the pull request opens with them), then the code. Two plan 
 
 ## 10. Taken along: OI-281, a note and no code
 While this was in review, tests ran in a real Chrome on the VPS for the first time. 4,000 made-up meals got the same signature, synthetic id and place key in the web build as in the VM. The note at OI-281 says how it was measured and what it does not replace.
+
+## 11. Code review (a third seat, 2026-12-24, on 29a72207f): what was done with each point
+0 P0, 0 P1, 0 P2, 7 P3; eight breaks of its own, two of them green. **Fixed:** the chat (finding 2, diagnose `6f1d28`): its listener for the restore's word threw away the dots of a reply under way, since 2026-09-21; it now uses `refreshFromHive`, as every other refresh does. The stub answer of one test stayed for the tests after it (finding 3); the file is green in twelve orders now. A test for the front line of requests (finding 4, first half). The past week that closes (finding 1), the prefill (finding 5) and one old range in the registry (finding 7) are said right.
+**Accepted:** the switch box that cannot be read (finding 4, second half; section 9). The note at OI-281 stays in this pull request (finding 6): the numbers were measured in this session, section 10 and the note say how, and nobody else has to rely on them before the two-device check.

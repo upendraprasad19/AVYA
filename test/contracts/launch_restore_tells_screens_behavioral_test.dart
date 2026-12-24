@@ -6,9 +6,11 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:icanbefitter/core/services/day_swap/day_swap_allowance.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/request_gate.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
@@ -64,6 +66,8 @@ void main() {
     sync.restoreCompletedTick.addListener(count);
   });
   tearDown(() async {
+    // `clear()` keeps the answers of a test; one of them signs somebody else in.
+    h.server.getResponders.remove('user_profile');
     sync.restoreCompletedTick.removeListener(count);
     sync.launchReload.reset();
     DaySwapAllowance.debugReadForTests = null;
@@ -130,6 +134,22 @@ void main() {
     await sync.restoreIfNeededForTest(kTestUserId);
     expect(told, 0);
     expect(HiveService.instance.workoutBox.keys.any((k) => '$k'.startsWith('exlog_')), isTrue);
+  });
+
+  test('the start check runs in the background line of requests; what the '
+      'screens ask for because of the word does not', () async {
+    // Only a marker here: the stub client does not go through the gate.
+    RequestGate.current = RequestGate(http.Client());
+    addTearDown(() => RequestGate.current = null);
+    bool? waits;
+    void ask() => waits = RequestGate.waitsHere;
+    sync.restoreCompletedTick.addListener(ask);
+    addTearDown(() => sync.restoreCompletedTick.removeListener(ask));
+    await RequestGate.background(() async {
+      expect(RequestGate.waitsHere, isTrue);
+      await sync.restoreIfNeededForTest(kTestUserId);
+    });
+    expect(waits, isFalse);
   });
 
   test('told after the old goal of the cloud was healed, not before', () async {

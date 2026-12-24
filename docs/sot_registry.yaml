@@ -5327,7 +5327,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 2405-2411
+        line_range: 2406-2475
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -9187,6 +9187,7 @@ concepts:
           turn's coachKey; the rebuilt list drops that turn's pending
           "didn't finish" error bubble and the loading bubble stays LAST, so
           the reply's replaceLastMessage swaps only the loading bubble.
+          The listener for a restore that ended uses it too (6f1d28).
           Test test/contracts/coach_chat_refresh_during_send_test.dart.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
         line_range: 1-9999
@@ -23584,7 +23585,7 @@ concepts:
         method: body (MeasurementsCardFrame(child: _buildBody()))
         notes: L2b Landing C, E3. One line; the frame owns the flag and the height cap, so a flag-OFF screen returns its own body instance.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 383-389
+        line_range: 382-388
         method: MeasurementChipSlot (the mount line in build)
         notes: L2b Landing C, E4. Between the quick prompts and the input bar, with no condition of its own; the slot owns its flag, prompt, focus and sending checks and is given no send callback; onShown scrolls a chat that was at its bottom back to its bottom (keepBottomAfterChip).
     readers:
