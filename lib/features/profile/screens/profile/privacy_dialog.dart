@@ -47,11 +47,13 @@ extension _PrivacyDialog on _ProfileScreenState {
                 children: [
                   const Icon(Icons.open_in_new, size: 14, color: AppColors.accent),
                   const SizedBox(width: 6),
-                  Text(
-                    'Read our Privacy Policy',
-                    style: AppTypography.bodySm.copyWith(
-                      color: AppColors.accent,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      'Read our Privacy Policy',
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -64,11 +66,13 @@ extension _PrivacyDialog on _ProfileScreenState {
                 children: [
                   const Icon(Icons.open_in_new, size: 14, color: AppColors.accent),
                   const SizedBox(width: 6),
-                  Text(
-                    'Terms of Service',
-                    style: AppTypography.bodySm.copyWith(
-                      color: AppColors.accent,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      'Terms of Service',
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],

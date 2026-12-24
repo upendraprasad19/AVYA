@@ -374,43 +374,47 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
               pct: progress.clamp(0.0, 1.0),
               size: 110,
               stroke: 6,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '$consumed',
-                    style: AppTypography.h1.copyWith(
-                      fontSize: 26,
-                      color: AppColors.textPrimary,
-                      height: 1.0,
+              // The figures shrink to the ring; the ring keeps its size.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$consumed',
+                      style: AppTypography.h1.copyWith(
+                        fontSize: 26,
+                        color: AppColors.textPrimary,
+                        height: 1.0,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    'CONSUMED',
-                    style: AppTypography.monoXs.copyWith(
-                      fontSize: 7,
-                      letterSpacing: 1.5,
-                      color: AppColors.textMute,
+                    const SizedBox(height: 1),
+                    Text(
+                      'CONSUMED',
+                      style: AppTypography.monoXs.copyWith(
+                        fontSize: 7,
+                        letterSpacing: 1.5,
+                        color: AppColors.textMute,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '$remaining',
-                    style: AppTypography.h3.copyWith(
-                      color: AppColors.accent,
-                      height: 1.0,
+                    const SizedBox(height: 4),
+                    Text(
+                      '$remaining',
+                      style: AppTypography.h3.copyWith(
+                        color: AppColors.accent,
+                        height: 1.0,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'REMAINING',
-                    style: AppTypography.monoXs.copyWith(
-                      fontSize: 7,
-                      letterSpacing: 1.5,
-                      color: AppColors.textMute,
+                    Text(
+                      'REMAINING',
+                      style: AppTypography.monoXs.copyWith(
+                        fontSize: 7,
+                        letterSpacing: 1.5,
+                        color: AppColors.textMute,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -557,36 +561,33 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            // Flexible so a long label ellipsizes instead of overflowing the
-            // narrow right column. The numeric value (the data) keeps its full
-            // width + right alignment. Large-number values — a realistic
-            // 4-digit water row ("2103 / 3125ml") or a power user's inflated
-            // macros — previously tripped a RenderFlex "RIGHT OVERFLOWED BY N
-            // PIXELS" on this spaceBetween Row, clipping + squishing the text.
-            Flexible(
-              child: Text(
-                label.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.mono.copyWith(
-                  fontSize: 9,
-                  letterSpacing: 1.8,
-                  color: color,
-                ),
-              ),
+        // The numbers go under the label where the narrow right column has no
+        // room for both ("2103 / 3125ml", or large text); numbers wider than
+        // the column shrink to it (OI-715). A gap of 4: "WATER 0 / 2800ml"
+        // fits a 320-wide phone with exactly 8 points to spare.
+        WardTwoEnds(
+          gap: 4,
+          lineGap: 2,
+          start: Text(
+            label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.mono.copyWith(
+              fontSize: 9,
+              letterSpacing: 1.8,
+              color: color,
             ),
-            const SizedBox(width: 8),
-            Text(
+          ),
+          end: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
               '$current / $target$suffix',
               maxLines: 1,
               style: AppTypography.monoXs.copyWith(
                 color: AppColors.textDim,
               ),
             ),
-          ],
+          ),
         ),
         const SizedBox(height: 4),
         WardBar(pct: pct, color: color, height: 4),

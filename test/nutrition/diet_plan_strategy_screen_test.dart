@@ -42,6 +42,7 @@ import 'package:icanbefitter/shared/widgets/diet_strategy_notes.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_button.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/large_text.dart';
 
 // Energy-consistent: 4 x 150 + 4 x 270 + 9 x 80 = 2400 kcal.
 const _pack = <String, dynamic>{
@@ -1081,5 +1082,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(await pending, isNull);
     });
-  });
+
+
+    testWidgets(
+        'large text on a 320-wide phone: a diet-plan meal title and its kcal line stay inside the screen (scale 1.3)',
+        (tester) async {
+      await seed(tester);
+      useLargeTextPhone(tester, textScale: 1.3);
+      final reports = await collectOverflows(() async {
+        await pumpScreen(tester);
+        // pumpScreen set its own window: ours again, then lay out once more
+        useLargeTextPhone(tester, textScale: 1.3);
+        await tester.pump();
+      });
+      expect(reports.where((r) => r.contains('overflowed')), isEmpty,
+          reason: reports.join('\n'));
+      final kcal = find.textContaining(' kcal \u00B7 P ');
+      expect(kcal, findsWidgets);
+      final inScreen = tester.widgetList<Text>(kcal).length;
+      expect(inScreen, greaterThan(0));
+      for (var i = 0; i < inScreen; i++) {
+        expect(tester.getBottomRight(kcal.at(i)).dx, lessThanOrEqualTo(320),
+            reason: 'meal $i: the kcal line ends inside the screen');
+      }
+      // The meal title and its numbers do not fit on one line: the numbers go
+      // BELOW the title, at the same left edge.
+      final titles = find.byWidgetPredicate(
+          (w) => w is Text && w.style == AppTypography.titleS);
+      final k = tester.getTopLeft(kcal.first);
+      var stacked = false;
+      for (final t in tester.widgetList(titles).map((w) => find.byWidget(w))) {
+        final r = tester.getRect(t);
+        if (r.bottom <= k.dy + 0.5 && (r.left - k.dx).abs() < 1) stacked = true;
+      }
+      expect(stacked, isTrue, reason: 'the kcal line sits under the meal title');
+    });  });
 }

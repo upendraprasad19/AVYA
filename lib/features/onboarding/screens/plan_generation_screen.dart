@@ -226,11 +226,12 @@ class _PlanGenerationScreenState extends State<PlanGenerationScreen>
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 16,
+                runSpacing: 8,
                 children: [
                   _statChip('\u{1F525}', '${widget.dailyCalories} kcal'),
-                  const SizedBox(width: 16),
                   _statChip('\u{1F4AA}', '${widget.proteinGrams}g protein'),
                 ],
               ),

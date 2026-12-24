@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/features/train/screens/phase_roadmap_screen.dart';
+import '../../helpers/large_text.dart';
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -304,5 +305,26 @@ void main() {
         expect(find.byIcon(Icons.check_circle), findsNothing);
       }
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the roadmap deployment rows stay inside the screen (scale 1.3)',
+      (tester) async {
+    await _pump(tester,
+        phase: 5, weekInPhase: 2, nextTag: 'NEXT · 3 DAYS TO GO');
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pump();
+    });
+    final ours = reportsIn(reports, ['phase_roadmap_screen.dart']);
+    expect(ours, isEmpty, reason: ours.join('\n'));
+    final complete = find.textContaining('· COMPLETE');
+    expect(complete, findsWidgets);
+    for (final e in complete.evaluate()) {
+      final r = tester.getRect(find.byElementPredicate((x) => x == e));
+      expect(r.right, lessThanOrEqualTo(320));
+    }
+    expect(find.byKey(const ValueKey('roadmap_you_are_here')), findsOneWidget);
+    expect(textsPastTheEdge(tester), isEmpty);
   });
 }

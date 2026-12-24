@@ -7,6 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/mixins/hive_tab_scaffold.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
@@ -391,16 +392,17 @@ class _TrainScreenState extends ConsumerState<TrainScreen>
                               Icon(Icons.map_outlined,
                                   size: 16, color: AppColors.accent),
                               const SizedBox(width: 8),
-                              Text(
-                                'VIEW YOUR ROADMAP',
-                                style: AppTypography.mono.copyWith(
-                                  fontSize: 11,
-                                  letterSpacing: 1.2,
-                                  color: AppColors.accent,
-                                  fontWeight: FontWeight.w800,
+                              Expanded(
+                                child: Text(
+                                  'VIEW YOUR ROADMAP',
+                                  style: AppTypography.mono.copyWith(
+                                    fontSize: 11,
+                                    letterSpacing: 1.2,
+                                    color: AppColors.accent,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
-                              const Spacer(),
                               Icon(Icons.arrow_forward,
                                   size: 14, color: AppColors.accent),
                             ],

@@ -14,7 +14,7 @@
 ///                   [WardUnitToggle], [WardRadioRow]
 /// * **Numeric**   — [WardBigNumber], [WardKvRow], [WardStatTile]
 /// * **Meter**     — [WardBar], [WardSpark], [WardRing], [WardMultiRing]
-/// * **Structure** — [WardGlassGrid], [WardAchievementStrip],
+/// * **Structure** — [WardTwoEnds], [WardGlassGrid], [WardAchievementStrip],
 ///                   [WardPhaseDots], [WardPhaseBlock],
 ///                   [WardSessionRow], [WardSessionTable],
 ///                   [WardCategorySidebar], [WardDashedBorder]
@@ -59,9 +59,11 @@ export 'ward_rule.dart';
 export 'ward_seal_badge.dart';
 export 'ward_session_row.dart';
 export 'ward_set_chips.dart';
+export 'ward_shrink_to_box.dart';
 export 'ward_spark.dart';
 export 'ward_stat_tile.dart';
 export 'ward_status_strip.dart';
 export 'ward_tab_header.dart';
 export 'ward_toggle.dart';
+export 'ward_two_ends.dart';
 export 'ward_unit_toggle.dart';

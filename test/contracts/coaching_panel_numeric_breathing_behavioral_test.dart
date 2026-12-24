@@ -20,6 +20,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/train/screens/active_workout/screen.dart'
     show CoachingContentPanel;
+import '../helpers/large_text.dart';
 
 Directory? _tempDir;
 
@@ -108,5 +109,22 @@ void main() {
     expect(find.text('12 positions with coordinated breath'), findsOneWidget);
     expect(find.text('BREATHING'), findsOneWidget);
     expect(find.text('Breath synced with each movement'), findsOneWidget);
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: FORM & CUES and VIEW PLATE stay inside the panel (scale 1.3)',
+      (t) async {
+    useLargeTextPhone(t, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await openPanel(t, 'Surya Namaskar');
+    });
+    expect(reports, isEmpty, reason: reports.join('\n'));
+    final cues = find.text('FORM & CUES');
+    final plate = find.text('VIEW PLATE');
+    expect(cues, findsOneWidget);
+    expect(plate, findsOneWidget);
+    expect(t.getBottomRight(cues).dx, lessThanOrEqualTo(320));
+    expect(t.getBottomRight(plate).dx, lessThanOrEqualTo(320));
+    expect(t.getRect(cues).overlaps(t.getRect(plate)), isFalse);
   });
 }

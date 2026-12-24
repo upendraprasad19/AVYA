@@ -428,6 +428,7 @@ extension _ProfileContent on _ProfileScreenState {
                 ProfileRow(
                   icon: Icons.tune,
                   title: 'Units',
+                  trailingBelowWhenTight: true,
                   trailing: UnitsSegmentedControl(
                     isMetric: _isMetric,
                     onChanged: (metric) => unawaited(_onUnitsChanged(metric)),

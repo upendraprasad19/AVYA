@@ -60,12 +60,15 @@ class WardTabHeader extends StatelessWidget {
                   border: Border.all(color: AppColors.accent, width: 1.2),
                 ),
                 alignment: Alignment.center,
-                child: Text(
-                  avatarInitial.isEmpty ? 'A' : avatarInitial[0].toUpperCase(),
-                  style: AppTypography.mono.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.accent,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    avatarInitial.isEmpty ? 'A' : avatarInitial[0].toUpperCase(),
+                    style: AppTypography.mono.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.accent,
+                    ),
                   ),
                 ),
               ),

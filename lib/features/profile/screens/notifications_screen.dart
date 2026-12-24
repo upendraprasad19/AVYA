@@ -183,43 +183,46 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 14, 22, 10),
-      child: Row(
-        children: [
-          for (var i = 0; i < options.length; i++) ...[
-            GestureDetector(
-              onTap: () => setState(() => _filter = options[i].$1),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: _filter == options[i].$1
-                      ? AppColors.accentSoft
-                      : Colors.transparent,
-                  border: Border.all(
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (var i = 0; i < options.length; i++)
+              GestureDetector(
+                onTap: () => setState(() => _filter = options[i].$1),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
                     color: _filter == options[i].$1
-                        ? AppColors.accent.withValues(alpha: 0.33)
-                        : AppColors.line2,
+                        ? AppColors.accentSoft
+                        : Colors.transparent,
+                    border: Border.all(
+                      color: _filter == options[i].$1
+                          ? AppColors.accent.withValues(alpha: 0.33)
+                          : AppColors.line2,
+                    ),
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  options[i].$1 == null
-                      ? 'ALL \u00B7 $total'
-                      : options[i].$2,
-                  style: AppTypography.monoXs.copyWith(
-                    fontSize: 9,
-                    color: _filter == options[i].$1
-                        ? AppColors.accent
-                        : AppColors.textDim,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
+                  child: Text(
+                    options[i].$1 == null
+                        ? 'ALL \u00B7 $total'
+                        : options[i].$2,
+                    style: AppTypography.monoXs.copyWith(
+                      fontSize: 9,
+                      color: _filter == options[i].$1
+                          ? AppColors.accent
+                          : AppColors.textDim,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (i < options.length - 1) const SizedBox(width: 6),
           ],
-        ],
+        ),
       ),
     );
   }

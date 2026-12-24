@@ -360,11 +360,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     Icon(Icons.mail_outline,
                         size: 16, color: AppColors.accent),
                     const SizedBox(width: 10),
-                    Text(
-                      'upendra@icanbefitter.com',
-                      style: AppTypography.body.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w500,
+                    Expanded(
+                      child: Text(
+                        'upendra@icanbefitter.com',
+                        style: AppTypography.body.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],

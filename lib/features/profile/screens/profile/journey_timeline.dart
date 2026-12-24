@@ -43,33 +43,30 @@ extension _JourneyTimeline on _ProfileScreenState {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Header
-        Row(
-          children: [
-            Text(
-              'YOUR JOURNEY',
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                // FOB-1 (OI-60): a holder has no honest "WEEK n OF 4" — the
-                // phase's four weeks are elapsed and the hold sits outside
-                // them, so the clamp printed "WEEK 4 OF 4" forever. Hn is the
-                // identity. For a non-holder this is the pre-fix string.
-                journeyWeekLabel(
-                  holdOrdinal: stats.holdOrdinal,
-                  weekInPhase: stats.currentWeek,
-                ),
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.accent,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+        WardTwoEnds(
+          start: Text(
+            'YOUR JOURNEY',
+            style: AppTypography.mono.copyWith(
+              color: AppColors.textMute,
+              letterSpacing: 2,
+            ),
           ),
+          end: Text(
+            // FOB-1 (OI-60): a holder has no honest "WEEK n OF 4" — the
+            // phase's four weeks are elapsed and the hold sits outside
+            // them, so the clamp printed "WEEK 4 OF 4" forever. Hn is the
+            // identity. For a non-holder this is the pre-fix string.
+            journeyWeekLabel(
+              holdOrdinal: stats.holdOrdinal,
+              weekInPhase: stats.currentWeek,
+            ),
+            style: AppTypography.monoXs.copyWith(
+              color: AppColors.accent,
+              letterSpacing: 2,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
           const SizedBox(height: 8),
 
           // Phase name — Fraunces

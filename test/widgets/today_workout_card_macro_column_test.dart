@@ -11,6 +11,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/features/home/widgets/today_workout_card.dart';
+import '../helpers/large_text.dart';
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -256,5 +257,18 @@ void main() {
       'onStepsTap: () => showHealthSyncSheet(context),'.allMatches(src).length,
       sites,
     );
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: REST DAY stays inside the card (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await _pump(tester, isRestDay: true, width: 284);
+    });
+    expect(reports, isEmpty);
+    final label = find.text('REST DAY');
+    expect(label, findsOneWidget);
+    expect(tester.getBottomRight(label).dx, lessThanOrEqualTo(284));
   });
 }

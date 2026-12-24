@@ -16,7 +16,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/shared/repositories/food_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../providers/nutrition_provider.dart';
-import '../ai_breakdown_card.dart' show MealSlotChip;
+import '../ai_breakdown_card.dart' show LoggingToLine, MealSlotChip;
 import '../saved_meals_section.dart';
 
 // `relogItem` moved to the write source (meals by day); its importers of this
@@ -52,12 +52,12 @@ class _SearchModeBodyState extends ConsumerState<SearchModeBody> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Sub-filter chip row
-          Row(
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
               _filterChip(_SearchFilter.all, 'All'),
-              const SizedBox(width: 6),
               _filterChip(_SearchFilter.saved, 'Saved Meals'),
-              const SizedBox(width: 6),
               _filterChip(_SearchFilter.recent, 'Recent'),
             ],
           ),
@@ -68,23 +68,13 @@ class _SearchModeBodyState extends ConsumerState<SearchModeBody> {
           // never a local inference (diagnose 1261a4).
           if (_filter != _SearchFilter.saved) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Text(
-                  'LOGGING TO',
-                  style: AppTypography.monoXs.copyWith(
-                    color: AppColors.textMute,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                MealSlotChip(
-                  key: const ValueKey('search_meal_slot_chip'),
-                  slot: ref.watch(mealTypeProvider),
-                  onSelected: (s) =>
-                      ref.read(mealTypeProvider.notifier).select(s),
-                ),
-              ],
+            LoggingToLine(
+              chip: MealSlotChip(
+                key: const ValueKey('search_meal_slot_chip'),
+                slot: ref.watch(mealTypeProvider),
+                onSelected: (s) =>
+                    ref.read(mealTypeProvider.notifier).select(s),
+              ),
             ),
           ],
           const SizedBox(height: 12),

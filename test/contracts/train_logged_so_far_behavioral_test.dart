@@ -28,10 +28,12 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dar
     show waterTodayProvider;
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/screens/train/screen.dart';
+import 'package:icanbefitter/features/train/widgets/day_swap_row_trailing.dart';
 import 'package:icanbefitter/features/train/services/workout_completion_bookkeeping.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/large_text.dart';
 
 Directory? _dir;
 
@@ -543,5 +545,105 @@ void main() {
       expect(row['status'], 'planned', reason: 'decision F: stays not done');
       await _done(tester);
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the Train week rows and the roadmap pill stay inside the screen (scale 1.3)',
+      (tester) async {
+    await open(tester, todayLogs: ['Squat']);
+    useLargeTextPhone(tester, textScale: 1.3);
+    late ProviderContainer c;
+    final reports = await collectOverflows(() async {
+      c = await _pumpTrain(tester, width: 320);
+      await _expand(tester, c, _todayIdx);
+    });
+    final ours = reportsIn(reports, [
+      'train/week_rows.dart',
+      'train/screen.dart',
+      'train/rest_day_sheet.dart',
+      'week_selector.dart',
+    ]);
+    expect(ours, isEmpty, reason: ours.join('\n'));
+    final roadmap = find.text('VIEW YOUR ROADMAP');
+    expect(roadmap, findsOneWidget);
+    await tester.ensureVisible(roadmap);
+    expect(tester.getBottomRight(roadmap).dx, lessThanOrEqualTo(320));
+    // the day's exercise count goes UNDER the day's name, not beside it
+    final label = find.text(_dayLabels[_todayIdx]);
+    expect(label, findsOneWidget);
+    final counts = find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+ EX$').hasMatch(w.data ?? ''));
+    expect(counts, findsWidgets);
+    var under = false;
+    for (final e in counts.evaluate()) {
+      final r = tester.getRect(find.byElementPredicate((x) => x == e));
+      if (r.top >= tester.getBottomRight(label).dy - 0.5 &&
+          (r.top - tester.getTopLeft(label).dy) < 80) {
+        under = true;
+      }
+      expect(r.right, lessThanOrEqualTo(320));
+    }
+    expect(under, isTrue, reason: 'a count sits under the day label');
+    await _done(tester);
+  });
+
+  for (final width in [320.0, 340.0]) testWidgets(
+      'on a ${width.round()}-wide phone at the normal text size the IN PROGRESS row still shows the name of the workout',
+      (tester) async {
+    await open(tester, todayLogs: ['Squat']);
+    final reports = await collectOverflows(() => _pumpTrain(tester, width: width));
+    expect(reportsIn(reports, ['train/week_rows.dart']), isEmpty);
+    final chip = find.widgetWithText(WardChip, 'IN PROGRESS');
+    expect(chip, findsOneWidget);
+    // under the name, not beside it
+    final today = find.ancestor(of: chip, matching: find.byType(Column)).first;
+    final todaysName = find.descendant(of: today, matching: find.byType(DaySwapNameCell));
+    expect(tester.getRect(chip).top, greaterThanOrEqualTo(tester.getRect(todaysName).bottom));
+    // the cell of the name draws nothing where it gets under 24 points
+    final cells = find.byType(DaySwapNameCell);
+    expect(cells, findsNWidgets(7));
+    for (final e in cells.evaluate()) {
+      final cell = find.byElementPredicate((x) => x == e);
+      final name = find.descendant(of: cell, matching: find.byType(Text));
+      expect(name, findsOneWidget, reason: '${(e.widget as DaySwapNameCell).name} is drawn');
+      expect(tester.getSize(name).width, greaterThan(24));
+    }
+    await _done(tester);
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the rest-day sheet tips stay inside the screen (scale 1.3)',
+      (tester) async {
+    await open(tester, todayLogs: ['Squat']);
+    useLargeTextPhone(tester, textScale: 1.3);
+    await _pumpTrain(tester, width: 320);
+    // a rest day opens its sheet; the tips stay inside the screen
+    final rest = find.text('Rest').first;
+    await tester.ensureVisible(rest);
+    final sheetReports = await collectOverflows(() async {
+      await tester.tap(rest);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+    final sheet = reportsIn(sheetReports, ['train/rest_day_sheet.dart']);
+    expect(sheet, isEmpty, reason: sheet.join('\n'));
+    final tip = find.text('Stretch for 10 minutes');
+    expect(tip, findsOneWidget);
+    expect(tester.getBottomRight(tip).dx, lessThanOrEqualTo(320));
+    await _done(tester);
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the week chips of the selector keep their words inside the chip (scale 2.0)',
+      (tester) async {
+    await open(tester, todayLogs: ['Squat']);
+    useLargeTextPhone(tester, textScale: 2.0);
+    final reports = await collectOverflows(() async {
+      await _pumpTrain(tester, width: 320);
+    });
+    final ours = reportsIn(reports, ['week_selector.dart', 'ward_shrink_to_box.dart']);
+    expect(ours, isEmpty, reason: ours.join('\n'));
+    // the chips still say which week they are
+    expect(find.text('W1'), findsWidgets);
+    await _done(tester);
   });
 }

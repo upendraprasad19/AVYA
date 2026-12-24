@@ -1089,6 +1089,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (options.isEmpty) return const SizedBox.shrink();
     return DropdownButtonFormField<String>(
       initialValue: options.containsKey(value) ? value : options.keys.first,
+      // The chosen label gives way to the arrow instead of running over it.
+      isExpanded: true,
       items: options.entries
           .map((e) => DropdownMenuItem(
                 value: e.key,
@@ -1218,22 +1220,24 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         : AppColors.textSecondary,
                   ),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.value,
-                        style: AppTypography.body.copyWith(fontWeight: isSelected
-                              ? FontWeight.w700
-                              : FontWeight.w400, color: isSelected
-                              ? AppColors.textPrimary
-                              : AppColors.textPrimary),
-                      ),
-                      Text(
-                        subtitles[entry.key]!,
-                        style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.value,
+                          style: AppTypography.body.copyWith(fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w400, color: isSelected
+                                ? AppColors.textPrimary
+                                : AppColors.textPrimary),
+                        ),
+                        Text(
+                          subtitles[entry.key]!,
+                          style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1297,22 +1301,24 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         : AppColors.textSecondary,
                   ),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.value,
-                        style: AppTypography.body.copyWith(fontWeight: isSelected
-                              ? FontWeight.w700
-                              : FontWeight.w400, color: isSelected
-                              ? AppColors.textPrimary
-                              : AppColors.textPrimary),
-                      ),
-                      Text(
-                        subtitles[entry.key]!,
-                        style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.value,
+                          style: AppTypography.body.copyWith(fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w400, color: isSelected
+                                ? AppColors.textPrimary
+                                : AppColors.textPrimary),
+                        ),
+                        Text(
+                          subtitles[entry.key]!,
+                          style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

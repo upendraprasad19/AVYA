@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 
 /// A row item used in profile menu sections.
 ///
@@ -14,6 +15,10 @@ class ProfileRow extends StatelessWidget {
   final String? subtitle;
   final Widget? titleSuffix;
   final Widget? trailing;
+
+  /// For a trailing control as wide as the title: with large system text on a
+  /// narrow phone it stands below the title instead of taking its room.
+  final bool trailingBelowWhenTight;
   final VoidCallback? onTap;
   final bool showBorder;
 
@@ -26,12 +31,24 @@ class ProfileRow extends StatelessWidget {
     this.subtitle,
     this.titleSuffix,
     this.trailing,
+    this.trailingBelowWhenTight = false,
     this.onTap,
     this.showBorder = true,
   });
 
   @override
   Widget build(BuildContext context) {
+    final tight = textRoomIsTight(context);
+    final below = tight && trailingBelowWhenTight;
+    final name = Text(
+      title,
+      style: AppTypography.h3.copyWith(
+        fontSize: 14,
+        color: AppColors.textPrimary,
+      ),
+      maxLines: tight ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+    );
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -67,25 +84,23 @@ class ProfileRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          title,
-                          style: AppTypography.h3.copyWith(
-                            fontSize: 14,
-                            color: AppColors.textPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (titleSuffix != null) ...[
-                        const SizedBox(width: 6),
-                        titleSuffix!,
+                  if (tight)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [name, ?titleSuffix],
+                    )
+                  else
+                    Row(
+                      children: [
+                        Flexible(child: name),
+                        if (titleSuffix != null) ...[
+                          const SizedBox(width: 6),
+                          titleSuffix!,
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(
@@ -95,12 +110,16 @@ class ProfileRow extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (below && trailing != null) ...[
+                    const SizedBox(height: 6),
+                    FittedBox(fit: BoxFit.scaleDown, child: trailing),
+                  ],
                 ],
               ),
             ),
 
             // Trailing
-            ?trailing,
+            if (!below) ?trailing,
           ],
         ),
       ),

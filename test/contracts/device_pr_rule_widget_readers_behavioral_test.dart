@@ -32,6 +32,8 @@ import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/screens/train/screen.dart';
 
 import '../helpers/hive_test_setup.dart';
+import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
+import '../helpers/large_text.dart';
 
 Directory? _dir;
 
@@ -375,5 +377,80 @@ void main() {
       expect(find.textContaining('Alpha done — 40'), findsNothing);
       await _done(tester);
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the receipt card PERSONAL RECORDS heading stays inside the card (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: WorkoutReceiptCard(
+              repaintKey: GlobalKey(),
+              data: WorkoutReceiptData(
+                date: DateTime(2026, 12, 20),
+                workoutName: 'Push Day',
+                exercises: const [
+                  ReceiptExercise(
+                      name: 'Bench Press', loggingType: 'weight_reps', sets: 3),
+                ],
+                totalVolumeKg: 1200,
+                totalSets: 3,
+                prs: const ['Bench Press 80 kg'],
+                tagline: 'Iron keeps the score.',
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+    });
+    final ours = reportsIn(reports, ['workout_receipt_card.dart']);
+    expect(ours, isEmpty, reason: ours.join('\n'));
+    final head = find.text('PERSONAL RECORDS');
+    expect(head, findsOneWidget);
+    expect(tester.getBottomRight(head).dx, lessThanOrEqualTo(320));
+    expect(find.text('Bench Press 80 kg'), findsOneWidget);
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the day sheet VIEW WORKOUT CARD button stays inside the screen (scale 1.3)',
+      (tester) async {
+    await open(tester);
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => DayDetailSheet.show(
+                  context,
+                  date: _lastMonday,
+                  schedule: (HiveService.instance.workoutBox
+                          .get('schedule_${istDateStr(_lastMonday)}') as Map?)
+                      ?.cast<String, dynamic>(),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    });
+    final ours = reportsIn(reports, ['day_detail_sheet.dart']);
+    expect(ours, isEmpty, reason: ours.join('\n'));
+    final card = find.text('VIEW WORKOUT CARD');
+    expect(card, findsOneWidget, reason: 'the words are still there');
+    expect(tester.getBottomRight(card).dx, lessThanOrEqualTo(320));
+    final button = find.ancestor(of: card, matching: find.byType(InkWell)).first;
+    expect(tester.getBottomRight(button).dx, lessThanOrEqualTo(320));
+    expect(tester.getTopLeft(card).dx, greaterThanOrEqualTo(0));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
 }

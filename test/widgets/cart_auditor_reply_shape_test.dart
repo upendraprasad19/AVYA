@@ -22,11 +22,18 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dar
 import 'package:icanbefitter/features/nutrition/widgets/cart_auditor_section.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../helpers/hive_test_setup.dart';
+import '../helpers/large_text.dart';
 
 class _Sub extends SubscriptionInfoNotifier {
   @override
   SubscriptionInfoData build() => const SubscriptionInfoData(isPro: true);
+}
+
+class _CartIdle extends CartAuditorNotifier {
+  @override
+  CartAuditorState build() => const CartAuditorState();
 }
 
 class _Cart extends CartAuditorNotifier {
@@ -125,6 +132,55 @@ void main() {
       expect(find.byIcon(Icons.check_circle), findsNothing);
       expect(find.byIcon(Icons.warning_amber_rounded),
           findsNWidgets((raw['items'] as List).length));
+    });
+
+
+    testWidgets(
+        'large text on a 320-wide phone: the CART ANALYSIS score ring keeps its numbers inside (scale 1.6)',
+        (tester) async {
+      final reply = _fixture['expected_new'] as Map<String, dynamic>;
+      useLargeTextPhone(tester, textScale: 1.6);
+      final reports = await collectOverflows(() async {
+        await pumpResult(tester, reply);
+      });
+      expect(reports, isEmpty);
+      final score = reply['health_score'] as int;
+      expect(find.text('$score'), findsOneWidget);
+      expect(find.text('/100'), findsOneWidget);
+      expect(tester.getBottomRight(find.text('/100')).dx, lessThanOrEqualTo(320));
+      // the numbers stay inside the 56-point ring
+      final ring = tester.getRect(find.byType(WardRing));
+      expect(tester.getBottomRight(find.text('/100')).dy,
+          lessThanOrEqualTo(ring.bottom + 0.5));
+      expect(tester.getTopLeft(find.text('$score')).dy,
+          greaterThanOrEqualTo(ring.top - 0.5));
+    });
+
+    testWidgets(
+        'large text on a 320-wide phone: the UPLOAD SCREENSHOT button stays inside the screen (scale 1.6)',
+        (tester) async {
+      useLargeTextPhone(tester, textScale: 1.6);
+      final reports = await collectOverflows(() async {
+        await tester.pumpWidget(ProviderScope(
+          overrides: [
+            cartAuditorProvider.overrideWith(_CartIdle.new),
+            cartAuditorRemainingProvider.overrideWithValue(5),
+            subscriptionInfoProvider.overrideWith(_Sub.new),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+                body: SingleChildScrollView(child: CartAuditorSection())),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      });
+      final mine = reportsIn(reports, ['cart_auditor_section.dart']);
+      expect(mine, isEmpty, reason: mine.join('\n'));
+      final f = find.text('UPLOAD SCREENSHOT');
+      expect(f, findsOneWidget, reason: 'the words are still there');
+      expect(tester.getBottomRight(f).dx, lessThanOrEqualTo(320));
+      expect(tester.getTopLeft(f).dx, greaterThanOrEqualTo(0));
     });
   });
 }

@@ -792,12 +792,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            'AI COACH \u00B7 INSIGHTS',
-            style: AppTypography.monoXs.copyWith(
-              color: AppColors.textMute,
-              letterSpacing: 2,
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: Text(
+              'AI COACH \u00B7 INSIGHTS',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.textMute,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -1016,24 +1018,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget _buildRecentLogsHeader(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding, 12, AppSpacing.screenPadding, 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            'RECENT LOGS',
-            style: AppTypography.label,
-          ),
-          GestureDetector(
-            onTap: () => context.go('/nutrition'),
-            child: Text(
-              'VIEW ALL',
-              style: AppTypography.mono.copyWith(
-                color: AppColors.accent,
-                letterSpacing: 2,
-              ),
+      child: WardTwoEnds(
+        start: Text(
+          'RECENT LOGS',
+          style: AppTypography.label,
+        ),
+        end: GestureDetector(
+          onTap: () => context.go('/nutrition'),
+          child: Text(
+            'VIEW ALL',
+            style: AppTypography.mono.copyWith(
+              color: AppColors.accent,
+              letterSpacing: 2,
             ),
           ),
-        ],
+        ),
       ),
     );
   }

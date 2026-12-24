@@ -722,11 +722,13 @@ class RazorpayService {
           children: [
             const Icon(Icons.workspace_premium, color: Colors.amber, size: 18),
             const SizedBox(width: 10),
-            Text(
-              'PRO activated! Welcome to AVYA PRO',
-              style: AppTypography.bodySm.copyWith(
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
+            Expanded(
+              child: Text(
+                'PRO activated! Welcome to AVYA PRO',
+                style: AppTypography.bodySm.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],

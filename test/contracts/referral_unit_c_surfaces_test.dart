@@ -21,6 +21,7 @@ import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart' show WardButton;
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import '../helpers/large_text.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/auth/providers/referral_code_stash_provider.dart';
 import 'package:icanbefitter/features/auth/screens/sign_in_screen.dart';
@@ -439,6 +440,27 @@ void main() {
       expect(find.byKey(const ValueKey('referral-friend-disclosure')),
           findsOneWidget);
       expect(find.text(ReferralCopy.friendDisclosure), findsOneWidget);
+    });
+
+    testWidgets(
+        'large text on a 320-wide phone: the Apply Referral Code title stays inside the screen (scale 1.3)',
+        (tester) async {
+      useLargeTextPhone(tester, textScale: 1.3);
+      final reports = await collectOverflows(() async {
+        await tester.pumpWidget(
+            _host(const ApplyReferralSheet(), textScale: 1.3));
+        await tester.pumpAndSettle();
+      });
+      final mine = reportsIn(reports, ['apply_referral_sheet.dart']);
+      expect(mine, isEmpty, reason: mine.join('\n'));
+      final title = find.text('Apply Referral Code');
+      expect(title, findsOneWidget, reason: 'the title is still there');
+      expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320));
+      final close = find.byIcon(Icons.close);
+      expect(tester.getBottomRight(close).dx, lessThanOrEqualTo(320));
+      expect(tester.getBottomRight(title).dx,
+          lessThanOrEqualTo(tester.getTopLeft(close).dx + 0.5),
+          reason: 'the title ends before the close button starts');
     });
   });
 

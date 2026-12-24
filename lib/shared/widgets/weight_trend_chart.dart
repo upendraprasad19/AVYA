@@ -244,8 +244,11 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
             const Icon(Icons.monitor_weight_outlined,
                 size: 16, color: AppColors.textDim),
             const SizedBox(width: 8),
-            Text('Log your weight to see trends here',
-                style: AppTypography.bodySm.copyWith(color: AppColors.textDim)),
+            Flexible(
+              child: Text('Log your weight to see trends here',
+                  style:
+                      AppTypography.bodySm.copyWith(color: AppColors.textDim)),
+            ),
           ],
         ),
       );

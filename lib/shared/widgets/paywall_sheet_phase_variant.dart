@@ -127,9 +127,10 @@ class _PaywallSheetPhaseBody extends StatelessWidget {
           const SizedBox(height: 22),
 
           // ── CTA button ────────────────────────────────────────────────
-          SizedBox(
-            width: double.infinity,
-            height: 52,
+          ConstrainedBox(
+            // 52 high, higher when large text takes a second line.
+            constraints: const BoxConstraints(
+                minWidth: double.infinity, minHeight: 52),
             child: ElevatedButton(
               onPressed: () {
                 // OI-40 — escalate to the canonical paywall sheet so the
@@ -147,6 +148,7 @@ class _PaywallSheetPhaseBody extends StatelessWidget {
               ),
               child: Text(
                 'UPGRADE TO PRO  →',
+                textAlign: TextAlign.center,
                 style: AppTypography.mono.copyWith(
                   fontSize: 13,
                   letterSpacing: 1.4,

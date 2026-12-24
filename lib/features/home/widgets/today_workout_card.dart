@@ -342,11 +342,16 @@ class _HeroCta extends StatelessWidget {
           children: [
             const Text('\u{1F4A4}', style: TextStyle(fontSize: 11)),
             const SizedBox(width: 6),
-            Text(
-              'REST DAY',
-              style: AppTypography.mono.copyWith(
-                color: AppColors.textMute,
-                letterSpacing: 2,
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'REST DAY',
+                  style: AppTypography.mono.copyWith(
+                    color: AppColors.textMute,
+                    letterSpacing: 2,
+                  ),
+                ),
               ),
             ),
           ],
