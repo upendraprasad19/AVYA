@@ -208,6 +208,34 @@ void main() {
       expect(rows.length, 1, reason: 'Should be exactly 1 row after 2 upserts');
       expect(rows.first['height_cm'], 176.0);
     });
+
+    // The app's OWN push, not a copy of its map: with a column the server does
+    // not know, the whole profile is refused and no row is there (OI-306,
+    // migration 223).
+    test('T2b: the day the goal changed goes up with the profile and reads back',
+        () async {
+      Future<Map<String, dynamic>> pushed(String goal, String stamp) async {
+        await HiveService.instance.userBox.put('profile', {
+          'id': userId,
+          'gender': 'male',
+          'height_cm': 175.0,
+          'primary_goal': goal,
+          'goal_changed_at': stamp,
+        });
+        await SyncService.instance.syncProfileNow(userId);
+        return (await SupabaseTestHelper.queryTable('user_profile')).single;
+      }
+
+      final first = await pushed('lose_fat', '${seedDate}T07:30:00.000Z');
+      expect(first['primary_goal'], 'lose_fat');
+      expect(DateTime.parse(first['goal_changed_at'] as String),
+          DateTime.utc(2026, 1, 15, 7, 30));
+
+      final second = await pushed('build_muscle', '2026-01-20T19:00:00.000Z');
+      expect(second['primary_goal'], 'build_muscle');
+      expect(DateTime.parse(second['goal_changed_at'] as String),
+          DateTime.utc(2026, 1, 20, 19));
+    });
   });
 
   group('SyncService — Weekly Full Sync', () {

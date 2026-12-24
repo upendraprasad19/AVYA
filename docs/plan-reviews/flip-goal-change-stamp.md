@@ -18,7 +18,7 @@ bpass_review: docs/reviews/0a5a11dee-review.md
 **The founder's word** on the switch-on page (its ten decisions, "Captain's Log Switch-On"), in chat on 2026-12-25, about 01:20 IST: "Number 1, OK to the page on captain's log switch. Yeah, OK to the page."
 **The three checks before the merge** (plan, section "Goes in only after"):
 1. Read on the live project on 2026-12-25: `goal_changed_at` is there (`timestamp with time zone`, nullable, no default); `authenticated` may insert, update and select it; the four policies of the table are by row; its one trigger looks at the onboarding answers. The API answers a request for the column with 200, and for a column that does not exist with 400.
-2. One write through the API with the token of a test account: waits for the founder's yes (asked 2026-12-25). **The pull request is not merged before it is done.**
+2. One write through the API with the token of a test account: case T2b of `test/supabase/sync_service_test.dart`, by a run of `Live Integration` on this branch. It waits for the founder's yes (asked 2026-12-25). **The pull request is not merged before it is done.**
 3. On main: `supabase/migrations/223_user_profile_goal_changed_at.sql`, no draft left, the ledger and the live-column list hold it.
 
 **Live:** nothing by this change alone; the column's migration went in with pull request 643, on its own founder go.
