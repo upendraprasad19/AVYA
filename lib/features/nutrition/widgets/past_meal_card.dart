@@ -38,19 +38,22 @@ class PastMealCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = slot.slot.toUpperCase();
     if (slot.foods.isEmpty) {
-      return Container(
-        decoration: _box(AppColors.line2, null),
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label,
-                  style: _eyebrow.copyWith(color: AppColors.textMute)),
-            ),
-            Text('Nothing logged',
-                style:
-                    AppTypography.bodySm.copyWith(color: AppColors.textDim)),
-          ],
+      return Semantics(
+        container: true,
+        child: Container(
+          decoration: _box(AppColors.line2, null),
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(label,
+                    style: _eyebrow.copyWith(color: AppColors.textMute)),
+              ),
+              Text('Nothing logged',
+                  style:
+                      AppTypography.bodySm.copyWith(color: AppColors.textDim)),
+            ],
+          ),
         ),
       );
     }

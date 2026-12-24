@@ -124,6 +124,32 @@ void main() {
     expect((d.targetKcal, d.targetProtein), (2000, 140));
   });
 
+  test('a restore, and a changed target, reach a day that is open', () async {
+    c.listen(pastDayProvider('2026-12-22'), (_, _) {});
+    expect(c.read(pastDayProvider('2026-12-22')).kcal, 1500);
+    await _log('2026-12-19', 900);
+    await _log('2026-12-22', 300, key: 'b');
+    SyncService.instance.restoreCompletedTick.value++;
+    expect(c.read(pastDayProvider('2026-12-22')).kcal, 1800);
+    expect(c.read(mealDaysProvider).firstDay, '2026-12-19');
+
+    expect(c.read(pastDayProvider('2026-12-22')).targetKcal, isNull);
+    await HiveService.instance.userBox.put('target_history', [
+      {
+        'from': '2026-12-01', 'calories': 2000, 'protein': 140, 'carbs': 200,
+        'fat': 60, 'strategy': 'balanced', 'at_ms': 1,
+      },
+    ]);
+    c.invalidate(macroTargetsProvider);
+    expect(c.read(pastDayProvider('2026-12-22')).targetKcal, 2000);
+  });
+
+  test('the calendar goes back years, not one', () async {
+    await _log('2024-03-05', 700);
+    c.invalidate(dailyNutritionProvider);
+    expect(c.read(mealDaysProvider).firstDay, '2024-03-05');
+  });
+
   test('signed out, or another account: back to today, nothing is read',
       () async {
     c.listen(pastDayProvider('2026-12-22'), (_, _) {});

@@ -112,7 +112,15 @@ String mealsDayTitle(String dayKey, String todayKey) {
 MealDays mealDaysOf(List<Object?> rows, String todayKey,
     {required int maxDays}) {
   final today = parseDayKey(todayKey);
-  var from = firstMealDay(rows);
+  // Not `firstMealDay`: it skips a row with no meal type, which this section
+  // shows under snacks.
+  String? from;
+  for (final raw in rows) {
+    final row = countedRow(raw);
+    if (row == null) continue;
+    final day = rowDay(row);
+    if (from == null || day.compareTo(from) < 0) from = day;
+  }
   if (today == null || from == null) return (firstDay: null, logged: const {});
   final floor = dayKeyOf(today.subtract(Duration(days: maxDays - 1)));
   if (from.compareTo(floor) < 0) from = floor;

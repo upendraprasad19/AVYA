@@ -36,10 +36,12 @@ class _MealsByDaySectionState extends ConsumerState<MealsByDaySection> {
   /// The slot of the opened meal of a past day.
   String? _open;
 
-  /// This section's own bar while it is on screen. A second LOG AGAIN takes it
-  /// away first, or the bars would queue past the undo window; the bar of a
-  /// deleted meal is left alone.
-  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _barOnScreen;
+  /// This section's own bar while it is on screen, kept with the messenger that
+  /// shows it: a section scrolled away and back is a new State, the bar is not.
+  /// The next one takes it away first, or the bars would queue past the undo
+  /// window; the bar of a deleted meal is left alone.
+  static final _barOnScreen =
+      Expando<ScaffoldFeatureController<SnackBar, SnackBarClosedReason>>();
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +90,7 @@ class _MealsByDaySectionState extends ConsumerState<MealsByDaySection> {
         children: [
           Expanded(
             child: Semantics(
+              container: true, // else it reads out what is beside it as well
               header: true,
               liveRegion: true,
               child: FittedBox(
@@ -208,38 +211,40 @@ class _MealsByDaySectionState extends ConsumerState<MealsByDaySection> {
     final view = ref.read(mealsViewDayProvider.notifier);
     final done = await SingleFlight.run('relog|$dayKey|${slot.slot}',
         () => relogger.relog(logKeys: slot.relogKeys));
-    // Null: the first tap is still saving; it decides.
-    if (done == null || !mounted) return;
+    // Null: the first tap is still saving; it decides. Not `mounted`: scrolled
+    // away meanwhile, the meal is saved all the same and needs its UNDO.
+    if (done == null) return;
     final receipt = done.receipt;
     if (!done.result.success || receipt == null) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: AppColors.card,
-        content: Text('Could not add this meal. Please try again.',
-            style: AppTypography.body),
-      ));
+      _say(messenger, 'Could not add this meal. Please try again.');
       return;
     }
     view.today();
-    _showAdded(messenger, slot.slot == 'snack' ? 'snacks' : slot.slot,
-        () => unawaited(relogger.undo(receipt)));
+    _say(messenger,
+        "Added to today's ${slot.slot == 'snack' ? 'snacks' : slot.slot}",
+        undo: () => unawaited(relogger.undo(receipt)));
   }
 
-  void _showAdded(
-      ScaffoldMessengerState messenger, String meal, VoidCallback undo) {
-    if (_barOnScreen != null) messenger.hideCurrentSnackBar();
+  static void _say(ScaffoldMessengerState messenger, String text,
+      {VoidCallback? undo}) {
+    if (_barOnScreen[messenger] != null) messenger.hideCurrentSnackBar();
     late final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> bar;
     bar = messenger.showSnackBar(SnackBar(
       backgroundColor: AppColors.card,
-      duration: const Duration(seconds: 10),
+      duration: Duration(seconds: undo == null ? 4 : 10),
       persist: false, // OI-676: an action bar ignores its duration otherwise
-      onVisible: () => _barOnScreen = bar,
-      content: Text("Added to today's $meal",
+      onVisible: () => _barOnScreen[messenger] = bar,
+      content: Text(text,
           style: AppTypography.body.copyWith(fontWeight: FontWeight.w600)),
-      action: SnackBarAction(
-          label: 'UNDO', textColor: AppColors.accent, onPressed: undo),
+      action: undo == null
+          ? null
+          : SnackBarAction(
+              label: 'UNDO', textColor: AppColors.accent, onPressed: undo),
     ));
     unawaited(bar.closed.then((_) {
-      if (identical(_barOnScreen, bar)) _barOnScreen = null;
+      if (identical(_barOnScreen[messenger], bar)) {
+        _barOnScreen[messenger] = null;
+      }
     }));
   }
 }

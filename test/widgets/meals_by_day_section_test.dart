@@ -6,9 +6,11 @@
 // test/contracts/meal_relog_writer_to_reader_test.dart.
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
@@ -33,7 +35,9 @@ const _lunch = PastSlot(
   relogKeys: ['k1', 'k2'],
 );
 
-PastDay _day(String key, {PastSlot lunch = _lunch, int kcal = 1715}) => PastDay(
+PastDay _day(String key,
+        {PastSlot lunch = _lunch, int kcal = 1715, bool target = true}) =>
+    PastDay(
       dayKey: key,
       slots: [
         const PastSlot(
@@ -49,8 +53,8 @@ PastDay _day(String key, {PastSlot lunch = _lunch, int kcal = 1715}) => PastDay(
       ],
       kcal: kcal,
       protein: 105,
-      targetKcal: 2000,
-      targetProtein: 140,
+      targetKcal: target ? 2000 : null,
+      targetProtein: target ? 140 : null,
     );
 
 class _Relog {
@@ -106,6 +110,7 @@ void main() {
     Widget? above,
     double textScale = 1,
     PastSlot lunch = _lunch,
+    bool target = true,
   }) =>
       ProviderScope(
         overrides: [
@@ -125,7 +130,7 @@ void main() {
                     PastSlot(slot: 'dinner'),
                     PastSlot(slot: 'snack'),
                   ])
-                : _day(key, lunch: lunch);
+                : _day(key, lunch: lunch, target: target);
           }),
           mealReloggerProvider.overrideWithValue(relog.fn),
         ],
@@ -224,6 +229,8 @@ void main() {
     expect(find.text('Own mix'), findsNothing);
     expect(find.text('The saved total differs from the foods above.'),
         findsOneWidget);
+    expect(find.text('260'), findsOneWidget, reason: 'the food');
+    expect(find.text('300'), findsOneWidget, reason: 'the total as saved');
     expect(find.text('+ LOG AGAIN TODAY'), findsNothing,
         reason: 'this meal has no keys to copy');
 
@@ -239,6 +246,34 @@ void main() {
     await t.longPress(find.text('LUNCH'));
     await t.pumpAndSettle();
     expect(find.text('Delete'), findsNothing);
+  });
+
+  testWidgets('a day with no target says what was logged; a meal says when',
+      (t) async {
+    final at = DateTime(2026, 12, 23, 13, 5);
+    await t.pumpWidget(app(
+      target: false,
+      lunch: PastSlot(
+          slot: 'lunch', foods: _lunch.foods, kcal: 1715, firstLoggedAt: at),
+    ));
+    await back(t);
+    expect(find.text('1,715 kcal · 105 g protein logged', findRichText: true),
+        findsOneWidget);
+    expect(find.text('· 1:05 PM'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader hears the title alone, and each empty meal by '
+      'its own name', (t) async {
+    final handle = t.ensureSemantics();
+    await t.pumpWidget(app());
+    String heard(Finder f) => t.getSemantics(f).label;
+    expect(heard(find.text("TODAY'S MEALS")), "TODAY'S MEALS");
+    expect(heard(find.text('TODAY CARD')), 'TODAY CARD');
+    await back(t);
+    expect(heard(find.text("YESTERDAY'S MEALS")), "YESTERDAY'S MEALS");
+    expect(heard(find.text('DINNER')), 'DINNER\nNothing logged');
+    expect(heard(find.text('SNACK')), 'SNACK\nNothing logged');
+    handle.dispose();
   });
 
   testWidgets('another day starts closed', (t) async {
@@ -288,6 +323,26 @@ void main() {
           warnIfMissed: false);
       await t.pumpAndSettle();
       expect(find.text('November 2026'), findsOneWidget, reason: 'still open');
+      handle.dispose();
+    });
+
+    testWidgets('a screen reader can pick a day, knows the shown one, and '
+        'cannot pick a day that is off', (t) async {
+      final handle = t.ensureSemantics();
+      await t.pumpWidget(app());
+      await back(t);
+      await open(t);
+      SemanticsData day(String label) =>
+          t.getSemantics(find.bySemanticsLabel(label)).getSemanticsData();
+      bool selected(String label) =>
+          day(label).flagsCollection.isSelected == Tristate.isTrue;
+      expect(selected('23 December, meals logged'), isTrue);
+      expect(selected('22 December, meals logged'), isFalse);
+      expect(day('25 December').hasAction(SemanticsAction.tap), isFalse);
+
+      t.semantics.tap(find.semantics.byLabel('22 December, meals logged'));
+      await t.pumpAndSettle();
+      expect(find.text('MEALS · TUE 22 DEC'), findsOneWidget);
       handle.dispose();
     });
 
@@ -393,8 +448,71 @@ void main() {
       expect(find.text('UNDO'), findsNothing, reason: 'none waits behind');
     });
 
-    testWidgets('the bar of a deleted meal is not taken away', (t) async {
+    testWidgets('scrolled away while it is saved: still said, still undone',
+        (t) async {
+      final gate = Completer<({WriteResult result, RelogReceipt? receipt})>();
+      relog.answer = () => gate.future;
+      await t.pumpWidget(app(above: const SizedBox(height: 10)));
+      await openLunch(t);
+      await t.tap(find.text('+ LOG AGAIN TODAY'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1)); // a ripple keeps it alive
+      await t.pumpWidget(app(above: const SizedBox(height: 5000)));
+      await t.pump();
+      expect(find.byType(MealsByDaySection), findsNothing);
+      gate.complete((
+        result: WriteResult.ok('k'),
+        receipt: RelogReceipt(entryIds: const {'e'}, at: DateTime(2026)),
+      ));
+      await t.pump();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.text("Added to today's lunch"), findsOneWidget);
+      await t.tap(find.text('UNDO'));
+      await t.pumpAndSettle();
+      expect(relog.undone, hasLength(1));
+      await t.pumpWidget(app(above: const SizedBox(height: 10)));
+      await t.pumpAndSettle();
+      expect(find.text('TODAY CARD'), findsOneWidget);
+    });
+
+    testWidgets('also after the section was scrolled away and back, no bar '
+        'waits behind another', (t) async {
+      await t.pumpWidget(app(above: const SizedBox(height: 10)));
+      await openLunch(t);
+      await tapRelog(t);
+      await t.pumpWidget(app(above: const SizedBox(height: 5000)));
+      await t.pump();
+      await t.pumpWidget(app(above: const SizedBox(height: 10)));
+      await t.pump();
+      await openLunch(t);
+      await tapRelog(t);
+      await t.pump(const Duration(milliseconds: 600));
+      await t.tap(find.text('UNDO'));
+      await t.pumpAndSettle();
+      expect(find.text('UNDO'), findsNothing);
+    });
+
+    testWidgets('a failure right after a success is seen at once', (t) async {
       await t.pumpWidget(app());
+      await openLunch(t);
+      await tapRelog(t);
+      relog.answer =
+          () async => (result: WriteResult.fail('x'), receipt: null);
+      await openLunch(t);
+      await tapRelog(t);
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.text('Could not add this meal. Please try again.'),
+          findsOneWidget);
+    });
+
+    testWidgets('the bar of a deleted meal is not taken away, also after an '
+        'own bar', (t) async {
+      await t.pumpWidget(app());
+      await openLunch(t);
+      await tapRelog(t);
+      await t.tap(find.text('UNDO'));
+      await t.pumpAndSettle();
       ScaffoldMessenger.of(t.element(find.text('TODAY CARD')))
           .showSnackBar(const SnackBar(
         content: Text('Meal deleted'),

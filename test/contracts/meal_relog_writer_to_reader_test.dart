@@ -6,6 +6,7 @@
 @Timeout(Duration(minutes: 2))
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +98,8 @@ void main() {
     expect(row['meal_type'], 'dinner');
     expect(row['source'], 'mealRelog');
     expect(row['created_at'], '2026-12-24T06:00:00.000Z');
+    expect(row['logged_at'], '2026-12-24T06:00:00.000Z',
+        reason: "the sync's clock: the past one would lose to any other row");
     expect(r.receipt!.entryIds, {row['entry_id']});
     expect(row['entry_id'], isNot((_box.get(key) as Map)['entry_id']));
   });
@@ -230,6 +233,74 @@ void main() {
     expect(removed, 1, reason: 'the same for the undo');
     expect(_rowsOf('2026-12-24'), isEmpty);
     expect(refreshes, 2);
+  });
+
+  group('what really failed', () {
+    test('a meal that did not reach the box is a failure', () async {
+      final key = await _logPast(const [_rice]);
+      refreshes = 0;
+      NutritionWriteService.debugAfterRelogWriteForTests = () {
+        // Hive takes the rows out again when the disk refuses them.
+        unawaited(_box.deleteAll(_rowsOf('2026-12-24').keys.toList()));
+        throw HiveError('disk full');
+      };
+      final r = await _svc.relogMeals(logKeys: [key]);
+      expect(r.result.success, isFalse);
+      expect(r.receipt, isNull);
+      expect(_rowsOf('2026-12-24'), isEmpty);
+      expect(refreshes, 0);
+    });
+
+    test('an undo that did not reach the box removed nothing', () async {
+      final key = await _logPast(const [_rice]);
+      final receipt = (await _svc.relogMeals(logKeys: [key])).receipt!;
+      final added = _rowsOf('2026-12-24');
+      refreshes = 0;
+      NutritionWriteService.debugAfterRelogWriteForTests = () {
+        unawaited(_box.putAll(added));
+        throw HiveError('disk full');
+      };
+      expect(await _svc.undoRelog(receipt), 0);
+      expect(_today()['calories'], 400);
+      expect(refreshes, 0);
+    });
+  });
+
+  test('a stored total beyond every limit is not copied as it is', () async {
+    await _box.put('nlog_huge', {
+      'id': 'nlog_huge', 'date': '2026-12-23', 'meal_type': 'dinner',
+      'total_calories': 9999999, 'items': [_rice.toMap()],
+    });
+    await _svc.relogMeals(logKeys: ['nlog_huge']);
+    expect(_today()['calories'], lessThan(100000));
+  });
+
+  test('the copy and its removal are both sent to the cloud, also when Hive '
+      'threw after the write', () async {
+    final key = await _logPast(const [_rice]);
+    final [_, meals, summary] = SyncService.instance.debugDelays;
+    addTearDown(() {
+      meals.cancel();
+      summary.cancel();
+    });
+    SyncService.pausedForSimulation = false;
+    void sent(String what) {
+      expect((meals.isArmed, summary.isArmed), (true, true), reason: what);
+      meals.cancel();
+      summary.cancel();
+    }
+
+    for (final fault in <void Function()?>[
+      null,
+      () => throw HiveError('compaction'),
+    ]) {
+      NutritionWriteService.debugAfterRelogWriteForTests = fault;
+      expect((meals.isArmed, summary.isArmed), (false, false));
+      final r = await _svc.relogMeals(logKeys: [key]);
+      sent('logged again');
+      expect(await _svc.undoRelog(r.receipt!), 1);
+      sent('taken back');
+    }
   });
 
   group('UNDO', () {
