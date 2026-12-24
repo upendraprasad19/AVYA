@@ -9,11 +9,17 @@
 //
 // Known limit (pinned in test/core/weight_trend_test.dart): a one-off step
 // between the halves reads as a rate until the window passes it.
+//
+// AS4a-1: a reader may ask for a longer window ([dailyBurnOf]); the default is
+// the one every other reader has.
+
+import 'dart:math' as math;
 
 import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 
-/// The window, in IST days, today included.
+/// The window every reader has unless it asks for another, in IST days, today
+/// included.
 const int kWeightTrendWindowDays = 28;
 
 /// Under this many days in the window (a recent goal change) there is no trend.
@@ -50,11 +56,13 @@ const double kTrendMaxSharePerWeek = 0.015;
 /// [kgPerWeek] is negative when the user is losing, rounded to 3 decimals.
 /// [nowKg] is the trend line's value on [toKey], never outside the weights
 /// logged in the later half. Both are null for `notEnoughData`.
-/// [centreGapDays] is the distance between the two halves' middle weigh-in
-/// days. [fromKey] and [toKey] are null only when today's key cannot be read.
+/// [kgPerWeekError] is the standard error of the rate, from the scatter of
+/// these weigh-ins round it; null without a rate. [centreGapDays] is the
+/// distance between the two halves' middle weigh-in days. [fromKey] and [toKey] are null only when today's key cannot be read.
 typedef WeightTrend = ({
   FactConfidence confidence,
   double? kgPerWeek,
+  double? kgPerWeekError,
   double? nowKg,
   int earlyDays,
   int lateDays,
@@ -103,21 +111,37 @@ double _round3(double x) {
   return r == 0 ? 0.0 : r;
 }
 
+/// The squared error of a half's mean weight: how far its weigh-ins lie from the
+/// line through its middle point ([centre], [mid]) with the window's own [rate],
+/// so the loss itself does not count as scatter. A half has two or more.
+double _meanError2(List<double> days, List<double> kgs, double centre,
+    double mid, double rate) {
+  var sum = 0.0;
+  for (var i = 0; i < kgs.length; i++) {
+    final off = kgs[i] - (mid + rate * (days[i] - centre) / 7);
+    sum += off * off;
+  }
+  return sum / (kgs.length - 1) / kgs.length;
+}
+
 /// The weight trend of [ins] as of [todayKey].
 ///
 /// [ins] is the output of `weighIns` / `deviceWeighIns` (one entry per IST day
 /// key). The function is also safe on a list that did not pass through them: a
 /// repeated day key keeps its LAST entry and counts once, and a weight that is
 /// not a finite number above 0 is ignored. [sinceKey] is the day the goal last
-/// changed: the window never starts before it.
+/// changed: the window never starts before it. [windowDays] is the length asked
+/// for; the bars are per half and do not change with it.
 WeightTrend weightTrend(
   List<(String, double)> ins, {
   required String todayKey,
   String? sinceKey,
+  int windowDays = kWeightTrendWindowDays,
 }) {
   WeightTrend none(String? from, String? to, int early, int late) => (
         confidence: FactConfidence.notEnoughData,
         kgPerWeek: null,
+        kgPerWeekError: null,
         nowKg: null,
         earlyDays: early,
         lateDays: late,
@@ -128,7 +152,7 @@ WeightTrend weightTrend(
 
   final today = parseDayKey(todayKey);
   if (today == null) return none(null, null, 0, 0);
-  var start = today.subtract(const Duration(days: kWeightTrendWindowDays - 1));
+  var start = today.subtract(Duration(days: windowDays - 1));
   final since = sinceKey == null ? null : parseDayKey(sinceKey);
   if (since != null && since.isAfter(start)) start = since;
   final fromKey = dayKeyOf(start);
@@ -171,7 +195,13 @@ WeightTrend weightTrend(
   // Above 0 by construction: every early day is before every late day.
   final gap = lateCentre - earlyCentre;
   final lateMid = _median(lateKg);
-  final rate = _round3((lateMid - _median(earlyKg)) / (gap / 7));
+  final earlyMid = _median(earlyKg);
+  final rate = _round3((lateMid - earlyMid) / (gap / 7));
+  // A median scatters by about a quarter more than a mean.
+  final error = _round3(1.25 *
+      math.sqrt(_meanError2(earlyDay, earlyKg, earlyCentre, earlyMid, rate) +
+          _meanError2(lateDay, lateKg, lateCentre, lateMid, rate)) /
+      (gap / 7));
 
   var lowest = lateKg.first;
   var highest = lateKg.first;
@@ -197,7 +227,7 @@ WeightTrend weightTrend(
       lastAgeDays > kWeightTrendMaxLastWeighInAgeDays) {
     confidence = FactConfidence.low;
   } else if (thinner >= kWeightTrendHighDaysPerHalf &&
-      length == kWeightTrendWindowDays) {
+      length == windowDays) {
     confidence = FactConfidence.high;
   } else {
     confidence = FactConfidence.medium;
@@ -205,6 +235,7 @@ WeightTrend weightTrend(
   return (
     confidence: confidence,
     kgPerWeek: rate,
+    kgPerWeekError: error,
     nowKg: nowKg,
     earlyDays: earlyKg.length,
     lateDays: lateKg.length,

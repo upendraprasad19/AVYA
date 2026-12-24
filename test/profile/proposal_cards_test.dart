@@ -31,7 +31,8 @@ Proposal _p(ProposalCode c) => Proposal(
     fullChange: 'full ${c.name}',
     gentleChange: 'gentle ${c.name}');
 
-/// Codes whose accept is the record alone; r1 and t1 are only declined here.
+/// Only n1 is accepted here: its accept is the record alone. n5, t1 and r1 first
+/// change something, which their own tests cover.
 final _four = [ProposalCode.r1, ProposalCode.t1, ProposalCode.n5, ProposalCode.n1]
     .map(_p)
     .toList();
@@ -132,10 +133,10 @@ void main() {
       expect(tester.widget<Padding>(find.byType(Padding).first).padding,
           const EdgeInsets.all(7));
       await tester.tap(find.descendant(
-          of: find.byKey(const ValueKey('proposal_n5')),
+          of: find.byKey(const ValueKey('proposal_n1')),
           matching: find.byKey(const Key('proposal_gentle'))));
       await written(tester);
-      expect(shown(), ['n1', 't1', 'r1']);
+      expect(shown(), ['n5', 't1', 'r1']);
       await tester.tap(find.descendant(
           of: find.byKey(const ValueKey('proposal_t1')),
           matching: find.byKey(const Key('proposal_not_now'))));
@@ -149,11 +150,11 @@ void main() {
               (d.code, d.kind, d.variant)
           ],
           [
-            (ProposalCode.n5, ProposalDecisionKind.accepted,
+            (ProposalCode.n1, ProposalDecisionKind.accepted,
                 ProposalVariant.gentle),
             (ProposalCode.t1, ProposalDecisionKind.tooMuch, null),
           ]);
-      expect(shown(), ['n1', 'r1']);
+      expect(shown(), ['n5', 'r1']);
     });
   });
 }

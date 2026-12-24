@@ -56,7 +56,17 @@ List<String> ruleUsesOutsideHome(Map<String, String> sources) {
 const _ruleFileImporters = <String, Set<String>>{
   // AS2b2 (OI-299): the Captain's Log names the rate (`_logHome`) and words it
   // (`_logTextHome`); neither may call `weightTrend` (pinned below).
-  'weight_trend.dart': {_forecastHome, _viewHome, _logHome, _logTextHome},
+  // AS4a-1: the daily burn is the trend's second reader.
+  'weight_trend.dart': {
+    _forecastHome,
+    _viewHome,
+    _logHome,
+    _logTextHome,
+    _burnHome,
+    _burnCardHome, // AS4a-4: the least movement the app calls one
+  },
+  'daily_burn.dart': {_burnProviderHome, _logHome, _logTextHome, _burnCardHome},
+  'daily_burn_provider.dart': {_logProviderHome, _proposalsHome},
   'goal_forecast.dart': {_viewHome},
   // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
   // AS1c pattern (OI-719): the usual training weekdays state a fact too.
@@ -69,6 +79,7 @@ const _ruleFileImporters = <String, Set<String>>{
     _logTextHome,
     _habitsHome, // usual sleep and steps (AS2d4)
     _liftHome, // how a lift moves (AS5a-2)
+    _burnHome, // what the user burns (AS4a-1)
   },
   // AS5a-2: the lift rule, its one reader of the box, and the log.
   'lift_progress.dart': {_liftReaderHome, _logHome, _logTextHome},
@@ -81,6 +92,14 @@ const _ruleFileImporters = <String, Set<String>>{
     _daysRuleHome,
     _proposalsHome,
   },
+  // R1: when the workouts BEGIN, for the suggestion of the usual training time.
+  // Home's warning and the log keep `usualTrainingHour` (the hour of the finish).
+  'usual_start.dart': {
+    'lib/features/train/services/usual_start_reader.dart',
+    _proposalsHome,
+    'lib/features/profile/widgets/proposal_cards.dart', // the payload key
+  },
+  'usual_start_reader.dart': {_proposalsHome},
 };
 
 /// AS3a: the proposal catalogue and the engine (both pure).
@@ -91,6 +110,11 @@ const _proposalEngineHome = 'lib/features/profile/services/proposal_engine.dart'
 /// The Captain's Log (AS2b1): the entries (pure), their words, the provider.
 const _logHome = 'lib/features/profile/services/captains_log.dart';
 const _logTextHome = 'lib/features/profile/services/captains_log_text.dart';
+/// AS4a-1: what the user burns (pure), and its one provider.
+const _burnHome = 'lib/features/profile/services/daily_burn.dart';
+const _burnCardHome = 'lib/features/profile/services/burn_proposal.dart';
+const _burnProviderHome =
+    'lib/features/profile/providers/daily_burn_provider.dart';
 const _habitsHome = 'lib/features/profile/services/health_habits.dart';
 const _liftHome = 'lib/shared/repositories/plan_engine/lift_progress.dart';
 const _liftReaderHome =
@@ -254,6 +278,7 @@ const _loggingFactNames = <String>[
   'ProteinShortMeal',
   'ProteinShortFact',
   'proteinShortFact',
+  'proteinFullDays',
   'kProteinShortHighDays',
 ];
 
@@ -703,7 +728,8 @@ void main() {
             '($_home). Direct calls found: $calls');
     expect(calls.single.startsWith('$_home:'), isTrue, reason: '$calls');
 
-    // ...and that one call sits inside targetsFor and forwards all nine fields.
+    // ...and that one call sits inside targetsFor, forwards all nine fields and
+    // the burn the correction asks for (AS4a-3).
     final home = _strip(lib[_home]!).replaceAll(RegExp(r'\s+'), ' ');
     expect(
         home.contains('NutritionTargets targetsFor(TargetInputs i) { '
@@ -712,8 +738,48 @@ void main() {
             'gender: i.gender, activityLevel: i.activityLevel, goal: i.goal, '
             'pacePreference: i.pacePreference, '
             'targetWeightKg: i.targetWeightKg, '
-            'bodyFatPercent: i.bodyFatPercent, ); }'),
+            'bodyFatPercent: i.bodyFatPercent, '
+            'tdeeKcal: _correctedTdee(i), ); }'),
         isTrue);
+    // The formula's own burn has one caller too: what is learned from the logs
+    // is compared with it, and a second copy could drift.
+    expect([
+      for (final MapEntry(:key, :value) in lib.entries)
+        if (key != 'lib/core/utils/bmr_calculator.dart' &&
+            _strip(value).contains(RegExp(r'\b(formulaTdee|calculateTdee)\(')))
+          key,
+    ], [_home]);
+  });
+
+  test('the two keys of the burn correction are named in their rule and in the '
+      'one adapter, nowhere else in lib/ (AS4a-3)', () {
+    final named = {
+      for (final MapEntry(:key, :value) in _dartSources('lib').entries)
+        if (_strip(value).contains(RegExp('burn_correction_(pct|basis)'))) key,
+    };
+    expect(named, {_home, 'lib/core/utils/burn_correction_rule.dart'});
+    // Through their constants: the rule, its writer, the two comparisons, and of
+    // AS4a-4 the payload of the card and the line that names the stored pair.
+    final used = {
+      for (final MapEntry(:key, :value) in _dartSources('lib').entries)
+        if (_strip(value).contains(RegExp(r'\bkBurnCorrection(Pct|Basis)Key\b')))
+          key,
+    };
+    expect(used, {
+      'lib/core/utils/burn_correction_rule.dart',
+      'lib/features/profile/services/burn_correction.dart',
+      'lib/features/profile/services/profile_target_recompute.dart',
+      'lib/features/profile/services/target_impact.dart',
+      'lib/features/profile/providers/proposals_provider.dart',
+      'lib/features/profile/widgets/burn_correction_line.dart',
+    });
+    // Nothing of the coach writes one or speaks of it (ADR-0012).
+    expect([
+      for (final MapEntry(:key, :value) in _dartSources('lib/features/ai_coach')
+          .entries)
+        if (_strip(value).contains(RegExp('burn_?correction', caseSensitive: false)))
+          key,
+    ], isEmpty);
   });
 
   test('the scan is live: a second direct call, in any spelling, is found', () {
@@ -908,15 +974,47 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
       expect(RegExp('\\b$name\\(').hasMatch(_strip(lib[home]!)), isTrue,
           reason: '$home no longer defines $name');
     });
-    // The view calls all four rules; no other file calls any.
+    // The view calls all four rules; no other file calls any, but the daily
+    // burn, which reads the weight trend (AS4a-1).
     final view = _strip(lib[_viewHome]!);
     for (final name in _ruleHomes.keys) {
       expect(RegExp('\\b$name\\(').hasMatch(view), isTrue,
           reason: 'the view no longer calls $name: fix the registry row');
     }
-    expect(ruleUsesOutsideHome(Map.of(lib)..remove(_viewHome)), isEmpty);
+    expect(ruleUsesOutsideHome(Map.of(lib)..remove(_viewHome)),
+        ['$_burnHome: weightTrend']);
     // The call scan above sees only `name(`. This one sees every spelling.
     expect(ruleFileImportsOutsideAllowlist(lib), isEmpty);
+  });
+
+  // AS4a-1: one function computes the burn, one hands out the reading of the
+  // week, one provider asks for it.
+  test('the daily burn: one rule, one reading a week, one provider', () {
+    final lib = {
+      for (final e in _dartSources('lib').entries) e.key: _strip(e.value),
+    };
+    List<String> callers(String name) => [
+          for (final e in lib.entries)
+            if (RegExp('\\b$name\\b').hasMatch(e.value)) e.key,
+        ]..sort();
+    expect(callers('dailyBurnOf'), [_burnProviderHome, _burnHome]);
+    expect(callers('dailyBurnThisWeek'), [_burnProviderHome, _burnHome]);
+    expect(callers('dailyBurnProvider'),
+        [_logProviderHome, _burnProviderHome, _proposalsHome]);
+    expect(callers('burnShownFromKg'),
+        [_burnProviderHome, 'lib/features/profile/services/calorie_safety.dart']);
+    // The energy of a kilogram and the calorie floor have one home each.
+    const formula = 'lib/core/utils/bmr_calculator.dart';
+    expect(callers('kcalPerKgBodyWeight'), [formula, _burnCardHome, _burnHome]);
+    expect(callers('calorieFloorOf'), [formula, _burnProviderHome]);
+    expect([
+      for (final e in lib.entries)
+        if (RegExp(r'\b7700\b').hasMatch(e.value)) e.key,
+    ], unorderedEquals([
+      formula,
+      // Words on a sheet: how the pace's deficit is worked out.
+      'lib/features/profile/screens/profile/pace_detail_sheet.dart',
+    ]));
   });
 
   // AS2b2 (OI-299): naming a rate is a rule of the trend's file, not of the
@@ -928,7 +1026,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
             RegExp(r'\bweightMovementOf\b').hasMatch(_strip(e.value)))
           e.key,
     ]..sort();
-    expect(readers, [_logHome]);
+    expect(readers, [_logHome, _burnHome]);
     final lib = _dartSources('lib');
     String collapse(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
     String import(String path) => collapse(
@@ -1108,8 +1206,9 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
   });
   // ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ─
 
-  test('the logging facts have three readers in lib/: the Captain\'s Log (AS2b1), '
-      'the usual foods of a diet plan (AS4b-2) and its protein meal (AS4b-3)',
+  test('the logging facts have five readers in lib/: the Captain\'s Log (AS2b1), '
+      'the usual foods of a diet plan (AS4b-2), its protein meal (AS4b-3), the '
+      'daily burn (AS4a-1) and the ask for food in the log (AS4a-5)',
       () {
     final lib = _dartSources('lib');
     // Each name is defined where the registry says.
@@ -1121,11 +1220,19 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
               'files: fix the registry row and this list');
     }
     expect(loggingFactMentionsOutsideHomes(lib), [
+      '$_burnHome: isGoodLoggingDay',
+      '$_burnCardHome: LoggingWeek',
+      '$_burnCardHome: kGoodLoggingDaysAskPerWeek',
+      '$_burnCardHome: meetsLoggingAsk',
+      '$_proposalsHome: kGoodLoggingDaysAskPerWeek',
+      '$_proposalsHome: loggingConsistency',
       '$_logProviderHome: loggingConsistency',
+      '$_logProviderHome: proteinFullDays', // the same, protein by meal
       '$_logProviderHome: proteinShortFact',
       '$_logHome: LoggingConsistency',
       '$_logHome: ProteinShortFact',
       '$_logHome: favouriteFoodsConfidence',
+      '$_logHome: itemisedDays', // how far the usual foods are (AS4a-2)
       '$_usualFoodsHome: favouriteFoodsConfidence',
       '$_usualFoodsHome: kLoggingWindowDays',
       '$_proteinMealHome: mealSlots',
@@ -1937,7 +2044,9 @@ class B {
       'lib/shared/repositories/plan_engine/progression_resolver.dart',
       'lib/features/train/providers/train_provider.dart',
     };
-    expect(importsOf(File(home).readAsStringSync()), ['models.dart']);
+    // OI-731: the assisted-lift rule, which reads one switch and no row.
+    expect(importsOf(File(home).readAsStringSync()),
+        ['../../../core/utils/assisted_lift.dart', 'models.dart']);
     final callers = <String>[
       for (final f in Directory('lib').listSync(recursive: true))
         if (f is File &&

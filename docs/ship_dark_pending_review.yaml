@@ -73,7 +73,7 @@ pending:
     note: >
       AS7 (OI-708), plan docs/plans/athlete-state-as7-server-reminder.md: a server constant in
       workout-window-closing/reminder_timing.ts, not an app flag (kill switch DISABLE_WORKOUT_REMINDER_TIMING).
-      The build had three plan reviews. Before the flip: (1) OI-737, the dead time picker, is resolved in the app;
+      The build had three plan reviews. Before the flip: (1) OI-737, the dead time picker: resolved (diagnose a3e7d5), the row has no picker and a line that holds after the flip too;
       (2) the founder wants it on now rather than with R1's card; (3) the cron job goes live first, then the deploy
       without the constant, each with its own founder go; (4) the flip has its own two reviews.
 
@@ -238,7 +238,13 @@ pending:
       progress (AS5a-2, plan docs/plans/athlete-state-as5a2-lift-progress.md):
       its lines, the 4% and 6% bars, two days a half as GOOD READING, and
       whether "down" needs a line of context (a Cut, after a break, a deload
-      week); its shared history loop is live, not dark. ORDER: after
+      week); its shared history loop is live, not dark. So is the daily burn
+      (AS4a-1, plan docs/plans/athlete-state-as4a1-daily-burn.md): its words, its
+      bars, ROUGH READING, and who does not get it (under 18, underweight
+      without a goal to gain; OQ-L3b). So is WHAT'S COMING (AS4a-2, plan
+      docs/plans/athlete-state-as4a2-whats-coming.md): its lines, its counts,
+      Home's introduction, and whether a line may name what PRO does with an
+      entry. ORDER: after
       AS2d is merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
       captains_log_flag.dart, the route's redirect, the condition and Photos'
       conditional border in profile_content.dart, the dev-panel row and toggle,
@@ -340,6 +346,48 @@ pending:
       DELETION LIST: learned_diet_plan_flag.dart (the legacy generator's clause goes with the generator), the
       dev-panel button, the OFF half of the test.
 
+  - flag: enable_burn_correction
+    branch: as4a4-burn-cards
+    build_commit: null
+    build_date: 2026-12-24
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS4a-4, N2 and N5, the calorie card, plan docs/plans/athlete-state-as4a4-burn-cards.md (three plan reviews;
+      B-pass before the merge), and AS4a-5, N6, the ask to log, plan docs/plans/athlete-state-as4a5-ask-to-log.md
+      (two plan reviews; the same B-pass). N6 reads the forecast's kind, so this flag goes on after
+      enable_one_forecast: before that Home does not say what the card says. The founder also confirms that a user
+      without PRO gets N6 while their first correction is free. OFF (default), or with enable_proposals or enable_goal_change_stamp OFF: no card and
+      no reading for one (test/contracts/calorie_card_behavioral_test.dart). NOT behind the flag: a stored correction
+      counts, and its line with USE THE FORMULA shows in the Captain's Log, so whoever has one can undo it. The
+      accepts sync and the switch is per device, which principle 6 allows only because the debug dev panel is its
+      one writer. Someone who took a cut and stopped logging has only the line: N5 from the weight alone is not
+      built, and the founder is asked to drop it. FLIP: its own commit with the full x2 review, bpass: accepted, OI-281's device check (which also
+      measures the card on a small phone), and the founder's go on: the words (calorie*, burnLine*, formulaTitle in
+      proposal_copy.dart); who may be asked to eat less (18 years, a body mass index of 18.5, OQ-L3b); 20 percent
+      in all, or 10 until the device check, because the target follows the log down for someone who logs less and
+      less; the first correction free, once, also after USE THE FORMULA; a stop on N5 also silences the card that
+      takes a cut away from someone underweight. Pregnancy, illness and eating trouble are not known to the app:
+      the card's note is what it can do.
+      DELETION LIST: burn_correction_flag.dart, the dev-panel toggle, the clause in burnCandidateProvider, the OFF
+      half of the test.
+
+  - flag: enable_reminder_time
+    branch: r1-usual-start
+    build_commit: null
+    build_date: 2026-12-24
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      R1, the usual training time from when the workouts begin, plan docs/plans/athlete-state-r1-usual-start.md
+      (three plan reviews; B-pass before the merge). OFF (default), or with enable_proposals OFF: no card and no read
+      of the stored sessions (test/contracts/usual_time_card_behavioral_test.dart). ORDER: after enable_proposals and
+      after the flip of WORKOUT_REMINDER_TIMING_BUILT, because before that no reminder reads the time and the card
+      says one does. FLIP: its own commit with the full x2 review, bpass: accepted and the founder's go on the words
+      (r1* in proposal_copy.dart).
+      DELETION LIST: reminder_time_flag.dart, the dev-panel toggle, the clause in reminderTimeCandidateProvider, the
+      OFF half of the test.
+
   - flag: enable_learned_volume_step
     branch: as5c2-volume-step
     build_commit: null
@@ -383,9 +431,10 @@ pending:
       build (the panel is not in a release build) and the founder's go on the
       list in the plan: LAST of a warm-up over TRY of the top set, the level and
       down arrows, a deload's lower base, +5 kg on lower body, no 7.5% cut
-      between 8 and 21 days, the 22-day limit, a beginner's long hold, the Cut
-      accessory's 10 above its range, the ramping lifter's back-off; raise
-      OI-730 (the plan's own stall) at the same time. For the
+      between 8 and 21 days (the plan does not cut up to 17 days either while the
+      user trains, OI-730), the 22-day limit, a beginner's long hold, the Cut
+      accessory's 10 above its range, the ramping lifter's back-off; OI-730 (the
+      plan's own reps count as success) is in both callers. For the
       device check restart the app after the toggle: an open session keeps its
       old TRY, and stored plan rows keep their weights until the next build.
       DELETION LIST: the getter, its key _learnedNextLoad and

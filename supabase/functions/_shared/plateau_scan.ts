@@ -32,6 +32,7 @@
 // (the app's exercise box holds the bundled rows only since OI-568; OI-610); a failed or cut read is `unavailable` (the app falls back to summaries
 // when its per-set read fails: the server is quieter).
 
+import { isAssistedLift } from "./assisted_lift.ts";
 import { dartInstantMicros, dartTryParseMicros } from "./dart_datetime.ts";
 import { chunkIds, DAY_MAP_FUTURE_DAYS, buildDayMap, windowLogIds } from "./exercise_day.ts";
 import { istDateStr } from "./ist_date.ts";
@@ -307,11 +308,12 @@ export function sessionMaxE1rm(log: E1rmLog): number | null {
   return best > 0 ? best : null;
 }
 
-/** `buildE1rmByDate` (`e1rm_history.dart`): exact name -> (date -> the day's best e1RM), dates on/after `cutoff`. */
+/** `buildE1rmByDate` (`e1rm_history.dart`): exact name -> (date -> the day's best e1RM), dates on/after `cutoff`.
+ * An assisted lift (OI-731) is left out, as in the app. */
 export function buildE1rmByDate(logs: E1rmLog[], cutoff: string): Map<string, Map<string, number>> {
   const byExercise = new Map<string, Map<string, number>>();
   for (const log of logs) {
-    if (log.date < cutoff) continue;
+    if (log.date < cutoff || isAssistedLift(log.exercise_name)) continue;
     const e = sessionMaxE1rm(log);
     if (e === null) continue;
     let dated = byExercise.get(log.exercise_name);

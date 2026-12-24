@@ -105,13 +105,14 @@ void main() {
   });
 
   test('nothing logged: five entries that each need more, and none for lifts, '
-      'sleep and steps', () {
+      'sleep and steps, nor a burn without a date of birth', () {
     final log = container().read(captainsLogProvider)!;
     expect([for (final e in log.entries) e.state],
         List.filled(5, CaptainsLogState.needsMore));
     expect([for (final e in log.entries) e.kind],
         CaptainsLogKind.values.where((k) => !const {
               CaptainsLogKind.liftProgress,
+              CaptainsLogKind.dailyBurn,
               CaptainsLogKind.usualSleep,
               CaptainsLogKind.usualSteps,
             }.contains(k)));
@@ -353,6 +354,138 @@ void main() {
       ], [
         (CaptainsLogKind.weightDirection, CaptainsLogState.failed),
       ]);
+    });
+  });
+
+  // AS4a-2: the counts of "What's coming", from the rows as the app stores them.
+  group('how far each entry is', () {
+    /// Two meals on each of the [days], enough for a full day.
+    Future<void> food(Iterable<int> days) async {
+      for (final n in days) {
+        await hive().nutritionBox.putAll({
+          'nlog_l_$n': mealRow(daysAgo(n), 'lunch', ['Rice']),
+          'nlog_d_$n': mealRow(daysAgo(n), 'dinner', ['Roti'], kcal: 1300),
+        });
+      }
+    }
+
+    Future<void> weights(Iterable<int> days) async {
+      for (final n in days) {
+        await hive().healthBox.put('weight_${daysAgo(n)}', {
+          'type': 'weight_log',
+          'date': daysAgo(n),
+          'weight_kg': 80.0,
+        });
+      }
+    }
+
+    Future<void> profile({int age = 28}) => hive().userBox.put('profile', {
+          'date_of_birth': '${DateTime.now().year - age}-01-01',
+          'gender': 'male',
+          'height_cm': 178,
+          'current_weight_kg': 80.0,
+          'primary_goal': 'lose_fat',
+          'activity_level': 'lightly_active',
+          'fitness_experience': 'some_experience',
+          'body_fat_pct': 18,
+        });
+
+    /// have, need and the meal of every entry of the log.
+    Map<String, (int, int, String?)?> counts(CaptainsLog? log) => {
+          for (final e in log!.entries)
+            e.kind.name: e.progress == null
+                ? null
+                : (e.progress!.have, e.progress!.need, e.progress!.slot),
+        };
+
+    test('day 1: nothing but a profile', () async {
+      await profile();
+      await hive().userBox.put('target_history', kTargets);
+      expect(counts(container().read(captainsLogProvider)), {
+        'trainingDays': (0, 6, null),
+        'weightDirection': null,
+        'dailyBurn': (0, 14, null),
+        'loggingDays': null,
+        'proteinMeal': (0, 3, null),
+        'favouriteFoods': (0, 7, 'breakfast'),
+      });
+    });
+
+    test('day 3: two days behind them; today counts for training alone',
+        () async {
+      await profile();
+      await hive().userBox.put('target_history', kTargets);
+      await food([0, 1, 2]);
+      await weights([0, 2]);
+      for (final n in [0, 2]) {
+        await hive()
+            .workoutBox
+            .put('wlog_${daysAgo(n)}', workoutRow(daysAgo(n)));
+      }
+      expect(counts(container().read(captainsLogProvider)), {
+        'trainingDays': (3, 21, null),
+        'weightDirection': null,
+        'dailyBurn': (2, 14, null),
+        'loggingDays': null,
+        'proteinMeal': (2, 3, null),
+        'favouriteFoods': (2, 7, 'lunch'),
+      });
+    });
+
+    test('day 10: what is shown has no count, and the smaller share of the '
+        'burn is named', () async {
+      await profile();
+      await hive().userBox.put('target_history', kTargets);
+      await food([for (var n = 1; n <= 9; n++) n]);
+      await weights([1, 5, 9]);
+      for (final n in [1, 3, 5, 8]) {
+        await hive()
+            .workoutBox
+            .put('wlog_${daysAgo(n)}', workoutRow(daysAgo(n)));
+      }
+      final log = container().read(captainsLogProvider);
+      expect(counts(log), {
+        'trainingDays': (8, 21, null),
+        'weightDirection': null,
+        'dailyBurn': (3, 8, null), // 9 of 14 food days are the larger share
+        'loggingDays': null,
+        'proteinMeal': null,
+        'favouriteFoods': null,
+      });
+      expect(entry(log, CaptainsLogKind.proteinMeal).state,
+          CaptainsLogState.known);
+      expect(entry(log, CaptainsLogKind.favouriteFoods).state,
+          CaptainsLogState.known);
+    });
+
+    test('full days of two months ago do not count', () async {
+      await hive().userBox.put('target_history', kTargets);
+      await food([1, 40, 41]);
+      expect(
+          counts(container().read(captainsLogProvider))['proteinMeal'],
+          (1, 3, null));
+    });
+
+    test('no protein target: no count, however many days', () async {
+      await food([1, 2]);
+      expect(
+          entry(container().read(captainsLogProvider),
+                  CaptainsLogKind.proteinMeal)
+              .progress,
+          isNull);
+    });
+
+    test('a 17-year-old: no weigh-in is asked for or counted', () async {
+      await profile(age: 17);
+      await weights([1, 5, 9]);
+      final log = container().read(captainsLogProvider)!;
+      expect(counts(log), {
+        'trainingDays': (0, 6, null),
+        'weightDirection': null,
+        'loggingDays': null,
+        'proteinMeal': null,
+        'favouriteFoods': (0, 7, 'breakfast'),
+      });
     });
   });
 

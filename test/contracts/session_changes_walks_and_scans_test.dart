@@ -138,14 +138,15 @@ void main() {
     // OI-718 split the scan: the store's own functions and prefix, and the
     // words `session_changes` (the cloud copy's table, switch, marker and
     // reset prefix), each with its own file list.
-    test('only the writer, the save, the sync and three cards touch the '
+    test('only the writer, the save, the sync and four cards touch the '
         'store', () {
       const sync = 'lib/core/services/sync/sync_workout.dart';
-      // AS5: the readers outside the save (lifts swapped away, sets not done,
-      // workouts planned too long).
+      // AS5 and R1: the readers outside the save (lifts swapped away, sets not
+      // done, workouts planned too long, when the workouts begin).
       const reader = 'lib/features/train/services/swapped_away_reader.dart';
       const steps = 'lib/features/train/services/volume_step_reader.dart';
       const length = 'lib/features/train/services/session_length_reader.dart';
+      const begin = 'lib/features/train/services/usual_start_reader.dart';
       const names = {
         'lib/core/services/sync/sync_skip_index.dart', // the skip domain
         'lib/core/services/sync_flags.dart', // the kill switch
@@ -156,7 +157,9 @@ void main() {
         'lib/features/train/services/volume_step.dart',
         'lib/features/train/services/session_length.dart',
       };
-      final allowed = {_rule, _writer, _train, sync, reader, steps, length};
+      final allowed = {
+        _rule, _writer, _train, sync, reader, steps, length, begin, //
+      };
       final hits = <String>[];
       final nameHits = <String>{};
       for (final f in Directory('lib').listSync(recursive: true)) {

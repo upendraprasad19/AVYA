@@ -129,7 +129,7 @@ void main() {
     await rig.settle(tester);
     expect(find.byType(CaptainsLogScreen), findsOneWidget);
     expect(c.exists(captainsLogProvider), isTrue);
-    expect(find.text('NOT ENOUGH DATA YET'), findsWidgets);
+    expect(find.text("WHAT'S COMING"), findsOneWidget); // nothing is stored
     expect(c.exists(goalForecastProvider), isTrue,
         reason: 'the weight entry reads the trend it carries');
 

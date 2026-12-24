@@ -148,6 +148,8 @@ const _engine = <String>[
   // OI-692: the one age rule, moved out of diet_supplements_rule.dart.
   'lib/core/utils/age_years.dart',
   'lib/features/nutrition/services/diet_supplements_flags.dart',
+  // AS4a-3: the burn correction's push rule, and the question both merges ask.
+  'lib/core/utils/burn_correction_rule.dart',
   // OI-348 Landing 2 B9 (e9a6c1): the unit-preference push rule and its kill switch.
   'lib/core/utils/unit_prefs_rule.dart',
   '${_services}unit_pref_flags.dart',
@@ -161,6 +163,8 @@ const _engine = <String>[
   // PR value rule it applies.
   'lib/features/train/services/exercise_pr_flags.dart',
   'lib/features/train/services/exercise_pr_series.dart',
+  // OI-731: which rows carry no PR value (exercise_pr_series.dart asks it).
+  'lib/core/utils/assisted_lift.dart',
   // OI-718: the pushed row and the restore merge of the session changes store.
   'lib/features/train/services/session_changes.dart',
   // AS3b-1: the decision log: the pushed row, the merge, the refusal rule.
@@ -203,6 +207,13 @@ const _declined = <String, String>{
       'ever normalises or rewrites diet_preference through this file, it '
       'stops being declined-eligible',
   // --- lib/core/utils/ ---
+  'lib/core/utils/bmr_calculator.dart':
+      'the calorie formula: burn_correction_rule.dart (engine file, the burn '
+      'correction\'s push rule) reads the names of the activity levels from '
+      'BmrCalculator.activityMultipliers and nothing else. The engine pushes '
+      'and merges numbers the formula made, it does not call the formula. '
+      'Declined on cost: every change of a target rule would become a full '
+      'pipeline run',
   'lib/core/utils/day_key.dart':
       'parses and writes a yyyy-MM-dd key (parseDayKey, dayKeyOf): '
       'proposal_decision_store.dart checks with it that an event\'s day is a '

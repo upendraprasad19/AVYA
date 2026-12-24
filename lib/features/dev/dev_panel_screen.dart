@@ -28,6 +28,8 @@ import 'package:icanbefitter/features/dev/simulation_service.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
 import 'package:icanbefitter/features/dev/learned_next_load_toggle.dart';
 import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
+import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
+import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/dev/plan_xls.dart';
 
 /// Debug-only developer panel — fast-forward the IST calendar, run the
@@ -366,6 +368,26 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('enable_learned_diet_plan = ${next ? 'ON' : 'OFF'}');
   }
 
+  /// AS4a-4: the only door to `enable_burn_correction` (default OFF).
+  Future<void> _toggleBurnCorrection() async {
+    final next = !BurnCorrectionFlag.stored;
+    await BurnCorrectionFlag.debugSet(next);
+    if (!mounted) return;
+    ref.invalidate(burnCandidateProvider);
+    setState(() {});
+    _toast('enable_burn_correction = ${next ? 'ON' : 'OFF'}');
+  }
+
+  /// R1: the only door to `enable_reminder_time` (default OFF).
+  Future<void> _toggleReminderTime() async {
+    final next = !ReminderTimeFlag.stored;
+    await ReminderTimeFlag.debugSet(next);
+    if (!mounted) return;
+    ref.invalidate(reminderTimeCandidateProvider);
+    setState(() {});
+    _toast('enable_reminder_time = ${next ? 'ON' : 'OFF'}');
+  }
+
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since
   /// 2026-10-16; this toggle stores `false` as the debug-build kill switch).
   ///
@@ -631,6 +653,18 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn usual foods OFF'
                         : 'Turn usual foods ON (needs suggestions)',
                     () => _toggleLearnedDietPlan(),
+                  ),
+                  _btn(
+                    BurnCorrectionFlag.stored
+                        ? 'Turn calorie cards OFF'
+                        : 'Turn calorie cards ON (needs suggestions)',
+                    () => _toggleBurnCorrection(),
+                  ),
+                  _btn(
+                    ReminderTimeFlag.stored
+                        ? 'Turn training time card OFF'
+                        : 'Turn training time card ON (needs suggestions)',
+                    () => _toggleReminderTime(),
                   ),
                   // The sheet has no door on demand while the flag is OFF or the
                   // prompt is `none`; this debug-only button reaches it for the

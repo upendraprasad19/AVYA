@@ -7854,13 +7854,17 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-706 — Captain's Log AS4: calorie target never learns from results (burn correction N1/N2/N5/N6), water target is static, diet plan ignores logged foods
 
 - **Status**: OPEN
-- **Blocked on**: OI-705 (AS3) landing first; the `burn_correction_pct` migration apply needs its own founder go; the N2 flip waits on OI-281's device check
+- **Blocked on**: OI-705 (AS3) landing first; the migration for `burn_correction_pct` and `burn_correction_basis` is live (222, 2026-12-24); the N2 flip waits on OI-281's device check
 - **Verified**: 2026-12-19 (design rows G2, G6, G12): targets come from `calculateTargets` alone; the curated diet plan generator reads no food log (`curated_diet_plan_generator.dart`); the water target is 35 ml per kg plus fixed bonuses
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: the formula can be off by a few hundred kcal for a given user and nothing corrects it; the diet plan proposes foods the user never eats.
 - **Fix**: design §5 AS4a (one new derivation input, a signed percentage of formula TDEE, set only by an accepted proposal; explicit 0 for "back to the formula"; no N1 ratchet; N1 only when weight is not moving at all; safety thresholds approved by the founder; ADR-0012 amendment) and AS4b (hydration that learns; N3, N4 in the curated generator only).
 - **From AS1b4 (2026-12-20, OI-712, plan `docs/plans/athlete-state-as1b4.md`)**: (1) **a good logging day is not a complete day.** `isGoodLoggingDay` is "meals in 2 or more slots" and reads no calories. Live on 2026-12-20 (test accounts, read-only): of 83 logged days 39 had two or more slots, and of those 2 were under 300 kcal, 4 under 600 and 15 under 1,000. The burn fact's "mean intake on good days" must decide whether a day also has to be complete (`DayStatus.isComplete`); AS4a's plan settles it. (2) **The window.** `loggingConsistency` covers the 28 days BEFORE today and hands out its bounds (`fromDay`, `toDay`); `weightTrend`'s window is the 28 days ending today. AS4a aligns the two on purpose and takes the logging bounds from the record, never re-derives them. (3) **The ask and the bar.** `meetsLoggingAsk` (with `kGoodLoggingDaysAskPerWeek` = 3) is "3 or more good logging days in a whole 7-day block" and has no weekend clause; each block carries `weekendGoodDay`. The burn bar ("3 good days a week for 4 weeks, a weekend day included (the same 3 days the app asks for)", design §3) is four such blocks; its bracket can also be read as a weekend day inside the ask itself: AS4a settles that reading with the founder before N6's copy is written. No account met the ask on 2026-12-20 (best: 8 good days in 28)
 - **Progress (2026-12-23)**: AS4b-1's five live water defects are fixed (diagnose `c8e4f1`). AS4b-2 (N4, `docs/plans/athlete-state-as4b2-usual-foods.md`) is built dark behind `enable_learned_diet_plan`. AS4b-3 (N3, `docs/plans/athlete-state-as4b3-protein-meal.md`) is built dark behind the same flag. Left: AS4a. **AS4a's plan must say that its `revert` leaves an accepted N3 or N4 alone** (their way back is TURN OFF on the Diet Plan screen).
+- **AS4a-1 (2026-12-23, `docs/plans/athlete-state-as4a1-daily-burn.md`) settles what AS1b4 left open**: a good logging day need not be a complete one (the number is in logged calories; a day under half of the usual food widens the range); the food window is the trend's own, one day shorter, and `loggingConsistency` is not read; the bar is 14 good days in up to 8 weeks, two at a weekend, and not the ask. Built dark behind `enable_captains_log`. Left: AS4a-2 to AS4a-4.
+- **AS4a-2 and AS4a-3 (2026-12-23)**: "What's coming" is built dark (`docs/plans/athlete-state-as4a2-whats-coming.md`). The correction is stored, used and synced as a pair, a percent and the answers it was learned on (`docs/plans/athlete-state-as4a3-burn-correction-input.md`); nothing sets one yet.
+- **AS4a-4 (2026-12-24, `docs/plans/athlete-state-as4a4-burn-cards.md`)**: N2 and N5 from the food log, the accept, USE THE FORMULA and the free first correction are built dark behind `enable_burn_correction`. Left: the founder's yes to drop three things.
+- **AS4a-5 (2026-12-24, `docs/plans/athlete-state-as4a5-ask-to-log.md`)**: N6, the ask to log, built dark behind the same flag. The three: N1, N5 from the weight alone, and the stored outcome of an accept (criterion 7: nothing reads it, and it follows from the accept and the weigh-ins, which sync).
 - **The water part is done (2026-12-23, AS4b-1, diagnose `c1f7a3`)**: the target is worked out from weight, gender, job and the plan's training day, with the founder's numbers of that day (plan `docs/plans/athlete-state-as4b1-water-target.md`). It learns nothing from logged water, steps or urine colour, by that decision.
 
 ## OI-707 — Captain's Log AS5: Train screen adds a flat 2.5 kg, preferences read 84 days, no learned volume step
@@ -7875,7 +7879,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-708 — Captain's Log AS7: the workout reminder ignores preferred_workout_time (fixed 21:00 IST)
 
 - **Status**: OPEN
-- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. The switched-off function is deployed since 2026-12-24 (version 31; a dry run and the early mode answered as planned). Open: the flip, which needs OI-737 (the time picker that does nothing) resolved in the app, its own two reviews, and a go each for the cron job and the deploy. R1's card belongs to the app session
+- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. The switched-off function is deployed since 2026-12-24 (version 31; a dry run and the early mode answered as planned). Open: the flip, which needs OI-737 (the time picker that does nothing) resolved in the app, its own two reviews, and a go each for the cron job and the deploy. R1's card is built dark behind `enable_reminder_time` (2026-12-24, `docs/plans/athlete-state-r1-usual-start.md`); it goes on after the flip
 - **Verified**: 2026-12-19 (design row G10): `workout-window-closing` runs once at `30 15 * * *` UTC (migration 031, command rewritten by 107); `user_profile.preferred_workout_time` is user-set and synced (22 of 50 live profiles) and no push reads it
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: founder decision 21: the 21:00 reminder moves to the user's usual training time, with no additional push.
@@ -7944,18 +7948,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: a user with no personal record yet and the phone's text size raised (about 1.11 times or more on a 320 dp phone) gets the line "Log workouts to see your PRs here" clipped at the right edge of the card on Home and on Train (striped in a debug build). Not seen on a device; derived from the layout and the font's widths
 - **Why**: a `Row` never wraps and an unflexed `Text` in it never shrinks. Same class as OI-714 (diagnose `4d9a2f`) and the diagnoses `c9e0a4`, `7e3c91`, `e5c1a2`; this one is a plain sentence with no action inside it
 - **Fix**: make the sentence wrap (`Flexible` around the `Text`, centred, no `maxLines`: a sentence wraps, it is not cut; the rule is in the bug-class entry OI-714 adds). Regression test: pump `PrSnapshot` with no PRs at 320 px wide and text size x1.3 and expect no overflow and the whole sentence drawn; mutate the `Flexible` away and see it redden. While there, grep for other one-line sentences that are an unflexed `Text` in a `Row` (this one was found by pumping a real screen narrow, not by a grep). Tier S by path if it stays in `lib/features/home/**`, but a recurrence class, so the full diagnose template. Next step: its own fix, taken before or with OI-715's sweep (both are the layout class of OI-714)
-
-## OI-720 — Streak warning banner: rounded corners with two border colours trip Flutter's paint assertion in debug builds
-
-- **Status**: OPEN
-- **Blocked on**: none (a design choice between two one-line fixes; S-tier)
-- **Verified**: 2026-12-20, by a widget test. Pumping `StreakWarningBanner` alone (`test/widgets/streak_warning_banner_clock_test.dart`, AS1c1) reports, on every pump, "A borderRadius can only be given on borders with uniform colors. The following is not uniform: BorderSide.color", thrown during paint by the banner's `Container` (`lib/shared/widgets/streak_warning_banner.dart:46`; line 68 on `3fd846e03`, where the code review pumped the base banner and got the same report). The decoration is the same on `3fd846e03`, before AS1c1 touched the file (AS1c1 changed the hours-left line, deleted the unused `shouldShow` and edited the imports; the `Container` and its decoration are untouched, which is why the line number moved)
-- **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `as1c-session-changes-training-hour` (found while writing AS1c1's banner test; founder's 2026-11-12 rule: a measurement's finding becomes an OI for the next step)
-- **Symptom**: in a DEBUG build the streak-at-risk banner on Home fails its paint assertion when it shows (an error in the log on every paint; what is drawn in its place was not observed: a pump of the banner shows no error widget, so the banner's content is still built). A release build has no assertions: there Flutter paints the two-colour border with square corners over a fill rounded by 2 px. Not seen on a device; no user of a release build sees an error.
-- **Why**: `BoxDecoration` with `borderRadius: BorderRadius.circular(AppRadius.sharp)` (2 px) and a `Border` whose left side is solid `AppColors.bad` at 3 px while the other three are `bad` at 33 % alpha. Flutter allows a radius only on a border of ONE colour. Same class as OBS-10 (`lib/features/profile/screens/profile/flush_card.dart:26`), which solved it for the profile cards.
-- **Fix** (the choice): (a) drop the radius on this container (square corners: what a release build already draws for the border; the smallest change), or (b) keep the 2 px radius with a uniform border and draw the 3 px left rail as a child (a `Row` with a coloured strip, clipped), which keeps the handoff's look exactly. Either way: remove the one allowed report from `test/widgets/streak_warning_banner_clock_test.dart` (the constant `kKnownPaintReport` and its filter) so the test fails on ANY paint error, and grep `lib/` for other containers with a radius and a multi-colour `Border`.
-- **Tier**: S (one widget under `lib/shared/widgets/`; if the S filter's path rule excludes `lib/shared`, M).
-
 
 ## OI-723 — Remove the unbatched telemetry path and the disable_telemetry_batching switch
 
@@ -8042,28 +8034,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: bump the tick at the end of a launch `restoreFromCloud` that wrote rows, with a test that restores a row after LAST was read and reads it back. Check every other watcher of the tick (`home_provider.dart`) for the extra rebuild.
 - **Tier**: M (`sync_service.dart` is `account` tier).
 
-## OI-730 — A non-beginner who does exactly the prescribed reps never gets a heavier starting weight from phase to phase
-
-- **Status**: OPEN
-- **Blocked on**: the founder's choice of rule (it changes live plan weights); raised together with the flip of the learned next weight (AS5a-1b)
-- **Verified**: 2026-12-22, from the code at `cf4a9a00a`, not run on a device. `ProgressionResolver` adds weight only when the most recent session's top set reached the TOP of the library `rep_range` (`reps >= hi` in the graded rule, the default; with the kill switch `disable_graded_progression` it is 10 reps). The plan prescribes less: the middle of the range in a hypertrophy phase, the bottom in a strength phase (`GoalReps.todayBase`; a Cut or Maintain main lift takes 6 to 10 from `GoalReps.mainBase`), and the last session it can read is a week-3 one (one or two reps fewer) or a week-4 deload one (`round(base * 0.8)`), `PeriodizationEngine._waveReps`. So 8-12 prescribed as 10 and done as 10 holds, and even a metabolic phase, which starts at the top, is read after its reps were cut. Exceptions: a beginner in the first 120 days (always adds weight today), a user who does more reps than asked, and a Cut or Maintain accessory on a row whose range ends below 10 (prescribed 10, so it always adds weight)
-- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a1-next-load` (found writing the AS5a-1 plan v2, confirmed and widened by plan-review round 2, seat B; the founder's 2026-11-12 rule: a finding becomes an OI)
-- **Symptom**: the starting weights of the next phase (the phase preview, the coach's Log workout sheet, the week cue) stay where they were, or fall after a gap, for someone who follows the plan. The active workout is not affected: it starts from the last logged weight.
-- **Second part, same reader**: on plans of up to 5 days the weeks alternate variants (A, B, A, B; `periodization_engine.dart:87`), so when the next phase is built a lift that is in only one of them can be more than 7 days old and is cut 7.5% by the gap decay in normal training.
-- **Fix** (the plan chooses): judge the session against the reps the plan PRESCRIBED that day rather than the top of the library range, or read the phase's best working week instead of the deload; the decay band for a lift that was only scheduled every second week. One rule in `next_load.dart` (AS5a-1a), so the plan and the TRY line move together.
-- **Tier**: L (plan engine).
-
-## OI-731 — Assisted machines count the assistance as the load: more weight reads as progress
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-22, from the code at `79532d9a1`, not run on a device. The library holds three `weight_reps` rows whose number is the machine's help: `G0009` Assisted Chest Dip, `G0572` Assisted Chin Up, `G0017` Assisted Pull Up (the other "assisted" rows are `bodyweight_reps`). Custom lifts named so have the same meaning. Related, not the same: 12 resistance-band rows are `weight_reps` too, where the number is whatever the user writes for the band. No line in `lib/` or `supabase/functions/` treated them apart; since AS5a-2 one does, `isAssistedLift` (`plan_engine/lift_progress_reader.dart`), which only leaves them out of the Captain's Log entry
-- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a2-lift-progress`
-- **Found**: writing the AS5a-2 plan (progression per lift)
-- **Symptom**: on these machines a higher number is more help, so the exercise gets easier. The app reads it the other way: TRY asks for last + 2.5 kg, the plan's starting weight goes up after good reps (`nextLoad`), a back-off lowers the help, and every reader of the load or the estimated best (PRs, plateau, the deload and titration scans) takes more help for more strength.
-- **Fix** (the plan chooses): one named rule "this load is assistance" (a library field, or the three ids), read by the load rule (progress = less help), the PR value and the estimated-best history; or log these three as `bodyweight_reps`, like the other assisted rows, which drops the number. The coach's server twin of the plateau scan follows the same rule (CLAUDE.md rule 25).
-- **Tier**: L (plan engine; a library change if the field is chosen).
-
 ## OI-735 — A deleted saved meal is never deleted in the cloud, so a full restore brings it back
 
 - **Status**: OPEN
@@ -8085,17 +8055,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: git gives the hook no ref line when nothing is sent, so the hook cannot see that it is a branch push and takes the full path.
 - **Fix**: no ref line on stdin means nothing is pushed: leave with 0 before any check. A test with an empty stdin.
 - **Tier**: S (one hook).
-
-## OI-737 — The time picker of the Workout Reminder notification does nothing: no server code reads workout_reminders.time
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-23, from the code at `4864c907a` and live data, not run on a device. The picker writes `notification_preferences.workout_reminders.time` (`notification_settings_screen.dart:202-208`, `:120-127`); its only reader is the same screen (`:99-103`). No Edge Function reads it, and the app schedules no local notification. The same holds for the time of the morning check-in (the push goes by `wake_up_time`) and the day of the weekly recap (always Sunday 20:00 IST): the server reads only `enabled` of these settings
-- **Identified**: 2026-12-23 · filed via mint_oi.sh from branch `as7-server-reminder`
-- **Found**: planning the server part of AS7 (OI-708)
-- **Symptom**: a user picks a time or a day and nothing changes: the workout reminder comes at 21:00 IST whatever the picker says. A stored 18:30 is also the app's default (`profile/screen.dart:287`), so it may never have been chosen. After AS7 is switched on, the workout picker would show a time that differs from the real one (both live rows say 18:30 beside a usual time of 07:00 and 07:29).
-- **Fix** (the plan chooses): the workout row shows and edits the usual training time (`preferred_workout_time`), which AS7 reads, or has no picker; the morning row does the same with `wake_up_time`; the recap row loses its day. It must land before the flip of AS7 (`docs/plans/athlete-state-as7-server-reminder.md` section 9).
-- **Tier**: M (settings screen; a write to the profile).
 
 ## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (dark; deploys and switch-ons)
 

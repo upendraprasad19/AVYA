@@ -16,6 +16,7 @@ import '../providers/captains_log_provider.dart';
 import '../services/captains_log.dart';
 import '../services/captains_log_flag.dart';
 import '../services/proposals_flag.dart';
+import '../widgets/burn_correction_line.dart';
 import '../widgets/captains_log/captains_log_entry_card.dart';
 import '../widgets/proposal_cards.dart';
 import '../widgets/stopped_proposals.dart';
@@ -28,30 +29,45 @@ class CaptainsLogScreen extends ConsumerStatefulWidget {
 }
 
 class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
-  /// The entries Home has been told of in this opening.
-  final _told = <CaptainsLogKind>{};
+  /// The entries Home has been told of in this opening; null until it has heard
+  /// that the log is open at all (AS4a-2: a log with nothing known yet too).
+  Set<CaptainsLogKind>? _told;
 
   /// After a frame that shows an entry Home has not been told of: it is not
   /// news there any more (AS2c). Also one that becomes known while the log is
-  /// open (a retry, a meal logged from another screen). The switch is asked
-  /// first, so the notifier is not even created while it is off.
+  /// open (a retry, a meal logged from another screen). Refused while the restore
+  /// has not settled: the log is built again on its tick, and Home hears it then.
+  /// The switch is asked first, so the notifier is not even created while it is
+  /// off.
   void _tellHome(CaptainsLog log) {
     if (!CaptainsLogFlag.enabled) return;
     final known = knownKindsOf(log);
-    if (_told.containsAll(known)) return;
+    if (_told?.containsAll(known) ?? false) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (ref.read(captainsLogNewsProvider.notifier).opened(known)) {
-        _told.addAll(known);
+        _told = {...?_told, ...known};
       }
     });
   }
+
+  Widget _card(CaptainsLogEntry entry) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: CaptainsLogEntryCard(
+          key: ValueKey('captains_log_${entry.kind.name}'),
+          entry: entry,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final read = ref.watch(captainsLogProvider);
     if (read != null) _tellHome(read);
     final log = read ?? const CaptainsLog([]);
+    final coming = [
+      for (final e in log.entries)
+        if (e.state == CaptainsLogState.needsMore) e,
+    ];
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -84,14 +100,9 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
             const SizedBox(height: 14),
             // AS3a: the open proposals (dark).
             if (ProposalsFlag.enabled) const ProposalCards(limit: 3),
+            const BurnCorrectionLine(),
             for (final entry in log.entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: CaptainsLogEntryCard(
-                  key: ValueKey('captains_log_${entry.kind.name}'),
-                  entry: entry,
-                ),
-              ),
+              if (entry.state != CaptainsLogState.needsMore) _card(entry),
             if (log.hasFailed)
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
@@ -102,6 +113,21 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
                   onPressed: () => retryCaptainsLog(ref),
                 ),
               ),
+            // AS4a-2: what the log cannot say yet, and how far it is.
+            if (coming.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 10),
+                child: Semantics(
+                  header: true,
+                  child: const WardEyebrow(
+                    CaptainsLogCopy.comingTitle,
+                    key: Key('captains_log_coming'),
+                    padding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+              for (final entry in coming) _card(entry),
+            ],
             // AS3b-2: the suggestions turned off (dark).
             if (ProposalsFlag.enabled) const StoppedProposals(),
           ],

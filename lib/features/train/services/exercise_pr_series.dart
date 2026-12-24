@@ -7,11 +7,12 @@
 // exercises and in the unit of the PR list it is given. The chart can therefore
 // never peak above the PR, and peaks AT it whenever the PR's own row has a day.
 //
-// Pure: no Hive access, no Riverpod. Aggregate reads go through the
+// Pure but for one switch (`isAssistedLift`): no box of rows, no Riverpod. Aggregate reads go through the
 // `WorkoutReadService` statics; this file never reads a per-row distance,
 // a row type stamp or a top-level reps total itself.
 
 import 'package:icanbefitter/core/services/workout_read_service.dart';
+import 'package:icanbefitter/core/utils/assisted_lift.dart';
 
 import '../repositories/workout_repository.dart' show ExercisePR;
 
@@ -51,7 +52,8 @@ typedef ExercisePrRowValue = ({
 
 /// The PR-ranking value of [log], or null when the row has no positive value.
 /// A missing `logging_type` is `weight_reps`. [cardioHasKm] is whether this
-/// row's exercise is in [cardioExercisesWithKm].
+/// row's exercise is in [cardioExercisesWithKm]. An assisted lift has no value
+/// (OI-731): its kilos are the machine's help, and the most help is no record.
 ExercisePrRowValue? exercisePrValueOfRow(
   Map<String, dynamic> log, {
   required bool cardioHasKm,
@@ -65,6 +67,7 @@ ExercisePrRowValue? exercisePrValueOfRow(
   switch (loggingType) {
     case 'weight_reps':
     case 'weighted_bodyweight':
+      if (isAssistedLift('${log['exercise_name']}')) return null;
       value = WorkoutReadService.bestPerSetWeight(log);
       break;
     case 'bodyweight_reps':

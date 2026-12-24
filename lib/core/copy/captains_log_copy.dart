@@ -15,7 +15,52 @@ class CaptainsLogCopy {
 
   static const String chipGood = 'GOOD READING';
   static const String chipStrong = 'STRONG READING';
-  static const String chipNeedsMore = 'NOT ENOUGH DATA YET';
+  static const String chipRough = 'ROUGH READING';
+
+  // ── What's coming (AS4a-2) ──
+  // An entry the log cannot show yet: what it will tell, true whatever it ends
+  // up saying, and how far it is. The needs are handed in from the rules.
+  static const String comingTitle = "WHAT'S COMING";
+
+  static const String trainingTells = 'Which days you usually train.';
+  static String trainingProgress(
+          int sessions, int sessionsNeed, int span, int spanNeed) =>
+      '$sessions of $sessionsNeed training days, covering $span of $spanNeed '
+      'days.';
+  static const String trainingStart = 'Starts with your next session.';
+
+  static const String liftsTells = 'How your main lifts are moving.';
+  static const String weightTells =
+      'Which way your weight is moving, over weeks instead of days.';
+  static const String burnTells =
+      'About how many calories keep your weight level, by your own logs.';
+  static const String loggingTells = 'How many days you log your food.';
+
+  static const String proteinTells =
+      'How your protein spreads over your meals.';
+  static String proteinProgress(int have, int need) =>
+      '$have of $need full days of food.';
+  static const String proteinStart = 'Starts with your next full day of food.';
+
+  static const String foodsTells = 'What you eat most often at each meal.';
+  static String foodsProgress(int have, int need, String slot) =>
+      '$have of $need days with ${slot == 'snacks' ? 'snack' : slot} foods '
+      'logged.';
+  // Today's meals count from tomorrow.
+  static const String foodsStart =
+      'Starts the day after you log the foods of a meal.';
+
+  static const String sleepTells = 'How long you usually sleep.';
+  static String sleepProgress(int have, int need) => '$have of $need nights.';
+  static const String stepsTells = 'How much you usually walk.';
+  static String stepsProgress(int have, int need) =>
+      '$have of $need days with steps.';
+
+  // ── Home's one word about a log that is still empty (AS4a-2) ──
+  static const String introTitle = "YOUR CAPTAIN'S LOG";
+  static const String introLine =
+      'It learns from what you log. Open it to see what is coming and how far '
+      'it is.';
 
   // ── Home's notice (AS2c): which entries are new, never a value ──
   static const String newsTitle = "NEW IN YOUR CAPTAIN'S LOG";
@@ -109,6 +154,75 @@ class CaptainsLogCopy {
   static String weightNeedsMore(int windowDays) =>
       'Needs weigh-ins spread well over the last $windowDays days: at least '
       'four days in the first half, four in the second, one in the last week.';
+
+  // ── Daily burn ──
+  // What the logs say holds the weight, as a range: never advice, never "you
+  // burn" (it is in logged calories), and the line itself says what the number
+  // is. Never a number under the app's calorie floor. The needs
+  // are handed in from daily_burn.dart.
+  static const String burnTitle = 'DAILY BURN';
+  static String burnRange(int from, int to) =>
+      'By your logs, your weight holds at about ${_grouped(from)} to '
+      '${_grouped(to)} kcal a day';
+  static String burnAtMost(int to) =>
+      'By your logs, your weight holds at about ${_grouped(to)} kcal a day or '
+      'less';
+  static String burnDetail({
+    required int foodDays,
+    required int weighInDays,
+    required int windowDays,
+    required String asOfKey,
+    required bool atMost,
+  }) =>
+      'Worked out from '
+      '$foodDays good logging days and $weighInDays weigh-in days in the '
+      '$windowDays days up to ${_dayMonth(asOfKey)}. '
+      '${atMost ? 'This is not your calorie target, and not a limit on what to eat.' : 'This is not your calorie target.'}';
+  static const String burnUnlogged =
+      'Food or drinks that were not logged make this number too low.';
+  static const String burnEarly =
+      'The first weeks are rough; more logging narrows it.';
+  static const String burnWide =
+      'Uneven days keep this wide; steady logging and weigh-ins narrow it.';
+  static const String burnLowDays =
+      'Some of those days hold under half of your usual food. If food is '
+      'missing there, logging it narrows this.';
+  static String burnProgress(int food, int foodNeeded, int ins, int insNeeded) =>
+      '$food of $foodNeeded food days and $ins of '
+      '$insNeeded weigh-ins.';
+  static const String burnFoodDay =
+      'A food day has food at two or more different meals.';
+  static const String burnFromGoal =
+      'Counts from the day your goal was last set.';
+  static const String burnNeedsWeighIn =
+      'Needs a weigh-in from the last 7 days.';
+  static const String burnNeedsWeekend =
+      'Needs food from two weekend days.';
+  static const String burnNeedsSpread =
+      'Enough days, but they need to be spread over more weeks.';
+  static const String burnUneven =
+      'Your days differ too much for a number yet.';
+  static const String burnUnevenDetail =
+      'Whole days of food and steady weigh-ins bring it.';
+  static const String burnTooFast =
+      'Your weight is moving too fast to read a number from your logs.';
+  static const String burnTooFastDetail =
+      'It reads again when the weeks are steadier.';
+  static const String burnDoesNotFit =
+      'Your logs and your weight do not add up to a number.';
+  static const String burnDoesNotFitDetail =
+      'The usual causes are food or drinks that were not logged, or a meal '
+      'logged twice.';
+
+  static const List<String> _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  /// `2026-12-21` as `21 Dec`.
+  static String _dayMonth(String dayKey) =>
+      '${int.parse(dayKey.substring(8, 10))} '
+      '${_months[int.parse(dayKey.substring(5, 7)) - 1]}';
 
   // ── Food logging ──
   static const String loggingTitle = 'FOOD LOGGING';

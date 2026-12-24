@@ -37,6 +37,10 @@ void main() {
     ProposalCopy.t1Ask,
     ProposalCopy.t3Ask,
     ProposalCopy.t4Ask,
+    ProposalCopy.useFormula,
+    ProposalCopy.calorieAsk(2124),
+    ProposalCopy.n6Ask(3),
+    ProposalCopy.r1Ask('12:45 AM'),
   ]) {
     testWidgets('$label stays inside its button at twice the text size',
         (tester) async {

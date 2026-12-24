@@ -323,6 +323,77 @@ void main() {
     });
   });
 
+  // AS4a-1: what the scatter of the weigh-ins says about the rate, and a window
+  // of another length.
+  group('the error of the rate', () {
+    test('weights on a line: none, whatever the rate', () {
+      for (final rate in [-0.5, 0.0, 0.7]) {
+        final t = weightTrend(_ins(_steady(_range(0, 27), kgPerWeek: rate)),
+            todayKey: _today);
+        expect(t.kgPerWeekError, 0.0, reason: '$rate');
+      }
+    });
+
+    test('by hand: 81, 79, 81, 79 on four days of each half', () {
+      final t = weightTrend(
+          _ins({0: 81, 4: 79, 8: 81, 12: 79, 14: 81, 18: 79, 22: 81, 26: 79}),
+          todayKey: _today);
+      // Middle 80, rate 0, gap 14 days. A half: four squares of 1, over 3,
+      // over 4: 1/3. 1.25 x sqrt(2/3) = 1.0206 kg in 2 weeks.
+      expect((t.kgPerWeek, t.centreGapDays), (0.0, 14.0));
+      expect(t.kgPerWeekError, 0.51);
+    });
+
+    test('by hand: scatter in one half, round a falling line', () {
+      // 0.7 kg a week down; day 0 is 0.6 over the line, day 12 as much under.
+      double line(int d) => 80 - 0.1 * d;
+      final t = weightTrend(
+          _ins({
+            0: line(0) + 0.6,
+            4: line(4),
+            8: line(8),
+            12: line(12) - 0.6,
+            for (final d in [14, 18, 22, 26]) d: line(d),
+          }),
+          todayKey: _today);
+      expect((t.kgPerWeek, t.centreGapDays), (-0.7, 14.0));
+      // 2 x 0.36 over 3 over 4 = 0.06. 1.25 x sqrt(0.06) / 2 = 0.1531.
+      expect(t.kgPerWeekError, 0.153);
+    });
+
+    test('set wherever a rate is, and only there', () {
+      final low = weightTrend(_ins(_steady([0, 3, 20, 27])), todayKey: _today);
+      expect(low.confidence, FactConfidence.low);
+      expect((low.kgPerWeek == null, low.kgPerWeekError == null), (false, false));
+      final none = weightTrend(_ins(_steady([0, 20, 27])), todayKey: _today);
+      expect((none.kgPerWeek, none.kgPerWeekError), (null, null));
+    });
+  });
+
+  group('a window of another length', () {
+    test('56 days: its first day, its halves and its full length for high', () {
+      List<(String, double)> daily(int n) => _ins(
+          _steady(_range(56 - n, 55)), length: 56);
+      final t = weightTrend(daily(56), todayKey: _today, windowDays: 56);
+      expect(t.fromKey, _key(0, length: 56));
+      expect((t.earlyDays, t.lateDays, t.centreGapDays), (28, 28, 28.0));
+      expect((t.kgPerWeek, t.confidence), (-0.5, FactConfidence.high));
+      // 40 days of the 56: the goal was set then.
+      final cut = weightTrend(daily(56),
+          todayKey: _today, windowDays: 56, sinceKey: _key(16, length: 56));
+      expect(cut.fromKey, _key(16, length: 56));
+      expect((cut.earlyDays, cut.lateDays), (20, 20));
+      expect(cut.confidence, FactConfidence.medium);
+    });
+
+    test('28 is what a reader has that asks for none', () {
+      final ins = _ins(_steady(_range(0, 55)), length: 56);
+      expect(weightTrend(ins, todayKey: _today),
+          weightTrend(ins, todayKey: _today, windowDays: 28));
+      expect(weightTrend(ins, todayKey: _today).earlyDays, 14);
+    });
+  });
+
   group('confidence', () {
     WeightTrend at(Iterable<int> early, Iterable<int> late,
             {int length = 28}) =>
@@ -401,6 +472,7 @@ void main() {
         weightMovementOf((
           confidence: c,
           kgPerWeek: rate,
+          kgPerWeekError: 0.05,
           nowKg: now,
           earlyDays: 4,
           lateDays: 4,

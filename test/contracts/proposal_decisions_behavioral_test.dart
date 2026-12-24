@@ -258,10 +258,14 @@ void main() {
     Proposal p(ProposalCode c) =>
         Proposal(code: c, key: 'k', reason: 'r', fullChange: 'f');
     final all = [p(ProposalCode.n1), p(_fx)];
-    expect(raisable(all, pulled: false, pro: true).map((p) => p.code), [_fx]);
-    expect(raisable(all, pulled: true, pro: true).map((p) => p.code),
-        [ProposalCode.n1, _fx]);
-    expect(raisable(all, pulled: true, pro: false).map((p) => p.code), [_fx]);
+    List<ProposalCode> raised({required bool pulled, required bool pro}) => [
+          for (final p in raisable(all,
+              pulled: pulled, pro: pro, firstCorrectionFree: false))
+            p.code,
+        ];
+    expect(raised(pulled: false, pro: true), [_fx]);
+    expect(raised(pulled: true, pro: true), [ProposalCode.n1, _fx]);
+    expect(raised(pulled: true, pro: false), [_fx]);
     final src = File('lib/features/profile/providers/proposals_provider.dart')
         .readAsStringSync()
         .replaceAll(RegExp(r'\s+'), ' ');

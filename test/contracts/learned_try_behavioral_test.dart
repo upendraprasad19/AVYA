@@ -18,6 +18,7 @@ import 'package:icanbefitter/features/train/providers/preview_plan_provider.dart
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/progression_resolver.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -110,6 +111,24 @@ void main() {
   test('the heaviest set is the base, with its own reps', () async {
     await _log(_bench, 3, [(20, 12), (60, 8)]);
     expect(_try(), '60.0 x 9 hold', reason: 'the warm-up is not the base');
+  });
+
+  test("the plan's own reps done: the number the plan would start from (OI-730)",
+      () async {
+    await _log(_bench, 3, [(20, 12), (40, 10), (40, 10)]);
+    await HiveService.instance.workoutBox.put('schedule_${istDateStr(_ago(3))}', {
+      'type': 'workout',
+      'exercises': [
+        {'exercise_name': _bench, 'reps': '10'},
+      ],
+    });
+    Map<String, double> plan() => ProgressionResolver.resolve(
+        phase: 2, exerciseNames: [_bench], repRanges: {_bench: '8-12'});
+    expect(_try(), '42.5 x 10 progress');
+    expect(plan(), {_bench: 42.5});
+    await HiveService.instance.configBox
+        .put('disable_prescribed_reps_progress', true);
+    expect(_try(), '40.0 x 11 hold');
   });
 
   test('a ramp is judged on its heaviest set; two such days back off',

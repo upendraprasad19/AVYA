@@ -19,8 +19,10 @@
 
 import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
+import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 
-/// The nine arguments of the calorie formula, nothing else.
+/// The nine arguments of the calorie formula, and the user's own correction of
+/// its burn while that is in force (AS4a-3).
 class TargetInputs {
   const TargetInputs({
     required this.weightKg,
@@ -32,6 +34,7 @@ class TargetInputs {
     required this.pacePreference,
     this.targetWeightKg,
     this.bodyFatPercent,
+    this.burn,
   });
 
   final double weightKg;
@@ -43,6 +46,7 @@ class TargetInputs {
   final String pacePreference;
   final double? targetWeightKg;
   final double? bodyFatPercent;
+  final BurnCorrection? burn;
 }
 
 /// The targets for [i]. The only caller of the formula in lib/
@@ -58,7 +62,44 @@ NutritionTargets targetsFor(TargetInputs i) {
     pacePreference: i.pacePreference,
     targetWeightKg: i.targetWeightKg,
     bodyFatPercent: i.bodyFatPercent,
+    tdeeKcal: _correctedTdee(i),
   );
+}
+
+/// What the formula alone says [i] burns, unrounded; null where it has no
+/// answer. The number a burn learned from the logs is compared with.
+double? formulaTdeeFor(TargetInputs i) => BmrCalculator.formulaTdee(
+      weightKg: i.weightKg,
+      heightCm: i.heightCm,
+      age: i.age,
+      gender: i.gender,
+      activityLevel: i.activityLevel,
+      bodyFatPercent: i.bodyFatPercent,
+    );
+
+/// The burn [i]'s correction asks for, or null for the formula's own.
+///
+/// What was learned is this user's burn, not an error of one formula. So the
+/// percent stands on the activity level and the base it was learned on: an
+/// extra training day or a first body fat value does not move it by a whole
+/// step of the formula. It never leaves today's formula by more than the cap.
+double? _correctedTdee(TargetInputs i) {
+  final burn = i.burn;
+  if (burn == null) return null;
+  final formula = formulaTdeeFor(i);
+  final basis = BmrCalculator.formulaTdee(
+    weightKg: i.weightKg,
+    heightCm: i.heightCm,
+    age: i.age,
+    gender: i.gender,
+    activityLevel: burn.activityLevel,
+    // Without a body fat value the formula can use this is Mifflin's number.
+    bodyFatPercent: burn.katch ? i.bodyFatPercent : null,
+  );
+  if (formula == null || basis == null) return null;
+  const cap = kBurnCorrectionMaxPct / 100;
+  return (basis * (1 + burn.pct / 100))
+      .clamp(formula * (1 - cap), formula * (1 + cap));
 }
 
 /// Which site's rules [targetInputsFromProfile] applies.
@@ -158,6 +199,11 @@ TargetInputs? _derivationInputs(
     targetWeightKg:
         targetWeight != null && targetWeight > 0 ? targetWeight : null,
     bodyFatPercent: bodyFat,
+    burn: burnCorrectionInForce(
+      storedBurnCorrection(
+          profile['burn_correction_pct'], profile['burn_correction_basis']),
+      lifestyle: lifestyle,
+    ),
   );
 }
 
@@ -188,6 +234,11 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile, DateTime now) 
       pacePreference: (profile['pace_preference'] as String?) ?? 'balanced',
       bodyFatPercent: bodyFat,
       targetWeightKg: (profile['target_weight_kg'] as num?)?.toDouble(),
+      burn: burnCorrectionInForce(
+        storedBurnCorrection(
+            profile['burn_correction_pct'], profile['burn_correction_basis']),
+        lifestyle: profile['lifestyle_activity'],
+      ),
     );
   }
   return null;

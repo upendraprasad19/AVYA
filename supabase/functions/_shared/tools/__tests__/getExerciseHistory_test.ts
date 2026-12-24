@@ -247,11 +247,11 @@ Deno.test("getExerciseHistory — B-pass B4: a cut read with no session in the w
 
 // ── OI-538 Landing 4e-ii-a1: the app's volume rule (the sum over the session's sets) ─────────────────────────────
 
-const setOf = async (date: string, set_number: number, weight_kg: number, reps: number) => ({
+const setOf = async (date: string, set_number: number, weight_kg: number, reps: number, exercise_id = "Bench Press") => ({
   id: `${date}-${set_number}`,
   user_id: "u1",
   workout_log_id: await workoutLogIdForDate(date),
-  exercise_id: "Bench Press",
+  exercise_id,
   set_number,
   weight_kg,
   reps,
@@ -317,4 +317,42 @@ Deno.test("getExerciseHistory — an exercise never logged keeps the spelling ad
   const r = await getExerciseHistoryTool.handler!(mkCtx(sb), { exerciseId: "Bench Press", weeks: 4 });
   assertEquals(r.notes.some((n) => n.includes("Check the spelling")), true);
   assertEquals(r.notes.some((n) => n.startsWith("First log")), false);
+});
+
+// OI-731: the kilos of an assisted machine are its help.
+Deno.test("getExerciseHistory: an assisted lift has no best and no change, and says what its kilos are", async () => {
+  const over = { exercise_id: "Assisted Pull Up", exercise_name: "Assisted Pull Up", logging_type: "weight_reps" };
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await row(W[13], { id: 5, weight_kg: 45, ...over }),
+      await row(W[20], { id: 1, weight_kg: 50, ...over }),
+      await row(W[27], { id: 2, weight_kg: 60, ...over }),
+    ],
+    // The summary row holds the most help of the day, here the warm-up; the hardest set is the least above 0.
+    workout_log_sets: [
+      await setOf(W[20], 1, 50, 10, "Assisted Pull Up"),
+      await setOf(W[20], 2, 45, 8, "Assisted Pull Up"),
+      await setOf(W[27], 1, 60, 12, "Assisted Pull Up"),
+      await setOf(W[27], 2, 40, 8, "Assisted Pull Up"),
+      await setOf(W[27], 3, 0, 5, "Assisted Pull Up"),
+    ],
+  });
+  const r = await getExerciseHistoryTool.handler!(mkCtx(sb), { exerciseId: "Assisted Pull Up", weeks: 4 });
+  assertEquals([r.total_sessions, r.current_weight_kg, r.best_weight_kg, r.weight_change_kg], [3, 40, null, null]);
+  // A day whose sets are not known says nothing, never the most help.
+  assertEquals(r.history.map((h) => h.weight_kg), [null, 45, 40]);
+  assertEquals([r.pr_value, r.best_in_window_value], [null, null]);
+  assertEquals(r.notes.filter((n) => n.includes("less help is harder")).length, 1);
+
+  // Logged by its reps alone, as the library's band-assisted lifts: a normal lift.
+  const byReps = { exercise_id: "Band Assisted Dip", exercise_name: "Band Assisted Dip", logging_type: "bodyweight_reps" };
+  const reps = fakeSb({ workout_log_exercises: [await row(W[27], { id: 4, weight_kg: null, ...byReps })] });
+  const r2 = await getExerciseHistoryTool.handler!(mkCtx(reps.sb), { exerciseId: "Band Assisted Dip", weeks: 4 });
+  assertEquals(r2.total_sessions, 1);
+  assertEquals(r2.notes.filter((n) => n.includes("less help")).length, 0);
+
+  const plain = fakeSb({ workout_log_exercises: [await row(W[27], { id: 3, logging_type: "weight_reps" })] });
+  const p = await getExerciseHistory(plain.sb);
+  assertEquals(p.best_weight_kg, 60);
+  assertEquals(p.notes.filter((n) => n.includes("less help")).length, 0);
 });

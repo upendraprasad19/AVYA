@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_address.dart';
 import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart'
@@ -22,13 +23,18 @@ import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
 import 'package:icanbefitter/features/train/services/session_length.dart'
     show kFromMinutesKey;
 import 'package:icanbefitter/features/train/services/training_days_mover.dart';
+import 'package:icanbefitter/features/train/services/usual_start.dart'
+    show kWasTimeKey;
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/profile_provider.dart' show userProfileProvider;
+import '../providers/profile_surface_invalidation.dart';
 import '../providers/proposal_decisions_provider.dart';
 import '../providers/proposals_provider.dart';
+import '../services/burn_correction.dart' show BurnCorrectionWrite;
+import '../services/burn_correction_accepts.dart';
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_engine.dart';
 import 'proposal_card.dart';
@@ -66,11 +72,14 @@ class ProposalCards extends ConsumerWidget {
                     ? ProposalCopy.moving
                     : ProposalCopy.saving,
                 onDecide: (code, key, kind, {variant}) {
+                  final payload = variant == ProposalVariant.gentle
+                      ? p.gentlePayload ?? p.payload
+                      : p.payload;
                   bool record() {
                     final done = decisions.decide(code, key, kind,
                         variant: variant,
                         payload: kind == ProposalDecisionKind.accepted
-                            ? p.payload
+                            ? payload
                             : const {});
                     if (done && kind == ProposalDecisionKind.stop) {
                       // The way back is on another screen than Home.
@@ -79,10 +88,28 @@ class ProposalCards extends ConsumerWidget {
                     return done;
                   }
 
-                  // A no is never gated, nor is a card open to everyone.
-                  if (kind != ProposalDecisionKind.accepted ||
-                      !needsWeeklyCheck(code)) {
-                    return record();
+                  // A no changes nothing and is never gated.
+                  if (kind != ProposalDecisionKind.accepted) return record();
+                  FutureOr<bool> accept() => switch (code) {
+                        ProposalCode.n2 || ProposalCode.n5 =>
+                          _setCalories(context, p, payload, record),
+                        ProposalCode.n6 => _recordAndSay(
+                            context, record, ProposalCopy.n6Done),
+                        ProposalCode.t1 => _moveDays(context, p, record),
+                        ProposalCode.t2 => _planShorter(context, p, record),
+                        ProposalCode.r1 => _setUsualTime(context, p, record),
+                        ProposalCode.n3 => _openNewPlan(context, record,
+                            ProposalCopy.n3Done(proteinMealOfKey(p.key)!)),
+                        ProposalCode.n4 => _openNewPlan(
+                            context, record, ProposalCopy.n4Done),
+                        _ => record(),
+                      };
+                  // What a user without PRO gets asks no gate.
+                  if (availableTo(code,
+                      pro: false,
+                      firstCorrectionFree: firstCorrectionIsFree(
+                          ref.read(proposalDecisionsProvider)))) {
+                    return accept();
                   }
                   // PRO may have run out since the card was drawn. The gate
                   // answers before it returns: this key is not one the server
@@ -90,15 +117,7 @@ class ProposalCards extends ConsumerWidget {
                   FutureOr<bool> recorded = false;
                   unawaited(ref.read(subscriptionServiceProvider).gateAndVerify(
                         AppConstants.featureWeeklyCheck,
-                        onPro: () => recorded = switch (code) {
-                          ProposalCode.t1 => _moveDays(context, p, record),
-                          ProposalCode.t2 => _planShorter(context, p, record),
-                          ProposalCode.n3 => _openNewPlan(context, record,
-                              ProposalCopy.n3Done(proteinMealOfKey(p.key)!)),
-                          ProposalCode.n4 => _openNewPlan(
-                              context, record, ProposalCopy.n4Done),
-                          _ => record(),
-                        },
+                        onPro: () => recorded = accept(),
                         onFree: () {
                           if (!context.mounted) return;
                           showPaywallSheet(context,
@@ -131,6 +150,14 @@ bool _recordAfter(
   return recorded;
 }
 
+/// N6: nothing changes but the record; the line says where the days are counted.
+bool _recordAndSay(
+    BuildContext context, bool Function() record, String done) {
+  if (!record()) return false;
+  if (context.mounted) showProposalLine(context, done);
+  return true;
+}
+
 /// N3 and N4: the record, then the Diet Plan with a new plan: with a saved one
 /// the tap would otherwise show nothing.
 bool _openNewPlan(
@@ -143,29 +170,115 @@ bool _openNewPlan(
   return true;
 }
 
-/// T2: the profile's session length first, then the record. Nothing happens
-/// when the length is no longer the one the card spoke of: changed by hand, or
-/// a tap on the card's other place came first.
-Future<bool> _planShorter(
-    BuildContext context, Proposal p, bool Function() record) async {
+/// One answer of the profile first, then the record. [change] decides on the
+/// stored profile: null, and nothing happens, when the answer is no longer the
+/// one the card spoke of: changed by hand, or a tap on the card's other place
+/// came first.
+Future<bool> _changeProfile(
+    BuildContext context, Proposal p, bool Function() record,
+    {required Map<String, dynamic>? Function(Map<String, dynamic>) change,
+    required String notSaved}) async {
   final owner = HiveUserSession.currentOwnerFullId;
   if (owner == null) return false;
   final container = ProviderScope.containerOf(context, listen: false);
-  final from = p.payload[kFromMinutesKey], to = p.payload[kProposalValueKey];
   final bool wrote;
   try {
     wrote = await container.read(userProfileProvider.notifier).updateProfileIf(
-          (profile) => SessionBudget.initialSessionDuration(profile) == from
-              ? {'session_duration_minutes': to}
-              : null,
+          change,
           stillOwner: () => HiveUserSession.currentOwnerFullId == owner,
         );
   } catch (_) {
     // The write service reported it.
-    if (context.mounted) showProposalLine(context, ProposalCopy.notSaved);
+    if (context.mounted) showProposalLine(context, notSaved);
     return false;
   }
   return wrote && _recordAfter(container, p, record);
+}
+
+/// T2: the profile's session length.
+Future<bool> _planShorter(
+    BuildContext context, Proposal p, bool Function() record) {
+  final from = p.payload[kFromMinutesKey], to = p.payload[kProposalValueKey];
+  return _changeProfile(context, p, record,
+      change: (profile) => SessionBudget.initialSessionDuration(profile) == from
+          ? {'session_duration_minutes': to}
+          : null,
+      notSaved: ProposalCopy.notSaved);
+}
+
+/// R1: the usual training time, in the shape Edit Profile writes.
+Future<bool> _setUsualTime(
+    BuildContext context, Proposal p, bool Function() record) async {
+  final to = clockOf(p.payload[kProposalValueKey]);
+  if (to == null) return false;
+  final done = await _changeProfile(context, p, record,
+      change: (profile) =>
+          clockOf(profile['preferred_workout_time']) == p.payload[kWasTimeKey]
+              ? {'preferred_workout_time': to}
+              : null,
+      notSaved: ProposalCopy.r1NotSaved);
+  if (done && context.mounted) {
+    showProposalLine(context, ProposalCopy.r1Done(clockWords(to)));
+  }
+  return done;
+}
+
+/// N2 and N5: the calorie target first, then the record. Nothing happens when
+/// another correction than the one the card spoke of is stored by now.
+Future<bool> _setCalories(BuildContext context, Proposal p,
+    Map<String, dynamic> payload, bool Function() record) async {
+  final owner = HiveUserSession.currentOwnerFullId;
+  if (owner == null) return false;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final BurnCorrectionWrite outcome;
+  try {
+    final answer =
+        await container.read(userProfileProvider.notifier).setBurnCorrection(
+              payload[kProposalValueKey] as int,
+              basis: payload[kCorrectionBasisKey] as String?,
+              expected: payload[kWasPctKey] as int,
+              stillOwner: () => HiveUserSession.currentOwnerFullId == owner,
+            );
+    outcome = answer.outcome;
+  } catch (_) {
+    // The write service reported it.
+    if (context.mounted) showProposalLine(context, ProposalCopy.calorieNotSaved);
+    return false;
+  }
+  void say(String line) {
+    if (context.mounted) showProposalLine(context, line);
+  }
+
+  switch (outcome) {
+    case BurnCorrectionWrite.otherUser:
+      return false;
+    case BurnCorrectionWrite.changedSince:
+      say(ProposalCopy.calorieChanged);
+      return false;
+    case BurnCorrectionWrite.refused:
+      say(ProposalCopy.calorieNotSaved);
+      return false;
+    case BurnCorrectionWrite.written:
+      break;
+    case BurnCorrectionWrite.unchanged:
+      // Stored already: by an accept in the log (another phone's), or by a tap
+      // whose record did not follow.
+      final last =
+          lastCalorieAccept(container.read(proposalDecisionsProvider))?.payload;
+      if (last != null &&
+          last[kProposalValueKey] == payload[kProposalValueKey] &&
+          last[kCorrectionBasisKey] == payload[kCorrectionBasisKey]) {
+        return true;
+      }
+  }
+  invalidateProfileDerivedSurfaces(container.invalidate,
+      source: 'burn_correction');
+  final now = container.read(userProfileProvider)['daily_calories'];
+  if (now is num && now.isFinite) {
+    say(ProposalCopy.calorieDone(now.round(),
+        onFormula: payload[kProposalValueKey] == 0));
+  }
+  return _recordAfter(container, p, record);
 }
 
 /// T1: the sessions move first, and only a finished move is recorded, so the

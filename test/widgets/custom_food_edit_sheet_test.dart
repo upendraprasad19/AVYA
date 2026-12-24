@@ -29,6 +29,8 @@ import 'package:icanbefitter/features/nutrition/widgets/your_foods_section.dart'
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
+import '../helpers/pump_until.dart';
+
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
   _FakePathProvider(this._tmp);
@@ -184,9 +186,8 @@ void main() {
     await tester.enterText(keyed('custom_food_calories'), '120'); // per serving
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save changes'));
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
-    await tester.pumpAndSettle();
+    await pumpUntil(tester, () => find.text('Edit Custom Food').evaluate().isEmpty,
+        what: 'the save');
     final box = HiveService.instance.customBox;
     final foodKeys = box.keys
         .whereType<String>()
@@ -213,9 +214,8 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), ' amla juice ');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save changes'));
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
-    await tester.pumpAndSettle();
+    await pumpUntil(tester, () => keyed('custom_food_error').evaluate().isNotEmpty,
+        what: 'the save');
     expect(find.byKey(const Key('custom_food_error')), findsOneWidget);
     expect(
         tester
@@ -231,9 +231,8 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), 'Mango Lassi Sweet');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save changes'));
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
-    await tester.pumpAndSettle();
+    await pumpUntil(tester, () => find.text('Edit Custom Food').evaluate().isEmpty,
+        what: 'the save');
     expect((box.get('custom_food_$_u2') as Map)['name'], 'Mango Lassi Sweet',
         reason: 'the second Save went through');
     expect(find.text('Edit Custom Food'), findsNothing);
@@ -266,9 +265,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(() => box.delete('custom_food_$_u3'));
     await tester.tap(find.text('Save changes'));
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
-    await tester.pumpAndSettle();
+    await pumpUntil(tester, () => keyed('custom_food_error').evaluate().isNotEmpty,
+        what: 'the save');
     expect(
         tester
             .widget<Text>(find.byKey(const Key('custom_food_error')))
@@ -293,9 +291,8 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save Custom Food'));
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
-    await tester.pumpAndSettle();
+    await pumpUntil(tester, () => find.text('Save Custom Food').evaluate().isEmpty,
+        what: 'the save');
     final created = box.keys
         .whereType<String>()
         .map((k) => Map<String, dynamic>.from(box.get(k) as Map))

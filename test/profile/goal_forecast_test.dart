@@ -22,6 +22,7 @@ WeightTrend _trend({
     (
       confidence: confidence,
       kgPerWeek: rate,
+      kgPerWeekError: rate == null ? null : 0.05,
       nowKg: now,
       earlyDays: 4,
       lateDays: 4,
