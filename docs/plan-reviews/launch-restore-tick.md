@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/29a72207f-review.md
 ---
 
 # Plan-review record: the launch restore tells the screens when it is over (OI-728)
