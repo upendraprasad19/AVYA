@@ -4,9 +4,13 @@
  * BUILT SWITCHED OFF: `PROGRESS_REVIEW_BUILT` is false, so every signed-in call answers `{status: "disabled"}`.
  *
  * Triggers: the app, when the user asks for a review (none yet: AS6e).
- * Input:  { contract_version, findings: [{code, values}], safety_flags: [] }   (contract.ts)
+ * Input:  { contract_version, ask, for_user, findings: [{code, values}], safety_flags: [] }   (contract.ts)
  * Output: { status: "ready", stored, review } | { status: "insufficient_data", reduced? } | { status: "disabled" }
- *     or: { error: <code>, request_id: <8-hex> }   (400 / 401 / 405 / 500 / 503)
+ *     or, asked for the `status`: { status: "state", reduced: true } |
+ *         { status: "state", reduced: false, period: "free_lifetime" | "pro_YYYY-MM", done, review }: `review` = the
+ *         stored one of this period (`done`), else the newest one or null
+ *     or, asked for a `review` that would be a free user's one: { status: "confirm_free" }, nothing stored
+ *     or: { error: <code>, request_id: <8-hex> }   (400 / 401 / 405 / 409 / 500 / 503)
  *
  * One review for life for a free user, one per IST month for a PRO user: UNIQUE (user_id, period_key) in
  * `progress_reviews`, one insert that does nothing on a conflict, then the stored row is what everybody gets.
@@ -119,6 +123,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const today = istDateStr(now);
     const parsed = parseRequest(body, today);
     if (!parsed.ok) return answer(400, { error: parsed.error }, parsed.error);
+    // The app's token is the one of the moment it sends: after a change of account the logs are somebody else's.
+    if (parsed.forUser !== userId) return answer(409, { error: "other_user" }, "other_user");
+    facts.ask = parsed.ask;
     facts.codes = parsed.findings.map((f) => f.code);
     facts.dropped = parsed.dropped;
 
@@ -136,12 +143,23 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
     facts.reduced = !safe;
     facts.flags = parsed.flags.length;
-    if (!safe) return unstored(parsed.findings, true, answer);
+    if (!safe) {
+      return parsed.ask === "status"
+        ? answer(200, { status: "state", reduced: true }, "state")
+        : unstored(parsed.findings, true, answer);
+    }
 
     const state = await readProState(deps.client, userId, now);
     if (state === "unknown") return answer(503, { error: "try_later" }, "tier_unknown");
     const periodKey = periodKeyOf(state === "pro", today);
     facts.period = state;
+
+    if (parsed.ask === "status") {
+      const own = await readStored(deps.client, userId, periodKey);
+      facts.done = own !== null;
+      const review = own ?? await readStored(deps.client, userId);
+      return answer(200, { status: "state", reduced: false, period: periodKey, done: own !== null, review }, "state");
+    }
 
     const stored = await readStored(deps.client, userId, periodKey);
     if (stored) return answer(200, { status: "ready", stored: true, review: stored }, "already_stored");
@@ -149,6 +167,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (Object.values(parsed.dropped).some((n) => n > 0)) return unstored(parsed.findings, false, answer);
     const review = composeReview(parsed.findings, { reduced: false });
     if (!review) return answer(200, { status: "insufficient_data" }, "insufficient_data");
+    // The one review for life is spent only with a yes, whatever the phone believed the user's plan to be.
+    if (state === "free" && parsed.ask !== "free_review") return answer(200, { status: "confirm_free" }, "confirm_free");
 
     const { error: writeError } = await deps.client
       .from("progress_reviews")
@@ -179,13 +199,12 @@ function unstored(
     : answer(200, { status: "insufficient_data", ...(reduced ? { reduced: true } : {}) }, "insufficient_data");
 }
 
-async function readStored(client: Client, userId: string, periodKey: string): Promise<Record<string, unknown> | null> {
-  const { data, error } = await client
-    .from("progress_reviews")
-    .select("id, period_key, review, created_at")
-    .eq("user_id", userId)
-    .eq("period_key", periodKey)
-    .limit(1);
+/** The stored review of a period; without one, the newest of the user. */
+async function readStored(client: Client, userId: string, periodKey?: string): Promise<Record<string, unknown> | null> {
+  const own = client.from("progress_reviews").select("id, period_key, review, created_at").eq("user_id", userId);
+  const { data, error } = await (periodKey === undefined
+    ? own.order("created_at", { ascending: false }).limit(1)
+    : own.eq("period_key", periodKey).limit(1));
   if (error) throw new StoreError(`read ${error.code ?? "failed"}`);
   const row = data?.[0];
   return row ? { ...row.review, id: row.id, period_key: row.period_key, created_at: row.created_at } : null;

@@ -608,7 +608,10 @@ class SupabaseService {
       'daily-snapshot' ||
       'restore-user-snapshot' ||
       'verify-subscription' ||
-      'get-community-review-items' =>
+      'get-community-review-items' ||
+      // Asking where a user stands; a request for a review is never sent again
+      // (`spendsQuotaPerCall`).
+      'progress-review' =>
         FunctionRetryKind.gentle,
       'create-razorpay-order' ||
       'redeem-referral' ||

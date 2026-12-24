@@ -46,7 +46,7 @@ export const CATALOGUE: Record<string, CodeSpec> = {
     text: "You have reached your goal weight.",
     next: "Hold here for a while before you choose the next goal.",
   },
-  goal_held: { kind: "win", group: "goal", values: {}, text: "You are holding your weight where you want it." },
+  goal_held: { kind: "win", group: "goal", values: {}, text: "You are close to the weight you want to hold." },
   goal_on_track: {
     kind: "win",
     group: "goal",
@@ -65,30 +65,32 @@ export const CATALOGUE: Record<string, CodeSpec> = {
     kind: "win",
     group: "days",
     values: { days: { type: "weekdays" } },
-    text: "You have a steady training rhythm: {{days}}.",
-    next: "Protect your training days: {{days}}.",
+    text: "Your usual training days: {{days}}.",
+    next: "Keep your training days as fixed as they are now.",
   },
   logging_good: {
     kind: "win",
     group: "logging",
     values: { good_days: { type: "int", min: 0, max: 366 }, window_days: { type: "int", min: 1, max: 366 } },
-    text: "You logged your food well on {{good_days}} of {{window_days}} days.",
+    // The fact: food at two meals or more. That is no full day of food.
+    text: "On {{good_days}} of {{window_days}} days you logged more than a single meal.",
   },
-  protein_even: { kind: "win", group: "protein", values: {}, text: "All your main meals bring enough protein." },
+  // The mean of the full days, not of each day or meal.
+  protein_even: { kind: "win", group: "protein", values: {}, text: "On average, your days of food bring enough protein." },
   goal_behind: {
     kind: "watchout",
     group: "goal",
     values: { date: { type: "date", optional: true } },
-    text: "At your current pace you will reach your goal around {{date}}. That is later than you planned.",
-    text_without: "You are moving toward your goal, slower than you planned.",
-    next: "Stay with your plan and keep logging, so the next review can say more.",
+    text: "At your current pace you will reach your goal around {{date}}. That is later than your plan.",
+    text_without: "You are moving toward your goal, slower than your plan.",
+    next: "Stay with your plan and keep logging.",
   },
   goal_not_moving: {
     kind: "watchout",
     group: "goal",
     values: {},
     text: "Your weight has not moved toward your goal yet.",
-    next: "Stay with your plan and keep logging, so the next review can say more.",
+    next: "Stay with your plan and keep logging.",
   },
   goal_drifted: {
     kind: "watchout",
@@ -108,14 +110,14 @@ export const CATALOGUE: Record<string, CodeSpec> = {
     kind: "watchout",
     group: "protein",
     values: { slot: { type: "slot" } },
-    text: "Your {{slot}} is often short of protein.",
+    text: "On average, your days of food are short of protein, and your {{slot}} brings the least.",
     next: "Add a protein food to your {{slot}}.",
   },
   logging_thin: {
     kind: "watchout",
     group: "logging",
     values: { good_days: { type: "int", min: 0, max: 366 }, window_days: { type: "int", min: 1, max: 366 } },
-    text: "Your food log was complete on {{good_days}} of {{window_days}} days, so it can only tell you a part.",
+    text: "You logged more than a single meal on {{good_days}} of {{window_days}} days, so this review can only say part of the story.",
     next: "Log your main meals on the day you have them.",
   },
   lift_steady: {
@@ -173,8 +175,15 @@ export interface Dropped {
   too_many_lifts: number;
 }
 
+/**
+ * What the app asks for (AS6e-1b): where the user stands, a review, or a review with the user's yes to spending the one a
+ * free user has.
+ */
+export const ASKS = ["status", "review", "free_review"] as const;
+export type Ask = typeof ASKS[number];
+
 export type ParsedRequest =
-  | { ok: true; findings: Finding[]; flags: string[]; dropped: Dropped }
+  | { ok: true; ask: Ask; forUser: string; findings: Finding[]; flags: string[]; dropped: Dropped }
   | { ok: false; error: "bad_request" | "unsupported_version" | "no_findings" | "bad_finding" };
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -268,17 +277,21 @@ function cleanFinding(code: string, values: unknown, today: string): Finding | n
  * counted, and the rest goes on. [today] is the IST day.
  */
 export function parseRequest(body: unknown, today: string): ParsedRequest {
-  if (!isObject(body) || !hasExactly(body, ["contract_version", "findings", "safety_flags"])) {
-    return { ok: false, error: "bad_request" };
-  }
+  if (!isObject(body) || !Object.hasOwn(body, "contract_version")) return { ok: false, error: "bad_request" };
+  // Before the other keys: another version can have others.
   if (body.contract_version !== CONTRACT_VERSION) return { ok: false, error: "unsupported_version" };
+  const ask = ASKS.find((a) => a === body.ask);
+  if (
+    !hasExactly(body, ["contract_version", "ask", "for_user", "findings", "safety_flags"]) || !ask || typeof body.for_user !== "string"
+  ) return { ok: false, error: "bad_request" };
   const flags = body.safety_flags;
   if (
     !Array.isArray(flags) || new Set(flags).size !== flags.length ||
     !flags.every((f) => (SAFETY_FLAGS as readonly unknown[]).includes(f))
   ) return { ok: false, error: "bad_request" };
   if (!Array.isArray(body.findings) || body.findings.length > MAX_FINDINGS) return { ok: false, error: "bad_request" };
-  if (body.findings.length === 0) return { ok: false, error: "no_findings" };
+  if (ask === "status" && body.findings.length > 0) return { ok: false, error: "bad_request" };
+  if (ask !== "status" && body.findings.length === 0) return { ok: false, error: "no_findings" };
   for (const f of body.findings) {
     if (!isObject(f) || !hasExactly(f, ["code", "values"]) || typeof f.code !== "string" || !Object.hasOwn(CATALOGUE, f.code)) {
       return { ok: false, error: "bad_finding" };
@@ -314,5 +327,5 @@ export function parseRequest(body: unknown, today: string): ParsedRequest {
     groups.add(group);
     findings.push(finding);
   }
-  return { ok: true, findings, flags: flags as string[], dropped };
+  return { ok: true, ask, forUser: body.for_user, findings, flags: flags as string[], dropped };
 }

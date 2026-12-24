@@ -1,0 +1,675 @@
+// AS6e-1c (plan docs/plans/athlete-state-as6e1b-review-app.md): from the rows a
+// user has on the phone to what the server is asked, over the real
+// `callFunction` and HTTP, and what the app makes of the answer.
+@Timeout(Duration(minutes: 3))
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/day_key.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
+import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/providers/progress_review_inputs_provider.dart';
+import 'package:icanbefitter/features/profile/providers/progress_review_provider.dart';
+import 'package:icanbefitter/features/profile/services/captains_log.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
+import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
+import 'package:icanbefitter/features/profile/services/progress_review_findings.dart';
+import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
+import 'package:icanbefitter/features/profile/services/progress_review_view.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
+
+import '../helpers/captains_log_fixture.dart' show kTargets, mealRow;
+import '../helpers/hive_test_setup.dart';
+
+const _other = '7a1b2c3d-1111-2222-3333-444444444444';
+
+class _Week extends CalendarWeekNotifier {
+  @override
+  List<CalendarDayData> build() => <CalendarDayData>[];
+}
+
+class _Token extends Notifier<String> {
+  @override
+  String build() => kTestUserId;
+  void set(String t) => state = t;
+}
+
+Map<String, dynamic> _review({String? period, bool reduced = false}) => {
+      'contract_version': 1,
+      'reduced': reduced,
+      'findings': [
+        {'id': 'f1', 'code': 'training_days', 'kind': 'win', 'values': {'days': [1]}},
+      ],
+      'wins': [
+        {'finding_id': 'f1', 'text': 'Your usual training days: {{days}}.'},
+      ],
+      'watchouts': <Object>[],
+      'notes': <Object>[],
+      'next_four_weeks': <Object>[],
+      'period_key': ?period,
+      if (period != null) 'created_at': '2027-01-04T06:30:00.000Z',
+    };
+
+Map<String, dynamic> _state(String tier, {bool done = false, String? stored}) =>
+    {
+      'status': 'state',
+      'reduced': false,
+      'period': tier == 'pro' ? 'pro_2027-01' : 'free_lifetime',
+      'done': done,
+      'review': stored == null ? null : _review(period: stored),
+    };
+
+final _written = {
+  'status': 'ready', 'stored': true, 'review': _review(period: 'free_lifetime'), //
+};
+
+void main() {
+  late Directory tmp;
+  late HttpServer server;
+  late ProviderContainer c;
+  final token = NotifierProvider<_Token, String>(_Token.new);
+  // What the server was asked, and what it answers next (the last one stays).
+  final asked = <Map<String, dynamic>>[];
+  final answers = <Object>[];
+  Completer<void>? hold;
+  var restored = true;
+  final events = <String>[];
+  final reports = <String>[];
+
+  String key(int day) => dayKeyOf(DateTime.utc(2027, 1, 4 + day));
+
+  Future<void> setProfile([Map<String, dynamic> more = const {}]) {
+    final p = {
+      'current_weight_kg': 80.0,
+      'height_cm': 175.0,
+      'date_of_birth': '2000-06-01',
+      'gender': 'male',
+      'primary_goal': 'lose_fat',
+      'target_weight_kg': 74.0,
+      'lifestyle_activity': 'desk_job',
+      'days_per_week': 4,
+      'pace_preference': 'balanced',
+      ...more,
+    };
+    return HiveService.instance.userBox.put(
+        'profile', {...p, ...?recomputeDerivedTargets(p, now: nowWall())});
+  }
+
+  /// Four weeks: two meals a day, a weigh-in a day losing 0.4 kg a week, and
+  /// eight weeks of training on Mondays and Thursdays.
+  Future<void> live() async {
+    await HiveService.instance.nutritionBox.putAll({
+      for (var d = -28; d < 0; d++) ...{
+        'nlog_l_$d': mealRow(key(d), 'lunch', ['Rice'], kcal: 900, protein: 50),
+        'nlog_d_$d': mealRow(key(d), 'dinner', ['Roti'], kcal: 900, protein: 50),
+      },
+    });
+    await HiveService.instance.healthBox.putAll({
+      for (var d = -27; d < 0; d++)
+        'weight_${key(d)}': {
+          'type': 'weight_log', 'date': key(d), 'weight_kg': 80 - (d + 27) * .057, //
+        },
+    });
+    await HiveService.instance.workoutBox.putAll({
+      for (var w = 1; w <= 8; w++)
+        for (final d in [-7 * w, -7 * w + 3])
+          'wlog_$d': {
+            'type': 'workout_log',
+            'date': key(d),
+            'completed_at': '${key(d)}T19:10:00+05:30',
+          },
+    });
+  }
+
+  Future<void> signIn(String uid) async {
+    final client =
+        SupabaseClient('http://127.0.0.1:${server.port}', 'stub-anon-key');
+    await client.auth.setInitialSession(jsonEncode({
+      'access_token': 'token-of-$uid',
+      'token_type': 'bearer',
+      'expires_in': 3600,
+      'expires_at': DateTime.now()
+              .add(const Duration(hours: 1))
+              .millisecondsSinceEpoch ~/
+          1000,
+      'refresh_token': 'stub-refresh-token',
+      'user': {
+        'id': uid,
+        'aud': 'authenticated',
+        'app_metadata': <String, dynamic>{},
+        'user_metadata': <String, dynamic>{},
+        'created_at': '2026-01-01T00:00:00Z',
+      },
+    }));
+    SupabaseService.clientOverrideForTest = client;
+  }
+
+  setUp(() async {
+    tmp = await setUpHiveForTests();
+    HttpOverrides.global = null;
+    asked.clear();
+    answers.clear();
+    events.clear();
+    reports.clear();
+    hold = null;
+    restored = true;
+    ErrorTelemetry.debugOnLogEventForTests =
+        (op, {message}) => events.add('$op:$message');
+    ErrorTelemetry.debugOnRecordNonFatalForTests =
+        (e, st, {required reason, extra}) => reports.add('$reason $e');
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      final body = await utf8.decoder.bind(req).join();
+      if (!req.uri.path.endsWith('/functions/v1/progress-review')) {
+        req.response.statusCode = 404;
+        return req.response.close();
+      }
+      asked.add(jsonDecode(body) as Map<String, dynamic>);
+      final answer = answers.length > 1 ? answers.removeAt(0) : answers.single;
+      await hold?.future;
+      final (status, data) = answer is (int, Object) ? answer : (200, answer);
+      req.response.statusCode = status;
+      req.response.headers.contentType = ContentType.json;
+      req.response.write(jsonEncode(data));
+      return req.response.close();
+    });
+    await signIn(kTestUserId);
+    SyncService.pausedForSimulation = true;
+    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+    await CaptainsLogFlag.debugSet(true);
+    await ProgressReviewFlag.debugSet(true);
+    setTestClockTo(DateTime.utc(2027, 1, 4, 6, 30)); // a Monday, noon IST
+    await HiveService.instance.userBox.put('target_history', kTargets);
+    await setProfile();
+    await live();
+    c = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+      calendarWeekProvider.overrideWith(_Week.new),
+    ]);
+  });
+
+  tearDown(() async {
+    c.dispose();
+    debugFailCaptainsLogKind = null;
+    debugResetCaptainsLogReports();
+    ErrorTelemetry.debugOnLogEventForTests = null;
+    ErrorTelemetry.debugOnRecordNonFatalForTests = null;
+    SupabaseService.clientOverrideForTest = null;
+    if (hold?.isCompleted == false) hold!.complete();
+    await server.close(force: true);
+    SyncService.pausedForSimulation = false;
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+    HiveUserSession.debugCurrentUidResolverForTests = null;
+    resetTestClock();
+    await tearDownHiveForTests(tmp);
+  });
+
+  /// The facts as they are now. The restore of whoever is signed in is done,
+  /// unless [restored] is false: a change of account takes the marker away.
+  ReviewInputs inputs() {
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(
+        restored ? HiveUserSession.currentOwnerFullId : null);
+    c
+      ..invalidate(progressReviewInputsProvider)
+      ..invalidate(userProfileProvider)
+      ..invalidate(weightHistoryProvider)
+      ..invalidate(nutritionHistoryProvider);
+    return c.read(progressReviewInputsProvider);
+  }
+
+  ReviewView view() => reviewViewOf(inputs(), c.read(progressReviewProvider));
+  Future<void> open() =>
+      c.read(progressReviewProvider.notifier).open(inputs());
+  Future<bool> ask({bool yes = false, String owner = kTestUserId, int? ready}) =>
+      c.read(progressReviewProvider.notifier).ask(inputs(),
+          yes: yes ? (owner: owner, ready: ready ?? view().ready.length) : null);
+  List<Object?> asks() => [for (final a in asked) a['ask']];
+  List<Object?> codes(Map<String, dynamic> request) =>
+      [for (final f in request['findings'] as List) (f as Map)['code']];
+
+  group('the facts', () {
+    test('four weeks of rows: what the server is asked', () async {
+      final read = inputs() as ReviewInputsRead;
+      expect(read.flags, isEmpty);
+      expect((read.profileGap, read.partFailed), (false, false));
+      expect(read.material.parts, {
+        ReviewPart.goal, ReviewPart.trainingDays, ReviewPart.foodLog, //
+        ReviewPart.protein,
+      });
+      answers.add(_state('free'));
+      await open();
+      answers[0] = _written;
+      expect(await ask(yes: true), isTrue);
+      final request = asked.last;
+      expect(request.keys,
+          {'contract_version', 'ask', 'for_user', 'findings', 'safety_flags'});
+      expect(request['for_user'], kTestUserId);
+      expect(request['safety_flags'], isEmpty);
+      expect(codes(request), [
+        'goal_on_track', 'training_days', 'logging_good', 'protein_short', //
+        'weight_down',
+      ]);
+      expect((request['findings'] as List)[1], {
+        'code': 'training_days',
+        'values': {'days': [1, 4]},
+      });
+    });
+
+    test('nothing before the logs are back, and nothing is worked out with the '
+        'switch off', () async {
+      restored = false;
+      expect(inputs(), isA<ReviewInputsWaiting>());
+      restored = true;
+      await ProgressReviewFlag.debugSet(false);
+      expect(inputs(), isA<ReviewInputsWaiting>());
+      await ProgressReviewFlag.debugSet(true);
+      await CaptainsLogFlag.debugSet(false);
+      expect(inputs(), isA<ReviewInputsWaiting>());
+      expect(c.exists(captainsLogProvider), isFalse);
+      answers.add(_state('free'));
+      await open();
+      expect(await ask(yes: true), isFalse);
+      expect(asked, isEmpty);
+    });
+
+    test('a gap in the profile', () async {
+      for (final (more, gap) in <(Map<String, dynamic>, bool)>[
+        ({'date_of_birth': null}, true),
+        ({'height_cm': null}, true),
+        ({'current_weight_kg': null}, false), // there are weigh-ins
+        ({'date_of_birth': '2012-01-01'}, false),
+      ]) {
+        await setProfile(more);
+        final read = inputs() as ReviewInputsRead;
+        expect(read.profileGap, gap, reason: '$more');
+        expect(read.flags.isEmpty, more.containsKey('current_weight_kg'));
+      }
+      await HiveService.instance.healthBox.clear();
+      await setProfile({'current_weight_kg': null});
+      expect((inputs() as ReviewInputsRead).profileGap, isTrue);
+    });
+
+    test('an entry a review looks at that fails takes the button; one it does '
+        'not look at does not', () async {
+      answers.add(_state('pro'));
+      await open();
+      expect(view().canAsk, isTrue);
+      for (final kind in CaptainsLogKind.values) {
+        debugFailCaptainsLogKind = kind;
+        expect(
+            view().canAsk,
+            !const [
+              CaptainsLogKind.trainingDays, CaptainsLogKind.liftProgress, //
+              CaptainsLogKind.usualSleep, CaptainsLogKind.usualSteps,
+            ].contains(kind),
+            reason: kind.name);
+      }
+    });
+
+    test('facts that cannot be read: failed, and reported', () {
+      final broken = ProviderContainer(overrides: [
+        authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+        calendarWeekProvider.overrideWith(_Week.new),
+        nutritionHistoryProvider.overrideWith((ref) => throw StateError('x')),
+      ]);
+      addTearDown(broken.dispose);
+      expect(broken.read(progressReviewInputsProvider),
+          isA<ReviewInputsFailed>());
+      expect(reports.where((r) => r.startsWith('progress_review_inputs')),
+          hasLength(1));
+    });
+  });
+
+  group('the free user', () {
+    test('is not asked for the one review without a yes', () async {
+      answers.add(_state('free'));
+      expect(view().stage, ReviewStage.checking);
+      expect(await ask(yes: true), isFalse, reason: 'the server has not answered');
+      await open();
+      expect((view().stage, view().canAsk, view().asksFirst),
+          (ReviewStage.parts, true, true));
+      expect(await ask(), isFalse);
+      expect(asks(), ['status']);
+      answers[0] = _written;
+      expect(await ask(yes: true), isTrue);
+      expect(asks(), ['status', 'free_review']);
+      expect((view().stage, view().canAsk), (ReviewStage.done, false));
+      expect(view().review!.periodKey, 'free_lifetime');
+      expect(events.where((e) => e.startsWith('progress_review_')),
+          ['progress_review_asked:ready']);
+      expect(await ask(yes: true), isFalse);
+      expect(asked, hasLength(2));
+    });
+
+    test('whose PRO ended while the screen was open: the sheet, then the yes',
+        () async {
+      answers.add(_state('pro', stored: 'pro_2026-11'));
+      await open();
+      expect((view().stage, view().asksFirst), (ReviewStage.older, false));
+      answers[0] = {'status': 'confirm_free'};
+      expect(await ask(), isTrue);
+      expect((view().stage, view().canAsk, view().asksFirst),
+          (ReviewStage.older, true, true));
+      expect(view().review!.periodKey, 'pro_2026-11');
+      expect(asks(), ['status', 'review']);
+    });
+  });
+
+  test('the yes counts for the account and the number of parts of the sheet',
+      () async {
+    answers.add(_state('free'));
+    await open();
+    expect(await ask(yes: true, owner: _other), isFalse);
+    expect(await ask(yes: true, ready: view().ready.length - 1), isFalse);
+    expect(asks(), ['status']);
+  });
+
+  test('a PRO user: no sheet, two taps are one request', () async {
+    answers.add(_state('pro'));
+    await open();
+    hold = Completer();
+    answers[0] = {
+      'status': 'ready', 'stored': true, 'review': _review(period: 'pro_2027-01'), //
+    };
+    final first = ask();
+    expect(view().busy, isTrue);
+    expect(await ask(), isFalse);
+    await open(); // the screen was closed and opened
+    hold!.complete();
+    expect(await first, isTrue);
+    expect(asks(), ['status', 'review']);
+    expect((view().stage, view().busy), (ReviewStage.done, false));
+    expect(c.read(progressReviewProvider).standing!.pro, isTrue);
+  });
+
+  group('a flagged user', () {
+    test('by the phone: the server is not asked where they stand, and gets no '
+        'goal, weight or food', () async {
+      await setProfile({'date_of_birth': '2012-01-01'});
+      await open();
+      expect(asked, isEmpty);
+      expect((view().stage, view().canAsk, view().asksFirst),
+          (ReviewStage.parts, true, false));
+      answers.add({
+        'status': 'ready', 'stored': false, 'review': _review(reduced: true), //
+      });
+      expect(await ask(), isTrue);
+      expect(asked.single['ask'], 'review');
+      expect(asked.single['safety_flags'], ['minor']);
+      expect(codes(asked.single), ['training_days']);
+      expect((view().stage, view().review!.reduced), (ReviewStage.passing, true));
+      expect(events.last, 'progress_review_asked:ready',
+          reason: 'that somebody is flagged is written nowhere');
+      await open();
+      expect(view().stage, ReviewStage.passing, reason: 'opened again');
+    });
+
+    test('by the server alone: the same, and it is not kept as a flag of the '
+        'phone', () async {
+      answers.add({'status': 'state', 'reduced': true});
+      await open();
+      expect((view().stage, view().reduced), (ReviewStage.parts, true));
+      answers[0] = {'status': 'insufficient_data', 'reduced': true};
+      expect(await ask(), isTrue);
+      expect(codes(asked.last), ['training_days']);
+      expect(view().reduced, isTrue);
+      expect(events.last, 'progress_review_asked:refused');
+      expect((view().stage, view().problem),
+          (ReviewStage.problem, ReviewProblem.refused));
+      answers[0] = _state('free');
+      await open();
+      expect((view().stage, view().reduced), (ReviewStage.parts, false));
+    });
+
+    test('whom the server no longer flags: no sheet from what a reduced review '
+        'holds; where they stand is asked again, then all of it is sent',
+        () async {
+      answers.add({'status': 'state', 'reduced': true});
+      await open();
+      answers[0] = {'status': 'confirm_free'};
+      expect(await ask(), isTrue);
+      expect((view().stage, view().canAsk), (ReviewStage.checking, false));
+      answers[0] = _state('free');
+      await open();
+      answers[0] = _written;
+      expect(await ask(yes: true), isTrue);
+      expect(asks(), ['status', 'review', 'status', 'free_review']);
+      expect(codes(asked.last), hasLength(5));
+    });
+
+    test('whom the server flags from the tap on: their review is shown as a '
+        'reduced one', () async {
+      answers.add(_state('free'));
+      await open();
+      answers[0] = {
+        'status': 'ready', 'stored': false, 'review': _review(reduced: true), //
+      };
+      await ask(yes: true);
+      expect((view().stage, view().reduced, view().review?.reduced),
+          (ReviewStage.passing, true, true));
+    });
+
+    test('who becomes one before the tap: the request says so', () async {
+      answers.add(_state('pro'));
+      await open();
+      await setProfile({'date_of_birth': '2012-01-01'});
+      expect(await ask(), isTrue);
+      expect(asked.last['safety_flags'], ['minor']);
+      expect(codes(asked.last), ['training_days']);
+    });
+
+    test('who becomes one while a request runs: its answer is not shown',
+        () async {
+      answers.add(_state('free'));
+      await open();
+      hold = Completer();
+      answers[0] = _written;
+      final running = ask(yes: true);
+      await setProfile({'date_of_birth': '2012-01-01'});
+      expect(view().reduced, isTrue);
+      hold!.complete();
+      await running;
+      expect((view().stage, view().review), (ReviewStage.parts, null));
+      expect(view().asksFirst, isFalse);
+    });
+  });
+
+  test('a review that was not saved is shown, and can be asked for again',
+      () async {
+    answers.add(_state('free'));
+    await open();
+    answers[0] = {'status': 'ready', 'stored': false, 'review': _review()};
+    await ask(yes: true);
+    expect((view().stage, view().canAsk, view().asksFirst),
+        (ReviewStage.passing, true, true));
+    answers[0] = _state('free');
+    await open();
+    expect(view().stage, ReviewStage.passing);
+    answers[0] = _state('free', done: true, stored: 'free_lifetime');
+    await open();
+    expect(view().stage, ReviewStage.done, reason: 'written on another phone');
+  });
+
+  group('the way there', () {
+    test('a gateway error: one send; TRY AGAIN finds a review that was written '
+        'all the same', () async {
+      answers.add(_state('free'));
+      await open();
+      for (final status in [502, 503, 504, 500]) {
+        answers[0] = (status, {'message': 'bad gateway'});
+        asked.clear();
+        expect(await ask(yes: true), isTrue, reason: '$status');
+        expect(asked, hasLength(1), reason: '$status');
+        expect((view().stage, view().problem, view().canAsk),
+            (ReviewStage.problem, ReviewProblem.unreachable, false));
+        expect(await ask(yes: true), isFalse);
+        answers[0] = _state('free');
+        await open();
+      }
+      expect(reports, hasLength(4));
+      expect(reports.first, startsWith('progress_review_send '));
+      answers[0] = _state('free', done: true, stored: 'free_lifetime');
+      await open();
+      expect(view().stage, ReviewStage.done);
+    });
+
+    test('the question where the user stands is sent again, but not when the '
+        'function itself said later', () async {
+      answers
+        ..add((502, {'message': 'bad gateway'}))
+        ..add(_state('free'));
+      await open();
+      expect(asked, hasLength(2));
+      expect(view().stage, ReviewStage.parts);
+      asked.clear();
+      answers[0] = (503, {'error': 'try_later', 'request_id': 'x'});
+      await open();
+      expect(asked, hasLength(1), reason: 'the database is slow');
+      expect(view().problem, ReviewProblem.unreachable);
+    });
+
+    test('no server at all, and no session on this phone', () async {
+      final port = server.port;
+      await server.close(force: true);
+      await open();
+      expect(view().problem, ReviewProblem.unreachable);
+      final signedOut =
+          SupabaseClient('http://127.0.0.1:$port', 'stub-anon-key');
+      SupabaseService.clientOverrideForTest = signedOut;
+      await open();
+      expect(view().problem, ReviewProblem.signIn);
+    });
+
+    test('what the server refuses is reported with its closed code, once',
+        () async {
+      answers.add((409, {'error': 'other_user', 'request_id': 'x'}));
+      await open();
+      expect(view().problem, ReviewProblem.refused);
+      expect(reports.single,
+          allOf(startsWith('progress_review_refused '), endsWith('other_user')));
+      expect(events, isEmpty);
+    });
+  });
+
+  group('another account', () {
+    Future<void> change() async {
+      await HiveUserSession.openForUser(_other);
+      HiveUserSession.debugCurrentUidResolverForTests = () => _other;
+      await signIn(_other);
+      await CaptainsLogFlag.debugSet(true);
+      await ProgressReviewFlag.debugSet(true);
+      c.read(token.notifier).set(_other);
+    }
+
+    test('while the question runs, and while a review is written: nothing of '
+        'the first one is there, and the second one\'s button works', () async {
+      for (final during in ['status', 'free_review']) {
+        c.read(token.notifier).set(kTestUserId);
+        await HiveUserSession.openForUser(kTestUserId);
+        HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+        await signIn(kTestUserId);
+        c.invalidate(progressReviewProvider);
+        asked.clear();
+        answers
+          ..clear()
+          ..add(_state('free'));
+        if (during == 'free_review') await open();
+        hold = Completer();
+        answers[0] = during == 'status'
+            ? _state('free', done: true, stored: 'free_lifetime')
+            : _written;
+        final running = during == 'status' ? open() : ask(yes: true);
+        for (var i = 0; i < 400 && asked.lastOrNull?['ask'] != during; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(asked.last['ask'], during);
+        await change();
+        final fresh = c.read(progressReviewProvider);
+        expect((fresh.owner, fresh.standing, fresh.busy), (_other, null, false));
+        hold!.complete();
+        await running;
+        expect(c.read(progressReviewProvider).standing, isNull, reason: during);
+        expect(c.read(progressReviewProvider).busy, isFalse);
+
+        await setProfile();
+        await live();
+        answers[0] = _state('pro');
+        await open();
+        expect(asked.last['for_user'], _other);
+        expect(view().canAsk, isTrue);
+      }
+    });
+
+    test('signed out, and in again as the same user, while a question runs: its '
+        'answer belongs to the last time', () async {
+      answers.add(_state('free', done: true, stored: 'free_lifetime'));
+      hold = Completer();
+      final running = open();
+      c.read(token.notifier).set('<anon>');
+      expect(c.read(progressReviewProvider).owner, isNull);
+      c.read(token.notifier).set(kTestUserId);
+      expect(c.read(progressReviewProvider).owner, kTestUserId);
+      hold!.complete();
+      await running;
+      expect(c.read(progressReviewProvider).standing, isNull);
+    });
+
+    test('the token goes and nobody looks before the answer is there', () async {
+      answers.add(_state('free', done: true, stored: 'free_lifetime'));
+      hold = Completer();
+      final running = open();
+      c.read(token.notifier).set('<anon>');
+      hold!.complete();
+      await running;
+      expect(c.read(progressReviewProvider).standing, isNull);
+      expect(c.read(progressReviewProvider).owner, isNull);
+    });
+
+    test('the boxes closed for a moment, the same sign-in: it can ask again',
+        () async {
+      answers.add(_state('free'));
+      hold = Completer();
+      final running = open();
+      await HiveUserSession.openForUser(_other);
+      hold!.complete();
+      await running;
+      await HiveUserSession.openForUser(kTestUserId);
+      final state = c.read(progressReviewProvider);
+      expect((state.standing, state.busy), (null, false));
+      await open();
+      expect(view().canAsk, isTrue);
+    });
+
+    test('the boxes of one and the token of the other: nothing is asked',
+        () async {
+      answers.add(_state('pro'));
+      await open();
+      final read = inputs();
+      await HiveUserSession.openForUser(_other);
+      expect(await c.read(progressReviewProvider.notifier).ask(read), isFalse);
+      await c.read(progressReviewProvider.notifier).open(read);
+      // Nobody at all: no box and no token.
+      await HiveUserSession.closeAll();
+      c.read(token.notifier).set('<anon>');
+      expect(await c.read(progressReviewProvider.notifier).ask(read), isFalse);
+      await c.read(progressReviewProvider.notifier).open(read);
+      expect(asks(), ['status']);
+    });
+  });
+}
