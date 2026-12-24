@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/push-sweep-pr-bpass.md
 ---
 
 # Plan-review record: the pre-push contract sweep is skipped when the pushed branch has an open pull request

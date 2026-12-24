@@ -80,6 +80,8 @@ String? _eqArg(List<String> args, String flag) {
 
 /// Asks gh for the open pull requests of each branch, one after another within ONE [limit] for all. A branch without a
 /// usable answer maps to null. No shell: a branch name is one argument whatever it contains (a `.bat` test stub needs one).
+/// gh is told the repository `origin` pushes to: on its own it would take GH_REPO, or a remote named `upstream`, and a pull
+/// request with the same branch name THERE is no reason to skip.
 /// At the limit the child is killed and its output is NOT awaited: a grandchild may keep the pipe open.
 Future<Map<String, String?>> _openPrLists(
     List<String> branches, String ghBin, Duration limit, Map<String, String> parentEnv) async {
@@ -88,12 +90,14 @@ Future<Map<String, String?>> _openPrLists(
     ..addAll({'GH_PROMPT_DISABLED': '1'});
   final clock = Stopwatch()..start();
   final out = <String, String?>{for (final b in branches) b: null};
+  final repo = _gitLines(['remote', 'get-url', '--push', 'origin'])?.firstOrNull;
+  if (repo == null) return out;
   for (final b in branches) {
     final left = limit - clock.elapsed;
     if (left <= Duration.zero) break;
     try {
       final p = await Process.start(
-          ghBin, ['pr', 'list', '--head=$b', '--state=open', '--limit=20', '--json=number,baseRefName,isCrossRepository'],
+          ghBin, ['pr', 'list', '--repo=$repo', '--head=$b', '--state=open', '--limit=20', '--json=number,baseRefName,isCrossRepository'],
           environment: ghEnv, includeParentEnvironment: false, runInShell: ghBin.toLowerCase().endsWith('.bat'));
       unawaited(p.stdin.close().catchError((_) {}));
       unawaited(p.stderr.drain<void>().catchError((_) {}));

@@ -45,6 +45,9 @@
 #   the "none" did not, so they are corrected rather than quietly dropped.)
 # That PR-less majority is why part 1 above is unconditional rather than tiered.
 #
+# The contract sweep (between the two parts, warn-only) runs on every push except one whose branches ALL
+# have an open pull request, where CI runs the same files (2026-12-24; see the call itself).
+#
 # Note this means analyze also runs on pushes that cannot benefit (a tag-only
 # push, or `git push --delete`). That is accepted deliberately: any predicate
 # narrow enough to skip those re-introduces a skip path above the call, which is

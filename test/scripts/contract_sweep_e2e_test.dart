@@ -237,10 +237,10 @@ concepts:
     void stubGh({required String sh, required String bat}) {
       if (Platform.isWindows) {
         gh = (File('${r.tmp}/gh.bat')
-              ..writeAsStringSync('@echo off\r\necho %*>> "${r.tmp.replaceAll('/', r'\')}\\gh.txt"\r\n$bat\r\n'))
+              ..writeAsStringSync('@echo off\r\necho %*>> "${r.tmp.replaceAll('/', r'\')}\\gh.txt"\r\necho [%GIT_DIR%][%GH_PROMPT_DISABLED%]> "${r.tmp.replaceAll('/', r'\')}\\gh.env"\r\n$bat\r\n'))
             .path;
       } else {
-        gh = (File('${r.tmp}/gh')..writeAsStringSync('#!/bin/sh\nprintf "%s|" "\$@" >> "${r.tmp}/gh.txt"\necho >> "${r.tmp}/gh.txt"\n$sh\n'))
+        gh = (File('${r.tmp}/gh')..writeAsStringSync('#!/bin/sh\nprintf "%s|" "\$@" >> "${r.tmp}/gh.txt"\necho >> "${r.tmp}/gh.txt"\necho "[\$GIT_DIR][\$GH_PROMPT_DISABLED]" > "${r.tmp}/gh.env"\n$sh\n'))
             .path;
         runSpawn('chmod', ['+x', gh], why: 'sweep fixture: chmod +x the stub gh');
       }
@@ -257,6 +257,24 @@ concepts:
       expect(flutterRan(), isFalse);
       expect(ghCalls(), contains('--head=feat/a'));
       expect(ghCalls(), contains('--state=open'));
+      expect(ghCalls(), contains('--limit=20'), reason: 'with 1, a fork listed first would hide the own pull request');
+    });
+
+    test('gh is asked about the repository origin pushes to, never prompts, and does not get the hook\'s GIT_DIR', () {
+      ghAnswers(openPr);
+      final push = '${_git(['remote', 'get-url', '--push', 'origin'], r.dir).stdout}'.trim();
+      final res = run(['--gh-bin', gh, '--pushed-branches=feat/a'], env: {'GIT_DIR': '${r.dir}/.git', 'GH_REPO': 'other/repo'});
+      expect(res.stdout, contains('skipped -- open pull request #7'));
+      expect(ghCalls(), contains('--repo=$push'), reason: 'the option wins over GH_REPO');
+      expect(File('${r.tmp}/gh.env').readAsStringSync().trim(), '[][1]');
+    });
+
+    test('no remote named origin: gh is not asked, and the sweep runs', () {
+      ghAnswers(openPr);
+      _git(['remote', 'rename', 'origin', 'elsewhere'], r.dir);
+      final res = run(['--gh-bin', gh, '--pushed-branches=feat/a']);
+      expect(res.stdout, contains('gh gave no answer'));
+      expect(ghCalls(), isEmpty);
     });
 
     test('RUN half: no pull request, a gh that fails, and a gh that is not there', () {

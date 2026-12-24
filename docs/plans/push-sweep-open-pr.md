@@ -111,4 +111,5 @@ write as a read; the hook's first argument must be read at top level), 4 P3; **c
 
 20 on the final code, run 2026-12-24. 19 turned a named test red. One
 survived, "gh started in a shell": on Linux Dart quotes the arguments, so nothing observable changes; it is now pinned by
-source in `contract_sweep_wired_test.dart`. Measured on the real GitHub: a branch with an open pull request skips in 1.3 s.
+source in `contract_sweep_wired_test.dart`. The code review ran 14 of its own; three survived (the environment and the page size of
+the `gh` call) and are now held by the e2e, which also holds the `--repo` its first finding led to. Measured on the real GitHub: a branch with an open pull request skips in 1.3 s.
