@@ -25,6 +25,7 @@ import 'package:icanbefitter/features/profile/widgets/report_weight_trend_card.d
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
 
+import '../helpers/dart_source_scan.dart';
 import '../helpers/hive_test_setup.dart';
 
 // Wednesday 9 Dec 2026, 10:00 IST.
@@ -259,5 +260,16 @@ void main() {
           0);
       expect(sentence(tester), isNull);
     });
+  });
+
+  test('the Reports screen mounts the card once and builds no chart and no goal '
+      'sentence of its own (presence only)', () {
+    final src = stripDartComments(
+        File('lib/features/profile/screens/reports_screen.dart')
+            .readAsStringSync());
+    expect('ReportWeightTrendCard('.allMatches(src).length, 1);
+    for (final own in ['LineChart(', 'WeightTrendChart(', 'OneForecastLine(', 'goalForecastProvider']) {
+      expect(src.contains(own), isFalse, reason: own);
+    }
   });
 }
