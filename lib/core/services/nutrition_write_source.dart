@@ -1,3 +1,4 @@
+import 'logged_amount_rules.dart';
 import 'logged_unknown_rules.dart';
 
 /// Origin of a `NutritionWriteService.logMeal` call. Determines which
@@ -49,6 +50,10 @@ class FoodItem {
   /// themselves stay 0 (the day total counts the unknown as 0 by design).
   final List<String> unknown;
 
+  /// The amount in words as the AI gave it ("2 rotis"), or null. A label: no
+  /// total and no key reads it ([cleanAmountText], docs/plans/food-amount-text.md).
+  final String? amountText;
+
   final String name;
   final double quantityG;
   final double calories;
@@ -66,6 +71,7 @@ class FoodItem {
     required this.fat,
     required this.fiber,
     this.unknown = const [],
+    this.amountText,
   });
 
   /// Atwater-fallback kcal for cases where AI returned 0 in `calories`.
@@ -81,6 +87,7 @@ class FoodItem {
         'fat': fat,
         'fiber': fiber,
         if (unknown.isNotEmpty) kItemUnknownKey: normalizeUnknownFields(unknown),
+        kItemAmountKey: ?cleanAmountText(amountText),
       };
 
   factory FoodItem.fromMap(Map<String, dynamic> m) => FoodItem(
@@ -92,6 +99,7 @@ class FoodItem {
         fat: ((m['fat'] ?? 0) as num).toDouble(),
         fiber: ((m['fiber'] ?? 0) as num).toDouble(),
         unknown: normalizeUnknownFields(m[kItemUnknownKey]),
+        amountText: cleanAmountText(m[kItemAmountKey]),
       );
 }
 
