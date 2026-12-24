@@ -201,6 +201,18 @@ esac
       File('${root.path}/gh').deleteSync();
       expectNo('ProcessException');
     });
+    test('no when git cannot answer the ancestor question (status 128 is not "yes")', () {
+      Directory('${root.path}/bin').createSync();
+      final real = '${runSpawn('which', ['git'], why: 'fixture: where git is').stdout}'.trim();
+      write('bin/git', '#!/bin/sh\n[ "\$1" = merge-base ] && exit 128\nexec $real "\$@"\n');
+      runSpawn('chmod', ['+x', '${root.path}/bin/git'], why: 'fixture: chmod');
+      final r = run(env: {'PATH': '${root.path}/bin:${Platform.environment['PATH']}'});
+      expect(r.$1, no);
+      expect(r.$2, contains('did not hold the latest main'));
+    });
+    test('the time limit of the real call is one minute, inside the five of the job', () {
+      expect(File('scripts/ci_already_tested.dart').readAsStringSync(), contains("_ms(args, '--limit-ms', 60000)"));
+    });
     test('no for a merge onto a main that moved, and for a merge that adds something', () {
       git(['checkout', '-q', '-b', 'late', main_]);
       write('w/b', '1');

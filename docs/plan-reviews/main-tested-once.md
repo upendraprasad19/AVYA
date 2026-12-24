@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/main-tested-once-bpass.md
 ---
 
 # Plan-review record: a push to `main` does not test again what its pull request already tested

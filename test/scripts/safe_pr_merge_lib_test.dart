@@ -129,11 +129,12 @@ void main() {
   });
 
   test('OI-632: the files that build the test database count as CI configuration', () {
-    for (final f in ['scripts/ci/local_supabase.sh', 'supabase/local/live_structure.sql', '.github/workflows/x.yml']) {
+    for (final f in ['scripts/ci/local_supabase.sh', 'supabase/local/live_structure.sql', '.github/workflows/x.yml',
+        'scripts/ci_already_tested.dart', 'scripts/ci_already_tested_lib.dart', 'scripts/safe_pr_merge_lib.dart', 'scripts/land_pr_lib.dart']) {
       expect(evaluateChangedFiles([f], allowWorkflowChange: false).ok, isFalse, reason: f);
       expect(evaluateChangedFiles([f], allowWorkflowChange: true).ok, isTrue, reason: f);
     }
-    expect(evaluateChangedFiles(['supabase/migrations/219_x.sql'], allowWorkflowChange: false).ok, isTrue);
+    expect(evaluateChangedFiles(['supabase/migrations/219_x.sql', 'scripts/land_pr.dart', 'test/scripts/ci_already_tested_test.dart'], allowWorkflowChange: false).ok, isTrue);
   });
 
   group('fail closed on anything unreadable', () {

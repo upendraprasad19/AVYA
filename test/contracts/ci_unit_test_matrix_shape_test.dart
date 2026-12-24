@@ -514,7 +514,12 @@ void main() {
           reason: 'on a pull request it must be skipped: its outputs are then empty and every test runs');
       expect(_keyLines(job, 'if'), hasLength(1));
       expect(_keyLines(job, 'continue-on-error'), ['continue-on-error: true']);
-      expect(job, isNot(contains('write')));
+      expect(job, contains('\n    timeout-minutes: 5\n'), reason: 'every shard waits for this job');
+      expect(
+          job,
+          contains('\n    permissions:\n      contents: read\n      actions: read\n      checks: read\n'
+              '      pull-requests: read\n    outputs:\n'),
+          reason: 'one right less and GitHub refuses a question: the rule would silently never say yes');
       expect(_expressions(job), {
         'steps.ask.outputs.core', 'steps.ask.outputs.sweeps', 'github.token', 'github.event.before', 'vars.CI_ALWAYS_TEST_MAIN',
       });

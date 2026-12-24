@@ -190,7 +190,8 @@ runs the same gates). See §4 process invariants for the no-deferred-failures po
   parents, main's old tip inside the branch, the merge's tree equal to the branch head's, one merged pull request into `main`, and its checks green
   by the merge wrapper's own `evaluateCheckRuns`. Proven: `unit-test` and the gate are skipped, and `sweep-test` too when every sweep leg
   really ran there. Anything else, an error or 60 seconds without an answer: they run. Every other job runs on every push. The reason
-  is in the run's summary; the repository variable `CI_ALWAYS_TEST_MAIN=1` switches it off. Tests: `test/scripts/ci_already_tested_test.dart`
+  is in the run's summary; the repository variable `CI_ALWAYS_TEST_MAIN=1` switches it off. A pull request that changes the script or the two libraries it
+  judges with (`safe_pr_merge_lib.dart`, `land_pr_lib.dart`) needs `--allow-workflow-change`, like one that changes `.github/`. Tests: `test/scripts/ci_already_tested_test.dart`
   and the matrix shape test.
   **Two matrices since 2026-11-24 (plan `docs/plans/2026-11-24-ci-sweep-split.md`):** the partition CLI now
   REQUIRES `--set core|sweep`. `unit-test` runs the core set (every test file not under `test/plan_generator/`,
