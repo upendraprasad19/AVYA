@@ -8884,6 +8884,18 @@ Fix: log `code` / `name` and ids only (same rule as the CLAUDE.md pitfall on Tel
 - **Tier**: S (one widget under `lib/shared/widgets/`; if the S filter's path rule excludes `lib/shared`, M).
 - **Closed**: 2026-12-24 (diagnose `7a20c5`), way (b), at tier `account` (a shared widget and an onboarding screen). `WardRailBox` draws the rail as a child; the expiry banner, the onboarding error line and important notifications had the same shape and use it too; a scan of `lib/` in `test/widgets/ward_rail_box_test.dart` fails on the next one written in place (not on a border held in a variable).
 
+## OI-731 — Assisted machines count the assistance as the load: more weight reads as progress
+
+- **Status**: CLOSED
+- **Blocked on**: none (the founder gave the go for the five deploys on 2026-12-24)
+- **Verified**: 2026-12-22, from the code at `79532d9a1`, not run on a device. The library holds three `weight_reps` rows whose number is the machine's help: `G0009` Assisted Chest Dip, `G0572` Assisted Chin Up, `G0017` Assisted Pull Up (the other "assisted" rows are `bodyweight_reps`). Custom lifts named so have the same meaning. Related, not the same: 12 resistance-band rows are `weight_reps` too, where the number is whatever the user writes for the band. No line in `lib/` or `supabase/functions/` treated them apart; since AS5a-2 one does, `isAssistedLift` (`plan_engine/lift_progress_reader.dart`), which only leaves them out of the Captain's Log entry
+- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a2-lift-progress`
+- **Found**: writing the AS5a-2 plan (progression per lift)
+- **Symptom**: on these machines a higher number is more help, so the exercise gets easier. The app reads it the other way: TRY asks for last + 2.5 kg, the plan's starting weight goes up after good reps (`nextLoad`), a back-off lowers the help, and every reader of the load or the estimated best (PRs, plateau, the deload and titration scans) takes more help for more strength.
+- **Fix** (the plan chooses): one named rule "this load is assistance" (a library field, or the three ids), read by the load rule (progress = less help), the PR value and the estimated-best history; or log these three as `bodyweight_reps`, like the other assisted rows, which drops the number. The coach's server twin of the plateau scan follows the same rule (CLAUDE.md rule 25).
+- **Tier**: L (plan engine; a library change if the field is chosen).
+- **Closed**: 2026-12-24 (diagnose `ea41c7`). On an assisted machine less help is progress, app and server; such a lift has no personal record and no estimated best. App: pull request 628, kill switch `disable_assisted_lift_rule`. Server, from `main` `3c2f776c6`: `ai-proxy` v153, `pr-detection` v29, `i-see-you-callout` v25, `weekly-report` v63, `plateau-alert` v27, each file compared with `main` after its deploy. Test `test/contracts/assisted_lift_behavioral_test.dart`. Not run on a device.
+
 ## OI-737 — The time picker of the Workout Reminder notification does nothing: no server code reads workout_reminders.time
 
 - **Status**: CLOSED

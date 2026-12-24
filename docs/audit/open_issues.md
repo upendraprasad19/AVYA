@@ -8035,17 +8035,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: bump the tick at the end of a launch `restoreFromCloud` that wrote rows, with a test that restores a row after LAST was read and reads it back. Check every other watcher of the tick (`home_provider.dart`) for the extra rebuild.
 - **Tier**: M (`sync_service.dart` is `account` tier).
 
-## OI-731 — Assisted machines count the assistance as the load: more weight reads as progress
-
-- **Status**: OPEN
-- **Blocked on**: the founder's go for five server deploys (`ai-proxy`, `pr-detection`, `i-see-you-callout`, `weekly-report`, `plateau-alert`) from merged `main`. The app half is fixed (diagnose `ea41c7`, 2026-12-24): progress is less help, no personal record, no estimated best. Until the deploys the coach's history tool, the weekly report and the plateau notice still read more help as more strength; record pushes stop with the app update, which stops flagging these rows
-- **Verified**: 2026-12-22, from the code at `79532d9a1`, not run on a device. The library holds three `weight_reps` rows whose number is the machine's help: `G0009` Assisted Chest Dip, `G0572` Assisted Chin Up, `G0017` Assisted Pull Up (the other "assisted" rows are `bodyweight_reps`). Custom lifts named so have the same meaning. Related, not the same: 12 resistance-band rows are `weight_reps` too, where the number is whatever the user writes for the band. No line in `lib/` or `supabase/functions/` treated them apart; since AS5a-2 one does, `isAssistedLift` (`plan_engine/lift_progress_reader.dart`), which only leaves them out of the Captain's Log entry
-- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a2-lift-progress`
-- **Found**: writing the AS5a-2 plan (progression per lift)
-- **Symptom**: on these machines a higher number is more help, so the exercise gets easier. The app reads it the other way: TRY asks for last + 2.5 kg, the plan's starting weight goes up after good reps (`nextLoad`), a back-off lowers the help, and every reader of the load or the estimated best (PRs, plateau, the deload and titration scans) takes more help for more strength.
-- **Fix** (the plan chooses): one named rule "this load is assistance" (a library field, or the three ids), read by the load rule (progress = less help), the PR value and the estimated-best history; or log these three as `bodyweight_reps`, like the other assisted rows, which drops the number. The coach's server twin of the plateau scan follows the same rule (CLAUDE.md rule 25).
-- **Tier**: L (plan engine; a library change if the field is chosen).
-
 ## OI-735 — A deleted saved meal is never deleted in the cloud, so a full restore brings it back
 
 - **Status**: OPEN
