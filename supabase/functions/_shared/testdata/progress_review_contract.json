@@ -142,7 +142,7 @@
           "type": "slot"
         }
       },
-      "text": "On average, your days of food are short of protein, and your {{slot}} brings the least.",
+      "text": "On average, your days of food are short of protein. Of your main meals, {{slot}} brings the least.",
       "next": "Add a protein food to your {{slot}}."
     },
     "logging_thin": {

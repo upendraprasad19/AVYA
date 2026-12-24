@@ -144,6 +144,9 @@ class ReviewNone extends ReviewAnswer {
 
 const _unreachable = ReviewNone(ReviewProblem.unreachable);
 
+/// A gateway's "not now": too slow, too early, too many.
+const _laterStatus = {408, 425, 429};
+
 /// A 200 answer.
 ReviewAnswer reviewAnswerOf(Object? data) {
   if (data is! Map) return _unreachable;
@@ -192,7 +195,9 @@ ReviewAnswer reviewAnswerOfError(Object error, {required bool signedOut}) {
     if (code == 'unsupported_version') {
       return const ReviewNone(ReviewProblem.update);
     }
-    if (error.status >= 400 && error.status < 500) {
+    if (error.status >= 400 &&
+        error.status < 500 &&
+        !_laterStatus.contains(error.status)) {
       return ReviewNone(ReviewProblem.refused, code: code ?? '${error.status}');
     }
     return _unreachable;

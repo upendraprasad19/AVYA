@@ -672,6 +672,30 @@
       }
     },
     {
+      "name": "a body nobody can read",
+      "status": 400,
+      "body": {
+        "error": "bad_request",
+        "request_id": "00000000"
+      }
+    },
+    {
+      "name": "a finding nobody knows",
+      "status": 400,
+      "body": {
+        "error": "bad_finding",
+        "request_id": "00000000"
+      }
+    },
+    {
+      "name": "another method",
+      "status": 405,
+      "body": {
+        "error": "method_not_allowed",
+        "request_id": "00000000"
+      }
+    },
+    {
       "name": "another user",
       "status": 409,
       "body": {

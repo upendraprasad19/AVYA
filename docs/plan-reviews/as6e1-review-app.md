@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/b6450401b-review.md
 ---
 
 # Plan-review record: AS6e-1a, -1b and -1c (what a Progress Review is written from, where a user stands, asking for one)

@@ -405,6 +405,31 @@ void main() {
           contains('logging_thin'));
     });
 
+    test('a part, and protein with it, from one week that meets the ask on',
+        () {
+      // Lunch alone on 28 days, half of the target; dinner too on [two].
+      ReviewMaterial of(Iterable<int> two) => _User(food: {
+            for (var n = 1; n <= 28; n++)
+              n: {
+                'lunch': (1000.0, 40.0),
+                if (two.contains(n)) 'dinner': (700.0, 40.0),
+              },
+          }).material;
+      List<String> codes(ReviewMaterial m) => [for (final f in m.findings) f.code];
+      for (final two in [
+        [4], [6, 7, 8], // two of one week and one of the next
+      ]) {
+        final m = of(two);
+        expect(codes(m), ['logging_thin'], reason: '$two');
+        expect(m.parts, isEmpty, reason: 'breakfast is not short: it is never '
+            'logged');
+        expect(reviewReady(m, reduced: false), isFalse);
+      }
+      final m = of([5, 6, 7]);
+      expect(codes(m), ['logging_thin', 'protein_short']);
+      expect(m.parts, {ReviewPart.foodLog, ReviewPart.protein});
+    });
+
     test('without one good day it is no finding and no part', () {
       _expectNothing(_User().material);
       _expectNothing(_User(food: {
@@ -495,7 +520,8 @@ void main() {
             sessions: [for (final n in _monThu) if (n <= age) n],
             food: _ate(age),
           );
-      expect(at(3).material.parts, {ReviewPart.protein});
+      expect(at(6).material.parts, isEmpty);
+      expect(at(7).material.parts, {ReviewPart.protein});
       expect(at(13).material.parts, {ReviewPart.protein},
           reason: 'the food log speaks from two whole weeks on');
       expect(ready(at(13)), isFalse);

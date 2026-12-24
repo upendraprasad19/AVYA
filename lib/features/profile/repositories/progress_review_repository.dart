@@ -35,7 +35,11 @@ class ProgressReviewRepository {
       debugPrint('[ProgressReviewRepository] ${e.runtimeType}');
       answer = reviewAnswerOfError(e, signedOut: _signedOut);
       if (answer case ReviewNone(problem: ReviewProblem.unreachable)) {
-        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        // A body that is no JSON: the error holds a piece of it.
+        final told = e is FormatException
+            ? StateError('progress-review: unreadable answer')
+            : e;
+        unawaited(ErrorTelemetry.recordNonFatal(told, st,
             reason: 'progress_review_send'));
       }
     }

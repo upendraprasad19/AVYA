@@ -32,8 +32,9 @@ typedef ReviewFinding = ({String code, Map<String, Object> values});
 /// What a review can say something good or something to watch about.
 enum ReviewPart { goal, lifts, trainingDays, foodLog, protein }
 
-/// [parts] are the ones [findings] has a win or a watch-out of. [strong]: one of
-/// them rests on a strong reading of the user's own data.
+/// [parts] are the ones [findings] has a win or a watch-out of, and food only
+/// from one week of real logging on. [strong]: one of them rests on a strong
+/// reading of the user's own data.
 typedef ReviewMaterial = ({
   List<ReviewFinding> findings,
   Set<ReviewPart> parts,
@@ -109,17 +110,20 @@ ReviewMaterial reviewMaterial({
     }
   }
 
+  // Food is a part once the app's own ask was met in one week. One day of two
+  // meals among days of one would open the review of a lifetime, and call the
+  // meal that is never logged the one short of protein.
+  final weeks = logging.weeks.where((w) => w.days == 7).toList();
+  final met = weeks.where(meetsLoggingAsk).length;
   if (logging.confidence.usable && logging.goodDays > 0) {
-    final weeks = logging.weeks.where((w) => w.days == 7).toList();
-    final met = weeks.where(meetsLoggingAsk).length;
     add(met * 2 > weeks.length ? 'logging_good' : 'logging_thin', {
       'good_days': logging.goodDays,
       'window_days': logging.windowDays,
     });
-    part(ReviewPart.foodLog, logging.confidence);
+    if (met > 0) part(ReviewPart.foodLog, logging.confidence);
   }
 
-  if (protein.confidence.usable) {
+  if (protein.confidence.usable && met > 0) {
     final meal = protein.meal;
     if (meal == null) {
       add('protein_even');

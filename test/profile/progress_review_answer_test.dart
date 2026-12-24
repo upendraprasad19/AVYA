@@ -129,6 +129,9 @@ void main() {
       'asked: nothing to say': 'refused insufficient_data',
       'a later version': 'update',
       'no findings': 'refused no_findings',
+      'a body nobody can read': 'refused bad_request',
+      'a finding nobody knows': 'refused bad_finding',
+      'another method': 'refused method_not_allowed',
       'another user': 'refused other_user',
       'no user': 'signIn',
       'the tier cannot be read': 'unreachable',
@@ -179,9 +182,11 @@ void main() {
     expect(status(409, {'error': 'other_user'}), 'refused other_user');
     expect(status(404), 'refused 404');
     expect(status(401, {'error': 'unauthorized'}), 'signIn');
-    for (final s in [500, 502, 503, 504, 546]) {
+    // 408, 425 and 429 are a gateway's "not now"; 0 is a browser without a net.
+    for (final s in [500, 502, 503, 504, 546, 408, 425, 429, 0]) {
       expect(status(s, {'error': 'try_later'}), 'unreachable', reason: '$s');
     }
+    expect(status(410), 'refused 410');
     expect(thrown(TimeoutException('x'), signedOut: true), 'unreachable');
     final noSession = Exception('No active session. Please sign in again.');
     expect(thrown(noSession), 'unreachable',

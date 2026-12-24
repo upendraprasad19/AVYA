@@ -14,8 +14,10 @@ ReviewInputsRead _facts({
   bool strong = false,
   List<String> flags = const [],
   bool partFailed = false,
+  String owner = 'u',
 }) =>
     ReviewInputsRead(
+        owner: owner,
         material: (findings: const [], parts: parts, strong: strong),
         flags: flags,
         profileGap: false,
@@ -70,6 +72,14 @@ void main() {
                 passing: passing,
                 busy: busy),
   };
+
+  test('the facts of somebody else: as if there were none', () {
+    for (final MapEntry(key: name, value: state) in states.entries) {
+      final v = reviewViewOf(_facts(owner: 'somebody else'), state);
+      expect((v.stage, v.review, v.canAsk), (ReviewStage.waiting, null, false),
+          reason: name);
+    }
+  });
 
   test('the logs are not back, or cannot be read: nothing the server sent, no '
       'button', () {

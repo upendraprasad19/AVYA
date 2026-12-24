@@ -109,6 +109,9 @@ ReviewView reviewViewOf(ReviewInputs inputs, ReviewState state) {
       return view(ReviewStage.waiting);
     case ReviewInputsFailed():
       return view(ReviewStage.failed);
+    // The facts of whoever was signed in a moment ago.
+    case ReviewInputsRead(:final owner) when owner != state.owner:
+      return view(ReviewStage.waiting);
     case ReviewInputsRead():
       read = inputs;
   }

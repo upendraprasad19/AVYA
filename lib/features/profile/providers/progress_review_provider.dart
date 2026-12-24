@@ -45,10 +45,12 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
   /// sent. Asks where the user stands: when the screen opens, when they come back from
   /// their profile, whenever [ReviewStage.checking] shows, and after an answer
   /// that was lost. A flag of the phone needs no question: nothing the server
-  /// holds may be shown.
+  /// holds may be shown. What it said before is not shown while it is asked: it
+  /// may say less now.
   Future<void> open(ReviewInputs inputs) async {
     final was = state;
     if (!_isStill(was) || was.busy || inputs is! ReviewInputsRead) return;
+    if (inputs.owner != was.owner) return;
     if (inputs.flags.isNotEmpty) {
       _set(standing: was.standing, passing: was.passing);
       return;
@@ -67,11 +69,13 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
         yes != (owner: state.owner!, ready: view.ready.length)) {
       return false;
     }
+    // Only for a flag of the phone: one of the server's own can be gone by now,
+    // and it reduces a review itself.
     final answer = await _send(
         view.asksFirst ? ReviewAsk.freeReview : ReviewAsk.review,
-        view.reduced
-            ? findingsWhenReduced(inputs.material)
-            : inputs.material.findings,
+        inputs.flags.isEmpty
+            ? inputs.material.findings
+            : findingsWhenReduced(inputs.material),
         inputs.flags);
     if (answer != null) {
       unawaited(ErrorTelemetry.logEvent('progress_review_asked',
@@ -87,7 +91,7 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
     state = (
       owner: was.owner,
       run: was.run,
-      standing: was.standing,
+      standing: ask == ReviewAsk.status ? null : was.standing,
       problem: null,
       passing: was.passing,
       busy: true,

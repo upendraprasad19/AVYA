@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show weightHistoryProvider;
@@ -40,11 +41,15 @@ class ReviewInputsFailed extends ReviewInputs {
 
 class ReviewInputsRead extends ReviewInputs {
   const ReviewInputsRead({
+    required this.owner,
     required this.material,
     required this.flags,
     required this.profileGap,
     required this.partFailed,
   });
+
+  /// Whose facts these are: a request must not carry them for anybody else.
+  final String owner;
 
   final ReviewMaterial material;
 
@@ -81,6 +86,7 @@ final progressReviewInputsProvider = Provider.autoDispose<ReviewInputs>((ref) {
     final ins = weighIns(
         [for (final e in ref.watch(weightHistoryProvider)) (e.date, e.weight)]);
     return ReviewInputsRead(
+      owner: HiveUserSession.currentOwnerFullId!, // of the boxes just read
       material: reviewMaterial(
         log: log,
         goal: goal,
@@ -99,8 +105,10 @@ final progressReviewInputsProvider = Provider.autoDispose<ReviewInputs>((ref) {
           e.state == CaptainsLogState.failed && _looksAt.contains(e.kind)),
     );
   } catch (e, st) {
-    debugPrint('[progressReviewInputsProvider] $e');
-    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+    // Its type alone: the text of an error can hold a value of the user's.
+    debugPrint('[progressReviewInputsProvider] ${e.runtimeType}');
+    unawaited(ErrorTelemetry.recordNonFatal(
+        StateError('the facts of a review: ${e.runtimeType}'), st,
         reason: 'progress_review_inputs'));
     return const ReviewInputsFailed();
   }

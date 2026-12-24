@@ -43,6 +43,13 @@ class _Week extends CalendarWeekNotifier {
   List<CalendarDayData> build() => <CalendarDayData>[];
 }
 
+/// An answer that is not one of the function's.
+class _Raw {
+  const _Raw(this.body, this.type);
+  final String body;
+  final ContentType type;
+}
+
 class _Token extends Notifier<String> {
   @override
   String build() => kTestUserId;
@@ -182,6 +189,11 @@ void main() {
       asked.add(jsonDecode(body) as Map<String, dynamic>);
       final answer = answers.length > 1 ? answers.removeAt(0) : answers.single;
       await hold?.future;
+      if (answer is _Raw) {
+        req.response.headers.contentType = answer.type;
+        req.response.write(answer.body);
+        return req.response.close();
+      }
       final (status, data) = answer is (int, Object) ? answer : (200, answer);
       req.response.statusCode = status;
       req.response.headers.contentType = ContentType.json;
@@ -326,13 +338,15 @@ void main() {
       final broken = ProviderContainer(overrides: [
         authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
         calendarWeekProvider.overrideWith(_Week.new),
-        nutritionHistoryProvider.overrideWith((ref) => throw StateError('x')),
+        nutritionHistoryProvider
+            .overrideWith((ref) => throw StateError('born 2000-06-01')),
       ]);
       addTearDown(broken.dispose);
       expect(broken.read(progressReviewInputsProvider),
           isA<ReviewInputsFailed>());
-      expect(reports.where((r) => r.startsWith('progress_review_inputs')),
-          hasLength(1));
+      expect(
+          reports.where((r) => r.startsWith('progress_review_inputs')).single,
+          isNot(contains('2000-06-01')));
     });
   });
 
@@ -388,7 +402,8 @@ void main() {
       'status': 'ready', 'stored': true, 'review': _review(period: 'pro_2027-01'), //
     };
     final first = ask();
-    expect(view().busy, isTrue);
+    expect((view().stage, view().busy), (ReviewStage.parts, true),
+        reason: 'what the review is written from stays on the screen');
     expect(await ask(), isFalse);
     await open(); // the screen was closed and opened
     hold!.complete();
@@ -427,7 +442,9 @@ void main() {
       expect((view().stage, view().reduced), (ReviewStage.parts, true));
       answers[0] = {'status': 'insufficient_data', 'reduced': true};
       expect(await ask(), isTrue);
-      expect(codes(asked.last), ['training_days']);
+      expect(codes(asked.last), hasLength(5),
+          reason: 'its flag can be gone by now; it reduces a review itself');
+      expect(asked.last['safety_flags'], isEmpty);
       expect(view().reduced, isTrue);
       expect(events.last, 'progress_review_asked:refused');
       expect((view().stage, view().problem),
@@ -544,6 +561,49 @@ void main() {
       expect(view().problem, ReviewProblem.unreachable);
     });
 
+    test('what was shown is gone while it is asked again: the server may show '
+        'less now', () async {
+      answers.add(_state('pro', stored: 'pro_2026-11'));
+      await open();
+      expect(view().stage, ReviewStage.older);
+      hold = Completer();
+      final running = open();
+      expect((view().stage, view().review, view().canAsk),
+          (ReviewStage.checking, null, false));
+      hold!.complete();
+      await running;
+      expect(view().stage, ReviewStage.older);
+      // The question is lost: the problem, and after it what is known.
+      answers[0] = (500, {'error': 'internal'});
+      await open();
+      expect(view().stage, ReviewStage.problem);
+      expect(c.read(progressReviewProvider).standing!.review, isNotNull);
+    });
+
+    test('a problem is gone as soon as the question is sent again', () async {
+      answers.add((500, {'error': 'internal'}));
+      await open();
+      expect(view().stage, ReviewStage.problem);
+      hold = Completer();
+      final running = open();
+      expect((view().stage, view().busy), (ReviewStage.checking, true));
+      hold!.complete();
+      await running;
+    });
+
+    test('an answer that is none: unreachable, and nothing of it is reported',
+        () async {
+      answers.add(_Raw('<html>Somebody lost 5 kg</html>', ContentType.json));
+      await open();
+      expect(view().problem, ReviewProblem.unreachable);
+      expect(reports.single, startsWith('progress_review_send '));
+      expect(reports.single, isNot(contains('kg')));
+      answers[0] = _Raw('Somebody lost 5 kg', ContentType.text);
+      await open();
+      expect(view().problem, ReviewProblem.unreachable);
+      expect(reports.join(), isNot(contains('kg')));
+    });
+
     test('no server at all, and no session on this phone', () async {
       final port = server.port;
       await server.close(force: true);
@@ -654,6 +714,22 @@ void main() {
       expect((state.standing, state.busy), (null, false));
       await open();
       expect(view().canAsk, isTrue);
+    });
+
+    test('the facts of the first one, still held by the screen: the second one '
+        'sends nothing', () async {
+      answers.add(_state('pro'));
+      final first = inputs();
+      await change();
+      await setProfile();
+      await live();
+      await c.read(progressReviewProvider.notifier).open(first);
+      expect(asked, isEmpty);
+      await open();
+      expect(asked.single['for_user'], _other);
+      expect(await c.read(progressReviewProvider.notifier).ask(first), isFalse);
+      expect(asked, hasLength(1));
+      expect(await ask(), isTrue);
     });
 
     test('the boxes of one and the token of the other: nothing is asked',

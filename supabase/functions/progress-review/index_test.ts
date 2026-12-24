@@ -442,7 +442,7 @@ Deno.test("the answers the app's test reads are the ones given here", async () =
     await call(w, ask("free_review", { findings: [LIFT, { code: "training_days", values: { days: [1, 4] } }, { code: "weight_steady", values: {} }] }));
     return w.rows.map((row) => ({ ...row, created_at: free }));
   };
-  const cases: [string, World, unknown, (Partial<Deps>)?][] = [
+  const cases: [string, World, unknown, (Partial<Deps> & { method?: string })?][] = [
     ["switched off", {}, ask("status"), { built: false }],
     ["stands: free, nothing written", {}, ask("status")],
     ["stands: free, written", { rows: await stored(false) }, ask("status")],
@@ -460,6 +460,9 @@ Deno.test("the answers the app's test reads are the ones given here", async () =
     ["asked: nothing to say", {}, ask("free_review", { findings: [{ code: "weight_steady", values: {} }] })],
     ["a later version", {}, { ...ask("status"), contract_version: 2 }],
     ["no findings", {}, ask("review", { findings: [] })],
+    ["a body nobody can read", {}, "{"],
+    ["a finding nobody knows", {}, ask("review", { findings: [{ code: "x", values: {} }] })],
+    ["another method", {}, "", { method: "GET" }],
     ["another user", {}, ask("status", { for_user: "22222222-2222-4222-8222-222222222222" })],
     ["no user", { user: null }, ask("status")],
     ["the tier cannot be read", { pro: "error" }, ask("status")],
