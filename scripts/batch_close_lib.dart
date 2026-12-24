@@ -53,10 +53,10 @@
 ///   - neither resolvable   -> null, meaning UNKNOWN (see [BatchCloseInputs])
 List<String>? chooseRange({
   required bool mainExists,
-  required int commitsNotOnMainline,
+  required int commitsNotInMain,
   required bool originMainExists,
 }) {
-  if (mainExists && commitsNotOnMainline > 0) {
+  if (mainExists && commitsNotInMain > 0) {
     return ['HEAD', '^main', if (originMainExists) '^origin/main'];
   }
   if (originMainExists) return ['HEAD', '^origin/main'];

@@ -11,10 +11,10 @@ sot_registry_entry: |
   Not a Hive or cloud writer and reader pair: git refs and two gitignored files in a worktree. No registry entry applies.
 writers:
   - { file: scripts/safe_commit.sh, method_or_widget: "appends `<sha> <session id>` to .claude/.batch_close_sessions after a landed commit", line: 82 }
-  - { file: scripts/batch_close_hook.dart, method_or_widget: "writes .claude/.batch_close_state, the last HEAD it reported on", line: 288 }
+  - { file: scripts/batch_close_hook.dart, method_or_widget: "writes .claude/.batch_close_state, the last HEAD it reported on", line: 282 }
 readers:
   - { file: scripts/batch_close_lib.dart, method_or_widget: "chooseRange: which commits are this batch", line: 54 }
-  - { file: scripts/batch_close_lib.dart, method_or_widget: "ownedByAnotherSession: whose commits they are", line: 75 }
+  - { file: scripts/batch_close_lib.dart, method_or_widget: "ownedByAnotherSession: whose commits they are", line: 76 }
 hive_key_prefix: "N/A"
 hive_key_formula: "N/A"
 sync_methods:
@@ -40,7 +40,7 @@ proposed_fix: |
 regression_test_planned: |
   test/scripts/batch_close_hook_e2e_test.dart, the two tests named c4e19b (real hook, real safe_commit.sh, real repositories), and test/scripts/batch_close_lib_test.dart.
 mutation_proof: |
-  See docs/plans/one-review-when-clean.md section 5.
+  Seventeen breaks of the hook, its library, safe_commit.sh and the retirement list on GitHub (run 51571611161): 15 caught; the other two led to a repaired test and a deleted line (docs/plans/one-review-when-clean.md section 5).
 impact_analysis: |
   Sessions only: false reminders train the reader to skip the checklist, and a consumed marker loses the real one. Nothing in the app.
 related_bugs: [b4d7e9, 8f3e35, c8d5b2]

@@ -234,7 +234,7 @@ void main() {
       // reported three rows green on somebody else's evidence.
       expect(
         chooseRange(
-            mainExists: true, commitsNotOnMainline: 2, originMainExists: true),
+            mainExists: true, commitsNotInMain: 2, originMainExists: true),
         ['HEAD', '^main', '^origin/main'],
       );
     });
@@ -242,7 +242,7 @@ void main() {
     test('on main after a merge (nothing beyond main) falls to origin/main', () {
       expect(
         chooseRange(
-            mainExists: true, commitsNotOnMainline: 0, originMainExists: true),
+            mainExists: true, commitsNotInMain: 0, originMainExists: true),
         ['HEAD', '^origin/main'],
       );
     });
@@ -250,7 +250,7 @@ void main() {
     test('no main ref at all still works off origin/main', () {
       expect(
         chooseRange(
-            mainExists: false, commitsNotOnMainline: 0, originMainExists: true),
+            mainExists: false, commitsNotInMain: 0, originMainExists: true),
         ['HEAD', '^origin/main'],
       );
     });
@@ -258,7 +258,7 @@ void main() {
     test('no origin/main: only local main is excluded', () {
       expect(
         chooseRange(
-            mainExists: true, commitsNotOnMainline: 1, originMainExists: false),
+            mainExists: true, commitsNotInMain: 1, originMainExists: false),
         ['HEAD', '^main'],
       );
     });
@@ -266,7 +266,7 @@ void main() {
     test('neither ref resolvable -> null, meaning UNKNOWN', () {
       expect(
         chooseRange(
-            mainExists: false, commitsNotOnMainline: 0, originMainExists: false),
+            mainExists: false, commitsNotInMain: 0, originMainExists: false),
         isNull,
       );
     });
@@ -308,8 +308,10 @@ void main() {
     });
 
     test('no session id in the payload: false', () {
-      expect(owned('aaa other\n', me: null), isFalse);
-      expect(owned('aaa other\n', me: ''), isFalse);
+      const log = 'aaa other\nbbb other\n';
+      expect(owned(log), isTrue, reason: 'only the missing id decides below');
+      expect(owned(log, me: null), isFalse);
+      expect(owned(log, me: ''), isFalse);
     });
   });
 }

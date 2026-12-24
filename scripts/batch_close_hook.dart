@@ -61,19 +61,11 @@ List<String>? _range() {
   final originMainExists =
       _gitOut(['rev-parse', '--verify', 'origin/main']) != null;
   final notInMain = mainExists
-      ? int.tryParse(_gitOut([
-                'rev-list',
-                '--count',
-                'HEAD',
-                '^main',
-                if (originMainExists) '^origin/main',
-              ]) ??
-              '') ??
-          0
+      ? int.tryParse(_gitOut(['rev-list', '--count', 'main..HEAD']) ?? '') ?? 0
       : 0;
   return chooseRange(
     mainExists: mainExists,
-    commitsNotOnMainline: notInMain,
+    commitsNotInMain: notInMain,
     originMainExists: originMainExists,
   );
 }

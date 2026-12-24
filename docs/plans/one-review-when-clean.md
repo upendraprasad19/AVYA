@@ -43,6 +43,10 @@ Revert the pull request; records with `one_clean_round` that landed meanwhile ar
 `plan_review_record_lib_test`, `plan_review_record_gate_e2e_test` (real gate, real merges), `batch_close_lib_test`, `batch_close_hook_e2e_test`,
 `gitignore_classification_test`, `spawn_env_manifest_test`.
 
+32 deliberate breaks of the code after round 1, run on GitHub (run 51571611161, `remote_mutants.sh`): 30 caught. The two others were folded: a test of the missing session
+id used a log with a gap and could not fail (repaired; the break, applied again, turns it red), and one exclusion in the hook's first count changed no
+reachable state (deleted).
+
 ## 6. Review log
 
 Round 1 (2026-12-24, on 061f095d0): 0 P0, 0 P1, 3 P2, 8 P3. Adopted: the list of areas turned round (it missed referral, account deletion, repositories and most
