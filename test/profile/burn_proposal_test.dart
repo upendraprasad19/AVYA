@@ -374,7 +374,32 @@ void main() {
     expect(_ask({...man, 'date_of_birth': null}, less), isNull);
     for (final kcal in [2100.0, 2800.0]) {
       expect(_ask(man, _read(kcal, double.nan, kcal < 2400 ? 0 : -0.6)), isNull);
+      for (final rate in [double.nan, double.infinity, double.negativeInfinity]) {
+        expect(_ask(man, _read(kcal, 80, rate)), isNull, reason: '$rate');
+      }
     }
+  });
+
+  test('the least a card changes is 50 kcal, and 100 for a Gentle beside it',
+      () {
+    final moved = <int>{}, beside = <int>{}, alone = <int>{};
+    for (var kg = 60.0; kg <= 95; kg += 5) {
+      // What is stored may lie some kcal off (another phone's rounding).
+      for (var off = -140; off <= 60; off++) {
+        final man = _man({'current_weight_kg': kg, 'target_weight_kg': kg - 3});
+        final from = (man['daily_calories'] as int) + off;
+        final burn = (man['tdee'] as int) * 0.94;
+        final p = _ask({...man, 'daily_calories': from}, _read(burn, 10, 0),
+            kg: kg, floor: 1200);
+        if (p == null) continue;
+        final by = from - p.full.caloriesAfter;
+        moved.add(by);
+        (p.gentle == null ? alone : beside).add(by);
+      }
+    }
+    int least(Set<int> v) => v.reduce((a, b) => a < b ? a : b);
+    int most(Set<int> v) => v.reduce((a, b) => a > b ? a : b);
+    expect((least(moved), least(beside), most(alone)), (50, 100, 99));
   });
 
   test('a target a little off its own number moves to the card\'s', () {
@@ -391,6 +416,19 @@ void main() {
         'less than the 1,150 kcal a day your target assumes.'));
     expect(said(false), endsWith('lower than planned. By your logs it holds on '
         'more than the 1,150 kcal a day your target assumes.'));
+    // Nor the burn the target stands on.
+    String without(int? burn) => ProposalCopy.calorieReason(
+        weeks: 8, higher: false, burn: burn, assumed: null);
+    expect(without(1450), endsWith('By your logs it holds at about 1,450 kcal a '
+        'day, more than your target assumes.'));
+    expect(without(null),
+        endsWith('By your logs it holds on more than your target assumes.'));
+  });
+
+  test('the line of a correction the formula has caught up with', () {
+    expect(ProposalCopy.burnLine(0), endsWith('the same as the formula.'));
+    expect(ProposalCopy.burnLine(-1), endsWith('1% under the formula.'));
+    expect(ProposalCopy.burnLine(1), endsWith('1% over the formula.'));
   });
 
   test('the simulation the plan speaks of has this very rule', () {

@@ -160,6 +160,7 @@ BurnProposal? burnProposalOf(
 
   // Whoever's weight goes as planned is asked nothing.
   final rate = reading.kgPerWeek!;
+  if (!rate.isFinite) return null;
   final planned =
       (now.dailyCalories - burn) * 7 / BmrCalculator.kcalPerKgBodyWeight;
   if (up

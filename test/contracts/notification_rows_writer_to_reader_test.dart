@@ -154,12 +154,15 @@ void main() {
         (null, '7:00 AM'),
         ('06:30:00', '6:30 AM'), // as Edit Profile and a restore leave it
         ('07:29', '7:29 AM'),
-        ('soon', '7:00 AM'), // the server falls back to 07:00 as well
+        ('soon', '7:00 AM'), // no time of day: the default, as for none
       ]) {
         await store(tester, stored);
         c.read(_tick.notifier).next();
         await open(tester);
         expect(chip(tester), shown, reason: '$stored');
+        // What a screen reader says of the chip.
+        expect(_in('Morning Check-in', find.byTooltip('Change your wake-up time')),
+            findsOneWidget);
         expect(
             _in('Morning Check-in', find.text(NotificationRowsCopy.morning)),
             findsOneWidget);

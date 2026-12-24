@@ -62,11 +62,34 @@ void main() {
       expect(r.kcal, moreOrLessEquals(2550, epsilon: 0.01));
       expect(r.kcalAsLogged, r.kcal);
       expect(r.confidence, FactConfidence.high);
+      expect(r.kgPerWeek, moreOrLessEquals(-0.5, epsilon: 1e-3));
       expect((r.foodDays, r.weighInDays, r.windowDays, r.asOfKey, r.missing),
           (55, 56, 56, _asOf, null));
       // Weights on a line and equal days: only what cannot be seen is left.
       expect(r.errorKcal,
           moreOrLessEquals(2550 * 0.12 * math.pow(0.5, 1.5), epsilon: 0.01));
+    });
+
+    test('weekends logged less than half as often as the other days', () {
+      // 55 days before today: 16 at a weekend, 39 others, all of these logged.
+      final others = [for (final a in _range(1, 55)) if (a % 7 != 1 && a % 7 != 2) a];
+      final weekends = [for (final a in _range(1, 55)) if (a % 7 == 1 || a % 7 == 2) a];
+      expect((others.length, weekends.length), (39, 16));
+      bool thin(Iterable<int> logged) {
+        final r = dailyBurnOf(_food([...others, ...logged]), _ins(_range(0, 60)),
+            asOfKey: _asOf);
+        expect((r.state, r.windowDays), (DailyBurnState.known, 56));
+        return r.weekendsThin;
+      }
+
+      expect(thin(weekends), isFalse);
+      expect(thin(weekends.take(8)), isFalse, reason: 'exactly half');
+      expect(thin(weekends.take(7)), isTrue);
+      // Half of all days logged, weekends like the others.
+      final r = dailyBurnOf(
+          _food([for (final a in _range(1, 55)) if (a.isOdd) a]), _ins(_range(0, 60)),
+          asOfKey: _asOf);
+      expect(r.weekendsThin, isFalse);
     });
 
     test('gaining 0.35 kg a week on 2,000 burns 1,615', () {

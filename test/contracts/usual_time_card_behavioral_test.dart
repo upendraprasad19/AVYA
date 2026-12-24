@@ -36,7 +36,11 @@ import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
+import 'package:icanbefitter/features/train/services/chosen_training_days.dart'
+    show kProposalValueKey;
 import 'package:icanbefitter/features/train/services/session_changes.dart';
+import 'package:icanbefitter/features/train/services/usual_start.dart'
+    show kWasTimeKey;
 import 'package:icanbefitter/features/train/services/usual_start_reader.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 
@@ -47,6 +51,9 @@ const _other = '7a1b2c3d-1111-2222-3333-444444444444';
 class _Week extends CalendarWeekNotifier {
   @override
   List<CalendarDayData> build() => <CalendarDayData>[];
+
+  /// What a new day or a stored workout does: the week is read again.
+  void again() => state = <CalendarDayData>[];
 }
 
 class _Token extends Notifier<String> {
@@ -127,6 +134,13 @@ void main() {
       }
     }
 
+    ProviderContainer container([Proposal? card]) => ProviderContainer(overrides: [
+          authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+          calendarWeekProvider.overrideWith(_Week.new),
+          if (card != null)
+            reminderTimeCandidateProvider.overrideWithValue(card),
+        ]);
+
     setUp(() async {
       tmp = await setUpHiveForTests();
       ProposalDecisionStore.resetForTests();
@@ -141,10 +155,7 @@ void main() {
       onDay(0);
       await setTime(null);
       await evenings();
-      c = ProviderContainer(overrides: [
-        authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
-        calendarWeekProvider.overrideWith(_Week.new),
-      ]);
+      c = container();
     });
 
     tearDown(() async {
@@ -192,9 +203,12 @@ void main() {
       await workout(-42, 4, 0);
       expect(starts().last, 5 * 60);
       expect(starts(), hasLength(8));
+      await workout(0, 7, 5);
+      expect(starts().first, 7 * 60 + 5, reason: 'the one finished today');
+      expect(starts(), hasLength(9));
       await HiveService.instance.workoutBox
           .put(sessionChangesKey('2027-01-03'), {'v': 1, 'sessions': 'x'});
-      expect(starts(), hasLength(7));
+      expect(starts(), hasLength(8));
     });
 
     // ── The card ──
@@ -279,8 +293,8 @@ void main() {
       }
     });
 
-    test('each switch, signed out, another user, before the restore: none, and '
-        'no session is read with the card\'s own switch off', () async {
+    test('each switch, signed out, another user, before the restore: none',
+        () async {
       expect(open(), isNotNull);
       for (final set in [ReminderTimeFlag.debugSet, ProposalsFlag.debugSet]) {
         await set(false);
@@ -321,6 +335,18 @@ void main() {
       expect(seen, [null, '07:00', null]);
     });
 
+    test('the fifth workout stored while the screen is open: the card comes',
+        () async {
+      await HiveService.instance.workoutBox
+          .delete(sessionChangesKey('2027-01-03'));
+      final sub = c.listen(reminderTimeCandidateProvider, (_, _) {});
+      addTearDown(sub.close);
+      expect(sub.read(), isNull, reason: 'four workouts');
+      await workout(0, 9, 0);
+      (c.read(calendarWeekProvider.notifier) as _Week).again();
+      expect(sub.read()?.key, 'r1:18:45');
+    });
+
     test('an answer holds it 14 days, "stop" until it is turned on', () async {
       void answer(ProposalDecisionKind kind) => c
           .read(proposalDecisionsProvider.notifier)
@@ -346,6 +372,11 @@ void main() {
       await HiveService.instance.workoutBox.close();
       expect(raised(), isNull);
       expect(reported, contains('reminder_time_candidate'));
+      // Switched off, the sessions are not looked at: nothing to report.
+      reported.clear();
+      await ReminderTimeFlag.debugSet(false);
+      expect(raised(), isNull);
+      expect(reported, isEmpty);
     });
 
     // ── The tap ──
@@ -442,6 +473,28 @@ void main() {
           () => find.text(ProposalCopy.saving).evaluate().isEmpty);
       expect(profile()['preferred_workout_time'], '21:00');
       expect(log(), isEmpty);
+    });
+
+    testWidgets('a card without a time of day writes and records nothing',
+        (tester) async {
+      await tester.runAsync(() => setTime('07:00'));
+      for (final value in [null, 'x', 1845]) {
+        c.dispose();
+        c = container(Proposal(
+            code: ProposalCode.r1,
+            key: 'k $value',
+            reason: 'r',
+            fullChange: 'c',
+            askLabel: 'SET',
+            payload: {kProposalValueKey: value, kWasTimeKey: '07:00'}));
+        await pump(tester, one);
+        await tester.tap(full);
+        await settle(tester,
+            () => find.text(ProposalCopy.saving).evaluate().isEmpty);
+        expect(profile()['preferred_workout_time'], '07:00', reason: '$value');
+        expect(log(), isEmpty, reason: '$value');
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('a write that fails: said, nothing recorded, and it can be '

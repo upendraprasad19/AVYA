@@ -17,6 +17,19 @@ double? _from([Map<String, Object?> change = const {}]) {
 }
 
 void main() {
+  test('nobody is asked for less on the way to a target that is underweight', () {
+    double? less(double target) => lessCaloriesFromKg({
+          'date_of_birth': '1996-05-01',
+          'height_cm': 175.0,
+          'primary_goal': 'lose_fat',
+          'target_weight_kg': target,
+        }, _now);
+    // 18.5 * 1.75 * 1.75; the target at the very bound is not under it.
+    const thin = 18.5 * 1.75 * 1.75;
+    expect(less(thin), moreOrLessEquals(thin, epsilon: 1e-9));
+    expect(less(thin - 0.01), isNull);
+  });
+
   test('an adult with a height: from a body mass index of 18.5 on', () {
     expect(_from(), moreOrLessEquals(74, epsilon: 1e-9));
     expect(_from({'height_cm': 160.0}), moreOrLessEquals(47.36, epsilon: 1e-9));

@@ -202,18 +202,21 @@ class ProposalCopy {
   // The number is in logged calories, so "by your logs", never "you burn".
 
   /// [higher]: the weight came out over the plan, so the target goes down.
-  /// [burn] and [assumed] in kcal; [burn] null when it is under the least the
-  /// app plans, which it never prints.
+  /// [burn] and [assumed] in kcal, each null when it is under the least the app
+  /// plans: the app never prints such a number beside a target.
   static String calorieReason(
       {required int weeks,
       required bool higher,
       required int? burn,
-      required int assumed}) {
-    final logs = burn == null
-        ? 'By your logs it holds on ${higher ? 'less' : 'more'} than the '
-            '${_kcal(assumed)} kcal a day your target assumes.'
-        : 'By your logs it holds at about ${_kcal(burn)} kcal a day; your '
-            'target assumes ${_kcal(assumed)}.';
+      required int? assumed}) {
+    final logs = burn != null && assumed != null
+        ? 'By your logs it holds at about ${_kcal(burn)} kcal a day; your '
+            'target assumes ${_kcal(assumed)}.'
+        : 'By your logs it holds '
+            '${burn == null ? 'on' : 'at about ${_kcal(burn)} kcal a day,'} '
+            '${higher ? 'less' : 'more'} than '
+            '${assumed == null ? '' : 'the ${_kcal(assumed)} kcal a day '}'
+            'your target assumes.';
     return 'Over the last $weeks weeks your weight came out '
         '${higher ? 'higher' : 'lower'} than planned. $logs';
   }
@@ -248,12 +251,12 @@ class ProposalCopy {
 
   // ── N6: food in the log on a few days a week (AS4a-5) ──
   static const String n6Reason =
-      'Your weight has not moved toward your goal lately, and your food log is '
-      'too thin to say why.';
+      'Your weight has not moved toward your goal lately, and your food log '
+      'cannot show why yet.';
 
   /// [weeks]: after how many of them a first reading comes.
   static String n6Change({required int days, required int weeks}) =>
-      'Food at two or more meals, on $days days a week, one of them at a '
+      'Log food in two or more meals, on $days days a week, one of them at a '
       'weekend. After about $weeks weeks of that, your logs can show about how '
       'many calories keep your weight level.';
   static const String n6Note = 'Nothing in your plan changes.';
@@ -263,9 +266,11 @@ class ProposalCopy {
 
   // The line in the Captain's Log while a correction is stored, and the way
   // back (AS4a-4).
-  static String burnLine(int pct) =>
-      'Your calorie target follows your own logs: it is made for a burn '
-      '${pct.abs()}% ${pct < 0 ? 'under' : 'over'} the formula.';
+  static String burnLine(int pct) => pct == 0
+      ? 'Your calorie target follows your own logs. At the moment they say the '
+          'same as the formula.'
+      : 'Your calorie target follows your own logs: it is made for a burn '
+          '${pct.abs()}% ${pct < 0 ? 'under' : 'over'} the formula.';
   static String burnLineAtRest(int pct) =>
       'You changed your job answer, so your calorie target is on the formula. '
       'The ${pct.abs()}% learned before counts again if you change it back.';
@@ -274,6 +279,10 @@ class ProposalCopy {
   static String targetMoves(int from, int to) => from == to
       ? 'Your target stays at ${_kcal(to)} kcal a day.'
       : 'Your target goes from ${_kcal(from)} to ${_kcal(to)} kcal a day.';
+
+  /// In the dialog while the correction is at rest.
+  static String formulaForgets(int pct) =>
+      'The ${pct.abs()}% learned before is given up.';
   static const String keepIt = 'KEEP IT';
 
   /// `1,843`.

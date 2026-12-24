@@ -13,6 +13,8 @@ class NotificationRowsCopy {
   static const String workout =
       'On training days, when your workout is not finished yet';
   static const String recap = 'Sunday evening, with PRO';
+  /// What the chip does, for a screen reader and on a long press.
+  static const String wakeUpMenu = 'Change your wake-up time';
   static const String wakeUpNotSaved =
       'That went wrong. Your wake-up time stays as it was.';
 }

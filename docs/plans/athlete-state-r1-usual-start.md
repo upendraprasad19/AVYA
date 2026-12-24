@@ -7,7 +7,7 @@ Date: 2026-12-24 (v3, after three independent reviews: two of v1, which also hel
 ## Cut, and why
 - **The reminder's own minute** (6:15 PM for a start at 6:45) is not shown anywhere in the app. The founder's rule for this card: a reminder time it shows must come from the server's rule, never from a second copy. The card does not need it: what it changes is the usual training time, and that is what it says.
 - **Any promise about when the reminder comes.** By the server's rule there is no early reminder for a usual time up to half an hour after waking (07:30 with the default wake-up time) and between 00:00 and 00:29; 10 of the 22 live profiles that hold a time get none (AS7 §3). So the card says that the reminder reads the time, not that it goes by it. A sentence per case would be the second copy.
-- **The marker of the restored session records** (v2). A new phone holds five starts only after five workouts on it, and the newest starts are what the rule wants anyway. T2 and T4 read the same records without it.
+- **The marker of the restored session records** (v2). A new phone gets the records back a little after the rest of the restore (`restoreSessionChangesIfOwed`). Until they are there the card is missing, never wrong, and it comes when the screen is opened again, at the next workout or the next day. T2 and T4 read the same records without the marker.
 
 ## D1. The usual start (pure, `lib/features/train/services/usual_start.dart`)
 `usualStartMinute(List<int> starts) -> int?`, `starts` = minutes of the IST day, at most 10, the newest first:
