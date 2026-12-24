@@ -80,31 +80,50 @@ bool needsWeeklyCheck(ProposalCode code) => switch (code) {
         true,
     };
 
-/// Whether a user can get [code] at all. [firstCorrectionFree]
-/// (`firstCorrectionIsFree`, burn_correction_accepts.dart): a user without PRO gets
-/// their first calorie correction too, once (founder, 2026-12-23), and until then
-/// the ask that leads to it (N6, AS4a-5).
-bool availableTo(ProposalCode code,
-        {required bool pro, required bool firstCorrectionFree}) =>
-    pro ||
+/// What decides which suggestions a user can get (`cardRightsProvider`).
+typedef CardRights = ({
+  bool pro,
+
+  /// `firstCorrectionIsFree` (burn_correction_accepts.dart): a user without PRO
+  /// gets their first calorie correction too, once (founder, 2026-12-23), and
+  /// until then the ask that leads to it (N6, AS4a-5).
+  bool firstCorrectionFree,
+
+  /// The free Progress Review was written less than `kReviewOpensDays` ago.
+  bool reviewOpen,
+});
+
+/// What the one free Progress Review opens (AS6e-3a): the diet plan suggestions.
+const Set<ProposalCode> kReviewOpens = {ProposalCode.n3, ProposalCode.n4};
+
+/// Whether a user can get [code] at all.
+bool availableTo(ProposalCode code, CardRights rights) =>
+    rights.pro ||
     !needsWeeklyCheck(code) ||
-    (firstCorrectionFree &&
+    rights.reviewOpen && kReviewOpens.contains(code) ||
+    rights.firstCorrectionFree &&
         (code == ProposalCode.n1 ||
             code == ProposalCode.n2 ||
-            code == ProposalCode.n6));
+            code == ProposalCode.n6);
 
-/// The [candidates] that may be raised: one this user can get ([pro]), and a
+/// Whether they get it through the review alone.
+bool openedByReview(ProposalCode code, CardRights rights) =>
+    availableTo(code, rights) &&
+    !availableTo(code, (
+      pro: rights.pro,
+      firstCorrectionFree: rights.firstCorrectionFree,
+      reviewOpen: false,
+    ));
+
+/// The [candidates] that may be raised: one this user can get ([rights]), and a
 /// real one only once the user's own decisions have been read from the cloud
 /// ([pulled]), so on a new phone a declined card does not flash up before its
 /// decision arrives.
 List<Proposal> raisable(List<Proposal> candidates,
-        {required bool pulled,
-        required bool pro,
-        required bool firstCorrectionFree}) =>
+        {required bool pulled, required CardRights rights}) =>
     [
       for (final p in candidates)
-        if (availableTo(p.code,
-                pro: pro, firstCorrectionFree: firstCorrectionFree) &&
+        if (availableTo(p.code, rights) &&
             (pulled || p.code == ProposalCode.fixture))
           p,
     ];

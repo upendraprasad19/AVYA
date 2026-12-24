@@ -1,5 +1,7 @@
 // AS2b1 (OI-299), T4: the Captain's Log screen drawn from given logs.
 // Plan docs/plans/athlete-state-as2b-captains-log-screen.md, D6.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -149,6 +151,7 @@ void main() {
                 path: 'captains-log',
                 builder: (_, _) => const CaptainsLogScreen()),
           ]),
+      GoRoute(path: '/other', builder: (_, _) => const Text('OTHER')),
     ]);
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
@@ -442,6 +445,22 @@ void main() {
     }
     expect(label, isNot(contains('BEFORE')));
     handle.dispose();
+  });
+
+  testWidgets('opened from another page, the back arrow goes back there',
+      (tester) async {
+    await pump(tester, () => full);
+    final router =
+        GoRouter.of(tester.element(find.byType(CaptainsLogScreen)));
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    unawaited(router.push('/other'));
+    await tester.pumpAndSettle();
+    unawaited(router.push('/profile/captains-log'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('captains_log_back')));
+    await tester.pumpAndSettle();
+    expect(find.text('OTHER'), findsOneWidget);
   });
 
   testWidgets('the back arrow goes to Profile', (tester) async {

@@ -18,9 +18,13 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/providers/progress_review_inputs_provider.dart';
+import 'package:icanbefitter/features/profile/providers/progress_review_provider.dart';
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/screens/profile/screen.dart';
+import 'package:icanbefitter/features/profile/screens/progress_review_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/profile_row.dart';
 
 import '../helpers/one_forecast_fixture.dart';
@@ -53,7 +57,10 @@ void main() {
       GoRoute(
         path: '/profile',
         builder: (_, _) => const ProfileScreen(),
-        routes: [route],
+        routes: [
+          route,
+          _routesNamed(profile.routes, 'progressReview').single,
+        ],
       ),
     ]);
     addTearDown(router.dispose);
@@ -133,6 +140,44 @@ void main() {
     expect(c.exists(goalForecastProvider), isTrue,
         reason: 'the weight entry reads the trend it carries');
 
+    // ═══ AS6e-1d: the Progress Review needs both switches ═══
+    router.go('/profile');
+    await rig.settle(tester);
+    for (final (log, review) in [
+      (true, false), (false, true), (false, false), (true, true), //
+    ]) {
+      unawaited(CaptainsLogFlag.debugSet(log));
+      unawaited(ProgressReviewFlag.debugSet(review));
+      await rig.settle(tester);
+      c.invalidate(userProfileProvider);
+      await rig.settle(tester);
+      expect(rows(), [
+        ...mainRows.take(2),
+        ('Photos', log),
+        if (log && review) ('Progress Review', true),
+        if (log) ("Captain's Log", false),
+      ], reason: '$log $review');
+      router.go('/profile/progress-review');
+      await rig.settle(tester);
+      expect(find.byType(ProgressReviewScreen),
+          log && review ? findsOneWidget : findsNothing);
+      if (!(log && review)) {
+        expect(c.exists(progressReviewProvider), isFalse);
+        expect(c.exists(progressReviewInputsProvider), isFalse);
+      }
+    }
+    router.go('/profile');
+    await rig.settle(tester);
+    // The screen that is leaving has the same words in its bar.
+    final row = find.descendant(
+        of: find.byType(ProfileRow), matching: find.text('Progress Review'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.ensureVisible(row);
+    await tester.pump();
+    await tester.tap(row);
+    await rig.settle(tester);
+    expect(find.byType(ProgressReviewScreen), findsOneWidget);
+
     // OFF again deletes the key.
     unawaited(CaptainsLogFlag.debugSet(false));
     await rig.settle(tester);
@@ -142,7 +187,7 @@ void main() {
   test('one writer of the flag in lib/, and the only forecast reader of '
       'the Log is its provider',
       () {
-    final writers = <String>[];
+    final writers = <String>[], reviewWriters = <String>[];
     final forecast = <String>[];
     for (final f in Directory('lib')
         .listSync(recursive: true)
@@ -150,12 +195,14 @@ void main() {
         .where((f) => f.path.endsWith('.dart'))) {
       final src = f.readAsStringSync();
       if (src.contains('CaptainsLogFlag.debugSet(')) writers.add(f.path);
+      if (src.contains('ProgressReviewFlag.debugSet(')) reviewWriters.add(f.path);
       if (f.path.contains('captains_log') &&
           RegExp('goal_forecast|one_forecast').hasMatch(src)) {
         forecast.add(f.path);
       }
     }
     expect(writers, ['lib/features/dev/dev_panel_screen.dart']);
+    expect(reviewWriters, writers);
     expect(forecast,
         ['lib/features/profile/providers/captains_log_provider.dart']);
   });

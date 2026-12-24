@@ -154,6 +154,17 @@ void main() {
       expect(ok(data), 'unreachable', reason: '$data');
     }
     expect(ok({'status': 'ready', 'review': _review()}), 'written for now');
+    // Stored, for a period this app does not know: where they stand is asked.
+    for (final period in ['pro_2026-1', 'weird', '', 5, null]) {
+      expect(
+          ok({
+            'status': 'ready',
+            'stored': true,
+            'review': _review(more: {'period_key': period}),
+          }),
+          'unreachable',
+          reason: '$period');
+    }
     final later = _review(more: {'contract_version': 2});
     expect(ok({'status': 'ready', 'stored': true, 'review': later}), 'update');
     Map<String, dynamic> state(Map<String, dynamic> more) => {

@@ -248,9 +248,9 @@ void main() {
   ReviewView view() => reviewViewOf(inputs(), c.read(progressReviewProvider));
   Future<void> open() =>
       c.read(progressReviewProvider.notifier).open(inputs());
-  Future<bool> ask({bool yes = false, String owner = kTestUserId, int? ready}) =>
+  Future<bool> ask({bool yes = false, String owner = kTestUserId, String? parts}) =>
       c.read(progressReviewProvider.notifier).ask(inputs(),
-          yes: yes ? (owner: owner, ready: ready ?? view().ready.length) : null);
+          yes: yes ? (owner: owner, parts: parts ?? readyPartsOf(view())) : null);
   List<Object?> asks() => [for (final a in asked) a['ask']];
   List<Object?> codes(Map<String, dynamic> request) =>
       [for (final f in request['findings'] as List) (f as Map)['code']];
@@ -385,12 +385,20 @@ void main() {
     });
   });
 
-  test('the yes counts for the account and the number of parts of the sheet',
+  test('the yes counts for the account and the very parts of the sheet',
       () async {
     answers.add(_state('free'));
     await open();
     expect(await ask(yes: true, owner: _other), isFalse);
-    expect(await ask(yes: true, ready: view().ready.length - 1), isFalse);
+    final names = readyPartsOf(view()).split(' ');
+    expect(names, hasLength(view().ready.length));
+    for (final other in [
+      names.skip(1).join(' '),
+      // As many, but not the same.
+      [...names.skip(1), 'another'].join(' '),
+    ]) {
+      expect(await ask(yes: true, parts: other), isFalse, reason: other);
+    }
     expect(asks(), ['status']);
   });
 
