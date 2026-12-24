@@ -1,6 +1,6 @@
 // AS1b3 (OI-711): the ONE provider of the goal forecast. Every forecast site
-// reads it. The Captain's Log (AS2b2, behind `enable_captains_log`) reads the
-// weight trend it carries and nothing else.
+// reads it. The Captain's Log (AS2b2) reads the weight trend it carries and
+// nothing else.
 // Plan docs/plans/athlete-state-as1b3.md, Design 2.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

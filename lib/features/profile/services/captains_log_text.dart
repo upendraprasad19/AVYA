@@ -74,6 +74,12 @@ String? _chip(CaptainsLogEntry entry) => switch (entry.state) {
           when entry.kind == CaptainsLogKind.weightDirection ||
               entry.kind == CaptainsLogKind.dailyBurn =>
         null,
+      // "Going down" with a mark beside it reads as praise.
+      _ when entry.reading is WeightDirectionReading &&
+          (entry.reading! as WeightDirectionReading).movement ==
+              WeightMovement.down &&
+          !(entry.reading! as WeightDirectionReading).mayLose =>
+        null,
       _ when entry.kind == CaptainsLogKind.dailyBurn =>
         entry.confidence == FactConfidence.high
             ? CaptainsLogCopy.chipGood
@@ -278,7 +284,10 @@ String _liftLine(String name, LiftProgress progress) {
         ),
       LiftProgressReading(:final lifts) => (
           [for (final l in lifts) _liftLine(l.name, l.progress)],
-          CaptainsLogCopy.liftsDetail,
+          lifts.any((l) => l.progress.movement == LiftMovement.down)
+              ? '${CaptainsLogCopy.liftsDetail} '
+                  '${CaptainsLogCopy.liftsDownDetail}'
+              : CaptainsLogCopy.liftsDetail,
         ),
       WeightDirectionReading(
         :final movement,

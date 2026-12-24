@@ -52,7 +52,6 @@ import '../../providers/profile_provider.dart';
 import '../../providers/referral_eligibility_provider.dart';
 import '../../utils/profile_image_url.dart';
 import '../../providers/goal_forecast_provider.dart';
-import '../../services/captains_log_flag.dart';
 import '../../services/progress_review_flag.dart';
 import '../../services/est_seal_date.dart';
 import '../apply_referral_sheet.dart';

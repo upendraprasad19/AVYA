@@ -897,5 +897,5 @@ requires (1) a cloud column/table, (2) a `syncX()` method on SyncService,
   app opening sends nothing. An account's first launch with the flag on reads once; a box this build cannot read
   (a newer version's log after a downgrade) reads at every launch. One pass at a time; one past 60 s ends at its
   next await.
-- **Off**: with `enable_proposals` (or the Captain's Log) off, no request and no write. It has no skip index:
+- **Off**: with `enable_proposals` off, no request and no write. It has no skip index:
   `server_at` is the receipt.

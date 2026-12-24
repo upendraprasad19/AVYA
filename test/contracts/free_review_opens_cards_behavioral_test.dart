@@ -27,7 +27,6 @@ import 'package:icanbefitter/features/profile/providers/progress_review_provider
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_review_repository.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/free_review_window.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart';
@@ -128,7 +127,6 @@ void main() {
       setTestClockTo(DateTime.utc(2026, 12, 24, 6, 30));
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
-      await CaptainsLogFlag.debugSet(true);
       await ProposalsFlag.debugSet(true);
       await ProgressReviewFlag.debugSet(true);
       await MigratedKey.write('isPro', false);

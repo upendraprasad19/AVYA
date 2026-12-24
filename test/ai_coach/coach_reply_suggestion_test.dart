@@ -17,7 +17,6 @@ import 'package:icanbefitter/features/ai_coach/widgets/coach_reply_suggestion.da
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
@@ -52,7 +51,6 @@ void main() {
       tmp = await setUpHiveForTests();
       ProposalDecisionStore.resetForTests();
       setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30));
-      await CaptainsLogFlag.debugSet(true);
       await ProposalsFlag.debugSet(true);
       await MigratedKey.write('isPro', true); // an accept asks the PRO gate
       candidates = [_n1, _t1];

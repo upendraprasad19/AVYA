@@ -13,7 +13,6 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
@@ -50,7 +49,6 @@ void main() {
     tmp = await setUpHiveForTests();
     ProposalDecisionStore.resetForTests();
     setTestClockTo(DateTime.utc(2026, 12, 21, 20, 0)); // 01:30 IST on the 22nd
-    await CaptainsLogFlag.debugSet(true);
     await ProposalsFlag.debugSet(true);
   });
 
@@ -106,7 +104,7 @@ void main() {
     expect(sub.read().map((p) => p.code), [_fx]);
   });
 
-  test('refused: signed out, the flag off, the Captain\'s Log off', () async {
+  test('refused: signed out, the flag off', () async {
     final c = container();
     c.read(token.notifier).set('<anon>');
     expect(decide(c, ProposalDecisionKind.stop), isFalse);
@@ -115,9 +113,6 @@ void main() {
     await ProposalsFlag.debugSet(false);
     expect(decide(c, ProposalDecisionKind.stop), isFalse);
     await ProposalsFlag.debugSet(true);
-    await CaptainsLogFlag.debugSet(false);
-    expect(decide(c, ProposalDecisionKind.stop), isFalse);
-    await CaptainsLogFlag.debugSet(true);
     expect(decide(c, ProposalDecisionKind.stop), isTrue);
   });
 

@@ -21,7 +21,6 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
@@ -128,7 +127,6 @@ void main() {
     await HiveService.instance.exerciseBox.putAll({
       for (final r in library) r['id'] as String: r,
     });
-    await CaptainsLogFlag.debugSet(true);
     await ProposalsFlag.debugSet(true);
     await PlanEngineFlags.debugSetLearnedVolumeStep(true);
     await MigratedKey.write('isPro', true);

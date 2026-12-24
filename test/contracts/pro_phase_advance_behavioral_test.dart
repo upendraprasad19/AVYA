@@ -67,7 +67,6 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart' show formatDateKey;
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
@@ -633,7 +632,6 @@ void main() {
         await _seedProAndExpiredPhase();
         await UserRepository.instance.saveProgress({'current_phase': 1});
         ProposalDecisionStore.resetForTests();
-        await CaptainsLogFlag.debugSet(true);
         await ProposalsFlag.debugSet(true);
         await ProposalDecisionStore.append(
             ProposalDecisionStore.add(

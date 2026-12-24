@@ -47,7 +47,6 @@ import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
@@ -541,8 +540,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         const GoalReachedSlot(),
         // AS6e-3b: that a Progress Review can be written (dark).
         if (ProgressReviewFlag.enabled) const ProgressReviewNewsSlot(),
-        // AS2c: which entries of the Captain's Log are new today (dark).
-        if (CaptainsLogFlag.enabled) const CaptainsLogNewsSlot(),
+        // AS2c: which entries of the Captain's Log are new today.
+        const CaptainsLogNewsSlot(),
         // Unit 3 obs 6 — web-only "Add to Home Screen" prompt (kIsWeb-gated
         // inside the widget; SizedBox.shrink on Android/iOS + when not
         // installable). Below the safety banners, above the calendar.

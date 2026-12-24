@@ -13,6 +13,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_history_prov
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/daily_burn_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
+import 'package:icanbefitter/features/profile/providers/own_logs_back.dart';
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/daily_burn.dart';
@@ -141,7 +142,7 @@ final fast = CaptainsLog([
 
 void main() {
   Future<void> pump(WidgetTester tester, CaptainsLog? Function() log,
-      {double scale = 1}) async {
+      {double scale = 1, bool back = true}) async {
     final router = GoRouter(initialLocation: '/profile/captains-log', routes: [
       GoRoute(
           path: '/profile',
@@ -155,7 +156,10 @@ void main() {
     ]);
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
-      overrides: [captainsLogProvider.overrideWith((ref) => log())],
+      overrides: [
+        captainsLogProvider.overrideWith((ref) => log()),
+        ownLogsBackProvider.overrideWithValue(back),
+      ],
       child: MaterialApp.router(
         routerConfig: router,
         builder: (context, child) => MediaQuery(
@@ -198,7 +202,8 @@ void main() {
       'Dumbbell Over Bench Single Arm Reverse Wrist Curl: down, from 102.25 kg × 12 to 101.25 kg × 15',
       'Kettlebell Bottoms Up Clean From the Hang Position: steady, 102.25 kg × 12 then 101.25 kg × 15',
       'Up to three lifts. Your best set, weight and reps together, of the last '
-          'four weeks beside the four weeks before.',
+          'four weeks beside the four weeks before. An easy week, a break or '
+          'eating less can do this.',
       'GOOD READING',
     ]);
     expect(await textsOf(tester, CaptainsLogKind.weightDirection), [
@@ -232,6 +237,32 @@ void main() {
     expect((await textsOf(tester, CaptainsLogKind.favouriteFoods)).first,
         'USUAL FOODS');
     expect(find.byKey(const Key('captains_log_retry')), findsNothing);
+  });
+
+  testWidgets('while the logs may still be on their way, an empty page says so; '
+      'one that knows something does not', (tester) async {
+    const waiting = 'Each entry fills in as you log. If you logged on another '
+        'phone, that may not be here yet.';
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester, () => empty, back: false);
+    expect(find.text(waiting), findsOneWidget);
+    expect(find.textContaining('opens here'), findsNothing);
+    // Nothing counted: only what it will tell. A count that is there stays.
+    expect(await textsOf(tester, CaptainsLogKind.proteinMeal),
+        ['PROTEIN BY MEAL', 'How your protein spreads over your meals.']);
+    expect(await textsOf(tester, CaptainsLogKind.weightDirection),
+        hasLength(2));
+    expect(await textsOf(tester, CaptainsLogKind.trainingDays), [
+      'TRAINING DAYS',
+      'Which days you usually train.',
+      '4 of 6 training days, covering 16 of 21 days.',
+    ]);
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, () => full, back: false);
+    expect(find.text(waiting), findsNothing);
+    expect(find.textContaining('What your logs show so far'), findsOneWidget);
   });
 
   testWidgets('nothing known: the empty intro and what fills each entry',

@@ -179,11 +179,11 @@ Flag: none for the write (no surface reads it yet) or the IST fix (identical on 
 Built in five landings (2026-12-21): **AS2a** the deletion of the two dead widgets (OI-304), **AS2b1** the provider and the screen with its Reports row and the training and food entries, **AS2b2** the weight trend entry (with AS2b1 the device half of OI-299), **AS2c** the Home card, **AS2d** the bonus signals of §3. No stored cache: the provider is the cache (AS2b1's plan, D4). The coach's links of decision 13 belong to AS6a.
 Scope: the service, cache and provider; the screen (a fourth row in the Reports list card of `profile_content.dart`, a route, loading / error / empty states); a Home card in the mounted slot stack that appears when a fact first reaches its bar ("something new learned", decision 13); free for all. OI-304 (decision 28): delete the two dead widgets (never `CoachDeepAnalysisCard`), and repoint or remove every citation of G14 (the two tests, both `sot_registry.yaml` rows including the `bodyweight_trend_nudge` reader, the repository comment, `lib/features/ai_coach/CLAUDE.md:43`).
 The plan must: take the copy through `psychology-pass-fitness` and the Wardroom soul; name the provider the Home card and screen read.
-Flag: `enable_captains_log` (OFF = no new UI). Requires: nothing.
+Flag: `enable_captains_log` (retired with its flip, `docs/plans/flip-captains-log.md`). Requires: nothing.
 
 ### AS3a — Proposal engine and card
 Scope: the pure engine, the catalogue type, the card widget in its three places, timers; one no-op fixture proposal; the provider the Home card reads.
-Flag: `enable_proposals` (OFF = no card); it cannot flip before AS3b has merged. Requires: `enable_captains_log`.
+Flag: `enable_proposals` (OFF = no card); it cannot flip before AS3b has merged. Requires: AS2 (on for everyone).
 
 ### AS3b — Decision log, outbox, table, PRO key
 Two landings (plan `docs/plans/athlete-state-as3b1-decision-log.md`, 2026-12-22): 3b-1 the store, the table and the sync; 3b-2 the PRO key and the list of stopped proposals. That plan settles the nine points below and amends two: the sequence is one counter per user's device, not per key, and no catalogue version is stored (nothing defines one).
@@ -225,7 +225,7 @@ Flag: a server code constant `false` plus an env kill switch (OFF = the single 2
 ### AS6a — The coach sees the athlete state
 Scope: a compact `athlete_state` block in the snapshot and a Captain Manual passage behind its own `DISABLE_*` switch.
 The plan must settle: a hard size; membership of `trimKeepKeys` and of the client trim order; a golden snapshot at the kept limit proving the block survives; which existing keys it replaces if there is no room, each with its manual text and parity tests named; absence when the flag is off or no fact has its bar (byte-identical prompts); injuries read from the profile, not `coach_memory` (OI-667); the October weekly-report prompt pin, because the manual is shared.
-Flag: `enable_coach_athlete_state` + the server switch. Requires: `enable_captains_log`.
+Flag: `enable_coach_athlete_state` + the server switch. Requires: AS2 (on for everyone).
 **Built 2026-12-24 (dark), plan `docs/plans/athlete-state-as6a-coach-reads-log.md`.** The key is `captains_log`, not `athlete_state`: the entries' own titles and sentences. Four kinds, added after every trim and only as far as there is room, so it is not a kept key, no existing key gives way and the second half of criterion 10 does not apply; the first half holds by construction, because the sentences are the screen's.
 
 ### AS6b — The coach shows the card; memory; weekly comparison
