@@ -54,7 +54,13 @@ class _Fx {
   /// main = seed(OI-1..3) -> feature merged with --no-ff, so main's TIP IS A
   /// MERGE COMMIT: the exact HEAD shape a fresh worktree cut from main has
   /// (OI-176). Then a session clone is cut at that tip with zero commits.
-  static _Fx create(String tag) {
+  ///
+  /// Built a second time, in a new folder, when a child's exit status was lost
+  /// while it was built: a repeated `git clone` finds its folder filled (OI-528).
+  static _Fx create(String tag) =>
+      rebuildOnLostStatus(() => _build(tag), what: '_Fx.create');
+
+  static _Fx _build(String tag) {
     final tmp = Directory.systemTemp.createTempSync('oi_gate_${tag}_');
     final remote = '${tmp.path}/remote.git';
     Directory(remote).createSync(recursive: true);

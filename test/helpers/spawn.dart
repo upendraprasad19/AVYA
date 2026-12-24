@@ -39,6 +39,9 @@
 //      non-idempotent child whose first attempt really ran (git worktree add, git
 //      commit) the second attempt fails with the child's own message or duplicates its
 //      effect: a diagnostic, not an explanation.
+//      The same lost status can fall inside 0..255. For `git` alone it can still be told
+//      from an answer: a status of 3 or more without a word on either stream
+//      ([isSilentGitStatus]). It counts as an impossible one.
 // Every attempt is reported whole (attempt n>1 carries ` [attempt n]` on its label) and
 // ONE `[spawn-retry]` line is printed with plain `print` before each retry runs, so the
 // failed attempt's output survives a passing test (printOnFailure would drop it). The
@@ -55,7 +58,8 @@
 //
 // FIXTURE REBUILD (OI-528). A lost-status retry of a non-idempotent child inside a fixture
 // build is cured one level up: [rebuildOnLostStatus] repeats the whole build once when
-// [lostStatusRetriesSeen] moved during it. Used by `SyncCli.create`.
+// [lostStatusRetriesSeen] moved during it. Used by `SyncCli.create` and by the fixtures of
+// test/scripts that clone while they are built (listed in spawn_retry_test.dart).
 //
 // WHAT THIS DOES NOT CLAIM. The child is not hermetic: variables an EXTERNAL tool
 // reads (git's HOME / ~/.gitconfig, XDG_*) still flow unless a scenario removes or
@@ -178,7 +182,9 @@ const int _noteExcerptLength = 300;
 /// `mydart`, `dart-wrapper`, `dart.exe.exe`, an empty string and a path that ends in a
 /// separator are not. The native-assets retry is scoped to this: only the dart process
 /// is known to die before `main` runs.
-bool isDartExecutable(String exe) {
+bool isDartExecutable(String exe) => _baseName(exe) == 'dart';
+
+String _baseName(String exe) {
   var base = exe.split(RegExp(r'[\\/]')).last.toLowerCase();
   for (final ext in const <String>['.exe', '.bat', '.cmd']) {
     if (base.endsWith(ext)) {
@@ -186,25 +192,39 @@ bool isDartExecutable(String exe) {
       break;
     }
   }
-  return base == 'dart';
+  return base;
 }
+
+/// True for a `git` that ended with 3 to 255 and said nothing on either stream. Git gives a
+/// reason with every such status (128, 129, 3 of `remote add`); silent it only answers 0, 1
+/// or 2 (`diff --quiet`, `ls-remote --exit-code`). So the status is not git's own: the one
+/// sighting is `git remote add` with exit 16 (2026-12-25, pull request 658).
+bool isSilentGitStatus(String exe, int exitCode, Object? stdout, Object? stderr) =>
+    _baseName(exe) == 'git' &&
+    exitCode > 2 &&
+    exitCode <= 255 &&
+    _decoded(stdout).isEmpty &&
+    _decoded(stderr).isEmpty;
 
 String _decoded(Object? v) => v is List<int> ? utf8.decode(v, allowMalformed: true) : '$v';
 
 /// The whole retry decision, pure. [raceRetriesUsed] / [lostStatusRetriesUsed] are how many
 /// retries of each reason already ran for THIS spawn. An impossible status (outside
-/// -255..255, never on Windows) is checked first and may be any child; the race needs the
+/// -255..255, never on Windows) is checked first and may be any child, with it
+/// [isSilentGitStatus]; the race needs the
 /// dart executable, exit code exactly 254 AND the signature in the decoded stderr (the
 /// stderr is only decoded when the first two hold).
 SpawnRetryReason? spawnRetryDecision({
   required String exe,
   required int exitCode,
+  required Object? stdout,
   required Object? stderr,
   required int raceRetriesUsed,
   required int lostStatusRetriesUsed,
   required bool isWindows,
 }) {
-  if (!isWindows && (exitCode > 255 || exitCode < -255)) {
+  final impossible = !isWindows && (exitCode > 255 || exitCode < -255);
+  if (impossible || isSilentGitStatus(exe, exitCode, stdout, stderr)) {
     return lostStatusRetriesUsed < spawnLostStatusRetryCap ? SpawnRetryReason.lostStatus : null;
   }
   if (exitCode == 254 && isDartExecutable(exe) && _decoded(stderr).contains(nativeAssetsRaceSignature)) {
@@ -336,6 +356,7 @@ ProcessResult retryingSpawn(
     final reason = spawnRetryDecision(
         exe: exe,
         exitCode: result.exitCode,
+        stdout: result.stdout,
         stderr: result.stderr,
         raceRetriesUsed: race,
         lostStatusRetriesUsed: lost,
@@ -397,6 +418,7 @@ Future<T> retryingSpawnAsync<T>(
     final reason = spawnRetryDecision(
         exe: exe,
         exitCode: code,
+        stdout: out,
         stderr: err,
         raceRetriesUsed: race,
         lostStatusRetriesUsed: lost,
