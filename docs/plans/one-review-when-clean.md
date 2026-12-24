@@ -1,24 +1,20 @@
-# Plan: one plan review when it finds nothing serious; the Stop hook asks the right session
+# Plan: the Stop hook asks the right session (and why one plan review is NOT enough)
 
-Branch / worktree `one-review-when-clean`. Founder decision 2026-12-24 (chat): change 5 of the discipline optimisation, and the hook fault found
-on the way. Blast radius **platform**. Execution mode (§4.12.7): **inline**. Type `feat(process)` + `fix`.
+Branch / worktree `one-review-when-clean` (the name is from the first scope). Blast radius **platform** (hook and commit wrapper). Execution mode
+(§4.12.7): **inline**.
 
-## 1. One clean round
+## 1. Withdrawn: one plan review when it finds nothing serious
 
-Today every plan at `account` tier or above gets two independent reviews. Counted by hand on the 111 plans of 2026-10 to 2026-12 whose review
-log tells the rounds apart: about 20 had a first round without P0 and P1; in one of these the second round found something serious (a sync change).
+The founder agreed on 2026-12-24 to drop the second plan review when the first finds nothing serious, except for payment, login, sync, database and
+plan engine. It was built (`tier: one_clean_round` in the plan-review gate) and taken out again after measuring:
 
-- The gate (`scripts/check_plan_review_record_exists.dart`) accepts `review_rounds: 1` when the record says `tier: one_clean_round`, `round1_p0: 0`
-  and `round1_p1: 0`, the merge is not catastrophic, and EVERY changed path is in an area where one round is enough.
-- The areas are a list of what is allowed (`pathNeedingTwoRounds`, `scripts/plan_review_record_lib.dart`): `lib/features/{home,train,nutrition,profile}/`,
-  shared widgets, texts, theme, `docs/`, tests, skills. Inside product code a repository or a name of payment, login, sync, restore, referral or
-  account deletion still needs two. The documents that are rules need two. A folder nobody listed needs two.
-- Measured on the last 157 merges on `main` that touch code: 23 have only such paths, nearly all screen work. With a clean first round in about one
-  plan of five that is a small saving; it costs nothing when it does not apply.
-- Paths are the full diff of the merge against its first parent, the same list the tier is computed from (renames give both names).
-- The counts are self-attested, like every other field. A P1 the author rejects still counts. The code review of the finished code stays as it is.
+- Counted by hand on 111 plans of 2026-10 to 2026-12: about 20 had a first round without P0 and P1, one of them with something serious in round two.
+- Which changes are safe cannot be read from the path. A list of risky areas missed referral, account deletion and most gates (round 1). A list of
+  allowed folders let through files that write the profile, move training days, or delete photos (round 2).
+- A list that holds (screens and widgets only, no risky name, no storage or server call in the file, rule documents out) fits 1 of the last 157 code
+  merges; without the look into the file, 4. With one clean first round in five, that saves about nothing.
 
-What is left as it was: `ship_dark_build`, the version-bump exemption, dependabot, one record for one landing.
+So every plan keeps two reviews. Do not build this again without a new measurement; the code is in the history of this branch (e4990799e).
 
 ## 2. The Stop hook (diagnose `c4e19b`)
 
@@ -28,27 +24,23 @@ What is left as it was: `ship_dark_build`, the version-bump exemption, dependabo
   write its marker, when every commit of the range (merges aside) is recorded as another session's. One commit nobody recorded, and it asks.
 - The file is gitignored and on the list of files a retirement may delete. The variable is stripped from test children.
 
-A cleared conversation has a new session id: it is asked again after its own next commit, and not at all when none follows.
+Not asked: a cleared conversation (new session id) until its own next commit; a batch committed and merged within one turn, because nothing is left that
+is not on `main`. The checklist rows are unchanged.
 
-## 3. Not done
+Way back: revert the pull request.
 
-No automatic reading of the reviewers' counts: the review texts have no fixed form. No change to the checklist rows.
+## 3. Tests and deliberate breaks
 
-## 4. Way back
+`batch_close_lib_test`, `batch_close_hook_e2e_test` (real hook, real `safe_commit.sh`, real repositories), `gitignore_classification_test`,
+`retire_worktree_lib_test`, `spawn_env_manifest_test`.
 
-Revert the pull request; records with `one_clean_round` that landed meanwhile are never judged again.
+17 deliberate breaks of the hook, its library, `safe_commit.sh` and the retirement list, run on GitHub (run 51571611161): 15 caught. The two others: a test
+of the missing session id used a log with a gap and could not fail (repaired; the break, applied again, turns it red), and one exclusion in the hook's
+first count changed no reachable state (deleted).
 
-## 5. Tests and deliberate breaks
+## 4. Review log
 
-`plan_review_record_lib_test`, `plan_review_record_gate_e2e_test` (real gate, real merges), `batch_close_lib_test`, `batch_close_hook_e2e_test`,
-`gitignore_classification_test`, `spawn_env_manifest_test`.
-
-32 deliberate breaks of the code after round 1, run on GitHub (run 51571611161, `remote_mutants.sh`): 30 caught. The two others were folded: a test of the missing session
-id used a log with a gap and could not fail (repaired; the break, applied again, turns it red), and one exclusion in the hook's first count changed no
-reachable state (deleted).
-
-## 6. Review log
-
-Round 1 (2026-12-24, on 061f095d0): 0 P0, 0 P1, 3 P2, 8 P3. Adopted: the list of areas turned round (it missed referral, account deletion, repositories and most
-gates); a commit nobody recorded makes the hook ask; words count at their start only (`display` is not `pay`); the write in `safe_commit.sh` is silent on a
-read-only folder; the retirement test names the new file; stale "×2" sentences; the measurement is called what it is, a count by hand.
+Round 1 (2026-12-24, on 061f095d0): 0 P0, 0 P1, 3 P2, 8 P3. For the hook: a commit nobody recorded makes it ask; the write in `safe_commit.sh` is silent on a
+read-only folder; the retirement test names the new file. Adopted.
+Round 2 (fresh reviewer, on e4990799e): 0 P0, 1 P1 and 2 P2 on the one-review rule, which is withdrawn (section 1); for the hook 1 P2 (a landing within one turn
+is not asked, now stated) and wording. No sequence found in which another path leaves the owing session unasked. The hook part is **converged**.

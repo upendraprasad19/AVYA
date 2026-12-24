@@ -1,7 +1,7 @@
 // scripts/batch_close_hook.dart — a Stop hook.
 //
-// Fires when the agent is about to end a turn. If the session LANDED commits
-// that are still unpushed, it hands back the CLAUDE.md §5 close-out checklist
+// Fires when the agent is about to end a turn. If the session made commits
+// that are not on `main` yet, it hands back the CLAUDE.md §5 close-out checklist
 // and blocks once, so the rows are ANSWERED rather than assumed.
 //
 // See scripts/batch_close_lib.dart for why this event and not a gate. In short:

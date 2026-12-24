@@ -349,46 +349,4 @@ Compare with the earlier work, where:
       expect(allCommitsAuthoredByDependabot([]), isFalse);
     });
   });
-
-  group('one clean round', () {
-    test('areas that keep two rounds, and every folder nobody listed', () {
-      for (final p in [
-        'supabase/migrations/220_x.sql', 'supabase/functions/ai-proxy/index.ts', '.github/workflows/test.yml', 'CLAUDE.md', 'pubspec.lock',
-        'android/app/build.gradle', 'web/index.html', 'lib/main.dart', 'lib/app.dart', 'lib/core/services/hive_service.dart', 'assets/data/x.json',
-        'lib/shared/repositories/plan_engine/x.dart', 'lib/shared/models/x.dart', 'lib/features/auth/a.dart', 'lib/features/ai_coach/a.dart',
-        'lib/features/onboarding/a.dart', 'lib/a_new_folder/x.dart', 'scripts/check_x.dart', 'scripts/batch_close_hook.dart', '.claude/settings.json',
-        '.claude/commands/build-apk.md', '.env.example', 'backups/applied_migrations.json',
-        // rules that live in docs/
-        'docs/blast_radius.yaml', 'docs/architecture/process-invariants-detail.md', 'docs/architecture/hooks.md', 'docs/agent_brief_preamble.md',
-        // risky files inside an allowed folder
-        'lib/features/profile/screens/subscription_screen.dart', 'lib/shared/widgets/PaywallSheet.dart', 'lib/shared/widgets/pro_locked_overlay.dart',
-        'lib/features/home/restore_banner.dart', 'lib/features/profile/screens/delete_account_screen.dart',
-        'lib/features/home/widgets/referral_credit_slot.dart', 'lib/features/train/repositories/workout_repository.dart',
-        'lib/features/nutrition/services/food_sync.dart',
-      ]) {
-        expect(pathNeedingTwoRounds(['lib/features/train/a.dart', p]), p);
-      }
-    });
-    test('screens, texts, documents and tests do not; a word counts only at its start and only in product code', () {
-      expect(
-          pathNeedingTwoRounds([
-            'lib/features/train/a.dart', 'lib/features/nutrition/b.dart', 'lib/features/home/c.dart', 'lib/features/profile/d.dart',
-            'lib/shared/widgets/chip.dart', 'lib/core/copy/x.dart', 'lib/core/theme/x.dart', '.claude/skills/debugging/bug-classes.md',
-            'lib/features/home/display_card.dart', 'lib/features/train/async_loader.dart', 'docs/sot_registry.yaml',
-            'docs/plans/sync-x.md', 'test/contracts/sync_x_test.dart', 'integration_test/flows/login_flow.dart',
-          ]),
-          isNull);
-    });
-    test('needs a tier below catastrophic and both counts at 0', () {
-      String? why({String tier = 'account', String? p0 = '0', String? p1 = '0'}) =>
-          oneCleanRoundProblem(tier: tier, paths: const ['lib/features/train/a.dart'], p0: p0, p1: p1);
-      expect(why(), isNull);
-      expect(why(tier: 'platform'), isNull);
-      expect(why(tier: 'catastrophic'), contains('catastrophic'));
-      expect(why(p0: '1'), isNotNull);
-      expect(why(p1: '2'), isNotNull);
-      expect(why(p0: null), contains('<absent>'));
-      expect(why(p1: null), contains('<absent>'));
-    });
-  });
 }

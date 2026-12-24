@@ -132,7 +132,6 @@ void main() {
       String touchPath = 'pubspec.yaml',
       bool withBpass = true,
       bool withHermes = false,
-      String rounds = 'review_rounds: 2',
       List<String> extraTouch = const []}) {
     _run('git', ['checkout', '-q', '-B', branchName, 'main'], repo);
     if (touchPath == 'pubspec.yaml') {
@@ -161,7 +160,7 @@ void main() {
 ---
 branch: ${recordBranchField ?? branchName}
 blast_radius: platform
-$rounds
+review_rounds: 2
 ground_truth_verified: true
 verdict: converged
 ${withBpass ? 'bpass: accepted\nbpass_review: docs/reviews/probe.md\n' : ''}${withHermes ? 'hermes: accepted\nhermes_report: docs/audit/probe-hermes.md\n' : ''}---
@@ -289,34 +288,6 @@ ${withBpass ? 'bpass: accepted\nbpass_review: docs/reviews/probe.md\n' : ''}${wi
     expect(code, 1, reason: lastGateOut);
     expect(lastGateOut, contains('catastrophic requires hermes: accepted'),
         reason: 'it must fail for the hermes rule, not for some other defect');
-  });
-
-  group('tier: one_clean_round (one plan review when it found nothing serious, 2026-12-24)', () {
-    const clean = 'review_rounds: 1\ntier: one_clean_round\nround1_p0: 0\nround1_p1: 0';
-    int run(String branch, String rounds, {List<String> extra = const []}) => mergeAndRunGate(branch, "Merge branch '$branch'",
-        touchPath: 'lib/features/train/services/training_days_mover.dart', extraTouch: extra, rounds: rounds);
-
-    test('passes for an account-tier feature change', () {
-      expect(run('one-clean', clean), 0, reason: lastGateOut);
-    });
-    test('fails without the tier, without the counts, or with a finding', () {
-      expect(run('one-bare', 'review_rounds: 1'), isNot(0));
-      expect(lastGateOut, contains('review_rounds=1'));
-      expect(run('one-nocount', 'review_rounds: 1\ntier: one_clean_round'), isNot(0));
-      expect(lastGateOut, contains('round1_p0: 0'));
-      expect(run('one-p1', clean.replaceFirst('round1_p1: 0', 'round1_p1: 1')), isNot(0));
-      expect(run('one-none', clean.replaceFirst('review_rounds: 1', 'review_rounds: 0')), isNot(0));
-    });
-    test('fails when one file of the change is in an area that keeps two rounds', () {
-      expect(run('one-sync', clean, extra: ['lib/core/services/sync/engine_x.dart']), isNot(0));
-      expect(lastGateOut, contains('lib/core/services/sync/engine_x.dart is not in an area where one round is enough'));
-    });
-    test('the B-pass is still asked for at platform tier', () {
-      final code = mergeAndRunGate('one-nobpass', "Merge branch 'one-nobpass'",
-          touchPath: 'lib/features/train/services/session_changes.dart', withBpass: false, rounds: clean);
-      expect(code, isNot(0));
-      expect(lastGateOut, contains('requires bpass: accepted'));
-    });
   });
 
   test('REGRESSION: a record naming a DIFFERENT branch is rejected', () {

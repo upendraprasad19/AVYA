@@ -40,7 +40,7 @@ proposed_fix: |
 regression_test_planned: |
   test/scripts/batch_close_hook_e2e_test.dart, the two tests named c4e19b (real hook, real safe_commit.sh, real repositories), and test/scripts/batch_close_lib_test.dart.
 mutation_proof: |
-  Seventeen breaks of the hook, its library, safe_commit.sh and the retirement list on GitHub (run 51571611161): 15 caught; the other two led to a repaired test and a deleted line (docs/plans/one-review-when-clean.md section 5).
+  Seventeen breaks of the hook, its library, safe_commit.sh and the retirement list on GitHub (run 51571611161): 15 caught; the other two led to a repaired test and a deleted line (docs/plans/one-review-when-clean.md section 3).
 impact_analysis: |
   Sessions only: false reminders train the reader to skip the checklist, and a consumed marker loses the real one. Nothing in the app.
 related_bugs: [b4d7e9, 8f3e35, c8d5b2]

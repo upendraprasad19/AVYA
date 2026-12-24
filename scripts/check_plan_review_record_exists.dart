@@ -27,12 +27,6 @@
 // gate) -- NOT automatic detection of whether a diff really is default-OFF
 // and byte-identical from the flag; that remains future work.
 //
-// ONE CLEAN ROUND (CLAUDE.md §4.12.1, 2026-12-24): `tier: one_clean_round` accepts
-// `review_rounds: 1` when the record also says `round1_p0: 0` and `round1_p1: 0` AND every
-// changed path is in an area where one round is enough (`oneCleanRoundProblem`,
-// scripts/plan_review_record_lib.dart). The counts are self-attested like every field
-// here; the paths and the blast-radius are not. Nothing else is relaxed.
-//
 // KEYING (R2 P0-2): the record is keyed on the BRANCH NAME, not a diff hash —
 // the file is authored DURING development, so its name must be stable at both
 // author-time and merge-time. `stagedDiffHash` is empty at a merge commit; a
@@ -647,7 +641,7 @@ void main(List<String> args) {
     if (staleness != null) stdout.writeln('$tag NOTE (possible stale reuse): $staleness');
 
     final err = _validateRecord(
-        '$_recordsDir/$branch.md', rawBranch, branch, tier, short, sha, paths);
+        '$_recordsDir/$branch.md', rawBranch, branch, tier, short, sha);
     if (err != null) fail(err);
   }
 
@@ -754,7 +748,7 @@ String? _checkOneRecordOneLanding(
 /// may have since changed. The neighbouring OI-70/P2-2 fixes in this same
 /// rewrite already read per-rev; this one did not.
 String? _validateRecord(String recordPath, String rawBranch, String branch,
-    String tier, String short, String atRev, Iterable<String> paths) {
+    String tier, String short, String atRev) {
   String? readAt(String path) => _gitOrNull(['show', '$atRev:$path']);
   final content0 = readAt(recordPath);
   if (content0 == null) {
@@ -786,17 +780,11 @@ String? _validateRecord(String recordPath, String rawBranch, String branch,
 
   final rounds = int.tryParse(field('review_rounds') ?? '') ?? 0;
   final shipDarkBuild = field('tier') == 'ship_dark_build';
-  final oneCleanRound = field('tier') == 'one_clean_round';
-  if (oneCleanRound) {
-    final why = oneCleanRoundProblem(tier: tier, paths: paths, p0: field('round1_p0'), p1: field('round1_p1'));
-    if (why != null) return '$short: $recordPath: tier: one_clean_round is not allowed here: $why.';
-  }
-  final minRounds = shipDarkBuild || oneCleanRound ? 1 : 2;
+  final minRounds = shipDarkBuild ? 1 : 2;
   if (rounds < minRounds) {
     return '$short: $recordPath: review_rounds=$rounds (need >= $minRounds'
         '${shipDarkBuild ? ' for tier: ship_dark_build' : ', or tier: ship_dark_build '
-            'for a flag-gated build-only commit (CLAUDE.md §4.12.4), or tier: one_clean_round with '
-            'round1_p0: 0 and round1_p1: 0 when round 1 found no P0 or P1 (§4.12.1)'}).';
+            'for a flag-gated build-only commit -- CLAUDE.md §4.12.4'}).';
   }
   if (field('ground_truth_verified') != 'true') {
     return '$short: $recordPath: ground_truth_verified must be true.';
