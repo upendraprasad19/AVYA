@@ -34,10 +34,12 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/e1rm.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
+import 'package:icanbefitter/features/ai_coach/providers/coach_shown_suggestion_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/repositories/ai_coach_repository.dart';
 import 'package:icanbefitter/features/ai_coach/services/ai_snapshot_builder.dart';
 import 'package:icanbefitter/features/ai_coach/services/coach_log_for_turn.dart';
+import 'package:icanbefitter/features/ai_coach/widgets/coach_reply_suggestion.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
@@ -263,6 +265,29 @@ void main() {
       expect(openSuggestionOf(back(_calories.reason)), isNotNull);
     });
 
+    test('the sentence that points to the card: the server\'s, word for word; '
+        'the whole of it, spacing and case aside', () {
+      final prompt = File(_prompt).readAsStringSync();
+      expect('Then say: "$kSuggestionPointer"'.allMatches(prompt), hasLength(1));
+      for (final yes in [
+        kSuggestionPointer,
+        'So: 2,100 kcal. THE CARD IS ON YOUR HOME SCREEN. YOUR CALL. Anything else?',
+        'The card is on your\n Home screen.  Your call.',
+      ]) {
+        expect(pointsToCard(yes), isTrue, reason: yes);
+      }
+      for (final no in [
+        '',
+        'The card is on your Home screen.',
+        'Your call.',
+        // The answer when a health reason was named.
+        'The app does not know this. Ask your doctor; you can tap NOT NOW on '
+            'the card on your Home screen.',
+      ]) {
+        expect(pointsToCard(no), isFalse, reason: no);
+      }
+    });
+
     test('the server text: the card\'s button, the key, tools that exist', () {
       final text = File(_prompt).readAsStringSync();
       final from = text.indexOf('OPEN SUGGESTION:');
@@ -423,22 +448,27 @@ void main() {
     /// Sends one message, answers call [answered], and gives every call back.
     Future<List<_Call>> turn(ProviderContainer c,
         {String message = 'what should I do today',
-        bool authErrorFirst = false}) async {
+        bool authErrorFirst = false,
+        String reply = 'ok',
+        String? bubble,
+        String? retryOf}) async {
       final before = c.read(messageLimitProvider);
-      final f = c.read(sendMessageProvider.notifier).send(message);
+      final f = c
+          .read(sendMessageProvider.notifier)
+          .send(message, existingCoachKey: retryOf);
       await untilCalls(1);
       if (authErrorFirst) {
         ai.calls[0].done.completeError(Exception('401 unauthorized'));
         await untilCalls(2);
       }
       ai.calls.last.done.complete(
-          AiChatResponse(reply: 'ok', modelUsed: 'test', tokensUsed: 0));
+          AiChatResponse(reply: reply, modelUsed: 'test', tokensUsed: 0));
       await f;
       // The turn ends with an unawaited limit increment.
       for (var i = 0; i < 200 && c.read(messageLimitProvider) == before; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
-      expect(c.read(chatHistoryProvider).last.text, 'ok');
+      expect(c.read(chatHistoryProvider).last.text, bubble ?? reply);
       return ai.calls;
     }
 
@@ -595,22 +625,148 @@ void main() {
       }
     });
 
+    group('the card under the reply (AS6b-1b)', () {
+      const pointing = 'The app suggests 2,100 kcal a day.\n\n'
+          'The card is on your\nHome screen. Your call.';
+      setUp(() => ProposalsFlag.debugSet(true));
+
+      test('the suggestion of the request, under the reply that points to it',
+          () async {
+        final c = container();
+        await turn(c, reply: pointing);
+        final bubble = c.read(chatHistoryProvider).last;
+        expect(bubble.replyKey, isNotNull);
+        expect(c.read(coachShownSuggestionProvider), (
+          replyKey: bubble.replyKey!,
+          code: ProposalCode.n2,
+          key: 'n2:2026-12-21:-10',
+        ));
+      });
+
+      test('it is there when the bubble is first drawn', () async {
+        final c = container();
+        final seen = <(String, bool)>[];
+        c.listen(chatHistoryProvider, (_, h) {
+          final last = h.last;
+          if (!last.isUser && !last.isLoading) {
+            seen.add((last.text, c.read(coachShownSuggestionProvider) != null));
+          }
+        });
+        await turn(c, reply: pointing);
+        expect(seen, isNotEmpty);
+        expect(seen.first, (pointing, true));
+      });
+
+      test('nothing without the sentence, without a suggestion, or when it did '
+          'not go with the request', () async {
+        final c = container();
+        await turn(c, reply: 'The app suggests 2,100 kcal a day.');
+        expect(c.read(coachShownSuggestionProvider), isNull);
+        open = () => const [];
+        await turn(container(), reply: pointing);
+        expect(c.read(coachShownSuggestionProvider), isNull);
+        // Too long for the room that is left: not sent, so nothing to show.
+        open = () => [
+              Proposal(
+                  code: ProposalCode.n2,
+                  key: 'n2:x',
+                  reason: 'x' * 9500,
+                  fullChange: 'y'),
+            ];
+        final d = container();
+        final call = (await turn(d, reply: pointing)).single;
+        expect(call.context.contains('open_suggestion'), isFalse);
+        expect(d.read(coachShownSuggestionProvider), isNull);
+      });
+
+      test('the next message clears it, before its reply is there; a Retry too',
+          () async {
+        final c = container();
+        await turn(c, reply: pointing);
+        final key = c.read(chatHistoryProvider).last.replyKey!;
+        final states = <Object?>[];
+        c.listen(coachShownSuggestionProvider, (_, s) => states.add(s));
+        ai.calls.clear();
+        await turn(c, message: 'and my protein?');
+        expect(states, [null]);
+        ai.calls.clear();
+        await turn(c, reply: pointing, message: 'again');
+        expect(states, hasLength(2));
+        ai.calls.clear();
+        // A Retry may be answered with the finished reply of the first request.
+        await turn(c,
+            message: 'what should I do today', retryOf: key, reply: pointing);
+        expect(states, hasLength(3));
+        expect(states.last, isNull);
+        ai.calls.clear();
+        SendMessageNotifier.refreshSessionOverride = () async {};
+        await turn(c,
+            message: 'what should I do today',
+            retryOf: key,
+            reply: pointing,
+            authErrorFirst: true);
+        expect(c.read(coachShownSuggestionProvider), isNull);
+      });
+
+      test('the same words twice within a minute: two bubbles, one key, and the '
+          'card stands under the newest only', () async {
+        final c = container();
+        await turn(c, reply: pointing);
+        ai.calls.clear();
+        await turn(c, reply: pointing);
+        final h = c.read(chatHistoryProvider);
+        final keys = [for (final m in h) if (m.replyKey != null) m.replyKey];
+        expect(keys, hasLength(2));
+        expect(keys.toSet(), hasLength(1));
+        expect([
+          for (var i = 0; i < h.length; i++)
+            if (suggestionKeyAt(h, i) != null) i,
+        ], [
+          h.length - 1,
+        ]);
+      });
+
+      test('the text of the bubble counts, not the reply it is cut from',
+          () async {
+        final c = container();
+        const raw = '{"text": "Fine.", "note": "$kSuggestionPointer"}';
+        expect(pointsToCard(raw), isTrue);
+        await turn(c, reply: raw, bubble: 'Fine.');
+        expect(c.read(coachShownSuggestionProvider), isNull);
+      });
+
+      test('the re-send after a refreshed session shows its own', () async {
+        final c = container();
+        SendMessageNotifier.refreshSessionOverride = () async {
+          open = () => [_time];
+          // The app's provider follows its inputs; this one is told.
+          c.invalidate(proposalsProvider);
+        };
+        await turn(c, authErrorFirst: true, reply: pointing);
+        expect(c.read(coachShownSuggestionProvider)?.code, ProposalCode.r1);
+      });
+    });
+
     test('a photo turn and the daily push never carry either', () async {
       await ProposalsFlag.debugSet(true);
       final c = container();
       final before = c.read(messageLimitProvider);
+      c.read(coachShownSuggestionProvider.notifier).show('older', _calories);
       final f = c.read(sendMessageProvider.notifier).sendWithMedia('my squat',
           mediaUrl:
               'https://x.supabase.co/storage/v1/object/chat-media/u/a.jpg');
       await untilCalls(1);
       expect(ai.calls.single.context.contains('captains_log'), isFalse);
       expect(ai.calls.single.context.contains('open_suggestion'), isFalse);
-      ai.calls.single.done.complete(
-          AiChatResponse(reply: 'ok', modelUsed: 'test', tokensUsed: 0));
+      // AS6b-1b: a photo reply shows no card, whatever it says, and clears one.
+      expect(c.read(coachShownSuggestionProvider), isNull);
+      ai.calls.single.done.complete(AiChatResponse(
+          reply: kSuggestionPointer, modelUsed: 'test', tokensUsed: 0));
       await f;
       for (var i = 0; i < 200 && c.read(messageLimitProvider) == before; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
+      expect(c.read(coachShownSuggestionProvider), isNull);
       expect(coachBlockOf(_full), isNotEmpty);
       final push = jsonEncode(SyncService.instance.compileDailySnapshot());
       expect(push.contains('captains_log'), isFalse);

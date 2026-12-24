@@ -371,6 +371,7 @@ pending:
       AS6b-1 (same branch, plan docs/plans/athlete-state-as6b1-open-suggestion.md) hangs on this flag
       AND enable_proposals: with both ON the coach also reads the suggestion of Home. Turn both on together, after the
       deploy of ai-proxy with openSuggestionAddendumFor.
+      AS6b-1b (plan docs/plans/athlete-state-as6b1b-card-under-reply.md) hangs on the same two: the card under the reply.
 
   - flag: enable_learned_volume_step
     branch: as5c2-volume-step

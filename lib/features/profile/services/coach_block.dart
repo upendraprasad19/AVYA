@@ -52,3 +52,16 @@ Map<String, String>? openSuggestionOf(Proposal p) {
     'note': ?p.note,
   };
 }
+
+/// What the coach says when it has given the suggestion (captains_log_prompt.ts
+/// holds the same words; a test compares them).
+const String kSuggestionPointer = 'The card is on your Home screen. Your call.';
+
+/// Whether [reply] points to the card. The whole sentence is asked for: with a
+/// health reason the coach does not recommend the change and leaves "Your call."
+/// out, and the card must not stand under that answer. A reply that words it
+/// otherwise only goes without the card; Home has it.
+bool pointsToCard(String reply) => reply
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .toLowerCase()
+    .contains(kSuggestionPointer.toLowerCase());

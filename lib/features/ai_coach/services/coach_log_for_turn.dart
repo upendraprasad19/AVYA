@@ -14,6 +14,8 @@ import 'package:icanbefitter/features/profile/providers/captains_log_provider.da
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
 import 'package:icanbefitter/features/profile/services/coach_block.dart';
+import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart'
+    show Proposal;
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 
 /// The reads that failed once: a broken one must not send a report every message.
@@ -30,13 +32,11 @@ Map<String, List<String>>? coachLogForTurn(Ref ref) =>
       return log == null ? null : coachBlockOf(log);
     });
 
-/// The suggestion Home shows, or null without one. With the suggestions off no
-/// provider of them is created. See [_forTurn].
-Map<String, String>? coachSuggestionForTurn(Ref ref) => ProposalsFlag.enabled
-    ? _forTurn(ref, 'coach_open_suggestion', () {
-        final first = ref.read(proposalsProvider).firstOrNull;
-        return first == null ? null : openSuggestionOf(first);
-      })
+/// The suggestion Home shows, or null without one; `openSuggestionOf` has its
+/// words. With the suggestions off no provider of them is created. See [_forTurn].
+Proposal? coachSuggestionForTurn(Ref ref) => ProposalsFlag.enabled
+    ? _forTurn(ref, 'coach_open_suggestion',
+        () => ref.read(proposalsProvider).firstOrNull)
     : null;
 
 /// [read], or null: the switch is off, no user's boxes are open, or the user's

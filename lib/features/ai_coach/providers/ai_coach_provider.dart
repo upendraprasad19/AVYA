@@ -25,12 +25,16 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/profile/services/coach_block.dart';
+import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart'
+    show Proposal;
 import '../copy/coach_replies.dart';
 import '../copy/workout_draft_copy.dart';
 import '../repositories/ai_coach_repository.dart';
 import '../repositories/coach_interaction_repository.dart';
 import '../services/ai_snapshot_builder.dart' show AiSnapshotBuilder;
 import '../services/coach_log_for_turn.dart';
+import 'coach_shown_suggestion_provider.dart';
 import '../services/coach_meal_log.dart';
 import '../services/conversational_log_handler.dart';
 import 'pending_tool_intents_provider.dart';
@@ -609,12 +613,30 @@ final coachTagCoveredProvider =
 
 /// What a chat turn carries beside the context, read in the same stretch: the
 /// suggestion Home shows (AS6b-1), then as much of the Captain's Log as fits
-/// (AS6a). The send and its re-send each read their own.
-Map<String, dynamic> _withCoachReads(Ref ref, Map<String, dynamic> context) =>
-    AiSnapshotBuilder.withCaptainsLog(
-        AiSnapshotBuilder.withOpenSuggestion(
-            context, coachSuggestionForTurn(ref)),
-        coachLogForTurn(ref));
+/// (AS6a). The send and its re-send each read their own. `told` is the
+/// suggestion that went with it, null without one or when it did not fit.
+({Map<String, dynamic> context, Proposal? told}) _withCoachReads(
+    Ref ref, Map<String, dynamic> context) {
+  final first = coachSuggestionForTurn(ref);
+  final withFirst = AiSnapshotBuilder.withOpenSuggestion(
+      context, first == null ? null : openSuggestionOf(first));
+  return (
+    context: AiSnapshotBuilder.withCaptainsLog(withFirst, coachLogForTurn(ref)),
+    told: withFirst.containsKey(kOpenSuggestionSnapshotKey) ? first : null,
+  );
+}
+
+/// AS6b-1b: the card of [told] stands under this reply when the bubble's text
+/// points to it. Called right before the bubble is drawn, and not on a Retry: the
+/// server may hand out the finished answer of the first request again, which
+/// spoke of the suggestion of that time.
+void _showSuggestionCard(
+    Ref ref, String replyKey, Proposal? told, String reply) {
+  final text =
+      detectAndStripJsonShapedReply(reply, allowYamlHeuristic: false) ?? reply;
+  if (told == null || !pointsToCard(text)) return;
+  ref.read(coachShownSuggestionProvider.notifier).show(replyKey, told);
+}
 
 /// OI-664: marks [key] as expecting tag cards when the reply carries tag
 /// actions. Called right after `_registerQueuedIntents`, before the bubble.
@@ -826,6 +848,9 @@ class SendMessageNotifier extends Notifier<bool> {
     required ChatHistoryNotifier chatNotifier,
     required AiCoachRepository repo,
   }) async {
+    // AS6b-1b: the suggestion's card stands under the newest reply only.
+    ref.read(coachShownSuggestionProvider.notifier).clear();
+
     // Add user message with media thumbnail. coachKey is threaded through
     // (Unit 8) so updateMessageMediaState can find this exact bubble again
     // once the AI reply lands, and so the save-consent chip's Hive write
@@ -1160,6 +1185,9 @@ class SendMessageNotifier extends Notifier<bool> {
     required bool isPro,
     required AiCoachRepository repo,
   }) async {
+    // AS6b-1b: the suggestion's card stands under the newest reply only.
+    ref.read(coachShownSuggestionProvider.notifier).clear();
+
     // Add user message (skip on retry — the bubble already exists in history)
     if (existingCoachKey == null) {
       chatNotifier.addMessage(ChatMessage(
@@ -1217,7 +1245,7 @@ class SendMessageNotifier extends Notifier<bool> {
       // The coach's tools read the cloud (scale phase 2b): at most 3 s.
       await SyncService.instance.flushBeforeCoachTurn();
       final baseContext = repo.buildAiContext();
-      final context =
+      final (:context, :told) =
           _withCoachReads(ref, repo.enrichContextForQuery(message, baseContext));
 
       // Single Gemini-backed endpoint (ai-proxy) handles both free + PRO
@@ -1242,6 +1270,9 @@ class SendMessageNotifier extends Notifier<bool> {
       // OI-664: the tag cards come after two awaits; until then the reply's
       // key is "expected" so its CONFIRM / SKIP sentence is not worded closed.
       _expectTagCards(ref, coachKey, aiResponse.actions);
+      if (existingCoachKey == null) {
+        _showSuggestionCard(ref, coachKey, told, aiResponse.reply);
+      }
       chatNotifier.replaceLastMessage(ChatMessage(
         text: detectAndStripJsonShapedReply(aiResponse.reply,
                 allowYamlHeuristic: false) ??
@@ -1328,7 +1359,7 @@ class SendMessageNotifier extends Notifier<bool> {
           // Reuse the outer-scope `repo` (AiCoachRepository.instance) so the
           // pending coachKey from step 1 stays visible to the success path.
           final retryContext = repo.buildAiContext();
-          final retryEnriched = _withCoachReads(
+          final (context: retryEnriched, told: retryTold) = _withCoachReads(
               ref, repo.enrichContextForQuery(message, retryContext));
 
           // A7 / B5 D9-D10 — canonical provider path.
@@ -1350,6 +1381,9 @@ class SendMessageNotifier extends Notifier<bool> {
           // OI-654: queued cards first, then the bubble that points at them.
           retryRegistered = _registerQueuedIntents(ref, retryResponse.toolIntents);
           _expectTagCards(ref, coachKey, retryResponse.actions); // OI-664
+          if (existingCoachKey == null) {
+            _showSuggestionCard(ref, coachKey, retryTold, retryResponse.reply);
+          }
           chatNotifier.replaceLastMessage(ChatMessage(
             text: detectAndStripJsonShapedReply(retryResponse.reply,
                     allowYamlHeuristic: false) ??
