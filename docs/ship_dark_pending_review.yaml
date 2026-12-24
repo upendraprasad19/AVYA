@@ -435,7 +435,7 @@ resolved:
     branch: flip-captains-log
     build_commit: 3f624bbef
     build_date: 2026-12-21
-    flip_reviewed: false
+    flip_reviewed: true
     flip_commit: null
     flip_review_record: docs/plan-reviews/flip-captains-log.md
     note: >

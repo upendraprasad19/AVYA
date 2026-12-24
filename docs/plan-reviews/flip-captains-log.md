@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/2da7e9250-review.md
 ---
 
 # Plan-review record: the switch-on of the Captain's Log (`enable_captains_log`, OI-299)

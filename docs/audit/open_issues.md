@@ -8061,3 +8061,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **To decide with the result**: (1) the server size to launch with; (2) the single trip, PR 626 (a full reload in one database call instead of about 60): measure both ways under the same load. Clearly better with many users: switch it on (time limit for `restore_bundle()`, one deploy of `restore-user-snapshot`, each with the founder's go). No real difference: close PR 626 and remove the unused function. Founder, 2026-12-24: decide it here, not right after the Android build.
 - **Done when**: the numbers for the three steps are written down (time of a reload and of a write, error rate, memory, connections), the two decisions are made, and row 5.10 of the go-live checklist names them.
 - **Tier**: M (scripts and a copy; nothing on production).
+
+## OI-744 — A restore whose food, water or weigh-ins failed still counts as 'your logs are back' for the Captain's Log, Home's news and the suggestions
+
+- **Status**: OPEN
+- **Blocked on**: none; planned before the suggestion cards are switched on (`enable_proposals`, `enable_calorie_adjust`)
+- **Verified**: 2026-12-25, by reading the code
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-captains-log`
+- **Found**: the code review of the Captain's Log switch-on (`docs/reviews/2da7e9250-review.md`, finding 4)
+- **Symptom**: on a new phone the restore brings the plan and the workouts back, but the food, the water, the weigh-ins or the exercise logs fail. The page then says "Your log opens here" to someone who has logged for months, a line such as "No good days in the 28 days before today" rests on half the rows, and Home later announces entries as new that are old. Words only; right again after the next restore.
+- **Cause**: the marker `restoreSettledForCurrentUser` (`sync_service.dart`) was made for the streak: it closes only for the op types in `kStreakCriticalRestoreOpTypes` (`sync/sync_restore_failure_collector.dart`). `restore_nutrition_logs`, `restore_nutrition_slots`, `restore_water_logs`, `restore_weight_logs` and `restore_exercise_logs` are not among them. Four readers take it for "the user's own logs are here": `own_logs_back.dart`, `captains_log_news_provider.dart`, `progress_review_news_provider.dart`, `coach_log_for_turn.dart`.
+- **Fix**: the collector also notes these op types, in a second set that does not touch the streak, and SyncService answers a second question (the own logs came back) that the four readers ask. The streak's marker stays as it is.
+- **Tier**: L (sync engine).
