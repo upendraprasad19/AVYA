@@ -10,7 +10,7 @@ symptom: |
   namespaced files via HiveUserSession.openForUser (Test #15.1 / Bug C).
 
   Founder reproduced 2026-05-12 morning: signed up as
-  sumitt@gmail.com on a device previously logged in as
+  tester7@example.com on a device previously logged in as
   upendraprasad19@gmail.com. Cloud user_profile for sumitt has
   height_cm=175, current_weight_kg=75, target_weight_kg=73,
   date_of_birth=2001-01-01. Edit Profile screen rendered Upendra's
@@ -165,7 +165,7 @@ regression_test_planned:
 Founder reproduced on 2026-05-12 morning:
 
 1. App previously signed in as `upendraprasad19@gmail.com`.
-2. Founder signed out, then signed up as `sumitt@gmail.com` (new
+2. Founder signed out, then signed up as `tester7@example.com` (new
    account, fresh email).
 3. Cloud `user_profile` row for the new user is correct:
    `height_cm=175`, `current_weight_kg=75`, `target_weight_kg=73`,

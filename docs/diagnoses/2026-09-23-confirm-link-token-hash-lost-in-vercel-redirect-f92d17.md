@@ -6,7 +6,7 @@ status: fixed
 blast_radius: account
 symptom: |
   Live reproduction of OI-244: signed up a fresh account
-  (avyaanshfit@gmail.com) and tapped the real confirmation email link on
+  (tester3@example.com) and tapped the real confirmation email link on
   TWO real devices — an iPhone (Safari, Gmail app), and an Android phone
   with the app already installed. BOTH landed on the exact same
   `ConfirmEmailScreen` error state: "This confirmation link is missing its
@@ -37,7 +37,7 @@ symptom: |
   invisible to it on every single request, regardless of device or OS. This
   is the DIRECT explanation for OI-244's finding that 6 of 9 real external
   signups in the prior 10 days never completed confirmation, and very
-  likely explains the founder-forwarded `sumitk142003@gmail.com` report too
+  likely explains the founder-forwarded `tester1@example.com` report too
   (an unconsumed `confirmation_token` + zero confirm telemetry — consistent
   with the tap reaching this exact dead end).
 
@@ -106,7 +106,7 @@ impact_analysis: |
 touched_layers_checked:
   - { tier: 1, name: "Client code", status: fixed_in_this_batch, evidence: "flutter analyze lib/main.dart lib/core/router/app_router.dart lib/core/utils/confirm_link_detector.dart — No issues found (17.2s)." }
   - { tier: 11, name: "External services", status: verified, evidence: "curl -D- against the LIVE production Vercel deployment (https://app.icanbefitter.com) — both the /confirm redirect's broken Location header AND that web/.well-known/assetlinks.json is correctly served live (200, correct fingerprints, not swallowed by the SPA rewrite) were confirmed directly, not inferred from repo config alone." }
-  - { tier: 12, name: "Client → server contract, full user flow", status: verified, evidence: "Reproduced the exact symptom end-to-end on TWO real devices (iPhone Safari, Android Chrome via the App-Links-miss fallback) with a genuine Supabase-issued confirmation email for a freshly created account (avyaanshfit@gmail.com) — not a synthetic/simulated request." }
+  - { tier: 12, name: "Client → server contract, full user flow", status: verified, evidence: "Reproduced the exact symptom end-to-end on TWO real devices (iPhone Safari, Android Chrome via the App-Links-miss fallback) with a genuine Supabase-issued confirmation email for a freshly created account (tester3@example.com) — not a synthetic/simulated request." }
 mutation_proven:
   mutated: "lib/core/utils/confirm_link_detector.dart — commented out the `fromQuery` fallback branch (the actual fix for the live bug), leaving only the fragment-embedded-query branch."
   result: "CORRECTED 2026-09-23 by B-pass Finding 2 (docs/reviews/3aa28693fb6f-review.md) — the original count below was wrong and is kept struck through per CLAUDE.md §4.4 rule 21 rather than silently edited, since the review independently re-derived the true count. Only **1 of 6** tests reddens: the case pinning the ACTUAL live-broken shape. The 'prefers fragment when both present' test's URL (`.../?token_hash=stale_query#/confirm?token_hash=fresh_fragment`) is resolved entirely by the FIRST branch (the fragment segment has its own `?`, so `fromFragment` is non-null and `detect()` returns before ever reaching `uri.queryParameters`) — removing the `fromQuery` fallback cannot affect it, so it stays green throughout. ~~2 of 6 tests reddened: the case pinning the ACTUAL live-broken shape, and the case asserting precedence when both shapes are present~~ — that second claim was never actually true; the precedence test does not exercise the `fromQuery` branch at all. The other 4 (fragment-shape detection, absence, unrelated URL, empty value) correctly stayed green throughout, confirming they exercise the OTHER branch/negative paths, not this one. The underlying protection is still real and correct — this was a documentation-accuracy error in the count, not a coverage gap in the shipped fix."
@@ -143,8 +143,8 @@ residual: |
      not filed as a separate OI since it's the direct continuation of the
      same investigation.
   3. This fix does not retroactively confirm any already-created,
-     already-unconfirmed accounts (`sumitk142003@gmail.com`,
-     `avyaanshfit@gmail.com`, `creativesekhar91@gmail.com`, etc.) — each
+     already-unconfirmed accounts (`tester1@example.com`,
+     `tester3@example.com`, `tester6@example.com`, etc.) — each
      such user needs either a fresh confirmation email (now fixable via the
      resend affordance from diagnose f6c2a9, once (1) is deployed) or a
      manual admin confirm.

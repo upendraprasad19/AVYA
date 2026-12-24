@@ -27,6 +27,7 @@ import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
+import 'package:icanbefitter/features/profile/services/proposal_name.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';

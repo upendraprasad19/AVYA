@@ -19,6 +19,10 @@ diagnose pass that hasn't yet been closed by a shipped commit lives here.
   offline — the script refuses, by design. The cloud never prunes (no `gh`);
   the next laptop mint prunes for it. Spec:
   `docs/superpowers/specs/2026-09-12-oi-allocator-design.md`.
+- **The repository is PUBLIC: an unfixed security weakness is filed WITHOUT its detail (founder, 2026-12-24).** Mint
+  the number with a neutral title, put the full text in a private draft advisory
+  (`gh api -X POST repos/upendraprasad19/AVYA/security-advisories`), and leave the entry's `Details` line pointing at
+  it. Never write a real person's email address or full user id in a tracked file: use `tester1@example.com`.
 - **Status transitions:**
   - `OPEN` — identified, not started
   - `IN_PROGRESS` — being worked this session
@@ -1103,24 +1107,13 @@ cloud sessions; **this file is the cross-session backlog.**
   identifier or a sentinel closes the gate's remaining blind spot.
 - **Blast radius estimate**: `feature` (docs + a constant), though it touches many files.
 
-## OI-113 — the anon telemetry lane's daily budget is a non-atomic count-then-insert
+## OI-113 — telemetry budget for signed-out devices (details private)
 
 - **Status**: OPEN
 - **Blocked on**: nothing
-- **Verified**: 2026-08-09 (B-pass on `d4a8de00`, reviewer read the deployed function source)
-- **Identified**: 2026-08-09 · raised by the B-pass reviewer as an un-filed caveat rather than a
-  finding, because it is not a regression from that commit
-- **Risk class**: soft rate limit presented as a hard one
-- **What's wrong**: `log-client-error`'s anon lane counts existing rows and then inserts, with no
-  DB-side reservation or trigger — unlike this codebase's own ai-proxy reservation pattern. Under
-  concurrency the effective ceiling exceeds `ANON_DAILY_RATE_LIMIT = 200`. It is now reachable
-  with only the public anon key, which is what makes it worth writing down.
-- **Why it is not urgent**: the lane is allow-list-only (six op_types, all `_failed`), is forced
-  non-high-priority so it cannot bypass the priority budget, and writes `user_id NULL` rows that
-  the authenticated RLS policy still refuses. The exposure is noise volume, not authz.
-- **Fix shape**: either a Postgres-side reservation (the ai-proxy pattern) or accept the soft cap
-  explicitly and say so in the function header, so nobody later reads 200 as a guarantee.
-- **Blast radius estimate**: `platform` (Edge Function + possibly a migration).
+- **Verified**: 2026-08-09
+- **Identified**: 2026-08-09
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-qfq2-896c-whc9 --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-114 — `.claude/deploy_via_api.js` cannot be unit-tested, so its logic is only ever proven by hand
 
@@ -3825,7 +3818,7 @@ session working in this repo simultaneously.
 - **Verified**: 2026-09-23 — reproduced live on 2 real devices (see f92d17), then reproduced a SECOND, distinct failure live twice more post-deploy (see 42a98d)
 - **Identified**: 2026-09-23 · filed via mint_oi.sh from branch `claude/oi-242-flaky-test-filing`
 
-Founder forwarded a screenshot of `sumitk142003@gmail.com` hitting
+Founder forwarded a screenshot of `tester1@example.com` hitting
 "Email not confirmed" on sign-in, and reported having observed Sumit tap
 the confirmation link and be shown what looked like a success/confirmed
 state. Live SQL against `auth.users` (project `dedsavbjuwgarrhphgnl`)
@@ -3838,7 +3831,7 @@ attempt (no success AND no failure event), so `AuthNotifier.confirmEmail`
 was never observed completing either way.
 
 Widening the query: of the last 9 real external signups (10-day window)
-that ever had a confirmation email sent, only 1 (`chintamani78987@gmail.com`,
+that ever had a confirmation email sent, only 1 (`tester5@example.com`,
 15 min) ever completed confirmation via email. 6 never confirmed at all,
 some over a week old. No hour in the sample exceeded 2 signups (rules out
 built-in-mailer burst rate limiting). Founder confirmed custom SMTP (Brevo)
@@ -3862,7 +3855,7 @@ these apart:**
 
 **UPDATE 2026-09-23 — root cause #1 (of two) found and fixed in code, not
 yet deployed.** Reproduced live with the founder: signed up a fresh account
-(avyaanshfit@gmail.com), tapped the real confirmation email link on an
+(tester3@example.com), tapped the real confirmation email link on an
 iPhone (Safari) AND on the Android device with the app installed. BOTH
 landed on `ConfirmEmailScreen`'s "This confirmation link is missing its
 token" error — including on Android, where the tap opened a browser
@@ -4760,14 +4753,13 @@ Residual (iv) of the B1 plan's D1, the OI-283 class: a dashboard edit of the pro
 
 **OI-348 Landing 3c (2026-11-26).** The free weekly cap lives in a trigger on `storage.objects` (`trg_progress_photo_object_cap`): a dashboard edit or a Storage platform migration that drops it leaves every free user UNCAPPED with no alert (migration 154's policy conjunct failed closed; this fails open). The live verify (`test/sql/progress_photos_free_weekly_cap_live_verify.sql`, C3) catches it once, at apply time; the recurring check this OI asks for should include the trigger. The trigger fires on INSERT only, so a bucket UPDATE policy (none exists today) would let a free user MOVE an object into this week (a rename or a bucket change of another object) past the cap: the catalog check this item asks for must flag any UPDATE policy on the bucket too (Hermes seat A, 2026-11-26).
 
-## OI-323 — weekly-report has no server-side per-day cap for PRO: consume_quota runs only for non-PRO (weekly-report/index.ts:716), so the client once-per-IST-day cap is bypassed by a direct API call or a second device and each call is a thinking-on Gemini call - product decision needed on a PRO cap
+## OI-323 — weekly report server limit for PRO (details private)
 
 - **Status**: OPEN
-- **Blocked on**: a FOUNDER product decision: cap PRO weekly reports per IST day (and at what number) or accept the client-only cap; PRO is "20 AI messages a day, NOT unlimited" elsewhere, so a server rule is consistent. Then a `consume_quota` call for PRO in `weekly-report/index.ts`.
-- **Verified**: 2026-10-08 - read `supabase/functions/weekly-report/index.ts`: the free gate (`!hasPro && !isFirstReport` -> 403) runs before Gemini and `consume_quota('weekly_report_free', 'epoch')` runs only for `!hasPro` (:716); a PRO caller has no ledger row at all. Found by the issue #78 batch (diagnose `d7b2e5`, review `docs/reviews/weekly-report-issue78-review.md`).
-- **Identified**: 2026-10-08 · filed via mint_oi.sh from branch `issue78-closeout`
-
-Issue #78 capped the SCREEN (PRO-only silent refresh, at most once per IST day, one call at a time), which is a client rule only: a direct `functions.invoke('weekly-report')`, a second device, or a reinstall each makes another `MODEL_PRO` thinking-on call with `maxTokens: 4096` and `retries: 2` (up to 3 Gemini attempts). Nothing server-side bounds a PRO user. Shape of a fix: `consume_quota('weekly_report_pro', <IST day window>, cap)` for `hasPro`, fail closed on a ledger error like the free meter, 429 with a coach-voice message, plus the client mapping; same pattern as `pro_media_daily_caps` in `supabase/functions/CLAUDE.md`. Owner decision first: the number.
+- **Blocked on**: a founder product decision
+- **Verified**: 2026-10-08
+- **Identified**: 2026-10-08
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-8676-vjmm-mwpf --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-324 — SupabaseService.callFunction has no timeout of its own (supabase_service.dart:395-441; _invokeRaw is a bare functions.invoke and retryColdStart retries 502/503/504 three times): every Edge Function caller can hang for minutes, only the Weekly Report screen now bounds its call (120s)
 
@@ -4902,6 +4894,8 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 - **Fix**: pure-TS `_shared/athlete_state/` (weight trend, e1RM and stall detection, logged sets per muscle (warm-ups are not recorded), adherence, nutrition, recovery, measurements, deterministic `safety_flags`), per-section coverage + confidence, golden persona fixtures; plus a read-only `getAthleteState` coach tool behind the code constant `ATHLETE_STATE_TOOL_ENABLED = false` (env `DISABLE_*` is a kill switch only). Landmark constants via a TS twin with a Dart↔TS parity test. Known data-quality caveat until OI-281 closes: cloud nutrition can hold deleted meals.
 - **Note (2026-10-11, L2b Landing A, ledger row L3-BOUNDS)**: the app now hides measurement values outside `kBodyMeasurementSpecs` at read time (`HealthReadService.measurementHistory`), but this function reads raw `body_measurements` cloud rows. L3's `measurements` section must apply the same table (a TS twin plus a Dart-to-TS parity test, as for the site list), or a value pushed from an older build would reach the athlete state that the app itself hides.
 - **Re-scope (2026-12-19, founder decision 11 of the design named in "Blocked on")**: the "Fix" above (a pure-TS `_shared/athlete_state/` over an RPC, and a `getAthleteState` tool) is WITHDRAWN. The athlete state is a pure Dart module on the device (design §3), shown on the Captain's Log screen (AS2), and reaches the coach as a compact snapshot block (AS6a) in place of the tool. The L3-BOUNDS note is met by reading measurements through `HealthReadService`, which already applies the bounds.
+- **AS6a** (the coach reads the Captain's Log): built dark behind `enable_coach_athlete_state` (2026-12-24, `docs/plans/athlete-state-as6a-coach-reads-log.md`); open: the deploy of `ai-proxy` (its own founder go), then the flip
+- **AS6b-1** (the coach knows the open suggestion; AS6b-1b: its card under the reply): built dark behind `enable_proposals` with `enable_coach_athlete_state` (2026-12-24, `docs/plans/athlete-state-as6b1-open-suggestion.md`); open: the deploy of `ai-proxy` (one founder go with AS6a's), then the flips
 
 ## OI-300 — Progress Review: a grounded, coach-generated multi-month review (new progress-review EF + progress_reviews table + Reports entry) replacing the Predictions row
 
@@ -5102,18 +5096,13 @@ Design constraint found while filing: do NOT implement "the paid cycle starts la
 
 Work: (1) `create-razorpay-order`: narrow the 409 so an active `referral_trial` (and any other non-paid plan) no longer blocks, while an active PAID row still does (the 2026-05-06 protection); return the stacked end date for the client to show; (2) `verify-payment` and `razorpay-webhook`: compute `end_date` the same stacked way, byte-identically in both, keeping the existing idempotency against each other; (3) client: paywall copy that says the plan starts after the trial, a PRO-expiry display that matches; (4) grep every reader of `end_date - start_date` (renewal, analytics, display) for the longer-than-plan-length row; (5) tests: stacked end for a trial in progress, the double-pay regression of 2026-05-06, trial with 0 days left, a paid row still blocked, webhook and verify-payment agree; (6) the referral effect: no change to the job, a case in its live verify with a payment made during the trial. Two plan-review rounds, B-pass, hermes pass, then both payment functions and the order function deployed together.
 
-## OI-343 — Referral abuse by throwaway accounts: email confirmation is on but disposable email addresses pass it and phone authentication is disabled on the live project, so the optional phone-verified-friend rule for the referral reward cannot be built without enabling phone auth and an SMS provider
+## OI-343 — referral reward and throwaway accounts (details private)
 
 - **Status**: OPEN
-- **Blocked on**: the founder's decision: accept the current exposure, add a disposable-email block, or enable phone verification (which needs an SMS provider).
-- **Verified**: 2026-10-13 - by reading the live auth config (Management API `GET /config/auth`, ten named keys read, no secret printed) and the code. `mailer_autoconfirm = false` (email confirmation is ON, 6-digit code valid 3600 s), `external_email_enabled = true`, `external_google_enabled = true`, `external_phone_enabled = false`. In the app `lib/features/auth/screens/sign_in_screen.dart:40-41` hard-codes `_kEnablePhoneEnlist = false` ("Phone OTP disabled - Twilio not wired to Supabase Auth (AUTH-04)") although `auth_provider.dart:645-671` carries the phone OTP code. `signUpWithEmail` expects a null session until the email is confirmed (`auth_provider.dart:443`). CLAUDE.md section 2 lists "Phone OTP" in the Auth row; it is not live.
-- **Identified**: 2026-10-13 · filed via mint_oi.sh from branch `referral-pay-on-conversion`
-
-Source: plan section 6 and closure ledger item X5; the founder asked whether emails are verified (yes, on this project). Filed at the founder's request.
-
-What the check proves: control of an inbox. Throwaway inbox services pass it. Under the referral rule a throwaway account earns only its own 7 trial days (accepted default 6 of the plan, watched by the `referral_conversions_volume` alert): the referrer earns nothing without a real payment.
-
-Options: (1) keep as is; (2) refuse known disposable-email domains at sign-up (no SMS cost, no friction for real users, needs a maintained list and a sign-up hook or function); (3) phone verification: enable phone auth, wire an SMS provider, and (for India) register for the telecom regulator's DLT sender rules, at a per-SMS cost and with sign-up friction. Also correct the CLAUDE.md section 2 Auth row to say that phone sign-in is not live.
+- **Blocked on**: the founder's decision
+- **Verified**: 2026-10-13
+- **Identified**: 2026-10-13
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-245v-rc9x-679p --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-345 — Remove the enable_body_measurements OFF path (flag checks, kill switch, platform rule) once the founder's device check of the flipped build is recorded
 
@@ -5643,9 +5632,10 @@ Added 2026-11-12 (OI-500 close-out): one more local-midnight site, `train_provid
 ## OI-398 — rolling-context re-embeds the same coach interaction on several nights (no dedupe on original_interaction_id; 31 repeats in the week of 10-12)
 
 - **Status**: OPEN
-- **Blocked on**: its own plan + catastrophic-tier review and a separate EF deploy go (§4.3)
-- **Verified**: never
+- **Blocked on**: the founder's go for the deploy of `rolling-context` (§4.3); the code is written (AS6b-2a, diagnose `b2a7e4`)
+- **Verified**: 2026-12-24, live and read only: 1,527 archived memories hold 187 different texts; 60 of the 187 also stand there from the live turn (`ai-proxy`)
 - **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
+- **After the deploy**: close this entry. The copies already there are a live data change with its own founder go; until then the coach's five nearest memories can be copies of two
 
 `rolling-context` re-embeds the same `ai_coach_interactions` row on several nights: no dedupe on `original_interaction_id` (31 repeats in the week of 10-12, found during OI-390). Catastrophic-tier Edge Function; not OI-390's class.
 
@@ -6204,16 +6194,13 @@ Found by the sync-storm-first-sweep batch while measuring its Day-0 web check (l
 
 **Done when.** The project is on Pro before the first store launch (design spec D10), the Spend Cap is off, a usage alert exists for egress and storage, and `docs/operations/GO_LIVE_CHECKLIST.md` section 5 records the three rows as done. The app has no per-account cap and, until M2c ships, no prefetch budget: the egress controls are on-demand-only delivery (one file per opened exercise, or per focused card of the active workout since M2b Part A) and the session-counter event, so this alert is the first hard signal. The event is queried with `select * from client_errors where op_type = 'exercise_media_session_over_budget'`; it is a LOW-priority row that a rate-limit cooldown can drop, so an empty result is not proof of low use. Blast radius: none (account settings).
 
-## OI-445 — Auth CAPTCHA at sign-up: the open sign-up is the one way past the exercise-media login gate, and the sign-up screens must send a CAPTCHA token
+## OI-445 — sign-up protection before the store launch (details private)
 
 - **Status**: OPEN
-- **Blocked on**: none for the decision; the client change is agent work and the dashboard switch is the founder's. `reopen_when`: before the first store launch.
-- **Verified**: 2026-10-27 - by reading the Supabase Auth CAPTCHA guide through the docs search (F17 of `docs/plans/2026-10-27-library-batch-m1-media-data.md`); `grep -rn signInAnonymously lib supabase/functions` finds nothing, so the app never opens an anonymous session. Not tested: whether the live project has CAPTCHA enabled (the Management API config was not read for this entry).
-- **Identified**: 2026-10-27 · filed via mint_oi.sh from branch `library-batch-m`
-
-**What.** The `exercise-media` login gate stops a visitor with no account; it does not stop a scraper who signs up, because sign-up is open. Supabase Auth supports CAPTCHA against bot sign-ups, and once it is on the Auth server rejects a sign-up that arrives without a token, so the switch is not only a dashboard setting: the sign-up screens (email and Google) must obtain and send the CAPTCHA token, which is app work. The app has no per-account cap (access design A of OI-440); until M2c the other controls are on-demand-only delivery with its session-counter event, and the usage alert of OI-444.
-
-**Done when.** A provider is chosen, the sign-up and sign-in screens send the token, an automated test covers the path where the token is absent, and the dashboard setting is on. Blast radius: `account` (auth).
+- **Blocked on**: none for the decision; `reopen_when`: before the first store launch
+- **Verified**: 2026-10-27
+- **Identified**: 2026-10-27
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-xcwf-xr4r-wgpq --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-446 — merge_scope_git_test S21 is red on a Windows dev machine and green in CI: its setup asserts that git rev-parse --git-path MERGE_HEAD starts with a slash
 
@@ -7237,16 +7224,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: Programme step 4c (`docs/plans/custom-food-lock.md`, OI-588) ships behind `configBox['disable_custom_food_lock']` (`SyncFlags.customFoodLockEnabled`, opt-out polarity, debug-set only per OI-95: the field rollback is a revert of the merge), read in exactly FIVE places (`test/contracts/custom_food_lock_switch_reads_test.dart` pins the count): the writer's edit and delete (`nutrition_write_service.dart`), `adoptCloudApprovedFoods` (same file), the push projection (`sync_community.dart` `_projectCustomFood`) and `CustomFoodNotifier.isCustomFoodLocked`. Remove, in one batch (CLAUDE.md 4.6 step 4): the switch and its getter, the five reads, the `enabled:` parameter of `customFoodLocked`, 4a's `approved`-only-when-true push body, the `(approved && wasSubmitted)` arm of the writer's `submitted_to_db` rule and the `approved` branch of `submittedAfterEdit` (both unreachable once the lock is unconditional), the engaged-switch cases of the three lock test files and the four repointed 4a/6a/6b tests, and the rows in `docs/naming_conventions.md` and the nested CLAUDE.md files.
 - **Done when**: `grep -rn disable_custom_food_lock lib test` returns nothing and the full suite is green; the removal batch gets its own plan-review record. Reopen trigger for starting: the founder's device check of 4c (an approved food opens read-only on the phone and on the web after a restore, and its Save and DELETE FOOD are gone).
 
-## OI-619 — An owner can PATCH their own user_custom_foods row under RLS update_own: set approved = true or change an approved food (the 4c lock is client-side)
+## OI-619 — custom food approval rule on the server (details private)
 
 - **Status**: OPEN
 - **Blocked on**: none
 - **Verified**: never
-- **Identified**: 2026-12-05 · filed via mint_oi.sh from branch `custom-food-lock`
-- **What**: found by the round 1 review of step 4c (verified live 2026-12-05): `user_custom_foods` has the policies `user_custom_foods_update_own` and `user_custom_foods_delete_own` (`auth.uid() = user_id`) and the table grant covers `approved`, so the owner can PATCH their own row to `approved = true` (skipping the 10 votes, so the row other users read is unreviewed) or change the content of a food that WAS approved. Step 4c locks an approved food in the app (the writer, the sheet, the restore's mirror of the cloud value) and guards the trigger that approves it (a migration), but a direct PostgREST call is not stopped. The fix is a server rule: a BEFORE UPDATE trigger (or a column grant, or a view) that lets only the approval function and the service role change `approved`, and refuses a content change once `approved` is true (the SECURITY DEFINER trigger function, `promote-community-item` and `get-community-review-items` must keep working). Catastrophic tier (RLS and a SECURITY DEFINER function), own plan, x2 review, B-pass, Hermes, and the founder's own go to apply. The 4c ledger carries it as `upstream_blocked` with this OI as the owner.
-- **Same fix, found by the Hermes L1 seat (2026-12-05)**: `get-community-review-items` lists any `submitted_to_db = true` and `approved = false` food without checking that the four values are known, so an owner PATCH that sets one to NULL leaves a food in reviewers' queue that neither the trigger (migration 201) nor the cron can ever approve; and a PATCH of `approved` to NULL matches the trigger's `IS NOT TRUE` but never the queue's `.eq("approved", false)`. Both are unreachable from the app (the writer cannot produce them; live count 0).
-- **Vote integrity (migration 203, OI-624, 2026-12-06)**: the vote trigger and the revoked UPDATE protect the COUNT of votes, nothing here: an owner who can PATCH `approved` to true needs no vote at all, so migration 203's vote integrity is nominal until this OI is fixed. The exercise table has the same `update_own` policy (`user_custom_exercises`, the same PATCH of `approved_for_library`).
-- **Done when**: a PATCH of `approved` or of an approved row's content by its owner is refused by the database and the approval function and the cron still work, with a rehearsal in local docker.
+- **Identified**: 2026-12-05
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-9q8h-vm98-32xq --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-620 — promote-community-item never copies a trigger-approved food to food_database: the cron skips approved = true, so a food approved by the 10th vote is never promoted
 
@@ -7292,17 +7276,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: found by two review seats of programme step 6e part 2 (2026-12-06, read against `assets/data/food_database.json` and live `food_database`): five library rows read wrongly in their unit. (1) Marked `weight_unit: "ml"` but their serving text is not a volume: F1228 `Maaza Original 600ml` (`standard_serving_desc` `"200"`, `standard_serving_g` 100), F1229 `Red bull sugar free` (`"250 g"`, 250), F1379 `B Natural Guava Juice 1ltr` (`"1 serving"`, 100); the app shows the serving text beside an ml amount, and since 6e part 2b the coach says the amount in ml next to that text. (2) Liquid egg whites marked grams: F0876 `Egg Whites Carton (250ml)` (`"1 cup"`, 240) and F0877 `Liquid Egg Whites` (`"1/2 cup"`, 120), absent from the audited ml set (`test/contracts/food_weight_unit_asset_test.dart`, OI-517, decided row by row). Neither is caused by migration 202, which mirrors the asset; changing any of them is an edit of the asset, the expected list in that test, a `_foodLibraryVersion` bump AND a migration that sets the cloud column (`docs/sot_registry.yaml` concept `food_weight_unit`).
 - **Done when**: each of the five rows is decided (the unit or the serving text corrected, or the row confirmed as it is with the reason written in the audit test), with the asset, the test, the seed version and the cloud column kept in step.
 
-## OI-627 — Client roles hold TRUNCATE, TRIGGER and REFERENCES on community_reviews, public.users and the two custom-item tables (platform default ACL); TRUNCATE bypasses every row trigger of the vote integrity rules (found by the migration 203 Hermes security seat)
+## OI-627 — default database privileges on four tables (details private)
 
 - **Status**: OPEN
-- **Blocked on**: the founder's decision, parked: not critical (the three privileges are not reachable through the app's connection; they matter only if a database credential leaks); `reopen_when`: before the store launch
+- **Blocked on**: the founder's decision, parked; `reopen_when`: before the store launch
 - **Verified**: never
-- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-624-vote-integrity`
-- **Surfaces**: `table:community_reviews`, `table:users`, `table:user_custom_foods`, `table:user_custom_exercises`
-- **Also (2026-12-12, review of migration 208)**: `public.user_progress` carries the same default grant (live read 2026-12-11: `authenticated` and `anon` hold `TRUNCATE`, `TRIGGER`, `REFERENCES`). The freeze guard of migration 208 is a row trigger, so a `TRUNCATE` would pass it; like the tables above it is not reachable through the app's connection (PostgREST has no truncate). Include `user_progress` when the revoke is measured.
-- **Founder note (2026-12-07)**: explained in plain terms; not critical, decided later (`blocked_on_user`). Recommendation: revoke `TRUNCATE`, `TRIGGER` and `REFERENCES` from `anon` and `authenticated` on the tables that hold app data (every public table to be measured first), with a live `has_table_privilege` readback and a tripwire; the live apply needs the founder's own go. Before the store launch.
-- **What**: found by the security seat of the Hermes pass on migration 203 (2026-12-06, live `relacl` and a local-docker probe at the live ACL): `anon` and `authenticated` hold `TRUNCATE`, `TRIGGER` and `REFERENCES` on `public.community_reviews`, `public.users`, `public.user_custom_foods` and `public.user_custom_exercises` (the platform default grant; no migration line grants them). `TRUNCATE` bypasses row-level security and every row trigger, so it also bypasses the vote integrity rules of migration 203 (the BEFORE INSERT vote trigger, the purge triggers) and the approval trigger; the seat ran `TRUNCATE public.community_reviews` as `authenticated` in the harness and it succeeded (on `public.users` it needs `CASCADE` because of the foreign keys). PostgREST and pg_graphql do not expose `TRUNCATE`, so it is not reachable with the app's API key and a JWT; it matters only if a database credential or direct SQL access ever leaks. Other public tables very likely carry the same default grant (not measured here).
-- **Done when**: the founder decides whether the client roles keep these three privileges; if not, a migration (draft first, rehearsal, review, the founder's own go at the live apply, `supabase/migrations/CLAUDE.md`) revokes `TRUNCATE`, `TRIGGER` and `REFERENCES` from `anon` and `authenticated` on the tables that hold app data, with a live `has_table_privilege` readback and a tripwire against a newer re-grant; or the decision to keep the platform default is written here with the reason.
+- **Identified**: 2026-12-06
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-mr3v-hfrh-7g3h --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-633 — OI-428 follow-up: a worker that dies leaves a pending ai_coach_interactions row for 150 s then refused: sweep dead-worker pending rows
 
@@ -7780,14 +7760,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Decision needed (founder)**: one range for both screens (40..250, or 30..300 with the plan screen's clamp widened), or keep them apart with a reason.
 - **Done when**: both screens and the plan screen use one named range constant, with a test that reads it on both sides.
 
-## OI-690 — Platform default privileges hand anon/authenticated every new public table, sequence and function; 3 more serial sequences (alerts, daily_quotes, subscription_events) still hold rwU for both roles
+## OI-690 — default database privileges for new tables (details private)
 
 - **Status**: OPEN
 - **Blocked on**: none
-- **Identified**: 2026-12-15 · filed via mint_oi.sh from branch `oi184-oi78-revoke-grants`
-- **Verified**: 2026-12-15, live, read-only (`pg_default_acl`, `pg_class.relacl` for `relkind = 'S'`): the `public`-schema default ACLs for owners `postgres` and `supabase_admin` grant `anon`, `authenticated` and `service_role` all table privileges (`arwdDxtm`), `rwU` on sequences and EXECUTE on functions, so every NEW public table, sequence and function starts open to the client roles. Three serial sequences outside OI-184's table list hold `anon=rwU, authenticated=rwU`: `alerts_id_seq`, `daily_quotes_id_seq`, `subscription_events_id_seq` (OI-184/OI-78's migration 211 closes only the two behind its own tables, `cron_call_log_id_seq` and `admin_metrics_daily_id_seq`).
-- **What's wrong**: RLS is the only protection for each new table, and nothing covers a sequence (`nextval` / `setval` ignore RLS). Found by round-2 plan review of the OI-184 + OI-78 unit (lens C, completeness).
-- **Fix shape**: (1) revoke the three sequences from `anon`/`authenticated` and re-measure which of their tables' clients, if any, need INSERT (a client insert needs sequence USAGE, so check each writer first); (2) decide whether to `ALTER DEFAULT PRIVILEGES ... REVOKE` for the `public` schema (a policy change: every later migration would then need explicit GRANTs, so list each client-facing table first) or to add a gate that fails a migration creating a public object with no explicit ACL line. Founder decision on (2).
+- **Verified**: 2026-12-15
+- **Identified**: 2026-12-15
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-84jq-rjgq-pg8h --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-691 — Remove the unused DaySwapCopy.movedTag constant (and its test line) with the next change to lib/core/services/day_swap
 
@@ -8055,3 +8034,11 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: no ref line on stdin means nothing is pushed: leave with 0 before any check. A test with an empty stdin.
 - **Tier**: S (one hook).
 
+## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (dark; deploys and switch-ons)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's go for the deploys (`ai-proxy`, `rolling-context`, `weekly-report`) and, after them, for turning each part on (its own commit with two reviews: `docs/ship_dark_pending_review.yaml`)
+- **Verified**: 2026-12-24, by building it; nothing of it runs live
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
+- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a and AS6b-2b, the nightly chat memory: built on branch `as6b2a-chat-archive` (OI-398 closes with the deploy of the first). AS6b-1 (the coach knows the open suggestion), AS6b-1b (its card under the reply) and AS6b-3 (the weekly report beside the 7 days before): written, they follow in the branch of AS6a
+- **Tier**: L (Edge Functions, prompts)

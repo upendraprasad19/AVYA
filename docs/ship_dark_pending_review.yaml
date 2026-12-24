@@ -296,6 +296,46 @@ pending:
       put_last_exercises.dart, the OFF half of
       the tests above.
 
+  - flag: WEEK_BEFORE_ON
+    branch: as6-coach-reads-log
+    build_commit: null
+    build_date: 2026-12-24
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS6b-3, plan docs/plans/athlete-state-as6b3-week-before.md (three independent plan
+      reviews, the third with the draft code). A code constant in
+      supabase/functions/weekly-report/week_before.ts, with the kill switch
+      DISABLE_WEEKLY_REPORT_COMPARISON. OFF (default): the same two reads over 7
+      dates and the same prompt (weekly-report/week_before_test.ts,
+      week_facts_test.ts, week_rows_test.ts). FLIP: its own commit with the full
+      x2 review, bpass: accepted, the founder's go for the deploy, and one report
+      written by the real model for each of the three shapes. DELETION LIST: the
+      constant, isWeekBeforeOn, the 7-date arm of weekReads, the OFF half of the
+      tests.
+
+  - flag: CUMULATIVE_SUMMARY_ON
+    branch: as6b2a-chat-archive
+    build_commit: null
+    build_date: 2026-12-24
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS6b-2b, plan docs/plans/athlete-state-as6b2b-summary-carries-on.md (three
+      independent plan reviews with AS6b-2a). A code constant in
+      supabase/functions/rolling-context/summary_carry.ts, with the kill switch
+      DISABLE_CUMULATIVE_CHAT_SUMMARY. OFF (default): no older summary is read and
+      the request to the model equals the recorded one byte for byte
+      (rolling-context/archive_user_test.ts, testdata/summary_request.json).
+      FLIP: its own commit with the full x2 review, bpass: accepted, the
+      founder's go for the deploy, and the plan's exit test (an injury named
+      once outlives 50 messages that do not name it). For that review (hermes,
+      2026-12-24): a user can write their own snapshot row, so a planted long
+      text is carried on, and makes lostTheEarlier refuse each new summary; it
+      reaches their own account only. DELETION LIST: the
+      constant, isCumulativeSummaryOn, deps.carry and the old instruction in
+      index.ts, the OFF half of the tests.
+
   - flag: enable_learned_diet_plan
     branch: as4b2-own-foods
     build_commit: null
@@ -365,6 +405,26 @@ pending:
       (r1* in proposal_copy.dart).
       DELETION LIST: reminder_time_flag.dart, the dev-panel toggle, the clause in reminderTimeCandidateProvider, the
       OFF half of the test.
+
+  - flag: enable_coach_athlete_state
+    branch: as6-coach-reads-log
+    build_commit: null
+    build_date: 2026-12-24
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS6a, the coach reads four entries of the Captain's Log, plan docs/plans/athlete-state-as6a-coach-reads-log.md
+      (three plan reviews; B-pass before the merge). OFF (default), or with enable_captains_log OFF: the chat request
+      is byte for byte the one of before (test/contracts/coach_captains_log_behavioral_test.dart). ORDER: after
+      enable_captains_log and after the deploy of ai-proxy with _shared/captains_log_prompt.ts (its own founder go; the
+      deploy alone changes no prompt). FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go
+      and a live chat with a tester's account.
+      DELETION LIST: coach_athlete_state_flag.dart, the dev-panel toggle, the clause in coach_log_for_turn.dart, the OFF
+      half of the test.
+      AS6b-1 (same branch, plan docs/plans/athlete-state-as6b1-open-suggestion.md) hangs on this flag
+      AND enable_proposals: with both ON the coach also reads the suggestion of Home. Turn both on together, after the
+      deploy of ai-proxy with openSuggestionAddendumFor.
+      AS6b-1b (plan docs/plans/athlete-state-as6b1b-card-under-reply.md) hangs on the same two: the card under the reply.
 
   - flag: enable_learned_volume_step
     branch: as5c2-volume-step

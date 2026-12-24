@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** Fix Bug 5 (cross-account Riverpod state cache leak — surfaced by founder seeing Upendra's profile data on sumitt@gmail.com Edit Profile) + Bug 6 (EditWorkoutLogSheet reads legacy `sets_detail`) + Bug 7 (cloud `workout_log_exercises.duration_seconds` never populated). Fold into versionCode 1.0.0+23 — no further bump needed.
+**Goal:** Fix Bug 5 (cross-account Riverpod state cache leak — surfaced by founder seeing Upendra's profile data on tester7@example.com Edit Profile) + Bug 6 (EditWorkoutLogSheet reads legacy `sets_detail`) + Bug 7 (cloud `workout_log_exercises.duration_seconds` never populated). Fold into versionCode 1.0.0+23 — no further bump needed.
 
 **Architecture:** Per-bug isolated commits with diagnose-docs + regression tests. Per `feedback_no_deferrals.md` no defer. Per `feedback_writer_reader_field_drift_recurring.md` audit all consumers in same PR.
 
@@ -290,7 +290,7 @@ namespaced files via HiveUserSession.openForUser (Test #15.1 / Bug C fix),
 but Riverpod provider state stayed stale because NO Notifier build() body
 watched any auth state source. UI saw previous user's cached profile.
 
-Founder reproduced 2026-05-12 morning: signed up as sumitt@gmail.com on a
+Founder reproduced 2026-05-12 morning: signed up as tester7@example.com on a
 session previously holding Upendra. Edit Profile screen showed Upendra's
 174cm/77.8kg/1988-06-30 even though cloud user_profile for sumitt had
 175cm/75kg/2001-01-01.

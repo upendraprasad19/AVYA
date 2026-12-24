@@ -101,6 +101,7 @@ import {
   recentActionsAddendumFor,
   writeClaimSuffix,
 } from "../_shared/write_claim_prompt.ts";
+import { captainsLogAddendumFor, openSuggestionAddendumFor } from "../_shared/captains_log_prompt.ts";
 import { forcedFirstToolFor, isSuggestMealForceDisabled } from "../_shared/meal_ask.ts";
 import { snapshotStrategyLogValue } from "../_shared/diet_strategies.ts";
 import {
@@ -1453,6 +1454,12 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // "true", or no recent_actions). The switch is read ONCE per request, here.
     const recentActions = recentActionsAddendumFor(ruleOn, snapshot_json);
     systemPrompt += recentActions.text;
+    // AS6a: how to use the app's Captain's Log ("" without the key, which the
+    // app sends only behind its own switch, or with
+    // DISABLE_COACH_CAPTAINS_LOG_RULE exactly "true").
+    systemPrompt += captainsLogAddendumFor(snapshot_json);
+    // AS6b-1: and the suggestion the app shows on Home.
+    systemPrompt += openSuggestionAddendumFor(snapshot_json);
 
     // Smoke-test log: confirms CAPTAIN_MANUAL is wired in every chat turn.
     console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn} chat_suffix=${!chatSuffixOff} suggest_meal_forced=${forceFirst !== null} snapshot_strategy=${snapshotStrategyLogValue(snapshot_json)}`);
