@@ -227,6 +227,7 @@ The plan must settle: a hard size; membership of `trimKeepKeys` and of the clien
 Flag: `enable_coach_athlete_state` + the server switch. Requires: `enable_captains_log`.
 
 ### AS6b — The coach shows the card; memory; weekly comparison
+**The memory half (2026-12-24, one branch, OI-738).** AS6b-2a (plan `docs/plans/athlete-state-as6b2a-chat-archive.md`, always on): the nightly job deletes only what it has kept, and keeps it once. AS6b-2b (plan `docs/plans/athlete-state-as6b2b-summary-carries-on.md`, dark by a server constant): the summary carries on from the last one.
 Scope (decision 29): a read-only coach tool that opens a device-computed card; a cumulative `rolling-context` summary; the weekly report's comparison with earlier weeks.
 Flag: server code constants (false) with env kill switches. Requires: `enable_proposals`.
 

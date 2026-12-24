@@ -11960,8 +11960,8 @@ concepts:
         fields_read: [user_message, ai_response]
         notes: |
           The summary is STORED and fed to later coach prompts, so an injected
-          instruction outlives the conversation that carried it. Note :230 is
-          NOT a prompt -- it is getEmbedding + a storage insert, and sanitising
+          instruction outlives the conversation that carried it. The embedding
+          in archiveUser is NOT a prompt -- it is a storage insert, and sanitising
           there would corrupt stored memory for retrieval while buying nothing.
       - file: supabase/functions/weekly-report/index.ts
         line_range: 1-9999
@@ -25279,6 +25279,43 @@ concepts:
       columns: []
     sync_methods: []
     regression_test: test/contracts/coach_recent_actions_writer_to_reader_test.dart
+
+  - concept: coach_chat_archive
+    domain: ai_coach
+    behavioral_test_path: supabase/functions/rolling-context/archive_user_test.ts
+    description: |
+      AS6b-2a (plan docs/plans/athlete-state-as6b2a-chat-archive.md, diagnose b2a7e4), what the nightly job
+      keeps of an old coach turn before it deletes the row. A turn is in
+      memory_embeddings once: from the live turn (ai-proxy) or from the archive.
+    writers:
+      - file: supabase/functions/ai-proxy/index.ts
+        line_range: 1-9999
+        method: "memory_embeddings insert after a finished turn (source_type conversation)"
+      - file: supabase/functions/rolling-context/index.ts
+        line_range: 1-9999
+        method: archiveUser
+    readers:
+      - file: supabase/functions/rolling-context/index.ts
+        line_range: 1-9999
+        method: keptAlready
+        semantic: is-this-turn-kept (by original_interaction_id, by text, by text and " [")
+        fields_read: [content, metadata.original_interaction_id, created_at]
+      - file: supabase/functions/rolling-context/summary_carry.ts
+        line_range: 1-9999
+        method: readSummarySoFar (AS6b-2b, dark)
+        semantic: the-last-summary-to-carry-on-from
+        fields_read: [snapshot_json.fitness_summary, snapshot_date]
+    class_constraints: |
+      1. A row of ai_coach_interactions is deleted only when its turn is in
+         memory_embeddings, or when its reply was the hard-coded apology.
+      2. A failed insert keeps its own turn. A failed read of the turns or of the
+         day's row, no answer or a failed store deletes nothing. A failed read of
+         the memories embeds every turn again.
+      3. A summary under 200 characters is not stored. Then nothing is deleted,
+         unless more turns wait behind a full batch: tomorrow's would be the same.
+      4. Nothing is summarised that did not fit the summary's own limit whole, but
+         for one single turn longer than the limit.
+    regression_test: supabase/functions/rolling-context/archive_user_test.ts
 
   - concept: coach_queued_line_settlement
     domain: cross_domain
