@@ -4902,6 +4902,8 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 - **Fix**: pure-TS `_shared/athlete_state/` (weight trend, e1RM and stall detection, logged sets per muscle (warm-ups are not recorded), adherence, nutrition, recovery, measurements, deterministic `safety_flags`), per-section coverage + confidence, golden persona fixtures; plus a read-only `getAthleteState` coach tool behind the code constant `ATHLETE_STATE_TOOL_ENABLED = false` (env `DISABLE_*` is a kill switch only). Landmark constants via a TS twin with a Dart↔TS parity test. Known data-quality caveat until OI-281 closes: cloud nutrition can hold deleted meals.
 - **Note (2026-10-11, L2b Landing A, ledger row L3-BOUNDS)**: the app now hides measurement values outside `kBodyMeasurementSpecs` at read time (`HealthReadService.measurementHistory`), but this function reads raw `body_measurements` cloud rows. L3's `measurements` section must apply the same table (a TS twin plus a Dart-to-TS parity test, as for the site list), or a value pushed from an older build would reach the athlete state that the app itself hides.
 - **Re-scope (2026-12-19, founder decision 11 of the design named in "Blocked on")**: the "Fix" above (a pure-TS `_shared/athlete_state/` over an RPC, and a `getAthleteState` tool) is WITHDRAWN. The athlete state is a pure Dart module on the device (design §3), shown on the Captain's Log screen (AS2), and reaches the coach as a compact snapshot block (AS6a) in place of the tool. The L3-BOUNDS note is met by reading measurements through `HealthReadService`, which already applies the bounds.
+- **AS6a** (the coach reads the Captain's Log): built dark behind `enable_coach_athlete_state` (2026-12-24, `docs/plans/athlete-state-as6a-coach-reads-log.md`); open: the deploy of `ai-proxy` (its own founder go), then the flip
+- **AS6b-1** (the coach knows the open suggestion; AS6b-1b: its card under the reply): built dark behind `enable_proposals` with `enable_coach_athlete_state` (2026-12-24, `docs/plans/athlete-state-as6b1-open-suggestion.md`); open: the deploy of `ai-proxy` (one founder go with AS6a's), then the flips
 
 ## OI-300 — Progress Review: a grounded, coach-generated multi-month review (new progress-review EF + progress_reviews table + Reports entry) replacing the Predictions row
 
@@ -5643,9 +5645,10 @@ Added 2026-11-12 (OI-500 close-out): one more local-midnight site, `train_provid
 ## OI-398 — rolling-context re-embeds the same coach interaction on several nights (no dedupe on original_interaction_id; 31 repeats in the week of 10-12)
 
 - **Status**: OPEN
-- **Blocked on**: its own plan + catastrophic-tier review and a separate EF deploy go (§4.3)
-- **Verified**: never
+- **Blocked on**: the founder's go for the deploy of `rolling-context` (§4.3); the code is written (AS6b-2a, diagnose `b2a7e4`)
+- **Verified**: 2026-12-24, live and read only: 1,527 archived memories hold 187 different texts; 60 of the 187 also stand there from the live turn (`ai-proxy`)
 - **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
+- **After the deploy**: close this entry. The copies already there are a live data change with its own founder go; until then the coach's five nearest memories can be copies of two
 
 `rolling-context` re-embeds the same `ai_coach_interactions` row on several nights: no dedupe on `original_interaction_id` (31 repeats in the week of 10-12, found during OI-390). Catastrophic-tier Edge Function; not OI-390's class.
 
@@ -8055,6 +8058,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: no ref line on stdin means nothing is pushed: leave with 0 before any check. A test with an empty stdin.
 - **Tier**: S (one hook).
 
+## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (dark; deploys and switch-ons)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's go for the deploys (`ai-proxy`, `rolling-context`, `weekly-report`) and, after them, for turning each part on (its own commit with two reviews: `docs/ship_dark_pending_review.yaml`)
+- **Verified**: 2026-12-24, by building it; nothing of it runs live
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
+- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a and AS6b-2b, the nightly chat memory: built on branch `as6b2a-chat-archive` (OI-398 closes with the deploy of the first). AS6b-1 (the coach knows the open suggestion), AS6b-1b (its card under the reply) and AS6b-3 (the weekly report beside the 7 days before): written, they follow in the branch of AS6a
+- **Tier**: L (Edge Functions, prompts)
 
 ## OI-739 — Delete the way back of the workout reminder (DISABLE_WORKOUT_REMINDER_TIMING and the 21:00 run without claims), four weeks after AS7 is switched on
 

@@ -15,6 +15,8 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/coach_block.dart';
+import 'package:icanbefitter/features/profile/services/proposal_name.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
@@ -49,6 +51,46 @@ void main() {
     // The reason sheet draws weights the card does not.
     await tester.tap(find.byKey(const Key('proposal_not_now')));
     await tester.pumpAndSettle();
+  });
+
+  // AS6b-1: the coach repeats the card, so every line it is told must be a line
+  // the user can read on it. A field of openSuggestionOf that the card draws
+  // otherwise, or not at all, fails here.
+  testWidgets('what the coach is told about a suggestion is what its card '
+      'draws, line by line', (tester) async {
+    for (final code in ProposalCode.values) {
+      for (var bits = 0; bits < 8; bits++) {
+        final p = Proposal(
+            code: code,
+            key: '${code.name}:2026-12-20',
+            reason: 'reason ${code.name}',
+            fullChange: 'full ${code.name}',
+            gentleChange: bits & 1 == 0 ? null : 'gentle ${code.name}',
+            askLabel: bits & 2 == 0 ? null : 'ASK ${code.name.toUpperCase()}',
+            note: bits & 4 == 0 ? null : 'note ${code.name}');
+        await tester.pumpWidget(MaterialApp(
+            home: Material(
+                child: SingleChildScrollView(
+                    child: ProposalCard(
+                        key: ValueKey('${code.name}$bits'),
+                        proposal: p,
+                        onDecide: (_, _, _, {variant}) => true)))));
+        final told = {...openSuggestionOf(p)!};
+        // The name is the log's own word for the suggestion, not on the card.
+        expect(told.remove('about'), proposalNameOf(code));
+        expect(told.keys, {
+          'why',
+          'change',
+          if (bits & 1 != 0) 'gentler',
+          if (bits & 2 != 0) 'button',
+          if (bits & 4 != 0) 'note',
+        });
+        for (final MapEntry(:key, :value) in told.entries) {
+          expect(find.text(value), findsOneWidget,
+              reason: '${code.name} $bits: $key');
+        }
+      }
+    }
   });
 
   group('on real Hive', () {
