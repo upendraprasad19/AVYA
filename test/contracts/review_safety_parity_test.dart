@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/review_safety.dart';
 
 void main() {
@@ -61,6 +62,13 @@ void main() {
       expect(weightMovementOf(t).name, c['movement']);
       expect(flags(cases.first['profile'] as Map<String, dynamic>, c),
           c['rapidLoss'] == true ? ['rapid_loss'] : isEmpty);
+    });
+  }
+
+  // AS6d-2: the server reads the day of `goal_changed_at` as the app does.
+  for (final d in (fixture['days'] as List).cast<List>()) {
+    test('the day of ${jsonEncode(d[0])}', () {
+      expect(goalChangeDayKey({kGoalChangedAtKey: d[0]}), d[1]);
     });
   }
 

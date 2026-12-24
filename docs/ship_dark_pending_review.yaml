@@ -209,6 +209,12 @@ pending:
       zero-writer key `primary_goal_updated_at`. ORDER: this flag flips BEFORE
       `enable_one_forecast` (AS1b3, OI-711), whose trend restarts on the day
       this stamp records. Tracked on OI-306.
+      SYNC HALF (AS6d-2, plan docs/plans/athlete-state-as6d2-goal-stamp-sync.md):
+      the same flag gates the push of user_profile.goal_changed_at (migration
+      223) and both merges of the cloud row; the flip deletes its reads in
+      sync_profile.dart, auth_session_bootstrapper.dart and the argument
+      goalStampOn of profile_cloud_merge.dart too. The device check covers two
+      phones: a goal changed on one, the day on the other after its next start.
 
   - flag: enable_captains_log
     branch: as2b-captains-log-screen

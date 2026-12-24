@@ -96,8 +96,30 @@ export function buildFixture() {
     "minor", "underweight_now", "underweight_target",
   ]);
 
-  return { today: TODAY, cases, trends: trends() };
+  return { today: TODAY, cases, trends: trends(), days: DAYS };
 }
+
+/**
+ * `goal_changed_at` and its IST day, null = none can be read. No text without a zone is here: the column always writes
+ * one, and the app reads such a text (the coach's old line wrote it) in the phone's own time.
+ */
+const DAYS: [unknown, string | null][] = [
+  ["2026-12-24T04:30:00+00:00", "2026-12-24"],
+  ["2026-12-24T04:30:00Z", "2026-12-24"],
+  ["2026-12-24T04:30:00.123456+00:00", "2026-12-24"],
+  ["2026-12-23T18:29:59+00:00", "2026-12-23"],
+  ["2026-12-23T18:30:00+00:00", "2026-12-24"],
+  ["2026-12-24T01:00:00+05:30", "2026-12-24"],
+  ["2026-12-31T20:00:00+00:00", "2027-01-01"],
+  ["2027-12-24T04:30:00+00:00", "2027-12-24"], // a wrong clock's: the rule sets it aside, not the reader
+  ["9998-12-31T23:59:59+00:00", "9999-01-01"],
+  ["9999-01-01T00:00:00+00:00", null],
+  ["2026-12-24", null],
+  ["not a time at all", null],
+  ["", null],
+  [null, null],
+  [5, null],
+];
 
 interface Trend {
   name: string;
@@ -157,6 +179,8 @@ function trends(): Trend[] {
   const short: [string, number][] = [13, 12, 11, 10, 5, 4, 2, 1].map((n) => [ago(n), n > 9 ? 82.4 : 80]);
   t("a goal change 13 days ago: just long enough", short, -1.976, "unknown", false, ago(13));
   t("a goal change 12 days ago: too short", short, null, "unknown", false, ago(12));
+  t("a goal change today", two(same(82.402), same(80)), null, "unknown", false, ago(0));
+  t("a goal change of tomorrow is a wrong clock's: the safety rule looks at all 28 days", two(same(82.402), same(80)), null, "unknown", true, ago(-1));
   t("a goal change on a day that is none: set aside", turned, 4.118, "fastUp", false, "2026-13-04");
 
   // The drop, for people who weigh themselves too seldom for a trend.

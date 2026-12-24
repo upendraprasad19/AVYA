@@ -20,6 +20,7 @@ import 'package:icanbefitter/core/utils/step_timings.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/legacy_goal_healer.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_cloud_merge.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -907,6 +908,7 @@ class AuthSessionBootstrapper {
             recomputeDisabled: HiveService.instance.configBox
                     .get(LegacyGoalHealer.recomputeKillSwitch) ==
                 true,
+            goalStampOn: GoalChangeStampFlag.enabled,
           );
           merged['id'] = user.id;
           merged['email'] = user.email;

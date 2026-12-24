@@ -3,7 +3,7 @@
 //   ~/.deno/bin/deno test --no-check --allow-read --node-modules-dir=none supabase/functions/_shared/review_safety_test.ts
 import { assertEquals } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 import { ageYearsOn } from "./age_years.ts";
-import { reviewSafetyFlags } from "./review_safety.ts";
+import { goalChangeDay, reviewSafetyFlags } from "./review_safety.ts";
 import { buildFixture } from "./testdata/capture_review_safety_fixture.ts";
 import { type WeighIn, weighIns } from "./weight_change.ts";
 import { weightMovementOf, weightTrend } from "./weight_trend.ts";
@@ -29,6 +29,10 @@ for (const c of fixture.trends) {
     assertEquals([t?.kgPerWeek ?? null, weightMovementOf(t)], [c.kgPerWeek, c.movement]);
     assertEquals(reviewSafetyFlags(ADULT, rows(c.weigh), fixture.today, c.since), c.rapidLoss ? ["rapid_loss"] : []);
   });
+}
+
+for (const [at, day] of fixture.days) {
+  Deno.test(`the day of ${JSON.stringify(at)}`, () => assertEquals(goalChangeDay(at), day));
 }
 
 Deno.test("29 February: 18 on 1 March of a year without one, on the day itself in one with it", () => {
