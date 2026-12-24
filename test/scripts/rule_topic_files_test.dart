@@ -191,6 +191,15 @@ List<String> problemsOf(RuleFolder f,
         if (!f.claudeMd.contains(n)) out.add('the index does not name "$n" of $topic');
       }
     }
+    var inTests = false;
+    for (final line in body.split('\n')) {
+      if (line.startsWith('## ')) inTests = line.contains('Tests');
+      if (inTests || !RegExp(r'^(?:- |\*\*)').hasMatch(line)) continue;
+      // A moved bullet or paragraph is found by its bold start, else by its first code name.
+      final name = RegExp(r'^(?:- )?\*\*(.+?)(?: \(.*?)?:?\*\*').firstMatch(line)?.group(1) ??
+          RegExp(r'^- [^`]*`([^`]+)`').firstMatch(line)?.group(1);
+      if (name != null && !f.claudeMd.contains(name)) out.add('the index does not name "$name" of $topic');
+    }
     if (text.length > _maxTopicChars) out.add('$topic has ${text.length} characters');
   });
   for (final k in mentionOnly.keys) {
@@ -305,6 +314,11 @@ void main() {
       expect(problemsOf(_fixture(body: '| `some_concept` | writer | reader |')),
           ['the index does not name "some_concept" of one.md']);
       expect(problemsOf(_fixture(body: '| A pitfall | avoid | source |')), hasLength(1));
+    });
+    test('a paragraph that the index does not name', () {
+      expect(problemsOf(_fixture(body: '- `lost_widget` draws it.')), ['the index does not name "lost_widget" of one.md']);
+      expect(problemsOf(_fixture(body: '**Lost rule (OI-1).** Text.')), ['the index does not name "Lost rule" of one.md']);
+      expect(problemsOf(_fixture(body: '## Tests pinning\n\n- `some_test.dart`')), isEmpty);
     });
     test('the ways a name is declared', () {
       expect(

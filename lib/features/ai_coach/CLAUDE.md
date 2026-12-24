@@ -29,17 +29,18 @@ Pieces:
 
 The rules of this folder are split: each topic file loads by itself when one of its code files (the `paths:` at its top) is read or edited.
 Looking for a concept, or working without that automatic loading: open the file. A NEW code file, or a rule that names one, goes through `test/scripts/rule_topic_files_test.dart`.
+A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writing it, its rules for new code included.
 
 | Topic file | Concepts and pitfalls in it |
 |---|---|
 | `.claude/rules/snapshot.md` | `ai_snapshot_building`; `coach_extraction_locked_fields`; `bodyweight_trend_nudge` (W2.6); `coach_recent_actions` (OI-538 Landing 3c, `a7e3c9`); `diet_preference_vocabulary`, coach side (diet plan Unit 2b, `c9bc6a`); `diet_supplements`, coach side (diet plan Unit 4) |
-| `.claude/rules/chat.md` | `coach_interactions`; `coach_chat_cleared_at` (OI-479, `5970aa`); `coach_client_key` (OI-503, `d4a7c9`); `coach_chat_history_replay` (Unit 2); "Mic stops after 2-3 seconds"; "Chat 3× duplicates after weak network"; "A chat refresh wipes the loading dots while a reply is pending (3e7b41)" |
+| `.claude/rules/chat.md` | `coach_interactions`; `coach_chat_cleared_at` (OI-479, `5970aa`); `coach_client_key` (OI-503, `d4a7c9`); `coach_chat_history_replay` (Unit 2); "Mic stops after 2-3 seconds"; "Chat 3× duplicates after weak network"; "A chat refresh wipes the loading dots while a reply is pending (3e7b41)"; Chat daily limit |
 | `.claude/rules/cards.md` | `coach_queued_line_settlement` (OI-654, `5e8b3a`); `coach_card_outcome` (OI-663, `6c3d9e`); "The coach says "Logged" before anything is saved (OI-368/369)" |
-| `.claude/rules/workouts.md` | `coach_derived_completion`; `coach_swap_workout_days`; `coach_completion_tile_request` (S3, OI-492); `coach_workout_card_saved_state` (OI-370 B', 5aa251); "The coach schedules a split and one day lands on every date, or creates the same split twice (Landing 2b, `9d4e1b`)"; The coach sends exercise NAMES (no snapshot key carries a library id) and a library name was not found, or `createTemplate` stored the name as `exercise_id` (OI-538 3d-ii, `d7a3e9`); "The coach puts one exercise name in a day twice (OI-358, `e6a4d9`)"; "The injury swap offers a movement the user's equipment cannot do, or silently drops an exercise (81a2dd)" |
+| `.claude/rules/workouts.md` | `coach_derived_completion`; `coach_swap_workout_days`; `coach_completion_tile_request` (S3, OI-492); `coach_workout_card_saved_state` (OI-370 B', 5aa251); "The coach schedules a split and one day lands on every date, or creates the same split twice (Landing 2b, `9d4e1b`)"; The coach sends exercise NAMES (no snapshot key carries a library id) and a library name was not found, or `createTemplate` stored the name as `exercise_id` (OI-538 3d-ii, `d7a3e9`); "The coach puts one exercise name in a day twice (OI-358, `e6a4d9`)"; "The injury swap offers a movement the user's equipment cannot do, or silently drops an exercise (81a2dd)"; `widgets/log_workout_sheet.dart` |
 | `.claude/rules/meals.md` | `coach_meal_log` (OI-493 Landing A) |
 | `.claude/rules/goals.md` | `coach_switch_goal_writes_targets` (OI-191, diagnose `b5d2e8`); "A goal tool's `z.enum` drifts from the `FitnessGoals` SoT" |
 | `.claude/rules/media.md` | `chat_media_signed_url`; `coach_media_consent` (Unit 8, OI-25); "Photo analysis returns 500 with no actionable error" |
-| `.claude/rules/measurements.md` | The measurement chip |
+| `.claude/rules/measurements.md` | `widgets/measurement_chip_slot.dart` |
 | `.claude/rules/suggestions.md` | `coach_captains_log` (AS6a; dark, `enable_coach_athlete_state`, needs `enable_captains_log`); `coach_open_suggestion` (AS6b-1; dark, `enable_proposals` with `enable_coach_athlete_state`) |
 
 ## Single-source-of-truth contracts

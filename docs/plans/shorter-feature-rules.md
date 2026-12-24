@@ -54,7 +54,7 @@ It walks every `.claude/rules` folder under `lib/` and `supabase/`, so the later
 2. every code file that a topic's text NAMES, by file name or by a type, function, getter or constant declared only in that file, matches the topic's `paths`. Exceptions (a helper every topic calls, a passing mention)
    are listed with a reason, and an exception nobody needs fails;
 3. every path is a literal path or `dir/**` and matches something (a rename fails); every topic has at least one;
-4. the index in the folder's `CLAUDE.md` and the topic files agree, both ways, and it names every row of every topic;
+4. the index in the folder's `CLAUDE.md` and the topic files agree, both ways, and it names every row, bullet and bold paragraph of every topic. It also says to read the topic BEFORE writing a new file, which belongs to no topic yet;
 5. size: a topic at most 25,000 characters (then split it by code files), `CLAUDE.md` at most 40,000. A band per topic like the budget gate's would block one new row in a 1 KB file; `CLAUDE.md` itself stays in that gate.
 
 What it cannot see: a caller that a rule governs without naming it. For that, review 1 listed the callers of every named function; the `paths` lists include them.
@@ -80,9 +80,9 @@ Split the same way, together in one pull request (branch `nutrition-rules-by-top
 
 | Folder | Before | `CLAUDE.md` now | Topics | Median load per code file | Largest load |
 |---|---|---|---|---|---|
-| `nutrition` | 78,314 | 9,601 | 8 | 29 KB | 86 KB (`nutrition_provider.dart`, every topic) |
-| `ai_coach` | 67,177 | 14,892 | 9 | 28 KB | 74 KB (`ai_coach_provider.dart`) |
-| `home` | 42,688 | 9,079 | 6 | 13 KB | 47 KB (`home_provider.dart`) |
+| `nutrition` | 78,314 | 9,931 | 8 | 30 KB | 86 KB (`nutrition_provider.dart`, every topic) |
+| `ai_coach` | 67,177 | 15,148 | 9 | 28 KB | 74 KB (`ai_coach_provider.dart`) |
+| `home` | 42,688 | 9,762 | 6 | 14 KB | 48 KB (`home_provider.dart`) |
 
 The `paths` are the files a topic's text names (by the test's own rule) plus the files that use two or more of the names it explains, each looked at once.
 `nutrition` and `home` join the size check (`kTrackedArtifacts`, the pinned list of its test, a baseline).
@@ -110,3 +110,4 @@ First method (shorten each row): two rounds on 2026-12-24, 1 P1 and 10 P2 folded
 Topic split, round 1 (2026-12-24, context-blind Sonnet): 2 P1, 4 P2, 3 P3. Folded in: names of functions checked and not only file names, a size limit for topics, rows 67, 138 and 150 stay in `CLAUDE.md`, literal paths
 instead of wildcards, the `paths` lists completed from the reviewer's table of callers, 126-129 described correctly, the hubs named.
 Topic split, round 2 (on the split itself): 5 P3, converged; code review pass: 1 P2, 6 P3. See the record and the review file.
+Features, round 1 (2026-12-24, on the split at ec60ff914, CI green): 4 P2, 7 P3. Fixed: `tool_dispatcher.dart` loads `cards`, the index names moved bullets, the sentence on new files. One P2 was wrong (`meals` loads the search tab through `widgets/log_food_modes/**`).

@@ -28,15 +28,16 @@ Pieces:
 
 The rules of this folder are split: each topic file loads by itself when one of its code files (the `paths:` at its top) is read or edited.
 Looking for a concept, or working without that automatic loading: open the file. A NEW code file, or a rule that names one, goes through `test/scripts/rule_topic_files_test.dart`.
+A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writing it, its rules for new code included.
 
 | Topic file | Concepts and pitfalls in it |
 |---|---|
-| `.claude/rules/weight.md` | `measurement_surface_hosts` (L2b Landing B); `weight_logs` |
-| `.claude/rules/workout.md` | `workout_receipt_rendering`; `scheduled_workouts_mutations` (Home insight); `session_set_budget` Today-card minutes (B2, ON for every generation since 2026-11-02); `workout_completion_status` (completed row title, OI-284 / d4a7e1); `strip_training_day` (OI-538 Landing 3a, 5b8e3d); `phase_build_running_signal` (OI-646, a7c3d1); Plan expiry (free day 29); Day-swap mark (D8, day-swapper + sync-load batch; gold corner mark since 7eebe2, 2026-12-08); "A START button that only closes its sheet (the calendar day sheet, 2026-03-24 to 7c3e91)"; "Free user stuck on day 29 with empty schedule" |
+| `.claude/rules/weight.md` | `measurement_surface_hosts` (L2b Landing B); `weight_logs`; `widgets/measurement_due_slot.dart`; `widgets/weight_photo_check_in_row.dart`; Weight field and SAVE; `widgets/goal_reached_slot.dart` |
+| `.claude/rules/workout.md` | `workout_receipt_rendering`; `scheduled_workouts_mutations` (Home insight); `session_set_budget` Today-card minutes (B2, ON for every generation since 2026-11-02); `workout_completion_status` (completed row title, OI-284 / d4a7e1); `strip_training_day` (OI-538 Landing 3a, 5b8e3d); `phase_build_running_signal` (OI-646, a7c3d1); Plan expiry (free day 29); Day-swap mark (D8, day-swapper + sync-load batch; gold corner mark since 7eebe2, 2026-12-08); "A START button that only closes its sheet (the calendar day sheet, 2026-03-24 to 7c3e91)"; "Free user stuck on day 29 with empty schedule"; Today's Workout Card — Completed State; `_CtaPill`; `doneDayNumbers`; `WorkoutReceiptSheet`; Calendar day detail sheet also shows "View Workout Card" button for completed days |
 | `.claude/rules/records.md` | `exercise_pr_series` (2026-11-25); "Home and Train PR cards disagree" |
 | `.claude/rules/streak.md` | `streaks`; `streak_freeze_notice` (a5e3c7); "Streak banner fires at 3 PM for a morning lifter" |
-| `.claude/rules/food-steps-water.md` | `nutrition_recent_logs_name`; `diet_strategy_targets` on Home (2026-11-25, diagnose `c2a4e8`); Home's numbers the coach repeats (OI-538 Landing 3b, c7d4e2); "Steps/sleep showing stale data" |
-| `.claude/rules/notices.md` | "PRO-expiry banner never shows after expiry" |
+| `.claude/rules/food-steps-water.md` | `nutrition_recent_logs_name`; `diet_strategy_targets` on Home (2026-11-25, diagnose `c2a4e8`); Home's numbers the coach repeats (OI-538 Landing 3b, c7d4e2); "Steps/sleep showing stale data"; Today's Workout Card — macro column |
+| `.claude/rules/notices.md` | "PRO-expiry banner never shows after expiry"; `widgets/captains_log_news_slot.dart`; `widgets/progress_review_news_slot.dart`; `enable_proposals`; `widgets/referral_credit_slot.dart` |
 
 ## Home Screen Layout (Priority Order)
 

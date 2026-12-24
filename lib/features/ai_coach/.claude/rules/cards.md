@@ -13,6 +13,7 @@ paths:
   - "services/coach_memory_service.dart"
   - "services/coach_tag_live.dart"
   - "services/queued_line_settlement.dart"
+  - "services/tool_dispatcher.dart"
   - "widgets/chat_bubble.dart"
   - "widgets/coach_reply_suggestion.dart"
   - "widgets/intent_terminal_pill.dart"

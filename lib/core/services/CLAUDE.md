@@ -37,6 +37,7 @@ Also in this directory:
 
 The rules below are split: each topic file loads by itself when one of its code files (the `paths:` at its top) is read or edited.
 Looking for a concept, or working without that automatic loading: open the file. A NEW code file, or a rule that names one, goes through `test/scripts/rule_topic_files_test.dart`.
+A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writing it, its rules for new code included.
 
 | Topic file | Concepts and pitfalls in it |
 |---|---|
