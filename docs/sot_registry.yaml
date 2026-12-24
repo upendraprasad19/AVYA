@@ -2176,7 +2176,7 @@ concepts:
         line_range: 991-992
         method: resolveOnboardingDietPreference (non_veg when absent)
       - file: lib/features/onboarding/screens/plan_screen.dart
-        line_range: 584-599
+        line_range: 578-593
         method: "setAnswer('diet_preference', 'non_veg') (presence pin: a widget method, not pumped)"
       - file: supabase/functions/_shared/food_types.ts
         line_range: 75-104
@@ -13747,7 +13747,7 @@ concepts:
         method: _InjuriesSection chip + _toggleInjury + initState seed + _onContinue extras
         notes: Ship 3 (U5) - onboarding Details collects injuries via the shared InjuryVocab.chipTokens/toggleChip chip (pre-selected 'No injuries' default); initState seeds _injuries from widget.data so the plan→details ADJUST-PLAN round-trip preserves the selection; writes 'injuries' into the plan route extras
       - file: lib/features/onboarding/screens/plan_screen.dart
-        line_range: 584-599
+        line_range: 578-593
         method: _onReportForDuty setAnswer('injuries', ...)
         notes: Ship 3 (U5) - reads the collected injuries from widget.data['injuries'] (was hard-coded ['none']); preserves the ['none'] sentinel; generateV4 normalizes centrally
       - file: lib/shared/repositories/plan_engine/plan_generator.dart

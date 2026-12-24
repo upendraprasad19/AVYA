@@ -3,6 +3,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/train/services/training_hour.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_rail_box.dart';
 
 /// Streak-at-risk warning banner — matches the handoff
 /// (`design_handoff_wardroom/src/screens/daily.jsx` lines 58–79).
@@ -43,18 +44,12 @@ class StreakWarningBanner extends StatelessWidget {
         AppSpacing.gutter,
         14,
       ),
-      child: Container(
+      child: WardRailBox(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(
-          color: AppColors.bad.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(AppRadius.sharp),
-          border: Border(
-            top: BorderSide(color: AppColors.bad.withValues(alpha: 0.33)),
-            right: BorderSide(color: AppColors.bad.withValues(alpha: 0.33)),
-            bottom: BorderSide(color: AppColors.bad.withValues(alpha: 0.33)),
-            left: BorderSide(color: AppColors.bad, width: 3),
-          ),
-        ),
+        color: AppColors.bad.withValues(alpha: 0.14),
+        lineColor: AppColors.bad.withValues(alpha: 0.33),
+        railColor: AppColors.bad,
+        radius: AppRadius.sharp,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [

@@ -311,18 +311,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   }
 
   Widget _errorBanner(String message) {
-    return Container(
+    return WardRailBox(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.bad.withValues(alpha: 0.12),
-        border: Border(
-          left: BorderSide(color: AppColors.bad, width: 3),
-          top: BorderSide(color: AppColors.bad.withValues(alpha: 0.33)),
-          right: BorderSide(color: AppColors.bad.withValues(alpha: 0.33)),
-          bottom: BorderSide(color: AppColors.bad.withValues(alpha: 0.33)),
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.sharp),
-      ),
+      color: AppColors.bad.withValues(alpha: 0.12),
+      lineColor: AppColors.bad.withValues(alpha: 0.33),
+      railColor: AppColors.bad,
+      radius: AppRadius.sharp,
       child: Text(
         message,
         style: AppTypography.bodySm.copyWith(
