@@ -130,6 +130,10 @@ void main() {
         // settled, so half a history is never judged (an eleventh deciding
         // reader, on purpose).
         'lib/features/profile/providers/proposals_provider.dart',
+        // The coach's copy of the Captain's Log (AS6a, 2026-12-24): nothing of
+        // it goes with a message before the restore for THIS account settled
+        // (a twelfth deciding reader, on purpose).
+        'lib/features/ai_coach/services/coach_log_for_turn.dart',
       },
           reason: 'a new file deciding on the marker must be added here on '
               'purpose (the dev simulator only MENTIONS it, in a comment)');

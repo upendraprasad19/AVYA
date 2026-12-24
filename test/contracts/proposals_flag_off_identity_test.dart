@@ -165,8 +165,9 @@ void main() {
         ['lib/features/dev/dev_panel_screen.dart']);
   });
 
-  test('two mounts, each behind the flag; Home below the quick actions', () {
+  test('three mounts, each behind the flag; Home below the quick actions', () {
     expect(_libFilesContaining('ProposalCards('), [
+      'lib/features/ai_coach/widgets/coach_reply_suggestion.dart',
       'lib/features/home/screens/home_screen.dart',
       'lib/features/profile/screens/captains_log_screen.dart',
       'lib/features/profile/widgets/proposal_cards.dart',
@@ -181,6 +182,17 @@ void main() {
             .length,
         1);
     expect('ProposalCards('.allMatches(home).length, 1);
+    // AS6b-1b: under a coach reply; drawn in coach_reply_suggestion_test.dart.
+    expect(
+        RegExp(r'\{\s*if \(!ProposalsFlag\.enabled\) return bubble;\s*'
+                r'final shown = ref\.watch\(coachShownSuggestionProvider\);\s*'
+                r'if \(shown == null \|\| shown\.replyKey != replyKey\) return bubble;'
+                r'\s*return Column\(\s*crossAxisAlignment: [\w.]+,\s*'
+                r'children: \[\s*bubble,\s*ProposalCards\(\s*limit: 1,')
+            .allMatches(
+                _src('lib/features/ai_coach/widgets/coach_reply_suggestion.dart'))
+            .length,
+        1);
     final log = _src('lib/features/profile/screens/captains_log_screen.dart');
     expect(
         RegExp(r'if \(ProposalsFlag\.enabled\) const ProposalCards\(limit: 3\),')

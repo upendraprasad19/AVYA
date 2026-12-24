@@ -97,6 +97,8 @@ export function weeklyNutritionBlock(
   reads: WeeklyNutritionReads,
   weekDates: ReadonlyArray<string>,
   todayIST: string,
+  /** AS6b-3: what follows this window's protein average (`proteinBeforeText`; "" = nothing). */
+  proteinBefore = "",
 ): WeeklyNutritionBlock {
   const from = weekDates[0];
   const targets = reads.profileFailed ? [] : historyAsOf(parseTargetHistory(reads.targetHistory), todayIST);
@@ -157,7 +159,9 @@ export function weeklyNutritionBlock(
     } else {
       const t = (v: number | null, unit: string) => (v === null ? "" : ` (today's target: ${v}${unit})`);
       lines.push(`- Average daily calories over complete days: ${r(avg.calories)} kcal${t(calorieTarget, " kcal")}`);
-      lines.push(`- Average daily protein over complete days: ${r(avg.protein)}g${t(proteinTarget, "g")}`);
+      lines.push(
+        `- Average daily protein over complete days: ${r(avg.protein)}g${t(proteinTarget, "g")}${proteinBefore}`,
+      );
       lines.push(`- Average daily carbs over complete days: ${r(avg.carbs)}g`);
       lines.push(`- Average daily fat over complete days: ${r(avg.fat)}g`);
     }

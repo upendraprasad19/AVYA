@@ -34,6 +34,7 @@ import '../../providers/ai_coach_provider.dart';
 import '../../repositories/ai_coach_repository.dart';
 import '../../repositories/coach_media_repository.dart';
 import '../../widgets/chat_bubble.dart';
+import '../../widgets/coach_reply_suggestion.dart';
 import '../../widgets/intent_terminal_pill.dart';
 import '../../widgets/completion_prompt_card.dart';
 import '../../widgets/prompt_chip.dart';
