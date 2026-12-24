@@ -75,17 +75,23 @@ enum DailyBurnGap { foodDays, weighIns, lastWeighIn, weekend, spread, uneven }
 /// as it was logged: under [kcal] by what the low days, which may be unfinished
 /// ones, add to the middle and to the error. [lowDaysWiden]: without that part
 /// the error is at most a tenth of [kcal], with it it is more.
+/// For whoever wants to change a target with it (AS4a-4), of the window that
+/// answered: [kgPerWeek], the change of weight the estimate was made with, and
+/// [weekendsThin], when weekend days were logged less than half as often as the
+/// others.
 typedef DailyBurn = ({
   DailyBurnState state,
   FactConfidence confidence,
   double? kcal,
   double? errorKcal,
   double? kcalAsLogged,
+  double? kgPerWeek,
   int foodDays,
   int weighInDays,
   int windowDays,
   String asOfKey,
   bool lowDaysWiden,
+  bool weekendsThin,
   DailyBurnGap? missing,
 });
 
@@ -148,11 +154,13 @@ DailyBurn dailyBurnOf(
           kcal: kcal,
           errorKcal: error,
           kcalAsLogged: asLogged,
+          kgPerWeek: kcal == null ? null : trend.kgPerWeek,
           foodDays: food.length,
           weighInDays: trend.earlyDays + trend.lateDays,
           windowDays: length,
           asOfKey: asOfKey,
           lowDaysWiden: lowDaysWiden,
+          weekendsThin: kcal != null && _weekendsThin(food, from, length),
           missing: missing,
         );
 
@@ -207,6 +215,18 @@ List<_Food> _foodDays(List<NutritionDay> days, DateTime from, int length) {
       if (isGoodLoggingDay(d) && d.calories.isFinite && d.calories > 0)
         (day: day, kcal: d.calories, weekend: isWeekendDayKey(d.date)),
   ];
+}
+
+/// Whether weekend days were logged less than half as often as the other days of
+/// the [length] days from [from] on, the last one not counted.
+bool _weekendsThin(List<_Food> food, DateTime from, int length) {
+  final weekends = [
+    for (var i = 0; i < length - 1; i++)
+      if (from.add(Duration(days: i)).weekday >= DateTime.saturday) i,
+  ].length;
+  final others = length - 1 - weekends;
+  final logged = food.where((f) => f.weekend).length;
+  return 2 * logged * others < (food.length - logged) * weekends;
 }
 
 DailyBurnGap? _missing(WeightTrend trend, List<_Food> food, int length,

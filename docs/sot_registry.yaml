@@ -6690,7 +6690,7 @@ concepts:
         method: nutritionHistoryProvider / buildNutritionHistoryData
         semantic: historical-series
         fields_read: [via buildNutritionDays]
-        notes: Watches the auth token (own '<anon>' guard), the restore tick, dailyNutritionProvider, macroTargetsProvider, waterIntakeProvider, weightHistoryProvider, waterNumbersProvider, calendarWeekProvider.
+        notes: burnCandidateProvider (lib/features/profile/providers/proposals_provider.dart, AS4a-5) selects one bool from it, whether the last two weeks hold what N6 asks for. Watches the auth token (own '<anon>' guard), the restore tick, dailyNutritionProvider, macroTargetsProvider, waterIntakeProvider, weightHistoryProvider, waterNumbersProvider, calendarWeekProvider.
       - file: lib/features/nutrition/screens/nutrition_history_screen.dart
         line_range: 1-9999
         method: NutritionHistoryScreen (widgets/history/*)
@@ -10522,7 +10522,10 @@ concepts:
       neither has any muster-side writer anymore. This closed a live
       clobber bug: muster always ran after onboarding, so its injuries
       answer used to silently overwrite whatever Details had already
-      recorded, with no "don't clobber" guard.
+      recorded, with no "don't clobber" guard. Since R1 (2026-12-24, dark)
+      `preferred_workout_time` has one more writer beside Edit Profile (and the
+      copy of the old muster answers in induction_service.dart): the accept of the usual-training-time card (`_setUsualTime`,
+      proposal_cards.dart), the same HH:MM through updateProfileIf.
 
       `ai_snapshot_builder.dart`'s `_getInductionAndMusterKeys()` was
       REPOINTED in the same batch to read all 4 fields (`injuries`,
@@ -10574,6 +10577,16 @@ concepts:
           Reads bridged fields from userProfileProvider; surfaces as form
           fields. Save path writes back via UserRepository.updateProfileFields
           + fires syncProfileNow + pushSnapshot.
+      - file: lib/features/profile/providers/wake_up_time_provider.dart
+        line_range: 1-9999
+        method: wakeUpTimeProvider
+        semantic: pass-through
+        fields_read: [wake_up_time]
+        notes: |
+          OI-737: the wake-up time of the Notifications screen's morning row,
+          whose menu is its second writer beside Edit Profile
+          (updateProfileIf, HH:MM:00). The cloud column is `time`, so a restore
+          brings HH:MM:SS: `clockOf` reads both.
       - file: lib/shared/repositories/plan_engine/exercise_selector.dart
         line_range: 1-9999
         method: ExerciseSelector core-list pick (rankedPool isContraindicated) + top-up (queryV4 injuryExclusions)
@@ -16910,11 +16923,14 @@ concepts:
           same code — the previous attempt's test re-implemented it inline and
           stayed green against a cloud-wins body.
       - file: lib/features/profile/screens/notification_settings_screen.dart
-        line_range: 42-61
+        line_range: 49-68
         method: initState
         semantic: display-only
         fields_read: [enabled]
-        notes: self-heals via NotificationPrefsRepository.read() when pushed without `extra`.
+        notes: >
+          self-heals via NotificationPrefsRepository.read() when pushed without
+          `extra`. A `time` or a `day` in a stored map (the pickers this screen
+          had until OI-737) has no reader, here or on the server.
       - file: lib/features/profile/screens/profile/screen.dart
         line_range: 249-270
         method: _loadNotificationPreferences
@@ -20726,7 +20742,11 @@ concepts:
       docs/plans/athlete-state-as4a3-burn-correction-input.md.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        method: setBurnCorrection (the one door; no caller before AS4a-4)
+        method: setBurnCorrection (the one door)
+      - file: lib/features/profile/widgets/proposal_cards.dart
+        method: _setCalories (AS4a-4; the accept of N2 and N5, before its record)
+      - file: lib/features/profile/widgets/burn_correction_line.dart
+        method: _useFormula (AS4a-4; back to 0, for every tier)
       - file: lib/features/profile/services/burn_correction.dart
         method: burnCorrectionPatch (pure; the pair and the six numbers of one write)
       - file: lib/core/services/sync/sync_profile.dart
@@ -20740,6 +20760,8 @@ concepts:
         method: derivedTargetInputsChanged, keepCorrectedTargets (the restore's merge)
       - file: lib/features/profile/services/profile_cloud_merge.dart
         method: mergeCloudProfileWithTargets (the first sign-in's merge)
+      - file: lib/features/profile/services/burn_proposal.dart
+        method: burnProposalOf (AS4a-4, dark; what the logs ask for next, through inputsOfStoredTargets)
     hive:
       box: userBox
       key_prefix: "profile"
@@ -26497,7 +26519,7 @@ concepts:
         fields_read: [type, v, sessions]
         notes: >-
           a malformed value, another type or version reads as no sessions; an unreadable entry is skipped. No
-          screen reads the store; three cards do: liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2), phaseSessions (AS5b-3; scan in test/contracts/session_changes_walks_and_scans_test.dart).
+          screen reads the store; four cards do: liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2), recentStarts (R1), phaseSessions (AS5b-3; scan in test/contracts/session_changes_walks_and_scans_test.dart).
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
         method: _syncSessionChanges
@@ -26518,6 +26540,12 @@ concepts:
         semantic: the-sets-left-at-the-end-in-the-current-phase
         fields_read: [sessions]
         notes: planned, final and readiness (sessionSetsOf in session_length.dart), AS5b-3.
+      - file: lib/features/train/services/usual_start_reader.dart
+        line_range: 1-9999
+        method: recentStarts
+        semantic: the-minute-of-the-first-start-of-42-days
+        fields_read: [sessions]
+        notes: started_at as an IST minute (usualStartMinute in usual_start.dart), R1.
       - file: lib/features/train/services/swapped_away_reader.dart
         line_range: 1-9999
         method: liftsSwappedAway

@@ -16,6 +16,7 @@ import '../providers/captains_log_provider.dart';
 import '../services/captains_log.dart';
 import '../services/captains_log_flag.dart';
 import '../services/proposals_flag.dart';
+import '../widgets/burn_correction_line.dart';
 import '../widgets/captains_log/captains_log_entry_card.dart';
 import '../widgets/proposal_cards.dart';
 import '../widgets/stopped_proposals.dart';
@@ -99,6 +100,7 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
             const SizedBox(height: 14),
             // AS3a: the open proposals (dark).
             if (ProposalsFlag.enabled) const ProposalCards(limit: 3),
+            const BurnCorrectionLine(),
             for (final entry in log.entries)
               if (entry.state != CaptainsLogState.needsMore) _card(entry),
             if (log.hasFailed)

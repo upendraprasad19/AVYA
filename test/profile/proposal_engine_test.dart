@@ -63,8 +63,16 @@ void main() {
         if (!needsWeeklyCheck(c)) c,
     ], [ProposalCode.n5, r1, fx]);
     for (final c in ProposalCode.values) {
-      expect(availableTo(c, pro: true), isTrue);
-      expect(availableTo(c, pro: false), !needsWeeklyCheck(c));
+      expect(availableTo(c, pro: true, firstCorrectionFree: false), isTrue);
+      expect(availableTo(c, pro: false, firstCorrectionFree: false),
+          !needsWeeklyCheck(c));
+      // The first calorie correction is everyone's, and so is the ask for the
+      // food log that leads to it.
+      expect(
+          availableTo(c, pro: false, firstCorrectionFree: true),
+          !needsWeeklyCheck(c) ||
+              const {ProposalCode.n1, ProposalCode.n2, ProposalCode.n6}
+                  .contains(c));
     }
   });
 

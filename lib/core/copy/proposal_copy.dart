@@ -44,7 +44,7 @@ class ProposalCopy {
   static const String nameT2 = 'Session length';
   static const String nameT3 = 'Sets for a muscle';
   static const String nameT4 = 'Exercises you keep swapping';
-  static const String nameR1 = 'Workout reminder time';
+  static const String nameR1 = 'Usual training time';
   static const String nameFixture = 'Test suggestion';
 
   // ── After "Don't suggest this" ──
@@ -180,6 +180,115 @@ class ProposalCopy {
   static const String turnOff = 'TURN OFF';
   static const String usualFoodsOff =
       'Turned off. The refresh arrow makes a plan without them.';
+
+  // ── R1: the usual training time ──
+  // The times are words already (`clockWords`). No word on when the reminder
+  // comes: that is the server's rule, and for some there is no early one.
+  static String r1Reason(String start) =>
+      'You usually start training around $start.';
+
+  /// [stored]: null for none, and for a text that is no time.
+  static String r1Change(String? stored) =>
+      '${stored == null ? 'Your profile has no set time for it.' : 'Your profile says $stored.'} '
+      'Your coach reads it, and so does the workout reminder.';
+  static String r1Ask(String start) => 'SET IT TO $start';
+  static String r1Done(String start) =>
+      'Your usual training time is $start now. You can change it in Edit '
+      'Profile.';
+  static const String r1NotSaved =
+      'That went wrong. Your training time stays as it was.';
+
+  // ── N2, N5: the calorie target (AS4a-4) ──
+  // The number is in logged calories, so "by your logs", never "you burn".
+
+  /// [higher]: the weight came out over the plan, so the target goes down.
+  /// [burn] and [assumed] in kcal, each null when it is under the least the app
+  /// plans: the app never prints such a number beside a target.
+  static String calorieReason(
+      {required int weeks,
+      required bool higher,
+      required int? burn,
+      required int? assumed}) {
+    final logs = burn != null && assumed != null
+        ? 'By your logs it holds at about ${_kcal(burn)} kcal a day; your '
+            'target assumes ${_kcal(assumed)}.'
+        : 'By your logs it holds '
+            '${burn == null ? 'on' : 'at about ${_kcal(burn)} kcal a day,'} '
+            '${higher ? 'less' : 'more'} than '
+            '${assumed == null ? '' : 'the ${_kcal(assumed)} kcal a day '}'
+            'your target assumes.';
+    return 'Over the last $weeks weeks your weight came out '
+        '${higher ? 'higher' : 'lower'} than planned. $logs';
+  }
+
+  static const String calorieNotForThem =
+      'Your calorie target stands under the formula. The app asks that only of '
+      'adults whose weight, and target weight, are not low for their height.';
+
+  /// [least]: the least the app plans decides [to].
+  static String calorieChange(int from, int to, {required bool least}) =>
+      '${_kcal(to)} kcal a day${least ? ', the lowest the app plans' : ''} '
+      '(now ${_kcal(from)})';
+
+  /// [free]: the one card a user without PRO gets.
+  static String calorieNote({required bool lower, required bool free}) => [
+        'Your goal and pace settings stay. Carbs and fat follow; a saved diet '
+            'plan stays as it is.',
+        if (lower)
+          'Not for pregnancy or breastfeeding, or if a doctor set your food.',
+        if (free) 'Your first one is free.',
+      ].join(' ');
+  static String calorieAsk(int to) => 'SET ${_kcal(to)} KCAL';
+  static String calorieSet(int to) =>
+      'Your target is now ${_kcal(to)} kcal a day.';
+  static String calorieDone(int to, {required bool onFormula}) => onFormula
+      ? calorieSet(to)
+      : "${calorieSet(to)} The way back is in the Captain's Log.";
+  static const String calorieChanged =
+      'Your target changed in the meantime. Look at the suggestion again.';
+  static const String calorieNotSaved =
+      'That went wrong. Your target stays as it was.';
+
+  // ── N6: food in the log on a few days a week (AS4a-5) ──
+  static const String n6Reason =
+      'Your weight has not moved toward your goal lately, and your food log '
+      'cannot show why yet.';
+
+  /// [weeks]: after how many of them a first reading comes.
+  static String n6Change({required int days, required int weeks}) =>
+      'Log food in two or more meals, on $days days a week, one of them at a '
+      'weekend. After about $weeks weeks of that, your logs can show about how '
+      'many calories keep your weight level.';
+  static const String n6Note = 'Nothing in your plan changes.';
+  static String n6Ask(int days) => 'LOG $days DAYS A WEEK';
+  static const String n6Done =
+      "Noted. Your Captain's Log counts the days, under What's coming.";
+
+  // The line in the Captain's Log while a correction is stored, and the way
+  // back (AS4a-4).
+  static String burnLine(int pct) => pct == 0
+      ? 'Your calorie target follows your own logs. At the moment they say the '
+          'same as the formula.'
+      : 'Your calorie target follows your own logs: it is made for a burn '
+          '${pct.abs()}% ${pct < 0 ? 'under' : 'over'} the formula.';
+  static String burnLineAtRest(int pct) =>
+      'You changed your job answer, so your calorie target is on the formula. '
+      'The ${pct.abs()}% learned before counts again if you change it back.';
+  static const String useFormula = 'USE THE FORMULA';
+  static const String formulaTitle = 'Back to the formula?';
+  static String targetMoves(int from, int to) => from == to
+      ? 'Your target stays at ${_kcal(to)} kcal a day.'
+      : 'Your target goes from ${_kcal(from)} to ${_kcal(to)} kcal a day.';
+
+  /// In the dialog while the correction is at rest.
+  static String formulaForgets(int pct) =>
+      'The ${pct.abs()}% learned before is given up.';
+  static const String keepIt = 'KEEP IT';
+
+  /// `1,843`.
+  static String _kcal(int n) => n < 1000
+      ? '$n'
+      : '${n ~/ 1000},${(n % 1000).toString().padLeft(3, '0')}';
 
   // ── The debug fixture (never in a release build) ──
   static const String fixtureReason =

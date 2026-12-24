@@ -30,7 +30,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
+import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
+import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -78,6 +82,7 @@ import 'package:icanbefitter/features/profile/providers/proposals_provider.dart'
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/providers/referral_eligibility_provider.dart';
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
+import 'package:icanbefitter/features/profile/providers/wake_up_time_provider.dart';
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
@@ -330,6 +335,33 @@ Future<void> _chestSetsNotDone() async {
   }
 }
 
+/// Five workouts begun at 6:45 PM and none in the profile.
+Future<void> _fiveEvenings() async {
+  HiveUserSession.debugCurrentUidResolverForTests =
+      () => HiveUserSession.currentOwnerFullId;
+  _restoreSettled();
+  await CaptainsLogFlag.debugSet(true);
+  await ProposalsFlag.debugSet(true);
+  await ReminderTimeFlag.debugSet(true);
+  await _profile({});
+  for (var back = 1; back <= 5; back++) {
+    final d = DaySwapRules.addDays(_today, -back);
+    await HiveService.instance.workoutBox.put('session_changes_$d', {
+      'type': 'session_changes',
+      'v': 1,
+      'sessions': [
+        {
+          'id': 's$back',
+          'started_at': '${d}T13:15:00.000Z',
+          'completed_at': '${d}T14:00:00.000Z',
+          'planned': const <Object?>[],
+          'final': const <Object?>[],
+        },
+      ],
+    });
+  }
+}
+
 /// Rice, dal and roti on each of the last seven days.
 Future<void> _usualFoods() async {
   HiveUserSession.debugCurrentUidResolverForTests =
@@ -394,6 +426,47 @@ Future<void> _shortBreakfast() async {
   }
 }
 
+/// Ten weeks at 2,100 kcal and a steady 80 kg, for a man the formula gives
+/// 2,564: the calorie card is his.
+Future<void> _burnUnderTheFormula() async {
+  HiveUserSession.debugCurrentUidResolverForTests =
+      () => HiveUserSession.currentOwnerFullId;
+  _restoreSettled();
+  await CaptainsLogFlag.debugSet(true);
+  await ProposalsFlag.debugSet(true);
+  await GoalChangeStampFlag.debugSet(true);
+  await BurnCorrectionFlag.debugSet(true);
+  const p = <String, dynamic>{
+    'current_weight_kg': 80.0,
+    'height_cm': 175.0,
+    'date_of_birth': '2000-06-01',
+    'gender': 'male',
+    'primary_goal': 'lose_fat',
+    'target_weight_kg': 74.0,
+    'lifestyle_activity': 'desk_job',
+    'days_per_week': 4,
+    'pace_preference': 'balanced',
+  };
+  await _profile({...p, ...?recomputeDerivedTargets(p, now: nowWall())});
+  final today = _today; // read once, as above
+  for (var back = 0; back <= 70; back++) {
+    final d = DaySwapRules.addDays(today, -back);
+    for (final meal in const ['lunch', 'dinner']) {
+      await HiveService.instance.nutritionBox.put('nlog_${meal}_$d', {
+        'type': 'food_log',
+        'date': d,
+        'meal_type': meal,
+        'total_calories': 1050,
+        'items': [
+          {'name': 'Rice', 'calories': 1050},
+        ],
+      });
+    }
+    await HiveService.instance.healthBox.put('weight_$d',
+        {'type': 'weight_log', 'date': d, 'weight_kg': 80.0});
+  }
+}
+
 const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 
 /// Mentions of `authUserIdTokenProvider` per file under lib/ (import and
@@ -446,6 +519,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/promotion_history_provider.dart': 1,
   'lib/features/profile/providers/referral_eligibility_provider.dart': 1,
   'lib/features/profile/providers/referral_summary_provider.dart': 6,
+  'lib/features/profile/providers/wake_up_time_provider.dart': 1,
   'lib/features/profile/providers/weekly_report_data_provider.dart': 1,
   'lib/features/profile/widgets/measurements_card.dart': 1,
   'lib/features/profile/widgets/measurements_card_frame.dart': 1,
@@ -479,6 +553,17 @@ List<_Case> _cases() => <_Case>[
     },
     isSeeded: (v) =>
         v is BiometricData && v.isSyncEnabled && v.stepsToday == 4321,
+  ),
+  _Case(
+    'wakeUpTimeProvider (OI-737)',
+    wakeUpTimeProvider,
+    isEmpty: (v) => v == null,
+    seed: () => _profile({'wake_up_time': '06:30:00'}),
+    isSeeded: (v) => v == '06:30',
+    listen: (c, onError) => c.listen<String?>(
+        wakeUpTimeProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(wakeUpTimeProvider),
   ),
   _Case(
     'proposalDecisionsProvider (AS3b-1)',
@@ -572,6 +657,30 @@ List<_Case> _cases() => <_Case>[
         proteinMealCandidateProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(proteinMealCandidateProvider),
+    onSignedIn: _restoreSettled,
+  ),
+  _Case(
+    'burnCandidateProvider (AS4a-4, the calorie card)',
+    burnCandidateProvider,
+    isEmpty: (v) => v == null,
+    seed: _burnUnderTheFormula,
+    isSeeded: (v) => v is Proposal && v.code == ProposalCode.n2,
+    listen: (c, onError) => c.listen<Proposal?>(
+        burnCandidateProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(burnCandidateProvider),
+    onSignedIn: _restoreSettled,
+  ),
+  _Case(
+    'reminderTimeCandidateProvider (R1, the usual training time)',
+    reminderTimeCandidateProvider,
+    isEmpty: (v) => v == null,
+    seed: _fiveEvenings,
+    isSeeded: (v) => v is Proposal && v.key == 'r1:18:45',
+    listen: (c, onError) => c.listen<Proposal?>(
+        reminderTimeCandidateProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(reminderTimeCandidateProvider),
     onSignedIn: _restoreSettled,
   ),
   _Case(

@@ -283,10 +283,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     // `_legacyAliases` stays: devices that already stored the singular form
     // still need it.
     return {
-      'morning_checkin': {'enabled': true, 'time': '07:00'},
-      'workout_reminders': {'enabled': true, 'time': '18:30'},
+      'morning_checkin': {'enabled': true},
+      'workout_reminders': {'enabled': true},
       'streak_alerts': {'enabled': true},
-      'weekly_recap': {'enabled': true, 'day': 'sunday'},
+      'weekly_recap': {'enabled': true},
       'subscription_reminders': {'enabled': true},
     };
   }

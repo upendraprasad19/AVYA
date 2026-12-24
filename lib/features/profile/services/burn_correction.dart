@@ -39,13 +39,42 @@ enum BurnCorrectionWrite {
   otherUser,
 }
 
+/// What the stored targets of [profile] are worked out from: its answers, with
+/// the weight the targets stand on. A profile without that key stands on its
+/// current weight.
+TargetInputs? inputsOfStoredTargets(
+  Map<String, dynamic> profile, {
+  required DateTime now,
+  required bool bodyFatCalcDisabled,
+}) {
+  final standsOn = profile[kTargetsBasisWeightKey];
+  return targetInputsFromProfile(
+    {
+      ...profile,
+      if (standsOn is num && standsOn.isFinite && standsOn > 0)
+        'current_weight_kg': standsOn,
+    },
+    now: now,
+    policy: ProfileTargetPolicy.derivation,
+    bodyFatCalcDisabled: bodyFatCalcDisabled,
+  );
+}
+
+/// How far the burn the targets of [inputs] are made for lies from the formula's
+/// of today, as a share of it. 0 without a correction in force. It can differ
+/// from the stored percent: the correction keeps its kcal while the formula
+/// moves with the answers, up to its bound.
+double burnShareInForce(TargetInputs inputs) {
+  final formula = inputs.burn == null ? null : formulaTdeeFor(inputs);
+  return formula == null ? 0 : targetsFor(inputs).tdee / formula - 1;
+}
+
 /// The change [pct] makes to [profile]; null when it is refused. 0 is back to
 /// the formula. [basis] null: learned on today's answers. With one (a revert)
 /// the pair is written word for word.
 ///
 /// The numbers are worked out for the weight the stored targets stand on, so an
-/// accept moves them by the correction and by nothing else. A profile without
-/// that key stands on its current weight.
+/// accept moves them by the correction and by nothing else.
 BurnCorrectionChange? burnCorrectionPatch(
   Map<String, dynamic> profile,
   int pct, {
@@ -53,19 +82,9 @@ BurnCorrectionChange? burnCorrectionPatch(
   required DateTime now,
   required bool bodyFatCalcDisabled,
 }) {
-  final standsOn = profile[kTargetsBasisWeightKey];
-  TargetInputs? inputsWith(Map<String, dynamic> pair) =>
-      targetInputsFromProfile(
-        {
-          ...profile,
-          if (standsOn is num && standsOn.isFinite && standsOn > 0)
-            'current_weight_kg': standsOn,
-          ...pair,
-        },
-        now: now,
-        policy: ProfileTargetPolicy.derivation,
-        bodyFatCalcDisabled: bodyFatCalcDisabled,
-      );
+  TargetInputs? inputsWith(Map<String, dynamic> pair) => inputsOfStoredTargets(
+      {...profile, ...pair},
+      now: now, bodyFatCalcDisabled: bodyFatCalcDisabled);
 
   final today = inputsWith(const {});
   if (today == null || formulaTdeeFor(today) == null) return null;

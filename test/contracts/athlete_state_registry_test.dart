@@ -63,9 +63,10 @@ const _ruleFileImporters = <String, Set<String>>{
     _logHome,
     _logTextHome,
     _burnHome,
+    _burnCardHome, // AS4a-4: the least movement the app calls one
   },
-  'daily_burn.dart': {_burnProviderHome, _logHome, _logTextHome},
-  'daily_burn_provider.dart': {_logProviderHome},
+  'daily_burn.dart': {_burnProviderHome, _logHome, _logTextHome, _burnCardHome},
+  'daily_burn_provider.dart': {_logProviderHome, _proposalsHome},
   'goal_forecast.dart': {_viewHome},
   // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
   // AS1c pattern (OI-719): the usual training weekdays state a fact too.
@@ -91,6 +92,14 @@ const _ruleFileImporters = <String, Set<String>>{
     _daysRuleHome,
     _proposalsHome,
   },
+  // R1: when the workouts BEGIN, for the suggestion of the usual training time.
+  // Home's warning and the log keep `usualTrainingHour` (the hour of the finish).
+  'usual_start.dart': {
+    'lib/features/train/services/usual_start_reader.dart',
+    _proposalsHome,
+    'lib/features/profile/widgets/proposal_cards.dart', // the payload key
+  },
+  'usual_start_reader.dart': {_proposalsHome},
 };
 
 /// AS3a: the proposal catalogue and the engine (both pure).
@@ -103,6 +112,7 @@ const _logHome = 'lib/features/profile/services/captains_log.dart';
 const _logTextHome = 'lib/features/profile/services/captains_log_text.dart';
 /// AS4a-1: what the user burns (pure), and its one provider.
 const _burnHome = 'lib/features/profile/services/daily_burn.dart';
+const _burnCardHome = 'lib/features/profile/services/burn_proposal.dart';
 const _burnProviderHome =
     'lib/features/profile/providers/daily_burn_provider.dart';
 const _habitsHome = 'lib/features/profile/services/health_habits.dart';
@@ -748,7 +758,8 @@ void main() {
         if (_strip(value).contains(RegExp('burn_correction_(pct|basis)'))) key,
     };
     expect(named, {_home, 'lib/core/utils/burn_correction_rule.dart'});
-    // Through their constants: the rule, its writer and the two comparisons.
+    // Through their constants: the rule, its writer, the two comparisons, and of
+    // AS4a-4 the payload of the card and the line that names the stored pair.
     final used = {
       for (final MapEntry(:key, :value) in _dartSources('lib').entries)
         if (_strip(value).contains(RegExp(r'\bkBurnCorrection(Pct|Basis)Key\b')))
@@ -759,6 +770,8 @@ void main() {
       'lib/features/profile/services/burn_correction.dart',
       'lib/features/profile/services/profile_target_recompute.dart',
       'lib/features/profile/services/target_impact.dart',
+      'lib/features/profile/providers/proposals_provider.dart',
+      'lib/features/profile/widgets/burn_correction_line.dart',
     });
     // Nothing of the coach writes one or speaks of it (ADR-0012).
     expect([
@@ -984,14 +997,15 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
           for (final e in lib.entries)
             if (RegExp('\\b$name\\b').hasMatch(e.value)) e.key,
         ]..sort();
-    expect(callers('dailyBurnOf'), [_burnHome]);
+    expect(callers('dailyBurnOf'), [_burnProviderHome, _burnHome]);
     expect(callers('dailyBurnThisWeek'), [_burnProviderHome, _burnHome]);
-    expect(callers('dailyBurnProvider'), [_logProviderHome, _burnProviderHome]);
+    expect(callers('dailyBurnProvider'),
+        [_logProviderHome, _burnProviderHome, _proposalsHome]);
     expect(callers('burnShownFromKg'),
         [_burnProviderHome, 'lib/features/profile/services/calorie_safety.dart']);
     // The energy of a kilogram and the calorie floor have one home each.
     const formula = 'lib/core/utils/bmr_calculator.dart';
-    expect(callers('kcalPerKgBodyWeight'), [formula, _burnHome]);
+    expect(callers('kcalPerKgBodyWeight'), [formula, _burnCardHome, _burnHome]);
     expect(callers('calorieFloorOf'), [formula, _burnProviderHome]);
     expect([
       for (final e in lib.entries)
@@ -1192,9 +1206,9 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
   });
   // ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ─
 
-  test('the logging facts have four readers in lib/: the Captain\'s Log (AS2b1), '
-      'the usual foods of a diet plan (AS4b-2), its protein meal (AS4b-3) and '
-      'the daily burn (AS4a-1)',
+  test('the logging facts have five readers in lib/: the Captain\'s Log (AS2b1), '
+      'the usual foods of a diet plan (AS4b-2), its protein meal (AS4b-3), the '
+      'daily burn (AS4a-1) and the ask for food in the log (AS4a-5)',
       () {
     final lib = _dartSources('lib');
     // Each name is defined where the registry says.
@@ -1207,6 +1221,11 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     }
     expect(loggingFactMentionsOutsideHomes(lib), [
       '$_burnHome: isGoodLoggingDay',
+      '$_burnCardHome: LoggingWeek',
+      '$_burnCardHome: kGoodLoggingDaysAskPerWeek',
+      '$_burnCardHome: meetsLoggingAsk',
+      '$_proposalsHome: kGoodLoggingDaysAskPerWeek',
+      '$_proposalsHome: loggingConsistency',
       '$_logProviderHome: loggingConsistency',
       '$_logProviderHome: proteinFullDays', // the same, protein by meal
       '$_logProviderHome: proteinShortFact',

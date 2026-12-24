@@ -979,7 +979,7 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - `RECORD_TARGET_INPUTS_FIXTURE` (test environment switch): rewrites `test/fixtures/target_inputs_characterisation.json` from the code as it is.
 - **meal row** / `mealRowSlot` (AS1b4, OI-712; `lib/features/nutrition/services/nutrition_history.dart`): a counted food-log row whose `meal_type` is text; its slot is one of `kMealSlots`. A row with no meal type is in no slot. NOT the keys of `NutritionDay.caloriesBySlot` (those sum every counted row).
 - **mealSlots** (`NutritionDay.mealSlots`): the slots that hold a meal row on a day. **good logging day** (`isGoodLoggingDay`): a day with 2 or more of them. NOT a complete day (`DayStatus.isComplete`, a calorie rule) and NOT a logged day (`NutritionDay.logged`, one meal or any calories).
-- **the logging ask** (`meetsLoggingAsk`, `kGoodLoggingDaysAskPerWeek`): a whole 7-day block (`LoggingWeek`) of `loggingConsistency` with 3 or more good logging days. NOT the burn fact's bar (AS4a-1: 14 good days in up to 8 weeks, two of them at a weekend).
+- **the logging ask** (`meetsLoggingAsk`, `kGoodLoggingDaysAskPerWeek`): a whole 7-day block (`LoggingWeek`) of `loggingConsistency` with 3 or more good logging days. NOT the burn fact's bar (AS4a-1: 14 good days in up to 8 weeks, two of them at a weekend). **As asked** (`logsAsAsked`, AS4a-5): the last two blocks both meet it with a good day at a weekend. **The ask to log** (`logAskDue`, proposal code `n6`) is the card; the "N6" of `ai_snapshot_builder.dart` and `calendar_day_status.dart` is a landing of OI-538.
 - **favourite food** (`TopFoods.favourites`, `kFavouriteMinDays`): a food logged on 3 or more distinct days in the range asked for; per meal through `topFoods(slot:)`. NOT `mostLogged` (ordered by item count). **itemised day** (`TopFoods.itemisedDays`): a day with at least one counted food.
 - **protein-short meal** (`proteinShortFact`, `ProteinShortMeal`): the lowest of breakfast, lunch and dinner when the average full day is under 90 % of the protein target. NOT the push `protein_gap` (a server rule about today).
 
@@ -1004,6 +1004,7 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - **daily burn** (`DAILY BURN`, `CaptainsLogKind.dailyBurn`, `DailyBurn`, `DailyBurnState`, `DailyBurnGap`, `dailyBurnOf`, `dailyBurnThisWeek`, `dailyBurnHalfRange`, `dailyBurnProvider`, `DailyBurnView`, AS4a-1): the calories a day that would keep the user's weight level, as their own logs suggest it, in LOGGED calories. Not `tdee` / the maintenance shown on Nutrition (the formula's number), not the calorie target, not calories burnt in a workout, not the **burn correction** (AS4a-3, a percentage the user accepts).
 - **burn error** (`DailyBurn.errorKcal`, `WeightTrend.kgPerWeekError`): one standard error of the estimate and of the trend's rate. The range on screen is `dailyBurnHalfRange`, never under 10%.
 - **burn correction** (`burn_correction_pct`, `burn_correction_basis`, `BurnCorrection`, `storedBurnCorrection`, `burnCorrectionInForce`, `burnCorrectionPatch`, `setBurnCorrection`, `keepCorrectedTargets`, AS4a-3): the percent by which the user accepted that their burn lies from the formula. **Basis**: the job answer, activity level and body-fat base it was learned on. **In force**: the job answer is still that one. Not the **daily burn** (what the logs say, not accepted), not `targets_basis_weight_kg` (the weight the targets stand on).
+- **calorie card** (`burnProposalOf`, `BurnProposal`, `BurnProposalWhy`, `burnCandidateProvider`, `kCalorieCodes`, `calorieCardRests`, `lastCalorieAccept`, `enable_burn_correction`, `BurnCorrectionFlag`, AS4a-4): the suggestion N2 or, toward the formula, N5. **Step**: what one card moves the correction by. **Rests**: too few days since the target last changed. **First correction** (`firstCorrectionIsFree`): a user's first accepted n1 or n2, which is free. **Back** (`kWayBackKey`): marks the "not now" that USE THE FORMULA records.
 - **floor held** (`NutritionTargets.floorHeld`): the least the app plans raised the calorie target.
 - **what's coming** (`WHAT'S COMING`, `CaptainsLogProgress`, `CaptainsLogEntry.progress`, `tells`, `proteinFullDays`, AS4a-2): the entries of the Captain's Log that cannot be shown yet, what each will tell and how far it is. Not the news (what became known today), not a suggestion, not a goal's progress. **full day** (protein), **food day** (burn) and **good day** (food logging) are three rules; `proteinFullDays` counts the first.
 - **introduction** (`kCaptainsLogIntro`, `captainsLogIntroOn`, `CaptainsLogNews.intro`, AS4a-2): Home's one card about a log that has never shown anything.
@@ -1015,6 +1016,17 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - **planned** (of a session): the exercise list `startWorkout` built after the duplicate-name drop and BEFORE the Red-readiness set drop, with set counts as stored (`int.tryParse`, null when the text does not parse). The Red drop is kept apart as `readiness_drop`.
 - **planned slot** (`ExerciseData.plannedSlot`): an exercise's position in the planned list; kept through a swap (the incoming exercise takes it) and a move, null for an exercise the user added. Session-only, never shown or written to the schedule row. Not the plan row's index in `schedule_<date>`.
 - **final** (of a session): one entry per exercise the save loop visited, skipped ones included, with `sent` (the sets the loop sent) and `write_failed`; not a stored set count.
+
+### Wake-up time on the Notifications screen (OI-737, 2026-12-24, diagnose `a3e7d5`)
+
+- **clock** (`clockOf`, `minuteOfClock`, `lib/core/utils/clock_text.dart`): a stored time of day (`HH:MM` or `HH:MM:SS`) as `HH:MM`, and its minute of the day. Not the time of an event: those are ISO stamps.
+- **`wakeUpTimeProvider`**: the profile's `wake_up_time` as `HH:MM`, the one time the server sends the morning message by. `notification_preferences` holds only whether a row is on; its old `time` and `day` have no reader.
+- **`morningMessageReaches`**: is this minute inside the hours of the two morning crons (3:30 AM to 12:29 PM IST).
+
+### Usual start (R1, 2026-12-24)
+
+- **usual start** (`usualStartMinute`, `recentStarts`, `clockMinutesBetween`): the minute of the IST day at which the user usually STARTS a workout, to the quarter hour, from the stored sessions. Not the **usual training hour** (the whole hour of the finish), not `preferred_workout_time` (what the profile says: the **usual training time**, which R1 offers to set).
+- **R1** (`reminderTimeCandidateProvider`, `enable_reminder_time`, `ReminderTimeFlag`): the card. It changes the usual training time and names no reminder time: that rule is the server's (`workout_reminder_open`).
 
 ## 10. Cross-references
 

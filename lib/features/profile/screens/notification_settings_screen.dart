@@ -1,9 +1,16 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/copy/notification_rows_copy.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/features/profile/services/notification_prefs_repository.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
+import '../providers/profile_provider.dart';
+import '../providers/wake_up_time_provider.dart';
+import '../services/morning_message_hours.dart';
 import '../widgets/profile_row.dart';
 
 /// Dedicated screen for managing notification preferences.
@@ -88,48 +95,17 @@ class _NotificationSettingsScreenState
 
   bool _getEnabled(String key) {
     final pref = _pref(key);
-    // `!= false`, never `== true`. A map that carries only {time: '20:00'} —
-    // which is exactly what _setTime writes for a key the user has never
-    // toggled — must still read as ENABLED. The old `== true` flipped the
-    // toggle off the moment someone changed a time (B-pass P1).
-    if (pref is Map) return pref['enabled'] == true;
+    // `!= false`, never `== true`: the server's own rule. A map that carries
+    // only {time: '20:00'} — what the time pickers this screen had until OI-737
+    // stored for a row nobody had toggled — is ON there, so it is ON here.
+    if (pref is Map) return pref['enabled'] != false;
     return true;
-  }
-
-  String _getTime(String key) {
-    final pref = _pref(key);
-    if (pref is Map && pref['time'] is String) return pref['time'] as String;
-    return '07:00';
-  }
-
-  String _getDay(String key) {
-    final pref = _pref(key);
-    if (pref is Map && pref['day'] is String) return pref['day'] as String;
-    return 'sunday';
   }
 
   void _toggle(String key, bool value) {
     setState(() {
       final pref = Map<String, dynamic>.from((_prefs[key] as Map?) ?? {});
       pref['enabled'] = value;
-      _prefs[key] = pref;
-    });
-    _persist();
-  }
-
-  void _setTime(String key, String time) {
-    setState(() {
-      final pref = Map<String, dynamic>.from((_prefs[key] as Map?) ?? {});
-      pref['time'] = time;
-      _prefs[key] = pref;
-    });
-    _persist();
-  }
-
-  void _setDay(String key, String day) {
-    setState(() {
-      final pref = Map<String, dynamic>.from((_prefs[key] as Map?) ?? {});
-      pref['day'] = day;
       _prefs[key] = pref;
     });
     _persist();
@@ -174,17 +150,9 @@ class _NotificationSettingsScreenState
             ),
             child: Column(
               children: [
-                _NotificationRow(
-                  icon: Icons.wb_sunny_outlined,
-                  title: 'Morning Check-in',
+                _MorningRow(
                   enabled: _getEnabled('morning_checkin'),
                   onToggle: (v) => _toggle('morning_checkin', v),
-                  timeValue: _getTime('morning_checkin'),
-                  timeOptions: const [
-                    '05:00', '05:30', '06:00', '06:30', '07:00',
-                    '07:30', '08:00', '08:30', '09:00',
-                  ],
-                  onTimeChanged: (t) => _setTime('morning_checkin', t),
                 ),
                 // Monday's one sentence (weigh-in + this week's photo). It rides
                 // in the morning push, or arrives alone when that is off.
@@ -199,13 +167,7 @@ class _NotificationSettingsScreenState
                   title: 'Workout Reminder',
                   enabled: _getEnabled('workout_reminders'),
                   onToggle: (v) => _toggle('workout_reminders', v),
-                  timeValue: _getTime('workout_reminders'),
-                  timeOptions: const [
-                    '06:00', '07:00', '08:00', '09:00', '10:00',
-                    '16:00', '17:00', '18:00', '18:30', '19:00',
-                    '20:00', '21:00',
-                  ],
-                  onTimeChanged: (t) => _setTime('workout_reminders', t),
+                  line: NotificationRowsCopy.workout,
                 ),
                 _NotificationRow(
                   icon: Icons.local_fire_department_outlined,
@@ -218,12 +180,7 @@ class _NotificationSettingsScreenState
                   title: 'Weekly Recap',
                   enabled: _getEnabled('weekly_recap'),
                   onToggle: (v) => _toggle('weekly_recap', v),
-                  dayValue: _getDay('weekly_recap'),
-                  dayOptions: const [
-                    'monday', 'tuesday', 'wednesday', 'thursday',
-                    'friday', 'saturday', 'sunday',
-                  ],
-                  onDayChanged: (d) => _setDay('weekly_recap', d),
+                  line: NotificationRowsCopy.recap,
                 ),
                 _NotificationRow(
                   icon: Icons.diamond_outlined,
@@ -307,12 +264,10 @@ class _NotificationRow extends StatelessWidget {
   /// (opens the paywall).
   final ValueChanged<String>? onLockedTap;
   final bool showBorder;
-  final String? timeValue;
-  final List<String>? timeOptions;
-  final ValueChanged<String>? onTimeChanged;
-  final String? dayValue;
-  final List<String>? dayOptions;
-  final ValueChanged<String>? onDayChanged;
+
+  /// When the message comes, and what sets that time; only while the row is on.
+  final String? line;
+  final Widget? control;
 
   const _NotificationRow({
     required this.icon,
@@ -323,16 +278,13 @@ class _NotificationRow extends StatelessWidget {
     this.userIsPro = false,
     this.onLockedTap,
     this.showBorder = true,
-    this.timeValue,
-    this.timeOptions,
-    this.onTimeChanged,
-    this.dayValue,
-    this.dayOptions,
-    this.onDayChanged,
+    this.line,
+    this.control,
   });
 
   @override
   Widget build(BuildContext context) {
+    final when = line;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
@@ -342,7 +294,35 @@ class _NotificationRow extends StatelessWidget {
               )
             : null,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _head(),
+          if (when != null && enabled)
+            Padding(
+              padding: const EdgeInsets.only(left: 46, top: 2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      when,
+                      style: AppTypography.bodySm
+                          .copyWith(fontSize: 11, color: AppColors.textDim),
+                    ),
+                  ),
+                  if (control case final set?) ...[
+                    const SizedBox(width: 8),
+                    set,
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _head() => Row(
         children: [
           Container(
             width: 34,
@@ -383,18 +363,6 @@ class _NotificationRow extends StatelessWidget {
               ],
             ),
           ),
-          if (timeOptions != null && timeValue != null && enabled)
-            _TimePicker(
-              value: timeValue!,
-              options: timeOptions!,
-              onChanged: onTimeChanged!,
-            ),
-          if (dayOptions != null && dayValue != null && enabled)
-            _DayPicker(
-              value: dayValue!,
-              options: dayOptions!,
-              onChanged: onDayChanged!,
-            ),
           const SizedBox(width: 8),
           // A locked PRO row shows a lock, not a dead toggle. A toggle the
           // user can flip but that never persists is the exact "settings lie"
@@ -412,6 +380,69 @@ class _NotificationRow extends StatelessWidget {
           else
             ProfileToggle(value: enabled, onChanged: onToggle),
         ],
+      );
+}
+
+// ── Morning row ───────────────────────────────────────────────────────
+
+/// The morning message comes by the wake-up time of the profile (OI-737), so
+/// that is what the chip shows and sets, in the profile like Edit Profile does.
+class _MorningRow extends ConsumerStatefulWidget {
+  final bool enabled;
+  final ValueChanged<bool> onToggle;
+
+  const _MorningRow({required this.enabled, required this.onToggle});
+
+  @override
+  ConsumerState<_MorningRow> createState() => _MorningRowState();
+}
+
+class _MorningRowState extends ConsumerState<_MorningRow> {
+  static const List<String> _options = [
+    '05:00', '05:30', '06:00', '06:30', '07:00', //
+    '07:30', '08:00', '08:30', '09:00',
+  ];
+
+  /// Whose profile the open menu speaks of.
+  String? _owner;
+
+  Future<void> _set(String clock) async {
+    final owner = _owner;
+    if (owner == null) return;
+    try {
+      await ref.read(userProfileProvider.notifier).updateProfileIf(
+            (now) => clockOf(now['wake_up_time']) == clock
+                ? null
+                : {'wake_up_time': '$clock:00'},
+            stillOwner: () => HiveUserSession.currentOwnerFullId == owner,
+          );
+    } catch (_) {
+      // The write service reported it.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(NotificationRowsCopy.wakeUpNotSaved,
+            style: AppTypography.body.copyWith(color: AppColors.textPrimary)),
+        backgroundColor: AppColors.card,
+      ));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wake = ref.watch(wakeUpTimeProvider) ?? kDefaultWakeUp;
+    return _NotificationRow(
+      icon: Icons.wb_sunny_outlined,
+      title: 'Morning Check-in',
+      enabled: widget.enabled,
+      onToggle: widget.onToggle,
+      line: morningMessageReaches(minuteOfClock(wake))
+          ? NotificationRowsCopy.morning
+          : NotificationRowsCopy.morningOutside,
+      control: _TimePicker(
+        value: wake,
+        options: {..._options, wake}.toList()..sort(),
+        onOpened: () => _owner = HiveUserSession.currentOwnerFullId,
+        onChanged: _set,
       ),
     );
   }
@@ -422,26 +453,21 @@ class _NotificationRow extends StatelessWidget {
 class _TimePicker extends StatelessWidget {
   final String value;
   final List<String> options;
+  final VoidCallback onOpened;
   final ValueChanged<String> onChanged;
 
   const _TimePicker({
     required this.value,
     required this.options,
+    required this.onOpened,
     required this.onChanged,
   });
-
-  String _formatTime(String time24) {
-    final parts = time24.split(':');
-    final hour = int.tryParse(parts[0]) ?? 0;
-    final minute = parts.length > 1 ? parts[1] : '00';
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final displayHour = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
-    return '$displayHour:$minute $period';
-  }
 
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
+      tooltip: NotificationRowsCopy.wakeUpMenu,
+      onOpened: onOpened,
       onSelected: onChanged,
       color: AppColors.card,
       shape: RoundedRectangleBorder(
@@ -452,7 +478,7 @@ class _TimePicker extends StatelessWidget {
           .map((t) => PopupMenuItem(
                 value: t,
                 child: Text(
-                  _formatTime(t),
+                  clockWords(t),
                   style: AppTypography.bodySm.copyWith(fontWeight: t == value ? FontWeight.w700 : FontWeight.w400, color: t == value ? AppColors.accent : AppColors.textPrimary),
                 ),
               ))
@@ -467,65 +493,7 @@ class _TimePicker extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              _formatTime(value),
-              style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.accent),
-            ),
-            const SizedBox(width: 2),
-            const Icon(Icons.arrow_drop_down, size: 14, color: AppColors.accent),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Day Picker ────────────────────────────────────────────────────────
-
-class _DayPicker extends StatelessWidget {
-  final String value;
-  final List<String> options;
-  final ValueChanged<String> onChanged;
-
-  const _DayPicker({
-    required this.value,
-    required this.options,
-    required this.onChanged,
-  });
-
-  String _formatDay(String day) {
-    if (day.isEmpty) return day;
-    return day[0].toUpperCase() + day.substring(1);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<String>(
-      onSelected: onChanged,
-      color: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      itemBuilder: (ctx) => options
-          .map((d) => PopupMenuItem(
-                value: d,
-                child: Text(
-                  _formatDay(d),
-                  style: AppTypography.bodySm.copyWith(fontWeight: d == value ? FontWeight.w700 : FontWeight.w400, color: d == value ? AppColors.accent : AppColors.textPrimary),
-                ),
-              ))
-          .toList(),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.input,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _formatDay(value),
+              clockWords(value),
               style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.accent),
             ),
             const SizedBox(width: 2),
