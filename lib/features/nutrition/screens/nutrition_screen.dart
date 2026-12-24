@@ -33,6 +33,8 @@ import '../widgets/edit_macros_sheet.dart';
 export '../widgets/edit_macros_sheet.dart' show MealSlotSelector;
 import '../widgets/food_type_tag.dart';
 import '../widgets/todays_meals_card.dart';
+import '../widgets/meals_by_day_section.dart';
+import '../providers/meals_by_day_provider.dart';
 import '../widgets/insights_section.dart';
 import '../widgets/hydration_sheet.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
@@ -191,7 +193,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
   /// Wraps [_buildMealsTab] with try-catch for Hive read errors.
   Widget _buildMealsTabSafe() {
     try {
-      return _buildMealsTab();
+      return MealsDayResetWhenHidden(child: _buildMealsTab());
     } catch (e) {
       final errStr = e.toString();
       final clipped = errStr.length > 500 ? errStr.substring(0, 500) : errStr;
@@ -278,30 +280,27 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
           padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.screenPadding),
           child: LogActionRow(
-            onLogFood: () => showLogFoodSheet(context),
+            // Food is always logged today, so the page shows today again.
+            onLogFood: () {
+              ref.read(mealsViewDayProvider.notifier).today();
+              showLogFoodSheet(context);
+            },
             onLogHydration: () => showHydrationSheet(context),
           ),
         ),
         const SizedBox(height: 14),
 
-        // 3. TODAY'S MEALS ────────────────────────────────────────
-        _sectionLabel("TODAY'S MEALS"),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.screenPadding),
-          child: Builder(builder: (context) {
-            final plannedSlots = ref.watch(dietPlanProvider);
-            return TodaysMealsCard(
-              meals: nutrition.allMeals,
-              plannedSlots: plannedSlots,
-              onDelete: (logId) => _confirmAndDeleteFoodLog(logId),
-              onEdit: (meal) => showEditMacrosSheet(context, meal),
-              onLongPressMeal: (meal) => _showLogActionMenu(context, meal),
-              onMove: (meal) => _showMoveSheet(context, meal),
-              onLogSlot: (slot) =>
-                  showLogFoodSheet(context, lockedSlot: slot),
-            );
-          }),
+        // 3. TODAY'S MEALS and the days before it ─────────────────
+        MealsByDaySection(
+          today: TodaysMealsCard(
+            meals: nutrition.allMeals,
+            plannedSlots: ref.watch(dietPlanProvider),
+            onDelete: (logId) => _confirmAndDeleteFoodLog(logId),
+            onEdit: (meal) => showEditMacrosSheet(context, meal),
+            onLongPressMeal: (meal) => _showLogActionMenu(context, meal),
+            onMove: (meal) => _showMoveSheet(context, meal),
+            onLogSlot: (slot) => showLogFoodSheet(context, lockedSlot: slot),
+          ),
         ),
         const SizedBox(height: 14),
 

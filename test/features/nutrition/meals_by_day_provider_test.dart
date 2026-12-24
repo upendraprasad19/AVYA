@@ -3,6 +3,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/nutrition_write_service.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/meals_by_day_provider.dart';
@@ -136,5 +138,33 @@ void main() {
     view().show('2026-12-22');
     c.read(_token.notifier).set('user-b');
     expect(shown(), isNull);
+  });
+
+  test('the weekly chart below follows LOG AGAIN and its UNDO, which the '
+      "writer's own refresh does not reach", () async {
+    SyncService.pausedForSimulation = true;
+    addTearDown(() => SyncService.pausedForSimulation = false);
+    NutritionWriteService.undoNow = nowWall;
+    addTearDown(() => NutritionWriteService.undoNow = DateTime.now);
+    var builds = 0;
+    c.listen(weeklyNutritionProvider, (_, _) => builds++);
+    final relogger = c.read(mealReloggerProvider);
+
+    final failed = await relogger.relog(logKeys: ['nlog_gone']);
+    await c.pump();
+    expect(failed.result.success, isFalse);
+    expect(builds, 0);
+
+    final done = await relogger.relog(logKeys: ['nlog_2026-12-22_lunch_a']);
+    await c.pump();
+    expect(done.result.success, isTrue);
+    expect(builds, 1);
+
+    expect(await relogger.undo(done.receipt!), 1);
+    await c.pump();
+    expect(builds, 2);
+    expect(await relogger.undo(done.receipt!), 0);
+    await c.pump();
+    expect(builds, 2);
   });
 }

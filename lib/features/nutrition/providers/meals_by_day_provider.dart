@@ -4,6 +4,8 @@
 // `selectedDateProvider`.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/nutrition_write_service.dart';
+import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -77,3 +79,33 @@ class MealsViewDayNotifier extends Notifier<String?> {
 
 final mealsViewDayProvider =
     NotifierProvider<MealsViewDayNotifier, String?>(MealsViewDayNotifier.new);
+
+/// LOG AGAIN TODAY and its UNDO as the page calls them.
+typedef MealRelogger = ({
+  Future<({WriteResult result, RelogReceipt? receipt})> Function(
+      {required List<String> logKeys}) relog,
+  Future<int> Function(RelogReceipt receipt) undo,
+});
+
+/// The writer's two methods. The weekly chart is not in the writer's own
+/// refresh list (`app.dart`), so it is refreshed here, with this provider's
+/// `ref`: that outlives the page.
+final mealReloggerProvider = Provider<MealRelogger>((ref) {
+  final writer = NutritionWriteService.instance;
+  void refreshWeek() {
+    if (ref.mounted) ref.invalidate(weeklyNutritionProvider);
+  }
+
+  return (
+    relog: ({required logKeys}) async {
+      final done = await writer.relogMeals(logKeys: logKeys);
+      if (done.result.success) refreshWeek();
+      return done;
+    },
+    undo: (receipt) async {
+      final removed = await writer.undoRelog(receipt);
+      if (removed > 0) refreshWeek();
+      return removed;
+    },
+  );
+});
