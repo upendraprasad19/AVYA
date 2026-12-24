@@ -96,7 +96,8 @@ void main() {
       expect(after(5.5), 6.5);
       expect(after(24), 26.5);
       expect(after(60), 62.5);
-      expect(after(40, 'Back Squat'), 44);
+      expect(after(40, 'Back Squat'), 42.5);
+      expect(after(50, 'Back Squat'), 55);
       expect(after(60, 'Back Squat'), 65);
     });
 
@@ -150,6 +151,24 @@ void main() {
       expect(_next(_s(60, 12), name: 'Back Squat'), 65);
       expect(_next(_s(60, 12), name: 'Leg Raise'), 65,
           reason: 'the keyword is all it reads');
+    });
+
+    test('a light lower-body lift steps 2.5 kg, from 50 kg on 5', () {
+      for (final (kg, next) in [(10, 12.5), (49.5, 52), (50, 55), (80, 85)]) {
+        for (final (range, reps, beginner) in [
+          ('8-12', 12, false), ('8-12', 8, true), (null, 10, false), //
+        ]) {
+          expect(
+              _next(_s(kg.toDouble(), reps),
+                  name: 'Dumbbell Lunge', range: range, beginner: beginner),
+              next,
+              reason: '$kg, $range, $reps');
+        }
+      }
+      expect(_next(_s(60, 12), name: 'Back Squat', decay: 0.825), 52,
+          reason: 'the weight it starts from: 49.5 after a gap');
+      expect(_next(_s(10, 12), name: 'Dumbbell Lunge', graded: false), 14,
+          reason: 'the old fixed rule keeps 5, capped at the one-rep max');
     });
 
     test('inside the range holds, both ends checked', () {

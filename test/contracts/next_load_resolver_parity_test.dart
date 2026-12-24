@@ -4,7 +4,8 @@ library;
 // AS5a-1a (docs/plans/athlete-state-as5a1a-next-load-rule.md, T2): moving the
 // load rule into next_load.dart changed no plan weight. The WHOLE old resolver
 // (frozen from cf4a9a00a) and the new one read the same Hive rows, flags and
-// profile; the whole maps are compared, keys included.
+// profile; the whole maps are compared, keys included. One difference is meant
+// (flip-learned-try.md, T6): a lower-body lift under 50 kg steps 2.5 kg, not 5.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -227,6 +228,24 @@ Map<String, double> _new(int phase) => ProgressionResolver.resolve(
 Map<String, double> _old(int phase) => FrozenProgressionResolver.resolve(
     phase: phase, exerciseNames: _names, repRanges: _ranges, exerciseIds: _ids);
 
+/// The graded rule's map beside the old one: only a lower-body lift under the bar
+/// may be lighter, by the 2.5 kg of its step (less where the cap cut the old
+/// number). Returns how many were.
+int _onlyLegsLighter(
+    Map<String, double> got, Map<String, double> want, String reason) {
+  var lighter = 0;
+  expect(got.keys, want.keys, reason: reason);
+  for (final n in got.keys) {
+    final less = want[n]! - got[n]!;
+    if (less == 0) continue;
+    final legs = n.startsWith('Back Squat') || n.startsWith('Leg Raise');
+    expect(legs && want[n]! < 55 && less > 0 && less <= 2.5, isTrue,
+        reason: '$reason, $n: -$less');
+    lighter++;
+  }
+  return lighter;
+}
+
 void main() {
   setUp(() async {
     final dir = await setUpHiveForTests();
@@ -243,10 +262,11 @@ void main() {
     await _writeFixtures();
   });
 
-  test('every flag x every profile: the same map as the frozen resolver',
-      () async {
+  test('every flag x every profile: the same map as the frozen resolver, but '
+      'for the light leg step', () async {
     final config = HiveService.instance.configBox;
     final seen = <String>{};
+    var lighter = 0;
     for (final entry in _profiles.entries) {
       entry.value == null
           ? await HiveService.instance.userBox.delete('profile')
@@ -256,13 +276,19 @@ void main() {
         await config.put('disable_detraining_decay', bits & 2 != 0);
         await config.put('disable_exercise_id_history', bits & 4 != 0);
         final want = _old(2);
-        expect(_new(2), want, reason: '${entry.key}, switches $bits');
+        final reason = '${entry.key}, switches $bits';
+        if (bits & 1 == 0) {
+          lighter += _onlyLegsLighter(_new(2), want, reason);
+        } else {
+          expect(_new(2), want, reason: reason);
+        }
         expect(want.length, greaterThan(200));
         seen.add(want.entries.map((e) => '${e.key}${e.value}').join());
       }
     }
     // The switches and profiles moved the numbers, so the loop is not vacuous.
     expect(seen.length, greaterThanOrEqualTo(12));
+    expect(lighter, greaterThan(0));
   });
 
   test('the fixtures reach progress, hold, back-off, the cap and the decay',
@@ -301,7 +327,7 @@ void main() {
       final want = _old(2);
       final got = _new(2);
       if (!linear) {
-        expect(got, want, reason: entry.key);
+        _onlyLegsLighter(got, want, entry.key);
         continue;
       }
       // Below the range the beginner holds: never above the old number, equal

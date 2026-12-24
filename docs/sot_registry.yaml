@@ -16224,7 +16224,7 @@ concepts:
         method: last-weight suggestion reads the LOGGED row's logging_type (weight_reps or weighted_bodyweight) before it suggests a load
         semantic: C2c — an E230 history row logged as weight_reps (cable era) still reads as a loaded row; new logs are bodyweight_reps, so no load is suggested for them
       - file: lib/shared/repositories/plan_engine/next_load.dart
-        line_range: 78-82
+        line_range: 82-86
         method: topSetOf skips a log whose logging_type is a bodyweight type; reached from periodization_engine.dart:108-112, whose weightCue reads "N kg (from last phase + progression)"
         semantic: C2c — a cable-era E230 log can still seed a "N kg" cue on a phase carried over; accepted for testing accounts (diagnose 2026-11-06-library-batch-c2c-e230-d8ac69, accepted (c))
       - file: lib/features/train/screens/active_workout/exercise_last_try_lines.dart
