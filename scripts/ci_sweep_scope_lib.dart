@@ -25,7 +25,7 @@
 // file, an import this parser cannot resolve, any exception: run the sweeps. The
 // only way to skip is a complete, successful walk that finds no changed input.
 // The accepted residual risk (plan section 4): an input reached by a COMPUTED path
-// is invisible here; the push to main runs the sweeps and is the net under it.
+// is invisible here; the push to main runs the sweeps a pull request skipped and is the net under it.
 //
 // Pure Dart, no package imports: it runs as plain `dart scripts/ci_sweep_scope.dart`.
 
