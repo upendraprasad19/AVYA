@@ -65,9 +65,10 @@ paths:
   - { glob: "supabase/functions/admin-*/**", tier: catastrophic }
   - { glob: "supabase/functions/_shared/cron_auth.ts", tier: catastrophic }
   # The two other Edge Function paths that delete user data (founder decision 2026-10-11, asked at the close of OI-321).
-  # `rolling-context` (nightly cron) summarises, and tries to embed, a user's older `ai_coach_interactions` turns, then
-  # DELETES them, keeping the newest ten (the `.delete().in("id", batch)` loop in index.ts): a database row delete, not a Storage one. The embedding is
-  # best-effort (a turn whose embedding failed is deleted all the same), which is the data-loss path this tier is for.
+  # `rolling-context` (nightly cron) embeds and summarises a user's older `ai_coach_interactions` turns, then
+  # DELETES them, keeping the newest ten (the `.delete().in("id", ...)` loop in index.ts): a database row delete, not a Storage one. Since AS6b-2a
+  # (b2a7e4) a turn goes only when memory_embeddings holds it, or when its reply was the hard-coded apology (then the
+  # question goes with it and stands nowhere else); before, one whose embedding failed was deleted all the same.
   # The whole directory, tests and docs included, as for delete-account/** above. Its edits are mostly cross-cutting
   # (Gemini-wide, prompt-wide), so the next such batch that includes it becomes catastrophic as a whole; that is the
   # price of this rule, stated in the plan.
