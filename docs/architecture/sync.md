@@ -809,7 +809,7 @@ The freeze columns of `user_progress` (`streak_freezes_available`, `_used_dates`
 `_first_pro_grant_done`, plus `streak_freezes_server_owned` and `streak_freezes_last_gap_reset`) are NOT synced by
 push and merge any more. One database function, `settle_streak_freezes(p_client_ist_date, p_candidates,
 p_gap_start)`, is their only writer; a device asks and replaces its cache with the answer. Plan
-`docs/plans/streak-freeze-spend-integrity.md`; device row in `lib/core/services/CLAUDE.md`
+`docs/plans/streak-freeze-spend-integrity.md`; device row in `lib/core/services/.claude/rules/streak-rank-phase.md`
 (`streak_freeze_server_settle`).
 
 Why: every device used to decide a spend from its OWN copy of the schedule, and two devices then reconciled by
