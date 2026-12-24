@@ -212,6 +212,19 @@ void main() {
     expect(amounts(p), {'Roti': '2 rotis'});
   });
 
+  test('a meal from before the slot sync keeps it when the phone first takes '
+      'the new sync', () async {
+    final p = await dev('P');
+    await p.log(_d, 'lunch', [('Roti', 50, 90)],
+        amounts: {0: '2 rotis'}, withId: false);
+    await p.sync();
+    expect(p.meals.single['entry_id'], isA<String>());
+    expect(amounts(p), {'Roti': '2 rotis'});
+    final fresh = await dev('N', offset: 500);
+    await fresh.sync();
+    expect(amounts(fresh), {'Roti': '2 rotis'});
+  });
+
   test('a broken character never keeps a meal from being backed up', () async {
     final (p, w, _) = await pair();
     await p.log(_d, 'lunch', [('Roti', 50, 90)],

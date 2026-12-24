@@ -20,18 +20,23 @@ const int kAmountTextMaxRunes = 40;
 final RegExp _spaces = RegExp(r'\s+');
 final RegExp _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
-/// `1 serving` is what the app itself shows when the AI named no amount.
-const Set<String> _saysNothing = {'1 serving', '1 serving (estimated)'};
+/// `1 serving` is what the app itself shows when the AI named no amount; the
+/// rest is what a model writes when it has none.
+const Set<String> _saysNothing = {
+  '1 serving', '1 serving (estimated)', '1.0 serving', 'one serving', 'serving',
+  '0', 'n/a', 'na', 'none', 'null', 'unknown', 'not specified',
+};
 
 /// The `quantity` of a parsed food (the AI tab's, the scan's or the coach's):
 /// asked for as text, but a model also answers with a bare number.
 String? amountTextOf(Object? quantity) => cleanAmountText(
-    quantity is num && quantity.isFinite ? amountNumber(quantity) : quantity);
+    quantity is num && quantity.isFinite && quantity > 0
+        ? amountNumber(quantity)
+        : quantity);
 
-/// `2`, `7.5`: at most one decimal, none when it is whole.
-String amountNumber(num n) => n == n.roundToDouble()
-    ? '${n.round()}'
-    : n.toStringAsFixed(1);
+/// `2`, `7.5`, `0.25`: at most two decimals, no zeros at the end.
+String amountNumber(num n) =>
+    n.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
 /// [v] as an amount to store and to show, or null. Never throws. The one rule,
 /// asked on every write and on every read.
@@ -48,6 +53,10 @@ String? cleanAmountText(Object? v) {
   // Only invisible or drawing characters: an empty line on the screen.
   if (!_letterOrDigit.hasMatch(text)) return null;
   if (runes.length > kAmountTextMaxRunes) return null;
-  if (_saysNothing.contains(text.toLowerCase())) return null;
+  final said = text.toLowerCase();
+  if (_saysNothing
+      .contains(said.endsWith('.') ? said.substring(0, said.length - 1) : said)) {
+    return null;
+  }
   return text;
 }

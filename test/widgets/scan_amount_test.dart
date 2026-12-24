@@ -2,8 +2,6 @@
 // as it was (docs/plans/food-amount-text.md, task 2): the scan screen does not
 // show the amount, so a corrected food must not keep a wrong one unseen. The
 // REAL editor and SAVE on real Hive; one boot per file.
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -35,41 +33,46 @@ void main() {
     final box = HiveService.instance.nutritionBox;
 
     /// Scans [food], types [edit] (old text -> new text), saves, and returns
-    /// the stored amount of the first food.
+    /// the stored amount. Waits for the new row AND for the scan to be cleared:
+    /// until then the save is running, and its end would clear the next scan.
+    /// The row is found by its key; the box is never emptied in between, Hive
+    /// takes the keys out only once the file is done, maybe after the next save.
     Future<Object?> saved(Map<String, dynamic> food,
         {(String, String)? edit}) async {
-      unawaited(box.clear());
-      await rig.settle(tester);
       c.read(scanMealProvider.notifier).state = ScanMealState(result: {
         'meal_name': 'Thali',
         'items': [food],
       });
       await tester.pump();
       if (edit != null) {
+        // The macro fields are folded away until the row is opened.
+        final open = find.byIcon(Icons.expand_more);
+        if (open.evaluate().isNotEmpty) {
+          await tester.tap(open.first);
+          await tester.pump();
+        }
         final field = find.widgetWithText(TextField, edit.$1);
         expect(field, findsOneWidget, reason: '${edit.$1} is one field');
         await tester.enterText(field, edit.$2);
         await tester.pump();
       }
+      final before = box.keys.toSet();
+      List<Map> added() => [
+            for (final k in box.keys)
+              if (!before.contains(k))
+                if (box.get(k) case final Map m when m['items'] is List) m,
+          ];
       await tester.tap(find.text('SAVE'));
-      await rig.settle(tester);
-      expect(tester.takeException(), isNull);
-      final rows = [
-        for (final v in box.values)
-          if (v is Map && v['items'] is List) v,
-      ];
-      expect(rows, hasLength(1), reason: 'the scan was saved');
-      await tester.pump(const Duration(seconds: 3)); // the "saved" bar
-      return ((rows.single['items'] as List).first as Map)['amount_text'];
-    }
-
-    // The macro fields are folded away until the row is opened.
-    Future<void> openMacros() async {
-      final open = find.byIcon(Icons.expand_more);
-      if (open.evaluate().isNotEmpty) {
-        await tester.tap(open.first);
-        await tester.pump();
+      for (var i = 0; i < 60; i++) {
+        await rig.settle(tester);
+        if (added().isNotEmpty && c.read(scanMealProvider).result == null) {
+          break;
+        }
       }
+      expect(tester.takeException(), isNull);
+      expect(added(), hasLength(1), reason: 'the scan was saved');
+      await tester.pump(const Duration(seconds: 3)); // the "saved" bar
+      return ((added().single['items'] as List).single as Map)['amount_text'];
     }
 
     expect(await saved(_food({})), '1 roti');
@@ -78,29 +81,16 @@ void main() {
     expect(await saved(_food({'fat': 0})), '1 roti');
     expect(await saved(_food({'calories': 0})), '1 roti',
         reason: 'the calories are then worked out from the macros');
+    expect(await saved(_food({'quantity': 2})), '2',
+        reason: 'a model also answers with a number');
     expect(await saved(_food({'quantity': null})), isNull);
 
-    expect(await saved(_food({}), edit: ('Roti', 'Paratha')), isNull);
-    expect(await saved(_food({}), edit: ('101', '202')), isNull);
-    for (final (from, to) in [('3', '6'), ('21', '42'), ('2', '5'), ('4', '8')]) {
-      unawaited(box.clear());
-      await rig.settle(tester);
-      c.read(scanMealProvider.notifier).state = ScanMealState(result: {
-        'meal_name': 'Thali',
-        'items': [_food({})],
-      });
-      await tester.pump();
-      await openMacros();
-      await tester.enterText(find.widgetWithText(TextField, from), to);
-      await tester.pump();
-      await tester.tap(find.text('SAVE'));
-      await rig.settle(tester);
-      final row = box.values.whereType<Map>().singleWhere(
-          (v) => v['items'] is List);
-      expect(((row['items'] as List).first as Map).containsKey('amount_text'),
-          isFalse,
+    for (final (from, to) in [
+      ('Roti', 'Paratha'), ('101', '202'), ('3', '6'), ('21', '42'),
+      ('2', '5'), ('4', '8'),
+    ]) {
+      expect(await saved(_food({}), edit: (from, to)), isNull,
           reason: '$from was changed to $to');
-      await tester.pump(const Duration(seconds: 3));
     }
   });
 }

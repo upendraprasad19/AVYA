@@ -28,6 +28,8 @@ void main() {
       expect(cleanAmountText('आधा कप'), 'आधा कप');
       expect(cleanAmountText('250 ml'), '250 ml');
       expect(cleanAmountText('12 servings'), '12 servings');
+      expect(cleanAmountText('2 naan'), '2 naan');
+      expect(cleanAmountText('0.5 plate'), '0.5 plate');
     });
 
     test('drops what is no text or says nothing', () {
@@ -35,6 +37,8 @@ void main() {
         null, 2, 2.5, true, const ['2 rotis'], const {'q': '2'}, '', '   ',
         '1 serving', '1 Serving', '1  serving', '1 serving (estimated)',
         '-', '~ ',
+        '1 serving.', '1.0 serving', 'one serving', 'serving', '0',
+        'N/A', 'n/a', 'NA', 'None', 'null', 'unknown', 'Not specified',
         _chr(0x200B), // invisible, and not a space for trim()
         _chr(0x2800), // an empty braille cell
       ]) {
@@ -57,9 +61,22 @@ void main() {
       final fits = 'a' * 40;
       expect(cleanAmountText(fits), fits);
       expect(cleanAmountText('${fits}a'), isNull);
+      final emoji = String.fromCharCode(0x1F35E);
+      expect(cleanAmountText('2 ${emoji * 38}'), '2 ${emoji * 38}',
+          reason: 'characters, not the halves they are stored in');
       expect(cleanAmountText('${'a' * 19}${' ' * 7}${'b' * 19}'),
           '${'a' * 19} ${'b' * 19}');
     });
+  });
+
+  test('a number as an amount: more than nothing, at most two decimals', () {
+    for (final (n, text) in <(num, String?)>[
+      (2, '2'), (2.0, '2'), (1.5, '1.5'), (0.25, '0.25'), (0.75, '0.75'),
+      (33.333, '33.33'), (0, null), (-1, null), (0.001, null),
+      (double.infinity, null), (double.nan, null),
+    ]) {
+      expect(amountTextOf(n), text, reason: '$n');
+    }
   });
 
   group('FoodItem', () {

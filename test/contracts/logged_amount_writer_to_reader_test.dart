@@ -169,6 +169,7 @@ void main() {
       for (final (sent, shown, stored) in <(Object?, String, String?)>[
         (2, '2', '2'),
         (1.5, '1.5', '1.5'),
+        (0, '1 serving', null),
         (null, '1 serving', null),
         (const ['2 eggs'], '1 serving', null),
         ('2 eggs', '2 eggs', '2 eggs'),
@@ -214,9 +215,20 @@ void main() {
     final half = await search(
         {'name': 'Oil', 'weight_unit': 'ml', 'calories_per_100g': 900}, 7.5);
     final rice = await search({'name': 'Rice', 'calories_per_100g': 130}, 150);
+    // The writer states a unit on every own food, grams too.
+    final laddu = await search(
+        {'name': 'Laddu', 'weight_unit': 'g', 'calories_per_100g': 450}, 40);
     expect(_amounts(milk), ['250 ml']);
     expect(_amounts(half), ['7.5 ml']);
     expect(_amounts(rice), [null]);
+    expect(_amounts(laddu), [null]);
+  });
+
+  test('the switch of another marker leaves it alone', () async {
+    await HiveService.instance.configBox
+        .put('disable_logged_unknown_marker', true);
+    expect(_amounts(await _log([_food('Roti', amount: '2 rotis')])),
+        ['2 rotis']);
   });
 
   group('every copier keeps it', () {

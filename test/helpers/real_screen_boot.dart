@@ -198,13 +198,17 @@ class RealScreenBoot {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));
-      final closing = HiveUserSession.closeAll();
-      for (var i = 0; i < 20; i++) {
+      // Closing waits for the writes the test left queued, and those were
+      // started in the fake-async zone: each moves on only when this loop
+      // pumps. After a fixed 20 steps a longer queue was awaited forever (40
+      // queued writes need 41). Bounded: the file's tear-down closes the rest.
+      var closed = false;
+      unawaited(HiveUserSession.closeAll().whenComplete(() => closed = true));
+      for (var i = 0; !closed && i < 600; i++) {
         await tester.pump(const Duration(milliseconds: 100));
         await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 50)));
       }
-      await closing;
     });
   }
 

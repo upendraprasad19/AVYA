@@ -8055,3 +8055,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause**: `NslotEngine._pushSlot` (`lib/core/services/sync/nutrition_slot_engine.dart`) writes the ledger only from an answer. After a lost one the ledger does not know the entry; the next put or pull finds it in the cloud row, not on the device and not in the base, which the merge reads as "new from another device".
 - **Fix** (the plan chooses): remember the entry ids and signatures about to be sent BEFORE the RPC, durably, and let the merge treat a cloud entry that is in that set and gone locally as deleted here. The tests: the lost answer, then a delete; the delete while the put is out; a real other device adding a meal at the same time (it must stay).
 - **Tier**: L (sync).
+
+## OI-741 — A broken character in a food's name keeps that meal from being backed up
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-24, from the code only (`NslotEngine.buildPayload` sends `food_name` trimmed but not cleaned); what Postgres refuses was not run. Not seen live
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `food-amount-text`
+- **Found**: the code review of PR 641 (`docs/reviews/c950e1841-review.md`, finding 6)
+- **Symptom**: a food whose name holds a NUL or half a surrogate pair (a broken emoji): Postgres refuses such text, so the push of that meal slot fails every time and the slot is never backed up.
+- **Fix**: clean the name where it is WRITTEN (`FoodItem`), not in the push: the signature reads the name, so a name cleaned only in the push would differ from the stored one and be sent again and again. Old rows need the same cleaning once.
+- **Tier**: M (sync).
