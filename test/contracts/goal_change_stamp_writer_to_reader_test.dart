@@ -2,9 +2,6 @@
 // written in one place. SoT concept `goal_change_stamp`. Plan
 // `docs/plans/athlete-state-as1b2.md` (T1, T2, T3, T6).
 //
-// Every group here runs with the flag ON (`enable_goal_change_stamp`); the
-// flag-off path is `goal_change_stamp_flag_off_identity_test.dart`.
-//
 //   rule    - the pure table of `storedGoalOf`, `isGoalChange` and
 //             `withGoalChangeStamp`.
 //   service - the REAL `ProfileWriteService` on a real Hive box under a fixed
@@ -26,7 +23,6 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -186,14 +182,12 @@ void main() {
     });
   });
 
-  group('service (real Hive, flag ON)', () {
+  group('service (real Hive)', () {
     late Directory tempDir;
     final reports = <String>[];
 
     setUp(() async {
       tempDir = await setUpHiveForTests();
-      await HiveService.instance.configBox.put(kGoalChangeStampFlag, true);
-      addTearDown(() => HiveService.instance.configBox.delete(kGoalChangeStampFlag));
       setTestClockTo(_now);
       addTearDown(resetTestClock);
       reports.clear();
@@ -220,8 +214,6 @@ void main() {
       },
       'updateField': (g) => svc.updateField('primary_goal', g),
     };
-
-    test('the flag is on in this group', () => expect(GoalChangeStampFlag.enabled, isTrue));
 
     for (final door in doors.entries) {
       test('${door.key}: a different goal stamps now; the map is the old map plus the one key', () async {
@@ -357,6 +349,18 @@ void main() {
       expect(day('2026-12-31T18:30:00.000Z'), '2027-01-01');
     });
 
+    test('to start from: none for a day after today, today itself counts', () {
+      const at = '2026-12-19T19:00:00.000Z';
+      String? from(Object? stamp, String today) =>
+          goalRestartDayKey({_k: stamp}, todayKey: today);
+      expect(from(at, '2026-12-19'), isNull, reason: 'a wrong clock wrote it');
+      expect(from(at, '2026-12-20'), '2026-12-20');
+      expect(from(at, '2026-12-21'), '2026-12-20');
+      expect(from('2031-01-01T00:00:00.000Z', '2026-12-20'), isNull);
+      expect(from('garbage', '2026-12-20'), isNull);
+      expect(goalRestartDayKey(null, todayKey: '2026-12-20'), isNull);
+    });
+
     test('an offset stamp is read by its instant', () {
       expect(day('2026-12-20T00:15:00.000+05:30'), '2026-12-20');
       expect(day('2026-12-19T11:00:00.000-08:00'), '2026-12-20', reason: '19:00 UTC');
@@ -441,46 +445,28 @@ void main() {
       ]..sort();
       expect(hits, [
         'lib/features/ai_coach/repositories/ai_coach_repository.dart', // the snapshot's null placeholder
-        'lib/features/ai_coach/services/ai_snapshot_builder.dart', // the snapshot reader (flag-off body)
-        'lib/features/ai_coach/services/tool_dispatcher.dart', // the coach tool's flag-off branch
+        'lib/features/ai_coach/services/ai_snapshot_builder.dart', // the snapshot's day
         'lib/features/profile/services/goal_change_stamp.dart', // the rule
       ]);
     });
 
-    test('the flag is read by exactly these product files, plus the debug-only dev panel', () {
-      const devPanel = 'lib/features/dev/dev_panel_screen.dart';
-      final reads = <String, int>{};
-      for (final f in libDart()) {
-        final n = RegExp(r'\bGoalChangeStampFlag\.enabled\b').allMatches(readSourceFileStripped(f.path)).length;
-        if (n > 0) reads[rel(f)] = n;
-      }
-      expect(reads.remove(devPanel), greaterThan(0), reason: 'the row, the button label and the toggle');
-      expect(reads, {
-        'lib/core/services/auth_session_bootstrapper.dart': 1, // AS6d-2: the first sign-in
-        'lib/core/services/sync/sync_profile.dart': 2, // AS6d-2: the push and the reload
-        'lib/features/ai_coach/services/ai_snapshot_builder.dart': 1,
-        'lib/features/ai_coach/services/tool_dispatcher.dart': 1,
-        // AS4a-4: the calorie card needs the day the goal last changed.
-        'lib/features/profile/services/burn_correction_flag.dart': 1,
-        'lib/features/profile/services/profile_write_service.dart': 1,
-      });
-    });
-
-    // The two merges and the push take the flag as it is, on every path.
-    test('AS6d-2: nothing else decides whether the stamp syncs', () {
+    // AS6d-2: the two merges and the push, on every path.
+    test('both merges decide the stamp and the push sends it, unconditionally', () {
       String src(String path) => readSourceFileStripped(path).replaceAll(RegExp(r'\s+'), ' ');
-      expect(src('lib/core/services/auth_session_bootstrapper.dart'), contains('goalStampOn: GoalChangeStampFlag.enabled, );'));
+      expect(src('lib/features/profile/services/profile_cloud_merge.dart'), contains('; mergeGoalStamp(existing, merged, now);'));
       final sync = src('lib/core/services/sync/sync_profile.dart');
-      expect(sync, contains('mergeGoalStamp(existingMap, merged, nowWall(), stampOn: GoalChangeStampFlag.enabled);'));
-      expect(sync, contains('if (GoalChangeStampFlag.enabled) ...goalStampPushEntry(p, nowWall()),'));
+      expect(sync, contains('; mergeGoalStamp(existingMap, merged, nowWall());'));
+      expect(sync, contains(', ...goalStampPushEntry(p, nowWall()),'));
     });
 
-    test('the flag key literal lives in the rule file only', () {
+    test('the retired switch is gone from the app', () {
       final hits = <String>[
         for (final f in libDart())
-          if (readSourceFileStripped(f.path).contains("'enable_goal_change_stamp'")) rel(f),
+          if (RegExp(r'enable_goal_change_stamp|GoalChangeStampFlag|kGoalChangeStampFlag')
+              .hasMatch(f.readAsStringSync()))
+            rel(f),
       ];
-      expect(hits, ['lib/features/profile/services/goal_change_stamp.dart']);
+      expect(hits, isEmpty);
     });
 
     test('the rule file does not read the clock or the box itself', () {

@@ -169,15 +169,13 @@ void main() {
     await _killSwitch(false);
   });
 
-  // AS1b2 (OI-306, diagnose 6d2f9b), flag ON: the restore goes through the one
+  // AS1b2 (OI-306, diagnose 6d2f9b): the restore goes through the one
   // profile writer, so a cloud goal that differs from the device's is stamped
   // (at restore time), an unchanged restore still skips its write, and a
   // legacy token coming back from the cloud is the same goal.
-  test('_restoreUserProfile with the goal-change stamp on: a changed goal is '
+  test('_restoreUserProfile and the goal-change stamp: a changed goal is '
       'stamped once, an unchanged restore writes nothing, a legacy token '
       'coming back is no change', () async {
-    await HiveService.instance.configBox.put(kGoalChangeStampFlag, true);
-    addTearDown(() => HiveService.instance.configBox.delete(kGoalChangeStampFlag));
     setTestClockTo(DateTime.utc(2026, 12, 19, 19));
     addTearDown(resetTestClock);
     final box = HiveService.instance.userBox;

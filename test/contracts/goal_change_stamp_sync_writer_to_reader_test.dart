@@ -9,9 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
-import 'package:icanbefitter/features/ai_coach/repositories/ai_coach_repository.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -29,7 +27,6 @@ void main() {
   final h = SyncHarness();
   setUp(() async {
     await h.setUp();
-    await GoalChangeStampFlag.debugSet(true);
     setTestClockTo(DateTime.utc(2026, 12, 19, 19));
     addTearDown(resetTestClock);
   });
@@ -149,25 +146,5 @@ void main() {
       expect(row.containsKey(_k), sent != null, reason: '$at');
       expect(row['primary_goal'], 'lose_fat', reason: 'the rest goes');
     }
-  });
-
-  test('the flag off: nothing sent, nothing taken, nothing for the coach',
-      () async {
-    await GoalChangeStampFlag.debugSet(false);
-    await store(profile('lose_fat', _t0));
-    expect((await pushed()).containsKey(_k), isFalse);
-
-    for (final goal in ['lose_fat', 'build_muscle']) {
-      await store({...profile('lose_fat'), 'id': kTestUserId});
-      final cloud = {...profile(goal), _k: '2026-12-18T04:30:00+00:00'};
-      expect(await reload(cloud), goal == 'lose_fat' ? 0 : 1);
-      expect(stored()..remove('updated_at'),
-          {...profile(goal), 'id': kTestUserId});
-      expect(AiCoachRepository.instance.buildAiContext()[_k], isNull);
-    }
-    // The coach's old line wrote one without a zone: it stays.
-    await store(profile('lose_fat', '2026-12-01T10:00:00.000'));
-    await reload({...profile('lose_fat'), _k: '2026-12-18T04:30:00+00:00'});
-    expect(stored()[_k], '2026-12-01T10:00:00.000');
   });
 }

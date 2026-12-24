@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/features/ai_coach/repositories/ai_coach_repository.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -171,23 +172,9 @@ void main() {
       expect(ctx['goal_changed_at'], isNull);
     });
 
-    test('returns value from goal_changed_at field in profile', () async {
-      await HiveService.instance.userBox.put('profile', {
-        'primary_goal': 'lose_fat',
-        'goal_changed_at': '2026-04-22T10:30:00.000Z',
-      });
-
-      final ctx = AiCoachRepository.instance.buildAiContext();
-      expect(ctx['goal_changed_at'], '2026-04-22T10:30:00.000Z');
-    });
-
-    // AS1b2 (OI-306, diagnose 6d2f9b), flag ON: the coach is given the IST
-    // DAY, never the raw instant; the zero-writer fallback key is not read.
-    group('with enable_goal_change_stamp on', () {
-      setUp(() async {
-        await HiveService.instance.configBox.put(kGoalChangeStampFlag, true);
-        addTearDown(() => HiveService.instance.configBox.delete(kGoalChangeStampFlag));
-      });
+    // OI-306 (diagnose 6d2f9b): the coach is given the IST DAY, never the raw
+    // instant.
+    group('the day', () {
       Future<Object?> snapshotFor(Map<String, dynamic> profile) async {
         await HiveService.instance.userBox.put('profile', {'primary_goal': 'lose_fat', ...profile});
         return AiCoachRepository.instance.buildAiContext()['goal_changed_at'];
@@ -219,6 +206,13 @@ void main() {
         expect(await snapshotFor({'goal_changed_at': 'garbage'}), isNull);
         expect(await snapshotFor({'goal_changed_at': 5}), isNull);
         expect(await snapshotFor({'goal_changed_at': '2026-04-22'}), isNull, reason: 'a bare date');
+        final today = istTodayStr();
+        String at(int days) => DateTime.parse('${today}T00:00:00+05:30')
+            .add(Duration(days: days))
+            .toUtc()
+            .toIso8601String();
+        expect(await snapshotFor({'goal_changed_at': at(0)}), today);
+        expect(await snapshotFor({'goal_changed_at': at(1)}), isNull, reason: 'tomorrow: a wrong clock');
       });
 
       test('the zero-writer fallback key is not read', () async {
@@ -228,40 +222,6 @@ void main() {
       test('no profile at all', () {
         expect(AiCoachRepository.instance.buildAiContext()['goal_changed_at'], isNull);
       });
-    });
-
-    // B-pass of AS1b2 (docs/reviews/ef3fff329-review.md, finding 1). The
-    // flag-OFF body CASTS both keys, so a stored value that is not a String
-    // throws out of buildAiContext, as it did before AS1b2 (no writer stores
-    // one). "The OFF path is the old code" includes that: a body that
-    // stringifies instead (`?.toString()`) hands the model `5`.
-    test('flag OFF: a stamp or a fallback that is not a String throws, as before', () async {
-      for (final value in <Object>[5, true, <String>['2026-04-22']]) {
-        await HiveService.instance.userBox.put('profile', {
-          'primary_goal': 'lose_fat',
-          'goal_changed_at': value,
-        });
-        expect(() => AiCoachRepository.instance.buildAiContext(), throwsA(isA<TypeError>()),
-            reason: 'goal_changed_at: $value');
-
-        await HiveService.instance.userBox.put('profile', {
-          'primary_goal': 'lose_fat',
-          'primary_goal_updated_at': value,
-        });
-        expect(() => AiCoachRepository.instance.buildAiContext(), throwsA(isA<TypeError>()),
-            reason: 'primary_goal_updated_at: $value');
-      }
-    });
-
-    test('falls back to primary_goal_updated_at when goal_changed_at absent',
-        () async {
-      await HiveService.instance.userBox.put('profile', {
-        'primary_goal': 'build_muscle',
-        'primary_goal_updated_at': '2026-04-10T08:00:00.000Z',
-      });
-
-      final ctx = AiCoachRepository.instance.buildAiContext();
-      expect(ctx['goal_changed_at'], '2026-04-10T08:00:00.000Z');
     });
   });
 

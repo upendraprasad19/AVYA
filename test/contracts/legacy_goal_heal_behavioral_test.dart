@@ -159,9 +159,7 @@ void main() {
     });
 
     // AS1b2 (OI-306, diagnose 6d2f9b): the heal is the app renaming a retired goal, not the user changing one.
-    test('with the goal-change stamp on, the heal writes no stamp and keeps a stored one', () async {
-      await HiveService.instance.configBox.put(kGoalChangeStampFlag, true);
-      addTearDown(() => HiveService.instance.configBox.delete(kGoalChangeStampFlag));
+    test('the heal writes no goal-change stamp and keeps a stored one', () async {
       await put(_profile('strength'));
       expect(await run(), isTrue);
       expect(stored()['primary_goal'], 'build_muscle');

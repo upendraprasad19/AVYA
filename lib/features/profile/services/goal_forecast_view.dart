@@ -58,7 +58,7 @@ GoalForecastView goalForecastViewOf({
   final trend = weightTrend(
     ins,
     todayKey: todayKey,
-    sinceKey: goalChangeDayKey(profile),
+    sinceKey: goalRestartDayKey(profile, todayKey: todayKey),
   );
   final latest = forecastWeightKg(ins, profileKg: profileKg, todayKey: todayKey);
   final forecast = goalForecast(
