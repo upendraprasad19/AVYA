@@ -45,6 +45,9 @@
 #   the "none" did not, so they are corrected rather than quietly dropped.)
 # That PR-less majority is why part 1 above is unconditional rather than tiered.
 #
+# The contract sweep (between the two parts, warn-only) runs on every push except one whose branches ALL
+# have an open pull request, where CI runs the same files (2026-12-24; see the call itself).
+#
 # Note this means analyze also runs on pushes that cannot benefit (a tag-only
 # push, or `git push --delete`). That is accepted deliberately: any predicate
 # narrow enough to skip those re-introduces a skip path above the call, which is
@@ -140,15 +143,60 @@ PUSH_REFS=$(cat)
 echo "[pre-push] flutter analyze (always -- runs even when the suite is skipped)..."
 flutter analyze --no-fatal-infos
 
+# Classify what is being pushed from the stdin captured above. Prints one word:
+#   BRANCH_ONLY  >= 1 line, every line is a well-formed 4-field update or delete
+#                of a `refs/heads/<x>` branch that is NOT main/develop.
+#   DELETE_ONLY  as BRANCH_ONLY but every line deletes (all-zero local sha):
+#                nothing lands, so there is nothing to test.
+#   OTHER        everything else -- main/develop, tags, notes, mixed with any
+#                of those, a malformed line, or empty stdin. OTHER is the
+#                fail-safe: it keeps the full-suite behaviour exactly as before.
+# awk reads the WHOLE string and prints a verdict; a `while read` after a pipe
+# would lose its variables in the pipe's subshell.
+push_class() {
+  printf '%s\n' "$PUSH_REFS" | awk '
+    NF == 0 { next }
+    { n++ }
+    NF != 4 { bad = 1; next }
+    $3 !~ /^refs\/heads\// || $3 == "refs/heads/main" || $3 == "refs/heads/develop" { other = 1; next }
+    $2 ~ /^0+$/ { del++; next }
+    { upd++ }
+    END {
+      if (n == 0 || bad || other) { print "OTHER"; exit }
+      if (upd == 0 && del > 0) { print "DELETE_ONLY"; exit }
+      print "BRANCH_ONLY"
+    }'
+}
+PUSH_CLASS=$(push_class)
+
+# The branches this push updates, for the sweep below: it is skipped when each of them has an open pull request, whose
+# CI runs the same files (founder 2026-12-24, docs/plans/push-sweep-open-pr.md). Empty -- so the sweep runs as before --
+# for anything but a plain branch push to the remote named `origin` (a push to another remote or to a URL does not update
+# the pull request) and under PRE_PUSH_FULL=1. The third stdin field is the REMOTE ref; a ref name cannot hold a space.
+# "$1" is read here, at top level: inside a function it would be the function's own argument.
+PUSH_REMOTE="${1:-}"
+PUSHED_BRANCHES=""
+if [ "$PUSH_CLASS" = "BRANCH_ONLY" ] && [ "$PUSH_REMOTE" = "origin" ] && [ "${PRE_PUSH_FULL:-0}" != "1" ]; then
+  PUSHED_BRANCHES=$(printf '%s\n' "$PUSH_REFS" \
+    | awk 'NF == 4 && $2 !~ /^0+$/ { b = $3; sub(/^refs\/heads\//, "", b); out = out (out == "" ? "" : " ") b } END { print out }')
+fi
+
 # Targeted SoT contract sweep (OI-220) -- runs for EVERY tier, above the full
-# suite, so a contract regression surfaces in ~2 min instead of after a full
-# run. `--warn-only || true` is the §4.11 baseline: the flip to hard-fail
+# suite, so a contract regression surfaces before a full run. On a large branch
+# it takes 39-72 min on the VPS, so it is SKIPPED when every pushed branch has an
+# open PR into main/develop (the runner asks gh; no answer means it runs), and
+# for a push that only deletes branches. `--warn-only || true` is the §4.11 baseline: the flip to hard-fail
 # (after one clean batch) removes BOTH tokens. The Dart runner owns the
 # `flutter test` spawn -- a literal `flutter test` on this line would be
 # pinned to CI's invocation by test/scripts/pre_push_matches_ci_invocation_test.dart.
-# Guards: CONTRACT_SWEEP_SKIP=1 / CONTRACT_SWEEP_NESTED=1 (see the runner header).
-echo "[pre-push] contract sweep (targeted SoT contract tests, warn-only baseline)..."
-"$DART_BIN" run scripts/contract_sweep.dart --warn-only || true
+# Guards: CONTRACT_SWEEP_SKIP=1 / CONTRACT_SWEEP_NESTED=1; CONTRACT_SWEEP_ALWAYS=1
+# runs it whatever the PR state (see the runner header).
+if [ "$PUSH_CLASS" = "DELETE_ONLY" ]; then
+  echo "[pre-push] contract sweep skipped -- this push only deletes branches."
+else
+  echo "[pre-push] contract sweep (targeted SoT contract tests, warn-only baseline)..."
+  "$DART_BIN" run scripts/contract_sweep.dart --warn-only --pushed-branches="$PUSHED_BRANCHES" || true
+fi
 
 # The local full suite MUST be invoked the same way CI invokes it, or this gate
 # blocks pushes CI would have passed — which is worse than not gating, because
@@ -182,32 +230,6 @@ run_full_suite() {
   echo "[pre-push] OK -- full suite green."
   exit 0
 }
-
-# Classify what is being pushed from the stdin captured above. Prints one word:
-#   BRANCH_ONLY  >= 1 line, every line is a well-formed 4-field update or delete
-#                of a `refs/heads/<x>` branch that is NOT main/develop.
-#   DELETE_ONLY  as BRANCH_ONLY but every line deletes (all-zero local sha):
-#                nothing lands, so there is nothing to test.
-#   OTHER        everything else -- main/develop, tags, notes, mixed with any
-#                of those, a malformed line, or empty stdin. OTHER is the
-#                fail-safe: it keeps the full-suite behaviour exactly as before.
-# awk reads the WHOLE string and prints a verdict; a `while read` after a pipe
-# would lose its variables in the pipe's subshell.
-push_class() {
-  printf '%s\n' "$PUSH_REFS" | awk '
-    NF == 0 { next }
-    { n++ }
-    NF != 4 { bad = 1; next }
-    $3 !~ /^refs\/heads\// || $3 == "refs/heads/main" || $3 == "refs/heads/develop" { other = 1; next }
-    $2 ~ /^0+$/ { del++; next }
-    { upd++ }
-    END {
-      if (n == 0 || bad || other) { print "OTHER"; exit }
-      if (upd == 0 && del > 0) { print "DELETE_ONLY"; exit }
-      print "BRANCH_ONLY"
-    }'
-}
-PUSH_CLASS=$(push_class)
 
 # Explicit override: always run the full suite.
 if [ "${PRE_PUSH_FULL:-0}" = "1" ]; then
