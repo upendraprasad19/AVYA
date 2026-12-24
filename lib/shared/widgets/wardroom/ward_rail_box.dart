@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 /// The rail is a child, not a border side: Flutter paints a border with a corner
 /// radius only when all its sides have one colour, and reports an error on every
 /// paint of a debug build otherwise (OI-720). The content stands where a left
-/// border of [railWidth] would put it.
+/// border of [railWidth] would put it. A rail covers at least the 1 px line.
 class WardRailBox extends StatelessWidget {
   const WardRailBox({
     super.key,
@@ -18,7 +18,7 @@ class WardRailBox extends StatelessWidget {
     this.railWidth = 3,
     this.padding = EdgeInsets.zero,
     required this.child,
-  });
+  }) : assert(railWidth >= 1);
 
   final Color color;
   final Color lineColor;

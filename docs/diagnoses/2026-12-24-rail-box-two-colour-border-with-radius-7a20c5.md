@@ -35,9 +35,9 @@ proposed_fix: |
 regression_test_planned: |
   test/widgets/ward_rail_box_test.dart (geometry against the old border, three real callers painted with no report and with their colours, the Plan screen's error line as written, the painted pixels, a scan of lib/ for the shape) and test/widgets/streak_warning_banner_clock_test.dart (any report fails).
 mutation_proof: |
-  Eight mutants, each applied once and run over both files, all red: the streak banner put back as it was (7 tests), the Plan screen put back (1, the scan), the inset without the 1 px of the line (1), the stack without passthrough (1), a strip that stops early (1), a strip of a fixed width (1), a two-colour border inside the widget itself (all 10), a 2 px rail on a normal notification (1). After the first plan review nine more, all red: fill and line swapped in the widget, its corner dropped, the two expiry colours swapped, fill and line strengths swapped, another rail colour on the streak banner, another strength on the Plan screen's error line, fill and line swapped and another corner on a notification, and a new two-colour box written with the width before the colour (the scan). A tenth, the scan's own rule for a side without a line removed, is red too. After the second plan review five more, all red: the strip painted under the box, the clip off, the see-through line drawn twice on a normal notification (pixels are read for these), and two on the scan (comments cut inside a URL, `Border.symmetric` / `BorderDirectional` not read).
+  Eight mutants, each applied once and run over both files, all red: the streak banner put back as it was (7 tests), the Plan screen put back (1, the scan), the inset without the 1 px of the line (1), the stack without passthrough (1), a strip that stops early (1), a strip of a fixed width (1), a two-colour border inside the widget itself (all 10), a 2 px rail on a normal notification (1). After the first plan review nine more, all red: fill and line swapped in the widget, its corner dropped, the two expiry colours swapped, fill and line strengths swapped, another rail colour on the streak banner, another strength on the Plan screen's error line, fill and line swapped and another corner on a notification, and a new two-colour box written with the width before the colour (the scan). A tenth, the scan's own rule for a side without a line removed, is red too. After the second plan review five more, all red: the strip painted under the box, the clip off, the see-through line drawn twice on a normal notification (pixels are read for these), and two on the scan (comments cut inside a URL, `Border.symmetric` / `BorderDirectional` not read). After the code review five more, all red: a read notification as strong as an unread one, the two strengths swapped, the smallest rail width not asserted, and two on the scan (a side with `BorderStyle.none`, a box inside `/* */`).
 impact_analysis: |
-  Display only, four boxes. Release builds: the corners of the border are round now, as the fill already was. A notification's category cell no longer pokes out past them. No text, colour, size or tap target changes.
+  Display only, four boxes. Release builds: the corners of the border are round now, as the fill already was. The rail covers the ends of the top and bottom line, where the old border met them at a slant (1 to 2 px). No text, colour, size or tap target changes.
 touched_layers_checked:
   - { tier: 1, name: "Client code", status: fixed_in_this_batch, evidence: "WardRailBox and its four callers; 13 of 13 tests of the two files green; dart analyze lib without error or warning." }
   - { tier: 2, name: "Hive (local state)", status: not_applicable, evidence: "Nothing stored or read differently." }
@@ -51,7 +51,7 @@ touched_layers_checked:
   - { tier: 10, name: "Secrets / API keys", status: not_applicable, evidence: "Not involved." }
   - { tier: 11, name: "External services", status: not_applicable, evidence: "Not involved." }
   - { tier: 12, name: "Client -> server contract", status: not_applicable, evidence: "No contract touched." }
-recurrence: "Yes: OBS-10 (diagnose e5c1a2, 2026-06-23) was the same shape on the Profile cards and was fixed there only. This time the shape has one widget and a scan of lib/ that fails on the next one."
+recurrence: "Yes: OBS-10 (diagnose e5c1a2, 2026-06-23) was the same shape on the Profile cards and was fixed there only. This time the shape has one widget and a scan of lib/ that fails on the next one written in place."
 related_bugs: [e5c1a2, c4d704]
 ---
 
@@ -61,4 +61,4 @@ related_bugs: [e5c1a2, c4d704]
 Flutter draws a border with a corner radius only when all its visible sides have one colour. Four boxes gave the left side a stronger colour to make a rail. A debug build throws on every paint; a release build silently draws square corners.
 
 ## Fix
-`WardRailBox`: the border has one colour, the rail is a strip on top of it. OBS-10 had fixed the same shape on the Profile cards only; the scan in `ward_rail_box_test.dart` now fails on any new one.
+`WardRailBox`: the border has one colour, the rail is a strip on top of it. OBS-10 had fixed the same shape on the Profile cards only; the scan in `ward_rail_box_test.dart` now fails on any new one written in place (a border held in a variable it does not see).

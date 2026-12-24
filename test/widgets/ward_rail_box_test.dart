@@ -63,11 +63,13 @@ Map<String, String> _argsAt(String code, int open) {
 
 /// The `BoxDecoration`s of [src] that have both a corner radius and a `Border(`
 /// whose sides differ in colour. (Flutter also refuses a radius beside a side of
-/// width 0; not looked for here.) Colours are compared as text; a side that is
+/// width 0; not looked for here, nor is a border held in a variable.) Colours
+/// are compared as text; a side that is
 /// not written as a `BorderSide(` there counts as a colour of its own text, so
 /// two different variables are flagged and one used for every side is not.
 List<String> twoColouredRoundedBorders(String src) {
-  final code = src.replaceAll(RegExp(r'(?<!\S)//[^\n]*'), ''); // no URL
+  final code = src.replaceAll(
+      RegExp(r'(?<!\S)(?://[^\n]*|/\*[\s\S]*?\*/)'), ''); // no URL
   final out = <String>[];
   for (final m in RegExp(r'\bBoxDecoration\(').allMatches(code)) {
     final box = _argsAt(code, m.end - 1);
@@ -79,9 +81,9 @@ List<String> twoColouredRoundedBorders(String src) {
       for (final side in _argsAt(border, b.end - 1).values) {
         if (side == 'BorderSide.none') continue;
         final call = RegExp(r'^(?:const )?BorderSide\(').firstMatch(side);
-        colours.add(call == null
-            ? side
-            : _argsAt(side, call.end - 1)['color'] ?? 'no colour given');
+        final args = call == null ? null : _argsAt(side, call.end - 1);
+        if (args?['style'] == 'BorderStyle.none') continue;
+        colours.add(args == null ? side : args['color'] ?? 'no colour given');
       }
       if (colours.length > 1) out.add('$colours');
     }
@@ -131,6 +133,16 @@ void main() {
     }
     expect(tester.widget<ClipRRect>(find.byType(ClipRRect)).borderRadius,
         BorderRadius.circular(6));
+    // Thinner than the line it lies on: no rail.
+    expect(
+        () => WardRailBox(
+            color: AppColors.card,
+            lineColor: AppColors.line2,
+            railColor: AppColors.accent,
+            railWidth: 0,
+            radius: 6,
+            child: const SizedBox()),
+        throwsAssertionError);
   });
 
   testWidgets('what is painted: the rail over the line and the fill, the '
@@ -203,18 +215,21 @@ void main() {
 
   testWidgets('an important notification beside a normal one paints without a '
       'report; only the important one has the gold rail', (tester) async {
-    AppNotification n(String id, AppNotificationPriority p) => AppNotification(
+    AppNotification n(String id, AppNotificationPriority p,
+            {bool read = false}) => AppNotification(
         id: id,
         category: AppNotificationCategory.values.first,
         title: 'title $id',
         body: 'body',
         createdAt: DateTime(2026, 12, 24, 8),
-        priority: p);
+        priority: p,
+        read: read);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         notificationsInboxProvider.overrideWith(() => _Two([
               n('a', AppNotificationPriority.gold),
               n('b', AppNotificationPriority.normal),
+              n('c', AppNotificationPriority.normal, read: true),
             ])),
       ],
       child: const MaterialApp(home: NotificationsScreen()),
@@ -226,8 +241,18 @@ void main() {
         (b.color, b.lineColor, b.railColor, b.railWidth, b.radius),
     ], [
       (AppColors.card, AppColors.line2, AppColors.accent, 2.0, AppRadius.card),
-      (AppColors.card, AppColors.line2, Colors.transparent, 1.0, AppRadius.card),
+      for (var i = 0; i < 2; i++)
+        (AppColors.card, AppColors.line2, Colors.transparent, 1.0, AppRadius.card),
     ]);
+    // One that was read is fainter, the whole box.
+    expect([
+      for (final id in ['a', 'b', 'c'])
+        tester
+            .widget<Opacity>(find
+                .ancestor(of: find.text('title $id'), matching: find.byType(Opacity))
+                .first)
+            .opacity,
+    ], [1.0, 1.0, 0.6]);
   });
 
   test('the error line of the onboarding Plan screen, as written (the screen '
@@ -304,7 +329,11 @@ void main() {
           ),
           borderRadius: BorderRadius.circular(2),
         ), BoxDecoration(borderRadius: r, border: Border(top: s, left: s, right: BorderSide.none)),
-        BoxDecoration(border: const Border(left: BorderSide(color: a, width: 2)), borderRadius: r)'''),
+        BoxDecoration(border: const Border(left: BorderSide(color: a, width: 2)), borderRadius: r),
+        BoxDecoration(borderRadius: r, border: Border(top: BorderSide(color: a),
+            left: BorderSide(color: b, style: BorderStyle.none))),
+        /* BoxDecoration(borderRadius: r, border: Border(top: BorderSide(color: a),
+            left: BorderSide(color: b))) */'''),
         isEmpty);
     final found = <String>[];
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {

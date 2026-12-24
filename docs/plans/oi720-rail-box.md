@@ -20,4 +20,4 @@ Date: 2026-12-24. Tier `account` (one line of the onboarding Plan screen). Displ
 - The painted pixels: the rail over line and fill, a round corner, no second line without a rail colour.
 
 ## What a user sees
-The corners of the four boxes are round now (2 px; 6 px on a notification, where the 2 px gold rail follows the corner and so narrows over its first and last pixels). No text, colour, size or tap target changes. The box now clips what stands in it to its corners: the category cell at the left of a notification no longer pokes out past them, and content that does not fit is cut at the edge (in a debug build with Flutter's yellow stripe).
+The corners of the four boxes are round now (2 px; 6 px on a notification, where the 2 px gold rail follows the corner and so narrows over its first and last pixels). No text, colour, size or tap target changes. The rail runs over the ends of the top and bottom line; the old border met them at a slant, a difference of 1 to 2 px at two corners. The box now clips what stands in it to its corners: content that does not fit is cut at the edge (in a debug build with Flutter's yellow stripe). No caller has such content today.
