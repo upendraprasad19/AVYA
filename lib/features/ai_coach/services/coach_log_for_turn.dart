@@ -1,5 +1,6 @@
 // AS6a: the Captain's Log for one chat turn. Plan
-// docs/plans/athlete-state-as6a-coach-reads-log.md, D2.
+// docs/plans/athlete-state-as6a-coach-reads-log.md, D2. AS6b-1: and the open
+// suggestion. Plan docs/plans/athlete-state-as6b1-open-suggestion.md, D1.
 
 import 'dart:async';
 
@@ -10,33 +11,49 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
 import 'package:icanbefitter/features/profile/services/coach_block.dart';
+import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 
-/// One broken read must not send a report every message.
-bool _reported = false;
+/// The reads that failed once: a broken one must not send a report every message.
+final _reported = <String>{};
 
 @visibleForTesting
-void debugResetCoachLogReport() => _reported = false;
+void debugResetCoachLogReport() => _reported.clear();
 
-/// What the coach reads of the log, or null: the switch is off, no user's boxes
-/// are open, or the user's own logs are not back yet (half a history says
-/// nothing). Call it in one stretch with `buildAiContext`, so that both speak of
-/// one user. A failure costs the block, never the message.
-Map<String, List<String>>? coachLogForTurn(Ref ref) {
+/// What the coach reads of the log, or null when the log says nothing. See
+/// [_forTurn].
+Map<String, List<String>>? coachLogForTurn(Ref ref) =>
+    _forTurn(ref, 'coach_captains_log', () {
+      final log = ref.read(captainsLogProvider);
+      return log == null ? null : coachBlockOf(log);
+    });
+
+/// The suggestion Home shows, or null without one. With the suggestions off no
+/// provider of them is created. See [_forTurn].
+Map<String, String>? coachSuggestionForTurn(Ref ref) => ProposalsFlag.enabled
+    ? _forTurn(ref, 'coach_open_suggestion', () {
+        final first = ref.read(proposalsProvider).firstOrNull;
+        return first == null ? null : openSuggestionOf(first);
+      })
+    : null;
+
+/// [read], or null: the switch is off, no user's boxes are open, or the user's
+/// own logs are not back yet (half a history says nothing). Call it in one
+/// stretch with `buildAiContext`, so that both speak of one user. A failure
+/// costs what it reads, never the message.
+T? _forTurn<T>(Ref ref, String name, T? Function() read) {
   if (!CoachAthleteStateFlag.enabled) return null;
   try {
     final owner = HiveUserSession.currentOwnerFullId;
     if (owner == null || ref.read(authUserIdTokenProvider) != owner) return null;
     if (!SyncService.instance.restoreSettledForCurrentUser) return null;
-    final log = ref.read(captainsLogProvider);
-    return log == null ? null : coachBlockOf(log);
+    return read();
   } catch (e, st) {
-    debugPrint('[coachLogForTurn] $e');
-    if (!_reported) {
-      _reported = true;
-      unawaited(ErrorTelemetry.recordNonFatal(e, st,
-          reason: 'coach_captains_log'));
+    debugPrint('[$name] $e');
+    if (_reported.add(name)) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: name));
     }
     return null;
   }

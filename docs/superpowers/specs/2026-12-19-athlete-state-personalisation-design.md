@@ -21,7 +21,7 @@ Source key: a quote is the founder's words in chat; **(list)** means the item wa
 |---|---|---|
 | 11 | Continue the October programme. The facts are computed on the phone; "the server then follows the same rules instead of computing its own". | 2026-12-19: "let's go with it" |
 | 12 | Every change is one tap to accept. Only small daily adjustments apply on their own. | 2026-12-17: "one tap everywhere auto-apply"; this reading was stated back and not corrected |
-| 13 | The learned facts get their own screen under Profile → Reports, plus a Home card and links from the coach. | 2026-12-17 |
+| 13 | The learned facts get their own screen under Profile → Reports, plus a Home card and links from the coach (AS6b-1: the coach names Home in words; the card under the reply is AS6b-1b). | 2026-12-17 |
 | 14 | Free users see the facts and get ONE full review for life, with its changes applied; those changes stay. PRO: a weekly check on the device (a card only when something is worth changing) plus the monthly written review (October decision 8). | 2026-12-17; 2026-12-19: "weekly check for pro users is okay" |
 | 15 | Sleep and steps are bonus signals. Missing data means "not enough data", never good or bad. | 2026-12-17 |
 | 16 | Training changes need no revert ("existing exercise swap is enough"). Nutrition changes get a revert and a "back to the formula" switch. | 2026-12-17/19 |
@@ -231,6 +231,7 @@ Flag: `enable_coach_athlete_state` + the server switch. Requires: `enable_captai
 ### AS6b — The coach shows the card; memory; weekly comparison
 Scope (decision 29): a read-only coach tool that opens a device-computed card; a cumulative `rolling-context` summary; the weekly report's comparison with earlier weeks.
 Flag: server code constants (false) with env kill switches. Requires: `enable_proposals`.
+**In four landings (2026-12-24).** **AS6b-1** (built dark, plan `docs/plans/athlete-state-as6b1-open-suggestion.md`): the coach knows the open suggestion of Home and names the place; no tool, because a tool helps only when the model remembers to call it, while a key in the request is always read; its switch is the key in the request (`enable_proposals` with `enable_coach_athlete_state`), with the env kill switch `DISABLE_COACH_OPEN_SUGGESTION_RULE` and no server constant. **AS6b-1b**: the same card under the reply. **AS6b-2a / 2b**: the nightly summary loses no words and stores no message twice; then it carries on from the last one. **AS6b-3**: the weekly report beside the 7 days before.
 
 ### AS6c, AS6d, AS6e — The written Progress Review (October L3, re-scoped per §9)
 AS6c: the `progress_reviews` table, the `progress-review` Edge Function and the findings contract. AS6d: the safety ports and the sync half of OI-306. AS6e: the client screen and card, and the free unlock of §4.

@@ -1,11 +1,14 @@
 // AS6a (OI-707): the coach reads four entries of the Captain's Log, in the words
 // of its screen. Plan docs/plans/athlete-state-as6a-coach-reads-log.md.
+// AS6b-1: and the suggestion Home shows, in the words of its card. Plan
+// docs/plans/athlete-state-as6b1-open-suggestion.md.
 //
-// Writer: coachBlockOf (profile/services/coach_block.dart) through
-//   coachLogForTurn and AiSnapshotBuilder.withCaptainsLog, in
+// Writer: coachBlockOf and openSuggestionOf (profile/services/coach_block.dart)
+//   through coachLogForTurn, coachSuggestionForTurn and AiSnapshotBuilder, in
 //   SendMessageNotifier.send and its re-send.
 // Reader: ai-proxy puts the whole snapshot into the prompt and
-//   captainsLogAddendumFor (_shared/captains_log_prompt.ts) says how to use it.
+//   captainsLogAddendumFor and openSuggestionAddendumFor
+//   (_shared/captains_log_prompt.ts) say how to use them.
 // The Deno half (captains_log_prompt_test.ts) reads the same fixture.
 //
 // ignore_for_file: invalid_use_of_visible_for_testing_member
@@ -19,6 +22,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
+import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/services/ai_service.dart';
 import 'package:icanbefitter/core/services/coach_call_budget.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -37,11 +41,14 @@ import 'package:icanbefitter/features/ai_coach/services/coach_log_for_turn.dart'
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
 import 'package:icanbefitter/features/profile/services/coach_block.dart';
 import 'package:icanbefitter/features/profile/services/daily_burn.dart';
+import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
+import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
 
 import '../helpers/captains_log_fixture.dart';
@@ -50,9 +57,30 @@ import '../helpers/hive_test_setup.dart';
 const _fixture = 'supabase/functions/_shared/testdata/coach_captains_log.json';
 const _prompt = 'supabase/functions/_shared/captains_log_prompt.ts';
 
-Map<String, dynamic> _wanted() =>
-    (jsonDecode(File(_fixture).readAsStringSync()) as Map)['captains_log']
+Map<String, dynamic> _wanted([String key = 'captains_log']) =>
+    (jsonDecode(File(_fixture).readAsStringSync()) as Map)[key]
         as Map<String, dynamic>;
+
+/// The suggestion of the fixture, from the card's own copy.
+final _calories = Proposal(
+  code: ProposalCode.n2,
+  key: 'n2:2026-12-21:-10',
+  reason: ProposalCopy.calorieReason(
+      weeks: 8, higher: true, burn: 2300, assumed: 2600),
+  fullChange: ProposalCopy.calorieChange(2300, 2100, least: false),
+  gentleChange: ProposalCopy.calorieChange(2300, 2200, least: false),
+  note: ProposalCopy.calorieNote(lower: true, free: false),
+  payload: const {'pct': -10},
+);
+
+/// An ask: its new value stands on the button alone.
+final _time = Proposal(
+  code: ProposalCode.r1,
+  key: 'r1:19:00',
+  reason: ProposalCopy.r1Reason('7:00 PM'),
+  fullChange: ProposalCopy.r1Change(null),
+  askLabel: ProposalCopy.r1Ask('7:00 PM'),
+);
 
 CaptainsLogEntry _known(CaptainsLogKind kind, CaptainsLogReading reading) =>
     CaptainsLogEntry(
@@ -213,6 +241,49 @@ void main() {
     });
   });
 
+  group('the open suggestion', () {
+    test('in the words of its card (the shared fixture); no key, no payload', () {
+      expect(openSuggestionOf(_calories), _wanted('open_suggestion'));
+      expect(openSuggestionOf(_time), {
+        'about': 'Usual training time',
+        'why': 'You usually start training around 7:00 PM.',
+        'change': 'Your profile has no set time for it. Your coach reads it, '
+            'and so does the workout reminder.',
+        'button': 'SET IT TO 7:00 PM',
+      });
+    });
+
+    test('the way back for someone light for their height is not told', () {
+      Proposal back(String reason) => Proposal(
+          code: ProposalCode.n5,
+          key: 'n5:2026-12-21:0',
+          reason: reason,
+          fullChange: ProposalCopy.calorieChange(1700, 1900, least: false));
+      expect(openSuggestionOf(back(ProposalCopy.calorieNotForThem)), isNull);
+      expect(openSuggestionOf(back(_calories.reason)), isNotNull);
+    });
+
+    test('the server text: the card\'s button, the key, tools that exist', () {
+      final text = File(_prompt).readAsStringSync();
+      final from = text.indexOf('OPEN SUGGESTION:');
+      final rule = text.substring(from, text.indexOf('`;', from));
+      expect(rule, contains('can tap ${ProposalCopy.notNow} '));
+      expect(rule, contains('snapshot.$kOpenSuggestionSnapshotKey is'));
+      final registry =
+          File('supabase/functions/_shared/tools/registry.ts').readAsStringSync();
+      final tools = RegExp(r'not (\w+), (\w+), (\w+) or any other')
+          .firstMatch(rule)!
+          .groups([1, 2, 3]);
+      expect(tools.toSet(), hasLength(3));
+      for (final tool in tools) {
+        expect(registry, contains(tool), reason: tool);
+      }
+      // Presence only; the text itself is tested on the server's side.
+      expect(File('supabase/functions/ai-proxy/index.ts').readAsStringSync(),
+          contains('systemPrompt += openSuggestionAddendumFor(snapshot_json);'));
+    });
+  });
+
   group('the room', () {
     // The longest whole a turn may send (AiService: 9,500).
     Map<String, dynamic> contextOf(int length) {
@@ -260,10 +331,32 @@ void main() {
       expect(at(9500 - size + 1).containsKey('captains_log'), isFalse);
     });
 
+    test('the suggestion: whole or not at all, then the log in what is left',
+        () {
+      final suggestion = {'about': 'a', 'why': 'b', 'change': 'c'};
+      final size =
+          ',"open_suggestion":{"about":"a","why":"b","change":"c"}'.length;
+      Map<String, dynamic> both(int length) => AiSnapshotBuilder.withCaptainsLog(
+          AiSnapshotBuilder.withOpenSuggestion(contextOf(length), suggestion),
+          block)
+        ..remove('pad');
+      final one = ',"captains_log":{"A":["one"]}'.length;
+      expect(both(5000), {'open_suggestion': suggestion, 'captains_log': block});
+      expect(both(9500 - size - one), {
+        'open_suggestion': suggestion,
+        'captains_log': {'A': ['one']},
+      });
+      expect(both(9500 - size), {'open_suggestion': suggestion});
+      expect(both(9500 - size + 1), {
+        'captains_log': {'A': ['one'], 'C': ['two']},
+      }, reason: 'too long for the suggestion, not for the log');
+    });
+
     test('nothing to add: the same map', () {
       final context = contextOf(100);
       expect(AiSnapshotBuilder.withCaptainsLog(context, null), same(context));
       expect(AiSnapshotBuilder.withCaptainsLog(context, {}), same(context));
+      expect(AiSnapshotBuilder.withOpenSuggestion(context, null), same(context));
     });
   });
 
@@ -271,6 +364,7 @@ void main() {
     late Directory tmp;
     late _Ai ai;
     late CaptainsLog? Function() log;
+    late List<Proposal> Function() open;
     final reports = <String>[];
 
     setUp(() async {
@@ -280,6 +374,7 @@ void main() {
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
       debugResetCoachLogReport();
       log = () => _full;
+      open = () => [_calories, _time];
       reports.clear();
       ErrorTelemetry.debugOnRecordNonFatalForTests =
           (e, st, {required reason, extra}) => reports.add(reason);
@@ -304,6 +399,8 @@ void main() {
         aiServiceProvider.overrideWithValue(ai),
         subscriptionServiceProvider.overrideWithValue(_ProSub()),
         if (!real) captainsLogProvider.overrideWith((ref) => log()),
+        // What Home and the Captain's Log draw their cards from.
+        proposalsProvider.overrideWith((ref) => open()),
       ]);
       addTearDown(c.dispose);
       for (final sub in [
@@ -354,6 +451,71 @@ void main() {
       expect(sentLog(call), _wanted());
       final rest = (jsonDecode(call.context) as Map)..remove('captains_log');
       expect(rest, jsonDecode(call.bare));
+    });
+
+    test('an open suggestion: the first one, before the log, and nothing else '
+        'changed', () async {
+      await ProposalsFlag.debugSet(true);
+      final call = (await turn(container())).single;
+      final sent = jsonDecode(call.context) as Map<String, dynamic>;
+      expect(sent['open_suggestion'], _wanted('open_suggestion'));
+      expect(sent['captains_log'], _wanted());
+      expect(sent.keys.toList().indexOf('open_suggestion'),
+          sent.length - 2, reason: 'before the log');
+      expect(sent..remove('captains_log')..remove('open_suggestion'),
+          jsonDecode(call.bare));
+      open = () => [_time, _calories];
+      expect(
+          (jsonDecode((await turn(container())).single.context)
+              as Map)['open_suggestion'],
+          openSuggestionOf(_time));
+    });
+
+    test('no suggestion, its switch off, the coach\'s switch off, the logs not '
+        'back, another user: no such key', () async {
+      var built = 0;
+      open = () {
+        built++;
+        return [_calories];
+      };
+      Future<void> none(String why,
+          {bool log = true, String token = kTestUserId}) async {
+        final call = (await turn(container(token: token))).single;
+        final sent = jsonDecode(call.context) as Map;
+        expect(sent.containsKey('open_suggestion'), isFalse, reason: why);
+        expect(sent.containsKey('captains_log'), log, reason: why);
+      }
+
+      await none('the suggestions are off');
+      await ProposalsFlag.debugSet(true);
+      await CoachAthleteStateFlag.debugSet(false);
+      await none('the coach reads nothing', log: false);
+      await CoachAthleteStateFlag.debugSet(true);
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      await none('the restore has not settled', log: false);
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      await none('another user\'s boxes are open',
+          log: false, token: '7a1b2c3d-1111-2222-3333-444444444444');
+      expect(built, 0, reason: 'the suggestions are not even worked out');
+      open = () => const [];
+      await none('none is open');
+      expect(reports, isEmpty);
+    });
+
+    test('suggestions that throw cost the suggestion, not the log; one report',
+        () async {
+      await ProposalsFlag.debugSet(true);
+      open = () => throw StateError('test');
+      for (var i = 0; i < 2; i++) {
+        final call = (await turn(container())).single;
+        expect(sentLog(call), _wanted());
+        expect(call.context.contains('open_suggestion'), isFalse);
+      }
+      expect(reports, ['coach_open_suggestion']);
+      // The log has its own report.
+      log = () => throw StateError('test');
+      await turn(container());
+      expect(reports, ['coach_open_suggestion', 'coach_captains_log']);
     });
 
     test('from stored logs, through the real log', () async {
@@ -423,14 +585,18 @@ void main() {
 
     test('the re-send after a refreshed session carries it too', () async {
       SendMessageNotifier.refreshSessionOverride = () async {};
+      await ProposalsFlag.debugSet(true);
       final calls = await turn(container(), authErrorFirst: true);
       expect(calls, hasLength(2));
       for (final call in calls) {
         expect(sentLog(call), _wanted());
+        expect((jsonDecode(call.context) as Map)['open_suggestion'],
+            _wanted('open_suggestion'));
       }
     });
 
-    test('a photo turn and the daily push never carry it', () async {
+    test('a photo turn and the daily push never carry either', () async {
+      await ProposalsFlag.debugSet(true);
       final c = container();
       final before = c.read(messageLimitProvider);
       final f = c.read(sendMessageProvider.notifier).sendWithMedia('my squat',
@@ -438,6 +604,7 @@ void main() {
               'https://x.supabase.co/storage/v1/object/chat-media/u/a.jpg');
       await untilCalls(1);
       expect(ai.calls.single.context.contains('captains_log'), isFalse);
+      expect(ai.calls.single.context.contains('open_suggestion'), isFalse);
       ai.calls.single.done.complete(
           AiChatResponse(reply: 'ok', modelUsed: 'test', tokensUsed: 0));
       await f;
@@ -445,10 +612,9 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
       expect(coachBlockOf(_full), isNotEmpty);
-      expect(
-          jsonEncode(SyncService.instance.compileDailySnapshot())
-              .contains('captains_log'),
-          isFalse);
+      final push = jsonEncode(SyncService.instance.compileDailySnapshot());
+      expect(push.contains('captains_log'), isFalse);
+      expect(push.contains('open_suggestion'), isFalse);
     });
   });
 }

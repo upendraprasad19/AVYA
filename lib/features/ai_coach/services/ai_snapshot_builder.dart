@@ -49,7 +49,7 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
 import 'package:icanbefitter/features/profile/services/coach_block.dart'
-    show kCaptainsLogSnapshotKey;
+    show kCaptainsLogSnapshotKey, kOpenSuggestionSnapshotKey;
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/train/services/active_workout_persistence.dart';
@@ -528,6 +528,17 @@ class AiSnapshotBuilder {
       out = next;
     }
     return out;
+  }
+
+  /// AS6b-1: a chat turn's [context] with the open suggestion, if the whole
+  /// still fits. Before [withCaptainsLog], which takes the room that is left.
+  static Map<String, dynamic> withOpenSuggestion(
+    Map<String, dynamic> context,
+    Map<String, String>? suggestion,
+  ) {
+    if (suggestion == null) return context;
+    final next = {...context, kOpenSuggestionSnapshotKey: suggestion};
+    return AiService.snapshotFits(next) ? next : context;
   }
 
   /// Enriches the base AI context with historical data when the user's

@@ -1,8 +1,13 @@
 // AS6a: what the coach reads of the Captain's Log. Pure. Plan
-// docs/plans/athlete-state-as6a-coach-reads-log.md, D1.
+// docs/plans/athlete-state-as6a-coach-reads-log.md, D1. AS6b-1: and of the
+// suggestion Home shows. Plan docs/plans/athlete-state-as6b1-open-suggestion.md.
+
+import 'package:icanbefitter/core/copy/proposal_copy.dart';
 
 import 'captains_log.dart';
 import 'captains_log_text.dart';
+import 'proposal_catalogue.dart';
+import 'proposal_name.dart';
 
 /// The snapshot key of a chat turn. Never in the daily push.
 const String kCaptainsLogSnapshotKey = 'captains_log';
@@ -28,3 +33,22 @@ Map<String, List<String>> coachBlockOf(CaptainsLog log) => {
     };
 
 List<String> _sentencesOf(CaptainsLogText text) => [...text.lines, ?text.detail];
+
+/// The snapshot key of a chat turn. Never in the daily push.
+const String kOpenSuggestionSnapshotKey = 'open_suggestion';
+
+/// The suggestion in the words of its card, or null for the one the coach is
+/// not told of: its reason is about the user's body.
+Map<String, String>? openSuggestionOf(Proposal p) {
+  if (p.reason == ProposalCopy.calorieNotForThem) return null;
+  final gentle = p.gentleChange;
+  return {
+    'about': proposalNameOf(p.code),
+    'why': p.reason,
+    'change':
+        p.askLabel == null ? ProposalCopy.fullLine(p.fullChange) : p.fullChange,
+    'gentler': ?(gentle == null ? null : ProposalCopy.gentleLine(gentle)),
+    'button': ?p.askLabel,
+    'note': ?p.note,
+  };
+}

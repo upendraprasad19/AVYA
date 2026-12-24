@@ -947,7 +947,7 @@ concepts:
           created_at (the split keeps the source's created_at); the MOVE chip
           shows with a row id.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 962-1004
+        line_range: 973-1015
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, total_calories, total_protein, items]
@@ -1072,7 +1072,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 957-1004
+        line_range: 968-1015
         method: _getMealsToday (the coach snapshot's meals_today rows)
         semantic: derived
         fields_read: [unknown_fields]
@@ -1364,7 +1364,7 @@ concepts:
           _compactContext before serialising. Pre-compaction sites
           would 400 on the 10K server limit for historical queries.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 458-837
+        line_range: 458-846
         method: SendMessageNotifier._sendMessage retry path + media path
         semantic: pass-through
         fields_read: [<full context map>]
@@ -3241,7 +3241,7 @@ concepts:
           Acts on the row's own id / log_key, which every writer stamps
           with the chosen occurrence key; never recomputes a key.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 962-1004
+        line_range: 973-1015
         method: _getMealsToday
         semantic: aggregated
         fields_read: [meal_type, items[], total_calories]
@@ -3511,7 +3511,7 @@ concepts:
           `is_custom`), through the GUARDED box, newest `created_at` per id.
           Test test/nutrition/diet_plan_food_search_restored_custom_test.dart.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 770-820
+        line_range: 781-831
         method: _readCustomExercises
         semantic: hive-read (coach snapshot)
         notes: |
@@ -6542,22 +6542,22 @@ concepts:
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1811-1838
+        line_range: 1822-1849
         method: _snapshotPrFlags / snapshotPrFlagsOf (the one rule read per buildAiContext; a throw = unavailable)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1243-1310
+        line_range: 1254-1321
         method: _buildWorkoutSnapshotForDate (rows' is_pr by the index entry's key via snapshotLoggedExercise isPr)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1845-1909
+        line_range: 1856-1920
         method: _prTimelineSummary / _rulePrTimelineSummary (pr_timeline_summary; unavailable or a throw = null, keys omitted)
         semantic: derived
         fields_read: [exercise_name, date, sets, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1919-1991
+        line_range: 1930-2002
         method: _ruleExerciseHistory (exercise_history, called from enrichContextForQuery)
         semantic: derived
         fields_read: [exercise_name, date, sets, weight_kg]
@@ -7785,7 +7785,7 @@ concepts:
         fields_read: [schedule_<date> presence]
         notes: feeds RankService._qualifies (MCPO, officer track).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1468-1511
+        line_range: 1479-1522
         method: _getPlanStatus
         semantic: pass-through
         notes: the coach prompt rule is a separate Edge Function change.
@@ -8841,7 +8841,7 @@ concepts:
         line_range: 173-178
         method: recentHistoryExchanges (shim forwarder)
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1020-1435
+        line_range: 1029-1442
         method: |
           SendMessageNotifier.send — assembles history ONCE (kill-switched) and
           threads it into BOTH chat() call sites (primary :948 + auth-retry :1028),
@@ -9024,7 +9024,7 @@ concepts:
           Forwarder retained for back-compat with existing callers
           in main.dart / ai_coach_provider.dart / sync_service.dart.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1020-1435
+        line_range: 1029-1442
         method: "`send` (SendMessageNotifier)"
         notes: |
           R3 (2026-07-07): was mislabeled `_sendMessage` (476-500, a method
@@ -9344,7 +9344,7 @@ concepts:
         semantic: pass-through
         fields_read: [stripWeek(getScheduleForDate, nowWall()) -> calendarDayStatusOf(row, isPast, isToday)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 874-898
+        line_range: 885-909
         method: _getThisWeekWorkouts (this_week_workouts, OI-538 Landing 3b)
         semantic: transformed
         fields_read: [stripWeek(getScheduleForDate, nowWall()) status; counts isStripTrainingDay days as planned, completed days as completed, completed_today]
@@ -9354,7 +9354,7 @@ concepts:
         semantic: pass-through
         fields_read: [calendarWeekProvider status, isToday, isSwapped; row reason for the pre-onboarding mark]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1519-1586
+        line_range: 1530-1597
         method: _getCurrentPlanSummary (weekly_sessions)
         semantic: pass-through
         fields_read: [isStripTrainingDay(calendarDayStatusOf(getScheduleForDate(date), isPast false, isToday)), workout_name via DaySwapCopy.titleOf, exercises[].exercise_name, sets, reps]
@@ -9492,7 +9492,7 @@ concepts:
         semantic: pass-through
         fields_read: [HealthReadService.latestWeightKg()]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1061-1069
+        line_range: 1072-1080
         method: _getLatestWeight (latest_weight)
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()) last two entries]
@@ -9515,7 +9515,7 @@ concepts:
         fields_read: [deviceWeighIns(healthBox.toMap())]
         notes: OI-538 4e-ii-a2-ii-a; 28-day IST-day mean vs the prior 28 (was its own weight_* key scan).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1028-1056
+        line_range: 1039-1067
         method: _weightTrendBlock
         semantic: aggregated
         fields_read: [deviceWeighIns(healthBox.toMap())]
@@ -9550,7 +9550,7 @@ concepts:
         semantic: pass-through
         fields_read: [mealCardSlotOf(meal)]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 962-1004
+        line_range: 973-1015
         method: _getMealsToday (meals_today)
         semantic: transformed
         fields_read: [NutritionReadService.loggedRowsForDate(nowWall()), mealCardSlotOf(log)]
@@ -19155,15 +19155,15 @@ concepts:
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 841
+        line_range: 850
         method: "SendMessageNotifier.sendWithMedia"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1189
+        line_range: 1198
         method: "SendMessageNotifier.send (primary)"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1294
+        line_range: 1302
         method: "SendMessageNotifier.send (auth-retry)"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
@@ -21191,7 +21191,7 @@ concepts:
         fields_read: [coach_extraction_locked_fields]
         notes: the only reader of the lock list itself
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1115-1134
+        line_range: 1126-1145
         method: _getCoachMemoryForContext
         semantic: pass-through
         fields_read: [locked_field_conflicts]
@@ -22108,7 +22108,7 @@ concepts:
         fields_read: [UserStatSnapshot weight difference -> weightChangeText, roundChange]
         notes: OI-538 4e-ii-a2-ii-a. The app's change text and colour sign; the quantity stays the snapshot-to-snapshot difference.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1028-1056
+        line_range: 1039-1067
         method: _weightTrendBlock (snapshot weight_trend)
         semantic: aggregated
         fields_read: [deviceWeighIns, weightChangeOver, weightChangeLine, roundChange]
@@ -22611,7 +22611,7 @@ concepts:
         method: logMeasurement + logMeasurements
         notes: Writer tier. Both validate the ROUNDED value and emit tier=writer. logMeasurements (L2b Landing B) is the sheet's batch writer - all-or-nothing, one put, one fan-out, one event per call.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1995-2027
+        line_range: 2002-2034
         method: PendingLogActionsNotifier._parse (case log_measurement)
         notes: Chat parse tier. Type tests, never casts; checks the RAW value; emits tier=chat (a wrong-typed value of a registered site emits side=wrongtype).
       - file: lib/core/services/sync/sync_health.dart
@@ -25379,6 +25379,43 @@ concepts:
       4. An entry the app does not show this user is not sent either.
     regression_test: test/contracts/coach_captains_log_behavioral_test.dart
 
+  - concept: coach_open_suggestion
+    domain: cross_domain
+    behavioral_test_path: test/contracts/coach_captains_log_behavioral_test.dart
+    description: |
+      AS6b-1, what the coach knows of the open suggestion (plan
+      docs/plans/athlete-state-as6b1-open-suggestion.md; dark behind
+      enable_proposals together with enable_coach_athlete_state). The chat
+      request's snapshot carries `open_suggestion`: the first open suggestion,
+      the one Home shows, in the lines of its card. Nothing is stored, nothing is
+      computed on the server, and the coach applies nothing.
+    writers:
+      - file: lib/features/profile/services/coach_block.dart
+        line_range: 1-9999
+        method: openSuggestionOf
+      - file: lib/features/ai_coach/services/coach_log_for_turn.dart
+        line_range: 1-9999
+        method: coachSuggestionForTurn
+      - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
+        line_range: 1-9999
+        method: withOpenSuggestion
+    readers:
+      - file: supabase/functions/_shared/captains_log_prompt.ts
+        line_range: 1-9999
+        method: openSuggestionAddendumFor
+        semantic: prompt-text-only-with-the-key
+        fields_read: [snapshot_json.open_suggestion]
+      - file: supabase/functions/ai-proxy/index.ts
+        line_range: 1-9999
+        method: "systemPrompt += openSuggestionAddendumFor(snapshot_json)"
+        semantic: prompt-assembly
+        fields_read: [snapshot_json.open_suggestion]
+    class_constraints: |
+      1. Every line sent is a line the user can read on the card.
+      2. Whole or not at all, before the log's entries, after every trim.
+      3. The suggestion that speaks of a low weight is never sent.
+    regression_test: test/contracts/coach_captains_log_behavioral_test.dart
+
   - concept: coach_queued_line_settlement
     domain: cross_domain
     behavioral_test_path: test/contracts/coach_tool_intents_link_behavioral_test.dart
@@ -26009,7 +26046,7 @@ concepts:
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
         notes: OI-538 Landing 4b-ii-a. The rank rule's gate walk; the promotion's _qualifies is _unmetGates(firstOnly true).isEmpty. rank_unmet_gates_fixture.json pins it.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1684-1758
+        line_range: 1695-1769
         method: nextRankSnapshotOf / etaNextPromotionOf
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]

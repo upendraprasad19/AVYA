@@ -607,6 +607,15 @@ final coachTagCoveredProvider =
     NotifierProvider<CoachTagKeysNotifier, Set<String>>(
         CoachTagKeysNotifier.new);
 
+/// What a chat turn carries beside the context, read in the same stretch: the
+/// suggestion Home shows (AS6b-1), then as much of the Captain's Log as fits
+/// (AS6a). The send and its re-send each read their own.
+Map<String, dynamic> _withCoachReads(Ref ref, Map<String, dynamic> context) =>
+    AiSnapshotBuilder.withCaptainsLog(
+        AiSnapshotBuilder.withOpenSuggestion(
+            context, coachSuggestionForTurn(ref)),
+        coachLogForTurn(ref));
+
 /// OI-664: marks [key] as expecting tag cards when the reply carries tag
 /// actions. Called right after `_registerQueuedIntents`, before the bubble.
 void _expectTagCards(Ref ref, String key, List<Map<String, dynamic>> actions) {
@@ -1208,9 +1217,8 @@ class SendMessageNotifier extends Notifier<bool> {
       // The coach's tools read the cloud (scale phase 2b): at most 3 s.
       await SyncService.instance.flushBeforeCoachTurn();
       final baseContext = repo.buildAiContext();
-      final context = AiSnapshotBuilder.withCaptainsLog(
-          repo.enrichContextForQuery(message, baseContext),
-          coachLogForTurn(ref));
+      final context =
+          _withCoachReads(ref, repo.enrichContextForQuery(message, baseContext));
 
       // Single Gemini-backed endpoint (ai-proxy) handles both free + PRO
       // 2026-04-18 onward. Free/PRO differentiation is the server-side daily
@@ -1320,9 +1328,8 @@ class SendMessageNotifier extends Notifier<bool> {
           // Reuse the outer-scope `repo` (AiCoachRepository.instance) so the
           // pending coachKey from step 1 stays visible to the success path.
           final retryContext = repo.buildAiContext();
-          final retryEnriched = AiSnapshotBuilder.withCaptainsLog(
-              repo.enrichContextForQuery(message, retryContext),
-              coachLogForTurn(ref));
+          final retryEnriched = _withCoachReads(
+              ref, repo.enrichContextForQuery(message, retryContext));
 
           // A7 / B5 D9-D10 — canonical provider path.
           // Unit 2 — the retry MUST carry the same history as the primary send

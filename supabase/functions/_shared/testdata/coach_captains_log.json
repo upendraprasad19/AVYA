@@ -1,5 +1,5 @@
 {
-  "_": "AS6a: the block of a user whose nine entries are all known. The Dart test compares the app's coachBlockOf with it; the Deno test puts it into the prompt.",
+  "_": "AS6a: the block of a user whose nine entries are all known, and AS6b-1: a calorie suggestion in the words of its card. The Dart test compares the app's coachBlockOf and openSuggestionOf with them; the Deno test puts them into the prompt.",
   "captains_log": {
     "TRAINING DAYS": [
       "Mon, Wed and Fri",
@@ -19,5 +19,12 @@
       "Dinner: Roti, Dal",
       "Each logged on three or more of the 28 days before today."
     ]
+  },
+  "open_suggestion": {
+    "about": "Calories, from your food log",
+    "why": "Over the last 8 weeks your weight came out higher than planned. By your logs it holds at about 2,300 kcal a day; your target assumes 2,600.",
+    "change": "Full: 2,100 kcal a day (now 2,300)",
+    "gentler": "Gentle: 2,200 kcal a day (now 2,300)",
+    "note": "Your goal and pace settings stay. Carbs and fat follow; a saved diet plan stays as it is. Not for pregnancy or breastfeeding, or if a doctor set your food."
   }
 }

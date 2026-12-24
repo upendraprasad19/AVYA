@@ -368,6 +368,9 @@ pending:
       and a live chat with a tester's account.
       DELETION LIST: coach_athlete_state_flag.dart, the dev-panel toggle, the clause in coach_log_for_turn.dart, the OFF
       half of the test.
+      AS6b-1 (same branch, plan docs/plans/athlete-state-as6b1-open-suggestion.md) hangs on this flag
+      AND enable_proposals: with both ON the coach also reads the suggestion of Home. Turn both on together, after the
+      deploy of ai-proxy with openSuggestionAddendumFor.
 
   - flag: enable_learned_volume_step
     branch: as5c2-volume-step

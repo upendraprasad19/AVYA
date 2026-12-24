@@ -70,7 +70,8 @@ const _sharedFiles = [
   // OI-553: the Cart Auditor prompt (the old one sits in the unscanned
   // cart_reply_legacy.ts, like parity_text_legacy.ts).
   '$_fn/_shared/cart_reply.ts',
-  // AS6a: how the coach uses the Captain's Log of a chat turn.
+  // AS6a and AS6b-1: how the coach uses the Captain's Log and the open
+  // suggestion of a chat turn.
   '$_fn/_shared/captains_log_prompt.ts',
 ];
 const _promptFunctions = [
@@ -156,6 +157,13 @@ const Map<String,
     blockFile: 'lib/features/profile/services/coach_block.dart',
     block: 'Map<String, List<String>> coachBlockOf(CaptainsLog log) => {',
     reason: 'added to a chat turn after the builder, behind its own switch '
+        '(coach_captains_log_behavioral_test.dart sends it)',
+  ),
+  'open_suggestion': (
+    keyFile: 'lib/features/profile/services/coach_block.dart',
+    blockFile: 'lib/features/profile/services/coach_block.dart',
+    block: 'Map<String, String>? openSuggestionOf(Proposal p) {',
+    reason: 'added to a chat turn after the builder, behind its own switches '
         '(coach_captains_log_behavioral_test.dart sends it)',
   ),
 };
