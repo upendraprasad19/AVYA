@@ -6,8 +6,10 @@ blast_radius: catastrophic
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
-bpass: pending
-hermes: pending
+bpass: accepted
+bpass_review: docs/reviews/46a0faf99c0a-review.md
+hermes: accepted
+hermes_report: docs/audit/2026-12-24-hermes-nightly-chat-archive.md
 ---
 
 # Plan-review record: AS6b-2a and AS6b-2b, the nightly chat memory (OI-398, OI-738)
