@@ -19,6 +19,7 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
@@ -388,6 +389,15 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('enable_reminder_time = ${next ? 'ON' : 'OFF'}');
   }
 
+  /// AS6a: the only door to `enable_coach_athlete_state` (default OFF).
+  Future<void> _toggleCoachAthleteState() async {
+    final next = !CoachAthleteStateFlag.stored;
+    await CoachAthleteStateFlag.debugSet(next);
+    if (!mounted) return;
+    setState(() {});
+    _toast('enable_coach_athlete_state = ${next ? 'ON' : 'OFF'}');
+  }
+
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since
   /// 2026-10-16; this toggle stores `false` as the debug-build kill switch).
   ///
@@ -665,6 +675,12 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn training time card OFF'
                         : 'Turn training time card ON (needs suggestions)',
                     () => _toggleReminderTime(),
+                  ),
+                  _btn(
+                    CoachAthleteStateFlag.stored
+                        ? "Turn the coach's log OFF"
+                        : "Turn the coach's log ON (needs the Captain's Log)",
+                    () => _toggleCoachAthleteState(),
                   ),
                   // The sheet has no door on demand while the flag is OFF or the
                   // prompt is `none`; this debug-only button reaches it for the

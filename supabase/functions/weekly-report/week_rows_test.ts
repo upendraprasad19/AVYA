@@ -53,5 +53,6 @@ Deno.test("weekly-report wires ONE window into all three reads", async () => {
   assert(!src.includes("sevenDaysAgo.setDate"), "the 8-date window must be gone");
   assert(!src.includes('.gte("completed_at", sevenDaysAgoStr'), "wle must not be selected by completed_at");
   assert(src.includes('.in("workout_log_id", ids)'));
-  assertEquals((src.match(/\.gte\("date", sevenDaysAgoStr\)/g) ?? []).length, 2); // nutrition + workout_logs
+  assertEquals((src.match(/\.gte\("date", sevenDaysAgoStr\)/g) ?? []).length, 1); // workout_logs
+  assertEquals((src.match(/\.gte\("date", reads\.from\)/g) ?? []).length, 1); // nutrition: the same date, or 14 back (AS6b-3)
 });

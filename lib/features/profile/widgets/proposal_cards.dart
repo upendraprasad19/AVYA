@@ -46,15 +46,23 @@ class ProposalCards extends ConsumerWidget {
     required this.limit,
     this.variant = WardCardVariant.standard,
     this.padding = EdgeInsets.zero,
+    this.only,
   });
 
   final int limit;
+
+  /// Set: of the first [limit] open ones only this one is drawn (the coach's
+  /// reply pointed to it, AS6b-1b).
+  final (ProposalCode, String)? only;
   final WardCardVariant variant;
   final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final open = ref.watch(proposalsProvider).take(limit).toList();
+    final open = [
+      for (final p in ref.watch(proposalsProvider).take(limit))
+        if (only == null || only == (p.code, p.key)) p,
+    ];
     if (open.isEmpty) return const SizedBox.shrink();
     final decisions = ref.read(proposalDecisionsProvider.notifier);
     return Padding(
