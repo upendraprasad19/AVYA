@@ -275,9 +275,11 @@ extension SyncServiceProfile on SyncService {
         'fat_grams': (p['fat_grams'] as num).round(),
       if (SyncService._hasNumber(p['water_target_ml']))
         'water_target_ml': (p['water_target_ml'] as num).round(),
-      // AS4a-3: the user's burn correction (migration 220), and what it was
+      // AS4a-3: the user's burn correction (migration 222), and what it was
       // learned on. Absent stays absent; 0 is pushed.
       ...burnCorrectionPushEntries(p),
+      // AS6d-2: the day the goal last changed (migration 223), with the goal.
+      if (GoalChangeStampFlag.enabled) ...goalStampPushEntry(p, nowWall()),
     };
 
     if (_syncReliabilityEnabled && !fromQueue) {
@@ -955,6 +957,10 @@ extension SyncServiceProfile on SyncService {
       // The cloud row is read with no column list, so it carries the list;
       // a client without this code also copied it into the local profile map.
       TargetHistoryService.stripFromProfile(merged);
+      // AS6d-2 (OI-306): the later of two goal-change stamps, before the
+      // comparison below (the cloud writes one instant in another form).
+      mergeGoalStamp(existingMap, merged, nowWall(),
+          stampOn: GoalChangeStampFlag.enabled);
 
       // ── OI-150 Unit 2a: regenerate the DERIVED half ──────────────────────
       //

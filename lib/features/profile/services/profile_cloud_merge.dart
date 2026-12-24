@@ -7,13 +7,15 @@
 // (the bootstrapper had already written the merge), so the targets stayed stale until the next
 // Save.
 //
-// Pure apart from the telemetry of a fail-open: the caller reads the two kill switches from
-// `configBox` and passes them in.
+// Pure apart from the telemetry of a fail-open: the caller reads the two kill switches and the
+// goal-stamp flag from `configBox` and passes them in.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/target_history_service.dart';
+import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart'
+    show mergeGoalStamp;
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/target_impact.dart'
     show derivationInputsChangedForDialog;
@@ -40,12 +42,14 @@ Map<String, dynamic> mergeCloudProfileWithTargets({
   required DateTime now,
   required bool bodyFatCalcDisabled,
   required bool recomputeDisabled,
+  required bool goalStampOn,
 }) {
   final merged = TargetHistoryService.stripFromProfile(<String, dynamic>{
     ...?existing,
     for (final e in cloud.entries)
       if (e.value != null) e.key: e.value,
   });
+  mergeGoalStamp(existing, merged, now, stampOn: goalStampOn); // AS6d-2, OI-306
   if (recomputeDisabled || !_holdsRealProfile(existing)) return merged;
   try {
     if (!derivationInputsChangedForDialog(existing!, merged)) {

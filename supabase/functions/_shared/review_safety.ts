@@ -6,6 +6,7 @@
  * `very_low_intake` is not here: the server has no reading of a complete food day.
  */
 import { ageYearsOn } from "./age_years.ts";
+import { istDateStr } from "./ist_date.ts";
 import { isRealCalendarDate } from "./tools/iso_date.ts";
 import type { WeighIn } from "./weight_change.ts";
 import { dayNumber, median, TREND_WINDOW_DAYS, weightMovementOf, weightTrend } from "./weight_trend.ts";
@@ -26,7 +27,21 @@ const GAIN_GOALS = ["build_muscle", "strength"];
 
 const above0 = (v: unknown): number | null => typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
 
-/** `ins` is `weighIns`' output; `today` an IST day key; `since` the day the goal last changed, null = not known. */
+/**
+ * The IST day the goal last changed, from `user_profile.goal_changed_at`; null = not known. The app's `goalChangeDayKey`
+ * (lib/features/profile/services/goal_change_stamp.dart), for a column that always carries a zone.
+ */
+export function goalChangeDay(at: unknown): string | null {
+  if (typeof at !== "string" || at.length <= 10) return null;
+  const day = new Date(at);
+  const year = day.getUTCFullYear(); // NaN for a text that is no time
+  return year >= 1 && year <= 9998 ? istDateStr(day) : null;
+}
+
+/**
+ * `ins` is `weighIns`' output; `today` an IST day key; `since` the day the goal last changed (null = not known; one
+ * after today is a wrong clock's and counts as none, or it would switch the trend off).
+ */
 export function reviewSafetyFlags(
   profile: Record<string, unknown>,
   ins: WeighIn[],
@@ -53,7 +68,8 @@ export function reviewSafetyFlags(
       flags.push("underweight_target");
     }
   }
-  if (weightMovementOf(weightTrend(inWindow, today, since)) === "fastDown" || dropped(inWindow, today)) flags.push("rapid_loss");
+  const from = since !== null && since > today ? null : since;
+  if (weightMovementOf(weightTrend(inWindow, today, from)) === "fastDown" || dropped(inWindow, today)) flags.push("rapid_loss");
   return flags;
 }
 

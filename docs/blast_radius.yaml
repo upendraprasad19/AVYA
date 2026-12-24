@@ -458,7 +458,7 @@ paths:
   - { glob: "lib/core/services/health_write_service.dart", tier: account }
   - { glob: "lib/core/services/nutrition_write_service.dart", tier: account }
   - { glob: "lib/core/services/workout_write_service.dart", tier: account }
-  - { glob: "lib/features/profile/services/goal_change_stamp.dart", tier: account }   # AS1b2: the rule that decides what profile_write_service.dart stamps on every profile write
+  - { glob: "lib/features/profile/services/goal_change_stamp.dart", tier: platform }   # AS1b2: the rule that decides what profile_write_service.dart stamps on every profile write; AS6d-2: which instant the profile push sends and which of two a merge keeps
   - { glob: "lib/features/profile/services/goal_change_stamp_flag.dart", tier: account }   # AS1b2: enable_goal_change_stamp (default OFF); deleted with the flag at the flip
   - { glob: "lib/features/profile/services/one_forecast_flag.dart", tier: account }   # AS1b3: enable_one_forecast (default OFF) decides which forecast six screens print; deleted with the flag at the flip
   - { glob: "lib/features/profile/providers/goal_forecast_provider.dart", tier: account }   # AS1b3: the one provider every forecast site reads (sign-out, owner and restore guards)

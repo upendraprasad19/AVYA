@@ -25,7 +25,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { istDateStr } from "../_shared/ist_date.ts";
-import { reviewSafetyFlags } from "../_shared/review_safety.ts";
+import { goalChangeDay, reviewSafetyFlags } from "../_shared/review_safety.ts";
 import { addDaysToKey } from "../_shared/schedule_rows.ts";
 import { readProState } from "../_shared/subscription.ts";
 import { weighIns } from "../_shared/weight_change.ts";
@@ -56,7 +56,7 @@ export type ServerSafety = (userId: string, client: Client, today: string) => Pr
 export const serverSafety: ServerSafety = async (userId, client, today) => {
   const from = addDaysToKey(today, 1 - TREND_WINDOW_DAYS);
   const [profiles, weights] = await Promise.all([
-    client.from("user_profile").select("date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal")
+    client.from("user_profile").select("date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal, goal_changed_at")
       .eq("user_id", userId).limit(1),
     // One a day (unique index), so 28 at most.
     client.from("weight_logs").select("date, weight_kg").eq("user_id", userId).gte("date", from).lte("date", today).limit(100),
@@ -66,7 +66,7 @@ export const serverSafety: ServerSafety = async (userId, client, today) => {
   }
   const profile = profiles.data?.[0];
   if (!profile) return "unknown";
-  return reviewSafetyFlags(profile, weighIns(weights.data ?? []), today).length === 0 ? "clear" : "flagged";
+  return reviewSafetyFlags(profile, weighIns(weights.data ?? []), today, goalChangeDay(profile.goal_changed_at)).length === 0 ? "clear" : "flagged";
 };
 
 export interface Deps {

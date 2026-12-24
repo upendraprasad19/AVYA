@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/testing/asserts.ts";
+import { addDaysToKey } from "../_shared/schedule_rows.ts";
 import { type Deps, handle, periodKeyOf, PROGRESS_REVIEW_BUILT, serverSafety } from "./index.ts";
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -159,6 +160,25 @@ Deno.test("the real safety check: the user's own profile and weigh-ins of 28 day
   const w = world();
   await serverSafety(USER, w.client, TODAY);
   assertEquals(w.range, ["2026-11-27", TODAY]);
+});
+
+Deno.test("the real safety check starts the trend on the day the goal changed", async () => {
+  // Gained until 20 days ago, changed the goal that evening, and loses 2.8 kg a week since then.
+  const kgs: [number, number][] = [[27, 70], [26, 70], [25, 70], [23, 70], [21, 70], [20, 88], [16, 88], [14, 80], [12, 80], [8, 80], [6, 80], [4, 80], [1, 80]];
+  const weights = kgs.map(([n, weight_kg]) => ({ user_id: USER, date: addDaysToKey(TODAY, -n), weight_kg }));
+  const says = (goal_changed_at: unknown) => serverSafety(USER, world({ weights, profile: { ...PROFILE, goal_changed_at } }).client, TODAY);
+  assertEquals(await says(`${addDaysToKey(TODAY, -21)}T18:30:00+00:00`), "flagged", "00:00 IST of the day 20 days ago");
+  // The weigh-in of the day before is of the old goal: with the UTC day, or a day cut one too early, it would count.
+  assertEquals(await says(`${addDaysToKey(TODAY, -21)}T18:29:59+00:00`), "clear", "23:59 IST of the day 21 days ago");
+  for (const none of [null, undefined, "junk", `${addDaysToKey(TODAY, 1)}T06:00:00+00:00`]) assertEquals(await says(none), "clear", String(none));
+});
+
+Deno.test("a goal changed today switches the real safety check off for nobody", async () => {
+  // 2 kg a week, steadily: the trend has one day left after the change, the two latest weigh-ins still say it.
+  const weights = Array.from({ length: 27 }, (_, i) => ({ user_id: USER, date: addDaysToKey(TODAY, i - 26), weight_kg: 88 - (i * 2) / 7 }));
+  for (const goal_changed_at of [null, `${TODAY}T04:00:00+00:00`]) {
+    assertEquals(await serverSafety(USER, world({ weights, profile: { ...PROFILE, goal_changed_at } }).client, TODAY), "flagged", String(goal_changed_at));
+  }
 });
 
 Deno.test("with the real safety check: a clear one is stored, a flagged one reduced and not stored, and the log names no flag", async () => {

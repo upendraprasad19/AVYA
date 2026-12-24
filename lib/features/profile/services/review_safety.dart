@@ -27,8 +27,9 @@ const int _dropMaxAgeDays = 7;
 /// show; none = nothing speaks against goal and weight talk.
 ///
 /// [ins] is the output of `weighIns` / `deviceWeighIns`, [todayKey] an IST day
-/// key, [sinceKey] the day the goal last changed (null = not known). Not here:
-/// `very_low_intake`, which needs complete food days.
+/// key, [sinceKey] the day the goal last changed (null = not known; one after
+/// today is a wrong clock's and counts as none, or it would switch the trend
+/// off). Not here: `very_low_intake`, which needs complete food days.
 List<String> reviewSafetyFlags(
   Map<dynamic, dynamic> profile,
   List<(String, double)> ins, {
@@ -57,8 +58,10 @@ List<String> reviewSafetyFlags(
   final target = profile['target_weight_kg'];
   final goal = storedGoalOf(profile);
   final gains = goal != null && FitnessGoals.of(goal).deltaMult > 0;
+  final since =
+      sinceKey != null && sinceKey.compareTo(todayKey) > 0 ? null : sinceKey;
   final movement = weightMovementOf(
-      weightTrend(inWindow, todayKey: todayKey, sinceKey: sinceKey));
+      weightTrend(inWindow, todayKey: todayKey, sinceKey: since));
   return [
     if (years == null) 'age_unknown',
     if (years != null && years < kAdultYears) 'minor',

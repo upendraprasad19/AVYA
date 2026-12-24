@@ -175,6 +175,7 @@ const _engine = <String>[
   // normaliser and the cloud entry key constants), so the platform tier is now reached
   // by three more routes; the tier is unchanged.
   '${_services}logged_unknown_rules.dart',
+  'lib/features/profile/services/goal_change_stamp.dart',
   // The amount of a logged food in words: what the slot sync sends and takes.
   '${_services}logged_amount_rules.dart',
 ];
@@ -423,6 +424,12 @@ const _declined = <String, String>{
       'so platform would turn them all into full pipeline runs; it keeps its '
       'feature-tier rule. If the engine ever calls anything else from it, or it '
       'starts writing cloud rows, it stops being declined-eligible',
+  'lib/features/profile/services/goal_change_stamp_flag.dart':
+      'the switch of the goal-change day: the push and the merges ask it and '
+      'leave the day out while it is off. It can only keep the day out, never '
+      'choose one (goal_change_stamp.dart does, platform), and the flip deletes '
+      'the file. If it ever decides WHICH day is pushed, it stops being '
+      'declined-eligible (AS6d-2)',
   'lib/features/profile/services/proposals_flag.dart':
       'the switch of the suggestion card: sync_proposals.dart reads '
       'ProposalsFlag.enabled and does nothing at all while it is off. It can '
