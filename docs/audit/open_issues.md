@@ -4906,7 +4906,7 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 ## OI-300 — Progress Review: a grounded, coach-generated multi-month review (new progress-review EF + progress_reviews table + Reports entry) replacing the Predictions row
 
 - **Status**: OPEN
-- **Blocked on**: OI-299 (same landing, L3) of the 2026-10-03 progress-review spec, which needs the §4.12 ×2 plan review before code. The `progress_reviews` migration's live apply and every Edge Function deploy need their own explicit founder go (§4.3).
+- **Blocked on**: the server part AS6c is built and switched off (2026-12-24, branch `as6c-progress-review-server`, plan `docs/plans/athlete-state-as6c-progress-review-server.md`): the table and `progress-review` from our own sentences, without an AI model. Open: AS6d (the server's safety checks and the model), AS6e (the screen, the card, the free unlock), then the flip with its own go.
 - **Verified**: 2026-10-03: the only multi-period report is `weekly-report` (7-day window, `weekly-report/index.ts:~166`); Reports offers `WeeklyReportCard` + the Predictions row (`profile_content.dart:~299-345`); chat runs thinking off and only `weekly-report` turns it on (`ai.md:114`).
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `coach-progress-review`
 - **Why**: a user six months in has no way to get a whole-journey verdict whose numbers are traceable to their data.
@@ -7878,7 +7878,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-708 — Captain's Log AS7: the workout reminder ignores preferred_workout_time (fixed 21:00 IST)
 
 - **Status**: OPEN
-- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. Open: the deploy of the switched-off function (founder's go given 2026-12-23); then the flip, which needs OI-737 (the time picker that does nothing) resolved in the app, its own two reviews, and a go each for the cron job and the deploy. R1's card is built dark behind `enable_reminder_time` (2026-12-24, `docs/plans/athlete-state-r1-usual-start.md`); it goes on after the flip
+- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. The switched-off function is deployed since 2026-12-24 (version 31; a dry run and the early mode answered as planned). Open: the flip, which needs OI-737 (the time picker that does nothing) resolved in the app, its own two reviews, and a go each for the cron job and the deploy. R1's card is built dark behind `enable_reminder_time` (2026-12-24, `docs/plans/athlete-state-r1-usual-start.md`); it goes on after the flip
 - **Verified**: 2026-12-19 (design row G10): `workout-window-closing` runs once at `30 15 * * *` UTC (migration 031, command rewritten by 107); `user_profile.preferred_workout_time` is user-set and synced (22 of 50 live profiles) and no push reads it
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: founder decision 21: the 21:00 reminder moves to the user's usual training time, with no additional push.
@@ -8044,17 +8044,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: on a device with no workout history whose launch restore brings rows in (not through the restoring screen), a lift whose LAST was read before that restore finished shows no LAST until the next workout finished in the app, a tick bump or a restart. Rare; not seen.
 - **Fix**: bump the tick at the end of a launch `restoreFromCloud` that wrote rows, with a test that restores a row after LAST was read and reads it back. Check every other watcher of the tick (`home_provider.dart`) for the extra rebuild.
 - **Tier**: M (`sync_service.dart` is `account` tier).
-
-## OI-730 — A non-beginner who does exactly the prescribed reps never gets a heavier starting weight from phase to phase
-
-- **Status**: OPEN
-- **Blocked on**: the founder's choice of rule (it changes live plan weights); raised together with the flip of the learned next weight (AS5a-1b)
-- **Verified**: 2026-12-22, from the code at `cf4a9a00a`, not run on a device. `ProgressionResolver` adds weight only when the most recent session's top set reached the TOP of the library `rep_range` (`reps >= hi` in the graded rule, the default; with the kill switch `disable_graded_progression` it is 10 reps). The plan prescribes less: the middle of the range in a hypertrophy phase, the bottom in a strength phase (`GoalReps.todayBase`; a Cut or Maintain main lift takes 6 to 10 from `GoalReps.mainBase`), and the last session it can read is a week-3 one (one or two reps fewer) or a week-4 deload one (`round(base * 0.8)`), `PeriodizationEngine._waveReps`. So 8-12 prescribed as 10 and done as 10 holds, and even a metabolic phase, which starts at the top, is read after its reps were cut. Exceptions: a beginner in the first 120 days (always adds weight today), a user who does more reps than asked, and a Cut or Maintain accessory on a row whose range ends below 10 (prescribed 10, so it always adds weight)
-- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a1-next-load` (found writing the AS5a-1 plan v2, confirmed and widened by plan-review round 2, seat B; the founder's 2026-11-12 rule: a finding becomes an OI)
-- **Symptom**: the starting weights of the next phase (the phase preview, the coach's Log workout sheet, the week cue) stay where they were, or fall after a gap, for someone who follows the plan. The active workout is not affected: it starts from the last logged weight.
-- **Second part, same reader**: on plans of up to 5 days the weeks alternate variants (A, B, A, B; `periodization_engine.dart:87`), so when the next phase is built a lift that is in only one of them can be more than 7 days old and is cut 7.5% by the gap decay in normal training.
-- **Fix** (the plan chooses): judge the session against the reps the plan PRESCRIBED that day rather than the top of the library range, or read the phase's best working week instead of the deload; the decay band for a lift that was only scheduled every second week. One rule in `next_load.dart` (AS5a-1a), so the plan and the TRY line move together.
-- **Tier**: L (plan engine).
 
 ## OI-731 — Assisted machines count the assistance as the load: more weight reads as progress
 

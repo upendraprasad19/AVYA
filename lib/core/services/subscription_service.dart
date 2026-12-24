@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/utils/days_until_expiry.dart';
 
 /// Severity of the Home subscription-expiry banner (diagnose 2026-06-06).
@@ -865,6 +866,29 @@ class SubscriptionService {
     _runCallback(onPro, feature, 'local_pro');
   }
 
+  /// The last time the server answered [refreshFromSupabase], and for whom.
+  ({String uid, DateTime at})? _answered;
+
+  /// An app start asks at the logo screen and again at the end of its restore.
+  static const Duration kJustAnswered = Duration(minutes: 2);
+
+  /// [refreshFromSupabase] for the end of a restore: not when the server
+  /// answered for this account just now (scale phase 4b). A payment, the paywall
+  /// and a sign-in always ask.
+  Future<void> refreshUnlessJustAnswered() async {
+    final answered = _answered;
+    final uid = SupabaseService.instance.currentUser?.id;
+    if (answered != null && answered.uid == uid && SyncFlags.askOnceEnabled) {
+      final age = DateTime.now().difference(answered.at);
+      if (!age.isNegative && age < kJustAnswered) return;
+    }
+    await refreshFromSupabase();
+  }
+
+  @visibleForTesting
+  void debugSetAnswered(String? uid, DateTime at) =>
+      _answered = uid == null ? null : (uid: uid, at: at);
+
   /// Polls Supabase `subscriptions` table for the current user and
   /// updates Hive configBox accordingly.
   ///
@@ -947,6 +971,7 @@ class SubscriptionService {
           .order('end_date', ascending: false)
           .limit(1)
           .maybeSingle();
+      _answered = (uid: userId, at: DateTime.now());
 
       if (response == null) {
         debugPrint('[SubscriptionService.refreshFromSupabase] no active '
@@ -1002,6 +1027,7 @@ class SubscriptionService {
       unawaited(ErrorTelemetry.logEvent('subscription_refresh_success',
           message: 'plan=${plan ?? 'monthly'}'));
     } catch (e, st) {
+      _answered = null; // not stored on this phone: not an answer
       // Offline or error — keep cached state, do not throw.
       debugPrint('[SubscriptionService.refreshFromSupabase] $e');
 

@@ -4,6 +4,10 @@ import 'package:flutter/foundation.dart';
 
 import 'restore_health.dart';
 
+/// `configBox`: this phone holds the user's data, so the logo screen is short.
+/// Written after a full reload; sign-out clears the box.
+const String kDataOnDeviceKey = 'splash_data_on_device';
+
 /// What became of the full reload an app start waits for.
 enum LaunchReloadEnd {
   /// Nobody started one in time, or nobody is going to.
