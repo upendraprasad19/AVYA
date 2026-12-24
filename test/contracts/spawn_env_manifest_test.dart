@@ -36,7 +36,8 @@ import '../helpers/spawn_env_scan.dart';
 /// treats them as a control switch, an operator escape hatch, a secret or a build input.
 const _stripped = <String>{
   // git / GitHub owned (matched by prefix)
-  'GIT_SSH_COMMAND', 'GITHUB_ACTIONS', 'GITHUB_EVENT_PATH', 'GITHUB_REF', 'GITHUB_REPOSITORY_OWNER',
+  'GIT_SSH_COMMAND', 'GITHUB_ACTIONS', 'GITHUB_EVENT_PATH', 'GITHUB_REF', 'GITHUB_REPOSITORY', 'GITHUB_REPOSITORY_OWNER',
+  'GITHUB_SHA', 'GITHUB_STEP_SUMMARY',
   // repo-owned families (matched by prefix)
   'CONTRACT_SWEEP_NESTED', 'CONTRACT_SWEEP_SKIP',
   'DISCIPLINE_HOOK_MEMORY_PATH', 'DISCIPLINE_HOOK_SYNC_SKIP',
@@ -52,6 +53,8 @@ const _stripped = <String>{
   '_SKIP_RENDER_CHECK', 'ANDROID_DEVICE_ID',
   // OI-482: the git hooks' kill switch for the dart-run retry (scripts/_dart_bin.sh)
   'AVYA_DART_RUN_RETRY',
+  // main-tested-once: makes a push to main test everything (scripts/ci_already_tested.dart)
+  'CI_ALWAYS_TEST_MAIN',
   // the one-local-full-suite lock's nesting marker (scripts/_suite_lock.sh, scripts/run_full_suite.sh)
   'AVYA_SUITE_LOCK_HELD',
   // test fixture / report re-record switches (generator golden, frozen library reference, B1 and B2 gate reports)

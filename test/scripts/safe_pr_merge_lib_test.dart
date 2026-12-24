@@ -97,10 +97,13 @@ void main() {
   group('push-only jobs', () {
     for (final job in skippedOkJobs) {
       test('"$job" skipped or success is fine; failed or running refuses; missing is tolerated', () {
-        expect(evaluateCheckRuns(_with(job, conclusion: 'skipped')).ok, isTrue);
-        expect(evaluateCheckRuns(_with(job, conclusion: 'success')).ok, isTrue);
-        expect(evaluateCheckRuns(_with(job, conclusion: 'failure')).ok, isFalse);
-        expect(evaluateCheckRuns(_with(job, status: 'in_progress', conclusion: null)).ok, isFalse);
+        // The recorded pull request is older than `Already tested?`, so the job's run is put in by hand.
+        List<Map<String, dynamic>> having({String status = 'completed', String? conclusion}) =>
+            [..._fixture().where((r) => r['name'] != job), _run(1, job, status: status, conclusion: conclusion)];
+        expect(evaluateCheckRuns(having(conclusion: 'skipped')).ok, isTrue);
+        expect(evaluateCheckRuns(having(conclusion: 'success')).ok, isTrue);
+        expect(evaluateCheckRuns(having(conclusion: 'failure')).ok, isFalse);
+        expect(evaluateCheckRuns(having(status: 'in_progress')).ok, isFalse);
         expect(evaluateCheckRuns(_fixture().where((r) => r['name'] != job).toList()).ok, isTrue);
       });
     }

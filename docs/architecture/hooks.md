@@ -176,6 +176,13 @@ runs the same gates). See §4 process invariants for the no-deferred-failures po
   `safe_pr_merge.sh` requires green (`requiredSuccessJobs`) — passes only when every shard did. `/build-apk`
   Gate 3.5 and `reconcile_ci.dart` read no job name: they read the run-level conclusion of the whole
   `Test & Analyze` workflow, which any red shard turns red.
+  **Not run twice on `main` (2026-12-24, plan `docs/plans/main-tested-once.md`):** on a push to `main` the job `Already tested?`
+  (`scripts/ci_already_tested.dart`) asks whether the pull request ran these tests green on the same content: a merge of two
+  parents, main's old tip inside the branch, the merge's tree equal to the branch head's, one merged pull request into `main`, and its checks green
+  by the merge wrapper's own `evaluateCheckRuns`. Proven: `unit-test` and the gate are skipped, and `sweep-test` too when every sweep leg
+  really ran there. Anything else, an error or 60 seconds without an answer: they run. Every other job runs on every push. The reason
+  is in the run's summary; the repository variable `CI_ALWAYS_TEST_MAIN=1` switches it off. Tests: `test/scripts/ci_already_tested_test.dart`
+  and the matrix shape test.
   **Two matrices since 2026-11-24 (plan `docs/plans/2026-11-24-ci-sweep-split.md`):** the partition CLI now
   REQUIRES `--set core|sweep`. `unit-test` runs the core set (every test file not under `test/plan_generator/`,
   round-robin as above, 4 legs); the new `sweep-test` matrix (`Unit Tests sweep shard n/N`, 5 legs) runs the

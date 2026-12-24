@@ -36,6 +36,7 @@ const List<String> requiredSuccessJobs = <String>[
 /// check-run is tolerated (it is not a PR-time job).
 const List<String> skippedOkJobs = <String>[
   'Plan-review record (>=account merge-to-main)',
+  'Already tested?',
 ];
 
 /// Every job name that has its own rule in [evaluateCheckRuns].
