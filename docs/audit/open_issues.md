@@ -8043,3 +8043,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
 - **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a and AS6b-2b, the nightly chat memory: built on branch `as6b2a-chat-archive` (OI-398 closes with the deploy of the first). AS6b-1 (the coach knows the open suggestion), AS6b-1b (its card under the reply) and AS6b-3 (the weekly report beside the 7 days before): written, they follow in the branch of AS6a
 - **Tier**: L (Edge Functions, prompts)
+
+## OI-740 — A meal deleted or taken back comes to life again when the answer to its push was lost
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-24, by running it on the two-device harness of `test/sync/` with a remote that stores the put and then throws: 400 kcal are back on BOTH devices, for LOG AGAIN with UNDO and for an ordinary log followed by a delete alike. Not seen live
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `meal-history-by-day`
+- **Found**: the code review of PR 637 (`docs/reviews/dc7c2aa9f-review.md`, finding 4)
+- **Symptom**: a meal the user deleted (or took back with UNDO) is there again after the next sync, on every device. It needs the server to have stored the push while its answer never arrived (`kNslotRpcTimeout`, 10 s, or the connection dropped), and the delete before the next successful pass. LOG AGAIN with UNDO makes "log, push, remove" more common.
+- **Cause**: `NslotEngine._pushSlot` (`lib/core/services/sync/nutrition_slot_engine.dart`) writes the ledger only from an answer. After a lost one the ledger does not know the entry; the next put or pull finds it in the cloud row, not on the device and not in the base, which the merge reads as "new from another device".
+- **Fix** (the plan chooses): remember the entry ids and signatures about to be sent BEFORE the RPC, durably, and let the merge treat a cloud entry that is in that set and gone locally as deleted here. The tests: the lost answer, then a delete; the delete while the put is out; a real other device adding a meal at the same time (it must stay).
+- **Tier**: L (sync).

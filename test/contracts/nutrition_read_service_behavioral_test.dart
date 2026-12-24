@@ -139,5 +139,34 @@ void main() {
       expect(totals['fat'], equals(0));
       expect(totals['fiber'], equals(0));
     });
+
+    test(
+        'loggedRowsForDayKey: the rows of one IST day by its key, exactly the '
+        'rows the day total counts (meals by day)', () async {
+      final box = HiveService.instance.nutritionBox;
+      Map<String, dynamic> row(String date, int kcal, {Object? type}) => {
+            'date': date,
+            if (type != null) 'meal_type': type,
+            'total_calories': kcal,
+          };
+      await box.put('nlog_a', row('2026-12-23', 300, type: 'lunch'));
+      await box.put('nlog_b', row('2026-12-23', 120)); // no meal type: counted
+      await box.put('nlog_c', row('2026-12-22', 999, type: 'lunch'));
+      await box.put('meal_t', {
+        ...row('2026-12-23', 555, type: 'lunch'),
+        'is_saved_meal': true,
+      });
+
+      final rows =
+          NutritionReadService.instance.loggedRowsForDayKey('2026-12-23');
+      expect(rows.map((r) => r['total_calories']), unorderedEquals([300, 120]));
+
+      // 23 December 00:10 IST is still the 22nd in UTC: the instant and the
+      // key must name the same day.
+      final instant = DateTime.utc(2026, 12, 22, 18, 40);
+      expect(istDateStr(instant), '2026-12-23');
+      expect(NutritionReadService.instance.totalMacrosForDate(instant)['calories'],
+          420);
+    });
   });
 }
