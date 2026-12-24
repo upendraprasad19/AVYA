@@ -7,7 +7,10 @@
 # Not listed: keys the chat snapshot carries that the daily push NEVER sends
 # (`compileDailySnapshot` strips them), so no stored-snapshot reader can see
 # them: `recent_actions` (OI-538 Landing 3c, `CoachActionLog`, read only by the
-# proxies' recent-actions addendum through `hasRecentActions`). The
+# proxies' recent-actions addendum through `hasRecentActions`), and
+# `captains_log` (AS6a, `AiSnapshotBuilder.withCaptainsLog`: added to a chat turn
+# after the builder, so the push never sees it; read only by ai-proxy's
+# `captainsLogAddendumFor`; dark behind `enable_coach_athlete_state`). The
 # null-aware keys `hold` and `plan_status` are likewise not listed.
 #
 # Two distinct consumption paths exist; both feed off the SAME JSON blob:

@@ -5,7 +5,8 @@
 //
 // Input set (stated): the string literals of _shared/captain_manual.ts,
 // _shared/completion_tile_routing.ts, _shared/write_claim_prompt.ts,
-// _shared/day_swap_routing.ts, _shared/ai_proxy_prompt_parts.ts and every
+// _shared/day_swap_routing.ts, _shared/ai_proxy_prompt_parts.ts,
+// _shared/captains_log_prompt.ts and every
 // non-test file under _shared/tools/; for the three functions that build a
 // system prompt (ai-proxy, ai-media-proxy, weekly-report) their prose
 // literals (see _proseLiteral). Module specifiers are left out. The OFF
@@ -69,6 +70,8 @@ const _sharedFiles = [
   // OI-553: the Cart Auditor prompt (the old one sits in the unscanned
   // cart_reply_legacy.ts, like parity_text_legacy.ts).
   '$_fn/_shared/cart_reply.ts',
+  // AS6a: how the coach uses the Captain's Log of a chat turn.
+  '$_fn/_shared/captains_log_prompt.ts',
 ];
 const _promptFunctions = [
   '$_fn/ai-proxy/index.ts',
@@ -147,6 +150,13 @@ const Map<String,
     block: 'Map<String, dynamic>? _getPlanStatus() {',
     reason: 'emitted only with the lapse-gap policy on and a 14+ day idle gap; '
         'this fixture trains today',
+  ),
+  'captains_log': (
+    keyFile: 'lib/features/profile/services/coach_block.dart',
+    blockFile: 'lib/features/profile/services/coach_block.dart',
+    block: 'Map<String, List<String>> coachBlockOf(CaptainsLog log) => {',
+    reason: 'added to a chat turn after the builder, behind its own switch '
+        '(coach_captains_log_behavioral_test.dart sends it)',
   ),
 };
 

@@ -1,0 +1,454 @@
+// AS6a (OI-707): the coach reads four entries of the Captain's Log, in the words
+// of its screen. Plan docs/plans/athlete-state-as6a-coach-reads-log.md.
+//
+// Writer: coachBlockOf (profile/services/coach_block.dart) through
+//   coachLogForTurn and AiSnapshotBuilder.withCaptainsLog, in
+//   SendMessageNotifier.send and its re-send.
+// Reader: ai-proxy puts the whole snapshot into the prompt and
+//   captainsLogAddendumFor (_shared/captains_log_prompt.ts) says how to use it.
+// The Deno half (captains_log_prompt_test.ts) reads the same fixture.
+//
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+@Timeout(Duration(minutes: 2))
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/copy/captains_log_copy.dart';
+import 'package:icanbefitter/core/services/ai_service.dart';
+import 'package:icanbefitter/core/services/coach_call_budget.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/services/subscription_service.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/e1rm.dart';
+import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
+import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
+import 'package:icanbefitter/features/ai_coach/repositories/ai_coach_repository.dart';
+import 'package:icanbefitter/features/ai_coach/services/ai_snapshot_builder.dart';
+import 'package:icanbefitter/features/ai_coach/services/coach_log_for_turn.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
+import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/services/captains_log.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
+import 'package:icanbefitter/features/profile/services/coach_block.dart';
+import 'package:icanbefitter/features/profile/services/daily_burn.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
+
+import '../helpers/captains_log_fixture.dart';
+import '../helpers/hive_test_setup.dart';
+
+const _fixture = 'supabase/functions/_shared/testdata/coach_captains_log.json';
+const _prompt = 'supabase/functions/_shared/captains_log_prompt.ts';
+
+Map<String, dynamic> _wanted() =>
+    (jsonDecode(File(_fixture).readAsStringSync()) as Map)['captains_log']
+        as Map<String, dynamic>;
+
+CaptainsLogEntry _known(CaptainsLogKind kind, CaptainsLogReading reading) =>
+    CaptainsLogEntry(
+        kind: kind,
+        state: CaptainsLogState.known,
+        confidence: FactConfidence.medium,
+        reading: reading);
+
+BestSet _set(double kg, int reps) =>
+    (weight: kg, reps: reps, e1rm: kg, heaviest: kg, fromSets: true);
+
+({String name, LiftProgress progress}) _lift(
+        String name, LiftMovement movement, BestSet early, BestSet late) =>
+    (
+      name: name,
+      progress: (
+        confidence: FactConfidence.medium,
+        early: early,
+        late: late,
+        movement: movement,
+        change: 0,
+        loggedDays: 4,
+        lastDay: '2026-12-20',
+      ),
+    );
+
+/// All nine entries known, in the order of the screen.
+final _full = CaptainsLog([
+  _known(CaptainsLogKind.trainingDays,
+      const TrainingDaysReading(weekdays: [1, 3, 5], hour: 19)),
+  _known(
+      CaptainsLogKind.liftProgress,
+      LiftProgressReading(lifts: [
+        _lift('Bench Press', LiftMovement.up, _set(60, 10), _set(62.5, 10)),
+        _lift('Barbell Row', LiftMovement.steady, _set(50, 8), _set(50, 8)),
+      ])),
+  _known(
+      CaptainsLogKind.weightDirection,
+      const WeightDirectionReading(
+          movement: WeightMovement.down,
+          perWeek: 0.4,
+          metric: true,
+          windowDays: 28)),
+  _known(
+      CaptainsLogKind.dailyBurn,
+      const DailyBurnReading(
+          state: DailyBurnState.known,
+          missing: null,
+          fromKcal: 2100,
+          toKcal: 2700,
+          foodDays: 41,
+          weighInDays: 38,
+          windowDays: 56,
+          asOfKey: '2026-12-21',
+          lowDaysWiden: false)),
+  _known(CaptainsLogKind.loggingDays,
+      const LoggingDaysReading(goodDays: 22, windowDays: 28)),
+  _known(CaptainsLogKind.proteinMeal, const ProteinMealReading(sentence: 'x')),
+  _known(
+      CaptainsLogKind.favouriteFoods,
+      const FavouriteFoodsReading(windowDays: 28, meals: [
+        (slot: 'breakfast', foods: ['Poha', 'Boiled eggs']),
+        (slot: 'dinner', foods: ['Roti', 'Dal']),
+      ])),
+  _known(CaptainsLogKind.usualSleep,
+      const UsualSleepReading(minutes: 410, nights: 19)),
+  _known(CaptainsLogKind.usualSteps,
+      const UsualStepsReading(steps: 7400, days: 12)),
+]);
+
+class _Call {
+  _Call(this.context, this.bare);
+  final String context;
+
+  /// What the turn sends without the log, built in the same instant.
+  final String bare;
+  final done = Completer<AiChatResponse>();
+}
+
+class _Ai implements AiService {
+  final calls = <_Call>[];
+
+  @override
+  Future<AiChatResponse> chat(String message, Map<String, dynamic> context,
+      {List<Map<String, dynamic>>? history,
+      String? clientKey,
+      bool clientRetry = false,
+      CoachCallBudget? budget}) {
+    final repo = AiCoachRepository.instance;
+    final c = _Call(jsonEncode(context),
+        jsonEncode(repo.enrichContextForQuery(message, repo.buildAiContext())));
+    calls.add(c);
+    return c.done.future;
+  }
+
+  @override
+  Future<AiChatResponse> chatWithMedia(String message, String mediaUrl,
+      String mediaType, Map<String, dynamic> context,
+      {String? clientKey, CoachCallBudget? budget}) {
+    final c = _Call(jsonEncode(context), '');
+    calls.add(c);
+    return c.done.future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ProSub implements SubscriptionService {
+  @override
+  bool isPro() => true;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  group('the block', () {
+    test('four of nine entries, in the words of the screen (the shared fixture)',
+        () {
+      expect(coachBlockOf(_full), _wanted());
+      expect(coachBlockOf(_full).keys, _wanted().keys, reason: 'the order');
+    });
+
+    test('an entry that says nothing yet, found no pattern or failed is not in '
+        'it, nor one that is not in the log', () {
+      for (final state in CaptainsLogState.values) {
+        final log = CaptainsLog([
+          for (final e in _full.entries)
+            if (e.kind == CaptainsLogKind.favouriteFoods)
+              CaptainsLogEntry(kind: e.kind, state: state, reading: e.reading)
+            else if (e.kind != CaptainsLogKind.dailyBurn)
+              e,
+        ]);
+        expect(coachBlockOf(log).keys, [
+          'TRAINING DAYS',
+          'LIFT PROGRESS',
+          if (state == CaptainsLogState.known) 'USUAL FOODS',
+        ]);
+      }
+      expect(coachBlockOf(const CaptainsLog([])), isEmpty);
+    });
+
+    test('the server text names the entries by the titles of the screen', () {
+      final text = File(_prompt).readAsStringSync();
+      for (final title in [
+        CaptainsLogCopy.trainingTitle,
+        CaptainsLogCopy.liftsTitle,
+        CaptainsLogCopy.burnTitle,
+      ]) {
+        expect(text, contains('- $title '), reason: title);
+        expect(_wanted().keys, contains(title));
+      }
+      expect(text, contains('snapshot.$kCaptainsLogSnapshotKey is'));
+      // Presence only; the text itself is tested on the server's side.
+      expect(File('supabase/functions/ai-proxy/index.ts').readAsStringSync(),
+          contains('systemPrompt += captainsLogAddendumFor(snapshot_json);'));
+    });
+  });
+
+  group('the room', () {
+    // The longest whole a turn may send (AiService: 9,500).
+    Map<String, dynamic> contextOf(int length) {
+      final bare = jsonEncode({'pad': ''}).length;
+      return {'pad': 'x' * (length - bare)};
+    }
+
+    final block = {
+      'A': ['one'],
+      'B': ['a much longer sentence than the others, which does not fit'],
+      'C': ['two'],
+    };
+    Map<String, dynamic>? added(int length) {
+      final context = contextOf(length);
+      final out = AiSnapshotBuilder.withCaptainsLog(context, block);
+      expect(out['pad'], context['pad'], reason: 'no other key loses anything');
+      expect(context.keys, ['pad'], reason: 'the argument is left as it was');
+      if (length <= 9500) expect(AiService.snapshotFits(out), isTrue);
+      return out['captains_log'] as Map<String, dynamic>?;
+    }
+
+    test('all of it, a part of it, none of it', () {
+      final one = ',"captains_log":{"A":["one"]}'.length;
+      final two = ',"captains_log":{"A":["one"],"C":["two"]}'.length;
+      expect(added(5000), block);
+      expect(added(9500 - two), {'A': ['one'], 'C': ['two']},
+          reason: 'the long one is left out, the next one still fits');
+      expect(added(9500 - two + 1), {'A': ['one']});
+      expect(added(9500 - one), {'A': ['one']});
+      expect(added(9500 - one + 1), isNull);
+      expect(added(9500), isNull);
+      expect(added(9900), isNull);
+    });
+
+    test('measured as the server measures: a separator character counts six',
+        () {
+      final sep = String.fromCharCode(0x2028);
+      final odd = {
+        'A': ['one$sep'],
+      };
+      final size = ',"captains_log":{"A":["one"]}'.length + 6;
+      Map<String, dynamic> at(int length) =>
+          AiSnapshotBuilder.withCaptainsLog(contextOf(length), odd);
+      expect(at(9500 - size).containsKey('captains_log'), isTrue);
+      expect(at(9500 - size + 1).containsKey('captains_log'), isFalse);
+    });
+
+    test('nothing to add: the same map', () {
+      final context = contextOf(100);
+      expect(AiSnapshotBuilder.withCaptainsLog(context, null), same(context));
+      expect(AiSnapshotBuilder.withCaptainsLog(context, {}), same(context));
+    });
+  });
+
+  group('a turn', () {
+    late Directory tmp;
+    late _Ai ai;
+    late CaptainsLog? Function() log;
+    final reports = <String>[];
+
+    setUp(() async {
+      tmp = await setUpHiveForTests();
+      SyncService.pausedForSimulation = true;
+      HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      debugResetCoachLogReport();
+      log = () => _full;
+      reports.clear();
+      ErrorTelemetry.debugOnRecordNonFatalForTests =
+          (e, st, {required reason, extra}) => reports.add(reason);
+      await CaptainsLogFlag.debugSet(true);
+      await CoachAthleteStateFlag.debugSet(true);
+    });
+
+    tearDown(() async {
+      ErrorTelemetry.debugOnRecordNonFatalForTests = null;
+      SendMessageNotifier.refreshSessionOverride = null;
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      HiveUserSession.debugCurrentUidResolverForTests = null;
+      SyncService.pausedForSimulation = false;
+      await tearDownHiveForTests(tmp);
+    });
+
+    ProviderContainer container({String token = kTestUserId, bool real = false}) {
+      ai = _Ai();
+      final c = ProviderContainer(overrides: [
+        authStateProvider.overrideWith((ref) => const Stream.empty()),
+        authUserIdTokenProvider.overrideWithValue(token),
+        aiServiceProvider.overrideWithValue(ai),
+        subscriptionServiceProvider.overrideWithValue(_ProSub()),
+        if (!real) captainsLogProvider.overrideWith((ref) => log()),
+      ]);
+      addTearDown(c.dispose);
+      for (final sub in [
+        c.listen(chatHistoryProvider, (_, _) {}),
+        c.listen(messageLimitProvider, (_, _) {}),
+        c.listen(sendMessageProvider, (_, _) {}),
+      ]) {
+        addTearDown(sub.close);
+      }
+      return c;
+    }
+
+    Future<void> untilCalls(int n) async {
+      for (var i = 0; i < 400 && ai.calls.length < n; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(ai.calls.length, n, reason: 'the model call was reached');
+    }
+
+    /// Sends one message, answers call [answered], and gives every call back.
+    Future<List<_Call>> turn(ProviderContainer c,
+        {String message = 'what should I do today',
+        bool authErrorFirst = false}) async {
+      final before = c.read(messageLimitProvider);
+      final f = c.read(sendMessageProvider.notifier).send(message);
+      await untilCalls(1);
+      if (authErrorFirst) {
+        ai.calls[0].done.completeError(Exception('401 unauthorized'));
+        await untilCalls(2);
+      }
+      ai.calls.last.done.complete(
+          AiChatResponse(reply: 'ok', modelUsed: 'test', tokensUsed: 0));
+      await f;
+      // The turn ends with an unawaited limit increment.
+      for (var i = 0; i < 200 && c.read(messageLimitProvider) == before; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(c.read(chatHistoryProvider).last.text, 'ok');
+      return ai.calls;
+    }
+
+    Object? sentLog(_Call call) =>
+        (jsonDecode(call.context) as Map)['captains_log'];
+
+    test('both switches on: the four entries, and nothing else changed',
+        () async {
+      final call = (await turn(container())).single;
+      expect(sentLog(call), _wanted());
+      final rest = (jsonDecode(call.context) as Map)..remove('captains_log');
+      expect(rest, jsonDecode(call.bare));
+    });
+
+    test('from stored logs, through the real log', () async {
+      final rows = eightWeeks();
+      final hive = HiveService.instance;
+      await hive.nutritionBox.putAll(rows.food);
+      await hive.workoutBox.putAll(rows.workouts);
+      await hive.userBox.put('target_history', kTargets);
+      final call = (await turn(container(real: true))).single;
+      expect(sentLog(call), {
+        'TRAINING DAYS': [
+          CaptainsLogCopy.trainingDays(eightWeeksWeekdays()),
+          'You usually log the finish around 7 pm.',
+        ],
+        'USUAL FOODS': [
+          'Lunch: Rajma, Rice',
+          'Dinner: Roti',
+          'Each logged on three or more of the 28 days before today.',
+        ],
+      });
+      expect(reports, isEmpty);
+    });
+
+    test('either switch off, another user, the logs not back, no log: the '
+        'request is the one without it', () async {
+      Future<void> bare(String why, {String token = kTestUserId}) async {
+        final call = (await turn(container(token: token))).single;
+        expect(call.context, call.bare, reason: why);
+        expect(call.context.contains('captains_log'), isFalse, reason: why);
+      }
+
+      var built = 0;
+      log = () {
+        built++;
+        return _full;
+      };
+      await CoachAthleteStateFlag.debugSet(false);
+      await bare('its own switch');
+      await CoachAthleteStateFlag.debugSet(true);
+      await CaptainsLogFlag.debugSet(false);
+      await bare('the switch of the log');
+      await CaptainsLogFlag.debugSet(true);
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      await bare('the restore has not settled');
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      await bare('another user\'s boxes are open',
+          token: '7a1b2c3d-1111-2222-3333-444444444444');
+      expect(built, 0, reason: 'the log is not even computed');
+      log = () => null;
+      await bare('no log');
+      log = () => const CaptainsLog([]);
+      await bare('an empty log');
+      expect(reports, isEmpty);
+      // The positive case, so that none of the above is quiet for another reason.
+      log = () => _full;
+      expect(sentLog((await turn(container())).single), _wanted());
+    });
+
+    test('a log that throws costs the log, not the message; one report', () async {
+      log = () => throw StateError('test');
+      for (var i = 0; i < 2; i++) {
+        final call = (await turn(container())).single;
+        expect(call.context, call.bare);
+      }
+      expect(reports, ['coach_captains_log']);
+    });
+
+    test('the re-send after a refreshed session carries it too', () async {
+      SendMessageNotifier.refreshSessionOverride = () async {};
+      final calls = await turn(container(), authErrorFirst: true);
+      expect(calls, hasLength(2));
+      for (final call in calls) {
+        expect(sentLog(call), _wanted());
+      }
+    });
+
+    test('a photo turn and the daily push never carry it', () async {
+      final c = container();
+      final before = c.read(messageLimitProvider);
+      final f = c.read(sendMessageProvider.notifier).sendWithMedia('my squat',
+          mediaUrl:
+              'https://x.supabase.co/storage/v1/object/chat-media/u/a.jpg');
+      await untilCalls(1);
+      expect(ai.calls.single.context.contains('captains_log'), isFalse);
+      ai.calls.single.done.complete(
+          AiChatResponse(reply: 'ok', modelUsed: 'test', tokensUsed: 0));
+      await f;
+      for (var i = 0; i < 200 && c.read(messageLimitProvider) == before; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(coachBlockOf(_full), isNotEmpty);
+      expect(
+          jsonEncode(SyncService.instance.compileDailySnapshot())
+              .contains('captains_log'),
+          isFalse);
+    });
+  });
+}

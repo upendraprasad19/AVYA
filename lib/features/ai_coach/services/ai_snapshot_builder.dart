@@ -22,6 +22,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:icanbefitter/core/services/ai_service.dart' show AiService;
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
     show kCustomFoodKeyPrefix;
 import 'package:icanbefitter/core/services/health_read_service.dart';
@@ -47,6 +48,8 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
+import 'package:icanbefitter/features/profile/services/coach_block.dart'
+    show kCaptainsLogSnapshotKey;
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/train/services/active_workout_persistence.dart';
@@ -502,6 +505,29 @@ class AiSnapshotBuilder {
           '(budget $budget) to fit the coach context limit.');
     }
     return s;
+  }
+
+  /// AS6a: a chat turn's [context] with what the coach reads of the Captain's
+  /// Log ([block], in its order), added after every trim and only as far as the
+  /// whole still fits: an entry that does not is left out, and no other key
+  /// loses anything. Never part of [buildAiContext], so the daily push cannot
+  /// hold it.
+  static Map<String, dynamic> withCaptainsLog(
+    Map<String, dynamic> context,
+    Map<String, List<String>>? block,
+  ) {
+    var out = context;
+    final fitted = <String, List<String>>{};
+    for (final MapEntry(:key, :value) in (block ?? const {}).entries) {
+      final next = {
+        ...context,
+        kCaptainsLogSnapshotKey: {...fitted, key: value},
+      };
+      if (!AiService.snapshotFits(next)) continue;
+      fitted[key] = value;
+      out = next;
+    }
+    return out;
   }
 
   /// Enriches the base AI context with historical data when the user's

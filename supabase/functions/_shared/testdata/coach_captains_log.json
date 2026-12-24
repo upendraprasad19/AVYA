@@ -1,0 +1,23 @@
+{
+  "_": "AS6a: the block of a user whose nine entries are all known. The Dart test compares the app's coachBlockOf with it; the Deno test puts it into the prompt.",
+  "captains_log": {
+    "TRAINING DAYS": [
+      "Mon, Wed and Fri",
+      "You usually log the finish around 7 pm."
+    ],
+    "DAILY BURN": [
+      "By your logs, your weight holds at about 2,100 to 2,700 kcal a day",
+      "Worked out from 41 good logging days and 38 weigh-in days in the 56 days up to 21 Dec. This is not your calorie target. Uneven days keep this wide; steady logging and weigh-ins narrow it."
+    ],
+    "LIFT PROGRESS": [
+      "Bench Press: up, from 60 kg × 10 to 62.5 kg × 10",
+      "Barbell Row: steady at 50 kg × 8",
+      "Up to three lifts. Your best set, weight and reps together, of the last four weeks beside the four weeks before."
+    ],
+    "USUAL FOODS": [
+      "Breakfast: Poha, Boiled eggs",
+      "Dinner: Roti, Dal",
+      "Each logged on three or more of the 28 days before today."
+    ]
+  }
+}

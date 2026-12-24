@@ -477,6 +477,8 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/admin/providers/admin_dashboard_provider.dart': 1,
   'lib/features/ai_coach/providers/ai_coach_provider.dart': 8,
   'lib/features/ai_coach/providers/pending_tool_intents_provider.dart': 1,
+  // AS6a: a read in a send, no provider: whose boxes are open is asked there.
+  'lib/features/ai_coach/services/coach_log_for_turn.dart': 1,
   'lib/features/auth/providers/auth_invalidation_provider.dart': 1,
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
   'lib/features/home/providers/home_provider.dart': 18,

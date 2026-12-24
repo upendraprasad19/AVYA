@@ -29,6 +29,8 @@ import '../copy/coach_replies.dart';
 import '../copy/workout_draft_copy.dart';
 import '../repositories/ai_coach_repository.dart';
 import '../repositories/coach_interaction_repository.dart';
+import '../services/ai_snapshot_builder.dart' show AiSnapshotBuilder;
+import '../services/coach_log_for_turn.dart';
 import '../services/coach_meal_log.dart';
 import '../services/conversational_log_handler.dart';
 import 'pending_tool_intents_provider.dart';
@@ -1206,7 +1208,9 @@ class SendMessageNotifier extends Notifier<bool> {
       // The coach's tools read the cloud (scale phase 2b): at most 3 s.
       await SyncService.instance.flushBeforeCoachTurn();
       final baseContext = repo.buildAiContext();
-      final context = repo.enrichContextForQuery(message, baseContext);
+      final context = AiSnapshotBuilder.withCaptainsLog(
+          repo.enrichContextForQuery(message, baseContext),
+          coachLogForTurn(ref));
 
       // Single Gemini-backed endpoint (ai-proxy) handles both free + PRO
       // 2026-04-18 onward. Free/PRO differentiation is the server-side daily
@@ -1316,7 +1320,9 @@ class SendMessageNotifier extends Notifier<bool> {
           // Reuse the outer-scope `repo` (AiCoachRepository.instance) so the
           // pending coachKey from step 1 stays visible to the success path.
           final retryContext = repo.buildAiContext();
-          final retryEnriched = repo.enrichContextForQuery(message, retryContext);
+          final retryEnriched = AiSnapshotBuilder.withCaptainsLog(
+              repo.enrichContextForQuery(message, retryContext),
+              coachLogForTurn(ref));
 
           // A7 / B5 D9-D10 — canonical provider path.
           // Unit 2 — the retry MUST carry the same history as the primary send

@@ -226,6 +226,7 @@ Flag: a server code constant `false` plus an env kill switch (OFF = the single 2
 Scope: a compact `athlete_state` block in the snapshot and a Captain Manual passage behind its own `DISABLE_*` switch.
 The plan must settle: a hard size; membership of `trimKeepKeys` and of the client trim order; a golden snapshot at the kept limit proving the block survives; which existing keys it replaces if there is no room, each with its manual text and parity tests named; absence when the flag is off or no fact has its bar (byte-identical prompts); injuries read from the profile, not `coach_memory` (OI-667); the October weekly-report prompt pin, because the manual is shared.
 Flag: `enable_coach_athlete_state` + the server switch. Requires: `enable_captains_log`.
+**Built 2026-12-24 (dark), plan `docs/plans/athlete-state-as6a-coach-reads-log.md`.** The key is `captains_log`, not `athlete_state`: the entries' own titles and sentences. Four kinds, added after every trim and only as far as there is room, so it is not a kept key, no existing key gives way and the second half of criterion 10 does not apply; the first half holds by construction, because the sentences are the screen's.
 
 ### AS6b — The coach shows the card; memory; weekly comparison
 Scope (decision 29): a read-only coach tool that opens a device-computed card; a cumulative `rolling-context` summary; the weekly report's comparison with earlier weeks.
