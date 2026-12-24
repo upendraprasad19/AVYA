@@ -12,6 +12,7 @@
 //   - the wiring in ai-proxy and ai-media-proxy (source, once each).
 
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/testing/asserts.ts";
+import { captainsLogAddendumFor, openSuggestionAddendumFor } from "./captains_log_prompt.ts";
 import { captainManual, captainPrompt, CHAT_SUFFIX_LINES_NEW, chatSuffixLines } from "./captain_manual.ts";
 import { antiFabricationRule, chatLeadParts, chatPromptHead } from "./ai_proxy_prompt_parts.ts";
 import { CHAT_SUFFIX_LINES_OLD, isChatSuffixDisabled, MEDIA_REPLY_LEAD_OLD } from "./parity_text_legacy.ts";
@@ -186,8 +187,13 @@ Deno.test("ON suffix: no photo line, the narrow /LOG and /SWAP line, no banned c
 
 // ai-proxy's order: chatLeadParts (the real function), the day-swap block,
 // the tile block, then the tail: anti-fabrication, write claim, tile addendum,
-// recent actions (B-pass seat B, B3: the recent-actions addendum added).
-const SNAPSHOT_WITH_ACTIONS = { recent_actions: [{ action: "swap_exercise", result: "applied" }] };
+// recent actions (B-pass seat B, B3: the recent-actions addendum added), the
+// Captain's Log (AS6a).
+const SNAPSHOT_WITH_ACTIONS = {
+  recent_actions: [{ action: "swap_exercise", result: "applied" }],
+  captains_log: { "TRAINING DAYS": ["Mon, Wed and Fri"] },
+  open_suggestion: { about: "Training days", why: "You mostly train on Mon.", change: "Your sessions move." },
+};
 
 function assembledChat(isPro: boolean, caps: Set<string>): string {
   const parts = chatLeadParts({ chatSuffixOff: false, isChatChannel: true, writeClaimRule: true, mealItems: true });
@@ -195,7 +201,9 @@ function assembledChat(isPro: boolean, caps: Set<string>): string {
   const tile = completionTileRoutingBlock(caps);
   if (tile) parts.push(tile);
   const tail = antiFabricationRule(true) + writeClaimSuffix(true, { mealItems: true }) +
-    completionTileWriteClaimAddendum(caps, true) + recentActionsAddendumFor(true, SNAPSHOT_WITH_ACTIONS, () => undefined).text;
+    completionTileWriteClaimAddendum(caps, true) + recentActionsAddendumFor(true, SNAPSHOT_WITH_ACTIONS, () => undefined).text +
+    captainsLogAddendumFor(SNAPSHOT_WITH_ACTIONS, () => undefined) +
+    openSuggestionAddendumFor(SNAPSHOT_WITH_ACTIONS, () => undefined);
   return parts.join("\n\n") + "\n\n" + tail;
 }
 
@@ -242,6 +250,8 @@ Deno.test("assembled chat prompt: every exact reply line and order of the blocks
       assertStringIncludes(prompt, "wins over these rules: use it as written.");
       // The recent-actions addendum is part of the prompt and asks nothing of the suffix.
       assert(prompt.indexOf("recent_actions") > suffixAt, `${name}: recent actions addendum present`);
+      // So is the Captain's Log text, after the anti-fabrication rule it leans on.
+      assert(prompt.indexOf("CAPTAIN'S LOG:") > prompt.indexOf("Anti-fabrication rule:"), `${name}: Captain's Log text present`);
     }
   });
 });

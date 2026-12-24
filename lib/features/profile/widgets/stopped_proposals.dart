@@ -13,22 +13,7 @@ import '../providers/proposal_decisions_provider.dart';
 import '../providers/proposals_provider.dart';
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_engine.dart';
-
-/// What the user reads for [code].
-String proposalNameOf(ProposalCode code) => switch (code) {
-      ProposalCode.n1 => ProposalCopy.nameN1,
-      ProposalCode.n2 => ProposalCopy.nameN2,
-      ProposalCode.n5 => ProposalCopy.nameN5,
-      ProposalCode.n6 => ProposalCopy.nameN6,
-      ProposalCode.n3 => ProposalCopy.nameN3,
-      ProposalCode.n4 => ProposalCopy.nameN4,
-      ProposalCode.t1 => ProposalCopy.nameT1,
-      ProposalCode.t2 => ProposalCopy.nameT2,
-      ProposalCode.t3 => ProposalCopy.nameT3,
-      ProposalCode.t4 => ProposalCopy.nameT4,
-      ProposalCode.r1 => ProposalCopy.nameR1,
-      ProposalCode.fixture => ProposalCopy.nameFixture,
-    };
+import '../services/proposal_name.dart';
 
 /// One line after a suggestion was turned off or on.
 void showProposalLine(BuildContext context, String line) {
