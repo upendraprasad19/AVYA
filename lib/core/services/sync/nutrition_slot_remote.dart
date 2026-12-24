@@ -5,6 +5,7 @@
 // contract table.
 import 'dart:async';
 
+import 'package:icanbefitter/core/services/logged_amount_rules.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_merge.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -156,6 +157,14 @@ class NslotCloudRow {
         for (var i = 0; i < itemUnknown.length && i < localItems.length; i++) {
           final u = normalizeUnknownFields(itemUnknown[i]);
           if (u.isNotEmpty) localItems[i][kItemUnknownKey] = u;
+        }
+      }
+      // The amounts in words, by the same position.
+      final amounts = entry[kEntryCloudItemAmountKey];
+      if (amounts is List) {
+        for (var i = 0; i < amounts.length && i < localItems.length; i++) {
+          final a = cleanAmountText(amounts[i]);
+          if (a != null) localItems[i][kItemAmountKey] = a;
         }
       }
       out.add({

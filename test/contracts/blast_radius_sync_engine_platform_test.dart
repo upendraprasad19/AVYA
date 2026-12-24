@@ -175,6 +175,8 @@ const _engine = <String>[
   // normaliser and the cloud entry key constants), so the platform tier is now reached
   // by three more routes; the tier is unchanged.
   '${_services}logged_unknown_rules.dart',
+  // The amount of a logged food in words: what the slot sync sends and takes.
+  '${_services}logged_amount_rules.dart',
 ];
 
 /// lib/ files an engine file reaches that stay BELOW platform — the engine only
