@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/1867cda61-review.md
 ---
 
 # Plan-review record: AS7 Landing 2 (the workout reminder at the usual training time, switched on)

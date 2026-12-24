@@ -22299,9 +22299,9 @@ concepts:
       - test/contracts/workout_reminder_sends_migration_test.dart
     description: |
       AS7 (OI-708; plan docs/plans/athlete-state-as7-server-reminder.md; founder decision 21 and three decisions of
-      2026-12-23). The workout reminder about 30 minutes before user_profile.preferred_workout_time, never at or before
-      the wake-up time; every other user keeps the 21:00 push. The job workout_reminder_early
-      asks every quarter of an hour (docs/plans/athlete-state-as7-switch-on.md); with
+      2026-12-23). The workout reminder about 30 minutes before user_profile.preferred_workout_time, never before the
+      wake-up time or with the morning message; every other user keeps the 21:00 push. The job workout_reminder_early
+      asks every quarter of an hour (docs/plans/athlete-state-as7-switch-on.md; whether it is live: OI-708); with
       DISABLE_WORKOUT_REMINDER_TIMING = true the evening run makes none of these calls.
       public.workout_reminder_sends (PK user_id, cascade from users, RLS on with no policy, service role only) holds the
       last IST day a user's reminder was claimed. The time rule exists once, in the database function

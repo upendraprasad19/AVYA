@@ -3,13 +3,13 @@
 --   docs/plans/athlete-state-as7-switch-on.md). The rule and the pick are migration 220's.
 -- Destructive?: no   -- adds one cron.job row; no schema change, no row rewrite
 -- Rollback strategy: inline   -- one commented cron.unschedule at the end of the file
--- Linked diagnose-doc: none (feature; OI-708)
+-- Linked diagnose-doc: n/a   -- a feature, OI-708
 --
 -- A quarter with nobody due costs one query and no request. `workout_reminder_due` answers a little too widely (it does
 -- not know who has the morning message); the function claims each user before the push and has the last word.
 -- With DISABLE_WORKOUT_REMINDER_TIMING set, and on every version before the switch-on, the function answers `disabled`.
 -- Idempotency: `cron.schedule(jobname, ...)` upserts by job name (pg_cron 1.6.4), so a re-apply rewrites the same job.
--- Auth, the literal URL and the 120 s timeout: as in 131 and 188.
+-- Auth and the literal URL as in 131, the 120 s timeout as in 188.
 
 SELECT cron.schedule(
   'workout_reminder_early',
