@@ -197,14 +197,13 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   }
 
   /// A4 — a completed background restore rewrote coachBox underneath a
-  /// screen that already built chatHistoryProvider. Invalidate it so the
-  /// next build re-reads Hive; the existing ref.listen(chatHistoryProvider,
-  /// ...) below already scrolls to bottom on any value change, so a fresh
-  /// history re-triggers that too, with no separate scroll-specific fix
-  /// needed.
+  /// screen that already built chatHistoryProvider: read Hive again. Never a
+  /// plain invalidate (6f1d28): that drops the loading bubble of a message
+  /// under way and shows it as "didn't finish". The ref.listen below scrolls
+  /// to the bottom on any value change, so on this one too.
   void _onRestoreCompleted() {
     if (!mounted) return;
-    ref.invalidate(chatHistoryProvider);
+    ref.read(chatHistoryProvider.notifier).refreshFromHive();
   }
 
   @override
