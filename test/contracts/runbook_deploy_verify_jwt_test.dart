@@ -67,6 +67,7 @@ const expectedVerifyJwt = <String, bool>{
   'morning-alert': false,
   'plateau-alert': false,
   'pr-detection': false,
+  'progress-review': true,
   'proactive-coach-promotion': false,
   'promote-community-item': false,
   'protein-gap-alert': false,

@@ -177,9 +177,19 @@ void main() {
 
     Future<void> save(String label) async {
       await tester.tap(find.text(label));
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 150)));
-      await tester.pumpAndSettle();
+      // A save ends with the sheet gone or an error on it. Its disk writes take
+      // as long as they take: a fixed 150 ms was too short on a busy machine
+      // (the next tap then met the sheet still open).
+      for (var i = 0; i < 100; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pumpAndSettle();
+        if (find.text(label).evaluate().isEmpty ||
+            keyed('custom_food_error').evaluate().isNotEmpty) {
+          return;
+        }
+      }
+      fail('"$label" neither closed the sheet nor showed an error');
     }
 
     Future<void> open(String name) async {
