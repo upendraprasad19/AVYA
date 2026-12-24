@@ -64,6 +64,8 @@ impact_analysis: >
   A custom lift named "partner assisted" with real kilos is read as help: the name is all
   a row has. Volume (kilos times reps) is unchanged. weekly-recalc and future-prediction
   read the weight too, but nothing runs them.
+  The simulated histories of titration_plateau_gate_*_test.dart count 1,603 groups with both a
+  plateau and a decline, not 1,613; with the switch set the old counts return, no plan count moved.
 touched_layers_checked:
   - { tier: 1, status: fixed_in_this_batch, evidence: "the readers above; whole-project analyze clean" }
   - { tier: 2, status: verified, evidence: "real Hive rows from the log writer in the behaviour test" }
