@@ -17,7 +17,7 @@ symptom: |
   this account FOUR times — 2026-08-05 and three times on 2026-08-29
   (`reader=user_first_name` ×2, `reader=edit_profile` ×2 total across both
   dates) — and ALSO for a second, unrelated account (`8c8a1d03…`,
-  `anoopdd13@gmail.com`, full_name "Bruce Wayne") twice, on 2026-08-01 and
+  `tester4@example.com`, full_name "Bruce Wayne") twice, on 2026-08-01 and
   2026-08-27 (`reader=user_first_name rawName=<null> hasProfile=true`). All
   6 occurrences are `platform: web`. This is a live, currently-recurring bug
   affecting 2+ real accounts, not a one-off.
@@ -26,7 +26,7 @@ symptom: |
   misidentified the second account as `amar@gmail.com` — live re-query
   (`select ce.*, u.email, u.full_name from client_errors ce join users u on
   u.id=ce.user_id where op_type='profile_full_name_empty_at_read'`) shows
-  the second account is actually `anoopdd13@gmail.com`; `amar@gmail.com` is
+  the second account is actually `tester4@example.com`; `amar@gmail.com` is
   a genuinely different user_id (`0f35f3dd-...`) with zero occurrences of
   this event. The per-account occurrence split (4 founder / 2 other) was
   also corrected from an earlier, wrong 2/3 split. Neither correction

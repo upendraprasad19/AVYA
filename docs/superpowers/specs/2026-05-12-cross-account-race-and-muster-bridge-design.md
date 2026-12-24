@@ -2,7 +2,7 @@
 
 > Date: 2026-05-12
 > Origin: APK +23 (1.0.0+23) install — founder reproduced two regressions:
-> (1) signOut as Upendra + signUp as sumit1@gmail.com showed Upendra's profile
+> (1) signOut as Upendra + signUp as tester8@example.com showed Upendra's profile
 > in Edit Profile until force-kill+reopen; (2) muster-collected injuries and
 > body-part focus never reached `userBox['profile']`.
 > Closes-diagnose: TBD on bug-id assignment.

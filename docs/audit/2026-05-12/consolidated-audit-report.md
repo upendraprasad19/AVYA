@@ -39,7 +39,7 @@
 | **G5** | **`docs/sot_registry.yaml` schema drift** — 9 column claims that don't exist live (e.g. `ai_coach_interactions.assistant_response`, `workout_log_exercises.volume_kg`, `weight_logs.logged_at`, `sleep_logs.sleep_hours`) | High (docs) | Codex live check vs information_schema |
 
 Notable Codex findings that **overlap but add detail**:
-- **H1 (Codex)** — `sumitt@gmail.com` missing `user_preferences` row. Master Audit P2 #10 hinted at thin coverage but didn't name the user.
+- **H1 (Codex)** — `tester7@example.com` missing `user_preferences` row. Master Audit P2 #10 hinted at thin coverage but didn't name the user.
 - **H2 (Codex)** — one orphan `nutrition_logs` row (id `f2c6754e...`, 78 cal snack 2026-05-03) with no `nutrition_log_items`. Master Audit had no equivalent.
 - **H4 (Codex)** — `README_RECONCILIATION_2026-05-11.md` is stale (says 53 rows, prod has 55 through 060). Master Audit didn't track migration count drift.
 
