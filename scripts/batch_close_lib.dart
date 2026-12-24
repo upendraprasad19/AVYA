@@ -70,23 +70,22 @@ List<String>? chooseRange({
 /// the session that owed the answers. `safe_commit.sh` therefore appends
 /// `<sha> <session id>` to [ownerLog] for each commit it lands.
 ///
-/// Fails towards ASKING: no session id, no log, or no recorded commit in the
-/// range all return false.
+/// Fails towards ASKING: no session id, no log, or ONE commit in the range that
+/// nobody recorded (amended, cherry-picked, made without the wrapper) return
+/// false. [rangeShas] holds no merges: git concludes those itself.
 bool ownedByAnotherSession({
   required Iterable<String> rangeShas,
   required String ownerLog,
   required String? sessionId,
 }) {
   if (sessionId == null || sessionId.isEmpty) return false;
-  final range = rangeShas.toSet();
-  var recorded = false;
+  final owners = <String, String>{};
   for (final line in ownerLog.split('\n')) {
     final parts = line.trim().split(' ');
-    if (parts.length != 2 || !range.contains(parts[0])) continue;
-    if (parts[1] == sessionId) return false;
-    recorded = true;
+    if (parts.length == 2) owners[parts[0]] = parts[1];
   }
-  return recorded;
+  return rangeShas.isNotEmpty &&
+      rangeShas.every((s) => owners[s] != null && owners[s] != sessionId);
 }
 
 /// The PRIMARY repo root, parsed from `git rev-parse --path-format=absolute

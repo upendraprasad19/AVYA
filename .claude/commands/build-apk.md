@@ -193,7 +193,7 @@ fi
 
 **Why this gate is mandatory (not skippable):** The solo-founder workflow has no PR gate
 before release — APK = the release artifact. A `main` with a failing `plan-review-record`
-check means the batch shipped without the required ×2 context-blind reviews + ground-truth
+check means the batch shipped without the required context-blind reviews + ground-truth
 audit. An APK from such a `main` distributes un-reviewed code. Gate 3.5 is the last
 enforcement point before the artifact leaves the repo.
 

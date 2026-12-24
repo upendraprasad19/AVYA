@@ -351,26 +351,31 @@ Compare with the earlier work, where:
   });
 
   group('one clean round', () {
-    test('areas that keep two rounds', () {
+    test('areas that keep two rounds, and every folder nobody listed', () {
       for (final p in [
-        'supabase/migrations/220_x.sql', 'supabase/functions/ai-proxy/index.ts', '.github/workflows/test.yml', 'CLAUDE.md',
-        'docs/blast_radius.yaml', 'pubspec.lock', 'android/app/build.gradle', 'web/index.html', 'lib/main.dart', 'lib/core/services/hive_service.dart',
-        'lib/shared/repositories/plan_engine/x.dart', 'lib/features/auth/a.dart', 'lib/features/ai_coach/a.dart', 'lib/features/onboarding/a.dart',
-        'lib/features/profile/screens/subscription_screen.dart', 'lib/shared/widgets/PaywallSheet.dart', 'lib/features/home/restore_banner.dart',
-        'scripts/check_plan_review_record_exists.dart', 'scripts/ci_already_tested.dart', 'scripts/safe_push.sh',
-        'scripts/safe_pr_merge_lib.dart', 'scripts/land_pr.dart', 'scripts/pre-commit.sh', 'scripts/setup-hooks.sh', 'scripts/_dart_bin.sh',
-        'scripts/git_safety_hook.dart', '.claude/settings.json', '.env.example', 'docs/architecture/process-invariants-detail.md',
-        'scripts/commit-msg.sh', 'scripts/prepare-commit-msg.sh', 'scripts/blast_radius_from_diff.dart', 'scripts/check_code_review_pass_exists.dart',
-        'scripts/merge_scope_lib.dart', 'scripts/version_bump_git_lib.dart',
+        'supabase/migrations/220_x.sql', 'supabase/functions/ai-proxy/index.ts', '.github/workflows/test.yml', 'CLAUDE.md', 'pubspec.lock',
+        'android/app/build.gradle', 'web/index.html', 'lib/main.dart', 'lib/app.dart', 'lib/core/services/hive_service.dart', 'assets/data/x.json',
+        'lib/shared/repositories/plan_engine/x.dart', 'lib/shared/models/x.dart', 'lib/features/auth/a.dart', 'lib/features/ai_coach/a.dart',
+        'lib/features/onboarding/a.dart', 'lib/a_new_folder/x.dart', 'scripts/check_x.dart', 'scripts/batch_close_hook.dart', '.claude/settings.json',
+        '.claude/commands/build-apk.md', '.env.example', 'backups/applied_migrations.json',
+        // rules that live in docs/
+        'docs/blast_radius.yaml', 'docs/architecture/process-invariants-detail.md', 'docs/architecture/hooks.md', 'docs/agent_brief_preamble.md',
+        // risky files inside an allowed folder
+        'lib/features/profile/screens/subscription_screen.dart', 'lib/shared/widgets/PaywallSheet.dart', 'lib/shared/widgets/pro_locked_overlay.dart',
+        'lib/features/home/restore_banner.dart', 'lib/features/profile/screens/delete_account_screen.dart',
+        'lib/features/home/widgets/referral_credit_slot.dart', 'lib/features/train/repositories/workout_repository.dart',
+        'lib/features/nutrition/services/food_sync.dart',
       ]) {
         expect(pathNeedingTwoRounds(['lib/features/train/a.dart', p]), p);
       }
     });
-    test('other areas do not; a word in a document or a test name does not count', () {
+    test('screens, texts, documents and tests do not; a word counts only at its start and only in product code', () {
       expect(
           pathNeedingTwoRounds([
-            'lib/features/train/a.dart', 'lib/features/nutrition/b.dart', 'lib/features/home/c.dart', 'lib/shared/widgets/chip.dart',
-            'scripts/build_local_indexes.dart', 'docs/plans/sync-x.md', 'test/contracts/sync_x_test.dart', 'assets/data/exercises.json',
+            'lib/features/train/a.dart', 'lib/features/nutrition/b.dart', 'lib/features/home/c.dart', 'lib/features/profile/d.dart',
+            'lib/shared/widgets/chip.dart', 'lib/core/copy/x.dart', 'lib/core/theme/x.dart', '.claude/skills/debugging/bug-classes.md',
+            'lib/features/home/display_card.dart', 'lib/features/train/async_loader.dart', 'docs/sot_registry.yaml',
+            'docs/plans/sync-x.md', 'test/contracts/sync_x_test.dart', 'integration_test/flows/login_flow.dart',
           ]),
           isNull);
     });

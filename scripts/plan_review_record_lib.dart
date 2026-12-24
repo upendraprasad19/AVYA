@@ -393,25 +393,31 @@ bool allCommitsAuthoredByDependabot(Iterable<String> authors) {
 }
 
 /// `tier: one_clean_round` (CLAUDE.md §4.12.1, founder decision 2026-12-24): one plan review is enough when it found no P0 and
-/// no P1. Not for payment, login, sync, the database, Edge Functions, the plan engine, CI and the rules themselves.
-/// Measured over 111 plans of 2026-10 to 2026-12: 20 had a clean first round, and the second found something serious in one
-/// of them, a data-sync change, which this list keeps at two.
-const List<String> _twoRoundPrefixes = <String>[
-  'supabase/', '.github/', 'android/', 'web/', 'lib/main', 'lib/core/', 'lib/shared/repositories/', 'lib/shared/services/',
-  'lib/shared/providers/', 'lib/features/auth/', 'lib/features/ai_coach/', 'lib/features/onboarding/', 'lib/features/admin/',
-  'scripts/ci/', 'scripts/ci_', 'scripts/_', 'scripts/safe_', 'scripts/land_pr', 'scripts/pre-', 'scripts/setup-hooks', 'scripts/git_safety',
-  'scripts/commit-msg', 'scripts/prepare-commit', 'scripts/blast_radius', 'scripts/check_code_review', 'scripts/merge_scope', 'scripts/version_bump',
-  '.claude/settings', '.env', 'CLAUDE.md', 'docs/architecture/process-invariants-detail.md', 'docs/blast_radius.yaml', 'pubspec.',
+/// no P1, and EVERY changed path is in one of these areas: screens and logic of the four feature folders, shared widgets, texts
+/// and theme, documents, tests. Everything else keeps two: payment, login, sync, database, Edge Functions, plan engine, app core,
+/// CI, scripts and the rules. A list of what is allowed, not of what is risky, so a new folder keeps two until somebody adds it.
+const List<String> _oneRoundPrefixes = <String>[
+  'lib/features/home/', 'lib/features/train/', 'lib/features/nutrition/', 'lib/features/profile/', 'lib/shared/widgets/', //
+  'lib/core/copy/', 'lib/core/theme/', 'docs/', 'test/', 'integration_test/', '.claude/skills/',
 ];
+
+/// Documents that ARE rules. The two registries that every batch appends to are left out on purpose.
+const List<String> _ruleDocuments = <String>[
+  'docs/blast_radius.yaml', 'docs/architecture/process-invariants-detail.md', 'docs/architecture/hooks.md', 'docs/agent_brief_preamble.md', //
+];
+
+/// Asked of product code only: inside an allowed folder these still mean payment, login, sync, stored data or the plan engine.
+/// Anchored to the start of a word, so `display` is not `pay` and `async` is not `sync`.
 final RegExp _twoRoundWords = RegExp(
-    'pay|billing|purchase|subscri|razorpay|revenuecat|sign_?in|sign_?out|login|logout|auth|sync|restore|migrat|schema|plan_engine|plan_generator|plan_review',
+    '/repositories/|(^|[^a-z])(pay|billing|purchase|subscri|razorpay|revenuecat|referral|pro_|sign_?in|sign_?out|login|logout|auth|'
+    'sync|restore|migrat|schema|delete_account|plan_engine|plan_generator)',
     caseSensitive: false);
 
-/// The first of [paths] that keeps a change at two plan reviews, or null. Words are not asked of `docs/` and `test/`.
+/// The first of [paths] that keeps a change at two plan reviews, or null.
 String? pathNeedingTwoRounds(Iterable<String> paths) {
   for (final p in paths) {
-    if (_twoRoundPrefixes.any(p.startsWith)) return p;
-    if (!p.startsWith('docs/') && !p.startsWith('test/') && _twoRoundWords.hasMatch(p)) return p;
+    if (_ruleDocuments.contains(p) || !_oneRoundPrefixes.any(p.startsWith)) return p;
+    if (p.startsWith('lib/') && _twoRoundWords.hasMatch(p)) return p;
   }
   return null;
 }
@@ -421,5 +427,5 @@ String? oneCleanRoundProblem({required String tier, required Iterable<String> pa
   if (tier == 'catastrophic') return 'a catastrophic change needs two rounds';
   if (p0 != '0' || p1 != '0') return 'it needs `round1_p0: 0` and `round1_p1: 0` (found: ${p0 ?? '<absent>'}, ${p1 ?? '<absent>'})';
   final path = pathNeedingTwoRounds(paths);
-  return path == null ? null : '$path is in an area that keeps two rounds (payment, login, sync, database, functions, plan engine, CI, rules)';
+  return path == null ? null : '$path is not in an area where one round is enough (pathNeedingTwoRounds, scripts/plan_review_record_lib.dart)';
 }

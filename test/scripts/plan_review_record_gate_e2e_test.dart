@@ -309,11 +309,11 @@ ${withBpass ? 'bpass: accepted\nbpass_review: docs/reviews/probe.md\n' : ''}${wi
     });
     test('fails when one file of the change is in an area that keeps two rounds', () {
       expect(run('one-sync', clean, extra: ['lib/core/services/sync/engine_x.dart']), isNot(0));
-      expect(lastGateOut, contains('lib/core/services/sync/engine_x.dart is in an area that keeps two rounds'));
+      expect(lastGateOut, contains('lib/core/services/sync/engine_x.dart is not in an area where one round is enough'));
     });
     test('the B-pass is still asked for at platform tier', () {
       final code = mergeAndRunGate('one-nobpass', "Merge branch 'one-nobpass'",
-          touchPath: 'scripts/run_full_suite.sh', withBpass: false, rounds: clean);
+          touchPath: 'lib/features/train/services/session_changes.dart', withBpass: false, rounds: clean);
       expect(code, isNot(0));
       expect(lastGateOut, contains('requires bpass: accepted'));
     });

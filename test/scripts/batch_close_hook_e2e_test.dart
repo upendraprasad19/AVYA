@@ -218,7 +218,7 @@ void main() {
 
   test("c4e19b: silent for a session standing in another session's worktree, "
       'and the marker is left for the session that owes the answers', () async {
-    final d = _repoWithUnpushed();
+    final d = _repoWithUnpushed(commits: 0);
     addTearDown(() => _cleanup(d));
     final root = d.path;
     for (final f in ['safe_commit.sh', '_git_lock.sh']) {
@@ -244,6 +244,13 @@ void main() {
 
     final own = await _runHook(root, stdinJson: '{"session_id":"session-a"}');
     expect(_decision(own)?['decision'], 'block');
+
+    // A commit made without the wrapper: whose it is, nobody knows, so ask.
+    File('$root/hand.txt').writeAsStringSync('hand');
+    _git(root, ['add', 'hand.txt']);
+    _git(root, ['commit', '-q', '-m', 'docs: by hand']);
+    final unknown = await _runHook(root, stdinJson: '{"session_id":"session-b"}');
+    expect(_decision(unknown)?['decision'], 'block');
   });
 
   test('stop_hook_active NEVER blocks (infinite-loop guard)', () async {

@@ -257,7 +257,9 @@ void main() async {
         final owners = File('$root/$_ownersPath');
         if (owners.existsSync()) {
           otherSessionsCommits = ownedByAnotherSession(
-            rangeShas: (_gitOut(['rev-list', ...range]) ?? '').split('\n'),
+            rangeShas: (_gitOut(['rev-list', '--no-merges', ...range]) ?? '')
+                .split('\n')
+                .where((s) => s.isNotEmpty),
             ownerLog: owners.readAsStringSync(),
             sessionId: sessionId,
           );

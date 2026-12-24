@@ -28,8 +28,8 @@
 // and byte-identical from the flag; that remains future work.
 //
 // ONE CLEAN ROUND (CLAUDE.md §4.12.1, 2026-12-24): `tier: one_clean_round` accepts
-// `review_rounds: 1` when the record also says `round1_p0: 0` and `round1_p1: 0` AND no
-// changed path is in an area that keeps two rounds (`oneCleanRoundProblem`,
+// `review_rounds: 1` when the record also says `round1_p0: 0` and `round1_p1: 0` AND every
+// changed path is in an area where one round is enough (`oneCleanRoundProblem`,
 // scripts/plan_review_record_lib.dart). The counts are self-attested like every field
 // here; the paths and the blast-radius are not. Nothing else is relaxed.
 //
@@ -795,8 +795,8 @@ String? _validateRecord(String recordPath, String rawBranch, String branch,
   if (rounds < minRounds) {
     return '$short: $recordPath: review_rounds=$rounds (need >= $minRounds'
         '${shipDarkBuild ? ' for tier: ship_dark_build' : ', or tier: ship_dark_build '
-            'for a flag-gated build-only commit (CLAUDE.md §4.12.4), or tier: one_clean_round when round 1 '
-            'found no P0 or P1 (§4.12.1)'}).';
+            'for a flag-gated build-only commit (CLAUDE.md §4.12.4), or tier: one_clean_round with '
+            'round1_p0: 0 and round1_p1: 0 when round 1 found no P0 or P1 (§4.12.1)'}).';
   }
   if (field('ground_truth_verified') != 'true') {
     return '$short: $recordPath: ground_truth_verified must be true.';

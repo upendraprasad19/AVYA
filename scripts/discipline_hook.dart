@@ -80,7 +80,7 @@ Load + apply the governing invariants FIRST — never fire a skill blind (§4.12
 - CLAUDE.md §4 process invariants for the action this skill performs;
 - the Wardroom brand soul (lib/shared/widgets/wardroom/CLAUDE.md) for ANY copy/UI/mockup work;
 - the observation → bug-history → writer/reader workflow (§4.1/§4.1.5) if this is a fix/debug skill.
-If this is /code-review or /hermes-pass: confirm the blast-radius and that the ×2 plan-review
+If this is /code-review or /hermes-pass: confirm the blast-radius and that the plan review
 already happened (§4.12). If /build-apk: from main only, explicit approval given (§4.3).''';
 
 // Post-compaction re-injection: discipline must survive the summarization.

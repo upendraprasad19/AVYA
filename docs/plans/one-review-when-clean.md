@@ -5,17 +5,17 @@ on the way. Blast radius **platform**. Execution mode (§4.12.7): **inline**. Ty
 
 ## 1. One clean round
 
-Today every plan at `account` tier or above gets two independent reviews. Measured on the 111 plans of 2026-10 to 2026-12 whose record tells the
-rounds apart: about 20 had a first round without P0 and P1; in one of these the second round found something serious (a data-sync change).
-So roughly one second review in five can go.
+Today every plan at `account` tier or above gets two independent reviews. Counted by hand on the 111 plans of 2026-10 to 2026-12 whose review
+log tells the rounds apart: about 20 had a first round without P0 and P1; in one of these the second round found something serious (a sync change).
 
 - The gate (`scripts/check_plan_review_record_exists.dart`) accepts `review_rounds: 1` when the record says `tier: one_clean_round`, `round1_p0: 0`
-  and `round1_p1: 0`, the merge is not catastrophic, and no changed path is in an area that keeps two.
-- The areas are decided from the paths, not by the author (`pathNeedingTwoRounds`, `scripts/plan_review_record_lib.dart`): `supabase/`, `.github/`,
-  `android/`, `web/`, `lib/core/`, shared repositories, services and providers, login, coach, onboarding, admin, the CI and landing scripts, the hooks,
-  `CLAUDE.md`, the blast-radius list, `pubspec.*`; plus words in a code path (pay, subscri, sync, restore, auth, migrat, plan_engine, ...).
-  The words are not asked of `docs/` and `test/`.
-- Paths are the full diff of the merge against its first parent, the same list the tier is computed from.
+  and `round1_p1: 0`, the merge is not catastrophic, and EVERY changed path is in an area where one round is enough.
+- The areas are a list of what is allowed (`pathNeedingTwoRounds`, `scripts/plan_review_record_lib.dart`): `lib/features/{home,train,nutrition,profile}/`,
+  shared widgets, texts, theme, `docs/`, tests, skills. Inside product code a repository or a name of payment, login, sync, restore, referral or
+  account deletion still needs two. The documents that are rules need two. A folder nobody listed needs two.
+- Measured on the last 157 merges on `main` that touch code: 23 have only such paths, nearly all screen work. With a clean first round in about one
+  plan of five that is a small saving; it costs nothing when it does not apply.
+- Paths are the full diff of the merge against its first parent, the same list the tier is computed from (renames give both names).
 - The counts are self-attested, like every other field. A P1 the author rejects still counts. The code review of the finished code stays as it is.
 
 What is left as it was: `ship_dark_build`, the version-bump exemption, dependabot, one record for one landing.
@@ -25,10 +25,10 @@ What is left as it was: `ship_dark_build`, the version-bump exemption, dependabo
 - Range: HEAD without `main` and `origin/main`. After a merge on `main`: HEAD without `origin/main`. No mainline: silent, as before.
 - Added reviews, subjects and the start date are read with `git log --no-merges`, so a sync brings in nobody else's files.
 - `safe_commit.sh` appends `<sha> <session id>` to `.claude/.batch_close_sessions` when `CLAUDE_CODE_SESSION_ID` is set. The hook is silent, and does not
-  write its marker, when the range holds recorded commits and none is this session's. In every doubtful case it asks.
+  write its marker, when every commit of the range (merges aside) is recorded as another session's. One commit nobody recorded, and it asks.
 - The file is gitignored and on the list of files a retirement may delete. The variable is stripped from test children.
 
-A cleared conversation has a new session id: it is asked again after its own next commit.
+A cleared conversation has a new session id: it is asked again after its own next commit, and not at all when none follows.
 
 ## 3. Not done
 
@@ -44,3 +44,7 @@ Revert the pull request; records with `one_clean_round` that landed meanwhile ar
 `gitignore_classification_test`, `spawn_env_manifest_test`.
 
 ## 6. Review log
+
+Round 1 (2026-12-24, on 061f095d0): 0 P0, 0 P1, 3 P2, 8 P3. Adopted: the list of areas turned round (it missed referral, account deletion, repositories and most
+gates); a commit nobody recorded makes the hook ask; words count at their start only (`display` is not `pay`); the write in `safe_commit.sh` is silent on a
+read-only folder; the retirement test names the new file; stale "×2" sentences; the measurement is called what it is, a count by hand.

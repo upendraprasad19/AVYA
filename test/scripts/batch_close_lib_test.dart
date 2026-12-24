@@ -287,7 +287,6 @@ void main() {
 
     test('every recorded commit in the range is another session: true', () {
       expect(owned('aaa other\nbbb third\n'), isTrue);
-      expect(owned('aaa other\n'), isTrue, reason: 'bbb is unrecorded');
     });
 
     test('one commit of mine in the range: false, in either order', () {
@@ -295,8 +294,14 @@ void main() {
       expect(owned('aaa me\nbbb other\n'), isFalse);
     });
 
-    test('nothing recorded for this range: false', () {
+    test('one commit nobody recorded: false', () {
       expect(owned(''), isFalse);
+      expect(owned('aaa other\n'), isFalse,
+          reason: 'bbb may be mine: amended, cherry-picked, made by hand');
+      expect(
+          ownedByAnotherSession(
+              rangeShas: const [], ownerLog: 'aaa other\n', sessionId: 'me'),
+          isFalse);
       expect(owned('zzz other\n'), isFalse,
           reason: 'an older batch in the same worktree says nothing here');
       expect(owned('garbage\naaa\naaa other extra\n'), isFalse);
