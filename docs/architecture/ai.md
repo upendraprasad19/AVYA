@@ -43,7 +43,7 @@ exactly the 19 legacy tools; a client declaring the capability sees 20. A second
 capability, `request_completion_tile` (coach workout parity S3), adds the FREE tool
 `requestCompletionTile`: a client declaring it sees one more, both, 21. See
 `supabase/functions/CLAUDE.md` `consume-day-swap` and
-`lib/features/ai_coach/CLAUDE.md` `coach_swap_workout_days` for the routing block
+`lib/features/ai_coach/.claude/rules/workouts.md` `coach_swap_workout_days` for the routing block
 (`day_swap_routing.ts`) and the execution-time `capability_blocked` re-check
 (`tool-loop.ts`) that defends against a model calling the tool by name without ever
 being offered it.

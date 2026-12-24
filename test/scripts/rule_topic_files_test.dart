@@ -33,14 +33,14 @@ const _generalOnly = <String, Map<String, String>>{
   },
   'lib/features/ai_coach': {
     'screens/ai_coach/quick_prompts.dart': 'no topic rule names it',
-    'screens/ai_coach/status_pill.dart': 'looks only',
+    'screens/ai_coach/status_pill.dart': 'its rule is ADR-0022 (no purchase wording without a purchase mode)',
     'screens/ai_coach/welcome_view.dart': 'no topic rule names it',
     'services/induction_service.dart': 'the onboarding commitment, no topic rule names it',
     'widgets/coach_deep_analysis_card.dart': 'no topic rule names it',
     'widgets/coach_insight_section.dart': 'no topic rule names it',
     'widgets/coach_patterns_card.dart': 'no topic rule names it',
     'widgets/coach_suggested_actions.dart': 'no topic rule names it',
-    'widgets/compass_tools_sheet.dart': 'no topic rule names it',
+    'widgets/compass_tools_sheet.dart': 'only opens the forms; the forms load their topics',
     'widgets/context_chip.dart': 'looks only',
     'widgets/prediction_card.dart': 'no topic rule names it',
   },
@@ -182,23 +182,28 @@ List<String> problemsOf(RuleFolder f,
       }
       out.add('$topic names "$why" of $file, which does not load it');
     });
-    if (!f.claudeMd.contains('| `.claude/rules/$topic` |')) out.add('CLAUDE.md does not list $topic');
+    // Only the topic's OWN index row counts: the same name elsewhere in CLAUDE.md is not an index.
+    final own = f.claudeMd
+        .split('\n')
+        .firstWhere((l) => l.startsWith('| `.claude/rules/$topic` |'), orElse: () => '');
+    if (own.isEmpty) out.add('CLAUDE.md does not list $topic');
     for (final row in RegExp(r'^\| (.+?) \| ', multiLine: true).allMatches(body)) {
       final cell = row.group(1)!;
       if (cell == 'Concept' || cell == 'Pitfall') continue;
       final names = RegExp(r'`([a-z]+(?:_[a-z]+)+)`').allMatches(cell).map((m) => m.group(1)!).toList();
       for (final n in names.isEmpty ? [cell] : names) {
-        if (!f.claudeMd.contains(n)) out.add('the index does not name "$n" of $topic');
+        if (!own.contains(n)) out.add('the index does not name "$n" of $topic');
       }
     }
     var inTests = false;
     for (final line in body.split('\n')) {
       if (line.startsWith('## ')) inTests = line.contains('Tests');
       if (inTests || !RegExp(r'^(?:- |\*\*)').hasMatch(line)) continue;
-      // A moved bullet or paragraph is found by its bold start, else by its first code name.
+      // A moved bullet or paragraph is found by its bold start, its first code name, or its first words.
       final name = RegExp(r'^(?:- )?\*\*(.+?)(?: \(.*?)?:?\*\*').firstMatch(line)?.group(1) ??
-          RegExp(r'^- [^`]*`([^`]+)`').firstMatch(line)?.group(1);
-      if (name != null && !f.claudeMd.contains(name)) out.add('the index does not name "$name" of $topic');
+          RegExp(r'^- [^`]*`([^`]+)`').firstMatch(line)?.group(1) ??
+          RegExp(r'^- ([^:(]+)').firstMatch(line)?.group(1)?.trim();
+      if (name != null && !own.contains(name)) out.add('the index does not name "$name" of $topic');
     }
     if (text.length > _maxTopicChars) out.add('$topic has ${text.length} characters');
   });
@@ -314,6 +319,16 @@ void main() {
       expect(problemsOf(_fixture(body: '| `some_concept` | writer | reader |')),
           ['the index does not name "some_concept" of one.md']);
       expect(problemsOf(_fixture(body: '| A pitfall | avoid | source |')), hasLength(1));
+    });
+    test('a name that stands elsewhere in CLAUDE.md, not in the row of its topic', () {
+      const index = '| `.claude/rules/one.md` | alpha |\n\n- `some_concept_test.dart`\n';
+      expect(problemsOf(_fixture(body: '| `some_concept` | writer | reader |', index: index)),
+          ['the index does not name "some_concept" of one.md']);
+      expect(problemsOf(_fixture(body: '- `some_concept` draws it.', index: index)),
+          ['the index does not name "some_concept" of one.md']);
+    });
+    test('a bullet without a code name', () {
+      expect(problemsOf(_fixture(body: '- Plain words (why).')), ['the index does not name "Plain words" of one.md']);
     });
     test('a paragraph that the index does not name', () {
       expect(problemsOf(_fixture(body: '- `lost_widget` draws it.')), ['the index does not name "lost_widget" of one.md']);

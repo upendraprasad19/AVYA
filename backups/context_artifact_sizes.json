@@ -24,7 +24,7 @@
     "recorded_at": "2026-12-24T15:06:51.000Z"
   },
   "lib/features/ai_coach/CLAUDE.md": {
-    "bytes": 15148,
+    "bytes": 15293,
     "recorded_at": "2026-12-24T16:33:49.000Z"
   },
   "lib/features/auth/CLAUDE.md": {
@@ -32,11 +32,11 @@
     "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "lib/features/home/CLAUDE.md": {
-    "bytes": 9762,
+    "bytes": 9840,
     "recorded_at": "2026-12-24T16:33:49.000Z"
   },
   "lib/features/nutrition/CLAUDE.md": {
-    "bytes": 9931,
+    "bytes": 10006,
     "recorded_at": "2026-12-24T16:33:49.000Z"
   },
   "lib/features/onboarding/CLAUDE.md": {

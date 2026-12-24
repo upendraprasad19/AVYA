@@ -1,6 +1,8 @@
 ---
 paths:
+  - "providers/nutrition_history_provider.dart"
   - "providers/nutrition_provider.dart"
+  - "screens/nutrition_screen.dart"
   - "services/water_day.dart"
   - "widgets/hydration_card.dart"
   - "widgets/hydration_ring_painter.dart"

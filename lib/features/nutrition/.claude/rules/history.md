@@ -8,10 +8,12 @@ paths:
   - "screens/nutrition_screen.dart"
   - "services/nutrition_history.dart"
   - "services/nutrition_history_views.dart"
+  - "services/past_meals.dart"
   - "services/protein_meal.dart"
   - "services/usual_foods_for_plan.dart"
   - "widgets/history/**"
   - "widgets/insights_section.dart"
+  - "widgets/meal_day_picker_sheet.dart"
   - "widgets/weekly_chart_card.dart"
 ---
 
