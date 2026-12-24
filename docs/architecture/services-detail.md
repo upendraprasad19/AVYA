@@ -293,7 +293,7 @@ _Moved verbatim from `lib/core/services/CLAUDE.md` (original lines 112-112, cont
 
 ## Pitfall: caller-level `recordNonFatal` + `_reportSyncFailure` double-post (full)
 
-_Added 2026-09-30 to accompany the condensed row in `lib/core/services/CLAUDE.md` (fix `b2baab45`, diagnose `f7b2c9`). Written for this file, not moved from it._
+_Added 2026-09-30 to accompany the condensed row in `lib/core/services/.claude/rules/sync-restore.md` (fix `b2baab45`, diagnose `f7b2c9`). Written for this file, not moved from it._
 
 | Pitfall | How to avoid | Source |
 |---|---|---|

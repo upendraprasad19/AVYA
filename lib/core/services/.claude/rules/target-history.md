@@ -1,6 +1,7 @@
 ---
 paths:
   - "target_history_service.dart"
+  - "body_fat_default_healer.dart"
   - "phase_progress_reconciler.dart"
   - "legacy_goal_healer.dart"
   - "sync/sync_profile.dart"

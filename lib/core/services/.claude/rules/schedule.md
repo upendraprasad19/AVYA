@@ -2,6 +2,7 @@
 paths:
   - "swap_service.dart"
   - "streak_progress_service.dart"
+  - "deload_evaluator.dart"
   - "day_swap/**"
   - "workout_schedule_read_service.dart"
   - "workout_schedule_write_service.dart"

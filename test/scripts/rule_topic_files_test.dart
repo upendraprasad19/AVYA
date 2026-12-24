@@ -82,8 +82,11 @@ bool matches(String pattern, String file) => pattern.endsWith('/**')
 /// Types, functions, getters and constants declared at top level or as a class member (at most two
 /// spaces in). Fields are left out: `userId` or `timeout` is a word, not a pointer to a file.
 Set<String> declaredNames(String source) {
-  final type = RegExp(r'^(?:(?:abstract|base|final|sealed|interface) )*(?:class|enum|mixin|extension|typedef) (\w+)');
+  final type = RegExp(r'^(?:(?:abstract|base|final|sealed|interface) )*(?:mixin class|class|enum|mixin|extension type|extension|typedef) (\w+)');
   final constant = RegExp(r'^(?:  )?(?:static )?const (?:[\w<>?, ]+ )?(\w+) =');
+  // `final xProvider = ...`, `static final instance = ...`: only at top level or static, so no plain field.
+  final value = RegExp(r'^(?:  static |export )?(?:late )?(?:final|const) (?:[\w<>?, ]+ )?(\w+)\s*(?:=|$)');
+  final sql = RegExp(r'^\s*CREATE (?:OR REPLACE )?FUNCTION (?:public\.)?(\w+)', caseSensitive: false);
   final function = RegExp(r'^(?:  )?(?! )(?!(?:return|await|throw|if|for|while|else|case|yield|assert|switch|const|new)\b)'
       r'[A-Za-z_][^=;(]*[ >?](\w+)(?:<[^(]*>)?\(');
   final getter = RegExp(r'^(?:  )?(?:static )?[A-Za-z_][^=;(]* get (\w+)\b');
@@ -91,10 +94,12 @@ Set<String> declaredNames(String source) {
   for (final line in source.split('\n')) {
     final m = type.firstMatch(line) ??
         constant.firstMatch(line) ??
+        value.firstMatch(line) ??
+        sql.firstMatch(line) ??
         getter.firstMatch(line) ??
         function.firstMatch(line);
-    // A name without a capital inside (`ensure`, `expired`) is a word too.
-    if (m != null && RegExp(r'.[A-Z]').hasMatch(m.group(1)!)) out.add(m.group(1)!);
+    // A name without a capital or underscore inside (`ensure`, `expired`) is a word too.
+    if (m != null && RegExp(r'.[A-Z_]').hasMatch(m.group(1)!)) out.add(m.group(1)!);
   }
   return out;
 }
@@ -155,6 +160,14 @@ List<String> problemsOf(RuleFolder f,
       out.add('$topic names "$why" of $file, which does not load it');
     });
     if (!f.claudeMd.contains('| `.claude/rules/$topic` |')) out.add('CLAUDE.md does not list $topic');
+    for (final row in RegExp(r'^\| (.+?) \| ', multiLine: true).allMatches(body)) {
+      final cell = row.group(1)!;
+      if (cell == 'Concept' || cell == 'Pitfall') continue;
+      final names = RegExp(r'`([a-z]+(?:_[a-z]+)+)`').allMatches(cell).map((m) => m.group(1)!).toList();
+      for (final n in names.isEmpty ? [cell] : names) {
+        if (!f.claudeMd.contains(n)) out.add('the index does not name "$n" of $topic');
+      }
+    }
     if (text.length > _maxTopicChars) out.add('$topic has ${text.length} characters');
   });
   for (final k in mentionOnly.keys) {
@@ -212,6 +225,8 @@ void main() {
   test('the folders with topic rules are found', () {
     expect(folders.keys, contains('lib/core/services'));
     expect(folders['lib/core/services']!.code.length, greaterThan(150));
+    // A folder with an entry below had topics; if they are gone, so are its rules.
+    expect(folders.keys, containsAll(_generalOnly.keys));
     expect(folders['lib/core/services']!.topics, isNotEmpty);
   });
 
@@ -262,6 +277,18 @@ void main() {
       expect(problemsOf(_fixture(index: '')), ['CLAUDE.md does not list one.md']);
       expect(problemsOf(_fixture(index: '| `.claude/rules/one.md` | a |\n| `.claude/rules/two.md` | b |\n')),
           ['CLAUDE.md lists two.md, which does not exist']);
+    });
+    test('a row that the index does not name', () {
+      expect(problemsOf(_fixture(body: '| `some_concept` | writer | reader |')),
+          ['the index does not name "some_concept" of one.md']);
+      expect(problemsOf(_fixture(body: '| A pitfall | avoid | source |')), hasLength(1));
+    });
+    test('the ways a name is declared', () {
+      expect(
+          declaredNames('final fooProvider = 1;\nmixin class MixB {}\n  static final theThing = 2;\n  final String userId;\n'
+              'const kMax = 1;\n  bool get isOn => true;\nexport const capLimit = 3;\nCREATE OR REPLACE FUNCTION public.do_it(\n'
+              '  static Future<Map<String, int>?> loadAll(\n    return callIt(\n'),
+          {'fooProvider', 'MixB', 'theThing', 'kMax', 'isOn', 'capLimit', 'do_it', 'loadAll'});
     });
     test('a file past the size at which it is cut', () {
       expect(problemsOf(_fixture(body: 'x' * 25000)), hasLength(1));

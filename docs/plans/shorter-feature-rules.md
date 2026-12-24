@@ -9,7 +9,7 @@ Board for the founder: https://claude.ai/artifact/HZLALXDvqoBKMWjtcJQaJA
 
 `lib/core/services/CLAUDE.md` is 100,457 bytes (recorded 70,971: +41.5%; every commit is blocked at +50%, 106,456). A session that opens one file there loads all of it.
 A trial that shortened every row and kept every rule came to 94 KB: the file is rules, not history. So the text is not shortened, it is loaded by topic.
-Measured after the split: a code file of the folder loads 32 KB in the median (was 100). The hubs gain nothing: `sync_service.dart` 106 KB, `sync_flags.dart` 97, `sync/sync_workout.dart` 68;
+Measured after the split: a code file of the folder loads 33 KB in the median (was 100). The hubs gain nothing: `sync_service.dart` 107 KB, `sync_flags.dart` 98, `sync/sync_workout.dart` 69;
 nearly every topic governs them.
 
 ## Mechanism
@@ -35,10 +35,10 @@ Every row, bullet and paragraph moves WHOLE and word for word. Line numbers are 
 | `payments.md` | 62, 63 |
 | `exercise-media.md`, `progress-photos.md`, `speech.md` | 99; 100; 101 |
 | `sign-out.md` | 137, 139 |
-| `sync-restore.md` | 66, 70, 73-75, 81-84, 103, 146, 153-157, 161, 164-166, 168 |
+| `sync-restore.md` | 66, 70, 73-75, 81-84, 103, 146, 154-156, 161, 164-166, 168 |
 | `telemetry.md` | 68 |
 | `coach.md` | 69, 147 |
-| stays in `CLAUDE.md` | everything else: the write pattern, push timing, coalescing, `SyncSkipIndex`, owner agreement, telemetry names (67), the wipe flag every reader consults (138), lifetime fields (150), `callFunction`, request gate, timeouts, redaction, Hive basics |
+| stays in `CLAUDE.md` | everything else: the write pattern, push timing, coalescing, `SyncSkipIndex`, owner agreement, telemetry names (67), the wipe flag every reader consults (138), lifetime fields (150), sparse jsonb maps and shared PostgREST reads (153, 157), `callFunction`, request gate, timeouts, redaction, Hive basics |
 
 The code files of a topic are the `paths:` list in the topic file itself: literal paths or `dir/**`, no other wildcard, so there is one reading of a pattern.
 
@@ -54,7 +54,7 @@ It walks every `.claude/rules` folder under `lib/` and `supabase/`, so the later
 2. every code file that a topic's text NAMES, by file name or by a type, function, getter or constant declared only in that file, matches the topic's `paths`. Exceptions (a helper every topic calls, a passing mention)
    are listed with a reason, and an exception nobody needs fails;
 3. every path is a literal path or `dir/**` and matches something (a rename fails); every topic has at least one;
-4. the index in the folder's `CLAUDE.md` and the topic files agree, both ways;
+4. the index in the folder's `CLAUDE.md` and the topic files agree, both ways, and it names every row of every topic;
 5. size: a topic at most 25,000 characters (then split it by code files), `CLAUDE.md` at most 40,000. A band per topic like the budget gate's would block one new row in a 1 KB file; `CLAUDE.md` itself stays in that gate.
 
 What it cannot see: a caller that a rule governs without naming it. For that, review 1 listed the callers of every named function; the `paths` lists include them.
@@ -99,3 +99,4 @@ First method (shorten each row): two rounds on 2026-12-24, 1 P1 and 10 P2 folded
 
 Topic split, round 1 (2026-12-24, context-blind Sonnet): 2 P1, 4 P2, 3 P3. Folded in: names of functions checked and not only file names, a size limit for topics, rows 67, 138 and 150 stay in `CLAUDE.md`, literal paths
 instead of wildcards, the `paths` lists completed from the reviewer's table of callers, 126-129 described correctly, the hubs named.
+Topic split, round 2 (on the split itself): 5 P3, converged; code review pass: 1 P2, 6 P3. See the record and the review file.

@@ -2,7 +2,7 @@
 
 Rules for Claude Code in this repository.
 
-> **Scope:** every session and every subagent loads this file, so it holds only rules that bind everywhere, one short sentence each. Reasons, incidents and measurements, mostly: `docs/architecture/process-invariants-detail.md` (§4.3, 4.4, 4.10, 4.12, 4.13), `docs/architecture/hooks.md` (§0, §7), `docs/playbook/common-pitfalls.md` (§4.9). Per-feature rules: nested `lib/.../CLAUDE.md`. Section and rule numbers are cited all over the repo: never renumber. No gate or test counts here (derive them).
+> **Scope:** every session and every subagent loads this file, so it holds only rules that bind everywhere, one short sentence each. Reasons, incidents and measurements, mostly: `docs/architecture/process-invariants-detail.md` (§4.3, 4.4, 4.10, 4.12, 4.13), `docs/architecture/hooks.md` (§0, §7), `docs/playbook/common-pitfalls.md` (§4.9). Per-feature rules: nested `lib/.../CLAUDE.md` and, by topic, `<folder>/.claude/rules/*.md`. Section and rule numbers are cited all over the repo: never renumber. No gate or test counts here (derive them).
 
 ---
 

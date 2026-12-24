@@ -875,7 +875,7 @@ Subagent investigation dispatches prepend the 12-tier checklist via `docs/agent_
 | Onboarding (stepped flow) | `lib/features/onboarding/CLAUDE.md` |
 | Auth, session, cross-account guard | `lib/features/auth/CLAUDE.md` |
 | Profile & settings | `lib/features/profile/CLAUDE.md` |
-| WriteServices, sync fan-out, Hive contracts | `lib/core/services/CLAUDE.md` |
+| WriteServices, sync fan-out, Hive contracts | `lib/core/services/CLAUDE.md`; by topic `lib/core/services/.claude/rules/<topic>.md` |
 | Plan generator V4 | `lib/shared/repositories/plan_engine/CLAUDE.md` |
 | Wardroom design system | `lib/shared/widgets/wardroom/CLAUDE.md` |
 | Edge Function deploy + AI architecture | `supabase/functions/CLAUDE.md` |
