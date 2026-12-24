@@ -3,7 +3,7 @@ bug_id: 7bd154
 date: 2026-05-12
 batch: APK Test #15.4
 status: in-progress
-symptom: After signing out as Upendra and signing up as sumit1@gmail.com on the same session, Edit Profile rendered Upendra's profile (174 cm / 77.8 kg / DOB 1988-06-30) until the app was force-killed and reopened. The Riverpod cache held the previous user's profile because providers rebuilt on the Supabase auth event before HiveUserSession.openForUser had completed swapping the box owner.
+symptom: After signing out as Upendra and signing up as tester8@example.com on the same session, Edit Profile rendered Upendra's profile (174 cm / 77.8 kg / DOB 1988-06-30) until the app was force-killed and reopened. The Riverpod cache held the previous user's profile because providers rebuilt on the Supabase auth event before HiveUserSession.openForUser had completed swapping the box owner.
 concept: cross_account_riverpod_cache_race
 sot_registry_entry: hive_user_session_owner
 writers:

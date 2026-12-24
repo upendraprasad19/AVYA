@@ -33,7 +33,7 @@
 
 - The leak that allowed Avyaansh to see Upendra's chats (OBS-5) cannot recur, even if a future contributor adds a new Hive box without scoping it.
 - Upendra-class accounts (cloud `onboarding_completed_at = NULL` but profile populated) self-heal on next sign-in instead of looping back to onboarding (OBS-3).
-- Existing test accounts (`upendra.prasad@thinkingcode.com`, `avyaaanshfit@gmail.com`) get a clean test-prep wipe so we don't carry corrupted state into verification.
+- Existing test accounts (`upendra.prasad@thinkingcode.com`, `tester2@example.com`) get a clean test-prep wipe so we don't carry corrupted state into verification.
 
 ### 3.2 Four layers (a + b + c combined per Q3)
 
@@ -122,7 +122,7 @@ Before next test cycle, run:
 
 ```sql
 DELETE FROM auth.users
-WHERE email IN ('upendra.prasad@thinkingcode.com', 'avyaaanshfit@gmail.com');
+WHERE email IN ('upendra.prasad@thinkingcode.com', 'tester2@example.com');
 ```
 
 Migration 039's `ON DELETE CASCADE` cleans `public.users` + `user_profile` + `ai_coach_interactions` + every other user-scoped table. Plus uninstall + reinstall the +5 APK on device to clear Hive.
@@ -380,7 +380,7 @@ Comparable to Test #4 batch scope. Realistic delivery: 3-4 working days for solo
 1. **Wipe Supabase test accounts:**
    ```sql
    DELETE FROM auth.users
-   WHERE email IN ('upendra.prasad@thinkingcode.com', 'avyaaanshfit@gmail.com');
+   WHERE email IN ('upendra.prasad@thinkingcode.com', 'tester2@example.com');
    ```
    Cascade-deletes via migration 039's FK chain.
 

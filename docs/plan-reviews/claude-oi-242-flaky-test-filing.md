@@ -20,7 +20,7 @@ unabridged ×2 plan-review process applies before this branch can merge to `main
 ## Scope
 
 Live founder-driven investigation of real user "Email not confirmed" reports
-(sumitk142003@gmail.com and others), root-caused via direct `curl` against the
+(tester1@example.com and others), root-caused via direct `curl` against the
 live production deployment and live reproduction on two real devices. Two bugs
 fixed, then two rounds of independent context-blind review each surfaced one
 real defect in the immediately-preceding fix, both corrected in-batch:
@@ -126,7 +126,7 @@ real defect in the immediately-preceding fix, both corrected in-batch:
    app installed — live-reproduced, separate root cause (likely Play App
    Signing certificate mismatch), tracked under OI-244, not this branch's job.
 3. Does not retroactively confirm already-unconfirmed real accounts
-   (sumitk142003@gmail.com, avyaanshfit@gmail.com, etc.) — each needs the new
+   (tester1@example.com, tester3@example.com, etc.) — each needs the new
    resend affordance (once deployed) or a manual admin confirm.
 
 ## Verdict
