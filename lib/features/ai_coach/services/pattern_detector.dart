@@ -322,7 +322,10 @@ class PatternDetector {
 
   // ── 8. Goal Drift ────────────────────────────────────────── MEDIUM
 
-  /// IF goal=fat_loss AND calories > TDEE for 4+ days this week.
+  /// IF goal=fat_loss AND calories > TDEE for 4+ days this week. Where the least
+  /// the app plans holds the target above the TDEE (a small user, or a burn
+  /// correction), a day that keeps to the target is no drift: a day counts when
+  /// it is above both (d7a3f0).
   CoachingInsight? _goalDrift() {
     final profile = _user.getProfile();
     if (profile == null) return null;
@@ -331,6 +334,8 @@ class PatternDetector {
 
     final tdee = (profile['tdee'] as num?)?.toInt() ?? 0;
     if (tdee <= 0) return null;
+    final target = (profile['daily_calories'] as num?)?.toInt() ?? 0;
+    final limit = target > tdee ? target : tdee;
 
     final now = DateTime.now();
     int daysAbove = 0;
@@ -341,7 +346,7 @@ class PatternDetector {
       final cal = _nutrition.getCaloriesForDate(dateStr);
 
       // Only count days with actual logging.
-      if (cal > 0 && cal > tdee) {
+      if (cal > 0 && cal > limit) {
         daysAbove++;
       }
     }

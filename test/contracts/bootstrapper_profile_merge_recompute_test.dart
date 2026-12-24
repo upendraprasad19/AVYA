@@ -102,4 +102,58 @@ void main() {
     expect(m['current_weight_kg'], 74);
     expect(m['daily_calories'], 2111);
   });
+
+  group('a burn correction (AS4a-3)', () {
+    // The phone: the pair and its numbers, worked out on 80 kg.
+    final phone = {
+      ..._inputs(80),
+      'burn_correction_pct': -10,
+      'burn_correction_basis': 'moderately_active|moderate|mifflin',
+    };
+    final corrected = {
+      ...phone,
+      ...recomputeDerivedTargets(phone, now: _now)!,
+    };
+    // A device that does not know it pushed the formula's calories beside it.
+    final formula = recomputeDerivedTargets(_inputs(80), now: _now)!;
+    final cloudRow = {
+      ...phone,
+      for (final k in correctedTargetKeys) k: formula[k],
+    };
+
+    test('no answer changed: the phone keeps its six numbers and nothing else',
+        () {
+      expect(corrected['daily_calories'], isNot(formula['daily_calories']));
+      final m = _merge(corrected, {...cloudRow, 'city': 'Pune', 'bmr': 1});
+      for (final k in correctedTargetKeys) {
+        expect(m[k], corrected[k], reason: k);
+      }
+      expect((m['city'], m['bmr']), ('Pune', 1));
+    });
+
+    test('a number the phone lacks is taken', () {
+      final m = _merge({...corrected}..remove('fat_grams'), cloudRow);
+      expect(m['fat_grams'], formula['fat_grams']);
+      expect(m['daily_calories'], corrected['daily_calories']);
+    });
+
+    test('an answer changed: worked out anew, with the correction', () {
+      final m = _merge(corrected, {...cloudRow, 'current_weight_kg': 74.0});
+      expect(m['daily_calories'],
+          recomputeDerivedTargets({...phone, 'current_weight_kg': 74.0},
+              now: _now)!['daily_calories']);
+    });
+
+    test('at rest (another job answer on both sides), without one, or with the '
+        'recompute off: the cloud\'s numbers', () {
+      const other = {'lifestyle_activity': 'desk_job'};
+      expect(_merge({...corrected, ...other}, {...cloudRow, ...other})
+          ['daily_calories'], formula['daily_calories']);
+      const none = {'burn_correction_pct': 0};
+      expect(_merge({...corrected, ...none}, {...cloudRow, ...none})
+          ['daily_calories'], formula['daily_calories']);
+      expect(_merge(corrected, cloudRow, recomputeDisabled: true)
+          ['daily_calories'], formula['daily_calories']);
+    });
+  });
 }

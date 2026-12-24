@@ -93,6 +93,21 @@ void main() {
       expect(r.caloriesTo, isNot(r.caloriesFrom));
     });
 
+    test('a burn correction stays, and the new numbers are worked out with it (AS4a-3)', () {
+      final plain = _profile(weight: 80, basis: 80);
+      final p = {
+        ...plain,
+        'burn_correction_pct': -10,
+        'burn_correction_basis': 'moderately_active|moderate|mifflin',
+      };
+      Map<String, dynamic> patch(Map<String, dynamic> of) => weighInTargetRefresh(of,
+              smoothedKg: 77.0, now: now, bodyFatCalcDisabled: false)
+          .patch!;
+      expect(patch(p).keys, isNot(contains(startsWith('burn_'))));
+      expect((patch(p)['tdee'] as int) / (patch(plain)['tdee'] as int),
+          closeTo(0.9, 0.001));
+    });
+
     test('a stored basis that is not a usable weight counts as absent and is re-seeded', () {
       for (final bad in <Object>[double.nan, 0, -3, '80']) {
         final p = _profile(weight: 80)..[kTargetsBasisWeightKey] = bad;

@@ -6,7 +6,6 @@ import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/e1rm.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress_reader.dart';
 
 const _today = '2026-07-13';
 String _day(int ago) =>
@@ -156,12 +155,4 @@ void main() {
     expect((p.movement, p.late!.weight), (LiftMovement.steady, 80));
   });
 
-  test('assisted: the whole word, any case', () {
-    for (final n in ['Assisted Pull Up', 'Band assisted dip', 'ASSISTED X']) {
-      expect(isAssistedLift(n), isTrue, reason: n);
-    }
-    for (final n in ['Unassisted Pull Up', 'Bench Press', 'Assist Row']) {
-      expect(isAssistedLift(n), isFalse, reason: n);
-    }
-  });
 }

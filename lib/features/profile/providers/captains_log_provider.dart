@@ -2,7 +2,8 @@
 // docs/plans/athlete-state-as2b-captains-log-screen.md, D4, D5; the weight entry:
 // athlete-state-as2b2-weight-direction.md, D1, D4; usual sleep and steps:
 // athlete-state-as2d4-bonus-entries.md, D3; lift progress:
-// athlete-state-as5a2-lift-progress.md, D5.
+// athlete-state-as5a2-lift-progress.md, D5; daily burn:
+// athlete-state-as4a1-daily-burn.md, D3.
 
 import 'dart:async';
 
@@ -29,6 +30,7 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/captains_log.dart';
 import '../services/health_habits.dart';
+import 'daily_burn_provider.dart';
 import 'goal_forecast_provider.dart';
 import 'profile_provider.dart';
 
@@ -52,7 +54,8 @@ CaptainsLogKind? debugFailCaptainsLogKind;
 /// list after every workout write; the streak number is no signal, it often
 /// stays equal). The weight entry takes its today with the trend, the others
 /// theirs from the food history, so those speak of one day; when that history
-/// cannot be read, the four that need it are `failed`. Usual sleep and steps
+/// cannot be read, the five that need it are `failed` (the burn one through
+/// `dailyBurnProvider`). Usual sleep and steps
 /// have no signal: they are read anew each time the log is built, which is when
 /// it opens and when Home looks. They and lift progress (which follows the
 /// calendar week) take today from the clock, not from the
@@ -91,11 +94,17 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
         if (view == null) throw StateError('weight trend: no forecast view');
         return weightDirectionEntry(view.trend,
             metric: UserRepository.instance.getUnitsMetric());
+      case CaptainsLogKind.dailyBurn:
+        final burn = ref.watch(dailyBurnProvider);
+        return burn == null
+            ? null
+            : dailyBurnEntry(burn.reading, floorKcal: burn.floorKcal);
       case CaptainsLogKind.loggingDays:
         return loggingDaysEntry(logging);
       case CaptainsLogKind.proteinMeal:
         final days = recentDays(history.days, history.todayKey);
-        return proteinMealEntry(proteinShortFact(days), slotProteinLine(days));
+        return proteinMealEntry(proteinShortFact(days), slotProteinLine(days),
+            fullDays: proteinFullDays(days));
       case CaptainsLogKind.favouriteFoods:
         final from = logging.fromDay, to = logging.toDay;
         if (from == null || to == null) {
@@ -133,5 +142,6 @@ void retryCaptainsLog(WidgetRef ref) {
   ref.invalidate(weightHistoryProvider);
   ref.invalidate(goalForecastProvider);
   ref.invalidate(nutritionHistoryProvider);
+  ref.invalidate(dailyBurnProvider);
   ref.invalidate(captainsLogProvider);
 }

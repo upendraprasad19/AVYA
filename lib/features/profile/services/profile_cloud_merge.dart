@@ -48,7 +48,9 @@ Map<String, dynamic> mergeCloudProfileWithTargets({
   });
   if (recomputeDisabled || !_holdsRealProfile(existing)) return merged;
   try {
-    if (!derivationInputsChangedForDialog(existing!, merged)) return merged;
+    if (!derivationInputsChangedForDialog(existing!, merged)) {
+      return merged..addAll(keepCorrectedTargets(existing, merged));
+    }
     final overlay = recomputeDerivedTargets(
       merged,
       now: now,

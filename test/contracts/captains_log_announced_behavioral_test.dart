@@ -90,13 +90,16 @@ void main() {
 
   List<CaptainsLogKind> look(ProviderContainer c) {
     c.read(captainsLogNewsProvider.notifier).check();
-    return c.read(captainsLogNewsProvider);
+    return c.read(captainsLogNewsProvider).kinds;
   }
+
+  bool introduced(ProviderContainer c) =>
+      c.read(captainsLogNewsProvider).intro;
 
   test('baseline, then news for its day over a restart, then gone', () async {
     expect(look(container()), isEmpty);
     await disk();
-    expect(box(), <String, dynamic>{}, reason: 'an empty baseline is stored');
+    expect(box(), {'intro': '2026-12-21'}, reason: 'an empty log: introduced');
 
     day(1);
     known = {_training, _weight};
@@ -108,7 +111,109 @@ void main() {
     day(2);
     expect(look(c), isEmpty, reason: 'the same app, the next day');
     expect(look(container()), isEmpty);
-    expect(box(), {'trainingDays': '2026-12-22', 'weightDirection': '2026-12-22'});
+    expect(box(), {
+      'intro': '2026-12-21',
+      'trainingDays': '2026-12-22',
+      'weightDirection': '2026-12-22',
+    });
+  });
+
+  group('the introduction of an empty log (AS4a-2)', () {
+    test('for its day, over a restart; the next day it is gone', () async {
+      final c = container();
+      expect(look(c), isEmpty);
+      expect(introduced(c), isTrue);
+      await disk();
+      final again = container();
+      look(again);
+      expect(introduced(again), isTrue, reason: 'a restart');
+      day(1);
+      for (final x in [c, container()]) {
+        look(x);
+        expect(introduced(x), isFalse);
+      }
+      expect(box(), {'intro': '2026-12-21'});
+    });
+
+    test('the X, a tap and an opened log end it for good', () async {
+      for (final end in <void Function(CaptainsLogNewsNotifier)>[
+        (n) => n.markRead(),
+        (n) => n.opened(const {}),
+      ]) {
+        await HiveService.instance.userBox.delete(CaptainsLogAnnounced.key);
+        final c = container();
+        look(c);
+        expect(introduced(c), isTrue);
+        end(c.read(captainsLogNewsProvider.notifier));
+        expect(introduced(c), isFalse);
+        await disk();
+        expect(box(), {'intro': 'read'});
+        final again = container();
+        look(again);
+        expect(introduced(again), isFalse);
+      }
+    });
+
+    test('an entry that becomes known on that day takes its place', () async {
+      final c = container();
+      look(c);
+      await disk();
+      known = {_training};
+      expect(look(c), isEmpty, reason: 'one look a day');
+      expect(introduced(c), isTrue);
+      final again = container();
+      expect(look(again), [_training]);
+      expect(introduced(again), isFalse, reason: 'one card, the news');
+      await disk();
+      expect(box(), {'intro': 'read', 'trainingDays': '2026-12-21'});
+    });
+
+    test('a log opened before the first look needs none; what is known later '
+        'is news', () async {
+      final c = container();
+      c.read(captainsLogNewsProvider.notifier).opened(const {});
+      await disk();
+      expect(box(), {'intro': 'read'});
+      look(c);
+      expect(introduced(c), isFalse);
+      await disk(); // the log is worked out anew for the next look
+      day(1);
+      known = {_training};
+      expect(look(c), [_training]);
+    });
+
+    test('not for a log that shows something, nor before the restore has '
+        'settled', () async {
+      known = {_training};
+      final c = container();
+      look(c);
+      expect(introduced(c), isFalse);
+      await disk();
+      day(1);
+      known = {};
+      look(c);
+      expect(introduced(c), isFalse, reason: 'it had something once');
+      await disk();
+      await HiveService.instance.userBox.delete(CaptainsLogAnnounced.key);
+      settled(null);
+      final early = container();
+      look(early);
+      expect(introduced(early), isFalse);
+      await disk();
+      expect(box(), isNull);
+    });
+
+    test('the next account gets its own', () async {
+      final c = container();
+      look(c);
+      await disk();
+      await HiveUserSession.openForUser(_otherUser);
+      settled(_otherUser);
+      c.read(token.notifier).set(_otherUser);
+      expect(introduced(c), isFalse, reason: 'not looked yet');
+      look(c);
+      expect(introduced(c), isTrue);
+    });
   });
 
   test('a log that came with the user is never news', () async {
@@ -164,7 +269,7 @@ void main() {
     known = {};
     look(c);
     await disk();
-    expect(box(), <String, dynamic>{});
+    expect(box(), {'intro': '2026-12-21'});
   });
 
   test('two changes in one stretch both land', () async {
@@ -176,12 +281,13 @@ void main() {
     final news = c.read(captainsLogNewsProvider.notifier);
     news.opened({_weight});
     news.markRead();
-    expect(c.read(captainsLogNewsProvider), isEmpty);
+    expect(c.read(captainsLogNewsProvider).kinds, isEmpty);
     await disk();
     expect(box(), {
       'loggingDays': 'read',
       'trainingDays': 'read',
       'weightDirection': 'read',
+      'intro': 'read',
     });
   });
 
@@ -193,12 +299,13 @@ void main() {
     final c = container();
     expect(look(c), [_training]);
     c.read(captainsLogNewsProvider.notifier).opened({_training, _weight});
-    expect(c.read(captainsLogNewsProvider), isEmpty);
+    expect(c.read(captainsLogNewsProvider).kinds, isEmpty);
     await disk();
     expect(box(), {
       'aNewerBuilds': 'x',
       'trainingDays': 'read',
       'weightDirection': 'read',
+      'intro': 'read',
     });
   });
 
@@ -211,7 +318,7 @@ void main() {
     await HiveService.instance.userBox.delete(CaptainsLogAnnounced.key);
     c.read(captainsLogNewsProvider.notifier).opened({_weight});
     await disk();
-    expect(box(), {'weightDirection': 'read'});
+    expect(box(), {'weightDirection': 'read', 'intro': 'read'});
   });
 
   test('another account: the card goes, and a late tap writes nothing',
@@ -231,7 +338,7 @@ void main() {
     await disk();
     expect(box(), isNull);
     c.read(token.notifier).set(_otherUser);
-    expect(sub.read(), isEmpty);
+    expect(sub.read().kinds, isEmpty);
     expect(look(c), isEmpty, reason: 'their own baseline');
     await disk();
     expect(box(), {'trainingDays': 'read'});
@@ -347,7 +454,7 @@ void main() {
     c.invalidate(captainsLogProvider);
     look(c);
     await disk();
-    expect(box(), <String, dynamic>{});
+    expect(box(), {'intro': '2026-12-21'});
   });
 }
 

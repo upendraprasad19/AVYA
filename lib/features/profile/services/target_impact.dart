@@ -3,6 +3,7 @@
 // goal-change-targets B3 (founder decision 2): Edit Profile tells the user, with exact numbers,
 // when a Save moved the calorie / protein targets. Pure: the screen hands in the profile snapshot
 // taken when the form OPENED and the profile after the Save's recompute.
+import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 
 /// The calorie and protein targets before and after a Save.
@@ -31,9 +32,10 @@ bool derivationInputsChangedForDialog(
   Map<dynamic, dynamic> after,
 ) {
   for (final k in derivedTargetInputKeys) {
+    if (k == kBurnCorrectionPctKey || k == kBurnCorrectionBasisKey) continue;
     if (_differs(k, before[k], after[k])) return true;
   }
-  return false;
+  return burnCorrectionDiffers(before, after);
 }
 
 bool _differs(String key, Object? a, Object? b) {

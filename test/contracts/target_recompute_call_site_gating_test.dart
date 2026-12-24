@@ -119,8 +119,9 @@ const _switchArguments = <String, int>{
   'lib/features/ai_coach/services/tool_dispatcher.dart': 1,
   'lib/features/ai_coach/widgets/diff_preview/switch_goal_diff.dart': 1,
   'lib/features/home/providers/home_provider.dart': 1,
-  'lib/features/profile/providers/profile_provider.dart': 1,
+  'lib/features/profile/providers/profile_provider.dart': 2,
   'lib/features/profile/screens/edit_profile_screen.dart': 1,
+  'lib/features/profile/services/burn_correction.dart': 1,
   'lib/features/profile/services/goal_change_patch.dart': 1,
   'lib/features/profile/services/profile_cloud_merge.dart': 1,
   _recomputeHome: 1,
@@ -181,8 +182,8 @@ void main() {
 
   // The other half of finding 7: an argument can only be OMITTED where the
   // parameter has a default. Two declarations have one (the recompute, whose
-  // seven callers are pinned above, and the adapter, whose one derivation
-  // caller is pinned here); every other declaration is `required`.
+  // seven callers are pinned above, and the adapter, whose two derivation
+  // callers are pinned here); every other declaration is `required`.
   test('only the recompute and the adapter default the switch; the adapter\'s '
       'derivation caller passes it', () {
     final decls = <String, List<String>>{};
@@ -205,6 +206,7 @@ void main() {
         'bool bodyFatCalcDisabled = false', // targetInputsFromProfile
         'bool bodyFatCalcDisabled', // _derivationInputs, positional
       ],
+      'lib/features/profile/services/burn_correction.dart': ['required bool bodyFatCalcDisabled'],
       'lib/features/profile/services/goal_change_patch.dart': ['required bool bodyFatCalcDisabled'],
       'lib/features/profile/services/profile_cloud_merge.dart': ['required bool bodyFatCalcDisabled'],
       _recomputeHome: ['bool bodyFatCalcDisabled = false'],
@@ -223,7 +225,7 @@ void main() {
             reason: '${f.path}: $c');
       }
     }
-    expect(derivationCalls, 1);
+    expect(derivationCalls, 2); // the recompute, and a burn correction's change
   });
 
   test('the switch-argument check is live', () {

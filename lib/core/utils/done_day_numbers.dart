@@ -7,6 +7,8 @@
 // - minutes: the workout log's recorded time; null when none was recorded,
 //   and the reader then prints no minutes at all (never "0 MIN").
 
+import 'assisted_lift.dart';
+
 class DoneDayNumbers {
   const DoneDayNumbers({required this.exerciseCount, required this.minutes});
   final int exerciseCount;
@@ -34,4 +36,19 @@ int? doneDayMinutes(int? durationSeconds) {
   if (durationSeconds == null || durationSeconds <= 0) return null;
   final m = (durationSeconds / 60).round();
   return m < 1 ? 1 : m;
+}
+
+/// The finished day's best lift, "Bench Press 60kg": the exercise with the most
+/// kilos, the first on a tie; null when none has a weight. The help of an
+/// assisted machine is no lift (OI-731).
+String? doneDayBestLift(Iterable<({String name, double kg})> exercises) {
+  String? best;
+  var max = 0.0;
+  for (final (:name, :kg) in exercises) {
+    if (kg > max && !isAssistedLift(name)) {
+      max = kg;
+      best = '$name ${kg.toStringAsFixed(0)}kg';
+    }
+  }
+  return best;
 }
