@@ -228,6 +228,97 @@ concepts:
     expect(File(r.record).existsSync(), isFalse);
   });
 
+  // docs/plans/push-sweep-open-pr.md: a push whose branches all have an open pull request skips the sweep.
+  group('--pushed-branches', () {
+    late String gh; // stub gh: appends its argv (one line per call) to gh.txt, then runs [body]
+    String ghCalls() => File('${r.tmp}/gh.txt').existsSync() ? File('${r.tmp}/gh.txt').readAsStringSync() : '';
+    bool flutterRan() => File(r.record).existsSync();
+
+    void stubGh({required String sh, required String bat}) {
+      if (Platform.isWindows) {
+        gh = (File('${r.tmp}/gh.bat')
+              ..writeAsStringSync('@echo off\r\necho %*>> "${r.tmp.replaceAll('/', r'\')}\\gh.txt"\r\n$bat\r\n'))
+            .path;
+      } else {
+        gh = (File('${r.tmp}/gh')..writeAsStringSync('#!/bin/sh\nprintf "%s|" "\$@" >> "${r.tmp}/gh.txt"\necho >> "${r.tmp}/gh.txt"\n$sh\n'))
+            .path;
+        runSpawn('chmod', ['+x', gh], why: 'sweep fixture: chmod +x the stub gh');
+      }
+    }
+
+    void ghAnswers(String json) => stubGh(sh: "echo '$json'", bat: 'echo $json');
+    const openPr = '[{"number":7,"baseRefName":"main","isCrossRepository":false}]';
+
+    test('an open pull request: no flutter, exit 0, the line names it', () {
+      ghAnswers(openPr);
+      final res = run(['--gh-bin', gh, '--pushed-branches=feat/a']);
+      expect(res.exitCode, 0, reason: '${res.stdout}${res.stderr}');
+      expect(res.stdout, contains('skipped -- open pull request #7'));
+      expect(flutterRan(), isFalse);
+      expect(ghCalls(), contains('--head=feat/a'));
+      expect(ghCalls(), contains('--state=open'));
+    });
+
+    test('RUN half: no pull request, a gh that fails, and a gh that is not there', () {
+      ghAnswers('[]');
+      var res = run(['--gh-bin', gh, '--pushed-branches=feat/a']);
+      expect(res.stdout, contains('running here -- feat/a has no open pull request'));
+      expect(flutterRan(), isTrue);
+
+      File(r.record).deleteSync();
+      stubGh(sh: "echo '$openPr'\nexit 1", bat: 'echo $openPr\r\nexit /b 1');
+      res = run(['--gh-bin', gh, '--pushed-branches=feat/a']);
+      expect(res.stdout, contains('gh gave no answer'), reason: 'a non-zero exit is no answer, whatever it printed');
+      expect(flutterRan(), isTrue);
+
+      File(r.record).deleteSync();
+      res = run(['--gh-bin', '${r.tmp}/no-such-gh', '--pushed-branches=feat/a']);
+      expect(res.exitCode, 0, reason: '${res.stdout}${res.stderr}');
+      expect(flutterRan(), isTrue);
+    });
+
+    test('two branches, one without a pull request: runs', () {
+      stubGh(
+          sh: "case \"\$*\" in *--head=a*) echo '$openPr';; *) echo '[]';; esac",
+          bat: 'echo %* | findstr /C:"--head=a" >nul && (echo $openPr) || (echo [])');
+      final res = run(['--gh-bin', gh, '--pushed-branches=a b']);
+      expect(flutterRan(), isTrue, reason: '${res.stdout}');
+      expect(ghCalls().trim().split('\n'), hasLength(2));
+    });
+
+    test('a gh whose own child keeps the output open is given up at the limit, and the sweep runs', () {
+      stubGh(sh: "sleep 25 &\nsleep 25", bat: 'ping -n 26 127.0.0.1 >nul');
+      final clock = Stopwatch()..start();
+      final res = run(['--gh-bin', gh, '--gh-timeout-ms', '1500', '--pushed-branches=a b']);
+      expect(res.exitCode, 0, reason: '${res.stdout}${res.stderr}');
+      expect(flutterRan(), isTrue);
+      expect(clock.elapsed, lessThan(const Duration(seconds: 20)), reason: 'one limit for all branches, not the 25 s child');
+      expect(ghCalls().trim().split('\n'), hasLength(1), reason: 'the limit is shared: no second call after it is spent');
+    });
+
+    test('a branch name is one argument, never shell text', () {
+      ghAnswers('[]');
+      run(['--gh-bin', gh, r'--pushed-branches=x;touch${IFS}pwned']);
+      expect(File('${r.dir}/pwned').existsSync(), isFalse);
+      expect(ghCalls(), contains(r'|--head=x;touch${IFS}pwned|'));
+    }, skip: Platform.isWindows ? 'the .bat stub itself needs a shell' : false);
+
+    test('gh is not asked: no branches, CONTRACT_SWEEP_ALWAYS=1, --dry-run', () {
+      ghAnswers(openPr);
+      run(['--gh-bin', gh]);
+      expect(flutterRan(), isTrue);
+      File(r.record).deleteSync();
+      run(['--gh-bin', gh, '--pushed-branches=']);
+      expect(flutterRan(), isTrue);
+      File(r.record).deleteSync();
+      run(['--gh-bin', gh, '--pushed-branches=a'], env: {'CONTRACT_SWEEP_ALWAYS': '1'});
+      expect(flutterRan(), isTrue);
+      final dry = run(['--gh-bin', gh, '--pushed-branches=a', '--dry-run']);
+      expect(dry.stdout, contains('run  test/contracts/a_test.dart'));
+      expect(ghCalls(), isEmpty);
+    });
+  });
+
   // THE OBSERVED BUG (class 2.56, 2026-10-05). The sweep runs `flutter test` with
   // CONTRACT_SWEEP_NESTED=1 and selects THIS file whenever a push changes
   // docs/sot_registry.yaml; the old per-file filter removed GIT_*, GITHUB_* and

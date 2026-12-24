@@ -120,4 +120,40 @@ void main() {
       expect(sel.unmappedChanged, ['docs/audit/2026-09-01-hermes-report.md']);
     });
   });
+
+  // docs/plans/push-sweep-open-pr.md. Skipping is the risky answer, so every row but the first group must RUN.
+  group('decidePushSweep', () {
+    String pr(int n, String base, {bool fork = false}) => '{"number":$n,"baseRefName":"$base","isCrossRepository":$fork}';
+
+    test('skips when every pushed branch has an open pull request into main or develop', () {
+      final one = decidePushSweep({'a': '[${pr(7, 'main')}]'});
+      expect(one.skip, isTrue);
+      expect(one.reason, 'open pull request #7');
+      expect(decidePushSweep({'a': '[${pr(7, 'develop')}]'}).skip, isTrue);
+      expect(decidePushSweep({'a': '[${pr(9, 'main', fork: true)},${pr(7, 'main')}]'}).reason, contains('#7'));
+      expect(decidePushSweep({'a': '[${pr(7, 'main')}]', 'b': '[${pr(8, 'main')}]'}).reason, 'open pull request #7, #8');
+    });
+
+    test('runs for no pull request, another base, or a fork with the same branch name', () {
+      expect(decidePushSweep({'a': '[]'}).skip, isFalse);
+      expect(decidePushSweep({'a': '[${pr(7, 'feature-x')}]'}).skip, isFalse);
+      expect(decidePushSweep({'a': '[${pr(7, 'main', fork: true)}]'}).skip, isFalse);
+      expect(decidePushSweep({'a': '[{"number":7,"baseRefName":"main"}]'}).skip, isFalse, reason: 'fork state unknown');
+    });
+
+    test('ONE branch without a pull request is enough to run, whatever its position', () {
+      final has = '[${pr(7, 'main')}]';
+      expect(decidePushSweep({'a': has, 'b': '[]'}).skip, isFalse);
+      expect(decidePushSweep({'a': '[]', 'b': has}).skip, isFalse);
+      expect(decidePushSweep({'a': has, 'b': null}).skip, isFalse);
+    });
+
+    test('runs on no answer, an unreadable answer or an empty map, and says so', () {
+      expect(decidePushSweep({'a': null}).reason, contains('no answer'));
+      for (final raw in ['', 'not json', '{"number":7}', '7', 'null', '[7]', '["x"]']) {
+        expect(decidePushSweep({'a': raw}).skip, isFalse, reason: raw);
+      }
+      expect(decidePushSweep({}).skip, isFalse);
+    });
+  });
 }
