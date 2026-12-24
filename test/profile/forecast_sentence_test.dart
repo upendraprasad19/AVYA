@@ -1,7 +1,5 @@
 // AS1b (OI-703): the ONE forecast sentence. Plan
 // docs/plans/athlete-state-as1b.md §4, T3.
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/weight_callout_copy.dart';
 import 'package:icanbefitter/features/profile/services/goal_forecast.dart';
@@ -154,22 +152,5 @@ void main() {
         '14 Mar 2027');
     expect(WeightCalloutCopy.dayMonthYear(DateTime.utc(2026, 12, 1)),
         '1 Dec 2026');
-  });
-
-  // Presence only (rule 21): the three "reached" strings agree until the flip
-  // of enable_one_forecast (OI-711) deletes the callout's literal and points
-  // the chart footer at the one constant.
-  test('the reached sentence equals the two strings the app prints today', () {
-    final callout = File(
-            'lib/features/profile/widgets/weight_projection_callout.dart')
-        .readAsStringSync();
-    final footer =
-        File('lib/shared/widgets/weight_trend_chart.dart').readAsStringSync();
-    // The callout writes it single-quoted with an escaped apostrophe.
-    final escaped = kGoalReachedSentence.replaceAll("'", r"\'");
-    expect(callout.contains("'$escaped'"), isTrue,
-        reason: 'the Reports callout no longer prints the reached sentence');
-    expect(footer.contains('"$kGoalReachedSentence"'), isTrue,
-        reason: 'the Home chart footer no longer prints the reached sentence');
   });
 }
