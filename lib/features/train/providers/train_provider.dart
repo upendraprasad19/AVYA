@@ -33,6 +33,7 @@ import 'package:icanbefitter/core/utils/detraining.dart';
 import 'package:icanbefitter/core/utils/done_day_numbers.dart';
 import 'package:icanbefitter/core/utils/readiness.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/asked_reps_reader.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_safety.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_show_context.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
@@ -198,6 +199,9 @@ NextTry? _learnedTry(String exerciseName, List<Map<String, dynamic>> logs) {
       beginnerNeedsReps: true,
       graded: graded,
       decayFactor: 1.0,
+      askedReps: PlanEngineFlags.prescribedRepsProgressEnabled
+          ? askedRepsOf(logs.last)
+          : null,
     );
     return NextTry(
       weight: next.weight,
