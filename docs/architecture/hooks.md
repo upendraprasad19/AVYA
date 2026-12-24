@@ -412,7 +412,8 @@ Tests: `test/scripts/local_indexes_e2e_test.dart`, `test/scripts/bug_index_stric
 ### Deliberate breaks on GitHub — `sh scripts/remote_mutants.sh <spec.json>` (2026-12-24)
 
 Rule 21 of CLAUDE.md §4.4 asks for a deliberate break ("mutant") per guard: does a test notice? Up to 90 of them run on GitHub's
-machines instead of the VPS or the laptop (free while the repository is public; the command refuses on a private one).
+machines instead of the VPS or the laptop (free while the repository is public; the command refuses on a private one). CLAUDE.md asks for it
+above 5 breaks: fewer are quicker by hand, in a copy of your own.
 
 | Topic | Detail |
 |---|---|
