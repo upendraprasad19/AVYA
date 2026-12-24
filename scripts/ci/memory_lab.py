@@ -49,7 +49,10 @@ for old, new, times in (("constant timestamptz := '2020-01-01T00:00:00Z'", "time
     assert recent.count(old) == times, old
     recent = recent.replace(old, new)
 pathlib.Path("/tmp/lab_recent.sql").write_text(recent)
-sql("-f", "/tmp/lab_recent.sql"); sql("-c", "ALTER FUNCTION public.lab_recent() SET statement_timeout = '20s'", "-c", "ALTER FUNCTION public.restore_bundle() SET statement_timeout = '20s'")
+sql("-f", "/tmp/lab_recent.sql")
+full = next(pathlib.Path(__file__).resolve().parents[2].glob("supabase/migrations/219_*.sql")).read_text(encoding="utf-8").replace("restore_bundle", "lab_full")
+pathlib.Path("/tmp/lab_full.sql").write_text(full); sql("-f", "/tmp/lab_full.sql")
+sql("-c", "ALTER FUNCTION public.lab_full() SET statement_timeout = '20s'", "-c", "ALTER FUNCTION public.lab_recent() SET statement_timeout = '20s'", "-c", "ALTER FUNCTION public.restore_bundle() SET statement_timeout = '20s'")
 for fn in ("restore_bundle", "lab_recent"):
     print("size", fn, sql("-c", f"SET ROLE authenticated; SELECT set_config('request.jwt.claims', '{{\"sub\": \"{F}\"}}', false) IS NULL; SELECT length(public.{fn}()::text); SELECT string_agg(key || ' ' || length(value::text), ', ' ORDER BY length(value::text) DESC) FROM json_each(public.{fn}()) WHERE length(value::text) > 3000").replace("\n", " "))
 print("statement:", sql("-c", f"SET ROLE authenticated; SELECT set_config('request.jwt.claims', '{{\"sub\": \"{F}\"}}', false) IS NULL; EXPLAIN (ANALYZE, BUFFERS, COSTS OFF) SELECT public.restore_bundle()").replace("\n", " | "))
@@ -117,7 +120,7 @@ def opening(plan):
 
     def one(at, req):
         time.sleep(max(0, start + at - time.monotonic()))
-        results.append((req is RELOAD or req is DIRECT, at, *call(*req[:2], req[2], ME), time.monotonic() - start))
+        results.append((req in WAYS.values(), at, *call(*req[:2], req[2], {**ME, **(req[3] if len(req) > 3 else {})}), time.monotonic() - start))
     for at, req in plan:
         threads.append(threading.Thread(target=one, args=(at, req))); threads[-1].start()
     for t in threads:
@@ -125,24 +128,12 @@ def opening(plan):
     return results
 
 
-active = "lab_full"  # what is called restore_bundle right now
-SOURCE = {"reads": None, "single trip": "lab_full", "7 days": "lab_recent", "7 days direct": "lab_recent"}
-
-
-def mode(name):
-    global active
-    if SOURCE[name] != active:
-        if active:
-            sql("-c", f"ALTER FUNCTION public.restore_bundle() RENAME TO {active}")
-        active = SOURCE[name]
-        if active:
-            sql("-c", f"ALTER FUNCTION public.{active}() RENAME TO restore_bundle")
-    want = 200 if active else 404
-    for _ in range(60):
-        sql("-c", "NOTIFY pgrst, 'reload schema'"); time.sleep(1)
-        if call("POST", "/rest/v1/rpc/restore_bundle", {}, ME)[0] == want:
-            break
-    call(*RELOAD[:2], RELOAD[2], ME); call(*LOG[:2], LOG[2], ME)  # start the workers
+# The four ways to reload. The server function takes the name of the database function from a header (patched in for the lab), so
+# nothing in the database changes between two openings.
+WAYS = {"reads": (*RELOAD, {"x-lab-fn": "lab_missing"}), "single trip": (*RELOAD, {"x-lab-fn": "lab_full"}),
+        "7 days": (*RELOAD, {"x-lab-fn": "lab_recent"}), "7 days direct": ("POST", "/rest/v1/rpc/lab_recent", {}, {})}
+# Every way takes every place, and follows every other way, equally often.
+SQUARE = ((0, 1, 3, 2), (1, 2, 0, 3), (2, 3, 1, 0), (3, 0, 2, 1))
 
 
 # Does the API take over a time limit that is set on the function? A sleep of 12 s says so.
@@ -155,32 +146,25 @@ for lim in ("", "SET statement_timeout = '25s'"):
 FEW = [(0, get(t)) for t in ("subscriptions", "rank_promotions")] + [(1, get("readiness_daily")), (1.5, RELOAD), (3, get("user_profile")), (12, get("nutrition_logs"))]
 
 
-def rounds(title, db_mb, iops, mbps, quiet_hour, scenes, names, times):
+def rounds(title, db_mb, iops, mbps, squares):
     print(f"\n===== {title}: database memory {db_mb} MB, disk {iops} operations and {mbps} MB a second")
+    sql("-c", "CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA extensions", "-c", "NOTIFY pgrst, 'reload schema'"); time.sleep(8)
+    for name, way in WAYS.items():
+        print("quiet and with room:", name, [call(*way[:3], {**ME, **way[3]}) for _ in range(3)], flush=True)
     limit(db_mb, iops, mbps)
-    table = {}
-    order = list(itertools.product(names, scenes))
-    for n in range(times):
-        # Every pair takes every place equally often: turned by one each time, and backwards every second time round.
-        turn = order[n % len(order):] + order[:n % len(order)]
-        turn = turn[::-1] if (n // len(order)) % 2 else turn
-        for place, (name, (scene, plan)) in enumerate(turn):
-            for scene, plan in ((scene, plan),):
-                mode(name)  # before every opening, not only before the first scene: the same start for all
-                cool() if quiet_hour else time.sleep(5)
-                faults = stat("db", "pgmajfault")
-                got = opening([(at, DIRECT if req is RELOAD and name == '7 days direct' else req) for at, req in plan]); r = next(x for x in got if x[0]); others = sorted(x[3] for x in got if not x[0])
-                bad = {}
-                for x in got:
-                    if not x[0] and x[2] not in (200, 201, 206):
-                        bad[str(x[2])] = bad.get(str(x[2]), 0) + 1
-                table.setdefault((scene, name), []).append((r[3] / 1000, r[2] == 200, others[len(others) // 2] / 1000, others[-1] / 1000, sum(bad.values())))
-                print(f"{scene:9} | {name:13} | place {place + 1} | reload {r[3]/1000:6.1f} s  {r[2]} {r[4]} | others: middle {others[len(others)//2]/1000:5.1f} s, slowest {others[-1]/1000:5.1f} s, failed {bad or 0} | disk faults {stat('db', 'pgmajfault') - faults} | swap {int((scopes['db'] / 'memory.swap.current').read_text()) >> 20} MB", flush=True)
-        if quiet_hour and n == 1 and sum(x[0] for x in table[(scenes[0][0], "reads")]) / 2 < 5:
-            raise SystemExit("not like the live server: the reads took under 5 s, so the limits do not bite")
-    for (scene, name), rows in table.items():
-        ok = [r[0] for r in rows if r[1]]
-        print(f"SUM {title} | {scene:9} | {name:10} | reload average {sum(ok)/max(1,len(ok)):5.1f} s, worst {max(ok or [0]):5.1f} s, {len(ok)} of {len(rows)} worked | others: middle {sum(r[2] for r in rows)/len(rows):5.1f} s, slowest {max(r[3] for r in rows):5.1f} s, failed {sum(r[4] for r in rows)}", flush=True)
+    names, table = list(WAYS), {n: [] for n in WAYS}
+    for n in range(4 * squares):
+        for place, k in enumerate(SQUARE[n % 4]):
+            name = names[k]
+            time.sleep(3); sql("-c", "SELECT extensions.pg_stat_statements_reset() IS NULL"); cool()
+            got = opening([(at, WAYS[name] if req is RELOAD else req) for at, req in FEW])
+            whole = next(x for x in got if x[0]); others = sorted(x[3] for x in got if not x[0]); bad = [x[2] for x in got if x[2] not in (200, 201, 206)]
+            row = sql("-c", "SELECT round(coalesce(sum(total_exec_time) FILTER (WHERE query LIKE '%lab_full%' OR query LIKE '%lab_recent%'), 0)), round(coalesce(sum(total_exec_time), 0)), sum(calls) FROM extensions.pg_stat_statements s JOIN pg_roles r ON r.oid = s.userid WHERE r.rolname IN ('authenticated', 'service_role', 'authenticator', 'anon')").split("|")
+            table[name].append((whole[3] / 1000, int(row[0]) / 1000, int(row[1]) / 1000, whole[2] == 200, others[len(others) // 2] / 1000, len(bad)))
+            print(f"few | {name:13} | place {place + 1} | reload {whole[3]/1000:5.1f} s {whole[2]} {whole[4]} | in the statement {int(row[0])/1000:5.1f} s | all statements {int(row[1])/1000:5.1f} s in {row[2]} calls | others middle {others[len(others)//2]/1000:4.1f} s | bad {bad or 0}", flush=True)
+    for name, rows in table.items():
+        t = sorted(x[0] for x in rows); d = sorted(x[1] for x in rows)
+        print(f"SUM {name:13} | reload average {sum(t)/len(t):5.1f} s, middle {t[len(t)//2]:5.1f}, {t[0]:.1f} to {t[-1]:.1f} | in the statement: average {sum(d)/len(d):5.1f} s, middle {d[len(d)//2]:5.1f} | all statements {sum(x[2] for x in rows)/len(rows):5.1f} s | {sum(x[3] for x in rows)} of {len(rows)} worked | others middle {sum(x[4] for x in rows)/len(rows):4.1f} s, failed {sum(x[5] for x in rows)}", flush=True)
 
 
-rounds("today's server", 170, 500, 20, True, (("few", FEW),), ("reads", "single trip", "7 days", "7 days direct"), 12)
+rounds("today's server", 170, 500, 20, 4)

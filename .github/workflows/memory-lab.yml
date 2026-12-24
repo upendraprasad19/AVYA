@@ -15,6 +15,9 @@ jobs:
       - name: Start
         run: |
           sed -i 's/BUNDLE_TIMEOUT_MS = 12_000/BUNDLE_TIMEOUT_MS = 25_000/' supabase/functions/restore-user-snapshot/restore_bundle.ts
+          sed -i 's#/rest/v1/rpc/restore_bundle`#/rest/v1/rpc/${(globalThis as any).labFn}`#' supabase/functions/restore-user-snapshot/restore_bundle.ts
+          sed -i 's#const answer = await askForBundle(#(globalThis as any).labFn = req.headers.get("x-lab-fn"); const answer = await askForBundle(#' supabase/functions/restore-user-snapshot/index.ts
+          grep -c labFn supabase/functions/restore-user-snapshot/restore_bundle.ts supabase/functions/restore-user-snapshot/index.ts
           bash scripts/ci/local_supabase.sh up
           bash scripts/ci/local_supabase.sh migrate
           A=postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
