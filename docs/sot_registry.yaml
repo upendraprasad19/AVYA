@@ -7793,14 +7793,15 @@ concepts:
         notes: |
           AS2c: no look at the Captain's Log and no note of what was announced
           before the marker is set, so restored entries are never called new.
-      - file: lib/features/profile/providers/proposals_provider.dart
+      - file: lib/features/profile/providers/own_logs_back.dart
         line_range: 1-9999
-        method: _ownLogsAreBack
+        method: ownLogsAreBack
         semantic: flag-check
         fields_read: [restoreSettledForCurrentUser]
         notes: |
-          AS5b-2: a suggestion that counts the user's logs is not raised before
-          the marker is set, so half a history is never judged.
+          AS5b-2, AS6e-1c: a suggestion that counts the user's logs is not raised,
+          and no Progress Review is asked for, before the marker is set, so half a
+          history is never judged.
       - file: lib/core/services/rank_service.dart
         line_range: 535-599
         method: rankEvaluationInputs (the write path of evaluateAndPromote)
@@ -11339,7 +11340,7 @@ concepts:
         method: GatewayRetryPlan.forTap
         notes: ONE id per tap and the cap value; the only place a call site gets either.
       - file: lib/core/services/supabase_service.dart
-        line_range: 688-832
+        line_range: 691-835
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
@@ -11363,7 +11364,7 @@ concepts:
         fields_read: [user_id, channel, model_used, replay_body, created_at]
         notes: the pure decision (fresh / replay / in_progress / refused); success = real model label and an envelope whose hash equals this input.
       - file: lib/core/services/supabase_service.dart
-        line_range: 840-846
+        line_range: 843-849
         method: isHandlerAnswered
         semantic: flag-check
         fields_read: [status, details]
@@ -22460,12 +22461,26 @@ concepts:
       - supabase/functions/progress-review/contract_test.ts
       - supabase/functions/progress-review/compose_test.ts
       - test/contracts/progress_reviews_migration_test.dart
+      - test/contracts/review_safety_parity_test.dart
+      - test/profile/progress_review_findings_test.dart
+      - test/profile/progress_review_answer_test.dart
+      - test/profile/progress_review_view_test.dart
+      - test/contracts/progress_review_app_behavioral_test.dart
+      - supabase/functions/progress-review/requests_test.ts
+      - supabase/functions/_shared/review_safety_test.ts
     description: |
       AS6c (OI-300; plan docs/plans/athlete-state-as6c-progress-review-server.md). The stored Progress Reviews: one for
       life for a free user, one per IST month for a PRO user (UNIQUE user_id, period_key). BUILT SWITCHED OFF:
-      progress-review/index.ts PROGRESS_REVIEW_BUILT = false, and serverSafety clears nobody until AS6d. The app sends
-      typed findings (contract.ts); the server orders them and writes our own sentences; no AI model. Safety is judged
-      before the stored review is read. A reduced review, one with a finding left out, or notes alone are never stored.
+      progress-review/index.ts PROGRESS_REVIEW_BUILT = false. The app sends typed findings (contract.ts); the server
+      orders them and writes our own sentences; no AI model. Safety is judged before the stored review is read: by the
+      flags the app sends and by serverSafety (AS6d-1), which asks reviewSafetyFlags, the app's rule
+      (lib/features/profile/services/review_safety.dart, port _shared/review_safety.ts, one fixture), about the server's
+      own copy of the profile and of 28 days of weigh-ins; a failed read is 503. The request is built by the app from the
+      facts of the Captain's Log (AS6e-1a, lib/features/profile/services/progress_review_findings.dart reviewMaterial and
+      reviewRequest); both sides read _shared/testdata/progress_review_requests.json. Asked for the `status`, the function
+      says the period, whether its review is written, and the stored review to show; a free user's one is written only for
+      `free_review`. The app keeps nothing of it (AS6e-1c, progress_review_answer.dart, progress_review_view.dart; both sides
+      read _shared/testdata/progress_review_answers.json). A reduced review, one with a finding left out, or notes alone are never stored.
       test/sql/progress_reviews_local.sh proves the quota, the access and two sessions at once in docker.
     writers:
       - file: supabase/functions/progress-review/index.ts
@@ -22477,9 +22492,17 @@ concepts:
         method: readStored
         semantic: verbatim
         fields_read: [id, period_key, review, created_at]
+      - file: lib/features/profile/repositories/progress_review_repository.dart
+        line_range: 1-9999
+        method: ProgressReviewRepository.send (through the function, never the table)
+        semantic: verbatim
+        fields_read: [review, period_key, created_at]
+        notes: |
+          AS6e-1c, behind enable_progress_review. The answer is read by progress_review_answer.dart and kept nowhere on the phone.
     cloud:
       table: progress_reviews
       columns: [id, user_id, period_key, review, created_at]
+      also_reads: "user_profile (date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal) and weight_logs (date, weight_kg), in serverSafety"
     sync_methods: []
     restore_methods: []
     class_constraints: |

@@ -51,7 +51,7 @@ Run `dart run scripts/resolve_purchase_mode.dart [--purchase-mode <mode>] [--bun
 
 All gates are Dart CLI scripts. Run with `dart run scripts/<name>.dart`. Each exits 0 on pass. Failures are printed to stderr. Gates run in order — first failure stops the build (unless `--emergency-bypass` is active).
 
-**Fast-path:** pass `--from-green` to skip *re-running* the redundant gates (4 analyze, 5 full `flutter test`, 7–17/23 dart gates) when building a commit already pushed **and CI-green** — pre-push + CI just ran them on this exact SHA. Gates 1/2/2.5/3 + the clean build + Gate 13 + Gate 48 (release-signed) ALWAYS still run. See the `--from-green` section below.
+**Fast-path:** pass `--from-green` to skip *re-running* the redundant gates (4 analyze, 5 full `flutter test`, 7–17/23 dart gates) when building a commit already pushed **and CI-green** — pre-push + CI ran them on this exact content. Gates 1/2/2.5/3 + the clean build + Gate 13 + Gate 48 (release-signed) ALWAYS still run. See the `--from-green` section below.
 
 ### Gate 1 — On `main` with clean working tree (existing)
 
@@ -475,7 +475,7 @@ MD5: <hash>
 If `$ARGUMENTS` contains `--from-green`: the commit being built has already been pushed and
 verified green by CI, so the **redundant local re-run** of Gate 4 (analyze) + Gate 5 (full
 `flutter test`) + the dart gates (7–12, 14–17, 23) is skipped. Lean-workflow batch
-(2026-06-01): CI just ran these on this exact SHA (since 2026-10-10 the local pre-push suite no longer runs for a branch push, so CI on the PR/`main` is the evidence, not a local run), and the `flutter clean` build
+(2026-06-01): CI ran these on this exact content (since 2026-12-24 the unit tests of a merge may have run on its pull request only, when the job `Already tested?` proved the content the same; since 2026-10-10 the local pre-push suite no longer runs for a branch push, so CI on the PR/`main` is the evidence, not a local run), and the `flutter clean` build
 below recompiles everything regardless — a second analyze/test pass is ~7–10 min of zero new
 signal.
 
@@ -496,7 +496,7 @@ if [ "$SHA" != "$(git rev-parse origin/main 2>/dev/null)" ]; then
   # -> run the normal gates; do NOT skip.
 fi
 # 2. Best-effort CI confirmation (authoritative when gh is available).
-CI=$(gh run list --branch main --json headSha,conclusion --limit 20 \
+CI=$(gh run list --branch main --workflow "Test & Analyze" --json headSha,conclusion --limit 20 \
        --jq "[.[] | select(.headSha==\"$SHA\")][0].conclusion" 2>/dev/null || true)
 ```
 

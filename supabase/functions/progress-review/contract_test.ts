@@ -28,6 +28,8 @@ export const VALID: Record<string, Record<string, unknown>> = {
 
 const request = (findings: unknown, extra: Record<string, unknown> = {}) => ({
   contract_version: 1,
+  ask: "review",
+  for_user: "u",
   findings,
   safety_flags: [],
   ...extra,
@@ -211,4 +213,18 @@ Deno.test("the shared fixture is this catalogue (RECORD_PROGRESS_REVIEW_CONTRACT
   const text = JSON.stringify({ contract_version: CONTRACT_VERSION, safety_flags: SAFETY_FLAGS, codes: CATALOGUE }, null, 2) + "\n";
   if (Deno.env.get("RECORD_PROGRESS_REVIEW_CONTRACT") === "1") await Deno.writeTextFile(FIXTURE, text);
   assertEquals(JSON.parse(await Deno.readTextFile(FIXTURE)), JSON.parse(text));
+});
+
+Deno.test("what is asked for: one of three, and a question for the status carries no finding", () => {
+  const f = { code: "protein_even", values: {} };
+  for (const ask of ["review", "free_review"]) {
+    assertEquals(refused(request([f], { ask })), "accepted");
+    assertEquals(refused(request([], { ask })), "no_findings");
+  }
+  assertEquals(refused(request([], { ask: "status" })), "accepted");
+  assertEquals(refused(request([f], { ask: "status" })), "bad_request");
+  for (const ask of [undefined, null, "Status", ""]) assertEquals(refused(request([f], { ask })), "bad_request");
+  for (const for_user of [undefined, null, 7]) assertEquals(refused(request([f], { for_user })), "bad_request");
+  const r = parseRequest(request([], { ask: "status", for_user: "me" }), TODAY);
+  assertEquals(r.ok && [r.ask, r.forUser], ["status", "me"]);
 });

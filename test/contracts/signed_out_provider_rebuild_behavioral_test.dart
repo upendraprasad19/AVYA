@@ -516,7 +516,12 @@ const _kTokenWatchSites = <String, int>{
   // AS3a: 2 = the watch in build() + the read in decide(); 1 = the watch.
   // The first reads userBox since AS3b-1 (a case below).
   'lib/features/profile/providers/proposal_decisions_provider.dart': 2,
-  'lib/features/profile/providers/proposals_provider.dart': 2,
+  // The guard of what counts the user's own logs; no provider of its own.
+  'lib/features/profile/providers/own_logs_back.dart': 1,
+  // AS6e-1c: build() reads no box, so no `_cases()` entry
+  // (progress_review_app_behavioral_test.dart).
+  'lib/features/profile/providers/progress_review_provider.dart': 1,
+  'lib/features/profile/providers/proposals_provider.dart': 1,
   'lib/features/profile/screens/photo_then_vs_now_screen.dart': 1,
   'lib/features/profile/screens/photo_timeline_viewer.dart': 1,
   // Two providers, no box read (nothing to serve stale): no `_cases()` entry.

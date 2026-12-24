@@ -185,6 +185,14 @@ runs the same gates). See §4 process invariants for the no-deferred-failures po
   `safe_pr_merge.sh` requires green (`requiredSuccessJobs`) — passes only when every shard did. `/build-apk`
   Gate 3.5 and `reconcile_ci.dart` read no job name: they read the run-level conclusion of the whole
   `Test & Analyze` workflow, which any red shard turns red.
+  **Not run twice on `main` (2026-12-24, plan `docs/plans/main-tested-once.md`):** on a push to `main` the job `Already tested?`
+  (`scripts/ci_already_tested.dart`) asks whether the pull request ran these tests green on the same content: a merge of two
+  parents, main's old tip inside the branch, the merge's tree equal to the branch head's, one merged pull request into `main`, and its checks green
+  by the merge wrapper's own `evaluateCheckRuns`. Proven: `unit-test` and the gate are skipped, and `sweep-test` too when every sweep leg
+  really ran there. Anything else, an error or 60 seconds without an answer: they run. Every other job runs on every push. The reason
+  is in the run's summary; the repository variable `CI_ALWAYS_TEST_MAIN=1` switches it off. A pull request that changes the script or the two libraries it
+  judges with (`safe_pr_merge_lib.dart`, `land_pr_lib.dart`) needs `--allow-workflow-change`, like one that changes `.github/`. Tests: `test/scripts/ci_already_tested_test.dart`
+  and the matrix shape test.
   **Two matrices since 2026-11-24 (plan `docs/plans/2026-11-24-ci-sweep-split.md`):** the partition CLI now
   REQUIRES `--set core|sweep`. `unit-test` runs the core set (every test file not under `test/plan_generator/`,
   round-robin as above, 4 legs); the new `sweep-test` matrix (`Unit Tests sweep shard n/N`, 5 legs) runs the
@@ -400,6 +408,20 @@ Tests: `test/scripts/local_indexes_e2e_test.dart`, `test/scripts/bug_index_stric
 | **Exit codes and the last line** | 0 `merged` (or 0 `ci-green` with `--ci-only`); 1 `needs-human` (the sync stopped with paths or its `--commit` failed, someone pushed to the branch meanwhile, main moved three times or while the replay was prepared, or the PR head is not the commit that was synced and tested); 2 `refused` (a precondition; nothing changed yet); 3 `ci-failed` or `ci-timeout`; 4 `error` (internal, an unknown or missing sync result, a failed push, a signal); 5 `record-failed`; 6 `merge-refused` (the merge wrapper exited 1 and the PR is not MERGED); 7 `merge-unverified` (the wrapper exited 2 or the state could not be read). The last stdout line is always `result: <word>`, printed once from one exit point; every child line is passed through with a `sync> `, `push> `, `merge> ` or `gate> ` prefix so only that line starts with `result:`. **Never pipe it.** Unbounded phases a supervisor must know: the sync with `--commit` (it can run the full pre-commit loop), the push and the merge wrapper; only the CI wait, each fetch and each gh call have deadlines. A signal to the wrapper alone reaches only the CLI: it records the signal, lets the running child finish, deletes the scratch clone and ends `result: error` (or `merged` when the merge already landed); signal the wrapper's process group to stop the children. |
 | **Residuals** | No mutual exclusion (two landings at once, or two runs in one worktree: a lock file has no safe reclaim, OI-92): they may waste a CI wait and a hand or web-UI merge can move main (the loop re-checks, at most 3 rounds); between the last check and the merge main can still move (only a real merge queue closes that); Windows needs `sh` (Git Bash) and is untested; the replay judges only the plan-review-record gate. |
 | **Tests** | `test/scripts/land_pr_lib_test.dart` (pure decisions and the classifier against the judge), `land_pr_e2e_test.dart` (the CLI against real git with the stub protocol of `test/helpers/land_pr_fixture.dart`), `land_pr_replay_test.dart` (the real gate in throwaway repositories), `land_pr_wrapper_e2e_test.dart`, `land_pr_source_pins_test.dart`. |
+
+### Deliberate breaks on GitHub — `sh scripts/remote_mutants.sh <spec.json>` (2026-12-24)
+
+Rule 21 of CLAUDE.md §4.4 asks for a deliberate break ("mutant") per guard: does a test notice? Up to 90 of them run on GitHub's
+machines instead of the VPS or the laptop (free while the repository is public; the command refuses on a private one).
+
+| Topic | Detail |
+|---|---|
+| **Use** | Commit and push the branch, write a spec outside the work tree, run the command in the background. `{"tests": ["test/..._test.dart"], "mutants": [{"name", "file", "from", "to"}]}`; `from` must be in `file` exactly once. Every mutant runs against ALL listed tests, so list few files. The spec and the log are public. |
+| **Answer** | One line per mutant, then `result: all-caught` (exit 0), `not-all-caught` (1), `refused` (2, nothing started) or `error` (4). |
+| **What counts as caught** | The code compiles, and a test that passed on the unbroken code and under a mere comment (the control) failed twice on the broken code and passed again on the restored code. It says that a test NOTICED, not that the behaviour is protected: a test that only reads the text of the file notices as well, so a line "names <file>" asks you to look (rule 21: a source pin proves presence only). `didNotCompile`, `timedOut`, `notRun`, `noTestRan`, `notApplied` and `survived` are not proof. TypeScript is refused: a Flutter test can only read its text. |
+| **Where it runs** | `.github/workflows/mutants.yml`, one job per 15 mutants, set up like a unit-test shard (pinned by `test/contracts/mutants_workflow_shape_test.dart`). The runner `scripts/run_mutants.dart` edits the checkout it is in, so it refuses anywhere but on GitHub. |
+| **On a pull request** | One that changes the workflow or the runner runs the self-test: three mutants with known verdicts (`test/fixtures/mutants/`). |
+| **The merge** | `safe_pr_merge` judges every check on the head commit. A finished run is green whatever its verdicts or its `error`, so it proves nothing for a merge. A run still going, one somebody cancelled, or a step that broke holds the merge back; the way out is the end of the run, a re-run of it, or a new commit. |
 
 ### CI lockfile guard — the `Analyze` job fails a PR whose `pubspec.lock` `pub get` would change (OI-520, 2026-11-22)
 

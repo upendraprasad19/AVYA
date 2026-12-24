@@ -406,6 +406,9 @@ paths:
   - { glob: "scripts/data/ci_sweep_durations.json", tier: platform }
   - { glob: "scripts/ci_sweep_scope.dart", tier: platform }
   - { glob: "scripts/ci_sweep_scope_lib.dart", tier: platform }
+  # A wrong "tested" leaves main green on tests nobody ran (docs/plans/main-tested-once.md).
+  - { glob: "scripts/ci_already_tested.dart", tier: platform }
+  - { glob: "scripts/ci_already_tested_lib.dart", tier: platform }
   - { glob: "scripts/validate_audit_closure.dart", tier: platform }
   - { glob: "scripts/check_no_deferral_euphemism.dart", tier: platform }
   # The rule-22 diagnose-doc chain commit-msg.sh drives, promoted with it.
@@ -423,6 +426,12 @@ paths:
   - { glob: ".github/workflows/test.yml", tier: platform }
   # OI-632: the files that build the integration job's database, and the live job.
   - { glob: ".github/workflows/live-integration.yml", tier: platform }
+  # Deliberate breaks on GitHub (docs/plans/remote-tests.md): a wrong verdict is a false proof under rule 21.
+  - { glob: ".github/workflows/mutants.yml", tier: platform }
+  - { glob: "scripts/run_mutants.dart", tier: platform }
+  - { glob: "scripts/run_mutants_lib.dart", tier: platform }
+  - { glob: "scripts/remote_mutants.dart", tier: platform }
+  - { glob: "scripts/remote_mutants.sh", tier: platform }
   - { glob: "scripts/ci/**", tier: platform }
   - { glob: "supabase/local/**", tier: platform }
   - { glob: ".claude/settings.json", tier: platform }
@@ -464,6 +473,12 @@ paths:
   - { glob: "lib/features/profile/services/daily_burn.dart", tier: account }   # AS4a-1: the rule behind it; AS4a-4 suggests a calorie target from it
   - { glob: "lib/features/profile/services/burn_correction.dart", tier: account }   # AS4a-3: what storing a burn correction writes
   - { glob: "lib/features/profile/services/calorie_safety.dart", tier: account }   # AS4a-1: who is shown a learned calorie number (age, underweight); AS4a-4: who may be asked to eat less
+  - { glob: "lib/features/profile/services/review_safety.dart", tier: account }   # AS6d-1: who gets no goal, weight and food talk in a Progress Review
+  - { glob: "lib/features/profile/services/progress_review_findings.dart", tier: account }   # AS6e-1a: what a Progress Review says about a user, and when a free user may spend the one they have
+  - { glob: "lib/features/profile/services/progress_review_view.dart", tier: account }   # AS6e-1c: what a flagged user sees, and when the one free review can be spent
+  - { glob: "lib/features/profile/services/progress_review_answer.dart", tier: account }   # AS6e-1c: what the server's answer means
+  - { glob: "lib/features/profile/providers/progress_review_*.dart", tier: account }   # AS6e-1c: the facts and the request of a Progress Review
+  - { glob: "lib/features/profile/providers/own_logs_back.dart", tier: account }   # AS5b-2: nothing is judged from half a history
   - { glob: "lib/features/profile/services/burn_proposal.dart", tier: account }   # AS4a-4: when a calorie card comes and what it sets
   - { glob: "lib/features/profile/services/burn_correction_accepts.dart", tier: account }   # AS4a-4: the rest between cards; whose first one is free
   - { glob: "lib/features/profile/widgets/burn_correction_line.dart", tier: account }   # AS4a-4: USE THE FORMULA writes the target
