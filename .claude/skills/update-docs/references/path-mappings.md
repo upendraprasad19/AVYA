@@ -7,9 +7,9 @@
 | Changed file path glob | Target CLAUDE.md or doc |
 |---|---|
 | `lib/features/train/**` | `lib/features/train/CLAUDE.md` |
-| `lib/features/nutrition/**` | `lib/features/nutrition/CLAUDE.md` |
-| `lib/features/home/**` | `lib/features/home/CLAUDE.md` |
-| `lib/features/ai_coach/**` | `lib/features/ai_coach/CLAUDE.md` |
+| `lib/features/nutrition/**` | the topic file in `lib/features/nutrition/.claude/rules/` (index in `lib/features/nutrition/CLAUDE.md`); `CLAUDE.md` itself only for a rule the whole feature needs |
+| `lib/features/home/**` | the topic file in `lib/features/home/.claude/rules/` (index in `lib/features/home/CLAUDE.md`); `CLAUDE.md` itself only for a rule the whole feature needs |
+| `lib/features/ai_coach/**` | the topic file in `lib/features/ai_coach/.claude/rules/` (index in `lib/features/ai_coach/CLAUDE.md`); `CLAUDE.md` itself only for a rule the whole feature needs |
 | `lib/features/onboarding/**` | `lib/features/onboarding/CLAUDE.md` |
 | `lib/features/auth/**` | `lib/features/auth/CLAUDE.md` |
 | `lib/core/services/**` | the topic file in `lib/core/services/.claude/rules/` (index in `lib/core/services/CLAUDE.md`); `CLAUDE.md` itself only for a rule every service needs |

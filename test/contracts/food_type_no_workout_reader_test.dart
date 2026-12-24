@@ -2,7 +2,7 @@
 // "workout generation has no effect with the diet selected". PRESENCE ONLY
 // (a source sweep, stated): no workout-side source reads the food type. A
 // rename would evade it; the founder's rule is also stated in the plan and in
-// lib/features/nutrition/CLAUDE.md.
+// lib/features/nutrition/.claude/rules/diet-strategy.md.
 library;
 
 import 'dart:io';

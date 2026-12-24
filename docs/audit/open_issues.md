@@ -8068,9 +8068,9 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `oi-shorter-feature-rules`
 - **Found**: change 4 of the discipline work (PR 646, `docs/plans/shorter-rules.md`, "Not now")
 - **Symptom**: a session that touches a folder loads that folder's `CLAUDE.md` whole, so a fix in sync starts with about 28,000 tokens of rules, much of it history of past incidents. Slower, dearer, and the rule that matters is harder to see.
-- **Sooner than it looks**: `lib/core/services/CLAUDE.md` stands at +41.5% over its recorded size (70,971 bytes). `scripts/check_context_artifact_budget.dart` BLOCKS every commit of every session at +50% (106,456 bytes), 6 KB away. So start with this file.
-- **Fix**: changed on 2026-12-24 (`docs/plans/shorter-feature-rules.md`): shortening the text saved 6%, so the rules load BY TOPIC from `<folder>/.claude/rules/<topic>.md`, words unchanged. One file per pull request.
-- **Done**: `lib/core/services` (PR 649). **Next**: `nutrition`, `ai_coach`, `home`, `supabase/migrations`, `auth`, `onboarding`; then the four that wait. Unchanged: `wardroom`, `admin`, `lib`.
+- **Was urgent**: `lib/core/services/CLAUDE.md` stood at +41.5% over its recorded size and the size gate blocks every commit at +50%. Gone since PR 649.
+- **Fix**: changed on 2026-12-24 (`docs/plans/shorter-feature-rules.md`): shortening the text saved 6%, so the rules load BY TOPIC from `<folder>/.claude/rules/<topic>.md`, words unchanged, except names that were false (listed in the plan).
+- **Done**: `lib/core/services` (PR 649), `nutrition`, `ai_coach`, `home` (PR 651). Measured and left whole: `supabase/migrations`, `auth`, `onboarding`, `wardroom`, `admin`, `lib`. **Left**: `supabase/functions`, `profile`, `train`, `plan_engine`, each once its pull request above is merged. Ledger `docs/audit/shorter-feature-rules.closure.yaml`.
 - **Tier**: L (rule files); no app code.
 
 ## OI-743 — Load test before the store launch: 500, 2,000 and 10,000 simulated users on a copy, and the decision on the single trip (PR 626)
