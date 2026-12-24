@@ -774,12 +774,12 @@ concepts:
         semantic: aggregated
         fields_read: [total_calories, date]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1745-1805
+        line_range: 1748-1808
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1165-1189
+        line_range: 1168-1192
         method: FoodLogNotifier.deleteFoodLog (delegates to NutritionWriteService.deleteLog, OI-36)
         semantic: display-only
         fields_read: [total_calories, calories, items[], food_name (legacy flat row), name, meal_type, date]
@@ -1081,11 +1081,11 @@ concepts:
         method: FoodItem
         notes: toMap writes `unknown` only when non-empty; fromMap reads it normalised.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1079-1163
+        line_range: 1082-1166
         method: logFood
         notes: Own foods carry unknownOfCustomFoodRow(food); any other food has none.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1204-1238
+        line_range: 1207-1241
         method: updateFoodLog
         notes: A null protein/carbs/fat omits the total; statedFields reach editLog.
       - file: lib/core/services/nutrition_write_source.dart
@@ -1210,13 +1210,13 @@ concepts:
         fields_read: [name, calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, standard_serving_g]
         notes: The coach suggestMeal offers the user's own saved foods through loadSavedFoodRows and ownFoodCandidatesOf; the values of a serving are ownFoodServingValues (the app's customFoodStdFields); a blank macro is unknown, never 0.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 707-816
+        line_range: 710-819
         method: analyse
         semantic: derived
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: Reads the extras through savedFoodExtrasOf; sends use_saved_foods true.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 988-1018
+        line_range: 991-1021
         method: _saveMealOnce
         semantic: derived
         fields_read: [quantity_g, unknown]
@@ -1292,7 +1292,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1165-1202
+        line_range: 1168-1205
         method: FoodLogNotifier.deleteFoodLog + restoreFoodLog
         semantic: pass-through
         fields_read: [via box.get(logId), Hive nlog_* full map]
@@ -1302,7 +1302,7 @@ concepts:
           to NutritionWriteService.restoreFoodLog. Same provider also
           delegates DeleteNutritionLogNotifier.delete to WriteService.deleteLog.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1844-1859
+        line_range: 1847-1862
         method: DeleteNutritionLogNotifier.delete
         semantic: pass-through
         fields_read: [via NutritionWriteService.deleteLog(allowUndo: true)]
@@ -1825,7 +1825,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1874-1894
+        line_range: 1877-1897
         method: waterNumbersProvider (Provider<WaterNumbers>)
         semantic: pass-through
         fields_read: [via WaterTargetService.instance.numbers()]
@@ -1837,7 +1837,7 @@ concepts:
           edit sheet invalidates this one. Test (real writers, the day's part,
           History): water_target_refresh_behavioral_test.dart.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1896-1933
+        line_range: 1899-1936
         method: planDaysReader + waterTodayProvider + waterTargetProvider (Provider<int>)
         semantic: derived
         fields_read: [waterNumbersProvider, calendarWeekProvider (rebuild), getScheduleForDate via planTrainsOn]
@@ -1847,7 +1847,7 @@ concepts:
           nothing about). A row that cannot be read is no training day and is
           reported once a build (water_target_plan_day).
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1935-1938
+        line_range: 1938-1941
         method: waterGoalMetProvider (Provider<bool>)
         semantic: derived
         fields_read: [waterIntakeProvider, waterTargetProvider]
@@ -3329,12 +3329,12 @@ concepts:
         semantic: aggregated
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber, date, is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 290-351
+        line_range: 293-354
         method: DailyNutritionNotifier.build (per-slot bucketing)
         semantic: aggregated
         fields_read: [date, meal_type, is_saved_meal, items[]]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1745-1805
+        line_range: 1748-1808
         method: WeeklyNutritionNotifier.build
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -3505,7 +3505,7 @@ concepts:
           The only place that puts a custom_food_* key by hand. Fires
           syncCustomItemsNow and pushSnapshot after a success.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1365-1443
+        line_range: 1368-1446
         method: CustomFoodNotifier (addCustomFood + editCustomFood)
         semantic: thin delegates to the writer (no Hive access)
         notes: |
@@ -3653,7 +3653,7 @@ concepts:
         notes: |
           Reset by _onUserChanged together with the drained set.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1428-1436
+        line_range: 1431-1439
         method: CustomFoodNotifier.deleteCustomFood (+ canDeleteCustomFood)
         semantic: thin delegate to the writer
         notes: |
@@ -3742,7 +3742,7 @@ concepts:
         notes: |
           The switch is a parameter; no Hive, no network.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1438-1443
+        line_range: 1441-1446
         method: isCustomFoodLocked (CustomFoodNotifier)
         semantic: the sheet's one read of the switch
         notes: |
@@ -4655,7 +4655,7 @@ concepts:
         semantic: latest
         fields_read: [user_id, date, meal_type, items, is_saved_meal, source]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 317-317
+        line_range: 320-320
         method: whole-box walk by date (the day total that doubled)
         semantic: latest
         fields_read: [date, total_calories]
@@ -4734,7 +4734,7 @@ concepts:
         semantic: latest
         fields_read: [id, date, meal_type, rev, legacy_rev, updated_at, created_at, entries, items]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 317-317
+        line_range: 320-320
         method: whole-box walk by date (day total; nslot_ store values carry no date/meal_type, so the walk is unaffected: store_readers test)
         semantic: latest
         fields_read: [date, total_calories]
@@ -6889,7 +6889,7 @@ concepts:
       the same key. Synced to water_logs cloud table with UNIQUE(user_id, date).
     writers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 418-442
+        line_range: 421-445
         method: WaterIntakeNotifier.addWater + increment + decrement
         notes: Routes through HealthWriteService.setWaterMl (audit-2026-05-16 E.7).
       - file: lib/core/services/health_write_service.dart
@@ -6907,7 +6907,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 402-446
+        line_range: 405-449
         method: WaterIntakeNotifier.build (waterIntakeProvider)
         semantic: latest
         fields_read: [healthBox['water_ml_<istToday>'] (raw int)]
@@ -6995,7 +6995,7 @@ concepts:
     sync_methods: [_syncWaterLogs]
     restore_methods: [_restoreWaterLogs]
     ist_sites:
-      - { file: lib/features/nutrition/providers/nutrition_provider.dart, line: 401, fn: WaterIntakeNotifier.build }
+      - { file: lib/features/nutrition/providers/nutrition_provider.dart, line: 404, fn: WaterIntakeNotifier.build }
       - { file: lib/core/services/health_write_service.dart, line: 400, fn: setWaterMl }
     telemetry:
       failure_op_types: [upsert_water_log]
@@ -7012,7 +7012,7 @@ concepts:
       Hive restore uses same hash key so cross-device restores don't duplicate.
     writers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1286-1356
+        line_range: 1289-1359
         method: SavedMealsNotifier.saveMealPreset + relogSavedMeal + deleteSavedMeal (delegators — relogSavedMeal no longer bumps times_used, a8e3f1)
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 972-1123
@@ -7034,7 +7034,7 @@ concepts:
       - { file: lib/features/auth/screens/restoring_screen.dart, reason: "checks SavedMealKeyMigrator flag (config.get('saved_meal_key_migration_v1')) — not a saved_meal_* row reader; diagnose b8d5c2" }
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1248-1283
+        line_range: 1251-1286
         method: SavedMealsNotifier.build (savedMealsProvider)
         semantic: aggregated
         fields_read: [nutritionBox entries with is_saved_meal=true OR meal_*+is_template=true, times_used]
@@ -7047,7 +7047,7 @@ concepts:
         semantic: pass-through
         fields_read: [via savedMealsProvider — name, total_calories, items[], id, times_used]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 290-351
+        line_range: 293-354
         method: DailyNutritionNotifier.build (skip-filter)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -7060,7 +7060,7 @@ concepts:
         semantic: flag-check
         fields_read: [is_saved_meal]
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1799-1799
+        line_range: 1802-1802
         method: WeeklyNutritionNotifier (skip is_saved_meal)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -9668,7 +9668,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 290-351
+        line_range: 293-354
         method: DailyNutritionNotifier.build (meals groups)
         semantic: pass-through
         fields_read: [mealCardSlotOf(log), 'snack' -> 'snacks']
@@ -10283,7 +10283,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1040-1054
+        line_range: 1043-1057
         method: "AiBreakdownNotifier.saveMeal catch block"
         semantic: pass-through
         fields_read: []
@@ -11251,7 +11251,7 @@ concepts:
           legacy list — see sleep_logs concept dual-key hazard). Save
           path delegates to HealthWriteService.logSleep at line 502.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 402-543
+        line_range: 405-546
         method: WaterIntakeNotifier + UrineColorNotifier + HydrationSaveNotifier
         semantic: latest
         fields_read: [water_ml, urine_color, hydration]
