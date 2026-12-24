@@ -143,4 +143,5 @@ FoodItem relogItem(FoodItem stored) => stored.quantityG > 0
         // Programme step 6d-i: the 100 g sentinel copy keeps what the stored
         // item remembers as unknown.
         unknown: stored.unknown,
+        amountText: stored.amountText,
       );

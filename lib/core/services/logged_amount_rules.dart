@@ -23,6 +23,16 @@ final RegExp _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
 /// `1 serving` is what the app itself shows when the AI named no amount.
 const Set<String> _saysNothing = {'1 serving', '1 serving (estimated)'};
 
+/// The `quantity` of a parsed food (the AI tab's, the scan's or the coach's):
+/// asked for as text, but a model also answers with a bare number.
+String? amountTextOf(Object? quantity) => cleanAmountText(
+    quantity is num && quantity.isFinite ? amountNumber(quantity) : quantity);
+
+/// `2`, `7.5`: at most one decimal, none when it is whole.
+String amountNumber(num n) => n == n.roundToDouble()
+    ? '${n.round()}'
+    : n.toStringAsFixed(1);
+
 /// [v] as an amount to store and to show, or null. Never throws. The one rule,
 /// asked on every write and on every read.
 String? cleanAmountText(Object? v) {
