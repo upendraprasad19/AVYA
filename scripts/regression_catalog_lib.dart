@@ -106,6 +106,8 @@ const List<String> childEnvStrippedNames = <String>[
   // The one-local-full-suite lock's nesting marker (scripts/_suite_lock.sh): a child inheriting it would skip the
   // lock, so the lock's own tests would pass vacuously under scripts/run_full_suite.sh. EXACT name.
   'AVYA_SUITE_LOCK_HELD',
+  // The session that runs the tests: a child inheriting it would record fixture commits as that session's (c4e19b).
+  'CLAUDE_CODE_SESSION_ID',
   // main-tested-once: the repository variable that makes a push to main test everything (scripts/ci_already_tested.dart)
   'CI_ALWAYS_TEST_MAIN',
   // Test fixture / report re-record switches: a child inheriting one would rewrite a fixture.

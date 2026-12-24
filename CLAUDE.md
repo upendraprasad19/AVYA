@@ -267,7 +267,7 @@ Titles below are condensed. Full original rows (incident, measurements, second-o
 
 ## 5. PER-BATCH MAINTENANCE PROTOCOL
 
-> At the end of any batch that lands a commit, walk this checklist ("No update needed" is valid; each row MUST be considered). `/update-docs` walks it. **ENFORCED by a `Stop` hook** (`scripts/batch_close_hook.dart`, once per HEAD with unpushed commits): rows come back `[x]` / `[ ]` / `[?]` — **`[?]` means undetermined, NOT fine.** Content is self-attested. Kill switch `.claude/.batch_close.disabled`; its gitignored `.claude/.batch_close_state` is in `retire_worktree_lib.dart`'s `regenerableIgnoredPaths` (any tool writing a gitignored file into a worktree owes that list an entry). Detail: `docs/architecture/hooks.md`.
+> At the end of any batch that lands a commit, walk this checklist ("No update needed" is valid; each row MUST be considered). `/update-docs` walks it. **ENFORCED by a `Stop` hook** (`scripts/batch_close_hook.dart`, once per HEAD with commits of this session that are not on `main` yet): rows come back `[x]` / `[ ]` / `[?]` — **`[?]` means undetermined, NOT fine.** Content is self-attested. Kill switch `.claude/.batch_close.disabled`; its gitignored `.claude/.batch_close_state` and `.batch_close_sessions` are in `retire_worktree_lib.dart`'s `regenerableIgnoredPaths` (any tool writing a gitignored file into a worktree owes that list an entry). Detail: `docs/architecture/hooks.md`.
 
 ```
 [ ] Diagnose-doc written + validated (every bug fix; rule §4.5)
