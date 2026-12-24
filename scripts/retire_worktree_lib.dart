@@ -295,6 +295,9 @@ const regenerableIgnoredPaths = <String>[
   // the worktree permanently unretirable, and the hygiene loop §4.13 point 6
   // exists to close would have decayed silently, one worktree at a time.
   '.claude/.batch_close_state', // .gitignore:188
+  // `<sha> <session id>` lines from scripts/safe_commit.sh, read by that hook;
+  // worthless once the worktree's commits are on main (diagnose c4e19b).
+  '.claude/.batch_close_sessions',
   // The CI-reconcile queue and its rename staging file (.gitignore:86-87,
   // written by scripts/arm_ci_reconcile.sh:47-48 and reconcile_ci.dart:194-196).
   // safe_push.sh arms one line per LANDED push into the worktree it pushed

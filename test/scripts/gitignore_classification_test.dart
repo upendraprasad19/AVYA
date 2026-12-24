@@ -282,6 +282,7 @@ void main() {
       for (final p in const [
         'test/plan_generator/v4_diagnostic_output.md', // f2a9c7 / OI-128
         '.claude/.batch_close_state', // b4d7e9
+        '.claude/.batch_close_sessions', // c4e19b
         '.claude/.ci_reconcile_pending.jsonl', // a9c4f2
         '.claude/.ci_reconcile_pending.jsonl.tmp', // a9c4f2, the mirror
       ]) {

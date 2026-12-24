@@ -163,7 +163,7 @@ void main() {
     expect(dec, isNotNull);
     expect(dec!['decision'], 'block');
     expect(dec['reason'], contains('§5'));
-    expect(dec['reason'], contains('2 unpushed'));
+    expect(dec['reason'], contains('2 commit(s) not on main yet'));
   });
 
   test('SILENT on the second run at the same HEAD', () async {
@@ -176,6 +176,74 @@ void main() {
     expect(_decision(second), isNull,
         reason: 'bounded to one interruption per HEAD — otherwise every '
             'conversational turn after a commit is interrupted');
+  });
+
+  test('c4e19b: a local main that LAGS origin/main does not hand the branch '
+      "main's own commits", () async {
+    final d = _repoWithUnpushed();
+    addTearDown(() => _cleanup(d));
+    final root = d.path;
+    // The state after pull requests merged on GitHub: origin/main moved on by
+    // the two fixture commits, local main still stands at the seed.
+    _git(root, ['checkout', '-q', '-B', 'feature']);
+    _git(root, ['branch', '-f', 'main', 'HEAD~2']);
+    _git(root, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    expect(_git(root, ['rev-list', '--count', 'main..HEAD']).stdout.toString().trim(), '2',
+        reason: 'the fixture must hold the state the old range got wrong');
+
+    final none = await _runHook(root);
+    expect(_decision(none), isNull, reason: 'the branch has no commit of its own');
+
+    // One commit of its own, a doc review, and a sync that brings in another
+    // batch's fix and review: only the own commit counts.
+    Directory('$root/docs/reviews').createSync(recursive: true);
+    _git(root, ['checkout', '-q', '--detach', 'refs/remotes/origin/main']);
+    File('$root/docs/reviews/other-bpass.md').writeAsStringSync('x');
+    _git(root, ['add', '.']);
+    _git(root, ['commit', '-q', '-m', 'fix(y): somebody else']);
+    _git(root, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    _git(root, ['checkout', '-q', 'feature']);
+    File('$root/own.txt').writeAsStringSync('own');
+    _git(root, ['add', '.']);
+    _git(root, ['commit', '-q', '-m', 'docs: own']);
+    _git(root, ['merge', '-q', '--no-edit', 'refs/remotes/origin/main']);
+
+    final dec = _decision(await _runHook(root));
+    expect(dec?['decision'], 'block');
+    final reason = dec!['reason'] as String;
+    expect(reason, contains('2 commit(s) not on main yet'), reason: 'the own commit and the sync');
+    expect(reason, contains('[?] Skill self-evolution'), reason: 'the review is not this batch');
+    expect(reason, isNot(contains('feedback_*.md')), reason: 'the fix is not this batch');
+  });
+
+  test("c4e19b: silent for a session standing in another session's worktree, "
+      'and the marker is left for the session that owes the answers', () async {
+    final d = _repoWithUnpushed();
+    addTearDown(() => _cleanup(d));
+    final root = d.path;
+    for (final f in ['safe_commit.sh', '_git_lock.sh']) {
+      File('$root/scripts/$f').writeAsStringSync(
+          File('${Directory.current.path}/scripts/$f').readAsStringSync());
+    }
+    Directory('$root/.claude').createSync();
+    File('$root/more.txt').writeAsStringSync('more');
+    _git(root, ['add', 'more.txt']);
+    final c = runSpawn('sh', ['scripts/safe_commit.sh', 'docs: more'],
+        why: 'the real commit wrapper, as session-a',
+        workingDirectory: root,
+        extraEnv: const {'CLAUDE_CODE_SESSION_ID': 'session-a'},
+        allowControl: const {'CLAUDE_CODE_SESSION_ID'});
+    expect(c.exitCode, 0, reason: '${c.stdout}${c.stderr}');
+    final head = _git(root, ['rev-parse', 'HEAD']).stdout.toString().trim();
+    expect(File('$root/.claude/.batch_close_sessions').readAsStringSync(), '$head session-a\n');
+
+    final other = await _runHook(root, stdinJson: '{"session_id":"session-b"}');
+    expect(other.exitCode, 0);
+    expect(_decision(other), isNull);
+    expect(File('$root/.claude/.batch_close_state').existsSync(), isFalse);
+
+    final own = await _runHook(root, stdinJson: '{"session_id":"session-a"}');
+    expect(_decision(own)?['decision'], 'block');
   });
 
   test('stop_hook_active NEVER blocks (infinite-loop guard)', () async {

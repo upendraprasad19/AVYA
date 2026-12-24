@@ -391,3 +391,35 @@ bool allCommitsAuthoredByDependabot(Iterable<String> authors) {
       a == 'support@dependabot.com' ||
       a.endsWith('dependabot[bot]@users.noreply.github.com'));
 }
+
+/// `tier: one_clean_round` (CLAUDE.md §4.12.1, founder decision 2026-12-24): one plan review is enough when it found no P0 and
+/// no P1. Not for payment, login, sync, the database, Edge Functions, the plan engine, CI and the rules themselves.
+/// Measured over 111 plans of 2026-10 to 2026-12: 20 had a clean first round, and the second found something serious in one
+/// of them, a data-sync change, which this list keeps at two.
+const List<String> _twoRoundPrefixes = <String>[
+  'supabase/', '.github/', 'android/', 'web/', 'lib/main', 'lib/core/', 'lib/shared/repositories/', 'lib/shared/services/',
+  'lib/shared/providers/', 'lib/features/auth/', 'lib/features/ai_coach/', 'lib/features/onboarding/', 'lib/features/admin/',
+  'scripts/ci/', 'scripts/ci_', 'scripts/_', 'scripts/safe_', 'scripts/land_pr', 'scripts/pre-', 'scripts/setup-hooks', 'scripts/git_safety',
+  'scripts/commit-msg', 'scripts/prepare-commit', 'scripts/blast_radius', 'scripts/check_code_review', 'scripts/merge_scope', 'scripts/version_bump',
+  '.claude/settings', '.env', 'CLAUDE.md', 'docs/architecture/process-invariants-detail.md', 'docs/blast_radius.yaml', 'pubspec.',
+];
+final RegExp _twoRoundWords = RegExp(
+    'pay|billing|purchase|subscri|razorpay|revenuecat|sign_?in|sign_?out|login|logout|auth|sync|restore|migrat|schema|plan_engine|plan_generator|plan_review',
+    caseSensitive: false);
+
+/// The first of [paths] that keeps a change at two plan reviews, or null. Words are not asked of `docs/` and `test/`.
+String? pathNeedingTwoRounds(Iterable<String> paths) {
+  for (final p in paths) {
+    if (_twoRoundPrefixes.any(p.startsWith)) return p;
+    if (!p.startsWith('docs/') && !p.startsWith('test/') && _twoRoundWords.hasMatch(p)) return p;
+  }
+  return null;
+}
+
+/// Why a record may not use `tier: one_clean_round`, or null when it may.
+String? oneCleanRoundProblem({required String tier, required Iterable<String> paths, required String? p0, required String? p1}) {
+  if (tier == 'catastrophic') return 'a catastrophic change needs two rounds';
+  if (p0 != '0' || p1 != '0') return 'it needs `round1_p0: 0` and `round1_p1: 0` (found: ${p0 ?? '<absent>'}, ${p1 ?? '<absent>'})';
+  final path = pathNeedingTwoRounds(paths);
+  return path == null ? null : '$path is in an area that keeps two rounds (payment, login, sync, database, functions, plan engine, CI, rules)';
+}

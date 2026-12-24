@@ -41,18 +41,52 @@
 /// range detection and did not carry that fix across — the textbook
 /// guard-without-its-mirror shape, and the third instance of it in this batch.
 ///
-/// The rule: prefer the TIGHTEST range that still describes the batch.
-///   - on a feature branch  -> `main..HEAD` (this branch's own commits)
-///   - on `main` post-merge -> `main..HEAD` is empty, so `origin/main..HEAD`
+/// ⚠ `main..HEAD` ALONE IS WRONG TOO (diagnose `c4e19b`, 2026-12-24): since pull
+/// requests merge on GitHub, local `main` LAGS `origin/main`, and every commit a
+/// branch took in by syncing counted as its own. A branch with no commit was
+/// told "23 unpushed". So both mainlines are excluded, whichever is ahead.
+///
+/// The rule: prefer the TIGHTEST range that still describes the batch. The
+/// result is a list of git revision arguments.
+///   - on a feature branch  -> HEAD without `main` and `origin/main`
+///   - on `main` post-merge -> that is empty, so HEAD without `origin/main`
 ///   - neither resolvable   -> null, meaning UNKNOWN (see [BatchCloseInputs])
-String? chooseRange({
+List<String>? chooseRange({
   required bool mainExists,
-  required int commitsNotInMain,
+  required int commitsNotOnMainline,
   required bool originMainExists,
 }) {
-  if (mainExists && commitsNotInMain > 0) return 'main..HEAD';
-  if (originMainExists) return 'origin/main..HEAD';
+  if (mainExists && commitsNotOnMainline > 0) {
+    return ['HEAD', '^main', if (originMainExists) '^origin/main'];
+  }
+  if (originMainExists) return ['HEAD', '^origin/main'];
   return null;
+}
+
+/// True when the commits in the range are known to be ANOTHER session's work.
+///
+/// A session whose shell stands in a second session's worktree got that
+/// session's checklist, and its once-per-HEAD marker then silenced the hook for
+/// the session that owed the answers. `safe_commit.sh` therefore appends
+/// `<sha> <session id>` to [ownerLog] for each commit it lands.
+///
+/// Fails towards ASKING: no session id, no log, or no recorded commit in the
+/// range all return false.
+bool ownedByAnotherSession({
+  required Iterable<String> rangeShas,
+  required String ownerLog,
+  required String? sessionId,
+}) {
+  if (sessionId == null || sessionId.isEmpty) return false;
+  final range = rangeShas.toSet();
+  var recorded = false;
+  for (final line in ownerLog.split('\n')) {
+    final parts = line.trim().split(' ');
+    if (parts.length != 2 || !range.contains(parts[0])) continue;
+    if (parts[1] == sessionId) return false;
+    recorded = true;
+  }
+  return recorded;
 }
 
 /// The PRIMARY repo root, parsed from `git rev-parse --path-format=absolute
@@ -113,7 +147,8 @@ class BatchCloseVerdict {
 
 /// Inputs the hook gathers from the world, kept separate so the decision is pure.
 class BatchCloseInputs {
-  /// Commits on HEAD not on the upstream/mainline ref. 0 ⇒ nothing landed.
+  /// Commits on HEAD that are on no mainline yet, pushed to their branch or
+  /// not (the range of [chooseRange]). 0 ⇒ nothing landed.
   final int unpushedCommits;
 
   /// Current HEAD sha, or null when git could not answer.
@@ -130,6 +165,9 @@ class BatchCloseInputs {
 
   /// True when the operator kill switch file exists.
   final bool killSwitch;
+
+  /// See [ownedByAnotherSession].
+  final bool otherSessionsCommits;
 
   /// Newest mtime among the harness memory dir's `project_*.md`, or null when
   /// the directory could not be located. Null ⇒ UNVERIFIED, never "missing".
@@ -150,6 +188,7 @@ class BatchCloseInputs {
     required this.lastReportedSha,
     required this.stopHookActive,
     required this.killSwitch,
+    this.otherSessionsCommits = false,
     required this.newestRetrospective,
     required this.oldestUnpushedAt,
     required this.reviewsAdded,
@@ -185,6 +224,12 @@ BatchCloseVerdict evaluateBatchClose(BatchCloseInputs i) {
   if (i.lastReportedSha != null && i.lastReportedSha == i.headSha) {
     return const BatchCloseVerdict(
         false, 'already reported for this HEAD', quiet);
+  }
+
+  // 6. Another session's commits: its checklist, not this one's.
+  if (i.otherSessionsCommits) {
+    return const BatchCloseVerdict(
+        false, "another session's commits", quiet);
   }
 
   final rows = <ChecklistRow>[];
@@ -247,13 +292,13 @@ BatchCloseVerdict evaluateBatchClose(BatchCloseInputs i) {
     'Full-suite SCOPE stated (§4.3)',
     null,
     'UNVERIFIED — CI on the PR / main (and pre-push on a main push at >=account) '
-    'are the full-suite gates and none has run on unpushed commits. If you report '
+    'are the full-suite gates and none is known here to have run on these commits. If you report '
     'tests green, say WHICH.',
   ));
 
   return BatchCloseVerdict(
     true,
-    '${i.unpushedCommits} unpushed commit(s) — walk the §5 close-out before '
+    '${i.unpushedCommits} commit(s) not on main yet — walk the §5 close-out before '
     'ending the turn',
     rows,
   );

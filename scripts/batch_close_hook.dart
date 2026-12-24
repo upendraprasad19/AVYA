@@ -29,6 +29,8 @@ import 'dart_race_retry_lib.dart';
 
 const _statePath = '.claude/.batch_close_state';
 const _killSwitch = '.claude/.batch_close.disabled';
+// `<sha> <session id>` per line, appended by scripts/safe_commit.sh.
+const _ownersPath = '.claude/.batch_close_sessions';
 
 // _git/_gitOut mirror the twins in batch_process_telemetry.dart — fix one, check the other.
 ProcessResult? _git(List<String> args) {
@@ -54,16 +56,24 @@ String? _gitOut(List<String> args) {
 /// and no `origin/main` there is no mainline to measure a batch against, and a
 /// hook that blocked every turn in a fresh clone would be worse than one that
 /// says nothing. The behaviour is pinned by a test so it stays deliberate.
-String? _range() {
+List<String>? _range() {
   final mainExists = _gitOut(['rev-parse', '--verify', 'main']) != null;
   final originMainExists =
       _gitOut(['rev-parse', '--verify', 'origin/main']) != null;
   final notInMain = mainExists
-      ? int.tryParse(_gitOut(['rev-list', '--count', 'main..HEAD']) ?? '') ?? 0
+      ? int.tryParse(_gitOut([
+                'rev-list',
+                '--count',
+                'HEAD',
+                '^main',
+                if (originMainExists) '^origin/main',
+              ]) ??
+              '') ??
+          0
       : 0;
   return chooseRange(
     mainExists: mainExists,
-    commitsNotInMain: notInMain,
+    commitsNotOnMainline: notInMain,
     originMainExists: originMainExists,
   );
 }
@@ -176,12 +186,15 @@ Future<String?> _telemetry(String root) async {
 void main() async {
   try {
     var stopHookActive = false;
+    String? sessionId;
     try {
       final raw = await _readStdin();
       if (raw.trim().isNotEmpty) {
         final decoded = jsonDecode(raw.trim());
-        if (decoded is Map && decoded['stop_hook_active'] == true) {
-          stopHookActive = true;
+        if (decoded is Map) {
+          stopHookActive = decoded['stop_hook_active'] == true;
+          final sid = decoded['session_id'];
+          if (sid is String) sessionId = sid;
         }
       }
     } catch (_) {
@@ -195,7 +208,7 @@ void main() async {
     final headSha = _gitOut(['rev-parse', 'HEAD']);
     final count = range == null
         ? 0
-        : int.tryParse(_gitOut(['rev-list', '--count', range]) ?? '') ?? 0;
+        : int.tryParse(_gitOut(['rev-list', '--count', ...range]) ?? '') ?? 0;
 
     final stateFile = File('$root/$_statePath');
     String? lastSha;
@@ -206,12 +219,22 @@ void main() async {
     DateTime? oldestAt;
     var reviews = <String>[];
     var hasFix = false;
+    var otherSessionsCommits = false;
     if (range != null && count > 0) {
-      final iso = _gitOut(['log', '--reverse', '--format=%aI', range]);
+      final iso = _gitOut(['log', '--no-merges', '--reverse', '--format=%aI', ...range]);
       if (iso != null && iso.isNotEmpty) {
         oldestAt = DateTime.tryParse(iso.split('\n').first.trim());
       }
-      final names = _gitOut(['diff', '--name-only', '--diff-filter=A', range]);
+      // Per commit, not `git diff`: a diff cannot leave out two mainlines, and
+      // --no-merges keeps out the files a sync with main brought in.
+      final names = _gitOut([
+        'log',
+        '--no-merges',
+        '--diff-filter=A',
+        '--name-only',
+        '--format=',
+        ...range,
+      ]);
       if (names != null) {
         reviews = names
             .split('\n')
@@ -226,10 +249,22 @@ void main() async {
                 !const {'INDEX.md', 'README.md'}.contains(s.split('/').last))
             .toList();
       }
-      final subjects = _gitOut(['log', '--format=%s', range]) ?? '';
+      final subjects = _gitOut(['log', '--no-merges', '--format=%s', ...range]) ?? '';
       hasFix = subjects
           .split('\n')
           .any((s) => RegExp(r'^(fix|bug|regression)(\([^)]*\))?:').hasMatch(s.trim()));
+      try {
+        final owners = File('$root/$_ownersPath');
+        if (owners.existsSync()) {
+          otherSessionsCommits = ownedByAnotherSession(
+            rangeShas: (_gitOut(['rev-list', ...range]) ?? '').split('\n'),
+            ownerLog: owners.readAsStringSync(),
+            sessionId: sessionId,
+          );
+        }
+      } catch (_) {
+        // Unreadable: ask, as before.
+      }
     }
 
     final verdict = evaluateBatchClose(BatchCloseInputs(
@@ -238,6 +273,7 @@ void main() async {
       lastReportedSha: lastSha,
       stopHookActive: stopHookActive,
       killSwitch: File('$root/$_killSwitch').existsSync(),
+      otherSessionsCommits: otherSessionsCommits,
       newestRetrospective: _newestRetrospective(_primaryRoot()),
       oldestUnpushedAt: oldestAt,
       reviewsAdded: reviews,

@@ -54,6 +54,8 @@ const _stripped = <String>{
   'AVYA_DART_RUN_RETRY',
   // the one-local-full-suite lock's nesting marker (scripts/_suite_lock.sh, scripts/run_full_suite.sh)
   'AVYA_SUITE_LOCK_HELD',
+  // who made a commit (scripts/safe_commit.sh), for the Stop hook
+  'CLAUDE_CODE_SESSION_ID',
   // test fixture / report re-record switches (generator golden, frozen library reference, B1 and B2 gate reports)
   'RECORD_GENERATOR_GOLDEN', 'RECORD_LIBRARY_REFERENCE', 'RECORD_LIBRARY_REFERENCE_IDS', 'WRITE_CORE_LIST_REPORT',
   'WRITE_SESSION_BUDGET_REPORT', 'WRITE_REST_BY_TYPE_REPORT',

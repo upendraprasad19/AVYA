@@ -349,4 +349,41 @@ Compare with the earlier work, where:
       expect(allCommitsAuthoredByDependabot([]), isFalse);
     });
   });
+
+  group('one clean round', () {
+    test('areas that keep two rounds', () {
+      for (final p in [
+        'supabase/migrations/220_x.sql', 'supabase/functions/ai-proxy/index.ts', '.github/workflows/test.yml', 'CLAUDE.md',
+        'docs/blast_radius.yaml', 'pubspec.lock', 'android/app/build.gradle', 'web/index.html', 'lib/main.dart', 'lib/core/services/hive_service.dart',
+        'lib/shared/repositories/plan_engine/x.dart', 'lib/features/auth/a.dart', 'lib/features/ai_coach/a.dart', 'lib/features/onboarding/a.dart',
+        'lib/features/profile/screens/subscription_screen.dart', 'lib/shared/widgets/PaywallSheet.dart', 'lib/features/home/restore_banner.dart',
+        'scripts/check_plan_review_record_exists.dart', 'scripts/ci_already_tested.dart', 'scripts/safe_push.sh',
+        'scripts/safe_pr_merge_lib.dart', 'scripts/land_pr.dart', 'scripts/pre-commit.sh', 'scripts/setup-hooks.sh', 'scripts/_dart_bin.sh',
+        'scripts/git_safety_hook.dart', '.claude/settings.json', '.env.example', 'docs/architecture/process-invariants-detail.md',
+        'scripts/commit-msg.sh', 'scripts/prepare-commit-msg.sh', 'scripts/blast_radius_from_diff.dart', 'scripts/check_code_review_pass_exists.dart',
+        'scripts/merge_scope_lib.dart', 'scripts/version_bump_git_lib.dart',
+      ]) {
+        expect(pathNeedingTwoRounds(['lib/features/train/a.dart', p]), p);
+      }
+    });
+    test('other areas do not; a word in a document or a test name does not count', () {
+      expect(
+          pathNeedingTwoRounds([
+            'lib/features/train/a.dart', 'lib/features/nutrition/b.dart', 'lib/features/home/c.dart', 'lib/shared/widgets/chip.dart',
+            'scripts/build_local_indexes.dart', 'docs/plans/sync-x.md', 'test/contracts/sync_x_test.dart', 'assets/data/exercises.json',
+          ]),
+          isNull);
+    });
+    test('needs a tier below catastrophic and both counts at 0', () {
+      String? why({String tier = 'account', String? p0 = '0', String? p1 = '0'}) =>
+          oneCleanRoundProblem(tier: tier, paths: const ['lib/features/train/a.dart'], p0: p0, p1: p1);
+      expect(why(), isNull);
+      expect(why(tier: 'platform'), isNull);
+      expect(why(tier: 'catastrophic'), contains('catastrophic'));
+      expect(why(p0: '1'), isNotNull);
+      expect(why(p1: '2'), isNotNull);
+      expect(why(p0: null), contains('<absent>'));
+      expect(why(p1: null), contains('<absent>'));
+    });
+  });
 }

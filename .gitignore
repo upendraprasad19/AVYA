@@ -196,6 +196,8 @@ test/goldens/**/failures/
 # Per-machine and per-clone; committing it would make the hook silent for
 # everyone else at that sha. Kill switch lives beside it.
 .claude/.batch_close_state
+# Which session made which commit (scripts/safe_commit.sh), read by the same hook.
+.claude/.batch_close_sessions
 .claude/.batch_close.disabled
 
 # Upstream plate artwork — cloned by scripts/build_exercise_plates.py.
