@@ -1,6 +1,8 @@
 // test/contracts/contract_sweep_wired_test.dart
 //
-// Pins the OI-220 wiring of scripts/contract_sweep.dart into scripts/pre-push.sh.
+// Pins the OI-220 wiring of scripts/contract_sweep.dart into scripts/pre-push.sh. Since 2026-12-24 the runner skips a
+// push whose branches all have an open pull request; WHICH branches the hook hands over is executed in
+// test/scripts/pre_push_branch_push_skip_e2e_test.dart, the decision in contract_sweep_lib_test.dart.
 //
 // WHY A SOURCE PIN: the sweep is deliberately NOT a check_* gate (the
 // pre-commit + CI loops enumerate check_*.dart and would spawn flutter test at
@@ -32,6 +34,16 @@ void main() {
     expect(sweep, greaterThan(analyze), reason: 'the sweep runs after the unconditional analyze');
     expect(suite, greaterThan(sweep), reason: 'the sweep runs for every tier, above the full-suite block');
     expect(lines[sweep], contains(r'"$DART_BIN" run'), reason: 'resolved via _dart_bin.sh, not bare dart');
+    expect(lines[sweep], contains(r'--pushed-branches="$PUSHED_BRANCHES"'),
+        reason: 'without it the sweep never learns that the branch has an open pull request');
+  });
+
+  // PRESENCE only: on Linux Dart quotes the arguments of a shell spawn, so the e2e cannot tell the two apart; on Windows
+  // cmd.exe would read a branch name such as `x&cmd` as text to run.
+  test('gh is started without a shell, except for the .bat stub of the Windows e2e', () {
+    final code = File('scripts/contract_sweep.dart').readAsStringSync().replaceAll(RegExp(r'^\s*//.*$', multiLine: true), '');
+    expect(code, contains("environment: ghEnv, includeParentEnvironment: false, runInShell: ghBin.toLowerCase().endsWith('.bat')"));
+    expect('environment: ghEnv'.allMatches(code), hasLength(1), reason: 'one place starts gh');
   });
 
   // The sweep's `flutter test` child takes its zone from the one shared rule (diagnose
