@@ -49,21 +49,24 @@ proposed_fix: >
   not. Progress takes 2.5 kg of help away, never under 2.5 kg left; two bad days give
   2.5 back; after a break the help stays. No record, no estimated best, no best lift on
   Home, green arrow for less. The coach reads the least help with a note on what it is.
-  Kill switch disable_assisted_lift_rule. Server: the same in the PR value, the plateau
+  Kill switch disable_assisted_lift_rule; the Captain's Log leaves these lifts out also when
+  it is set, as before (and now keeps "Unassisted" and "Non-assisted" lifts). Server: the same in the PR value, the plateau
   scan and the history tool (live after five deploys, which need the founder's go).
 regression_test_planned: >
   assisted_lift_behavioral_test.dart (rows from the real writer: next phase, TRY line,
   prefill, records, flags, badges, strength history, snapshot, best lift, each also with
-  the switch off), assisted_overload_arrow_test.dart, learned_try_line_test.dart,
+  the switch off; no lookbehind in any pattern of lib/), assisted_overload_arrow_test.dart, learned_try_line_test.dart,
   assisted_lift_test.ts, getExerciseHistory_test.ts. 48 mutants:
   all but four red at once; those needed a new case (a 0 kg set logged last, twice; the arrow on a
   reduced day; a reps-only assisted lift in the history tool) and are red now.
+  After the code review 13 more for the name rule and the history tool, all red.
 impact_analysis: >
   Records shown for these three lifts disappear; earned badges stay. The app pushes the
   corrected is_pr once for a user with such rows. A phase already built keeps its numbers.
   A custom lift named "partner assisted" with real kilos is read as help: the name is all
   a row has. Volume (kilos times reps) is unchanged. weekly-recalc and future-prediction
-  read the weight too, but nothing runs them.
+  read the weight too, but nothing runs them. The "weights eased" banner after a break also
+  stands on a day with an assisted lift, whose help stays as it was (as on a day of bodyweight lifts).
   The simulated histories of titration_plateau_gate_*_test.dart count 1,603 groups with both a
   plateau and a decline, not 1,613; with the switch set the old counts return, no plan count moved.
 touched_layers_checked:

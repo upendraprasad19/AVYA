@@ -97,6 +97,18 @@ void main() {
     }
   });
 
+  test('no pattern of the app looks behind: Safari before iOS 16.4 throws', () {
+    final files = [
+      for (final f in Directory('lib').listSync(recursive: true))
+        if (f is File && f.path.endsWith('.dart')) f
+    ];
+    expect(files.length, greaterThan(500));
+    expect([
+      for (final f in files)
+        if (RegExp(r'\(\?<[!=]').hasMatch(f.readAsStringSync())) f.path
+    ], isEmpty);
+  });
+
   group('the next help', () {
     test('a good session takes 2.5 kg away, a leg lift no more', () {
       expect(_next(_help(40, 12)), (37.5, 'progress'));
@@ -167,6 +179,8 @@ void main() {
       expect(nextPhase(_pullUp), {_pullUp: 37.5});
       await off();
       expect(nextPhase(_pullUp), {_pullUp: 47.5});
+      await HiveService.instance.configBox.put(_off, false); // "not off"
+      expect(nextPhase(_pullUp), {_pullUp: 37.5});
     });
 
     test('a lift the plan names otherwise: the logged name decides', () async {

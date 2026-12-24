@@ -1,5 +1,5 @@
 {
  "_note": "OI-731. Read by _shared/assisted_lift_test.ts and test/contracts/assisted_lift_behavioral_test.dart.",
- "assisted": ["Assisted Pull Up", "Assisted Chin Up", "Assisted Chest Dip", "assisted pull-up", "Band assisted dip", "ASSISTED X", "Machine Pull Up (Assisted)", "Self-assisted Squat"],
- "not_assisted": ["Unassisted Pull Up", "Un-assisted Dip", "Non-assisted pull up", "Non assisted dip", "Nonassisted dip", "not assisted dip", "Bench Press", "Assist Row", "Assistedx", ""]
+ "assisted": ["Assisted Pull Up", "Assisted Chin Up", "Assisted Chest Dip", "assisted pull-up", "Band assisted dip", "ASSISTED X", "Machine Pull Up (Assisted)", "Self-assisted Squat", "Not assisted dip, then assisted"],
+ "not_assisted": ["Unassisted Pull Up", "Un-assisted Dip", "Non-assisted pull up", "Non assisted dip", "Nonassisted dip", "not assisted dip", "Non\u2013assisted dip", "Non\u2011assisted dip", "Un \u2212 assisted dip", "Bench Press", "Assist Row", "Assistedx", ""]
 }

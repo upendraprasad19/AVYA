@@ -247,11 +247,11 @@ Deno.test("getExerciseHistory — B-pass B4: a cut read with no session in the w
 
 // ── OI-538 Landing 4e-ii-a1: the app's volume rule (the sum over the session's sets) ─────────────────────────────
 
-const setOf = async (date: string, set_number: number, weight_kg: number, reps: number) => ({
+const setOf = async (date: string, set_number: number, weight_kg: number, reps: number, exercise_id = "Bench Press") => ({
   id: `${date}-${set_number}`,
   user_id: "u1",
   workout_log_id: await workoutLogIdForDate(date),
-  exercise_id: "Bench Press",
+  exercise_id,
   set_number,
   weight_kg,
   reps,
@@ -324,12 +324,23 @@ Deno.test("getExerciseHistory: an assisted lift has no best and no change, and s
   const over = { exercise_id: "Assisted Pull Up", exercise_name: "Assisted Pull Up", logging_type: "weight_reps" };
   const { sb } = fakeSb({
     workout_log_exercises: [
-      await row(W[20], { id: 1, weight_kg: 45, ...over }),
-      await row(W[27], { id: 2, weight_kg: 40, ...over }),
+      await row(W[13], { id: 5, weight_kg: 45, ...over }),
+      await row(W[20], { id: 1, weight_kg: 50, ...over }),
+      await row(W[27], { id: 2, weight_kg: 60, ...over }),
+    ],
+    // The summary row holds the most help of the day, here the warm-up; the hardest set is the least above 0.
+    workout_log_sets: [
+      await setOf(W[20], 1, 50, 10, "Assisted Pull Up"),
+      await setOf(W[20], 2, 45, 8, "Assisted Pull Up"),
+      await setOf(W[27], 1, 60, 12, "Assisted Pull Up"),
+      await setOf(W[27], 2, 40, 8, "Assisted Pull Up"),
+      await setOf(W[27], 3, 0, 5, "Assisted Pull Up"),
     ],
   });
   const r = await getExerciseHistoryTool.handler!(mkCtx(sb), { exerciseId: "Assisted Pull Up", weeks: 4 });
-  assertEquals([r.total_sessions, r.current_weight_kg, r.best_weight_kg, r.weight_change_kg], [2, 40, null, null]);
+  assertEquals([r.total_sessions, r.current_weight_kg, r.best_weight_kg, r.weight_change_kg], [3, 40, null, null]);
+  // A day whose sets are not known says nothing, never the most help.
+  assertEquals(r.history.map((h) => h.weight_kg), [null, 45, 40]);
   assertEquals([r.pr_value, r.best_in_window_value], [null, null]);
   assertEquals(r.notes.filter((n) => n.includes("less help is harder")).length, 1);
 

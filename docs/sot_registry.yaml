@@ -15710,8 +15710,8 @@ concepts:
         method: snapshotLoggedExercise
         semantic: least help above 0, with top_set_weight_note
       - file: supabase/functions/_shared/assisted_lift.ts
-        method: isAssistedLift
-        semantic: server twin, read by pr_value.ts, plateau_scan.ts and getExerciseHistory.ts
+        method: isAssistedLift / leastHelpKg
+        semantic: server twin, read by pr_value.ts, plateau_scan.ts and getExerciseHistory.ts (which shows the least help of a session's sets)
     contract_test_path: test/contracts/assisted_lift_behavioral_test.dart
 
   - concept: session_detraining_cut
