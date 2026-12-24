@@ -408,6 +408,24 @@ pending:
       DELETION LIST: reminder_time_flag.dart, the dev-panel toggle, the clause in reminderTimeCandidateProvider, the
       OFF half of the test.
 
+  - flag: enable_progress_review
+    branch: as6e1-review-app
+    build_commit: null
+    build_date: 2026-12-24
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS6e-1c, asking for a Progress Review, plan docs/plans/athlete-state-as6e1b-review-app.md (two plan reviews; B-pass
+      before the merge). No screen before AS6e-1d. OFF (default), or with enable_captains_log OFF: no fact is worked out
+      and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart). ORDER: after enable_captains_log,
+      enable_goal_change_stamp and enable_proposals, after the deploy of progress-review with PROGRESS_REVIEW_BUILT on
+      (its own founder go), after AS6e-1d, -2 and -3. TO THE FOUNDER BEFORE THE FLIP: a review cannot be read without a
+      network (nothing of it is kept on the phone, an exception to Hive-first); a review reduced for safety still says how
+      much somebody walks and sleeps. FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go, and
+      one real call of a signed-in test user before it.
+      DELETION LIST: progress_review_flag.dart, the dev-panel toggle, the clause in progressReviewInputsProvider, the
+      OFF half of the test.
+
   - flag: enable_coach_athlete_state
     branch: as6-coach-reads-log
     build_commit: null

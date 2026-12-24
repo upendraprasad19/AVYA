@@ -38,13 +38,14 @@ function world(w: World = {}) {
     from(table: string) {
       const filters: Record<string, unknown> = {};
       let columns: string[] = [];
-      let from = "", to = "9999";
+      let from = "", to = "9999", newest = false;
       const q = {
         select: (c: string) => (columns = c.split(", "), q),
         eq: (k: string, v: unknown) => (filters[k] = v, q),
         gt: () => q,
         gte: (k: string, v: string) => (assertEquals(k, "date"), from = v, q),
         lte: (k: string, v: string) => (assertEquals(k, "date"), to = v, q),
+        order: (k: string, o: unknown) => (assertEquals([k, o], ["created_at", { ascending: false }]), newest = true, q),
         limit: () => {
           calls.push(`read ${table}`);
           if (table === "user_profile" || table === "weight_logs") {
@@ -67,8 +68,11 @@ function world(w: World = {}) {
             );
           }
           if (w.readError) return Promise.resolve({ data: null, error: w.readError });
+          const own = rows.filter((r) => r.user_id === filters.user_id);
           return Promise.resolve({
-            data: rows.filter((r) => r.user_id === filters.user_id && r.period_key === filters.period_key),
+            data: newest
+              ? own.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 1)
+              : own.filter((r) => r.period_key === filters.period_key),
             error: null,
           });
         },
@@ -92,6 +96,8 @@ const LIFT = { code: "lift_up", values: { lift: "Secret Curl", from: { kg: 61.7,
 const GOAL = { code: "goal_on_track", values: { date: "2027-03-01" } };
 const body = (over: Record<string, unknown> = {}) => ({
   contract_version: 1,
+  ask: "free_review",
+  for_user: USER,
   findings: [LIFT, GOAL],
   safety_flags: [],
   ...over,
@@ -218,6 +224,11 @@ Deno.test("a bad body: 400 with a closed code, nothing read or stored", async ()
       ["", "bad_request"],
       [body({ contract_version: 2 }), "unsupported_version"],
       [body({ findings: [] }), "no_findings"],
+      [body({ ask: "status" }), "bad_request"],
+      [body({ ask: "all" }), "bad_request"],
+      [body({ for_user: 7 }), "bad_request"],
+      [{ contract_version: 2 }, "unsupported_version"],
+      [{ contract_version: 1, findings: [LIFT], safety_flags: [] }, "bad_request"],
       [body({ findings: [{ code: "Secret", values: {} }] }), "bad_finding"],
       [`${JSON.stringify(body())}${" ".repeat(10_000)}`, "bad_request"],
     ] as [unknown, string][]
@@ -356,4 +367,112 @@ Deno.test("the log holds codes and counts, never a user, a name or a value", asy
   const badRead = (await call(world({ readError: { code: "57014", message: `for ${USER}` } as never }), body())).log;
   assert(badRead.includes('"error":"read 57014"') && !badRead.includes(USER), badRead);
   assert(lines[3].includes('"error":"TypeError"'), lines[3]);
+});
+
+const ask = (what: string, over: Record<string, unknown> = {}) => body({ ask: what, ...(what === "status" ? { findings: [] } : {}), ...over });
+const kept = (period_key: string, created_at: string) => ({
+  user_id: USER, period_key, id: period_key, created_at, review: { headline: { text: period_key } },
+});
+
+Deno.test("where the user stands: the period, its review if it is there, else the newest one", async () => {
+  const says = async (pro: boolean, ...rows: Record<string, unknown>[]) => {
+    const w = world({ pro, rows });
+    const r = await call(w, ask("status"));
+    assertEquals([r.status, r.json.status, r.json.reduced, wrote(w)], [200, "state", false, false]);
+    return [r.json.period, r.json.done, r.json.review?.period_key ?? null];
+  };
+  const free = kept("free_lifetime", "2026-10-02T08:00:00+00:00");
+  const nov = kept("pro_2026-11", "2026-11-30T08:00:00+00:00"), dec = kept("pro_2026-12", "2026-12-01T08:00:00+00:00");
+  assertEquals(await says(false), ["free_lifetime", false, null]);
+  assertEquals(await says(false, free), ["free_lifetime", true, "free_lifetime"]);
+  assertEquals(await says(true, free), ["pro_2026-12", false, "free_lifetime"], "became PRO after the free one");
+  assertEquals(await says(true, free, nov), ["pro_2026-12", false, "pro_2026-11"]);
+  assertEquals(await says(true, nov, dec), ["pro_2026-12", true, "pro_2026-12"]);
+  assertEquals(await says(false, nov), ["free_lifetime", false, "pro_2026-11"], "PRO ended, the free one was never used");
+  assertEquals(await says(false, free, nov), ["free_lifetime", true, "free_lifetime"], "PRO ended, the free one was");
+  // PRO in December, ended, the free one used, PRO again in the same month.
+  assertEquals(await says(true, dec, kept("free_lifetime", "2026-12-20T08:00:00+00:00")), ["pro_2026-12", true, "pro_2026-12"]);
+  assertEquals(await says(true, { ...dec, user_id: "somebody else" }), ["pro_2026-12", false, null]);
+});
+
+Deno.test("where a user stands who gets no goal and weight talk: that, and no more", async () => {
+  for (const [over, deps] of [[{ safety_flags: ["minor"] }, {}], [{}, { safety: () => Promise.resolve("flagged" as const) }]] as const) {
+    const w = world({ rows: [kept("free_lifetime", "2026-10-02T08:00:00+00:00")] });
+    assertEquals((await call(w, ask("status", over), deps)).json, { status: "state", reduced: true });
+    assertEquals(w.calls, ["getUser tok"]);
+  }
+  assertEquals((await call(world({ profile: "error" }), ask("status"), { safety: undefined })).status, 503);
+  assertEquals((await call(world({ pro: "error" }), ask("status"))).status, 503);
+  assertEquals((await call(world({ readError: { code: "57014" } }), ask("status"))).status, 500);
+});
+
+Deno.test("the free review is spent only with a yes; a PRO user needs none", async () => {
+  const w = world();
+  assertEquals((await call(w, ask("review"))).json, { status: "confirm_free" });
+  assertEquals([w.rows.length, wrote(w)], [0, false]);
+  assertEquals((await call(w, ask("free_review"))).json.stored, true);
+  assertEquals((await call(w, ask("review"))).json.review.period_key, "free_lifetime", "the stored one comes back without one");
+  // Nothing to say, and nothing that would be stored: no question either.
+  assertEquals((await call(world(), ask("review", { findings: [{ code: "weight_steady", values: {} }] }))).json.status, "insufficient_data");
+  assertEquals((await call(world(), ask("review", { findings: [LIFT, { code: "goal_behind", values: { date: "soon" } }] }))).json.stored, false);
+  assertEquals((await call(world(), ask("review", { safety_flags: ["minor"] }))).json.stored, false);
+  for (const what of ["review", "free_review"]) {
+    const pro = world({ pro: true });
+    assertEquals([(await call(pro, ask(what))).json.stored, pro.rows[0].period_key], [true, "pro_2026-12"]);
+  }
+});
+
+Deno.test("a request built for somebody else: nothing is read or written", async () => {
+  for (const what of ["status", "review", "free_review"]) {
+    const w = world();
+    const r = await call(w, ask(what, { for_user: "22222222-2222-4222-8222-222222222222" }), { safety: undefined });
+    assertEquals([r.status, r.json.error, w.calls], [409, "other_user", ["getUser tok"]]);
+    assert(!r.log.includes("2222"), r.log);
+  }
+});
+
+/** One answer of each kind, as the app gets it: test/profile/progress_review_answer_test.dart reads the same file. */
+Deno.test("the answers the app's test reads are the ones given here", async () => {
+  const FILE = new URL("../_shared/testdata/progress_review_answers.json", import.meta.url);
+  const free = "2026-10-02T08:00:00+00:00";
+  const soon = { code: "goal_behind", values: { date: "soon" } };
+  const flagged = { safety_flags: ["minor"] };
+  const stored = async (pro: boolean) => {
+    const w = world({ pro });
+    await call(w, ask("free_review", { findings: [LIFT, { code: "training_days", values: { days: [1, 4] } }, { code: "weight_steady", values: {} }] }));
+    return w.rows.map((row) => ({ ...row, created_at: free }));
+  };
+  const cases: [string, World, unknown, (Partial<Deps> & { method?: string })?][] = [
+    ["switched off", {}, ask("status"), { built: false }],
+    ["stands: free, nothing written", {}, ask("status")],
+    ["stands: free, written", { rows: await stored(false) }, ask("status")],
+    ["stands: PRO, nothing written", { pro: true }, ask("status")],
+    ["stands: PRO, this month's is written", { pro: true, rows: await stored(true) }, ask("status")],
+    ["stands: PRO, the free one is there", { pro: true, rows: await stored(false) }, ask("status")],
+    ["stands: PRO ended, the free one is not used", { rows: await stored(true) }, ask("status")],
+    ["stands: flagged, with a stored one", { rows: await stored(false) }, ask("status", flagged)],
+    ["asked without the yes", {}, ask("review")],
+    ["asked with the yes: written", {}, ask("free_review")],
+    ["asked: written before", { rows: await stored(false) }, ask("review")],
+    ["asked: a finding was left out", {}, ask("free_review", { findings: [LIFT, soon] })],
+    ["asked: flagged", {}, ask("review", flagged)],
+    ["asked: flagged, nothing left", {}, ask("review", { ...flagged, findings: [GOAL] })],
+    ["asked: nothing to say", {}, ask("free_review", { findings: [{ code: "weight_steady", values: {} }] })],
+    ["a later version", {}, { ...ask("status"), contract_version: 2 }],
+    ["no findings", {}, ask("review", { findings: [] })],
+    ["a body nobody can read", {}, "{"],
+    ["a finding nobody knows", {}, ask("review", { findings: [{ code: "x", values: {} }] })],
+    ["another method", {}, "", { method: "GET" }],
+    ["another user", {}, ask("status", { for_user: "22222222-2222-4222-8222-222222222222" })],
+    ["no user", { user: null }, ask("status")],
+    ["the tier cannot be read", { pro: "error" }, ask("status")],
+    ["the store fails", { readError: { code: "57014" } }, ask("status")],
+  ];
+  const given = [];
+  for (const [name, w, send, deps] of cases) {
+    const r = await call(world(w), send, deps);
+    if (r.json.request_id) r.json.request_id = "00000000";
+    given.push({ name, status: r.status, body: r.json });
+  }
+  assertEquals(JSON.parse(await Deno.readTextFile(FILE)).answers, given);
 });

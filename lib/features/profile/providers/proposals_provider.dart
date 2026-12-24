@@ -12,14 +12,12 @@ import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
-import 'package:icanbefitter/core/services/hive_user_session.dart';
-import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
-    show calendarWeekProvider, restoreCompletedTickProvider;
+    show calendarWeekProvider;
 import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart'
     show dietPlanProvider, dietPlanRequestProvider;
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart'
@@ -69,6 +67,7 @@ import '../services/proposal_engine.dart';
 import '../services/reminder_time_flag.dart';
 import 'daily_burn_provider.dart';
 import 'goal_forecast_provider.dart';
+import 'own_logs_back.dart';
 import 'profile_provider.dart' show subscriptionInfoProvider, userProfileProvider;
 import 'proposal_decisions_provider.dart';
 
@@ -90,23 +89,6 @@ final proposalCandidatesProvider =
               fullChange: ProposalCopy.fixtureFull),
         ]);
 
-/// For a rule that counts the user's own logs: the token and the open boxes are
-/// of one user, and the restore of this run has settled, so no card speaks of
-/// half a history. A restore that does not settle (an offline start) means no
-/// such card in this run.
-bool _ownLogsAreBack(Ref ref) {
-  final token = ref.watch(authUserIdTokenProvider);
-  ref.watch(restoreCompletedTickProvider);
-  if (token == '<anon>' || HiveUserSession.currentOwnerFullId != token) {
-    return false;
-  }
-  try {
-    return SyncService.instance.restoreSettledForCurrentUser;
-  } catch (_) {
-    return false; // no sync service
-  }
-}
-
 /// Whether a rule over the user's own logs may raise [code] now. A free user's
 /// logs are not walked for a card they cannot get.
 bool _mayAsk(Ref ref, ProposalCode code) =>
@@ -114,7 +96,7 @@ bool _mayAsk(Ref ref, ProposalCode code) =>
         pro: ref.watch(subscriptionInfoProvider.select((s) => s.isPro)),
         firstCorrectionFree: ref.watch(
             proposalDecisionsProvider.select(firstCorrectionIsFree))) &&
-    _ownLogsAreBack(ref);
+    ownLogsAreBack(ref);
 
 /// The required places of a day that the usual foods must fill at once before
 /// the card comes: from four on a plan holds 1.25 to 5.3 times as many of them

@@ -71,6 +71,7 @@ const Set<String> kProductEvents = {
   'play_manage_tapped',
   'play_purchase_pending',
   'progress_restore_freeze_merge_engaged',
+  'progress_review_asked',
   'rank_promotion_celebration_shown',
   'rank_promotion_pending_stamped',
   'rank_write_skipped',
