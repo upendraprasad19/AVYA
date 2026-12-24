@@ -6188,6 +6188,7 @@ Found by the sync-storm-first-sweep batch while measuring its Day-0 web check (l
 
 - **Status**: OPEN
 - **Blocked on**: the founder: dashboard actions (plan change, Spend Cap, alert). `reopen_when`: before the first store launch, or earlier if the storage total approaches 900 MB.
+- **Progress**: 2026-12-24, the plan is DONE: the organization is on Pro and the project on compute Micro (read back through the API and on the server). STILL OPEN: the Spend Cap is ON (the default); the founder's decision of 2026-10-27 is OFF together with a usage alert, before the store launch.
 - **Verified**: 2026-10-27 - by reading the Supabase documentation through the docs search (guides `platform/manage-your-usage/egress`, `platform/billing-faq`, `storage/cdn/fundamentals`; recorded as F16 and F17 of `docs/plans/2026-10-27-library-batch-m1-media-data.md`). The live storage total and the plan were not read for this entry.
 - **Identified**: 2026-10-27 · filed via mint_oi.sh from branch `library-batch-m`
 
@@ -8079,3 +8080,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: changed on 2026-12-24 (`docs/plans/shorter-feature-rules.md`): shortening the text saved 6%, so the rules load BY TOPIC from `<folder>/.claude/rules/<topic>.md`, words unchanged. One file per pull request.
 - **Done**: `lib/core/services` (PR 649). **Next**: `nutrition`, `ai_coach`, `home`, `supabase/migrations`, `auth`, `onboarding`; then the four that wait. Unchanged: `wardroom`, `admin`, `lib`.
 - **Tier**: L (rule files); no app code.
+
+## OI-743 — Load test before the store launch: 500, 2,000 and 10,000 simulated users on a copy, and the decision on the single trip (PR 626)
+
+- **Status**: OPEN
+- **Blocked on**: the founder: when to run it (proposed: after the Android build, before the first production rollout) and a go for the cost of a paid copy of the server; `reopen_when`: the Android build is done, at the latest before row 5.10 of `docs/operations/GO_LIVE_CHECKLIST.md`
+- **Verified**: 2026-12-24. Server on Supabase Pro, compute Micro since 19:31 IST. One user, no load: a full reload takes 2.5 and 3.9 s on the server (11.4 and 9.1 s on the old Nano). How it behaves with many users is unknown
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `load-test-oi`
+- **What**: phase 5 of the scale and cost hardening programme. Simulate 500, 2,000 and 10,000 people (opening the app, logging a meal and a workout, asking the coach) with k6 or a similar tool.
+- **Rules (founder)**: on a COPY of the server, never on production; Gemini is replaced by a stand-in or rate-limited, so no real AI calls are spent. A paid copy or a larger size needs the founder's go with the price first.
+- **To decide with the result**: (1) the server size to launch with; (2) the single trip, PR 626 (a full reload in one database call instead of about 60): measure both ways under the same load. Clearly better with many users: switch it on (time limit for `restore_bundle()`, one deploy of `restore-user-snapshot`, each with the founder's go). No real difference: close PR 626 and remove the unused function. Founder, 2026-12-24: decide it here, not right after the Android build.
+- **Done when**: the numbers for the three steps are written down (time of a reload and of a write, error rate, memory, connections), the two decisions are made, and row 5.10 of the go-live checklist names them.
+- **Tier**: M (scripts and a copy; nothing on production).
