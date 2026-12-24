@@ -36,7 +36,7 @@ Way back: revert the pull request.
 
 17 deliberate breaks of the hook, its library, `safe_commit.sh` and the retirement list, run on GitHub (run 51571611161): 15 caught. The two others: a test
 of the missing session id used a log with a gap and could not fail (repaired; the break, applied again, turns it red), and one exclusion in the hook's
-first count changed no reachable state (deleted).
+first count changed no reachable state (deleted). The code review ran ten more: one gap (a sync merge in another session's worktree) got its test, one more was closed on the way.
 
 ## 4. Review log
 

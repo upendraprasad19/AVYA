@@ -206,7 +206,8 @@ void main() {
     File('$root/own.txt').writeAsStringSync('own');
     _git(root, ['add', '.']);
     _git(root, ['commit', '-q', '-m', 'docs: own']);
-    _git(root, ['merge', '-q', '--no-edit', 'refs/remotes/origin/main']);
+    // A merge subject that looks like a fix is no fix of this batch either.
+    _git(root, ['merge', '-q', '-m', 'fix(y): sync by hand', 'refs/remotes/origin/main']);
 
     final dec = _decision(await _runHook(root));
     expect(dec?['decision'], 'block');
@@ -236,6 +237,17 @@ void main() {
     expect(c.exitCode, 0, reason: '${c.stdout}${c.stderr}');
     final head = _git(root, ['rev-parse', 'HEAD']).stdout.toString().trim();
     expect(File('$root/.claude/.batch_close_sessions').readAsStringSync(), '$head session-a\n');
+
+    // A sync with main: git concludes that merge itself, so nobody records it.
+    final branch = _git(root, ['branch', '--show-current']).stdout.toString().trim();
+    _git(root, ['checkout', '-q', '--detach', 'refs/remotes/origin/main']);
+    File('$root/main.txt').writeAsStringSync('main');
+    _git(root, ['add', 'main.txt']);
+    _git(root, ['commit', '-q', '-m', 'docs: on main']);
+    _git(root, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    _git(root, ['checkout', '-q', branch]);
+    _git(root, ['merge', '-q', '--no-edit', 'refs/remotes/origin/main']);
+    expect(_git(root, ['rev-list', '--count', '--merges', 'HEAD']).stdout.toString().trim(), '1');
 
     final other = await _runHook(root, stdinJson: '{"session_id":"session-b"}');
     expect(other.exitCode, 0);
