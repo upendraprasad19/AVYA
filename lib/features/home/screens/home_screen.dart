@@ -928,18 +928,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       String? bestLift;
       if (receiptData != null) {
         volume = receiptData.totalVolumeKg;
-        // Best lift = exercise with highest weight
-        double maxW = 0;
-        String maxName = '';
-        for (final ex in receiptData.exercises) {
-          if (ex.maxWeightKg > maxW) {
-            maxW = ex.maxWeightKg;
-            maxName = ex.name;
-          }
-        }
-        if (maxW > 0) {
-          bestLift = '$maxName ${maxW.toStringAsFixed(0)}kg';
-        }
+        bestLift = doneDayBestLift([
+          for (final ex in receiptData.exercises)
+            (name: ex.name, kg: ex.maxWeightKg),
+        ]);
       }
 
       return TodayWorkoutCard(

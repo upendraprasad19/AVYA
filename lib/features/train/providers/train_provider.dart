@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/assisted_lift.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -82,7 +83,7 @@ class LastPerformanceData {
   final int? lastReps;
   final int? lastSets;
   final DateTime? lastDate;
-  final double? suggestedWeight; // lastWeight + 2.5 (or null for bodyweight/timed/cardio)
+  final double? suggestedWeight; // lastWeight + 2.5, assisted - 2.5 (or null for bodyweight/timed/cardio)
 
   /// AS5a-1b: true when the learned rule (`enable_learned_next_load`) built this
   /// value. The TRY line then shows [learnedTry], or nothing when it is null,
@@ -147,7 +148,10 @@ LastPerformanceData _getLastPerformance(String exerciseName) {
   if (lastWeight != null &&
       lastWeight > 0 &&
       (loggingType == 'weight_reps' || loggingType == 'weighted_bodyweight')) {
-    suggested = lastWeight + 2.5;
+    // OI-731: on an assisted machine the next step is less help.
+    suggested = isAssistedLift(exerciseName)
+        ? lessHelp(lastWeight)
+        : lastWeight + 2.5;
   }
 
   final learned = PlanEngineFlags.learnedNextLoadEnabled;
@@ -1660,6 +1664,12 @@ class ActiveWorkoutData {
     final rf = _readinessLoadFactor(ex);
     return rf < sessionDetrainingFactor ? rf : sessionDetrainingFactor;
   }
+
+  /// What the kilos prefilled from the last session are multiplied by:
+  /// [effectiveLoadFactor], but 1.0 on an assisted lift (OI-731), where fewer
+  /// kilos are less help. The TRY line stays hidden by [effectiveLoadFactor].
+  double prefillLoadFactor(ExerciseData ex) =>
+      isAssistedLift(ex.name) ? 1.0 : effectiveLoadFactor(ex);
 
   double _readinessLoadFactor(ExerciseData ex) {
     final isCompound = ex.exerciseType == 'compound';
