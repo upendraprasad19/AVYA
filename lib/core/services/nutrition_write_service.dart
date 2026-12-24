@@ -2376,7 +2376,8 @@ class NutritionWriteService {
   }
 
   /// Takes a [relogMeals] back: removes the rows it added, wherever they were
-  /// moved since, and returns how many. Nothing once [kUndoWindow] has passed
+  /// moved since, and returns how many (one FOOD moved out of a row is an entry
+  /// of its own by then and stays). Nothing once [kUndoWindow] has passed
   /// or the clock was set back. No `recent_deletes` line (the meal was never
   /// eaten) and the UNDO of a deleted meal is left alone. Never throws.
   Future<int> undoRelog(RelogReceipt receipt) async {

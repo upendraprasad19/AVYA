@@ -8343,7 +8343,7 @@ concepts:
           dropped full_name from the merge while the rest of the restore
           succeeded (hasProfile=true, rawName=<null> at every reader below;
           confirmed live via profile_full_name_empty_at_read on 2 accounts
-          — upendraprasad19@gmail.com (4×) and anoopdd13@gmail.com (2×) —
+          — upendraprasad19@gmail.com (4×) and tester4@example.com (2×) —
           6 occurrences, 2026-08-01 through 2026-08-29). Fixed by delegating
           to _fetchUsersRowForRestore (same file, lines 688-733): proactive
           ensureFreshToken() + one retry behind a hard auth.refreshSession()

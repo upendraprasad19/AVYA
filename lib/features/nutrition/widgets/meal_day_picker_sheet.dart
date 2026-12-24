@@ -156,17 +156,19 @@ class _MealDayPickerSheetState extends State<MealDayPickerSheet> {
         key.compareTo(first) >= 0 && key.compareTo(widget.today) <= 0;
     final logged = enabled && widget.days.logged.contains(key);
     final selected = key == widget.shown;
+    final pick = enabled ? () => Navigator.of(context).pop(key) : null;
     return Semantics(
       button: true,
       enabled: enabled,
       selected: selected,
       label: '$day ${_monthNames[_month.month - 1]}'
           '${logged ? ', meals logged' : ''}',
+      onTap: pick, // excludeSemantics drops the InkWell's own
       excludeSemantics: true,
       child: InkWell(
         key: ValueKey('meal_day_$key'),
         borderRadius: BorderRadius.circular(AppRadius.card),
-        onTap: enabled ? () => Navigator.of(context).pop(key) : null,
+        onTap: pick,
         child: Container(
           height: 44,
           alignment: Alignment.center,

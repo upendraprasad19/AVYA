@@ -3,7 +3,7 @@ bug_id: c7d4f6
 date: 2026-05-12
 batch: APK Test #15.1
 status: in_progress
-symptom: After signing out as Upendra and signing up as new account sumit1@gmail.com, the Profile screen showed Upendra's full profile data (full_name=Upendra, dob=1988-06-30, height=174cm, weight=78.3kg, target=80kg). Cloud was correct for both accounts (sumit1's cloud user_profile row had Sumit/2001-01-01/175cm/75kg). The leak was in local Hive userBox['profile'].
+symptom: After signing out as Upendra and signing up as new account tester8@example.com, the Profile screen showed Upendra's full profile data (full_name=Upendra, dob=1988-06-30, height=174cm, weight=78.3kg, target=80kg). Cloud was correct for both accounts (sumit1's cloud user_profile row had Sumit/2001-01-01/175cm/75kg). The leak was in local Hive userBox['profile'].
 concept: hive_user_session_static_state
 sot_registry_entry: hive_user_session_static_state
 writers:
@@ -71,7 +71,7 @@ regression_test_planned:
 
 ## Symptom
 
-Founder logged out as Upendra, signed up as new account `sumit1@gmail.com`, completed onboarding entering Sumit's data. Profile screen displayed Upendra's data (Upendra / 1988-06-30 / 174cm / 78.3kg / target 80kg) under Sumit's session. Cloud user_profile was correct for both (sumit1: Sumit / 2001-01-01 / 175 / 75 / target 73). Leak was in local Hive `userBox['profile']`.
+Founder logged out as Upendra, signed up as new account `tester8@example.com`, completed onboarding entering Sumit's data. Profile screen displayed Upendra's data (Upendra / 1988-06-30 / 174cm / 78.3kg / target 80kg) under Sumit's session. Cloud user_profile was correct for both (sumit1: Sumit / 2001-01-01 / 175 / 75 / target 73). Leak was in local Hive `userBox['profile']`.
 
 ## Telemetry evidence
 

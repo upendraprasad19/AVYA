@@ -5,7 +5,7 @@ import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/auth/screens/sign_in_screen.dart';
 
 /// Behavioral coverage for the "Email not confirmed" self-service recovery
-/// path — diagnose 2026-09-23 (`sumitk142003@gmail.com` support report):
+/// path — diagnose 2026-09-23 (`tester1@example.com` support report):
 /// live `auth.users` showed the majority of real external signups whose
 /// confirmation email was ever sent never completed confirmation, with no
 /// in-app way to request a fresh link. `sign_in_screen.dart` previously had
@@ -126,7 +126,7 @@ void main() {
 
       await _openSignInStepAndSubmit(
         tester,
-        email: 'sumitk142003@gmail.com',
+        email: 'tester1@example.com',
         password: 'password123',
       );
 
@@ -183,7 +183,7 @@ void main() {
 
       await _openSignInStepAndSubmit(
         tester,
-        email: '  sumitk142003@gmail.com  ',
+        email: '  tester1@example.com  ',
         password: 'password123',
       );
 
@@ -192,7 +192,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(notifier.resendCallCount, 1);
-      expect(notifier.lastResendEmail, 'sumitk142003@gmail.com');
+      expect(notifier.lastResendEmail, 'tester1@example.com');
       // The affordance stays visible after a successful resend so the user
       // can resend again if the fresh email also goes astray.
       expect(find.text(_resendLinkText), findsOneWidget);
@@ -214,7 +214,7 @@ void main() {
 
       await _openSignInStepAndSubmit(
         tester,
-        email: 'sumitk142003@gmail.com',
+        email: 'tester1@example.com',
         password: 'password123',
       );
       expect(find.text(_resendLinkText), findsOneWidget);
@@ -247,7 +247,7 @@ void main() {
 
       await _openSignInStepAndSubmit(
         tester,
-        email: 'sumitk142003@gmail.com',
+        email: 'tester1@example.com',
         password: 'password123',
       );
       expect(find.text(_resendLinkText), findsOneWidget);

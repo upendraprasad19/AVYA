@@ -225,6 +225,11 @@ void main() {
       expect(s.kcal, 0);
     });
 
+    test('a row that only knows its log_key can be logged again', () {
+      final row = _row('a', items: [_item('Dal', 100)])..remove('id');
+      expect(_slot(_build([row]), 'lunch').relogKeys, ['a']);
+    });
+
     test('no key: no log again', () {
       final row = _row('a', items: [_item('Dal', 100)])
         ..remove('id')
@@ -291,6 +296,16 @@ void main() {
       ]);
       expect(d.firstDay, '2026-12-20');
       expect(d.logged, {'2026-12-20', '2026-12-22', _today});
+    });
+
+    test('a meal with no meal type starts the calendar too: its day shows it',
+        () {
+      final d = days([
+        _row('a', date: '2026-12-20', type: null),
+        _row('b', date: '2026-12-22'),
+      ]);
+      expect(d.firstDay, '2026-12-20');
+      expect(d.logged, {'2026-12-20', '2026-12-22'});
     });
 
     test('nothing logged, or only a day in the future: no day', () {
