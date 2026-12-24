@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/2cb6c664e-review.md
 ---
 
 # Plan-review record: the switch-on of the learned TRY line (`enable_learned_next_load`, OI-707)
@@ -15,3 +17,5 @@ verdict: converged
 **Convergence.** Round 2's points are answered in the plan and the draft and by tests (23 breaks, 23 red); none is open but the founder's answer (decision 10 of the page "Captain's Log Switch-On"), which is quoted here before the merge.
 
 **Live:** nothing on the server. A merge puts it live in the web app.
+
+**Code review** (one seat, `docs/reviews/2cb6c664e-review.md`, on the commit whose GitHub checks were green): 0 P0, 0 P1, 0 P2, 6 P3; five fixed, one accepted with its reason. Its 12 own breaks all reddened a test.

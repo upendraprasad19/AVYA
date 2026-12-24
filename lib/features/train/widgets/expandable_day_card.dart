@@ -246,7 +246,7 @@ class _ExerciseRow extends StatelessWidget {
                     if ((lastPerf.topWeight ?? 0) > 0) ...[
                       const SizedBox(height: 1),
                       Text(
-                        'Last: ${lastPerf.topWeight!.toStringAsFixed(1)}kg \u00d7 ${lastPerf.topReps ?? 0}',
+                        'Last: ${lastPerf.topWeight!.toStringAsFixed(1)}kg \u00d7 ${lastPerf.topReps ?? '?'}',
                         style: AppTypography.bodySm.copyWith(
                           color: AppColors.textMute,
                         ),

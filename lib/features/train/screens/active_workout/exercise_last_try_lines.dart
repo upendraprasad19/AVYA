@@ -85,25 +85,24 @@ class ExerciseLastTryLines extends ConsumerWidget {
     // "Try: 52.5kg × 10": the load rule's answer, or nothing.
     final next = lastPerf.learnedTry;
     if (next != null && next.weight > 0 && showTry) {
+      // Which way the kilos go, for a screen reader too: on an assisted lift
+      // (OI-731) progress is less help.
+      final (arrow, spoken) = switch (next.step) {
+        NextLoadStep.hold => (Icons.arrow_forward, 'Same weight'),
+        final step
+            when (step == NextLoadStep.backOff) !=
+                isAssistedLift(exerciseName) =>
+          (Icons.arrow_downward, 'Weight down'),
+        _ => (Icons.arrow_upward, 'Weight up'),
+      };
       children.add(Padding(
         key: const Key('exercise-try-line'),
         padding: const EdgeInsets.only(top: 2),
         child: Row(
           mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
           children: [
-            Icon(
-                // Which way the kilos go: on an assisted lift (OI-731) progress
-                // is less help.
-                switch (next.step) {
-                  NextLoadStep.hold => Icons.arrow_forward,
-                  final step
-                      when (step == NextLoadStep.backOff) !=
-                          isAssistedLift(exerciseName) =>
-                    Icons.arrow_downward,
-                  _ => Icons.arrow_upward,
-                },
-                size: 10,
-                color: AppColors.accent),
+            Icon(arrow,
+                size: 10, color: AppColors.accent, semanticLabel: spoken),
             const SizedBox(width: 3),
             Flexible(
               child: Text(

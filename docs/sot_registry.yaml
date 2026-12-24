@@ -18247,7 +18247,7 @@ concepts:
         line_range: 2233-2238
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 678-772
+        line_range: 679-773
         method: LogExerciseController.reopen
       - file: lib/features/train/screens/active_workout/exercise_card.dart
         line_range: 664-692
@@ -18269,28 +18269,28 @@ concepts:
         line_range: 1804-1819
         method: liveVolumeKg
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 678-772
+        line_range: 679-773
         method: LogExerciseController.log
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 807-832
+        line_range: 808-833
         method: undoRecordFor
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 838-850
+        line_range: 839-851
         method: visibleUndoRecord
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 861-894
+        line_range: 862-895
         method: logToastText
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 898-904
+        line_range: 899-905
         method: allExercisesLogged
       - file: lib/features/train/providers/train_provider.dart
         line_range: 1706-1737
         method: wouldSaveSet + saveableSetIndexes + hasSaveableSet
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 522-533
+        line_range: 523-534
         method: isFaded
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 908-1007
+        line_range: 909-1008
         method: workingSetCounts + workingProgress + finishGuard
 
   - concept: active_workout_exercise_order
@@ -23803,7 +23803,7 @@ concepts:
       REVIEW WORKOUT compares with the session before, never with itself.
       AS5a-1b: LastPerformanceData also carries `learnedTry` (weight, step, top
       reps; null = no TRY line) and the session's heaviest set (`topWeight`,
-      `topReps`), which the LAST line and the week view's `Last:` name; the
+      `topReps`), which the LAST line names (`ExpandableDayCard` too, built nowhere); the
       prefill and the arrow read the first set (`lastWeight`, `lastReps`).
     behavioral_test_path_last_line: test/contracts/last_performance_refresh_behavioral_test.dart
     behavioral_test_path_last_line_edit_sheet: test/features/train/edit_sheet_last_performance_refresh_test.dart
@@ -25208,7 +25208,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 915-1003
+        line_range: 916-1004
         method: workingSetCounts / finishGuard
         semantic: count
         fields_read: [coachCount]

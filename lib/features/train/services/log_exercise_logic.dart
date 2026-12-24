@@ -499,8 +499,9 @@ int prefillReps({
 }
 
 /// AS5a-1b: the reps on the TRY line (`TRY: 52.5KG × 10`). Hold: one more than the last top
-/// set, the way to the next weight (never past the range's top: at the top the
-/// rule progresses, it does not hold). A new weight (progress, back-off) and a
+/// set, the way to the next weight (never past the range's top, where the rule
+/// progresses instead, but for an assisted machine at its last help step: more
+/// reps are the only way on there). A new weight (progress, back-off) and a
 /// set stored without reps: the reps the card prescribes ([planRepsPrefill]), or
 /// its text when that is no number.
 String tryRepsOf(NextTry next, String planReps) {

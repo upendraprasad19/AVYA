@@ -4,7 +4,7 @@ Programme: Captain's Log, wave 2 (`docs/superpowers/specs/2026-12-19-athlete-sta
 
 **In one sentence.** The TRY line on the Train screen stops being "the first set plus 2.5 kg" and says what the plan's own rule says from the user's last sessions; LAST names the set it starts from; the switch goes.
 
-**Goes in only after** the founder's word on section 1 (page "Captain's Log Switch-On", decision 10), quoted in the review record. A merge to `main` puts it live in the web app within minutes; the phone app has it with its next version. Two commits: T6 with its tests first, the switch-on second, so that either can be taken back alone.
+**Goes in only after** the founder's word on section 1 (page "Captain's Log Switch-On", decision 10), quoted in the review record. A merge to `main` puts it live in the web app within minutes; the phone app has it with its next version. Two commits: T6 with its tests first, the switch-on second, so that the switch-on can be taken back alone, or both.
 
 ## 1. What a user sees
 Bench press, 8 to 12 reps, the day's plan row asks 10. "Beginner" is somebody who said so and is in the first 120 days.

@@ -53,9 +53,19 @@ Future<void> _pump(WidgetTester tester, LastPerformanceData data,
 String _text(WidgetTester tester) => tester
     .widget<Text>(find.descendant(of: find.byKey(_line), matching: find.byType(Text)))
     .data!;
-IconData? _icon(WidgetTester tester) => tester
-    .widget<Icon>(find.descendant(of: find.byKey(_line), matching: find.byType(Icon)))
-    .icon;
+/// The arrow, with what a screen reader says for it.
+IconData? _icon(WidgetTester tester) {
+  final icon = tester.widget<Icon>(
+      find.descendant(of: find.byKey(_line), matching: find.byType(Icon)));
+  expect(
+      icon.semanticLabel,
+      {
+        Icons.arrow_upward: 'Weight up',
+        Icons.arrow_forward: 'Same weight',
+        Icons.arrow_downward: 'Weight down',
+      }[icon.icon]);
+  return icon.icon;
+}
 
 void main() {
   testWidgets('fonts degrade before any Hive mock', renderFontsFirst);
