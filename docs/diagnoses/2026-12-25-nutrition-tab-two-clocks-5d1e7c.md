@@ -15,7 +15,7 @@ concept: >
   seam to the day it is written cannot see the difference until the next IST midnight.
 sot_registry_entry: none (no writer/reader contract changed; the clock seam is lib/core/utils/ist_date.dart nowWall).
 writers:
-  - { file: test/features/nutrition/meals_by_day_on_screen_test.dart, method: "setTestClockTo(2026-12-24 06:00 UTC), the day the test was written; its two meals are dated 2026-12-24 and 2026-12-23", line: 41 }
+  - { file: test/features/nutrition/meals_by_day_on_screen_test.dart, method: "setTestClockTo(2026-12-24 06:00 UTC), the day the test was written; its two meals are dated 2026-12-24 and 2026-12-23 (line 41 before the fix; the clock and the dates are 2031 now)", line: 41 }
 readers:
   - { file: lib/features/nutrition/providers/nutrition_provider.dart, method: "SelectedDateNotifier.build returned DateTime.now(); dailyNutritionProvider filters the meals by that day", line: 228 }
   - { file: lib/features/nutrition/providers/nutrition_provider.dart, method: "the same real-clock day in nextDay, the water and urine reads and writes, hydration save, the week chart, and the two meal logs of this file", line: 236 }
@@ -42,21 +42,22 @@ cross_account_guard: n/a (no new read or write; the day argument of existing cal
 provider_invalidations: none.
 telemetry_op_types: none.
 forbidden_patterns_checked: >
-  Three DateTime.now() stay in nutrition_provider.dart on purpose and are pinned by name: two measure how long ago a
-  failed call was, one picks a meal slot by the hour. No assertion of the screen test was loosened: only its clock and
-  the dates of its two meals moved.
+  Fifteen DateTime.now() stay in nine files of the tab on purpose and are pinned by file and count: none names a day a
+  reader looks up (a meal slot by the hour, how long ago a call failed, an age, the seed and the file name of a diet
+  plan). No assertion of the screen test was loosened: only its clock and the dates of its two meals moved.
 proposed_fix: >
   Eleven day-deciding DateTime.now() in nutrition_provider.dart become nowWall() (lines 228, 236, 417, 429, 442, 490,
   507, 533, 1043, 1343, 1794); the file already did this at two other places. The four meal writers in the tab's sheets
-  and the date line of its header follow (review 1, F1 and F2: with only the provider changed, a meal logged by search,
+  the 14-day limit of the Recent list and the date line of the header follow (review 1, F1 and F2: with only the provider changed, a meal logged by search,
   barcode, photo or Saved Meals under a moved clock went to a day the ring did not show). The screen test's clock moves
   to 2031. The line numbers here are those after the fix.
 regression_test_planned: >
   test/contracts/nutrition_tab_one_clock_test.dart: under the 2031 clock the shown day, the ring, the week chart, water
-  and urine all answer for 2031-03-06, and two source pins: one lists the three real-clock reads that stay in the provider file, one allows
-  no `date: DateTime.now()` in any file of the tab.
+  and urine all answer for 2031-03-06, and a source pin lists every device-clock read that stays in the tab's folder,
+  by file and count (review 2, F1 and F2: a pin on the spelling `date: DateTime.now(` missed the header's date line and
+  any other spelling).
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "eleven reads on nowWall; four sheets and the header too; the 99 test files that name the provider file, the screen or its two day providers pass (1,329 tests), and after review 1 the 37 that name the sheets (310 tests); whole-project analyze shows no warning." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "eleven reads on nowWall; the four sheets, the Recent list and the header too; two local runs pass: 99 test files around the provider (1,329 tests) and, after review 1, 37 around the sheets (310 tests); whole-project analyze shows no warning." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "the new test writes water and urine through the providers into the real health box and reads both back under the same day key." }
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no server code." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "none." }
@@ -87,11 +88,13 @@ both were the same day. From 25 December the meal of the 24th is no longer "toda
 
 ## Proof that the tests notice
 - The reported test failed on the old provider on 2026-12-25 (CI and locally) and passes on the new one.
-- Eleven breaks, one per changed line, each put back to `DateTime.now()` alone in a copy: all eleven red. Seven are
-  caught by the behavioural tests, four (water decrement, hydration save, the two meal logs) by the source pin only.
-- One more break per sheet writer (4): each red in the pin over the whole tab.
+- Seventeen breaks, one per changed line, each put back to `DateTime.now()` alone in a copy: all red. Seven are caught
+  by the behavioural tests (the shown day twice, the ring and the week chart, water and urine), ten by the source pin
+  only (water decrement, hydration save, the two meal logs of the provider file, the four sheets, the Recent list, the
+  header).
 
 ## What stays on the device clock
-The meal slot (breakfast, lunch, ...) is picked by the real hour in both places that pick it. The writers of weight,
+The meal slot (breakfast, lunch, ...) is picked by the real hour in both places that pick it. The header shows the
+phone's own date, the ring the day in India; they are the same day for a phone in India. The writers of weight,
 sleep and body measurements (Home, Profile, the coach) also date by the device clock, as before this change; the
 Nutrition tab shows none of them by day. In a user's build there is only one clock.

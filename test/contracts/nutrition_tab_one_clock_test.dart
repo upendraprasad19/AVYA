@@ -81,36 +81,38 @@ void main() {
     expect(c.read(urineColorProvider), 1);
   });
 
-  test('no day is decided by the real clock in the provider file (source pin)', () {
-    final left = File('lib/features/nutrition/providers/nutrition_provider.dart')
-        .readAsLinesSync()
-        .where((l) => !l.trimLeft().startsWith('//'))
-        .where((l) => l.contains('DateTime.now()'))
-        .map((l) => l.trim())
-        .toList();
-    // Two measure how long ago a failed call was; one picks a meal slot by the
-    // hour. None names a day.
-    expect(left, [
-      'final age = DateTime.now().difference(lastAt);',
-      'serviceFailLastAt[text] = DateTime.now();',
-      'String build() => inferMealSlot(DateTime.now());',
-    ]);
-  });
-
-  test('no widget of the tab dates a meal by the real clock (source pin)', () {
-    // The ring, the days before today and the week chart ask the app's clock:
-    // a meal dated by the device clock would be written to a day they do not
-    // show. Search, Saved Meals, the barcode and the photo scan each did.
-    final files = Directory('lib/features/nutrition')
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.dart'))
-        .toList();
-    expect(files.length, greaterThan(40), reason: 'the folder was read');
-    int hits(RegExp r) =>
-        files.fold(0, (n, f) => n + r.allMatches(f.readAsStringSync()).length);
-    expect(hits(RegExp(r'date:\s*DateTime\.now\(')), 0);
-    // Four in the widgets, seven in nutrition_provider.dart.
-    expect(hits(RegExp(r'date:\s*nowWall\(')), 11);
+  test('every device-clock read left in the tab is a known one (source pin)', () {
+    // The ring, the days before today, the week chart, water and urine ask the
+    // app's clock, and so does every sheet that logs a meal: one that dated a
+    // meal by the device clock would write it to a day they do not show. What
+    // stays on the device clock names no day a reader looks up: a meal slot by
+    // the hour, how long ago a call failed, an age, the seed and the file name
+    // of a diet plan. A new read of `DateTime.now` here needs a line below;
+    // for a day use `nowWall()` or `istTodayStr()`.
+    const known = {
+      'providers/diet_supplements_active_provider.dart': 2,
+      'providers/nutrition_provider.dart': 3,
+      'screens/diet_plan_route.dart': 1,
+      'screens/diet_plan_screen.dart': 3,
+      'screens/diet_plan_screen_swap.dart': 1,
+      'services/curated_diet_plan_generator.dart': 1,
+      'services/diet_plan_generator.dart': 1,
+      'widgets/diet_supplements_section.dart': 2,
+      'widgets/log_food_sheet.dart': 1,
+    };
+    const root = 'lib/features/nutrition/';
+    final found = <String, int>{};
+    for (final f in Directory(root).listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart')) continue;
+      final code = f
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      final n = RegExp(r'DateTime\s*\.\s*now\b').allMatches(code).length;
+      if (n > 0) {
+        found[f.path.replaceAll(r'\', '/').substring(root.length)] = n;
+      }
+    }
+    expect(found, known);
   });
 }

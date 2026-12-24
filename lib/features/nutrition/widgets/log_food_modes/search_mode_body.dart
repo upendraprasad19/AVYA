@@ -305,7 +305,7 @@ class _RecentLogs extends ConsumerWidget {
       if (raw is Map) rows.add(Map<String, dynamic>.from(raw));
     }
     final list = recentLoggedItems(rows,
-        cutoff: DateTime.now().subtract(const Duration(days: 14)));
+        cutoff: nowWall().subtract(const Duration(days: 14)));
     if (list.isEmpty) {
       return Center(
         child: Padding(
