@@ -3,7 +3,7 @@
 
 /// Every proposal the app can make, in the design's §4 order, plus the debug
 /// fixture. Each real code arrives with its landing (N1, N2, N5, N6: AS4a;
-/// N3, N4: AS4b; T1 to T4: AS5; R1: AS7). `fixture` is never stored or sent.
+/// N3, N4: AS4b; T1 to T4: AS5; R1: AS7). `fixture` exists in debug builds only.
 enum ProposalCode { n1, n2, n5, n6, n3, n4, t1, t2, t3, t4, r1, fixture }
 
 /// IST days a declined (or accepted) proposal stays away (founder decision

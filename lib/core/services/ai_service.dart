@@ -193,6 +193,11 @@ class AiService {
     return encoded.length + extra;
   }
 
+  /// Whether a chat turn can carry [snapshot] whole: [_compactContext] would
+  /// drop nothing of it, and the server takes it.
+  static bool snapshotFits(Map<String, dynamic> snapshot) =>
+      _sanitizedLength(json.encode(snapshot)) <= _maxSnapshotBytes;
+
   /// Compact the context JSON so it fits inside the server's snapshot limit.
   ///
   /// Keeps the core profile / progress / today's data and trims the biggest

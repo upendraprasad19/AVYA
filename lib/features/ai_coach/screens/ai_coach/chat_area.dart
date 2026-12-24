@@ -104,57 +104,61 @@ extension _ChatArea on _AiCoachScreenState {
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: ChatBubble(
-              // OI-654: a "Queued. Tap APPLY ..." sentence is worded from the
-              // state of the cards it points at (watched above, so a settle
-              // rebuilds this bubble). Any other text is returned unchanged.
-              text: coachBubbleText(
-                message: message,
-                intents: allIntents,
-                expected: tagExpected,
-                covered: tagCovered,
-                actions: allLogActions,
-                draft: workoutDraft,
+            // AS6b-1b: with the suggestion's card under it, when it points to it.
+            child: CoachReplySuggestion(
+              replyKey: suggestionKeyAt(messages, row.index),
+              bubble: ChatBubble(
+                // OI-654: a "Queued. Tap APPLY ..." sentence is worded from the
+                // state of the cards it points at (watched above, so a settle
+                // rebuilds this bubble). Any other text is returned unchanged.
+                text: coachBubbleText(
+                  message: message,
+                  intents: allIntents,
+                  expected: tagExpected,
+                  covered: tagCovered,
+                  actions: allLogActions,
+                  draft: workoutDraft,
+                ),
+                isUser: message.isUser,
+                isLoading: message.isLoading,
+                isError: message.isError,
+                timestamp: time,
+                mediaUrl: message.mediaUrl,
+                mediaType: message.mediaType,
+                // Bug 2026-05-16 photo-analysis-500 — wire `mediaFailed` so
+                // the bubble swaps the broken-image icon for the explicit
+                // "PHOTO FAILED — Tap to retry" tile when upload didn't
+                // complete or `ai-media-proxy` returned error_type='storage'.
+                mediaFailed: message.mediaFailed,
+                // Tapping the failed tile re-opens the gallery picker so the
+                // user can pick the photo again without retyping the caption.
+                onMediaRetry: message.mediaFailed
+                    ? () => _pickImage(ImageSource.gallery)
+                    : null,
+                onRetry: canRetry
+                    ? () {
+                        ref.read(sendMessageProvider.notifier).send(
+                              message.retryUserMessage!,
+                              existingCoachKey: message.coachKey,
+                            );
+                      }
+                    : null,
+                // Unit 8 (coach-media-consent, OI-25) — save-consent chip.
+                mediaAnalysisComplete: message.mediaAnalysisComplete,
+                mediaSaveState: message.mediaSaveState,
+                onSaveMedia: (message.isUser &&
+                        message.coachKey != null &&
+                        message.mediaStoragePath != null)
+                    ? () => _onSaveCoachMedia(
+                        message.coachKey!, message.mediaStoragePath!)
+                    : null,
+                onDeclineMedia: (message.isUser && message.coachKey != null)
+                    ? () => _onDeclineCoachMedia(message.coachKey!)
+                    : null,
+                // Round-2 review — in-flight visual state for the chip.
+                isSavingMedia: message.coachKey != null &&
+                    _savingCoachMediaKeys.contains(message.coachKey),
               ),
-              isUser: message.isUser,
-              isLoading: message.isLoading,
-              isError: message.isError,
-              timestamp: time,
-              mediaUrl: message.mediaUrl,
-              mediaType: message.mediaType,
-              // Bug 2026-05-16 photo-analysis-500 — wire `mediaFailed` so
-              // the bubble swaps the broken-image icon for the explicit
-              // "PHOTO FAILED — Tap to retry" tile when upload didn't
-              // complete or `ai-media-proxy` returned error_type='storage'.
-              mediaFailed: message.mediaFailed,
-              // Tapping the failed tile re-opens the gallery picker so the
-              // user can pick the photo again without retyping the caption.
-              onMediaRetry: message.mediaFailed
-                  ? () => _pickImage(ImageSource.gallery)
-                  : null,
-              onRetry: canRetry
-                  ? () {
-                      ref.read(sendMessageProvider.notifier).send(
-                            message.retryUserMessage!,
-                            existingCoachKey: message.coachKey,
-                          );
-                    }
-                  : null,
-              // Unit 8 (coach-media-consent, OI-25) — save-consent chip.
-              mediaAnalysisComplete: message.mediaAnalysisComplete,
-              mediaSaveState: message.mediaSaveState,
-              onSaveMedia: (message.isUser &&
-                      message.coachKey != null &&
-                      message.mediaStoragePath != null)
-                  ? () => _onSaveCoachMedia(
-                      message.coachKey!, message.mediaStoragePath!)
-                  : null,
-              onDeclineMedia: (message.isUser && message.coachKey != null)
-                  ? () => _onDeclineCoachMedia(message.coachKey!)
-                  : null,
-              // Round-2 review — in-flight visual state for the chip.
-              isSavingMedia: message.coachKey != null &&
-                  _savingCoachMediaKeys.contains(message.coachKey),
             ),
           );
         }
