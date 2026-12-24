@@ -283,6 +283,24 @@ pending:
       put_last_exercises.dart, the OFF half of
       the tests above.
 
+  - flag: WEEK_BEFORE_ON
+    branch: as6-coach-reads-log
+    build_commit: null
+    build_date: 2026-12-24
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS6b-3, plan docs/plans/athlete-state-as6b3-week-before.md (three independent plan
+      reviews, the third with the draft code). A code constant in
+      supabase/functions/weekly-report/week_before.ts, with the kill switch
+      DISABLE_WEEKLY_REPORT_COMPARISON. OFF (default): the same two reads over 7
+      dates and the same prompt (weekly-report/week_before_test.ts,
+      week_facts_test.ts, week_rows_test.ts). FLIP: its own commit with the full
+      x2 review, bpass: accepted, the founder's go for the deploy, and one report
+      written by the real model for each of the three shapes. DELETION LIST: the
+      constant, isWeekBeforeOn, the 7-date arm of weekReads, the OFF half of the
+      tests.
+
   - flag: enable_learned_diet_plan
     branch: as4b2-own-foods
     build_commit: null

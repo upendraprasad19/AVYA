@@ -111,7 +111,7 @@ that still calls an LLM (6, as of the same batch).
 | `assess-body-composition` | `gemini-3.1-flash-lite` | Body-fat % from photo |
 | `daily-snapshot` (coaching notes) | `gemini-3.1-flash-lite` | Extract facts from daily conversations |
 | `rolling-context` | `gemini-3.1-flash-lite` | Nightly conversation summary |
-| `weekly-report` | `gemini-3.1-flash-lite` (`thinking: "on"`, 4096 cap) | PRO-only weekly report |
+| `weekly-report` | `gemini-3.1-flash-lite` (`thinking: "on"`, 4096 cap) | PRO-only weekly report; planned sessions and protein beside the 7 days before once `WEEK_BEFORE_ON` is true (AS6b-3, dark) |
 | `_shared/embeddings.ts` | `gemini-embedding-001` | Memory retrieval vectors |
 
 ## Shared helper: `_shared/gemini.ts`

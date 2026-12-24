@@ -23,6 +23,7 @@ import {
   adherencePctForTone, NOT_SET_TEXT, progressLines, storedNumberText, storedWordText, weekAdherenceText,
   weekWorkoutLines, workoutSummaryOf,
 } from "./week_facts.ts";
+import { isWeekBeforeOn, proteinBeforeText, sessionsBeforeText, weekReads } from "./week_before.ts";
 import {
   asAuthoredPrompt, sanitizeIdentifier
 } from "../_shared/sanitize_for_prompt.ts";
@@ -194,7 +195,11 @@ serve(async (req: Request) => {
     const todayStr = weekDates[weekDates.length - 1];
     // OI-592 (rule 25): the adherence reads of the coach tool and the app's rule, started here so they run beside
     // the reads below; never rejects, `null` = unavailable.
-    const adherenceP = readAdherenceInputs(supabase, targetUserId, sevenDaysAgoStr, todayStr, 7, {
+    // AS6b-3 (dark): with the comparison on, this read and the nutrition read ask for 14 dates. Both rules take only
+    // the dates they are asked about, so the window's own numbers do not move.
+    const weekBeforeOn = isWeekBeforeOn();
+    const reads = weekReads(now, weekBeforeOn);
+    const adherenceP = readAdherenceInputs(supabase, targetUserId, reads.from, todayStr, reads.days, {
       label: "weekly-report",
       deadlineMs: 10000,
     });
@@ -208,7 +213,7 @@ serve(async (req: Request) => {
         "id, date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber",
       )
       .eq("user_id", targetUserId)
-      .gte("date", sevenDaysAgoStr)
+      .gte("date", reads.from)
       .lte("date", todayStr)
       .order("date", { ascending: true });
 
@@ -331,11 +336,10 @@ serve(async (req: Request) => {
     // ── Nutrition (OI-538 Landing 4c, founder decision 3) ───────
     // The app's own rule over the app's own day totals: weeklyNutritionBlock (nutrition_block.ts). A failed read is
     // "unavailable", no target is "not set", no judged day is null: never a fallback, never 0.
-    const nutrition = weeklyNutritionBlock(
-      weeklyNutritionReadsOf({ data: nutritionLogs, error: nutritionError }, { data: userProfile, error: profileError }),
-      weekDates,
-      todayStr,
-    );
+    const nutritionReads =
+      weeklyNutritionReadsOf({ data: nutritionLogs, error: nutritionError }, { data: userProfile, error: profileError });
+    const proteinBefore = weekBeforeOn ? proteinBeforeText(nutritionReads, now) : "";
+    const nutrition = weeklyNutritionBlock(nutritionReads, weekDates, todayStr, proteinBefore);
 
     // ── Aggregate workout data ─────────────────────────────────
     const workouts = workoutLogs ?? [];
@@ -370,15 +374,18 @@ serve(async (req: Request) => {
     // coach tool uses. A failed read, a failed profile read (the anchor) or a throw = unavailable (null).
     const adherenceInputs = await adherenceP;
     let adherence: Adherence | null = null;
+    let anchor: string | null = null;
     if (adherenceInputs !== null && !profileFailed) {
       try {
-        const anchor = anchorKeyOf(userProfile?.onboarding_completed_at ?? null, adherenceInputs.earliestLogDate);
+        anchor = anchorKeyOf(userProfile?.onboarding_completed_at ?? null, adherenceInputs.earliestLogDate);
         adherence = workoutAdherence(adherenceInputs.rows, anchor, sevenDaysAgoStr, todayStr, adherenceInputs.cloud);
       } catch (e) {
         console.error(`[weekly-report] adherence fold failed: ${e instanceof Error ? e.name : "error"}`);
         adherence = null;
       }
     }
+    // AS6b-3: after the fold above, so that nothing here can cost this window's own number.
+    const sessionsBefore = weekBeforeOn ? sessionsBeforeText(adherenceInputs, adherence, anchor, now) : "";
     const adherencePct = adherencePctForTone(adherence);
     const weekFacts = {
       unavailable: exerciseUnavailable,
@@ -423,6 +430,10 @@ serve(async (req: Request) => {
       month: "long",
     });
 
+    // AS6b-3: only when one of the two lines below holds a number of the 7 days before.
+    const weekBeforeRule = sessionsBefore === "" && proteinBefore === "" ? "" : `
+- "The 7 days before" are the 7 days BEFORE the 7 days this report covers. Call them that; "last week" in this report is the report's own 7 days. Give that number beside the report's own and do not judge the difference; the difference is not a risk factor.`;
+
     const systemPrompt = `${captainManual()}
 
 You are delivering the SUNDAY STRATEGIC BRIEF — the user's weekly briefing.
@@ -448,7 +459,7 @@ HARD RULES:
 - No exclamation marks. Period.
 - No cheap praise ("great job", "amazing", "you crushed it").
 - No performative empathy ("I know it's been tough").
-- Every number you cite must come from the user data injected below. If a data point is missing, say "no data" — do not invent.
+- Every number you cite must come from the user data injected below. If a data point is missing, say "no data" — do not invent.${weekBeforeRule}
 - Total output: 8-12 lines. Tight. The user reads this in 30 seconds, not 3 minutes.
 - DO NOT wrap in JSON. DO NOT use markdown. Plain briefing text only.`;
 
@@ -504,7 +515,7 @@ ${nutrition.weekSection}
 
 **THIS WEEK'S WORKOUTS:**
 ${weekWorkoutLines(weekFacts).join("\n")}
-- Planned sessions completed: ${weekAdherenceText(adherence)}
+- Planned sessions completed: ${weekAdherenceText(adherence)}${sessionsBefore}
 - Plan days per week: ${storedNumberText(userProfile?.days_per_week, "", profileFailed)}
 
 **WEIGHT TREND:**
