@@ -70,6 +70,11 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
+/** The model gave no report: the app asks to try again, and the callers store and count nothing. */
+function emptyAnswer(): Response {
+  return jsonResponse({ error: "Empty response from AI. Please try again." }, 502);
+}
+
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -429,17 +434,18 @@ This is a mission debrief and forward order, not a cheerleading session.
 
 RESPONSE FORMAT (plain text, no markdown headings, no bullet symbols — use em-dash where lists are needed):
 
-1. No header line: the app puts the date above your text. Begin with the verdict.
-2. LAST WEEK VERDICT (3-4 lines):
+No header line: the app puts the date above your text. Begin with the verdict.
+
+1. LAST WEEK VERDICT (3-4 lines):
    — Sessions: the Planned sessions completed line, as written. [One-word verdict: Solid / Acceptable / Below standard / Absent; when none were planned or it is unavailable, give no verdict and say so]
-   — Volume: the Total sets completed line, as written (the user data holds no earlier week to compare with)
+   — Volume: the Total sets completed line, as written (the user data holds no earlier week of sets to compare with)
    — Top lift: best exercise result this week (exercise name, weight, reps)
    — Nutrition: protein average vs target. Mention fiber if relevant.
-3. THIS WEEK MISSION (3-4 lines):
+2. THIS WEEK MISSION (3-4 lines):
    — Sessions scheduled: the Plan days per week line, as written (when it says not set, say so)
    — Risk factors: only a pattern the user data below shows (planned sessions missed, a nutrition gap, a weight trend against the goal); none shown, say none
    — One specific focus point for the coming week
-4. CLOSING: one of — "Carry on." / "Stand to." / "Eyes on the numbers." — match to tone
+3. CLOSING: one of — "Carry on." / "Stand to." / "Eyes on the numbers." — match to tone
 
 ${toneInstruction}
 
@@ -552,10 +558,7 @@ ${progressLines(userProgress, progressFailed, weekLine).join("\n")}`;
         undefined,
         attemptStatuses,
       );
-      return jsonResponse(
-        { error: "Empty response from AI. Please try again." },
-        502,
-      );
+      return emptyAnswer();
     }
 
     // ── Parse AI response as JSON ──────────────────────────────
@@ -603,6 +606,11 @@ ${progressLines(userProgress, progressFailed, weekLine).join("\n")}`;
 
     // The headline and the 7 days before are the code's own words (own_lines.ts says why).
     report.summary = withOwnLines(report.summary, briefHeadline(now), weekBeforeLine(sessionsBefore, proteinBefore, now)) as string;
+    // An answer with no report in it is an empty one: not stored, and the free report is not used up.
+    if (report.summary === "") {
+      console.error("[weekly-report] the answer held no report: nothing stored");
+      return emptyAnswer();
+    }
 
     // ── Log interaction ────────────────────────────────────────
     const { data: snapshotData } = await supabase

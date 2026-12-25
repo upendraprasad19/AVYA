@@ -3,6 +3,7 @@ import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.t
 import { type Adherence, type CloudDay, workoutAdherence } from "../_shared/adherence.ts";
 import { istDatesEnding } from "../_shared/exercise_day.ts";
 import type { ScheduleDayRow } from "../_shared/schedule_rows.ts";
+import { weekBeforeLine } from "./own_lines.ts";
 import { proteinBeforeText, sessionsBeforeText, weekReads } from "./week_before.ts";
 import { weeklyNutritionBlock } from "./nutrition_block.ts";
 
@@ -167,6 +168,20 @@ Deno.test("both go by the clock they are given, not by the day the report runs",
   assertEquals(proteinBeforeText(food(days), then), "100g protein a day on average over 3 full days");
 });
 
+Deno.test("the line's dates are the days the two numbers are counted over", () => {
+  // One session, or one full day more, on each of the 14 days in turn: which of them move the number of the days before.
+  const counted = (says: (day: number) => boolean) => D.filter((_, i) => says(i));
+  const sessions = counted((i) => text(rowsOf({ 12: plan("completed"), [i]: plan("completed") })) !== "");
+  const three = [meal(1, 2000, 100), meal(2, 2000, 100), meal(3, 2000, 100), ...NOW3];
+  const protein = counted((i) =>
+    ![1, 2, 3].includes(i) && proteinBeforeText(food([...three, meal(i, 2000, 100)]), NOW).includes("over 4 full days")
+  );
+  assertEquals(sessions, D.slice(0, 7));
+  assertEquals(protein, [D[0], D[4], D[5], D[6]]);
+  assertEquals([D[0], D[6]], ["2026-12-11", "2026-12-17"]);
+  assertEquals(weekBeforeLine("x", "", NOW), "The 7 days before (11 to 17 December): x.");
+});
+
 Deno.test("a fault leaves the addition out: it never costs the report", () => {
   const broken = { get rows(): never { throw new TypeError("x"); }, cloud: NO_CLOUD };
   const week = { completed: 1, planned: 1 } as Adherence;
@@ -196,7 +211,8 @@ Deno.test("index.ts: the model is told nothing about the 7 days before; the code
   // After the fold's catch: a fault in it cannot make this window's number "unavailable".
   assert(code.indexOf("adherence fold failed") < code.indexOf("const sessionsBefore ="));
   has("- Planned sessions completed: ${weekAdherenceText(adherence)}\n");
-  has("1. No header line: the app puts the date above your text. Begin with the verdict.\n");
+  has("No header line: the app puts the date above your text. Begin with the verdict.\n\n1. LAST WEEK VERDICT (3-4 lines):\n");
+  has("(the user data holds no earlier week of sets to compare with)"); // the finished report does name an earlier week
   assertEquals(code.split("briefHeadline(").length, 2); // the model is not given the date's words either
   // Both texts are used once, and that is after the model has answered and before the report is stored.
   assertEquals([...code.matchAll(/\bsessionsBefore\b/g)].length, 2);
@@ -205,7 +221,12 @@ Deno.test("index.ts: the model is told nothing about the 7 days before; the code
   has(own);
   assert(code.indexOf("await geminiChat({") < code.indexOf(own));
   assert(code.indexOf(own) < code.indexOf("ai_response: JSON.stringify(report)"));
-  has("if (!aiContent?.trim()) {"); // spaces alone are no report: nothing is stored or counted
+  // No report in the answer, or nothing left of it: the 502 comes before the row is stored and before it is counted.
+  has("if (!aiContent?.trim()) {");
+  const none = code.indexOf('if (report.summary === "") {', code.indexOf(own));
+  assert(none > 0 && code.slice(none, code.indexOf("}", none)).includes("return emptyAnswer();"));
+  assert(none < code.indexOf(".insert({", none) && code.split(".insert({").length === 2);
+  assert(none < code.indexOf(".rpc(", none) && code.split(".rpc(").length === 2); // the one that counts the report
   const prompts = code.slice(code.indexOf("const systemPrompt = `"), code.indexOf("await geminiChat({"));
   assert(!/7 days before|days before|week before/i.test(prompts));
 });

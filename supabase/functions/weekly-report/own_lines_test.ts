@@ -14,6 +14,18 @@ Deno.test("the headline says the IST day, on both sides of its midnight", () => 
   assertEquals(briefHeadline(new Date("2026-12-25T18:30:00Z")), HEAD); // 00:00
 });
 
+Deno.test("the headline over 400 days: the weekday and the date of the calendar, each month's name", () => {
+  const seen = new Set<string>();
+  for (let i = 0; i < 400; i++) {
+    const at = new Date(Date.UTC(2027, 10, 1, 4) + i * 86400000); // 2028 has a 29 February
+    const en = (parts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", ...parts }).format(at);
+    const month = en({ month: "long" });
+    assertEquals(briefHeadline(at), `Sunday brief — ${en({ weekday: "long" })}, ${en({ day: "numeric" })} ${month}. Stand to.`);
+    seen.add(month);
+  }
+  assertEquals(seen.size, 12);
+});
+
 Deno.test("the line: both numbers, one of them, none", () => {
   const sessions = "3 of 4 planned sessions completed", protein = "96g protein a day on average over 5 full days";
   assertEquals(weekBeforeLine(sessions, protein, NOW), `The 7 days before (13 to 19 December): ${sessions}, and ${protein}.`);
@@ -38,7 +50,9 @@ Deno.test("the model's text stands unchanged between the two", () => {
   ].join("\n");
   assertEquals(withOwnLines(body, HEAD, LINE), `${HEAD}\n\n${body}\n\n${LINE}`);
   assertEquals(withOwnLines(`\n ${body}\n\n`, HEAD, LINE), `${HEAD}\n\n${body}\n\n${LINE}`);
-  assertEquals(withOwnLines(body.replaceAll("\n", "\r\n"), HEAD, LINE), `${HEAD}\n\n${body}\n\n${LINE}`);
+  for (const end of ["\r\n", "\r", "\u0085", "\u2028", "\u2029"]) {
+    assertEquals(withOwnLines(`Sunday brief — 25 May.\n\n${body}`.replaceAll("\n", end), HEAD, LINE), `${HEAD}\n\n${body}\n\n${LINE}`);
+  }
   assertEquals(withOwnLines(body, HEAD, ""), `${HEAD}\n\n${body}`);
   assertEquals(withOwnLines("No data this week.", HEAD, LINE), `${HEAD}\n\nNo data this week.\n\n${LINE}`);
   assertEquals(withOwnLines("a $& b", "$&", "$1"), "$&\n\na $& b\n\n$1");
@@ -48,19 +62,21 @@ Deno.test("a headline the model wrote all the same goes, whatever date it names"
   for (const first of [
     HEAD, "Sunday brief — 26 December. Stand to.", "Sunday brief — Sunday 25 May", "SUNDAY BRIEF - 26th of December 2026.  Stand to",
     "**Sunday brief — Sat. 26 Dec. Stand to.**", '"Sunday brief: Fri, 25 Sept."', "## Sunday Strategic Brief", "1. Sunday brief — Thurs 24 Dec.\nStand to.",
-    "Sunday brief — 26 December.\n\n———\nStand to.",
+    "Sunday brief — 26 December.\n\n———\nStand to.", "Sunday brief\n26 December 2026", "26th of December", "Saturday",
   ]) assertEquals(withOwnLines(`${first}\n\nVerdict: Solid.\nStand to.`, HEAD, ""), `${HEAD}\n\nVerdict: Solid.\nStand to.`, first);
 });
 
 Deno.test("a first line that says anything more stays whole", () => {
   for (const first of [
     "Sunday brief — 26 December, and a promotion to Petty Officer earned. Stand to.", "Sunday brief — 26 December. Sessions: 3 of 4.",
-    "Stand to. 3 sessions done.", "Sunday was the best day.", "रविवार 26 December", "Mayday: 0 of 4.", "Into the brief.", "3 of 4 to go",
+    "Stand to. 3 sessions done.", "Sunday was the best day.", "रविवार 26 December", "Mayday: 0 of 4.", "Into the brief.", "3 of 4 to go", "3 of 4", "4",
+    "To the 4th", "Kumar:",
   ]) assertEquals(withOwnLines(`${first}\nCarry on.`, HEAD, ""), `${HEAD}\n\n${first}\nCarry on.`, first);
 });
 
-Deno.test("no report in it: nothing is added, and what is no text is left alone", () => {
-  assertEquals(withOwnLines("  \n ", HEAD, LINE), "");
-  assertEquals(withOwnLines("Sunday brief — 26 December.\nStand to.", HEAD, LINE), "Sunday brief — 26 December.\nStand to.");
+Deno.test("no report in it: nothing, and what is no text is left alone", () => {
+  for (const none of ["", "  \n ", "———", "```\n```", "Sunday brief — 26 December.\nStand to."]) {
+    assertEquals(withOwnLines(none, HEAD, LINE), "", none);
+  }
   for (const other of [undefined, null, 12, ["a"], { a: 1 }]) assertEquals(withOwnLines(other, HEAD, LINE), other);
 });

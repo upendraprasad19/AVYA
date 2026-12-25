@@ -29,11 +29,11 @@ The model is told nothing about the 7 days before, and no longer asked for a hea
 
 The line names its days, for the text above calls the report's own days "last week". "Completed", "on average" and "full days" (the app's word) keep it from being read as a target. With one of the two numbers it holds that one; without a number there is no line, as today. It stands at the end, for every reader at the same place, also after a worse week: a fact without a word about it.
 
-A headline that the model writes all the same is taken off: the first lines, as long as they hold nothing but the words a headline is made of. A first line that says anything more (a promotion, a number) stays whole. The line about a promotion asks for it "in the closing" now, no longer "in the header or closing".
+A headline that the model writes all the same is taken off: the first lines, as long as they hold nothing but the words a headline is made of, and one of them is its name, a day or a month (or the line holds no word at all). A first line that says anything more (a promotion, "3 of 4") stays whole. The line about a promotion asks for it "in the closing" now, no longer "in the header or closing".
 
-An answer of nothing but spaces counts as an empty one: the user gets "please try again", nothing is stored and the free report is not used up.
+An answer without a report (nothing, spaces, dashes, only a headline, a JSON answer with an empty summary) counts as an empty one: the user gets "please try again", nothing is stored and the free report is not used up. An answer that refuses ("I can't help with that") cannot be told from a report without asking a model: it is stored as before, now between the two lines.
 
-What the model does not know it cannot judge, take for a target or leave out. The rule sentence goes, and the Volume line says "no earlier week to compare with" again, which is true again.
+What the model does not know it cannot judge, take for a target or leave out. The rule sentence goes. The Volume line keeps "no earlier week of sets to compare with": true for what the model sees and for the report the user reads, which does name an earlier week.
 
 **Weighed and not taken:** a sharper sentence to the model (it was clear, and one report in four broke it; every wording would need its own live test, on every change of the model); the line beside the one about nutrition and the date corrected inside the model's headline (the first draft: the search for the place and for the date failed on six and on five shapes that the first review tried, once with the loss of a promotion); a check of the finished text for forbidden words with a second try (costs a call, and the list of words is never complete).
 
@@ -41,16 +41,17 @@ What stays: that the brief is called "Sunday brief" on every day (it is its name
 
 ## 4. Tests
 
-`own_lines_test.ts`: the headline's day on both sides of midnight IST; the line with both, one and no number, and its dates over the end of a month and a year; the model's text unchanged between the two; nine headlines of the model that go and seven first lines that stay; an answer without a report, and one that is no text. `week_before_test.ts`: the two numbers, and in `index.ts` that the prompt holds nothing about the earlier week or the date, and that both lines go in after the answer and before the row is stored.
-**Breaks:** 28 in a copy, each alone, all caught. Before them the unbroken copy was run: the first time it was red itself, by an older test that looked for the exact text of the changed condition, and two breaks would have counted for nothing.
+`own_lines_test.ts`: the headline's day on both sides of midnight IST; the line with both, one and no number, and its dates over the end of a month and a year; the model's text unchanged between the two; the headline on 400 days against the calendar; twelve headlines of the model that go and twelve first lines that stay; five kinds of line ends; answers without a report, and one that is no text. `week_before_test.ts`: the two numbers; that the dates the line prints are the days both numbers are counted over; and in `index.ts` that the prompt holds nothing about the earlier week or the date, that both lines go in after the answer and before the row is stored, and that an answer without a report ends before both the row and the count.
+**Breaks:** 48 in a copy, each alone, all caught, after a run of the unbroken copy. One was green at first (a word that only ends like a month: a user called Kumar) and has its test now. No test drives the handler itself: that the two conditions stand in the right place is read from the source.
 
 ## 5. Order of the live step
 
 1. Two reviews, the code review, GitHub green, merge.
 2. The founder's go for the deploy of `weekly-report`; `main` merged first; package from `main`.
-3. After it: the four live reports again (`memory/tools/weekly_report_check.py`, test accounts that delete themselves; one of them with meals, so OI-752 must be live first). To read: the headline once, with the right day; the line once, at the end, word for word as the code makes it; the rest of the text names no number of the earlier week.
+3. After it: the four live reports again (`memory/tools/weekly_report_check.py`, test accounts that delete themselves; three of them with meals, so the fix for deleting such an account, OI-752, branch `delete-account-with-meals`, must be live first). Before them: the live files are those of `main`, the function still asks for a login (a call without one gets 401). To read in each report: the headline once, with the right day; the line once, at the end, word for word as the code makes it, and none in the report of the account without an earlier number; the rest of the text names no number of the earlier week; the stored row holds the same text as the answer. The four accounts are free ones and hold the four shapes (both numbers, sessions alone, neither, a worse week).
 4. Way back: the archive of v66, on the founder's word.
 
 ## 6. Reviews
 
 **Plan review 1** (2026-12-26, with the first draft; 5 P2, 8 P3; `docs/plan-reviews/weekly-report-line-by-code.md`). Its simplest change was taken, and with it most of its points are gone: the code writes the whole headline and one line at a fixed place, instead of searching in the model's text.
+**Plan review 2** (2026-12-26, with the finished diff; 1 P2, 9 P3). Eight taken, two accepted with a reason; the largest: an answer that is only a headline is no report, and the rule file of the server functions said the old thing.
