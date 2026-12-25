@@ -3418,23 +3418,35 @@ class SyncService {
 
   // ── Fitness Summary Sync (rolling-context → Hive) ───────────
 
+  /// `checkAndSync` itself cannot run in a test.
+  @visibleForTesting
+  Future<void> pullFitnessSummaryForTest(String userId) =>
+      _syncFitnessSummary(userId);
+
   /// Fetches the latest fitness_summary from user_daily_snapshots
   /// and writes it to coachBox. Updated nightly by rolling-context cron.
+  /// It asks as that job does (`readSummarySoFar`): the newest up to today that
+  /// says something. A user can write their own row: one of tomorrow, a blank
+  /// one or a number would hide every real summary behind it (OI-748).
   Future<void> _syncFitnessSummary(String userId) async {
     try {
       final rows = await _supabase.client
           .from('user_daily_snapshots')
           .select('snapshot_json')
           .eq('user_id', userId)
-          .not('snapshot_json->fitness_summary', 'is', null)
+          .lte('snapshot_date', istTodayStr())
+          .not('snapshot_json->>fitness_summary', 'is', null)
+          .neq('snapshot_json->>fitness_summary', '')
           .order('snapshot_date', ascending: false)
-          .limit(1);
+          .limit(5);
 
-      if (rows.isNotEmpty) {
-        final json = rows.first['snapshot_json'] as Map<String, dynamic>?;
-        final summary = json?['fitness_summary'] as String?;
-        if (summary != null && summary.isNotEmpty) {
+      // Another account may have signed in while the answer was on its way.
+      if (ownerChangedSince(userId)) return;
+      for (final row in rows) {
+        final summary = (row['snapshot_json'] as Map?)?['fitness_summary'];
+        if (summary is String && summary.trim().isNotEmpty) {
           await _hive.coachBox.put('fitness_summary', summary);
+          break;
         }
       }
     } catch (e, st) {

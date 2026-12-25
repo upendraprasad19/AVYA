@@ -102,6 +102,7 @@ import {
   writeClaimSuffix,
 } from "../_shared/write_claim_prompt.ts";
 import { captainsLogAddendumFor, openSuggestionAddendumFor, withoutSilencedKeys } from "../_shared/captains_log_prompt.ts";
+import { forgetRule } from "../_shared/forget_rule.ts";
 import { forcedFirstToolFor, isSuggestMealForceDisabled } from "../_shared/meal_ask.ts";
 import { snapshotStrategyLogValue } from "../_shared/diet_strategies.ts";
 import {
@@ -1448,8 +1449,8 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
 
     systemPrompt = dayInjection + systemPrompt + "\n\n" + antiFabricationRule(parityTextOn) + writeClaimSuffix(ruleOn, { mealItems: mealOn });
     // Coach workout parity S3: the tile addendum comes AFTER the write-claim
-    // rule, so it is the last text the model reads ("" without the
-    // capability or with the rule off).
+    // rule, whose exception it is ("" without the capability or with the
+    // rule off).
     systemPrompt += completionTileWriteClaimAddendum(capabilities, ruleOn);
     // OI-538 Landing 3c: what the user's last plan changes really did ("" with
     // the write-claim rule off, DISABLE_COACH_RECENT_ACTIONS_RULE exactly
@@ -1462,6 +1463,8 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     systemPrompt += captainsLogAddendumFor(shownSnapshot);
     // AS6b-1: and the suggestion the app shows on Home.
     systemPrompt += openSuggestionAddendumFor(shownSnapshot);
+    // OI-746: it cannot forget on request, and says so ("" with DISABLE_COACH_FORGET_RULE exactly "true").
+    systemPrompt += forgetRule();
 
     // Smoke-test log: confirms CAPTAIN_MANUAL is wired in every chat turn.
     console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn} chat_suffix=${!chatSuffixOff} suggest_meal_forced=${forceFirst !== null} snapshot_strategy=${snapshotStrategyLogValue(snapshot_json)}`);

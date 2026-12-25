@@ -40,10 +40,10 @@ const { extractCoachingNotes, mergeCoachMemoryFields, mergeCoachingNotes } =
     "./index.ts"
   );
 
-Deno.test("daily-snapshot imports the shared merge helper", () => {
+Deno.test("daily-snapshot imports the shared merge of a push", () => {
   assert(
-    source.includes('import { mergeSnapshotJson } from "../_shared/snapshot_merge.ts";'),
-    "index.ts must import mergeSnapshotJson from the shared module",
+    source.includes('import { mergePush } from "../_shared/snapshot_merge.ts";'),
+    "index.ts must import mergePush from the shared module",
   );
 });
 
@@ -57,8 +57,8 @@ Deno.test("daily-snapshot reads the existing row with maybeSingle before upserti
 
 Deno.test("daily-snapshot upserts the MERGED result, not the raw request payload", () => {
   assert(
-    source.includes("mergeSnapshotJson("),
-    "the merge helper must actually be called",
+    source.replace(/\s+/g, " ").includes("mergedSnapshotJson = mergePush( existingRow?.snapshot_json as Record<string, unknown> | null, snapshot_json, );"),
+    "the merge of a push (without the night's keys, OI-748) over the row that was read",
   );
   assert(
     source.includes("snapshot_json: mergedSnapshotJson"),
@@ -88,10 +88,13 @@ Deno.test("daily-snapshot logs (not swallows) a failed existing-row read", () =>
       "unread error silently degrades to the pre-fix blind-replace with " +
       "zero trace, indistinguishable from the legitimate absent-row case",
   );
+  // And nothing is written: over an empty base the push would take the night's summary away (OI-748).
+  const at = source.indexOf("if (existingRowError) {");
+  const code = source.slice(at, source.indexOf("mergedSnapshotJson = mergePush(")).replace(/\/\/ .*$/gm, "").replace(/\s+/g, " ");
   assert(
-    source.includes("console.error(") &&
-      source.includes("existing-row read failed"),
-    "a failed read must be logged so the degradation is observable",
+    /^if \(existingRowError\) \{ console\.error\( "\[daily-snapshot\] existing-row read failed, nothing written:", existingRowError, \); return new Response\( JSON\.stringify\(\{ error: "Failed to save daily snapshot" \}\), \{ status: 500,/
+      .test(code),
+    "a failed read must be logged and end the request before the write",
   );
 });
 

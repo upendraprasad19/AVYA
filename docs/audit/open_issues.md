@@ -8027,30 +8027,33 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-746 — The coach cannot forget on request: only the nightly summary drops a fact, the old messages stay in its memory, and nothing tells it to say so
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder, for a real way to delete (way 2 below), a product decision. Way 1 is built (branch `coach-memory-loose-ends`, `_shared/forget_rule.ts`, plan `docs/plans/coach-memory-loose-ends.md`) and goes live with the deploy of `ai-proxy`, its own go
 - **Verified**: 2026-12-25, by reading: no text of the coach names "forget"; the only deletes of `memory_embeddings` by user come with the account
 - **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-coach-server`
 - **What a user sees**: somebody writes "forget my knee thing". The nightly summary drops it at the next archive (some 40 messages later); the message itself stays in `memory_embeddings` and is shown to the coach whenever it matches; the coach may answer "forgotten".
 - **Two ways**: (1) a sentence in the coach's manual: it cannot delete on request, what it may still know, and that deleting the account deletes it; (2) a real way to delete: the summary, the turns in `memory_embeddings`, the phone's copy. Which one is a product decision; (1) is owed in any case until (2) exists.
+- **Not covered by way 1**: the chat over a photo (`ai-media-proxy`), which builds its prompt itself and has no such paragraph; it comes with that function's next deploy.
 - **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, seat 2, F1.
 - **Tier**: L (prompt, `ai-proxy`; for (2) a delete path)
 
 ## OI-747 — A chat the model refuses to summarise freezes that user's chat memory and raises the Gemini alert every night
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the deploy of `rolling-context`, which needs the founder's go. The code is ready (branch `coach-memory-loose-ends`, diagnose `c747a1`, plan `docs/plans/coach-memory-loose-ends.md`); this entry closes with the deploy
 - **Verified**: 2026-12-25, on the test's own database: 60 turns, no answer of the model, 60 left, the same batch again the next night
 - **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-coach-server`
 - **What happens**: `rolling-context` always takes the oldest messages. If the model gives no answer for them for a reason that does not pass (a safety block over a message about self-harm, an eating disorder, steroids), the same batch is asked again every night: nothing is lost and nothing is deleted, but the summary stands still, the chat table grows, and `reportGeminiExhaustion` writes "Gemini exhausted all attempts" every night, which sends the reader to the quota. Older than the summary that carries on: v32 does the same.
 - **Direction**: tell a block (finish reason, block reason) from an outage in `gemini.ts`; after a block ask again without the user's own words of the single message, or by halves; one alert a user, with its true name.
-- **Also seen there**: the users are done one after another, so a run the platform stops never reaches the end of the list, and `error_summary` of a night "success" is read by no alert.
+- **Done otherwise than in Direction**: no asking again in halves (a refused message that cannot be embedded would be asked for every night for ever) and no alert per user (the same one every night): a chat that every model refuses is treated as a refused text is, and `error_summary` counts it.
+- **Also seen there**: the users are done one after another, so a run the platform stops never reaches the end of the list, and `error_summary` of a night "success" is read by no alert. Now the longest chat goes first, and a night in which the database refused everybody is `failed`.
+- **Still so after the fix**: an answer that is missing for another reason that comes back every night (`RECITATION`, a block for `OTHER`, the wrong language, an empty answer): nothing is deleted, the summary waits, and the exhaustion alert says so each night. None was ever seen.
 - **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, both seats (F2 and F2).
 - **Tier**: L (`rolling-context`, `_shared/gemini.ts`)
 
 ## OI-748 — An old app version can put its own copy of the chat summary over the one the night wrote (daily-snapshot takes fitness_summary from the push)
 
 - **Status**: OPEN
-- **Blocked on**: none (it matters from the first store release on; until then only test phones hold an older build)
+- **Blocked on**: the deploy of `daily-snapshot`, which needs the founder's go. The code is ready (branch `coach-memory-loose-ends`, diagnose `c748b2`, plan `docs/plans/coach-memory-loose-ends.md`); the phone's side goes live with the merge; this entry closes with the deploy. It matters from the first store release on: until then only test phones hold an older build
 - **Verified**: 2026-12-25, by reading: `daily-snapshot/index.ts` merges `{...existing, ...incoming}`; the app takes the key out since September 2026 (`sync_service.dart`)
 - **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-coach-server`
 - **What happens**: a build older than 2026-09-21 sends its lagging copy of `fitness_summary` with the day's snapshot. It lands on the row the night wrote, and since the summary carries on, the next night starts from the old copy: what the last night folded in is gone from the summary (its messages are still in `memory_embeddings`).

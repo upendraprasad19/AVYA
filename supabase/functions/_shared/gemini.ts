@@ -177,17 +177,23 @@ const NON_REFUNDABLE_RETRIABLE_FINISH_REASONS = new Set([
 ]);
 
 /**
+ * The reasons, of a block or of a finish, that say what is wrong with the content. RECITATION is not one: it is about
+ * the answer, and another try may give another answer. Nor is a block for OTHER, which is no reason ("unknown reasons").
+ */
+const CONTENT_REFUSED_REASONS = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"]);
+
+/**
  * Classify a 200-OK Gemini body that produced no usable reply. `promptFeedback.blockReason`
  * (the most common user-input block: HTTP 200, NO `candidates`) is a content block exactly like
  * a SAFETY finishReason. `deterministic` = a retry/second model gets the same answer (do not
- * burn passes); `blocked` = never refund (deterministic OR user-caused).
+ * burn passes); `blocked` = never refund (deterministic OR user-caused); `contentRefused` = the model will not read it.
  */
 export function classifyNoReply(
   finishReason: string | null | undefined,
   blockReason?: string | null,
-): { finishReason: string; deterministic: boolean; blocked: boolean } {
+): { finishReason: string; deterministic: boolean; blocked: boolean; contentRefused: boolean } {
   if (blockReason) {
-    return { finishReason: `blocked:${blockReason}`, deterministic: true, blocked: true };
+    return { finishReason: `blocked:${blockReason}`, deterministic: true, blocked: true, contentRefused: CONTENT_REFUSED_REASONS.has(blockReason) };
   }
   const fr = finishReason ?? "unknown";
   const deterministic = DETERMINISTIC_FINISH_REASONS.has(fr);
@@ -195,6 +201,7 @@ export function classifyNoReply(
     finishReason: fr,
     deterministic,
     blocked: deterministic || NON_REFUNDABLE_RETRIABLE_FINISH_REASONS.has(fr),
+    contentRefused: CONTENT_REFUSED_REASONS.has(fr),
   };
 }
 
@@ -327,6 +334,11 @@ export interface GeminiResult {
    * block on the primary.
    */
   blockSeen?: boolean;
+  /**
+   * True only when EVERY attempt of the last pass refused the content (OI-747). `deterministicFailure` is the last
+   * attempt's alone: a busy primary and a fallback that refuses set it too. For a caller that gives something up on it.
+   */
+  refusedByAll?: boolean;
 }
 
 /**
@@ -385,7 +397,9 @@ export async function geminiChat(options: GeminiOptions): Promise<GeminiResult> 
   let lastFailure: GeminiResult | null = null;
   const attemptStatuses: GeminiAttemptStatus[] = [];
   let blockSeen = false;
+  let refusedByAll = false;
   for (let pass = 0; pass <= retries; pass++) {
+    refusedByAll = attempts.length > 0;
     // Retry only if SOME attempt this pass failed transiently (no HTTP status =
     // timeout/empty/transport, 429, 5xx). A pass whose every failure was a
     // non-429 4xx (400/403/404) cannot be fixed by waiting.
@@ -418,6 +432,7 @@ export async function geminiChat(options: GeminiOptions): Promise<GeminiResult> 
       }
       lastFailure = result;
       if (result.blockSeen === true) blockSeen = true;
+      if (result.refusedByAll !== true) refusedByAll = false;
       const status = result.lastError?.status ?? null;
       attemptStatuses.push({ model: attemptModel, status });
       if (isModelUnavailableStatus(status)) {
@@ -462,6 +477,7 @@ export async function geminiChat(options: GeminiOptions): Promise<GeminiResult> 
     attemptStatuses,
     deterministicFailure: lastFailure?.deterministicFailure ?? false,
     blockSeen,
+    refusedByAll,
   };
 }
 
@@ -579,6 +595,7 @@ async function _callOnce(opts: {
         lastError: { status: null, message: `no candidate (finishReason=${finishReason})` },
         deterministicFailure: cls.deterministic,
         blockSeen: cls.blocked,
+        refusedByAll: cls.contentRefused,
       };
     }
 
@@ -598,6 +615,7 @@ async function _callOnce(opts: {
         lastError: { status: null, message: "empty text in candidate" },
         deterministicFailure: cls.deterministic,
         blockSeen: cls.blocked,
+        refusedByAll: cls.contentRefused,
       };
     }
 

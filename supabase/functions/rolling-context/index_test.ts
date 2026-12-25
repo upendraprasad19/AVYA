@@ -15,23 +15,18 @@
 // 30-minute dedup window).
 //
 // Since AS6b-2a (2026-12-24) index.ts serves only under `import.meta.main`, and
-// archive_user_test.ts runs one user's whole night through archiveUser. The
-// alert's branch stays a SOURCE-GREP wiring test, position-scoped to the
-// `if (!content)` branch inside summarizeMessages() and comment-stripped
-// before any `.includes()` check.
+// archive_user_test.ts runs one user's whole night through archiveUser, the
+// alert included ("an outage raises the alert ...": source, endpoint, status,
+// message, and none for a refusal). The greps that stood here pinned its text.
 //
 // Run:
 //   deno test --no-check --allow-all --node-modules-dir=none supabase/functions/rolling-context/
 
-import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert } from "https://deno.land/std@0.224.0/assert/mod.ts";
 
 const source = Deno.readTextFileSync(
   new URL("./index.ts", import.meta.url),
 );
-
-function stripComments(s: string): string {
-  return s.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
-}
 
 Deno.test("rolling-context imports reportGeminiExhaustion", () => {
   assert(
@@ -40,74 +35,4 @@ Deno.test("rolling-context imports reportGeminiExhaustion", () => {
     ),
     "index.ts must import reportGeminiExhaustion",
   );
-});
-
-Deno.test("summarizeMessages takes a Supabase client parameter (needed to alert)", () => {
-  const sigIdx = source.indexOf("async function summarizeMessages(");
-  assert(sigIdx >= 0, "summarizeMessages signature not found");
-  const sigEnd = source.indexOf("): Promise<string | null> {", sigIdx);
-  assert(sigEnd >= 0);
-  const signature = source.slice(sigIdx, sigEnd);
-  assert(
-    signature.includes("supabase: SupabaseClient"),
-    `expected summarizeMessages to take a supabase: SupabaseClient param, got: ${signature}`,
-  );
-});
-
-Deno.test("the call site passes supabaseClient into summarizeMessages", () => {
-  assert(
-    /await summarizeMessages\(\s*forMemory,\s*supabaseClient,\s*deps\.chat,/.test(source),
-    "summarizeMessages must be called with the client archiveUser was given",
-  );
-});
-
-Deno.test("summarizeMessages destructures lastError from its geminiChat call (OI-238)", () => {
-  const callIdx = source.indexOf("await geminiChatFn(buildSummaryRequest(messages, carry));");
-  assert(callIdx >= 0, "geminiChat call not found");
-  const destructureLine = source.slice(Math.max(0, callIdx - 200), callIdx);
-  assert(
-    destructureLine.includes("lastError"),
-    `expected the geminiChat destructure to include lastError, got: ${destructureLine}`,
-  );
-});
-
-Deno.test(
-  "summarizeMessages reports Gemini exhaustion on the !content branch, on its OWN dedup source (OI-238)",
-  () => {
-    const branchIdx = source.indexOf("if (!content) {");
-    assert(branchIdx >= 0, "!content branch not found");
-    const branchEnd = source.indexOf("\n  }\n\n  return content;", branchIdx);
-    assert(branchEnd >= 0, "could not bound the !content block");
-    const rawBlock = source.slice(branchIdx, branchEnd);
-    const block = stripComments(rawBlock);
-
-    assert(
-      block.includes("reportGeminiExhaustion("),
-      "the !content branch must call reportGeminiExhaustion",
-    );
-    assert(
-      block.includes('"rolling_context_gemini_exhausted"'),
-      "rolling-context must use its OWN dedup source, not the shared " +
-        "ai_proxy_gemini_exhausted one (it is the sole cron-dispatched " +
-        "site among the 5 and can fan out across many users per run)",
-    );
-    assertEquals(
-      block.includes('"ai_proxy_gemini_exhausted"'),
-      false,
-      "must NOT also reuse the live-traffic dedup source",
-    );
-    assert(
-      block.includes('"rolling_context_summarize"'),
-      'must tag this call site with endpoint "rolling_context_summarize"',
-    );
-    assert(
-      block.includes("lastError ?? null"),
-      "must forward the real lastError (or null), not a fabricated value",
-    );
-  },
-);
-
-Deno.test("summarizeMessages still returns content on the happy path (no regression)", () => {
-  const returnIdx = source.lastIndexOf("return content;\n}");
-  assert(returnIdx >= 0, "summarizeMessages must still return content");
 });
