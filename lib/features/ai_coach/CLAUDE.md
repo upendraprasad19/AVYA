@@ -41,7 +41,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 | `.claude/rules/goals.md` | `coach_switch_goal_writes_targets` (OI-191, diagnose `b5d2e8`); "A goal tool's `z.enum` drifts from the `FitnessGoals` SoT" |
 | `.claude/rules/media.md` | `chat_media_signed_url`; `coach_media_consent` (Unit 8, OI-25); "Photo analysis returns 500 with no actionable error" |
 | `.claude/rules/measurements.md` | `widgets/measurement_chip_slot.dart` |
-| `.claude/rules/suggestions.md` | `coach_captains_log` (AS6a; dark, `enable_coach_athlete_state`); `coach_open_suggestion` (AS6b-1; dark, `enable_proposals` with `enable_coach_athlete_state`) |
+| `.claude/rules/suggestions.md` | `coach_captains_log` (AS6a; dark, `enable_coach_athlete_state`); `coach_open_suggestion` (AS6b-1; dark, `enable_coach_athlete_state`) |
 
 ## Single-source-of-truth contracts
 

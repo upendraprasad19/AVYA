@@ -70,7 +70,6 @@ import 'package:icanbefitter/core/utils/date_utils.dart' show formatDateKey;
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
@@ -632,7 +631,6 @@ void main() {
         await _seedProAndExpiredPhase();
         await UserRepository.instance.saveProgress({'current_phase': 1});
         ProposalDecisionStore.resetForTests();
-        await ProposalsFlag.debugSet(true);
         await ProposalDecisionStore.append(
             ProposalDecisionStore.add(
                 ProposalCode.t1, 't1', ProposalDecisionKind.accepted,

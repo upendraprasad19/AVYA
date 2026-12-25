@@ -24,11 +24,9 @@ import 'package:icanbefitter/features/profile/providers/proposals_provider.dart'
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/session_changes.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plateau_scan.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/volume_titration.dart';
 import 'package:icanbefitter/features/train/services/volume_step.dart';
@@ -127,8 +125,6 @@ void main() {
     await HiveService.instance.exerciseBox.putAll({
       for (final r in library) r['id'] as String: r,
     });
-    await ProposalsFlag.debugSet(true);
-    await PlanEngineFlags.debugSetLearnedVolumeStep(true);
     await MigratedKey.write('isPro', true);
     await ProposalDecisionStore.mergeCloudRows(
       const [],
@@ -254,7 +250,7 @@ void main() {
     final p = card()!;
     expect(p.code, ProposalCode.t3);
     expect(p.key, 't3:Chest:fewer');
-    expect(p.reason, 'In the last 5 weeks you did 8 of 12 planned chest sets.');
+    expect(p.reason, 'In the last 5 weeks you did 8 of 12 planned sets for chest.');
     expect(
       p.fullChange,
       'For the next 12 weeks, each new phase plans one set a week less for chest than it normally would, if the week can spare it. This plan, the easy weeks and a repeated phase stay as they are.',
@@ -443,21 +439,6 @@ void main() {
     },
   );
 
-  test('either switch OFF: no card and no step', () async {
-    await workouts([0, 2, 4, 6]);
-    await PlanEngineFlags.debugSetLearnedVolumeStep(false);
-    expect(card(), isNull);
-    await PlanEngineFlags.debugSetLearnedVolumeStep(true);
-    await answer(ProposalDecisionKind.accepted);
-    expect(deltas(), {'Chest': -1});
-    await PlanEngineFlags.debugSetLearnedVolumeStep(false);
-    expect(deltas(), isEmpty);
-    await PlanEngineFlags.debugSetLearnedVolumeStep(true);
-    await ProposalsFlag.debugSet(false);
-    expect(deltas(), isEmpty);
-    expect(card(), isNull);
-  });
-
   test('declined: gone for 28 days, then back; stopped: gone', () async {
     await workouts([0, 2, 4, 6]);
     c.listen(proposalsProvider, (_, _) {});
@@ -559,7 +540,14 @@ void main() {
     });
     expect(card(), isNull);
     expect(reported, contains('volume_step_candidate'));
-    expect(c.read(proposalCandidatesProvider), isNotEmpty);
+    final withOther = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+      usualFoodsCandidateProvider.overrideWithValue(const Proposal(
+          code: ProposalCode.n4, key: 'n4', reason: 'r', fullChange: 'f')),
+    ]);
+    addTearDown(withOther.dispose);
+    expect([for (final p in withOther.read(proposalCandidatesProvider)) p.code],
+        [ProposalCode.n4], reason: 'the others still come');
   });
 
   test('which groups a library row counts for', () {
@@ -749,14 +737,13 @@ void main() {
     expect(reported, contains('volume_titration_accepted_steps'));
   });
 
-  test('one caller, one spelling of the key and of the switch', () {
-    final callers = <String>{}, spelled = <String>[], switched = <String>[];
+  test('one caller, one spelling of the key', () {
+    final callers = <String>{}, spelled = <String>[];
     for (final f in Directory('lib').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart')) continue;
       final src = f.readAsStringSync();
       if (src.contains('acceptedVolumeSteps()')) callers.add(f.path);
       if (src.contains("'t3:'")) spelled.add(f.path);
-      if (src.contains("'enable_learned_volume_step'")) switched.add(f.path);
     }
     expect(callers, {
       'lib/features/train/services/volume_step_accepts.dart',
@@ -764,8 +751,5 @@ void main() {
       'lib/shared/repositories/plan_engine/volume_titration.dart',
     });
     expect(spelled, ['lib/features/train/services/volume_step_accepts.dart']);
-    expect(switched, [
-      'lib/shared/repositories/plan_engine/plan_engine_flags.dart',
-    ]);
   });
 }

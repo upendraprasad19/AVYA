@@ -18,7 +18,7 @@ import 'package:icanbefitter/shared/repositories/food_repository.dart';
 import 'curated_diet_plan_generator.dart';
 import 'diet_plan_catalog.dart';
 import 'diet_plan_strategy_state.dart';
-import 'learned_diet_plan_flag.dart';
+import 'diet_plan_flags.dart';
 import 'nutrition_history.dart';
 import 'protein_meal.dart';
 import 'usual_foods.dart';
@@ -87,9 +87,9 @@ UsualFoods usualFoodsFor(FoodType foodType, DietPlanRequest request) {
 }
 
 /// What a new diet plan is built with: the usual foods while they are on, else
-/// none. Never throws.
+/// none (as with the legacy generator, which knows none). Never throws.
 Set<String> usualFoodsForPlan(FoodType foodType, DietPlanRequest request) {
-  if (!LearnedDietPlanFlag.enabled) return const {};
+  if (!DietPlanFlags.curatedEnabled) return const {};
   try {
     if (!usualFoodsOn(ProposalDecisionStore.ordered())) return const {};
     return usualFoodsFor(foodType, request).ids;
@@ -121,7 +121,7 @@ String? proteinMealOn(List<ProposalDecision> decisions) {
 
 /// What a new diet plan is built with. Never throws.
 String? proteinMealForPlan() {
-  if (!LearnedDietPlanFlag.enabled) return null;
+  if (!DietPlanFlags.curatedEnabled) return null;
   try {
     return proteinMealOn(ProposalDecisionStore.ordered());
   } catch (e, st) {

@@ -480,7 +480,6 @@ paths:
   - { glob: "lib/features/profile/services/burn_proposal.dart", tier: account }   # AS4a-4: when a calorie card comes and what it sets
   - { glob: "lib/features/profile/services/burn_correction_accepts.dart", tier: account }   # AS4a-4: the rest between cards; whose first one is free
   - { glob: "lib/features/profile/widgets/burn_correction_line.dart", tier: account }   # AS4a-4: USE THE FORMULA writes the target
-  - { glob: "lib/features/profile/services/proposals_flag.dart", tier: account }   # AS3a: enable_proposals (default OFF); since AS3b-1 it gates the decision log's push and pull; deleted with the flag at the flip
   - { glob: "lib/features/profile/providers/proposal_decisions_provider.dart", tier: account }   # AS3a: the user's proposal decisions (token and owner guard; durable from AS3b)
   - { glob: "lib/features/profile/services/proposal_decision_store.dart", tier: platform }   # AS3b-1: the decision log: the pushed row, the merge of the cloud rows, the refusal rule
   - { glob: "lib/features/train/services/training_days_mover.dart", tier: account }   # AS5b-2: moves the sessions of the coming weeks to other weekdays

@@ -1,5 +1,5 @@
-// AS6e-1d (OI-300): the Progress Review. Opened from REPORTS on Profile, behind
-// `enable_progress_review`. Plan docs/plans/athlete-state-as6e1b-review-app.md.
+// AS6e-1d (OI-300): the Progress Review. Opened from REPORTS on Profile. Plan
+// docs/plans/athlete-state-as6e1b-review-app.md.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +17,6 @@ import '../providers/progress_review_inputs_provider.dart';
 import '../providers/progress_review_news_provider.dart';
 import '../providers/progress_review_provider.dart';
 import '../services/progress_review_view.dart';
-import '../services/proposals_flag.dart';
 import '../widgets/progress_review/free_review_sheet.dart';
 import '../widgets/progress_review/progress_review_body.dart';
 import '../widgets/progress_review/review_cards.dart';
@@ -133,8 +132,7 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
                 onEditProfile: _editProfile,
               ),
               // AS6e-3a: what the user can change now.
-              if (view.stage == ReviewStage.done && ProposalsFlag.enabled)
-                const ReviewCards(),
+              if (view.stage == ReviewStage.done) const ReviewCards(),
             ],
           ),
         ),

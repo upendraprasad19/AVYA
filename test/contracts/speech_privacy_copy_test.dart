@@ -37,6 +37,15 @@ void main() {
     },
   );
 
+  test('the privacy dialog says where a Progress Review is kept', () {
+    expect(
+      _read('lib/features/profile/screens/profile/privacy_dialog.dart'),
+      contains('A Progress Review you ask for is kept in your account on our '
+          'server.'),
+      reason: 'the line before it says that the data is stored on the device',
+    );
+  });
+
   test('no user-facing speech string promises on-device processing', () {
     const files = [
       'lib/core/copy/speech_input_copy.dart',

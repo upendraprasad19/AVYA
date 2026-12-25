@@ -9,7 +9,6 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 
 /// The payload key of an accept that holds what was set.
 const String kProposalValueKey = 'value';
@@ -18,19 +17,16 @@ const String kProposalValueKey = 'value';
 /// generators' base), or null: no choice, or one for another number of days.
 /// The last accept that fits counts (so 4 days, then 3, then 4 again brings the
 /// four back); a later "not now" or "stop" is about the card, not
-/// about the days. With the suggestions switched off, or without an accept that
-/// fits, the stored `preferred_training_days` counts by the same test.
+/// about the days. Without an accept that fits, the stored
+/// `preferred_training_days` counts by the same test.
 List<int>? chosenTrainingDays(int daysPerWeek) {
-  if (ProposalsFlag.enabled) {
-    for (final d in ProposalDecisionStore.ordered().reversed) {
-      if (d.code != ProposalCode.t1 ||
-          d.kind != ProposalDecisionKind.accepted) {
-        continue;
-      }
-      final iso = d.payload[kProposalValueKey];
-      final days = _daysOf(iso, daysPerWeek, first: DateTime.monday);
-      if (days != null) return days;
+  for (final d in ProposalDecisionStore.ordered().reversed) {
+    if (d.code != ProposalCode.t1 || d.kind != ProposalDecisionKind.accepted) {
+      continue;
     }
+    final iso = d.payload[kProposalValueKey];
+    final days = _daysOf(iso, daysPerWeek, first: DateTime.monday);
+    if (days != null) return days;
   }
   return _daysOf(MigratedKey.read<dynamic>('preferred_training_days'),
       daysPerWeek, first: 0);

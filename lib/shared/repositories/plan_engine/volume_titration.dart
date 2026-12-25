@@ -26,7 +26,7 @@
 // `applyToWeeks` keeps 2A's lead-first rule (T1: a +1 never takes a non-focus row past
 // its day's lead + 1) and d65's trim order (T2: a -1 takes the most sets first, never
 // below 2, the lead only when R2 still holds).
-// AS5c-2 (dark): a group the user agreed to plan a set less for gets one set less
+// AS5c-2: a group the user agreed to plan a set less for gets one set less
 // than the answer above, never under -1 (`_withAcceptedSteps`).
 // Empty deltas → `applyToWeeks` returns the SAME list reference → byte-identical.
 

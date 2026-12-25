@@ -151,102 +151,6 @@ pending:
       tiles, no LOG, blank appended rows) plus the existing source pins, which
       pass unchanged.
       See the HARD PRECONDITIONS block below.
-  - flag: enable_proposals
-    branch: as3a-proposals
-    build_commit: null
-    build_date: 2026-12-22
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      AS3a, plan docs/plans/athlete-state-as3a-proposals.md (full x2 plan review
-      and a confirming pass; B-pass before the merge). OFF (default):
-      neither proposals provider is created, Home and
-      the Captain's Log draw no card (test/contracts/proposals_flag_off_identity_test.dart).
-      The only writer is the debug-only dev panel; sign-out clears configBox.
-      ORDER: AS3b-2 (docs/plans/athlete-state-as3b2-pro-key.md: the PRO key, the
-      list of stopped cards) had to merge first and does with this line; a free
-      user then sees n5 and r1 only. AS3b-1 (docs/plans/athlete-state-as3b1-decision-log.md)
-      stores and syncs the decisions behind this flag: OFF means no request and
-      no write (test/sync/proposal_decisions_sync_test.dart); after the flip the
-      op always runs, one read per sweep. AS5b-2 landing A
-      (docs/plans/athlete-state-as5b2-training-days.md): OFF means
-      chosenTrainingDays reads preferred_training_days only
-      (test/contracts/chosen_training_days_behavioral_test.dart). Landing B is
-      the first real card, T1 (it moves schedule rows): its rule is evaluated
-      only while a proposals provider is watched. AS5c-1, T4
-      (docs/plans/athlete-state-as5c1-swap-card.md): OFF means demotedExercises
-      adds no name (test/contracts/swap_away_card_behavioral_test.dart); an accept
-      reaches the generator as a soft avoid name, never an exclusion. The accepts
-      sync and the switch is per device, which principle 6 allows only because the
-      debug dev panel is its one writer. FLIP: its own commit
-      with the full x2 review, bpass: accepted and the founder's go on the
-      words (lib/core/copy/proposal_copy.dart) and the return days, with T1's limits
-      (a changed week shows after about 6 weeks; no card for more or fewer
-      days than planned), T4's (3 swap days, more than twice the done days,
-      12 weeks, held a year) and T2's (AS5b-3,
-      docs/plans/athlete-state-as5b3-session-length.md: 6 workouts of the phase,
-      20% / 30% / 25% of the sets not done and most of them at the end, back after
-      28 days; the table of who is asked, with the 15% of users who always leave
-      out the last lift at 60 minutes; one length for all days); an ask (n6, r1) sets Proposal.askLabel as T1 does.
-      DELETION LIST: proposals_flag.dart, the dev-panel row and toggle, the
-      condition of the three mount lines (home_screen.dart, captains_log_screen.dart twice),
-      the flag's clause in proposal_decisions_provider.dart and in
-      sync/sync_proposals.dart (two) and in chosen_training_days.dart and
-      put_last_exercises.dart, the OFF half of
-      the tests above.
-
-  - flag: enable_learned_diet_plan
-    branch: as4b2-own-foods
-    build_commit: null
-    build_date: 2026-12-23
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      AS4b-2, N4 "diet plans from foods you eat often", plan docs/plans/athlete-state-as4b2-usual-foods.md (full x2
-      plan review and a confirming pass; B-pass before the merge). OFF (default), or with enable_proposals OFF: no
-      card, no line on the Diet Plan screen, and every plan as before
-      (test/contracts/usual_foods_in_diet_plan_writer_to_reader_test.dart, the goldens of
-      curated_diet_plan_strategy_test.dart). NOT behind the flag: the food families of the Top foods list (cottage
-      cheese is Paneer; milk tea, dairy milk, milk cake, fish oil, soy sauce and dal moth have none). The accepts sync
-      and the switch is per device, which principle 6 allows only because the debug dev panel is its one writer.
-      ORDER: with or after enable_proposals. FLIP: its own commit with the full x2 review, bpass: accepted and the
-      founder's go on the words (n4Reason, n4Change, n4Ask, n4Done, usualFoodsLine, usualFoodsNone, usualFoodsOff,
-      nameN4 in proposal_copy.dart) and the limits: 7 days in 28, 3 days a food, 4 places; 1.25 to 5.3 times as many
-      of the user's foods, protein on Low carb up to 0.05 of the target lower on average.
-      AS4b-3, N3 "more protein at the short meal" (branch as4b3-protein-meal, plan
-      docs/plans/athlete-state-as4b3-protein-meal.md, full x2 plan review and a confirming pass) is behind the same
-      flag: OFF, no card, no line, proteinMeal null and every plan as before
-      (test/contracts/protein_meal_in_diet_plan_writer_to_reader_test.dart). Its words (n3Reason, n3Change, n3Ask,
-      n3Done, proteinMealLine, proteinMealOff, nameN3) and limits (7 full days in 28, half of them, 60% of the share,
-      90% in the saved plan) join the founder's go. The Captain's Log's protein entry now speaks of 28 days instead of
-      the whole history (live, not behind this flag).
-      DELETION LIST: learned_diet_plan_flag.dart (the legacy generator's clause goes with the generator), the
-      dev-panel button, the OFF half of the test.
-
-  - flag: enable_burn_correction
-    branch: as4a4-burn-cards
-    build_commit: null
-    build_date: 2026-12-24
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      AS4a-4, N2 and N5, the calorie card, plan docs/plans/athlete-state-as4a4-burn-cards.md (three plan reviews;
-      B-pass before the merge), and AS4a-5, N6, the ask to log, plan docs/plans/athlete-state-as4a5-ask-to-log.md
-      (two plan reviews; the same B-pass). N6 reads the forecast's kind. The founder also confirms that a user
-      without PRO gets N6 while their first correction is free. OFF (default), or with enable_proposals OFF: no card and
-      no reading for one (test/contracts/calorie_card_behavioral_test.dart). NOT behind the flag: a stored correction
-      counts, and its line with USE THE FORMULA shows in the Captain's Log, so whoever has one can undo it. The
-      accepts sync and the switch is per device, which principle 6 allows only because the debug dev panel is its
-      one writer. Someone who took a cut and stopped logging has only the line: N5 from the weight alone is not
-      built, and the founder is asked to drop it. FLIP: its own commit with the full x2 review, bpass: accepted, OI-281's device check (which also
-      measures the card on a small phone), and the founder's go on: the words (calorie*, burnLine*, formulaTitle in
-      proposal_copy.dart); who may be asked to eat less (18 years, a body mass index of 18.5, OQ-L3b); 20 percent
-      in all, or 10 until the device check, because the target follows the log down for someone who logs less and
-      less; the first correction free, once, also after USE THE FORMULA; a stop on N5 also silences the card that
-      takes a cut away from someone underweight. Pregnancy, illness and eating trouble are not known to the app:
-      the card's note is what it can do.
-      DELETION LIST: burn_correction_flag.dart, the dev-panel toggle, the clause in burnCandidateProvider, the OFF
-      half of the test.
   - flag: enable_reminder_time
     branch: r1-usual-start
     build_commit: null
@@ -255,40 +159,13 @@ pending:
     flip_commit: null
     note: >
       R1, the usual training time from when the workouts begin, plan docs/plans/athlete-state-r1-usual-start.md
-      (three plan reviews; B-pass before the merge). OFF (default), or with enable_proposals OFF: no card and no read
-      of the stored sessions (test/contracts/usual_time_card_behavioral_test.dart). ORDER: after enable_proposals and
-      after the switch-on of AS7 (docs/plans/athlete-state-as7-switch-on.md: its job and its deploy are live), because
+      (three plan reviews; B-pass before the merge). OFF (default): no card and no read
+      of the stored sessions (test/contracts/usual_time_card_behavioral_test.dart). ORDER: after
+      the switch-on of AS7 (docs/plans/athlete-state-as7-switch-on.md: its job and its deploy are live), because
       before that no reminder reads the time and the card says one does. FLIP: its own commit with the full x2 review, bpass: accepted and the founder's go on the words
       (r1* in proposal_copy.dart).
       DELETION LIST: reminder_time_flag.dart, the dev-panel toggle, the clause in reminderTimeCandidateProvider, the
       OFF half of the test.
-
-  - flag: enable_progress_review
-    branch: as6e1-review-app
-    build_commit: null
-    build_date: 2026-12-24
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      AS6e-1c, asking for a Progress Review, plan docs/plans/athlete-state-as6e1b-review-app.md (two plan reviews; B-pass
-      before the merge). The screen is AS6e-1d (branch as6e1d-review-screen). OFF (default):
-      no fact is worked out and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart), no row under
-      REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after
-      enable_proposals, after the deploy of progress-review from docs/plans/flip-progress-review-server.md
-      (its own founder go), after AS6e-3c's lines for PRO (they go in with the flip). AS6e-3b (plan
-      docs/plans/athlete-state-as6e3b-review-news.md) hangs on the same switch: OFF, Home has the children it had, and
-      nothing is read, stored or asked (test/contracts/progress_review_news_behavioral_test.dart). AS6e-3a (same branch, plan
-      docs/plans/athlete-state-as6e3-review-opens.md) reads the same switch: OFF, the day of the free review is neither read
-      nor written and every suggestion is the one of today (test/contracts/free_review_opens_cards_behavioral_test.dart).
-      AS6e-2 comes after the flip. TO THE FOUNDER BEFORE THE FLIP: a review cannot be read without a
-      network (nothing of it is kept on the phone, an exception to Hive-first); a review reduced for safety still says how
-      much somebody walks and sleeps. FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go,
-      one real call of a signed-in test user before it, and a listen with TalkBack on a phone (that WRITING and the review
-      are spoken when they appear is read in the code, not heard).
-      DELETION LIST: progress_review_flag.dart, the dev-panel toggle, the clause in progressReviewInputsProvider, the
-      condition of the row in profile_content.dart, the route's redirect, the condition of ProgressReviewNewsSlot's line in
-      home_screen.dart, the flag's clause in card_rights_provider.dart and progress_review_news_provider.dart, the OFF
-      halves of the tests above.
 
   - flag: enable_coach_athlete_state
     branch: as6-coach-reads-log
@@ -297,6 +174,8 @@ pending:
     flip_reviewed: false
     flip_commit: null
     note: >
+      BEFORE THE FLIP: the sentence of _shared/captains_log_prompt.ts that calls profile.tdee "the formula's estimate" is
+      corrected and deployed. Since docs/plans/flip-calorie-cards.md that number is the corrected burn after an accept.
       AS6a, the coach reads four entries of the Captain's Log, plan docs/plans/athlete-state-as6a-coach-reads-log.md
       (three plan reviews; B-pass before the merge). OFF (default): the chat request
       is byte for byte the one of before (test/contracts/coach_captains_log_behavioral_test.dart). ORDER: after the deploy of ai-proxy with _shared/captains_log_prompt.ts (its own founder go; the
@@ -305,34 +184,9 @@ pending:
       DELETION LIST: coach_athlete_state_flag.dart, the dev-panel toggle, the clause in coach_log_for_turn.dart, the OFF
       half of the test.
       AS6b-1 (same branch, plan docs/plans/athlete-state-as6b1-open-suggestion.md) hangs on this flag
-      AND enable_proposals: with both ON the coach also reads the suggestion of Home. Turn both on together, after the
+      alone since the suggestions were switched on: with it ON the coach also reads the suggestion of Home. After the
       deploy of ai-proxy with openSuggestionAddendumFor.
-      AS6b-1b (plan docs/plans/athlete-state-as6b1b-card-under-reply.md) hangs on the same two: the card under the reply.
-
-  - flag: enable_learned_volume_step
-    branch: as5c2-volume-step
-    build_commit: null
-    build_date: 2026-12-23
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      AS5c-2, T3 "one set fewer", plan docs/plans/athlete-state-as5c2-volume-step.md
-      (full x2 plan review and a confirming pass; B-pass before the merge). OFF
-      (default), or with enable_proposals OFF: no card, and
-      VolumeTitration.resolveDeltas answers as before
-      (test/contracts/volume_step_card_behavioral_test.dart). The accepts sync and
-      the switch is per device, which principle 6 allows only because the debug
-      dev panel is its one writer. ORDER: with or after enable_proposals. FLIP:
-      its own commit with the full x2 review, bpass: accepted and the founder's go
-      on the words (t3Reason, t3Change, t3Ask in proposal_copy.dart) and the
-      limits: 4 days and 30% in 5 weeks, twice the other muscles, held 12 weeks;
-      9 in 10 accepts change the next plan, on 3 days a week 6 in 10. For the words:
-      "less than it normally would" is not true in a phase where titration already
-      takes a set (never two are taken); the planned number leaves out a lift of
-      which nothing was done; a planned row ticked as a warm-up counts as done.
-      DELETION LIST: the getter, its key _learnedVolumeStep and
-      debugSetLearnedVolumeStep (plan_engine_flags.dart), the dev-panel button,
-      volumeStepEnabled in volume_step_accepts.dart, the OFF half of the test.
+      AS6b-1b (plan docs/plans/athlete-state-as6b1b-card-under-reply.md) hangs on the same flag: the card under the reply.
 # ── HARD PRECONDITIONS for flipping enable_log_exercise_button ────────────
 # Founder 2-+-1 split, 2026-10-19. The flip-on commit needs all of these shown
 # closed in its own plan-review record:
@@ -361,6 +215,62 @@ pending:
 # one (FOB-4's deploy is blocked_on_user; it does not block the flip).
 
 resolved:
+  # ── Captain's Log, the Progress Review, FLIPPED by deletion (plan docs/plans/flip-progress-review.md) ──
+  - flag: enable_progress_review
+    branch: flip-progress-review
+    build_commit: b6450401b
+    build_date: 2026-12-24
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-progress-review.md
+    note: >
+      The flag, its file, its dev-panel button, the condition of the row, of Home's line and of the route, and the clause
+      in the inputs, the news and the card rights are deleted. The server's constant PROGRESS_REVIEW_BUILT went on first,
+      with its deploy; the env switch DISABLE_PROGRESS_REVIEW stays. Open after the flip: AS6e-2 (OI-300).
+  # ── Captain's Log, wave 2: the calorie cards, FLIPPED by deletion (plan docs/plans/flip-calorie-cards.md) ──
+  - flag: enable_burn_correction
+    branch: flip-calorie-cards
+    build_commit: 4f38abea1
+    build_date: 2026-12-24
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-calorie-cards.md
+    note: >
+      The flag, its file and its dev-panel button are deleted. N2, N5 and N6 are raised for whoever may get them; all
+      cards together go 10 percent from the formula (kBurnProposalMaxPct), until the founder has seen the card on a phone.
+  # ── Captain's Log, the suggestions, FLIPPED by deletion (plan docs/plans/flip-suggestions.md) ──
+  - flag: enable_proposals
+    branch: flip-suggestions
+    build_commit: a702ef1a7
+    build_date: 2026-12-22
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-suggestions.md
+    note: >
+      The flag, its file, its dev-panel row and button, the conditions of the three mounts (Home, the Captain's Log
+      twice), of the decision log's sync, of chosenTrainingDays and of putLastExercises are deleted: the first open
+      suggestion stands on Home and up to three on the Captain's Log, for everyone. The calorie card's switch is the entry
+      above; the usual training time keeps its own (enable_reminder_time), its own stored value alone.
+  - flag: enable_learned_diet_plan
+    branch: flip-suggestions
+    build_commit: 1fb384bea
+    build_date: 2026-12-23
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-suggestions.md
+    note: >
+      The flag, its file and its dev-panel button are deleted. The two diet plan cards, their lines and their effect on a
+      plan are there with the curated generator (DietPlanFlags.curatedEnabled), and only after an accept.
+  - flag: enable_learned_volume_step
+    branch: flip-suggestions
+    build_commit: f050cb2e9
+    build_date: 2026-12-23
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-suggestions.md
+    note: >
+      The getter, its key, its debug setter, volumeStepEnabled and the dev-panel button are deleted. The step counts only
+      after an accept, for 84 days.
   # ── Captain's Log, the server half of the coach, FLIPPED by deletion (plan docs/plans/flip-coach-server.md) ──
   - flag: CUMULATIVE_SUMMARY_ON
     branch: as6b2a-chat-archive

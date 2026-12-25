@@ -5,9 +5,11 @@ part of '../sync_service.dart';
 ///
 /// One op does both ways: it sends the events the cloud has not confirmed, then
 /// reads the user's rows back (which confirms them and brings another device's).
-/// With `enable_proposals` off it makes no request and no write.
 extension ProposalsSync on SyncService {
   static Future<void>? _flight;
+
+  /// Whose pass is running.
+  static String? _passOf;
 
   /// Users whose call arrived while a pass ran: one more pass each.
   static final Set<String> _again = <String>{};
@@ -19,7 +21,6 @@ extension ProposalsSync on SyncService {
   /// At a cold launch: only while something is owed or this box has never read
   /// the cloud, so an ordinary app opening sends nothing.
   Future<void> syncProposalDecisionsAtLaunch(String userId) async {
-    if (!ProposalsFlag.enabled) return;
     if (HiveUserSession.currentOwnerFullId != userId) return;
     if (ProposalDecisionStore.pulled && ProposalDecisionStore.owed().isEmpty) {
       return;
@@ -27,12 +28,36 @@ extension ProposalsSync on SyncService {
     await syncProposalDecisions(userId);
   }
 
+  /// How long a plan build waits for the first read.
+  @visibleForTesting
+  static Duration firstReadLimit = const Duration(seconds: 5);
+
+  /// Test seam: the read of [firstReadOfProposalDecisions]. Null in production.
+  @visibleForTesting
+  static Future<void> Function(String userId)? debugFirstRead;
+
+  /// True until this box has read the user's decisions from the cloud once.
+  bool get proposalDecisionsNeverRead => !ProposalDecisionStore.pulled;
+
+  /// For a plan built right after a restore: what the user accepted shapes it,
+  /// and a new phone reads that only after the restore. Returns at once when
+  /// this box has read the cloud before; never throws, never waits longer than
+  /// [firstReadLimit]. The restore's own pass, when it still runs, is waited for:
+  /// a call of [syncProposalDecisions] would ask it for a second one.
+  Future<void> firstReadOfProposalDecisions(String userId) async {
+    if (!proposalDecisionsNeverRead) return;
+    final running = _passOf == userId ? _flight : null;
+    await (debugFirstRead?.call(userId) ??
+            running ??
+            syncProposalDecisions(userId))
+        .then<void>((_) {})
+        .timeout(firstReadLimit, onTimeout: () {});
+  }
+
   /// One pass at a time; a call during a pass asks for one more after it.
   /// Never throws.
   Future<void> syncProposalDecisions(String userId) {
-    if (!ProposalsFlag.enabled || SyncService.pausedForSimulation) {
-      return Future<void>.value();
-    }
+    if (SyncService.pausedForSimulation) return Future<void>.value();
     final live = _flight;
     if (live != null) {
       _again.add(userId);
@@ -43,6 +68,7 @@ extension ProposalsSync on SyncService {
         String? next = userId;
         while (next != null) {
           _again.remove(next);
+          _passOf = next;
           // Past the limit the pass is over: it ends at its next await, so it
           // never runs on beside the next one. The one request it still waits
           // for may land late; that event is the first the next pass sends.
@@ -53,6 +79,7 @@ extension ProposalsSync on SyncService {
         }
       } finally {
         _flight = null;
+        _passOf = null;
         _again.clear();
       }
     }();

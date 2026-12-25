@@ -18,7 +18,6 @@ import 'package:icanbefitter/features/nutrition/services/nutrition_history_views
 
 import '../services/captains_log.dart';
 import '../services/progress_review_findings.dart';
-import '../services/progress_review_flag.dart';
 import 'captains_log_provider.dart';
 import 'goal_forecast_provider.dart';
 import 'own_logs_back.dart';
@@ -28,8 +27,7 @@ sealed class ReviewInputs {
   const ReviewInputs();
 }
 
-/// The switch is off, nobody is signed in, or the user's logs are not all back
-/// on this phone: nothing may be said about them.
+/// Nobody is signed in, or the user's logs are not all back on this phone: nothing may be said about them.
 class ReviewInputsWaiting extends ReviewInputs {
   const ReviewInputsWaiting();
 }
@@ -74,9 +72,7 @@ const _looksAt = {
 
 /// Watched by the screen alone, so nothing of it is worked out all day.
 final progressReviewInputsProvider = Provider.autoDispose<ReviewInputs>((ref) {
-  if (!ProgressReviewFlag.enabled || !ownLogsAreBack(ref)) {
-    return const ReviewInputsWaiting();
-  }
+  if (!ownLogsAreBack(ref)) return const ReviewInputsWaiting();
   try {
     final log = ref.watch(captainsLogProvider);
     final goal = ref.watch(goalForecastProvider);

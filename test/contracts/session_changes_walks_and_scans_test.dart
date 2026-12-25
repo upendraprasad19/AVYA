@@ -155,6 +155,8 @@ void main() {
         'lib/core/services/sync_service.dart', // the import, two op labels
         'lib/core/services/telemetry/telemetry_event_kinds.dart', // event names
         'lib/features/dev/simulation_service.dart', // the reset prefix
+        // The import of the marker: the cards wait for the restore.
+        'lib/features/profile/providers/own_logs_back.dart',
         // The rules of two cards: the import of the count they share.
         'lib/features/train/services/volume_step.dart',
         'lib/features/train/services/session_length.dart',
@@ -222,7 +224,7 @@ void main() {
         'sync_flags.dart': 1,
         'sync_service.dart': 3,
         'simulation_service.dart': 1,
-        'sync_workout.dart': 9,
+        'sync_workout.dart': 8,
       });
     });
 

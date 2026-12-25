@@ -23,7 +23,6 @@ import 'package:icanbefitter/features/ai_coach/services/regenerate_plan_planner.
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 
@@ -72,7 +71,6 @@ void main() {
       tmp = await setUpHiveForTests();
       ProposalDecisionStore.resetForTests();
       SyncService.pausedForSimulation = true;
-      await ProposalsFlag.debugSet(true);
     });
     tearDown(() async {
       SyncService.pausedForSimulation = false;
@@ -136,12 +134,12 @@ void main() {
         await MigratedKey.write('preferred_training_days', [6, 0, 2]);
         expect(chosenTrainingDays(3), [0, 2, 6]);
         expect(chosenTrainingDays(4), isNull);
+        await MigratedKey.write('preferred_training_days', [1, 2, 7]);
+        expect(chosenTrainingDays(3), isNull, reason: '7 is no weekday here');
         await accept([2, 4, 6]);
         expect(chosenTrainingDays(3), [1, 3, 5]);
-        await ProposalsFlag.debugSet(false);
-        expect(chosenTrainingDays(3), [0, 2, 6], reason: 'OFF: the key only');
         await MigratedKey.write('preferred_training_days', [1, 2, 7]);
-        expect(chosenTrainingDays(3), isNull);
+        expect(chosenTrainingDays(3), [1, 3, 5], reason: 'the accept');
       });
 
       test('kept over a sign-out through the cloud rows; nothing signed out',

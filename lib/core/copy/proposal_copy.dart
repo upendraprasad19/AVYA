@@ -1,8 +1,7 @@
 // AS3a: the words of the proposal card. Plan
 // docs/plans/athlete-state-as3a-proposals.md, D4. Plain values in, text out;
 // nothing from lib/features. The button and reason words are founder decision
-// 17's; every word here is on the list the founder confirms before
-// `enable_proposals` flips.
+// 17's; the founder confirmed the rest on the page "Captain's Log Switch-On".
 class ProposalCopy {
   ProposalCopy._();
 
@@ -124,8 +123,8 @@ class ProposalCopy {
   /// The last [weeks] weeks, counted per set.
   static String t3Reason(String muscle, int weeks,
           {required int planned, required int done}) =>
-      'In the last $weeks weeks you did $done of $planned planned '
-      '${muscle.toLowerCase()} sets.';
+      'In the last $weeks weeks you did $done of $planned planned sets for '
+      '${muscle.toLowerCase()}.';
 
   static String t3Change(String muscle, int weeks) =>
       'For the next $weeks weeks, each new phase plans one set a week less for '
@@ -289,9 +288,4 @@ class ProposalCopy {
   static String _kcal(int n) => n < 1000
       ? '$n'
       : '${n ~/ 1000},${(n % 1000).toString().padLeft(3, '0')}';
-
-  // ── The debug fixture (never in a release build) ──
-  static const String fixtureReason =
-      'A test suggestion, shown only in a debug build.';
-  static const String fixtureFull = 'changes nothing.';
 }

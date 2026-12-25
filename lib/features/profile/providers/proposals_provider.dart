@@ -26,7 +26,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dar
     show macroTargetsProvider;
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_generator.dart';
-import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
+import 'package:icanbefitter/features/nutrition/services/diet_plan_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
     show
         foodNameKey,
@@ -58,7 +58,6 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/burn_correction.dart';
 import '../services/burn_correction_accepts.dart';
-import '../services/burn_correction_flag.dart';
 import '../services/burn_proposal.dart';
 import '../services/notification_prefs_repository.dart';
 import '../services/proposal_catalogue.dart';
@@ -84,16 +83,20 @@ final proposalCandidatesProvider =
           ?ref.watch(volumeStepCandidateProvider),
           ?ref.watch(swapAwayCandidateProvider),
           ?ref.watch(reminderTimeCandidateProvider),
-          ...fixtureProposals(
-              debug: kDebugMode,
-              reason: ProposalCopy.fixtureReason,
-              fullChange: ProposalCopy.fixtureFull),
         ]);
 
 /// Whether a rule over the user's own logs may raise [code] now. A free user's
 /// logs are not walked for a card they cannot get.
 bool _mayAsk(Ref ref, ProposalCode code) =>
-    availableTo(code, ref.watch(cardRightsProvider)) && ownLogsAreBack(ref);
+    availableTo(code, ref.watch(cardRightsProvider)) &&
+    (_fromSessions.contains(code)
+        ? ownSessionsAreBack(ref)
+        : ownLogsAreBack(ref));
+
+/// The rules that count from the stored sessions alone. T3 reads them too and
+/// asks more: no card for a muscle with a logged day that has no stored session
+/// (`muscleDoneShort`).
+const _fromSessions = {ProposalCode.t2, ProposalCode.t4, ProposalCode.r1};
 
 /// The required places of a day that the usual foods must fill at once before
 /// the card comes: from four on a plan holds 1.25 to 5.3 times as many of them
@@ -105,7 +108,11 @@ const int kUsualFoodsMinPlaces = 4;
 /// changes once a week; the day decides when a card may come again. Where they
 /// ask for none because the log is too thin: N6 (AS4a-5).
 final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
-  if (!BurnCorrectionFlag.enabled || !_mayAsk(ref, ProposalCode.n5)) {
+  if (!_mayAsk(ref, ProposalCode.n5)) return null;
+  // Whose free change is used and whose target stands on the formula can get
+  // none of the three: their logs are not read for one.
+  if (!availableTo(ProposalCode.n2, ref.watch(cardRightsProvider)) &&
+      !ref.watch(userProfileProvider.select(hasBurnCorrection))) {
     return null;
   }
   ref.watch(calendarWeekProvider
@@ -220,7 +227,7 @@ Proposal _calories(BurnProposal p, DailyBurnView? view, String today,
 /// N4, diet plans from the foods you eat often (AS4b-2, plan as above, D4). The
 /// foods come from the days before today, so it follows the day, not each meal.
 final usualFoodsCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
-  if (!LearnedDietPlanFlag.enabled || !_mayAsk(ref, ProposalCode.n4)) {
+  if (!DietPlanFlags.curatedEnabled || !_mayAsk(ref, ProposalCode.n4)) {
     return null;
   }
   ref.watch(calendarWeekProvider
@@ -260,7 +267,7 @@ final usualFoodsCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
 /// plan docs/plans/athlete-state-as4b3-protein-meal.md, D1). Like N4 it follows
 /// the day, not each meal.
 final proteinMealCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
-  if (!LearnedDietPlanFlag.enabled || !_mayAsk(ref, ProposalCode.n3)) {
+  if (!DietPlanFlags.curatedEnabled || !_mayAsk(ref, ProposalCode.n3)) {
     return null;
   }
   ref.watch(calendarWeekProvider
@@ -417,7 +424,7 @@ final swapAwayCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
 /// T3, one set a week less for a muscle whose planned sets the user keeps not
 /// doing (AS5c-2, plan docs/plans/athlete-state-as5c2-volume-step.md, D3).
 final volumeStepCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
-  if (!volumeStepEnabled || !_mayAsk(ref, ProposalCode.t3)) return null;
+  if (!_mayAsk(ref, ProposalCode.t3)) return null;
   ref.watch(calendarWeekProvider);
   // The weekly minimum of the next phase follows both.
   ref.watch(userProfileProvider
@@ -515,6 +522,18 @@ final proposalsProvider = Provider.autoDispose<List<Proposal>>((ref) {
     decisions: decisions,
     todayKey: istTodayStr(),
   );
+});
+
+/// The one suggestion Home shows: the first open one, and none once a card was
+/// answered today, on this phone or another. The Captain's Log lists the others
+/// all the same. The coach says "the card is on your Home screen" of this one.
+final homeProposalProvider = Provider.autoDispose<Proposal?>((ref) {
+  final first = ref.watch(proposalsProvider).firstOrNull;
+  if (first == null ||
+      answeredAnyOn(ref.watch(proposalDecisionsProvider), istTodayStr())) {
+    return null;
+  }
+  return first;
 });
 
 /// The suggestions the user turned off, of those they can get: to turn one

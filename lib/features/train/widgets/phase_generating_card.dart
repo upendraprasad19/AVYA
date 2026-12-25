@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:icanbefitter/core/services/app_events_service.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -61,6 +62,8 @@ class _PhaseGeneratingCardState extends ConsumerState<PhaseGeneratingCard> {
     setState(() => _busy = true);
     AppEventsService.instance.log('pro_phase_generate_tapped');
     try {
+      await readAcceptsBeforePhaseBuild(HiveUserSession.currentOwnerFullId);
+      if (!mounted) return; // the phase was built meanwhile
       final generated = await advanceProPhaseIfExpired(ref);
       if (!mounted) return;
       if (generated) {

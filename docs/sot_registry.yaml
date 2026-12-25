@@ -1419,7 +1419,7 @@ concepts:
           Rebuilds the context via buildAiContext() between retry
           rounds so the snapshot reflects post-mutation Hive state.
       - file: lib/core/services/sync_service.dart
-        line_range: 1740-1890
+        line_range: 1739-1889
         method: pushSnapshot (coalesced) -> pushSnapshotNow (body)
         semantic: pass-through
         fields_read: [<full context map>]
@@ -1474,11 +1474,11 @@ concepts:
       - { file: supabase/functions/_shared/snapshot_merge.ts, line_range: 16-28, method: mergeSnapshotJson, notes: "Pure merge — existing row spread first, incoming client payload layered on top so it wins on any shared key. Mutation-proven: reverting to `return incoming;` reddens 2 of 4 tests in snapshot_merge_test.ts." }
       - { file: supabase/functions/_shared/snapshot_merge.ts, line_range: 30-47, method: "withoutNightKeys, mergePush", notes: "OI-748 (diagnose c748b2): the four keys rolling-context writes are taken out of what an app sends, before the merge, for a build of before 2026-09-21. Not inside mergeSnapshotJson, which rolling-context uses for its own write." }
       - { file: supabase/functions/daily-snapshot/index.ts, line_range: 689-759, method: "serve handler", notes: "Reads the existing row via .maybeSingle() at :719 (never .single() — a first-ever snapshot of the day has no existing row, which is a legitimate empty merge base, not an error; a genuine query error is logged at :728 rather than silently degrading), merges via mergePush, upserts the MERGED result; since OI-748 a read that failed ends the request with a 500 and writes nothing. Gated behind DISABLE_SNAPSHOT_MERGE_SAFE_UPSERT (:708, code-review finding 2 — platform tier's feature_flag requirement) which falls back to the verbatim pre-fix blind-replace. Wiring pinned by index_test.ts (source-grep — importing this module boots a real server, no import.meta.main guard, so the test reads source text rather than importing). Line numbers shifted +1 by the observation-batch-and-digest-redesign merge (PR #32, 2026-09-22) inserting one unrelated line earlier in the same file — re-verify by grep, not by citation. Re-derived from anchors 2026-11-14 (diet plan Unit 2b) after its insertions earlier in the file, and again after its B-pass fixes (+24); the previous range had already drifted." }
-      - { file: lib/core/services/sync_service.dart, line: 1715, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-9-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
+      - { file: lib/core/services/sync_service.dart, line: 1714, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-9-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
     reader_manifest_complete: false
     readers:
       - { file: supabase/functions/morning-alert/index.ts, line: 437, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert (read by morningPushFor, monday_reminder.ts, since weight photo timeline slice 4)", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
-      - { file: lib/core/services/sync_service.dart, line_range: 3426-3463, method_or_widget: "_syncFitnessSummary", semantic: latest-that-says-something, notes: "The phone's copy of the nightly summary, asked for as the night asks (rolling-context/summary_carry.ts readSummarySoFar): up to today, the first of five rows whose summary is a text that is not blank. test/sync/fitness_summary_pull_test.dart." }
+      - { file: lib/core/services/sync_service.dart, line_range: 3425-3462, method_or_widget: "_syncFitnessSummary", semantic: latest-that-says-something, notes: "The phone's copy of the nightly summary, asked for as the night asks (rolling-context/summary_carry.ts readSummarySoFar): up to today, the first of five rows whose summary is a text that is not blank. test/sync/fitness_summary_pull_test.dart." }
     cloud:
       table: user_daily_snapshots
       columns: [user_id, snapshot_date, snapshot_json]
@@ -2111,9 +2111,9 @@ concepts:
       kRetiredCatalogFamilies keeps an unstamped saved plan holding it
       loading and counting toward the fish cap (dietCatalogFamily). Seed
       version 8 flips F0362 is_everyday false.
-      AS4b-2 (dark, concept usual_foods_in_diet_plan): DietPlanInputs.usualFoods, empty by default: the same draws
+      AS4b-2 (concept usual_foods_in_diet_plan): DietPlanInputs.usualFoods, empty by default: the same draws
       and the same plan.
-      AS4b-3 (dark, concept protein_meal_in_diet_plan): DietPlanInputs.proteinMeal, null by default: the same plan.
+      AS4b-3 (concept protein_meal_in_diet_plan): DietPlanInputs.proteinMeal, null by default: the same plan.
     writers:
       - file: lib/features/nutrition/services/curated_diet_plan_generator.dart
         method: CuratedDietPlanGenerator.generate / generatePlan (template sampling per strategy, portion sizing, best of 40, builtFor) + curatedTemplatesFor + scaleServingDesc + dietPlanSeed
@@ -2270,7 +2270,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/core/services/sync_service.dart
-        line_range: 1990-2053
+        line_range: 1989-2052
         method: _replayPendingOnboardingSync (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -3617,7 +3617,7 @@ concepts:
           cancelFor does not swallow: a failed cancel fails the create or edit before the
           put. A NEW custom_food_* writer must call it for the id it writes.
       - file: lib/core/services/sync_service.dart
-        line_range: 289-301
+        line_range: 288-300
         method: _onUserChanged (PendingCustomFoodDeletes.resetForUser + _customItemsSlot.reset)
         semantic: per-account reset, placed beside the b4e7a1 marker
         notes: |
@@ -3649,7 +3649,7 @@ concepts:
         notes: |
           configBox disable_custom_food_delete; removal OI-583.
       - file: lib/core/services/sync_service.dart
-        line_range: 1144-1180
+        line_range: 1143-1179
         method: kCustomItemRequestTimeout + customItemRequestTimeoutForTests + _customItemsSlot
         semantic: request bound and the single-flight slot
         notes: |
@@ -4293,7 +4293,7 @@ concepts:
         line_range: 1-9999
         method: _syncScheduledWorkouts (confirmed :1778; constructs a SyncSkipIndex(domain: SyncSkipDomain.sched) and drives the FK-resilient upsert through its pushIfChanged closure -- the helper stores index[scheduled_date]=fp ON CONFIRMED ONLY; commit(liveKeys:) prunes to live schedule_ dates + persists after the loop)
       - file: lib/core/services/sync_service.dart
-        line_range: 764-794
+        line_range: 763-793
         method: schedPayloadFingerprint (pure static, byte-identical) + _schedHashSkipDisabled kill-switch getter
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-199
@@ -4529,7 +4529,7 @@ concepts:
         line_range: 242-485
         method: _syncNutritionLogs -> _syncNutritionLogsLegacy (legacy mode only; constructs a SyncSkipIndex(domain: SyncSkipDomain.nlog) and drives the parent + item + vacuum writes through its pushIfChanged closure -- stores index[slotId]=nlogFp ON CONFIRMED FULL-BUNDLE SUCCESS ONLY; commit(liveKeys:) prunes to live slots + persists after the loop, or CLEARS the index entirely when disabled)
       - file: lib/core/services/sync_service.dart
-        line_range: 783-843
+        line_range: 782-842
         method: nlogPayloadFingerprint / nlogHashSkipDisabledFor (pure statics, byte-identical -- plan D4) + _hashSkipKillSwitchOn(SyncSkipDomain) (generic kill-switch reader shared with exlog, replaces the deleted _nlogHashSkipDisabled getter)
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-199
@@ -4647,7 +4647,7 @@ concepts:
         line_range: 1096-1143
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 3478-3526
+        line_range: 3477-3525
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -4911,7 +4911,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3060-3329
+        line_range: 3059-3328
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -4990,7 +4990,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 4092-4163
+        line_range: 4091-4162
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -5310,7 +5310,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2799-3041
+        line_range: 2798-3040
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -5329,7 +5329,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 2409-2478
+        line_range: 2408-2477
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -5672,7 +5672,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/router/app_router.dart
-        line_range: 757-875
+        line_range: 754-872
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -6581,7 +6581,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 801-955
+        line_range: 799-953
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 558)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7722,7 +7722,7 @@ concepts:
       result, its log line or the streak).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2646-2671
+        line_range: 2645-2670
         method: _settleRestoreMarker
         notes: |
           The ONE marker writer; the decision is the pure
@@ -7732,7 +7732,7 @@ concepts:
           (`restoreWroteIntoOpenBoxes`, the count of opened sessions; not asked
           with `disable_own_logs_back_marks`).
       - file: lib/core/services/sync_service.dart
-        line_range: 2691-2781
+        line_range: 2690-2780
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
@@ -7741,7 +7741,7 @@ concepts:
           success (concept restore_health). A second caller shares a running
           restore only when it writes into the same Hive session (OI-744).
       - file: lib/core/services/sync_service.dart
-        line_range: 278-351
+        line_range: 277-350
         method: _onUserChanged
         notes: clears `_restoreSettledUserId`, `_restoreEndedUserId` and the withheld reason on an account swap, as its FIRST statement (every later step can throw; B-pass F3).
       - file: lib/core/services/sync/sync_restore_failure_collector.dart
@@ -7759,7 +7759,7 @@ concepts:
           the legacy fan-out re-runs every op, so a stale failure from the
           aborted attempt cannot hold the marker closed (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3903-3994
+        line_range: 3902-3993
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
@@ -7803,7 +7803,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 220-225
+        line_range: 218-223
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -7826,7 +7826,8 @@ concepts:
         notes: |
           AS5b-2, AS6e-1c: a suggestion that counts the user's logs is not raised,
           and no Progress Review is asked for, before those logs are on this
-          phone, so half a history is never judged.
+          phone, so half a history is never judged. ownSessionsAreBack adds the marker
+          workoutBox['cloud_restored_session_changes'] for the cards that count from the stored sessions alone (T2, T4, R1).
       - file: lib/features/profile/providers/progress_review_news_provider.dart
         line_range: 1-9999
         method: ProgressReviewNewsNotifier._mayTouch
@@ -7920,7 +7921,7 @@ concepts:
         method: nextPhaseStartDate
         notes: delegates to phaseStartAfterGap (gapStart false = the original rule, used by the graduation unlock).
       - file: lib/shared/services/pro_phase_advance.dart
-        line_range: 278-422
+        line_range: 290-434
         method: _runAdvanceWith
         notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~943-948 (`runGraduationPhaseAdvance`).
       - file: lib/core/services/streak_progress_service.dart
@@ -8792,7 +8793,7 @@ concepts:
           (restoring_screen.dart:113-114, started in parallel with resolveDestination and not awaited before it; this read sync_service.dart:454, a doc comment, until 2026-09-28) is a race.
           Kill-switch disable_local_onboarded_evidence.
       - file: lib/core/router/app_router.dart
-        line_range: 757-875
+        line_range: 754-872
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -10104,14 +10105,14 @@ concepts:
       OI-575.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 1076-1120
+        line_range: 1075-1119
         method: _ownerBearerFor
         notes: |
           The one place the token is read for a pinned push. Never reads
           ensureFreshToken's return value (its owner check reads currentUser,
           null in unit tests).
       - file: lib/core/services/sync_service.dart
-        line_range: 1768-1890
+        line_range: 1767-1889
         method: pushSnapshotNow
         notes: |
           Pins after compileDailySnapshot(); headers: ownerAuth on both the
@@ -10167,7 +10168,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3922-3922
+        line_range: 3921-3921
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -10185,7 +10186,7 @@ concepts:
           copy of the list. prepare() and send() are seams: the production ones
           are SyncService._supabase.ensureFreshToken and _sendQueuedReport.
       - file: lib/core/services/sync_service.dart
-        line_range: 3865-3894
+        line_range: 3864-3893
         method: drainTelemetryQueue
         semantic: pass-through
         fields_read: []
@@ -10267,7 +10268,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3903-3994
+        line_range: 3902-3993
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -12560,7 +12561,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 241-263
+        line_range: 239-261
         method: _maybeShowPendingPromotion
         semantic: read
         fields_read: [pending_promotion_rank_code]
@@ -12730,7 +12731,7 @@ concepts:
       2026-05-20 A7 audit; PredictionService added 2026-09-26, B-pass
       round 2, single-owner-a — see its writers: entry above.)
     writers:
-      - { file: lib/core/services/sync_service.dart, line: 228, method: "SyncService._() constructor → _registerLifecycle()", notes: "Resets _healthSyncCompleter / restoreProgressLabel / _restoreCancelled." }
+      - { file: lib/core/services/sync_service.dart, line: 227, method: "SyncService._() constructor → _registerLifecycle()", notes: "Resets _healthSyncCompleter / restoreProgressLabel / _restoreCancelled." }
       - { file: lib/core/services/subscription_service.dart, line: 52, method: "SubscriptionService._() constructor → _registerLifecycle()", notes: "Re-fires onStateChanged so Riverpod consumers re-read the new user's PRO state." }
       - { file: lib/core/services/workout_schedule_service.dart, line: 177, method: "WorkoutScheduleService._() constructor → _registerLifecycle()", notes: "All state in workoutBox / userBox; reset hook is a no-op placeholder." }
       - { file: lib/core/services/usage_counter_service.dart, line: 13, method: "UsageCounterService._() constructor → _registerLifecycle()", notes: "Counters live in per-user userBox; reset hook is a no-op placeholder." }
@@ -13594,7 +13595,10 @@ concepts:
         notes: >
           the only new writer; commitPhaseAdvance stays THE single current_phase
           writer. After a generation it runs reckonStreakDecayAndPersist (freeze
-          debit for the gap days) and one bumpRestoreCompleted.
+          debit for the gap days) and one bumpRestoreCompleted. Before the evidence
+          check it waits for the first read of the decision log on this phone
+          (firstReadOfProposalDecisions, at most 5 s): accepted days, sets and lifts
+          count in the phase it builds.
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/day_rollover_service.dart
@@ -15368,7 +15372,7 @@ concepts:
       at 3+ sets, most sets first, ties to the latest day then slot (d65), never below 2, the lead only when R2 still
       holds (every other non-focus row of the day, budgeted or not, R5's set); T3 a stash-less deload row is skipped; T4 _recovered() needs readinessEnabled. applyToWeeks(leadFirst:)
       (null reads disable_lead_first). Gate titration_plateau_gate_<goal>_test.dart (three per-goal files) over a simulated history.
-      AS5c-2 (dark, enable_learned_volume_step): resolveDeltas ends with _withAcceptedSteps: a group the user agreed to
+      AS5c-2: resolveDeltas ends with _withAcceptedSteps: a group the user agreed to
       plan a set less for gets one less than the answer, never under -1 (concept volume_step_accepts).
     writers:
       - file: lib/shared/repositories/plan_engine/volume_titration.dart
@@ -15752,7 +15756,7 @@ concepts:
         semantic: true only for an int stored session_minutes below the new minutes
       - file: lib/features/train/services/session_length_reader.dart
         method_or_widget: phaseBuiltFor
-        semantic: AS5b-3 (dark), the T2 suggestion is raised only while this equals the profile's length; null under disable_adherence_gate
+        semantic: AS5b-3, the T2 suggestion is raised only while this equals the profile's length; null under disable_adherence_gate
       - file: lib/shared/repositories/plan_engine/periodization_engine.dart
         method_or_widget: _weekTwoGains (appendedA/B) / weekTwoGains
         semantic: trailing appended rows are budgeted but kept out of rank and lead, visited last; the reserve's source
@@ -16768,7 +16772,7 @@ concepts:
           at :969 (the cloud progress row; both cites re-derived 2026-11-14 from
           the 'current_week': 1 literal, the old 473 / 786 had drifted). NOT routed through the projection (no need).
       - file: lib/core/services/sync_service.dart
-        line_range: 1983-1994
+        line_range: 1982-1993
         method: _replayPendingOnboardingSync (NO LONGER writes current_week)
         notes: |
           B-pass F1: this boot-replay used to pass the frozen Hive current_week
@@ -16916,7 +16920,7 @@ concepts:
       enforced at merge.
     writers:
       - file: docs/blast_radius.yaml
-        line_range: 39-731
+        line_range: 39-730
         method: paths list (declaration order, first match wins)
         notes: |
           THE canonical writer. Exact-path rules must be declared ABOVE the
@@ -17025,7 +17029,7 @@ concepts:
           Never throws: an escape here would kill the user's ENTIRE daily
           snapshot via compileDailySnapshot -> pushSnapshotNow, not just prefs.
       - file: lib/core/services/sync_service.dart
-        line_range: 1677-1738
+        line_range: 1676-1737
         method: compileDailySnapshot
         semantic: pass-through
         notes: >
@@ -17111,7 +17115,7 @@ concepts:
           `extra`. A `time` or a `day` in a stored map (the pickers this screen
           had until OI-737) has no reader, here or on the server.
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 250-271
+        line_range: 249-270
         method: _loadNotificationPreferences
         semantic: display-only
         fields_read: [enabled]
@@ -17385,7 +17389,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 3700-3700
+        line_range: 3699-3699
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -17396,7 +17400,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 3728-3732
+        line_range: 3727-3731
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -17406,23 +17410,23 @@ concepts:
           blocks on a citation you shifted). Shifted again by task-20-fix1
           (diagnose a9d3f6, +14 lines, same method) for the same reason.
       - file: lib/core/services/sync_service.dart
-        line_range: 3748-3750
+        line_range: 3747-3749
         method: restoreFailureReason
         semantic: telemetry-reason-split
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 909-920
+        line_range: 906-917
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 757-875
+        line_range: 754-872
         method: _authRedirect
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
-        line_range: 3752-3804
+        line_range: 3751-3803
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -17918,7 +17922,7 @@ concepts:
         method: reloadUrlFor
         semantic: keeps-the-address-only-while-a-confirmation-link-still-carries-its-token
       - file: lib/core/router/app_router.dart
-        line_range: 144-164
+        line_range: 143-163
         method: "/confirm GoRoute pageBuilder"
         semantic: falls-back-to-pendingConfirmTokenHash-when-query-params-empty
     hive:
@@ -19483,7 +19487,7 @@ concepts:
       upendra@icanbefitter.com.
     writers:
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 364
+        line_range: 363
         method: build (contact card)
         semantic: display-only
       - file: lib/features/profile/screens/delete_account_screen.dart
@@ -19532,7 +19536,7 @@ concepts:
         fields_read: [type]
         notes: whitelist shape, widened to include 'logged' by this batch
       - file: lib/shared/repositories/plan_engine/plan_engine_flags.dart
-        line_range: 548-553
+        line_range: 530-535
         method: isRestDayConsideringLogged
         semantic: flag-check
         fields_read: [type]
@@ -20863,8 +20867,8 @@ concepts:
   - concept: free_review_window
     domain: auth_profile
     description: |
-      AS6e-3a, what the one free Progress Review opens (plan docs/plans/athlete-state-as6e3-review-opens.md; dark behind
-      enable_progress_review and, for what is shown, enable_proposals). One userBox key: the IST day the server wrote the
+      AS6e-3a, what the one free Progress Review opens (plan docs/plans/athlete-state-as6e3-review-opens.md; on for
+      everyone since docs/plans/flip-progress-review.md). One userBox key: the IST day the server wrote the
       review of period free_lifetime. A user without PRO gets the diet plan suggestions (n3, n4) for 14 days from it, the
       day itself being the first. Local only: never pushed, never restored, wiped with the user box at sign-out; every
       answer of progress-review that carries the review brings it back.
@@ -20896,13 +20900,13 @@ concepts:
     class_constraints: |
       1. Written only from a server answer whose stored review has period_key free_lifetime and a created_at, behind the
          notifier's own account check, in the same synchronous stretch.
-      2. Read only while enable_progress_review is on and the token owns the open boxes; no fallback to the shared box.
+      2. Read only while the token owns the open boxes; no fallback to the shared box.
       3. A value that is no day, or a day more than one in the future, opens nothing.
   - concept: progress_review_news
     domain: auth_profile
     description: |
       AS6e-3b, Home's word that a Progress Review can be written (plan docs/plans/athlete-state-as6e3b-review-news.md;
-      dark behind enable_progress_review). One userBox key: a Map, `for` = the period as the server named it
+      on since docs/plans/flip-progress-review.md). One userBox key: a Map, `for` = the period as the server named it
       (`free_lifetime`, `pro_YYYY-MM`), `on` = the IST day Home told it, or `read` (put away, the review opened, or
       written already). Local only: never pushed, never restored, wiped with the user box at sign-out.
     writers:
@@ -20931,7 +20935,7 @@ concepts:
     sync_methods: []
     restore_methods: []
     class_constraints: |
-      1. Nothing is read, stored, asked or shown unless the flag is on, the auth token and the Hive owner are those of
+      1. Nothing is read, stored, asked or shown unless the auth token and the Hive owner are those of
          the build, and SyncService.ownLogsBackForCurrentUser is true.
       2. The server is asked before anything is told: a new phone does not know that the free review is spent.
       3. A record that cannot be read means no notice and no write.
@@ -21007,7 +21011,9 @@ concepts:
         method: _syncUserProfile (push through burnCorrectionPushEntries; 0 is sent, absent stays absent)
     readers:
       - file: lib/core/utils/burn_correction_rule.dart
-        method: storedBurnCorrection, burnCorrectionInForce, burnCorrectionDiffers (the one reader of the pair)
+        method: storedBurnCorrection, burnCorrectionInForce, burnCorrectionDiffers, hasBurnCorrection (the one reader of the pair)
+      - file: lib/features/profile/providers/proposals_provider.dart
+        method: burnCandidateProvider (hasBurnCorrection; without one, and with the free change used, no log is read for a card)
       - file: lib/core/utils/target_inputs.dart
         method: targetInputsFromProfile (both policies) and targetsFor (scales the burn, held within 20% of today's formula)
       - file: lib/features/profile/services/profile_target_recompute.dart
@@ -21015,7 +21021,7 @@ concepts:
       - file: lib/features/profile/services/profile_cloud_merge.dart
         method: mergeCloudProfileWithTargets (the first sign-in's merge)
       - file: lib/features/profile/services/burn_proposal.dart
-        method: burnProposalOf (AS4a-4, dark; what the logs ask for next, through inputsOfStoredTargets)
+        method: burnProposalOf (AS4a-4; what the logs ask for next, through inputsOfStoredTargets)
     hive:
       box: userBox
       key_prefix: "profile"
@@ -22096,7 +22102,7 @@ concepts:
         line_range: 325-556
         method: _buildExlogPushBundle (sends 'is_pr' from its required isPr argument)
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 3350-3409
+        line_range: 3348-3407
         method: _maybeFireExlogFollowUp / _runExlogFollowUp (the follow-up pass)
       - file: lib/features/train/services/exercise_pr_flags.dart
         line_range: 25-311
@@ -22633,7 +22639,7 @@ concepts:
         semantic: verbatim
         fields_read: [review, period_key, created_at]
         notes: |
-          AS6e-1c, behind enable_progress_review. The answer is read by progress_review_answer.dart and kept nowhere on the phone.
+          AS6e-1c. The answer is read by progress_review_answer.dart and kept nowhere on the phone.
     cloud:
       table: progress_reviews
       columns: [id, user_id, period_key, review, created_at]
@@ -22813,7 +22819,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 265-289
+        line_range: 263-287
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -23395,7 +23401,7 @@ concepts:
         line_range: 162-193
         method: lastUnitInches + preferredInches (profile measurement_unit, then the legacy per-user key, then the units setting)
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 138-178
+        line_range: 137-177
         method: invalidateOnBackgroundRestore (re-seeds _isMetric on the restore tick) + _onUnitsChanged (the Units row; no build-time re-read, so no snap-back)
       - file: lib/features/ai_coach/widgets/diff_preview/switch_goal_diff.dart
         line_range: 50-81
@@ -23617,11 +23623,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 174-210
+        line_range: 172-208
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 536-536
+        line_range: 534-534
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
@@ -24480,7 +24486,7 @@ concepts:
         semantic: writes session_duration_minutes from the picker (initial value SessionBudget.initialSessionDuration, level-capped; options sessionDurationOptions, reset sessionDurationForExperience)
       - file: lib/features/profile/widgets/proposal_cards.dart
         method: _planShorter
-        semantic: AS5b-3 (dark, enable_proposals), the accept of the T2 suggestion through updateProfileIf, only while the stored length still resolves to the one the card spoke of
+        semantic: AS5b-3, the accept of the T2 suggestion through updateProfileIf, only while the stored length still resolves to the one the card spoke of
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         method: _syncOnboardingToSupabase
         semantic: carries the field in the onboarding payload
@@ -24523,7 +24529,7 @@ concepts:
         semantic: the picker's initial value, through the same resolution the generator uses (level-capped, OI-488); _originalSessionDuration is the RAW resolved value
       - file: lib/features/profile/providers/proposals_provider.dart
         method: sessionLengthCandidateProvider (SessionBudget.initialSessionDuration)
-        semantic: AS5b-3 (dark), the length the T2 suggestion starts from; compared with last_phase_profile session_minutes, what the phase was built for
+        semantic: AS5b-3, the length the T2 suggestion starts from; compared with last_phase_profile session_minutes, what the phase was built for
     contract_test_path: test/plan_engine_v4/session_minutes_resolution_test.dart
     additional_tests:
       - test/contracts/session_minutes_by_level_test.dart  # OI-488 (Unit 3B): minutesForLevel table, every reader, the Edit Profile chips
@@ -25022,7 +25028,7 @@ concepts:
         semantic: cloud-write
     readers:
       - file: lib/shared/widgets/paywall_sheet.dart
-        line_range: 260-311
+        line_range: 262-313
         method: _validatePromoCode — valid == true, else shows data['reason']; the call passes spendsQuotaPerCall (OI-414), so a thrown gateway error reaches the catch after one attempt
         semantic: cloud-read
       - file: supabase/functions/_shared/founder_digest_content.ts
@@ -25454,7 +25460,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/widgets/paywall_sheet.dart
-        line_range: 470-480
+        line_range: 472-482
         method: _PaywallSheetState.build (none-mode branch)
         semantic: flag-check
         fields_read: [showsPurchaseUi]
@@ -25800,9 +25806,10 @@ concepts:
     description: |
       AS6b-1, what the coach knows of the open suggestion (plan
       docs/plans/athlete-state-as6b1-open-suggestion.md; dark behind
-      enable_proposals together with enable_coach_athlete_state). The chat
-      request's snapshot carries `open_suggestion`: the first open suggestion,
-      the one Home shows, in the lines of its card. Nothing is stored, nothing is
+      enable_coach_athlete_state). The chat
+      request's snapshot carries `open_suggestion`: the one Home shows
+      (homeProposalProvider: the first open one, none after an answer of today),
+      in the lines of its card. Nothing is stored, nothing is
       computed on the server, and the coach applies nothing.
     writers:
       - file: lib/features/profile/services/coach_block.dart
@@ -26936,7 +26943,8 @@ concepts:
         fields_read: [type, v, sessions]
         notes: >-
           a malformed value, another type or version reads as no sessions; an unreadable entry is skipped. No
-          screen reads the store; four cards do: liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2), recentStarts (R1), phaseSessions (AS5b-3; scan in test/contracts/session_changes_walks_and_scans_test.dart).
+          screen reads the store; four cards do, three of them (not muscleDoneShort) only once the restore's marker is set
+          (ownSessionsAreBack, own_logs_back.dart): liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2), recentStarts (R1), phaseSessions (AS5b-3; scan in test/contracts/session_changes_walks_and_scans_test.dart).
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
         method: _syncSessionChanges
@@ -27003,14 +27011,14 @@ concepts:
       suggestion card. userBox['proposal_decisions'] = {v: 1, pulled, events: [...]}; one event per tap, never
       edited, with the columns of user_proposal_decisions less user_id plus server_at (the row's created_at; absent
       = the cloud has not confirmed it) and tries. Order: compareProposalEvents (server time, seq, id; the
-      unconfirmed last). Dark behind enable_proposals: OFF makes no request and no write.
+      unconfirmed last).
     writers:
       - file: lib/features/profile/services/proposal_decision_store.dart
         line_range: 1-9999
         method: append
         semantic: add-by-id-no-await-before-the-put
         notes: >-
-          called by ProposalDecisionsNotifier.decide only; refuses another owner, a newer v, the debug fixture and
+          called by ProposalDecisionsNotifier.decide only; refuses another owner, a newer v, the test code and
           what migration 218 would refuse (proposalEventRefusal, mirrored). Fires the sync pass.
       - file: lib/features/profile/services/proposal_decision_store.dart
         line_range: 1-9999
@@ -27035,6 +27043,11 @@ concepts:
         method: proposalsProvider
         semantic: no-real-card-before-the-first-pull
         fields_read: [pulled]
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: homeProposalProvider (answeredAnyOn)
+        semantic: one-card-a-day-on-home; the coach reads the same provider
+        fields_read: [events]
       - file: lib/features/profile/providers/proposals_provider.dart
         line_range: 1-9999
         method: stoppedProposalsProvider
@@ -27070,8 +27083,8 @@ concepts:
       for every reader below. Onboarding, the sign-in bootstrapper (both before a choice can be read) and the
       dev simulator build without it. The memory is the last t1 ACCEPT in the decision log whose
       payload value (distinct ISO weekdays) has as many days as the plan; else userBox['preferred_training_days']
-      (0 = Monday) by the same test; else none, and each path lays the week out as before. Dark behind
-      enable_proposals: OFF reads the key only. The accept is recorded by the training-days card only after
+      (0 = Monday) by the same test; else none, and each path lays the week out as before.
+      The accept is recorded by the training-days card only after
       TrainingDaysMover.move answered moved (landing B).
     writers:
       - file: lib/features/profile/widgets/proposal_cards.dart
@@ -27130,8 +27143,7 @@ concepts:
       AS5b-2 landing B (plan docs/plans/athlete-state-as5b2-training-days.md, D1, D2): the accepted training-days
       card moves the sessions of the coming whole weeks to the user's usual weekdays, one exchange of a session and
       a rest day at a time, through WorkoutWriteService.swapScheduledDays. The content travels; week, phase and hold
-      stamps stay with the date; no is_swapped / original_date mark and no swap allowance. Dark behind
-      enable_proposals.
+      stamps stay with the date; no is_swapped / original_date mark and no swap allowance.
     writers:
       - file: lib/features/train/services/training_days_mover.dart
         line_range: 1-9999
@@ -27168,8 +27180,7 @@ concepts:
     behavioral_test_path: test/contracts/swap_away_card_behavioral_test.dart
     description: |
       AS5c-1 (plan docs/plans/athlete-state-as5c1-swap-card.md, D1 to D3): the lifts the user agreed to plan last.
-      The memory is the T4 accepts of the decision log, for 365 days; there is no copy of it in another key. Dark
-      behind enable_proposals: OFF adds no name.
+      The memory is the T4 accepts of the decision log, for 365 days; there is no copy of it in another key.
     writers:
       - file: lib/features/profile/providers/proposals_provider.dart
         line_range: 1-9999
@@ -27211,8 +27222,8 @@ concepts:
       AS4b-2 (plan docs/plans/athlete-state-as4b2-usual-foods.md): new diet plans hold more of the foods the user
       often eats, once they accepted the N4 suggestion. Two sources, each read when a plan is built and never copied:
       the food logs of the 28 days before today (TopFoods.favourites, all meals) and the latest N4 answer in the
-      decision log. Dark behind enable_learned_diet_plan and enable_proposals, and off with the legacy generator: OFF,
-      not accepted or nothing that fits gives an empty set, and every plan is byte-identical.
+      decision log. The legacy generator reads neither: with it, with no accept, or with nothing that fits, the set is
+      empty and every plan is byte-identical.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 1-9999
@@ -27272,8 +27283,7 @@ concepts:
       AS4b-3 (plan docs/plans/athlete-state-as4b3-protein-meal.md): new diet plans aim for a meal's share of the
       protein, once the user accepted the N3 suggestion for that meal. The meal is asked about from the food logs of
       the 28 days before today and the saved plan; which meal is on is read from the decision log when a plan is built
-      and never copied. Dark behind enable_learned_diet_plan and enable_proposals, and off with the legacy generator:
-      OFF or not accepted gives null, and every plan is byte-identical.
+      and never copied. With the legacy generator or no accept it is null, and every plan is byte-identical.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 1-9999
@@ -27335,7 +27345,6 @@ concepts:
     description: |
       AS5c-2 (plan docs/plans/athlete-state-as5c2-volume-step.md): the muscles the user agreed to plan one set a week
       less for. The memory is the T3 accepts of the decision log, for 84 days; there is no copy of it in another key.
-      Dark behind enable_learned_volume_step and enable_proposals: OFF changes no delta.
     writers:
       - file: lib/features/profile/providers/proposals_provider.dart
         line_range: 1-9999

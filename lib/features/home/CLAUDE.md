@@ -37,7 +37,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 | `.claude/rules/records.md` | `exercise_pr_series` (2026-11-25); "Home and Train PR cards disagree" |
 | `.claude/rules/streak.md` | `streaks`; `streak_freeze_notice` (a5e3c7); "Streak banner fires at 3 PM for a morning lifter" |
 | `.claude/rules/food-steps-water.md` | `nutrition_recent_logs_name`; `diet_strategy_targets` on Home (2026-11-25, diagnose `c2a4e8`); Home's numbers the coach repeats (OI-538 Landing 3b, c7d4e2); "Steps/sleep showing stale data"; Today's Workout Card — macro column |
-| `.claude/rules/notices.md` | "PRO-expiry banner never shows after expiry"; `widgets/captains_log_news_slot.dart`; `widgets/progress_review_news_slot.dart`; `enable_proposals`; `widgets/referral_credit_slot.dart` |
+| `.claude/rules/notices.md` | "PRO-expiry banner never shows after expiry"; `widgets/captains_log_news_slot.dart`; `widgets/progress_review_news_slot.dart`; `ProposalCards`; `widgets/referral_credit_slot.dart` |
 
 ## Home Screen Layout (Priority Order)
 

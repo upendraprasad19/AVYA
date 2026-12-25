@@ -28,7 +28,6 @@ import 'package:icanbefitter/features/profile/repositories/progress_review_repos
 import 'package:icanbefitter/features/profile/services/free_review_window.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart';
-import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/features/profile/services/review_news.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -142,7 +141,6 @@ void main() {
       HiveUserSession.debugCurrentUidResolverForTests =
           () => HiveUserSession.currentOwnerFullId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      await ProgressReviewFlag.debugSet(true);
       server = _Server();
       c = ProviderContainer(overrides: [
         authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
@@ -317,27 +315,24 @@ void main() {
       expect(stored(), {'for': 'free_lifetime', 'on': '2026-12-25'});
     });
 
-    test('the switch goes off, or the logs are away again, while the answer is '
-        'on its way: nothing is stored or shown', () async {
+    test('the logs are away again while the answer is on its way: nothing is '
+        'stored or shown', () async {
       for (final stop in [
-        () => ProgressReviewFlag.debugSet(false),
-        () async =>
-            SyncService.instance.debugSetRestoreSettledUserIdForTest(null),
-        () async => SyncService.instance
+        () => SyncService.instance.debugSetRestoreSettledUserIdForTest(null),
+        () => SyncService.instance
             .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false),
       ]) {
-        await ProgressReviewFlag.debugSet(true);
         SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
         server.hold = Completer();
         c.invalidate(progressReviewNewsProvider);
         final look = c.read(progressReviewNewsProvider.notifier).check();
-        await stop();
+        stop();
         server.hold!.complete();
         await look;
         expect(stored(), isNull);
         expect(c.read(progressReviewNewsProvider), isFalse);
       }
-      expect(server.asked, hasLength(3));
+      expect(server.asked, hasLength(2));
     });
 
     test('not enough, a part that failed, a flag of the phone: nobody is asked; '
@@ -396,14 +391,12 @@ void main() {
         server.hold = Completer();
         c.read(token.notifier).set(kTestUserId);
         await HiveUserSession.openForUser(kTestUserId);
-        // A change of account clears the switches and the restore marker.
-        await ProgressReviewFlag.debugSet(true);
+        // A change of account clears the restore marker.
         SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
         c.invalidate(progressReviewNewsProvider);
         final look = c.read(progressReviewNewsProvider.notifier).check();
         if (next == _other) {
           await HiveUserSession.openForUser(_other);
-          await ProgressReviewFlag.debugSet(true);
           SyncService.instance.debugSetRestoreSettledUserIdForTest(_other);
         }
         c.read(token.notifier).set(next);
@@ -455,7 +448,6 @@ void main() {
       c.read(token.notifier).set(kTestUserId);
       expect(c.read(progressReviewNewsProvider), isFalse);
       await HiveUserSession.openForUser(_other);
-      await ProgressReviewFlag.debugSet(true);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(_other);
       const told = {'for': 'free_lifetime', 'on': '2026-12-24'};
       await HiveService.instance.userBox.put(ReviewNewsStore.key, told);
@@ -466,13 +458,10 @@ void main() {
       expect(stored(), told);
     });
 
-    test('the restore has not settled, the switch is off: nothing is asked, '
-        'shown or stored', () async {
+    test('the restore has not settled: nothing is asked, shown or stored',
+        () async {
       await run();
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
-      expect(await run(), isFalse);
-      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      await ProgressReviewFlag.debugSet(false);
       expect(await run(), isFalse);
       c.read(progressReviewNewsProvider.notifier).markRead();
       expect(stored(), {'for': 'free_lifetime', 'on': '2026-12-24'});

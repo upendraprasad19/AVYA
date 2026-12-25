@@ -28,12 +28,8 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
-import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
-import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -60,7 +56,6 @@ import 'package:icanbefitter/core/constants/food_types.dart';
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_serving_label.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_strategy_state.dart';
-import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
 import 'package:icanbefitter/features/nutrition/services/past_meals.dart';
 import 'package:icanbefitter/features/onboarding/providers/onboarding_provider.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
@@ -201,6 +196,7 @@ Future<void> _swappedAwayLift() async {
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
   await MigratedKey.write('isPro', true); // PRO cards
+  await _sessionsReadBack();
   await _profile({'fitness_experience': 'beginner'});
   await HiveService.instance.exerciseBox.put('E002', {
     'id': 'E002',
@@ -233,8 +229,8 @@ Future<void> _lastSetsNotDone() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await ProposalsFlag.debugSet(true);
   await MigratedKey.write('isPro', true); // PRO cards
+  await _sessionsReadBack();
   await _profile({'session_duration_minutes': 60});
   final start = DaySwapRules.addDays(_today, -20);
   await MigratedKey.write('plan_start_date', '${start}T00:00:00.000');
@@ -274,8 +270,6 @@ Future<void> _chestSetsNotDone() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await ProposalsFlag.debugSet(true);
-  await PlanEngineFlags.debugSetLearnedVolumeStep(true);
   await MigratedKey.write('isPro', true); // PRO cards
   await _profile(
       {'fitness_experience': 'beginner', 'primary_goal': 'build_muscle'});
@@ -335,12 +329,16 @@ Future<void> _chestSetsNotDone() async {
   }
 }
 
+/// The stored sessions came back once on this phone.
+Future<void> _sessionsReadBack() => HiveService.instance.workoutBox
+    .put('cloud_restored_session_changes', 1);
+
 /// Five workouts begun at 6:45 PM and none in the profile.
 Future<void> _fiveEvenings() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await ProposalsFlag.debugSet(true);
+  await _sessionsReadBack();
   await ReminderTimeFlag.debugSet(true);
   await _profile({});
   for (var back = 1; back <= 5; back++) {
@@ -366,8 +364,6 @@ Future<void> _usualFoods() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await ProposalsFlag.debugSet(true);
-  await LearnedDietPlanFlag.debugSet(true);
   await MigratedKey.write('isPro', true); // PRO cards
   await _profile({'diet_preference': 'non_veg'});
   await HiveService.instance.foodBox.putAll({
@@ -430,8 +426,6 @@ Future<void> _burnUnderTheFormula() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await ProposalsFlag.debugSet(true);
-  await BurnCorrectionFlag.debugSet(true);
   const p = <String, dynamic>{
     'current_weight_kg': 80.0,
     'height_cm': 175.0,
@@ -580,10 +574,7 @@ List<_Case> _cases() => <_Case>[
     'freeReviewOnProvider (AS6e-3a)',
     freeReviewOnProvider,
     isEmpty: (v) => v == null,
-    seed: () async {
-      await ProgressReviewFlag.debugSet(true);
-      await HiveService.instance.userBox.put('free_review_on', '2026-12-20');
-    },
+    seed: () => HiveService.instance.userBox.put('free_review_on', '2026-12-20'),
     isSeeded: (v) => v == '2026-12-20',
     listen: (c, onError) => c.listen<String?>(
         freeReviewOnProvider, (_, _) {},

@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
+import 'package:icanbefitter/core/utils/burn_correction_rule.dart'
+    show kBurnCorrectionMaxPct;
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/features/profile/services/burn_correction.dart';
 import 'package:icanbefitter/features/profile/services/burn_proposal.dart';
@@ -63,12 +65,26 @@ DailyBurn _read(double kcal, double error, double rate,
     );
 
 BurnProposal? _ask(Map<String, dynamic> p, DailyBurn? reading,
-        {DailyBurn? lastWeeks, double? kg = 70, double floor = 1500}) =>
+        {DailyBurn? lastWeeks,
+        double? kg = 70,
+        double floor = 1500,
+        int farthest = kBurnProposalMaxPct}) =>
     burnProposalOf(p,
         reading: reading,
         lastWeeks: lastWeeks,
         kg: kg,
         floorKcal: floor,
+        now: _now,
+        bodyFatCalcDisabled: false,
+        farthestPct: farthest);
+
+/// [_ask] with the bound the app uses, which no caller gives.
+BurnProposal? _askAsTheApp(Map<String, dynamic> p, DailyBurn? reading) =>
+    burnProposalOf(p,
+        reading: reading,
+        lastWeeks: null,
+        kg: 70,
+        floorKcal: 1500,
         now: _now,
         bodyFatCalcDisabled: false);
 
@@ -244,13 +260,85 @@ void main() {
     expect((p.code, p.pct), (_n5, -9));
   });
 
-  test('a second step the same way, up to a fifth of the formula', () {
-    final low = _with(_man(), -15);
-    expect(low['daily_calories'], 1663);
+  test('a second step the same way ends a tenth from the formula', () {
+    final low = _with(_man(), -4);
+    expect(low['daily_calories'], 1928);
+    // 1900: -21.14%, 17.1 more, 16.2 of it held at 10: -14, held at -10.
+    final p = _ask(low, _read(1900, 60, -0.2))!;
+    expect((p.code, p.pct, p.full.caloriesAfter), (_n2, -10, 1784));
+    expect(p.full.was?.pct, -4);
+    expect(_askAsTheApp(low, _read(1900, 60, -0.2))!.pct, -10);
+    expect(kBurnProposalMaxPct, lessThanOrEqualTo(kBurnCorrectionMaxPct));
+    // There already: the same logs ask for nothing more.
+    expect(_ask(_with(_man(), -10), _read(1800, 60, -0.2)), isNull);
+    final high = _with(_man(), 4);
+    expect(_ask(high, _read(3000, 60, -0.9))!.pct, 10);
+    expect(_ask(_with(_man(), 10), _read(3100, 60, -0.9)), isNull);
+  });
+
+  test('with the later bound: up to a fifth of the formula', () {
     // 1800: -25.29%, 10.3 more, 9.7 of it: -24.7, held at -20.
-    final p = _ask(low, _read(1800, 60, -0.2))!;
+    final p = _ask(_with(_man(), -15), _read(1800, 60, -0.2),
+        farthest: kBurnCorrectionMaxPct)!;
     expect(_short(p), (_n2, -20, 1543, -18, 1591));
     expect(p.full.was?.pct, -15);
+  });
+
+  test('further out than a tenth already: held, or moved back by the logs alone',
+      () {
+    // No card gets there today; a stored one or a new training week can.
+    final low = _with(_man(), -15);
+    expect(low['daily_calories'], 1663);
+    expect(_ask(low, _read(1800, 60, -0.2)), isNull, reason: 'not to -10');
+    // 2250: -6.62%, 8.4 back, 7.9 of it: -7. 2180: -9.5%, 5.5 back, 5.2: -10.
+    expect(_ask(low, _read(2250, 60, -0.6))!.pct, -7);
+    final p = _ask(low, _read(2170, 30, -0.6))!;
+    // -9.94%, 5.06 back, 4.98 of it.
+    expect((p.code, p.pct), (_n5, -10));
+    // -18 and 5.3 back is -13: the bound does not make it more.
+    final further = _ask(_with(_man(), -18), _read(2105, 30, -0.7))!;
+    expect((further.code, further.pct), (_n5, -13));
+    // Over the formula the same: logs far above do not pull 15 back to 10.
+    final high = _with(_man(), 15);
+    expect(_ask(high, _read(3100, 60, -0.9)), isNull, reason: 'not to 10');
+    // 2570: 6.6%, 8.4 back, 7.9 of it: 7.
+    final back = _ask(high, _read(2570, 60, 0))!;
+    expect((back.code, back.pct, back.lower), (_n5, 7, true));
+  });
+
+  test('a share between two whole percents, further out than a tenth: held where '
+      'it rounds to', () {
+    // Learned at six days (2692.775 by the formula), then three days (2126.125)
+    // or four (2409.45): the burn learned stays, the share moves.
+    (Map<String, dynamic>, double) moved(int pct, int days) {
+      final six = _with(_man({'days_per_week': 6}), pct);
+      final p = {...six, 'days_per_week': days};
+      final now = {...p, ...?recomputeDerivedTargets(p, now: _now)};
+      return (
+        now,
+        burnShareInForce(inputsOfStoredTargets(now,
+            now: _now, bodyFatCalcDisabled: false)!)
+      );
+    }
+
+    final (ten, share) = moved(-13, 3);
+    expect(share, closeTo(0.1019, 0.0002));
+    expect(_ask(ten, _read(2900, 60, -0.9)), isNull, reason: 'held at 10');
+    final (fifteen, more) = moved(3, 4);
+    expect(more, closeTo(0.1513, 0.0002));
+    expect(_ask(fifteen, _read(3100, 60, -0.9)), isNull, reason: 'held at 15');
+    // Less by the logs: 2250 is 5.8%, 4.4 back, 4.1 of it.
+    final back = _ask(ten, _read(2250, 60, 0.3));
+    expect((back?.code, back?.pct), (null, null), reason: 'under 5 points');
+    // 2126 is the formula itself: 10.2 back, 9.4 of it.
+    final home = _ask(ten, _read(2126, 60, 0.3))!;
+    expect((home.code, home.pct), (_n5, 1));
+  });
+
+  test('Gentle is half the way over the formula too, a half upward', () {
+    // 5 stored, held at 10: 2650.395 - 385. Half is 7.5: 2602.206 - 385.
+    final p = _ask(_with(_man(), 5), _read(3000, 60, -0.9))!;
+    expect(_short(p), (_n2, 10, 2265, 8, 2217));
   });
 
   test('a correction that rests: from the formula, and it names what it replaces',
@@ -463,6 +551,8 @@ void main() {
                 : _read((last as num).toDouble(), 150, 0, window: 28),
         kg: c['kg'],
         floor: male ? 1500 : 1200,
+        // The simulation's bound, the later one.
+        farthest: kBurnCorrectionMaxPct,
       );
       expect(card?.pct, c['answer'], reason: '$c');
       if (card != null) cards++;

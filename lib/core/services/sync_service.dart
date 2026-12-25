@@ -95,7 +95,6 @@ import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/notification_prefs_repository.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/train/services/session_changes.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
@@ -1574,7 +1573,7 @@ class SyncService {
       unawaited(_safeRestoreOp(
           'session_changes', restoreSessionChangesIfOwed(userId)));
 
-      // AS3b-1: sends nothing at an ordinary launch (flag off, or nothing owed).
+      // AS3b-1: sends nothing at an ordinary launch (nothing owed).
       unawaited(syncProposalDecisionsAtLaunch(userId));
 
       // Self-heal path for the silent onboarding-sync failures observed

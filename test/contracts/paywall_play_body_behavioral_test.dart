@@ -236,6 +236,12 @@ void main() {
       // (449 * 12 - 3499) / (449 * 12) = 35.06 %, floored.
       expect(find.text('SAVE 35%'), findsOneWidget);
       expect(find.text(PurchaseCopy.playRenewalTerms), findsOneWidget);
+      for (final line in [
+        'A written Progress Review every month',
+        'Suggestions from your own logs for food, calories and training',
+      ]) {
+        expect(find.text(line), findsOneWidget, reason: line);
+      }
       expect(_buy, findsOneWidget);
       _expectNoWebPurchaseText();
       expect(_events, contains('paywall_play_shown|feature=PRO'));

@@ -17,11 +17,4 @@ void main() {
       expect(returnDaysOf(c), days[c], reason: c.name);
     }
   });
-
-  test('the fixture: only in a debug build, an ask with no Gentle', () {
-    expect(fixtureProposals(debug: false, reason: 'r', fullChange: 'f'), isEmpty);
-    final p = fixtureProposals(debug: true, reason: 'r', fullChange: 'f').single;
-    expect([p.code, p.key, p.reason, p.fullChange, p.gentleChange],
-        [ProposalCode.fixture, 'fixture', 'r', 'f', null]);
-  });
 }

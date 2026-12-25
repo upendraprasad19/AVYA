@@ -1,7 +1,6 @@
-// AS3a: `enable_proposals` OFF changes nothing (plan
-// docs/plans/athlete-state-as3a-proposals.md, D6 and D7). No test mounts all
-// of Home: its line is held by a source pin, the Captain's Log screen is
-// pumped with a provider observer.
+// Where the suggestion cards stand (AS3a, for everyone since
+// docs/plans/flip-suggestions.md). No test mounts all of Home: its line is held
+// by a source pin, the Captain's Log screen is pumped with a provider observer.
 library;
 
 import 'dart:io';
@@ -10,15 +9,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderBase;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
-import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -77,13 +73,21 @@ void main() {
     });
     tearDown(() => tearDownHiveForTests(tmp));
 
-    Future<_Created> pumpLog(WidgetTester tester) async {
+    Future<_Created> pumpLog(WidgetTester tester, {bool open = true}) async {
       final seen = _Created();
       await tester.pumpWidget(ProviderScope(
         observers: [seen],
         overrides: [
           captainsLogProvider.overrideWith((ref) => const CaptainsLog([])),
           calendarWeekProvider.overrideWith(_Week.new),
+          if (open)
+            proposalCandidatesProvider.overrideWith((_) => const [
+                  Proposal(
+                      code: ProposalCode.fixture,
+                      key: 'k',
+                      reason: 'r',
+                      fullChange: 'f'),
+                ]),
         ],
         child: const MaterialApp(home: CaptainsLogScreen()),
       ));
@@ -91,55 +95,31 @@ void main() {
       return seen;
     }
 
-    testWidgets('OFF: the log screen creates neither provider and draws no '
-        'card; ON (the control): both, and the debug fixture', (tester) async {
-      final off = await pumpLog(tester);
-      expect(off.saw(proposalsProvider), isFalse);
-      expect(off.saw(proposalDecisionsProvider), isFalse);
-      expect(off.saw(stoppedProposalsProvider), isFalse);
-      expect(off.saw(proposalCandidatesProvider), isFalse);
+    testWidgets('nothing learned: no suggestion, in a debug build either',
+        (tester) async {
+      final seen = await pumpLog(tester, open: false);
+      expect(seen.saw(proposalsProvider), isTrue);
       expect(find.text('SUGGESTION'), findsNothing);
+    });
 
-      await tester.runAsync(() => ProposalsFlag.debugSet(true));
-      await tester.pumpWidget(const SizedBox());
-      final on = await pumpLog(tester);
-      expect(on.saw(proposalsProvider), isTrue);
-      expect(on.saw(proposalDecisionsProvider), isTrue);
-      expect(on.saw(stoppedProposalsProvider), isTrue);
-      expect(on.saw(proposalCandidatesProvider), isTrue);
+    testWidgets('the log screen draws the open ones', (tester) async {
+      final seen = await pumpLog(tester);
+      expect(seen.saw(proposalsProvider), isTrue);
+      expect(seen.saw(stoppedProposalsProvider), isTrue);
       expect(find.text('SUGGESTION'), findsOneWidget);
     });
-
-    test('ON only for a stored true', () async {
-      final box = HiveService.instance.configBox;
-      expect(ProposalsFlag.enabled, isFalse, reason: 'absent');
-      for (final v in [false, 'true', 1, null]) {
-        await box.put(kProposalsFlag, v);
-        expect(ProposalsFlag.enabled, isFalse, reason: '$v');
-      }
-      await ProposalsFlag.debugSet(true);
-      expect(box.get(kProposalsFlag), true);
-      expect(ProposalsFlag.enabled, isTrue);
-      await ProposalsFlag.debugSet(false);
-      expect(box.containsKey(kProposalsFlag), isFalse);
-      expect(ProposalsFlag.enabled, isFalse);
-    });
   });
 
-  test('without Hive it reads OFF', () {
-    expect(ProposalsFlag.enabled, isFalse);
+  test('the retired switches are named nowhere in lib', () {
+    for (final gone in [
+      'enable_proposals', 'enable_learned_diet_plan', //
+      'enable_learned_volume_step', 'ProposalsFlag', 'LearnedDietPlanFlag',
+    ]) {
+      expect(_libFilesContaining(gone), isEmpty, reason: gone);
+    }
   });
 
-  test('the key is named by one lib file; the dev panel is the only writer',
-      () {
-    expect(kProposalsFlag, 'enable_proposals');
-    expect(_libFilesContaining("'enable_proposals'"),
-        ['lib/features/profile/services/proposals_flag.dart']);
-    expect(_libFilesContaining('ProposalsFlag.debugSet('),
-        ['lib/features/dev/dev_panel_screen.dart']);
-  });
-
-  test('four mounts, each behind the flag; Home below the quick actions', () {
+  test('four mounts; Home below the quick actions', () {
     expect(_libFilesContaining('ProposalCards('), [
       'lib/features/ai_coach/widgets/coach_reply_suggestion.dart',
       'lib/features/home/screens/home_screen.dart',
@@ -153,7 +133,7 @@ void main() {
       'lib/features/profile/widgets/progress_review/review_cards.dart',
     ]);
     expect(
-        RegExp(r'if \(view\.stage == ReviewStage\.done && ProposalsFlag\.enabled\)'
+        RegExp(r'if \(view\.stage == ReviewStage\.done\)'
                 r'\s*const ReviewCards\(')
             .allMatches(
                 _src('lib/features/profile/screens/progress_review_screen.dart'))
@@ -162,16 +142,17 @@ void main() {
     final home = _src('lib/features/home/screens/home_screen.dart');
     expect(
         RegExp(r'_buildQuickActions\(context\),\s*const SizedBox\(height: 10\),'
-                r'\s*(?://[^\n]*\n\s*)*if \(ProposalsFlag\.enabled\)\s*'
+                r'\s*(?://[^\n]*\n\s*)*'
                 r'const ProposalCards\(\s*limit: 1,[^;]*?\),\s*'
                 r'const ProfileNudgeCard\(\),')
             .allMatches(home)
             .length,
         1);
     expect('ProposalCards('.allMatches(home).length, 1);
+    expect(home, contains('oneADay: true'));
     // AS6b-1b: under a coach reply; drawn in coach_reply_suggestion_test.dart.
     expect(
-        RegExp(r'\{\s*if \(!ProposalsFlag\.enabled\) return bubble;\s*'
+        RegExp(r'\{\s*'
                 r'final shown = ref\.watch\(coachShownSuggestionProvider\);\s*'
                 r'if \(shown == null \|\| shown\.replyKey != replyKey\) return bubble;'
                 r'\s*return Column\(\s*crossAxisAlignment: [\w.]+,\s*'
@@ -182,26 +163,35 @@ void main() {
         1);
     final log = _src('lib/features/profile/screens/captains_log_screen.dart');
     expect(
-        RegExp(r'if \(ProposalsFlag\.enabled\) const ProposalCards\(limit: 3\),')
+        RegExp(r'\n            const ProposalCards\(limit: 3\),')
             .allMatches(log)
             .length,
         1);
     expect('ProposalCards('.allMatches(log).length, 1);
-    // AS3b-2: the stopped ones, last on the same screen, behind the same flag.
+    // AS3b-2: the stopped ones, last on the same screen.
     expect(_libFilesContaining('StoppedProposals('), [
       'lib/features/profile/screens/captains_log_screen.dart',
       'lib/features/profile/widgets/stopped_proposals.dart',
     ]);
     expect(
-        RegExp(r'if \(ProposalsFlag\.enabled\) const StoppedProposals\(\),\s*\],')
+        RegExp(r'\n            const StoppedProposals\(\),\s*\],')
             .allMatches(log)
             .length,
         1);
   });
 
-  test('the fixture is raised only in a debug build', () {
-    final p = _src('lib/features/profile/providers/proposals_provider.dart');
-    expect(RegExp(r'fixtureProposals\(\s*debug: kDebugMode,').allMatches(p).length,
-        1);
+  test('no rule raises the code of the tests, in a debug build either', () {
+    // Where the code is refused, named and let through; a rule is none of them.
+    expect(_libFilesContaining('ProposalCode.fixture'), [
+      'lib/features/profile/services/proposal_catalogue.dart',
+      'lib/features/profile/services/proposal_decision_store.dart',
+      'lib/features/profile/services/proposal_name.dart',
+    ]);
+    expect(
+        'ProposalCode.fixture'
+            .allMatches(
+                _src('lib/features/profile/services/proposal_catalogue.dart'))
+            .length,
+        2);
   });
 }

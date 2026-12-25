@@ -158,7 +158,8 @@ final ValueNotifier<int> _phaseBuildTick = ValueNotifier<int>(0);
 Listenable get phaseBuildTick => _phaseBuildTick;
 
 /// True while at least one phase advance is generating for [uid]: from the
-/// moment its guards passed until its commit (or its failure) is over. In that
+/// moment its guards passed until its commit (or its failure) is over, and
+/// while a new phone waits for the suggestions accepted before it. In that
 /// stretch the plan window, the day rows and `current_phase` disagree.
 bool phaseBuildRunningFor(String? uid) =>
     uid != null && (_phaseBuildsByUser[uid] ?? 0) > 0;
@@ -204,6 +205,17 @@ bool get planWindowPinnedByAdvance =>
     SyncFlags.planWindowNewerLocalGuardEnabled &&
     SyncFlags.proPhaseEnsureEnabled &&
     phaseAdvanceInFlight != null;
+
+/// The training days, sets and lifts the user accepted shape the next phase,
+/// and a phone reads them only after its restore. Waits for that first read, a
+/// few seconds at most; returns at once on a phone that has them. The two
+/// builds that can start in that stretch ask this first, before the lock: the
+/// ensure after a restore and the card's button. The start screen's pass does
+/// not: it runs before the restore, on a phone that read them at an earlier start.
+Future<void> readAcceptsBeforePhaseBuild(String? uid) async {
+  if (uid == null) return;
+  await SyncService.instance.firstReadOfProposalDecisions(uid);
+}
 
 Future<bool> advanceProPhaseIfExpired(WidgetRef ref) async =>
     _advanceBootstrapped(() => runProPhaseAdvance(ref));
@@ -811,6 +823,21 @@ Future<ProPhaseEnsureOutcome> ensureProPhaseAfterRestore({
       _ensureEvent(uid, site, 'deferred:restore_pending');
     }
     return ProPhaseEnsureOutcome.deferredRestorePending;
+  }
+
+  if (sync.proposalDecisionsNeverRead) {
+    // Before the lock: the phase reconciler of the restore screen gives up
+    // after two seconds of it.
+    _raisePhaseBuild(uid);
+    try {
+      await readAcceptsBeforePhaseBuild(uid);
+    } finally {
+      _lowerPhaseBuild(uid);
+    }
+    // PRO and the expiry are asked again by the advance; the owner is not.
+    if (HiveUserSession.currentOwnerFullId != uid) {
+      return ProPhaseEnsureOutcome.ownerMissing;
+    }
   }
 
   try {

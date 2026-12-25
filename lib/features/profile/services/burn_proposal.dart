@@ -38,6 +38,11 @@ const double _usualSpread = 0.10;
 /// The most one card moves the correction, in percent of the formula's burn.
 const int kBurnStepMaxPct = 10;
 
+/// How far all cards together go from the formula, until the card was seen on a
+/// real phone; then [kBurnCorrectionMaxPct], which readers and the database
+/// accept today.
+const int kBurnProposalMaxPct = 10;
+
 /// The least a card changes the target by, in kcal; and what Full must change
 /// for a Gentle beside it.
 const int kCalorieStepMinKcal = 50;
@@ -69,7 +74,8 @@ typedef BurnProposal = ({
 /// [reading] is this week's and [lastWeeks] the 28-day window of the same day
 /// (`DailyBurnView`), [kg] the newest weight the app knows, [floorKcal] the
 /// least the app plans for them. Whether a card may come so soon after another
-/// calorie card is not asked here (`calorieCardRests`).
+/// calorie card is not asked here (`calorieCardRests`). [farthestPct]: how far
+/// all cards together go; no caller in the app gives it.
 BurnProposal? burnProposalOf(
   Map<String, dynamic> profile, {
   required DailyBurn? reading,
@@ -78,6 +84,7 @@ BurnProposal? burnProposalOf(
   required double floorKcal,
   required DateTime now,
   required bool bodyFatCalcDisabled,
+  int farthestPct = kBurnProposalMaxPct,
 }) {
   final inputs = inputsOfStoredTargets(profile,
       now: now, bodyFatCalcDisabled: bodyFatCalcDisabled);
@@ -97,7 +104,10 @@ BurnProposal? burnProposalOf(
     why = BurnProposalWhy.notForThem;
   } else if (reading != null && reading.state == DailyBurnState.known) {
     final step = _stepOf(reading, lastWeeks, targetsFor(inputs),
-        formula: formula, inForce: inForce, floorKcal: floorKcal);
+        formula: formula,
+        inForce: inForce,
+        floorKcal: floorKcal,
+        farthestPct: farthestPct);
     if (step == null) return null;
     (to, logs) = step;
     why = BurnProposalWhy.logs;
@@ -143,7 +153,8 @@ BurnProposal? burnProposalOf(
 (int, double)? _stepOf(DailyBurn reading, DailyBurn? lastWeeks, NutritionTargets now,
     {required double formula,
     required double inForce,
-    required double floorKcal}) {
+    required double floorKcal,
+    required int farthestPct}) {
   final burn = now.tdee.toDouble();
   // Days logged at under half may be unfinished: of the two readings of them
   // the one nearer to the target counts.
@@ -191,9 +202,10 @@ BurnProposal? burnProposalOf(
   const spread = _usualSpread * _usualSpread, most = kBurnStepMaxPct / 100;
   final step =
       (apart * spread / (spread + error * error)).clamp(-most, most);
-  final to = ((inForce + step) * 100)
-      .round()
-      .clamp(-kBurnCorrectionMaxPct, kBurnCorrectionMaxPct);
+  // Whoever stands further out already is held there, never pulled back by the
+  // bound alone.
+  final far = math.max(farthestPct, (inForce.abs() * 100).round());
+  final to = ((inForce + step) * 100).round().clamp(-far, far);
   // Back toward the formula, never past it.
   if (inForce < 0 && up) return (math.min(0, to), logs);
   if (inForce > 0 && !up) return (math.max(0, to), logs);

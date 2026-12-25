@@ -31,7 +31,6 @@ import 'package:icanbefitter/features/profile/services/profile_write_service.dar
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
@@ -171,10 +170,11 @@ void main() {
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      await HiveService.instance.workoutBox
+          .put(kSessionChangesRestoredKey, kSessionChangesVersion);
       await HiveService.instance.exerciseBox.putAll({
         for (final r in library) r['id'] as String: r,
       });
-      await ProposalsFlag.debugSet(true);
       await MigratedKey.write('isPro', true);
       await ProposalDecisionStore.mergeCloudRows(
         const [],
@@ -383,6 +383,27 @@ void main() {
       expect(card()!.key, 't2:90:60');
     });
 
+    test('a new phone: no card from a part of the sessions; it comes with '
+        'the end of their own read, without another start', () async {
+      await workouts([0, 2, 4, 7, 9, 11]);
+      final box = HiveService.instance.workoutBox;
+      for (final notDone in [null, 0]) {
+        notDone == null
+            ? await box.delete(kSessionChangesRestoredKey)
+            : await box.put(kSessionChangesRestoredKey, notDone);
+        await c.pump();
+        c.invalidate(sessionLengthCandidateProvider);
+        final seen = <String?>[];
+        final sub = c.listen(sessionLengthCandidateProvider,
+            (_, p) => seen.add(p?.key), fireImmediately: true);
+        expect(seen, [null], reason: 'marker $notDone');
+        await box.put(kSessionChangesRestoredKey, kSessionChangesVersion);
+        await c.pump();
+        expect(seen, [null, 't2:60:45'], reason: 'marker $notDone');
+        sub.close();
+      }
+    });
+
     test('signed out, another user, before the restore, or without PRO: '
         'no card', () async {
       await workouts([0, 2, 4, 7, 9, 11]);
@@ -425,7 +446,14 @@ void main() {
       await MigratedKey.write('plan_start_date', 'no date');
       expect(card(), isNull);
       expect(reported, contains('session_length_candidate'));
-      expect(c.read(proposalCandidatesProvider), isNotEmpty);
+      final withOther = ProviderContainer(overrides: [
+        authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+        usualFoodsCandidateProvider.overrideWithValue(const Proposal(
+            code: ProposalCode.n4, key: 'n4', reason: 'r', fullChange: 'f')),
+      ]);
+      addTearDown(withOther.dispose);
+      expect([for (final p in withOther.read(proposalCandidatesProvider)) p.code],
+          [ProposalCode.n4], reason: 'the others still come');
     });
 
     test('declined: back on day 28 (the phase still runs); stopped: gone', () async {
@@ -494,7 +522,6 @@ void main() {
 
     test('one cause, one card: the muscle card waits behind an open one, and '
         'after an accept it counts only the shorter phase', () async {
-      await PlanEngineFlags.debugSetLearnedVolumeStep(true);
       await chestHasRoom(0);
       // Nine sets, chest last: 3 of its 4 not done.
       await chestLast([0, 2, 4, 7, 9]);
@@ -531,7 +558,6 @@ void main() {
 
     test('with no accept of this one, the muscle card does not ask when the '
         'plan started', () async {
-      await PlanEngineFlags.debugSetLearnedVolumeStep(true);
       await chestHasRoom(0);
       await chestLast([0, 2, 4, 7, 9]);
       await MigratedKey.write('plan_start_date', 'no date');

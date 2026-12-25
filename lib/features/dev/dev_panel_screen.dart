@@ -13,20 +13,13 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/measurement_flags.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
-import 'package:icanbefitter/features/profile/providers/card_rights_provider.dart';
-import 'package:icanbefitter/features/profile/providers/progress_review_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
-import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_flags.dart';
 import 'package:icanbefitter/features/dev/simulation_service.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
-import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
-import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
-import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/dev/plan_xls.dart';
 
@@ -283,51 +276,9 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('${LogExerciseFlags.key} = ${next ? 'ON' : 'KILLED'}');
   }
 
-  /// AS3a: the only writer of `enable_proposals` (default OFF). The invalidate
-  /// redraws an open Profile.
-  Future<void> _toggleProposals() async {
-    final next = !ProposalsFlag.enabled;
-    await ProposalsFlag.debugSet(next);
-    if (!mounted) return;
-    ref.invalidate(userProfileProvider);
-    setState(() {});
-    _toast('$kProposalsFlag = ${next ? 'ON' : 'OFF'}');
-  }
-
-  /// AS5c-2: the only door to `enable_learned_volume_step` (default OFF).
-  Future<void> _toggleLearnedVolumeStep() async {
-    final next = !PlanEngineFlags.learnedVolumeStepEnabled;
-    await PlanEngineFlags.debugSetLearnedVolumeStep(next);
-    if (!mounted) return;
-    ref.invalidate(volumeStepCandidateProvider);
-    setState(() {});
-    _toast('enable_learned_volume_step = ${next ? 'ON' : 'OFF'}');
-  }
-
-  /// AS4b-2: the only door to `enable_learned_diet_plan` (default OFF).
-  Future<void> _toggleLearnedDietPlan() async {
-    final next = !LearnedDietPlanFlag.stored;
-    await LearnedDietPlanFlag.debugSet(next);
-    if (!mounted) return;
-    ref.invalidate(usualFoodsCandidateProvider);
-    ref.invalidate(proteinMealCandidateProvider);
-    setState(() {});
-    _toast('enable_learned_diet_plan = ${next ? 'ON' : 'OFF'}');
-  }
-
-  /// AS4a-4: the only door to `enable_burn_correction` (default OFF).
-  Future<void> _toggleBurnCorrection() async {
-    final next = !BurnCorrectionFlag.stored;
-    await BurnCorrectionFlag.debugSet(next);
-    if (!mounted) return;
-    ref.invalidate(burnCandidateProvider);
-    setState(() {});
-    _toast('enable_burn_correction = ${next ? 'ON' : 'OFF'}');
-  }
-
   /// R1: the only door to `enable_reminder_time` (default OFF).
   Future<void> _toggleReminderTime() async {
-    final next = !ReminderTimeFlag.stored;
+    final next = !ReminderTimeFlag.enabled;
     await ReminderTimeFlag.debugSet(next);
     if (!mounted) return;
     ref.invalidate(reminderTimeCandidateProvider);
@@ -342,17 +293,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     if (!mounted) return;
     setState(() {});
     _toast('enable_coach_athlete_state = ${next ? 'ON' : 'OFF'}');
-  }
-
-  /// AS6e-1d: the only door to `enable_progress_review` (default OFF).
-  Future<void> _toggleProgressReview() async {
-    final next = !ProgressReviewFlag.enabled;
-    await ProgressReviewFlag.debugSet(next);
-    if (!mounted) return;
-    ref.invalidate(progressReviewProvider);
-    ref.invalidate(freeReviewOnProvider);
-    setState(() {});
-    _toast('enable_progress_review = ${next ? 'ON' : 'OFF'}');
   }
 
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since
@@ -541,7 +481,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
               // DEFAULT ON since 2026-10-16: a stored `false` means killed.
               _kv('enable_body_measurements',
                   MeasurementFlags.bodyMeasurementsEnabled ? 'ON' : 'KILLED'),
-              _kv(kProposalsFlag, ProposalsFlag.enabled ? 'ON' : 'OFF'),
               // DEFAULT ON since 2026-08-05 (e2d6b8) — the kill-switch key is
               // `disable_equipment_exclusions`, so "off" here means killed.
               _kv('equipment exclusions (+ WU-2 gym cardio)',
@@ -572,33 +511,9 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                     () => _toggleBodyMeasurements(),
                   ),
                   _btn(
-                    ProposalsFlag.enabled
-                        ? 'Turn suggestions OFF'
-                        : 'Turn suggestions ON',
-                    () => _toggleProposals(),
-                  ),
-                  _btn(
-                    PlanEngineFlags.learnedVolumeStepEnabled
-                        ? 'Turn the volume step OFF'
-                        : 'Turn the volume step ON (needs suggestions)',
-                    () => _toggleLearnedVolumeStep(),
-                  ),
-                  _btn(
-                    LearnedDietPlanFlag.stored
-                        ? 'Turn usual foods OFF'
-                        : 'Turn usual foods ON (needs suggestions)',
-                    () => _toggleLearnedDietPlan(),
-                  ),
-                  _btn(
-                    BurnCorrectionFlag.stored
-                        ? 'Turn calorie cards OFF'
-                        : 'Turn calorie cards ON (needs suggestions)',
-                    () => _toggleBurnCorrection(),
-                  ),
-                  _btn(
-                    ReminderTimeFlag.stored
+                    ReminderTimeFlag.enabled
                         ? 'Turn training time card OFF'
-                        : 'Turn training time card ON (needs suggestions)',
+                        : 'Turn training time card ON',
                     () => _toggleReminderTime(),
                   ),
                   _btn(
@@ -606,12 +521,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? "Turn the coach's log OFF"
                         : "Turn the coach's log ON",
                     () => _toggleCoachAthleteState(),
-                  ),
-                  _btn(
-                    ProgressReviewFlag.enabled
-                        ? 'Turn progress review OFF'
-                        : 'Turn progress review ON',
-                    () => _toggleProgressReview(),
                   ),
                   // The sheet has no door on demand while the flag is OFF or the
                   // prompt is `none`; this debug-only button reaches it for the

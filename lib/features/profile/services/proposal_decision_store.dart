@@ -232,7 +232,7 @@ class ProposalDecisionStore {
   static const Uuid _uuid = Uuid();
 
   /// Decisions made in this session that the box does not hold (yet): an
-  /// append under way, one that failed, the debug fixture. Of the session
+  /// append under way, one that failed, the code of the tests. Of the session
   /// [_session]; a new sign-in (of any user) starts empty.
   static final List<Map<String, dynamic>> _pending = [];
   static int _lastSeq = 0;
@@ -368,8 +368,8 @@ class ProposalDecisionStore {
     return event;
   }
 
-  /// Stores [event] (from [add]). False when it was not stored: the debug
-  /// fixture, an event the table would refuse, another owner, a failed write.
+  /// Stores [event] (from [add]). False when it was not stored: the code
+  /// of the tests, an event the table would refuse, another owner, a failed write.
   /// It then counts for this session only. Never throws.
   static Future<bool> append(Map<String, dynamic> event,
       {required String expectedOwner}) async {

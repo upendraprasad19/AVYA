@@ -117,6 +117,15 @@ Future<void> _open(WidgetTester tester, PurchaseMode mode,
   _settleSheetAtEnd(tester);
 }
 
+/// What the Captain's Log brings PRO stands in every build's list.
+void _expectCaptainsLogPerks() {
+  expect(find.text('A written Progress Review every month'), findsOneWidget);
+  expect(
+      find.text(
+          'Suggestions from your own logs for food, calories and training'),
+      findsOneWidget);
+}
+
 /// A sheet still open at the end of a test leaves its route ticker active when
 /// the tree is finalised, which Flutter reports as a leak. Close it first.
 void _settleSheetAtEnd(WidgetTester tester) {
@@ -192,6 +201,7 @@ void main() {
         expect(find.text(PurchaseCopy.card), findsOneWidget);
         expect(find.text(PurchaseCopy.checkStatusButton), findsOneWidget);
         expect(find.text(PurchaseCopy.closeButton), findsOneWidget);
+        _expectCaptainsLogPerks();
         expect(_razorpay.openCheckoutCalls, 0);
       });
 
@@ -312,6 +322,7 @@ void main() {
       // these strings exist in the purchase sheet, so a rename there would
       // otherwise make those checks vacuous (B-pass 2026-11-20, F10).
       expect(find.text('MAYBE LATER'), findsOneWidget);
+      _expectCaptainsLogPerks();
       expect(find.textContaining('₹'), findsWidgets);
       expect(find.textContaining('Upgrade to PRO'), findsWidgets);
       expect(find.text(PurchaseCopy.checkStatusButton), findsNothing);

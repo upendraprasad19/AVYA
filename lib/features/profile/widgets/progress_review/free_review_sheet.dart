@@ -12,7 +12,6 @@ import '../../providers/progress_review_inputs_provider.dart';
 import '../../providers/progress_review_provider.dart';
 import '../../services/free_review_window.dart';
 import '../../services/progress_review_view.dart';
-import '../../services/proposals_flag.dart';
 
 /// The user's yes, or null.
 Future<FreeReviewYes?> askForFreeReview(BuildContext context) =>
@@ -67,12 +66,10 @@ class _FreeReviewSheet extends ConsumerWidget {
                     view.ready.length, view.parts.length),
                 style: AppTypography.body
                     .copyWith(color: AppColors.textDim, height: 1.4)),
-            if (ProposalsFlag.enabled) ...[
-              const SizedBox(height: 8),
-              Text(ProgressReviewCopy.freeOpens(kReviewOpensDays),
-                  style: AppTypography.body
-                      .copyWith(color: AppColors.textDim, height: 1.4)),
-            ],
+            const SizedBox(height: 8),
+            Text(ProgressReviewCopy.freeOpens(kReviewOpensDays),
+                style: AppTypography.body
+                    .copyWith(color: AppColors.textDim, height: 1.4)),
             const SizedBox(height: 16),
             for (final (key, label, variant, answer) in [
               ('yes', ProgressReviewCopy.freeYes, WardButtonVariant.primary, yes),

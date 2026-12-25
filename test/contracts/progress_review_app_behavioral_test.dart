@@ -28,7 +28,6 @@ import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart';
-import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_view.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
@@ -203,7 +202,6 @@ void main() {
     SyncService.pausedForSimulation = true;
     HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
     SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-    await ProgressReviewFlag.debugSet(true);
     setTestClockTo(DateTime.utc(2027, 1, 4, 6, 30)); // a Monday, noon IST
     await HiveService.instance.userBox.put('target_history', kTargets);
     await setProfile();
@@ -281,12 +279,9 @@ void main() {
       });
     });
 
-    test('nothing before the logs are back, and nothing is worked out with the '
-        'switch off', () async {
+    test('nothing before the logs are back: nothing is worked out or asked',
+        () async {
       restored = false;
-      expect(inputs(), isA<ReviewInputsWaiting>());
-      restored = true;
-      await ProgressReviewFlag.debugSet(false);
       expect(inputs(), isA<ReviewInputsWaiting>());
       expect(c.exists(captainsLogProvider), isFalse);
       answers.add(_state('free'));
@@ -580,6 +575,8 @@ void main() {
       answers[0] = (500, {'error': 'internal'});
       await open();
       expect(view().stage, ReviewStage.problem);
+      expect(reports.single, startsWith('progress_review_send '),
+          reason: 'the server answered, with an error');
       expect(c.read(progressReviewProvider).standing!.review, isNotNull);
     });
 
@@ -608,10 +605,18 @@ void main() {
     });
 
     test('no server at all, and no session on this phone', () async {
+      answers.add(_state('free'));
+      await open();
       final port = server.port;
       await server.close(force: true);
+      // The review somebody asked for is reported; the question alone, which
+      // Home sends at a start, is no error on a phone without a network.
+      expect(await ask(yes: true), isTrue);
+      expect(reports.single, startsWith('progress_review_send '));
+      reports.clear();
       await open();
       expect(view().problem, ReviewProblem.unreachable);
+      expect(reports, isEmpty);
       final signedOut =
           SupabaseClient('http://127.0.0.1:$port', 'stub-anon-key');
       SupabaseService.clientOverrideForTest = signedOut;
@@ -635,7 +640,6 @@ void main() {
       await HiveUserSession.openForUser(_other);
       HiveUserSession.debugCurrentUidResolverForTests = () => _other;
       await signIn(_other);
-      await ProgressReviewFlag.debugSet(true);
       c.read(token.notifier).set(_other);
     }
 
