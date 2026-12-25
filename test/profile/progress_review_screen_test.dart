@@ -831,7 +831,7 @@ void _screen() {
     lines: [
       (
         code: 'since_lift',
-        text: '{{lift}}: {{before}} then, {{now}} now.',
+        text: '{{lift}}: {{before}} at that review, {{now}} now.',
         values: <String, Object?>{
           'lift': _long,
           'before': {'kg': 40, 'reps': 8},
@@ -857,7 +857,7 @@ void _screen() {
     expect(texts(tester).take(5), [
       review.first,
       'SINCE YOUR REVIEW OF 5 OCT 2026',
-      '$_long: 40 kg × 8 then, 65 kg × 8 now.',
+      '$_long: 40 kg × 8 at that review, 65 kg × 8 now.',
       'Now they bring enough.',
       'WHAT WENT WELL',
     ]);
@@ -1027,8 +1027,7 @@ void _screen() {
           'Sign in again to read your reviews.'),
         (const ReviewNone(ReviewProblem.paused), 'Reviews are paused for now.'),
         (const ReviewStanding(reduced: true),
-          'Your stored reviews are not shown right now. A new review can still '
-              'say how your training is going.'),
+          'Your stored reviews are not shown right now.'),
       ]) {
         final server = await page(tester, [answer]);
         final again = line.contains('reached');
@@ -1056,7 +1055,7 @@ void _screen() {
       final handle = tester.ensureSemantics();
       await page(tester, [list], scale: 2, size: const Size(320, 8000));
       Matcher says({required bool open}) => isSemantics(
-          label: '5 Jan 2027',
+          label: 'Review of 5 Jan 2027',
           isButton: true,
           hasTapAction: true,
           hasExpandedState: true,

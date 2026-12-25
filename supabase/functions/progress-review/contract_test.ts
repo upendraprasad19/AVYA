@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertMatch } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 import { CATALOGUE, CONTRACT_VERSION, type Finding, MAX_FINDINGS, parseRequest, SAFETY_FLAGS } from "./contract.ts";
-import { SINCE } from "./since.ts";
+import { SINCE, SINCE_MIN_DAYS } from "./since.ts";
 
 const TODAY = "2026-12-24";
 const FIXTURE = new URL("../_shared/testdata/progress_review_contract.json", import.meta.url);
@@ -232,7 +232,7 @@ Deno.test("a line about an earlier review is nothing the app may send", () => {
 });
 
 Deno.test("the shared fixture is this catalogue (RECORD_PROGRESS_REVIEW_CONTRACT=1 writes it)", async () => {
-  const text = JSON.stringify({ contract_version: CONTRACT_VERSION, safety_flags: SAFETY_FLAGS, codes: CATALOGUE, since: SINCE }, null, 2) + "\n";
+  const text = JSON.stringify({ contract_version: CONTRACT_VERSION, safety_flags: SAFETY_FLAGS, codes: CATALOGUE, since: SINCE, since_min_days: SINCE_MIN_DAYS }, null, 2) + "\n";
   if (Deno.env.get("RECORD_PROGRESS_REVIEW_CONTRACT") === "1") await Deno.writeTextFile(FIXTURE, text);
   assertEquals(JSON.parse(await Deno.readTextFile(FIXTURE)), JSON.parse(text));
 });

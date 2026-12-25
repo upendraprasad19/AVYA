@@ -180,7 +180,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
 
     const stored = await readStored(deps.client, userId, periodKey);
-    if (stored) return answer(200, { status: "ready", stored: true, review: stored }, "already_stored");
+    if (stored) {
+      const more = besideEarlierOn() && await hasSeveral(deps.client, userId);
+      return answer(200, { status: "ready", stored: true, review: stored, ...(more ? { several: true } : {}) }, "already_stored");
+    }
 
     if (Object.values(parsed.dropped).some((n) => n > 0)) return unstored(parsed.findings, false, answer);
     let review = composeReview(parsed.findings, { reduced: false });
@@ -230,9 +233,14 @@ function unstored(
 
 type Row = StoredReview & { id: string; period_key: string };
 
-const asSent = (row: Row): Record<string, unknown> => ({
-  ...row.review, id: row.id, period_key: row.period_key, created_at: row.created_at,
-});
+/** With the comparison switched off a stored one is not sent either: nobody can correct a stored review. */
+function asSent(row: Row): Record<string, unknown> {
+  const { since, ...review } = row.review ?? {};
+  return {
+    ...review, ...(besideEarlierOn() ? { since } : {}),
+    id: row.id, period_key: row.period_key, created_at: row.created_at,
+  };
+}
 
 /** The stored reviews of the user, the newest first: two years of them. */
 async function readNewest(client: Client, userId: string): Promise<Row[]> {

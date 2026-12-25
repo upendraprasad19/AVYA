@@ -7,12 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
+import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
+    show kLoggingWindowDays;
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart'
     show ReviewPart;
 import 'package:icanbefitter/features/profile/services/progress_review_text.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart'
+    show kLiftHalfDays;
 
 const _values = <String, Map<String, Object?>>{
   'goal_on_track': {'date': '2027-03-01'},
@@ -139,7 +143,7 @@ void main() {
     expect(all(metric: true, other: true), {
       'goal_reached': [
         'Your goal weight is reached.',
-        'Give your body some weeks at this weight before you set a new goal.',
+        'Give your body time at this weight before you set a new goal.',
       ],
       'goal_held': ['Your weight is close to where you want to hold it.'],
       'goal_on_track': [
@@ -149,7 +153,7 @@ void main() {
       ],
       'lift_up': [
         'Bench Press went up: 60 kg × 8 before, 62.5 kg × 8 now.',
-        'Add a little to Bench Press when your last sets feel solid.',
+        'Go on adding a little to Bench Press, step by small step.',
       ],
       'training_days': [
         'You usually train on these days: Mon, Wed and Fri.',
@@ -172,14 +176,15 @@ void main() {
       ],
       'goal_drifted': [
         'You are 2.4 kg away from the weight you want to hold.',
-        'Step on the scale regularly, so a change does not surprise you.',
+        'Step on the scale regularly, and you will notice early where it is '
+            'heading.',
       ],
       'lift_down': [
-        'Plank is lower than before: 30 kg then, 20 kg now.',
+        'Plank went down: 30 kg before, 20 kg now.',
         'Take a little off Plank and work your way up again.',
       ],
       'protein_short': [
-        'Your days of food hold too little protein on average, and of your main '
+        'Your days of food fall short of protein on average, and of your main '
             'meals breakfast brings the least.',
         'Plan a protein food for your breakfast.',
       ],
@@ -189,17 +194,16 @@ void main() {
         'Log each main meal soon after you have had it.',
       ],
       'lift_steady': [
-        'Cable Row stays at its level: 40 kg × 10 before, 40 kg × 10 now.',
+        'Cable Row is about the same: 40 kg × 10 before, 40 kg × 10 now.',
       ],
       'weight_down': ['You are losing about 0.3 kg a week.'],
       'weight_up': ['You are gaining about 0.2 kg a week.'],
       'weight_steady': ['Your weight is not changing much.'],
       'usual_sleep': [
-        'A usual night of yours has about 7h 10m of sleep, counted over 20 '
-            'nights.',
+        'Counted over 20 nights, you usually get about 7h 10m of sleep.',
       ],
       'usual_steps': [
-        'A usual day of yours has about 8,200 steps, counted over 12 days.',
+        'Counted over 12 days, you usually take about 8,200 steps a day.',
       ],
     });
     expect(all(metric: false, other: true)['weight_down'],
@@ -225,20 +229,26 @@ void main() {
             values: values[key] ?? const {},
           ), metric: metric),
       }, {
-        'since_lift': 'Squat: 80 kg × 5 then, 102.5 kg × 5 now.',
+        'since_lift': 'Squat: 80 kg × 5 at that review, 102.5 kg × 5 now.',
         'since_protein_enough':
-            'On average, your days of food were short of protein then. Now they '
-                'bring enough.',
+            'On average, your days of food were short of protein at that review. '
+                'Now they bring enough.',
         'since_protein_short':
-            'On average, your days of food brought enough protein then. Now they '
-                'are short of it.',
+            'On average, your days of food brought enough protein at that review. '
+                'Now they are short of it.',
         'since_logging':
-            'You logged more than a single meal on 6 of 28 days then, and on 22 '
-                'now.',
+            'You logged more than a single meal on 6 of 28 days at that review, '
+                'and on 22 now.',
       });
     }
     expect(reviewSinceTitle((day: '2026-10-05', lines: const [])),
         'SINCE YOUR REVIEW OF 5 OCT 2026');
+  });
+
+  test('the server compares only with a review whose days are all older than '
+      'those a lift line of today reads', () {
+    expect(contract['since_min_days'], 2 * kLiftHalfDays);
+    expect(contract['since_min_days'], greaterThanOrEqualTo(kLoggingWindowDays));
   });
 
   test('in pounds: the user\'s own weight, not the sets', () {

@@ -52,7 +52,7 @@ export const CATALOGUE: Record<string, CodeSpec> = {
     next: "Hold here for a while before you choose the next goal.",
     other: {
       text: "Your goal weight is reached.",
-      next: "Give your body some weeks at this weight before you set a new goal.",
+      next: "Give your body time at this weight before you set a new goal.",
     },
   },
   goal_held: {
@@ -81,7 +81,7 @@ export const CATALOGUE: Record<string, CodeSpec> = {
     next: "Keep building {{lift}} in small steps.",
     other: {
       text: "{{lift}} went up: {{from}} before, {{to}} now.",
-      next: "Add a little to {{lift}} when your last sets feel solid.",
+      next: "Go on adding a little to {{lift}}, step by small step.",
     },
   },
   training_days: {
@@ -143,7 +143,7 @@ export const CATALOGUE: Record<string, CodeSpec> = {
     next: "Weigh in regularly, so you see early which way it goes.",
     other: {
       text: "You are {{gap}} away from the weight you want to hold.",
-      next: "Step on the scale regularly, so a change does not surprise you.",
+      next: "Step on the scale regularly, and you will notice early where it is heading.",
     },
   },
   lift_down: {
@@ -153,7 +153,7 @@ export const CATALOGUE: Record<string, CodeSpec> = {
     text: "{{lift}} dropped back, from {{from}} to {{to}}.",
     next: "Start {{lift}} a little lighter and build it up again.",
     other: {
-      text: "{{lift}} is lower than before: {{from}} then, {{to}} now.",
+      text: "{{lift}} went down: {{from}} before, {{to}} now.",
       next: "Take a little off {{lift}} and work your way up again.",
     },
   },
@@ -164,7 +164,7 @@ export const CATALOGUE: Record<string, CodeSpec> = {
     text: "On average, your days of food are short of protein. Of your main meals, {{slot}} brings the least.",
     next: "Add a protein food to your {{slot}}.",
     other: {
-      text: "Your days of food hold too little protein on average, and of your main meals {{slot}} brings the least.",
+      text: "Your days of food fall short of protein on average, and of your main meals {{slot}} brings the least.",
       next: "Plan a protein food for your {{slot}}.",
     },
   },
@@ -184,7 +184,7 @@ export const CATALOGUE: Record<string, CodeSpec> = {
     group: "lifts",
     values: { lift: { type: "lift" }, from: { type: "set" }, to: { type: "set" } },
     text: "{{lift}} is holding steady: {{from}} before, {{to}} now.",
-    other: { text: "{{lift}} stays at its level: {{from}} before, {{to}} now." },
+    other: { text: "{{lift}} is about the same: {{from}} before, {{to}} now." },
   },
   weight_down: {
     kind: "note",
@@ -212,14 +212,14 @@ export const CATALOGUE: Record<string, CodeSpec> = {
     group: "sleep",
     values: { minutes: { type: "int", min: 1, max: 1440 }, nights: { type: "int", min: 1, max: 366 } },
     text: "You usually sleep about {{minutes}}, counted over {{nights}} nights.",
-    other: { text: "A usual night of yours has about {{minutes}} of sleep, counted over {{nights}} nights." },
+    other: { text: "Counted over {{nights}} nights, you usually get about {{minutes}} of sleep." },
   },
   usual_steps: {
     kind: "note",
     group: "steps",
     values: { steps: { type: "int", min: 1, max: 100000 }, days: { type: "int", min: 1, max: 366 } },
     text: "You usually walk about {{steps}} steps a day, counted over {{days}} days.",
-    other: { text: "A usual day of yours has about {{steps}} steps, counted over {{days}} days." },
+    other: { text: "Counted over {{days}} days, you usually take about {{steps}} steps a day." },
   },
 };
 

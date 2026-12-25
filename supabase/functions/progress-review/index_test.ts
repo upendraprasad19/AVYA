@@ -560,9 +560,36 @@ Deno.test("with its own switch off everything answers as before it, and the list
   assert(!("several" in (await withSwitch("true", () => call(status, ask("status")), OFF)).json));
   assertEquals(status.calls.length, 4, "the token, the tier, the period, the newest");
   assertEquals((await withSwitch("true", () => call(world(), ask("list")), OFF)).json, { status: "disabled" });
+  // A month with the switch on writes in the first words; the next review takes the other ones.
+  const month = world({ pro: true });
+  await withSwitch("true", () => call(month, ask("review"), at("2027-01-05T10:00:00Z")), OFF);
+  month.rows[0].created_at = "2027-01-05T10:00:00Z";
+  assertEquals((await call(month, ask("review"), at("2027-02-05T10:00:00Z"))).json.review.wording, "other");
   for (const other of ["1", "True", ""]) {
     assertEquals((await withSwitch(other, () => call(world({ rows: rows() }), send), OFF)).json.review.since.day, "2026-08-05", other);
   }
+});
+
+Deno.test("a comparison that is stored already goes with the switch, in every answer", async () => {
+  const since = { day: "2026-08-05", lines: [] };
+  const rows = () => [{ user_id: USER, period_key: "free_lifetime", id: "a", created_at: "2026-11-05T10:00:00Z", review: { headline: { text: "x" }, wording: "other", since } }];
+  // deno-lint-ignore no-explicit-any
+  const sent = async (what: string, of: (json: any) => any) => {
+    const [on, off] = [await call(world({ rows: rows() }), ask(what)), await withSwitch("true", () => call(world({ rows: rows() }), ask(what)), OFF)];
+    return [of(on.json)?.since, of(off.json) && ["since" in of(off.json), of(off.json).wording]];
+  };
+  assertEquals(await sent("status", (j) => j.review), [since, [false, "other"]]);
+  assertEquals(await sent("review", (j) => j.review), [since, [false, "other"]]);
+  assertEquals((await sent("list", (j) => j.reviews?.[0]))[0], since);
+});
+
+Deno.test("a review that is there already says as well that there are more", async () => {
+  const [free, nov] = [kept("free_lifetime", "2026-10-02T08:00:00+00:00"), kept("pro_2026-12", "2026-12-02T08:00:00+00:00")];
+  const w = world({ pro: true, rows: [free, nov] });
+  const r = await call(w, ask("review"));
+  assertEquals([r.json.review.period_key, r.json.several], ["pro_2026-12", true]);
+  assert(!("several" in (await call(world({ pro: true, rows: [nov] }), ask("review"))).json));
+  assert(!("several" in (await withSwitch("true", () => call(world({ pro: true, rows: [free, nov] }), ask("review")), OFF)).json));
 });
 
 /** One answer of each kind, as the app gets it: test/profile/progress_review_answer_test.dart reads the same file. */

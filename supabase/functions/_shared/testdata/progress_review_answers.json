@@ -654,11 +654,11 @@
           "next_four_weeks": [
             {
               "finding_id": "f1",
-              "text": "Add a little to {{lift}} when your last sets feel solid."
+              "text": "Go on adding a little to {{lift}}, step by small step."
             },
             {
               "finding_id": "f2",
-              "text": "Add a little to {{lift}} when your last sets feel solid."
+              "text": "Go on adding a little to {{lift}}, step by small step."
             }
           ],
           "findings": [
@@ -703,7 +703,7 @@
             "lines": [
               {
                 "code": "since_lift",
-                "text": "{{lift}}: {{before}} then, {{now}} now.",
+                "text": "{{lift}}: {{before}} at that review, {{now}} now.",
                 "values": {
                   "lift": "Secret Curl",
                   "before": {

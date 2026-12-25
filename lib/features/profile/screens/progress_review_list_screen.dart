@@ -126,28 +126,32 @@ class _ProgressReviewListScreenState
     ];
   }
 
-  Widget _row(DateTime at, {required bool open}) => MergeSemantics(
-        child: Semantics(
-          button: true,
-          expanded: open,
-          child: WardCard(
-            key: Key('review_row_${at.toUtc().toIso8601String()}'),
-            margin: const EdgeInsets.only(bottom: 10),
-            onTap: () => setState(() => _open = open ? null : at),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    CaptainsLogCopy.dayMonthYear(istDateStr(at)),
-                    style: AppTypography.titleS
-                        .copyWith(color: AppColors.textPrimary),
-                  ),
+  Widget _row(DateTime at, {required bool open}) {
+    final day = CaptainsLogCopy.dayMonthYear(istDateStr(at));
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        expanded: open,
+        child: WardCard(
+          key: Key('review_row_${at.toUtc().toIso8601String()}'),
+          margin: const EdgeInsets.only(bottom: 10),
+          onTap: () => setState(() => _open = open ? null : at),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  day,
+                  semanticsLabel: ProgressReviewCopy.listRow(day),
+                  style: AppTypography.titleS
+                      .copyWith(color: AppColors.textPrimary),
                 ),
-                Icon(open ? Icons.expand_less : Icons.expand_more,
-                    color: AppColors.textDim),
-              ],
-            ),
+              ),
+              Icon(open ? Icons.expand_less : Icons.expand_more,
+                  color: AppColors.textDim),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 }

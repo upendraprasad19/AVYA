@@ -105,8 +105,10 @@ class ProgressReviewCopy {
   static const String listUpdate = 'Update the app to read your reviews.';
   static const String listSignIn = 'Sign in again to read your reviews.';
   static const String listReduced =
-      'Your stored reviews are not shown right now. A new review can still say '
-      'how your training is going.';
+      'Your stored reviews are not shown right now.';
+
+  /// What a screen reader says of a row of the list.
+  static String listRow(String day) => 'Review of $day';
 
   static const String standing =
       'This is no medical advice. If you are pregnant, have a condition or take '

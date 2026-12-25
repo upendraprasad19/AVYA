@@ -83,21 +83,31 @@ Deno.test("the food log: four days more or less, over the same number of days", 
   assertEquals(codes([food(20)], []), []);
 });
 
-Deno.test("from 28 to 370 days ago, by the day in India", () => {
+Deno.test("from 56 to 370 days ago, by the day in India", () => {
   const now = [f("protein_even")], then = f("protein_short", { slot: "lunch" });
   const day = (ago: number) => says(now, stored(ago, then))?.[0] ?? null;
-  assertEquals([day(27), day(28), day(370), day(371)], [null, "2027-05-13", "2026-06-05", null]);
+  assertEquals([day(55), day(56), day(370), day(371)], [null, "2027-04-15", "2026-06-05", null]);
   const at = (created_at: string) => says(now, { ...stored(0, then), created_at })?.[0] ?? null;
-  assertEquals(at("2027-05-13T18:29:59+00:00"), "2027-05-13");
-  assertEquals(at("2027-05-13T18:30:00+00:00"), null, "midnight in India: 27 days ago");
+  assertEquals(at("2027-04-15T18:29:59+00:00"), "2027-04-15");
+  assertEquals(at("2027-04-15T18:30:00+00:00"), null, "midnight in India: 55 days ago");
 });
 
-Deno.test("of several: the one with most to say, the oldest of equals, whatever their order", () => {
+Deno.test("a lift's own line and the card never speak of the same days", () => {
+  // The best set of the four weeks before is 95 now and was 92.5 at the review of five weeks ago: a day's difference.
+  const now = [lift("lift_up", "Squat", set(95), set(100))];
+  for (const ago of [28, 33, 55]) assertEquals(says(now, stored(ago, lift("lift_up", "Squat", set(90), set(92.5)))), null, `${ago}`);
+  assertEquals(says(now, stored(56, lift("lift_up", "Squat", set(90), set(92.5))))?.length, 2);
+});
+
+Deno.test("of several: the oldest of the right age that differs, however much a later one would say, whatever their order", () => {
   const now = [lift("lift_up", "Squat", set(95), set(100)), f("protein_even")];
   const [short, squat] = [f("protein_short", { slot: "lunch" }), (kg: number) => lift("lift_up", "Squat", set(1), set(kg))];
-  const old = stored(300, short), older = stored(330, short), both = stored(90, short, squat(90)), near = stored(5, short, squat(1));
-  for (const all of [[old, older], [older, old]]) assertEquals(says(now, ...all)?.[0], "2026-07-15");
-  for (const all of [[near, both, old, older], [older, both, near, old]]) assertEquals(says(now, ...all)?.[0], "2027-03-12");
+  const same = stored(360, f("protein_even")), old = stored(300, short), both = stored(90, short, squat(90)), near = stored(5, short, squat(1));
+  const gone = stored(400, short, squat(50));
+  for (const all of [[near, both, old, same, gone], [gone, same, old, both, near], [both, gone, near, old, same]]) {
+    assertEquals(says(now, ...all)?.[0], "2026-08-14");
+  }
+  assertEquals(says(now, near, both, same)?.[0], "2027-03-12", "the older one says nothing: the next");
   assertEquals(says(now), null);
   assertEquals(says(now, stored(100, f("goal_held"))), null);
 });

@@ -8,18 +8,21 @@ import { istDateStr } from "../_shared/ist_date.ts";
 import { addDaysToKey } from "../_shared/schedule_rows.ts";
 import { CATALOGUE, type Finding } from "./contract.ts";
 
-/** The days a review reads: a nearer one would have counted some of the same days. */
-export const SINCE_MIN_DAYS = 28;
+/**
+ * What a lift's own line compares: the last four weeks with the four before them (`kLiftHalfDays`; the shared file holds
+ * the number for the app's test). A nearer review would have counted some of the same days.
+ */
+export const SINCE_MIN_DAYS = 56;
 export const SINCE_MAX_DAYS = 370;
 /** Fewer days of food more or less than this, out of 28, say nothing: one a week. */
 export const SINCE_LOGGING_DAYS = 4;
 
-/** `then` is the day the card names. */
+/** The day of "that review" stands in the card's title. */
 export const SINCE = {
-  since_lift: "{{lift}}: {{before}} then, {{now}} now.",
-  since_protein_enough: "On average, your days of food were short of protein then. Now they bring enough.",
-  since_protein_short: "On average, your days of food brought enough protein then. Now they are short of it.",
-  since_logging: "You logged more than a single meal on {{before_days}} of {{window_days}} days then, and on {{good_days}} now.",
+  since_lift: "{{lift}}: {{before}} at that review, {{now}} now.",
+  since_protein_enough: "On average, your days of food were short of protein at that review. Now they bring enough.",
+  since_protein_short: "On average, your days of food brought enough protein at that review. Now they are short of it.",
+  since_logging: "You logged more than a single meal on {{before_days}} of {{window_days}} days at that review, and on {{good_days}} now.",
 } as const;
 export type SinceCode = keyof typeof SINCE;
 
@@ -80,17 +83,16 @@ function linesOf(then: Fact[], now: Fact[]): Since["lines"] {
 }
 
 /**
- * [findings] of the review of [today] (the IST day) beside those of one of the [earlier] ones: the one that gives most
- * lines, the oldest of equals. Null when none is of the right age or none differs.
+ * [findings] of the review of [today] (the IST day) beside those of an [earlier] one: the oldest of the right age that
+ * differs, so that the day it is compared with stays the same for as long as it can. Null when there is none.
  */
 export function sinceOf(findings: Finding[], earlier: StoredReview[], today: string): Since | null {
   const [first, last] = [addDaysToKey(today, -SINCE_MAX_DAYS), addDaysToKey(today, -SINCE_MIN_DAYS)];
-  let best: Since | null = null;
   for (const { review, created_at } of [...earlier].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))) {
     const day = istDateStr(new Date(created_at));
     if (day < first || day > last) continue;
     const lines = linesOf(factsOf(review), findings);
-    if (lines.length > (best?.lines.length ?? 0)) best = { day, lines };
+    if (lines.length > 0) return { day, lines };
   }
-  return best;
+  return null;
 }
