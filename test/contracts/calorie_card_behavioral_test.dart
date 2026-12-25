@@ -29,7 +29,6 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/burn_correction.dart';
-import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
 import 'package:icanbefitter/features/profile/services/burn_proposal.dart';
 import 'package:icanbefitter/features/profile/services/daily_burn.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
@@ -149,7 +148,6 @@ void main() {
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      await BurnCorrectionFlag.debugSet(true);
       await ProposalDecisionStore.mergeCloudRows(const [],
           expectedOwner: kTestUserId);
       onDay(0);
@@ -332,10 +330,16 @@ void main() {
           bodyFatCalcDisabled: false);
       expect(without(null)?.code, ProposalCode.n2, reason: 'they decide it');
       expect(without(v.lastWeeks), isNull);
-      // For the card alone: with its switch off they are not worked out.
-      await BurnCorrectionFlag.debugSet(false);
-      c.invalidate(dailyBurnProvider);
-      expect(c.read(dailyBurnProvider)!.lastWeeks, isNull);
+    });
+
+    test('a reading of the last four weeks itself: no second look at them',
+        () async {
+      await HiveService.instance.nutritionBox.clear();
+      await HiveService.instance.healthBox.clear();
+      await live(-19, 0);
+      final v = c.read(dailyBurnProvider)!;
+      expect((v.reading.state, v.reading.windowDays, v.lastWeeks),
+          (DailyBurnState.known, 28, null));
     });
 
     test('weekends left out of the log: none, though the days in between say '
@@ -372,15 +376,9 @@ void main() {
       expect(raised(), isNotNull);
     });
 
-    test('with the switch off, or the answers of the cloud not read: none',
-        () async {
-      expect(open(), isNotNull);
-      await BurnCorrectionFlag.debugSet(false);
-      c.invalidate(dailyBurnProvider);
-      expect(raised(), isNull);
-      expect(c.exists(dailyBurnProvider), isFalse,
-          reason: 'no log is read for a card that cannot come');
-      await BurnCorrectionFlag.debugSet(true);
+    test('there with nothing stored in configBox; none before the answers of '
+        'the cloud are read', () async {
+      await HiveService.instance.configBox.clear();
       expect(open(), isNotNull);
       await HiveService.instance.userBox.delete('proposal_decisions');
       ProposalDecisionStore.resetForTests();
@@ -401,6 +399,34 @@ void main() {
       expect(open(), isNull);
     });
 
+    test('the free change used and taken back: no card, no ask, and the logs '
+        'are not read for one; PRO brings the card', () async {
+      await accept(-5);
+      await accept(0, logged: false);
+      onDay(28);
+      await live(1, 28);
+      expect(raised(), isNull);
+      expect(c.exists(nutritionHistoryProvider), isFalse);
+      await pro(true);
+      expect(raised()!.code, ProposalCode.n2);
+      expect(c.exists(nutritionHistoryProvider), isTrue);
+    });
+
+    test('then a correction arrives from another phone: the logs are read '
+        'again, with nothing else to wake the card', () async {
+      await accept(-5);
+      await accept(0, logged: false);
+      onDay(28);
+      await live(1, 28);
+      final sub = c.listen(burnCandidateProvider, (_, _) {});
+      addTearDown(sub.close);
+      expect(sub.read(), isNull);
+      expect(c.exists(nutritionHistoryProvider), isFalse);
+      await accept(-10, logged: false);
+      sub.read();
+      expect(c.exists(nutritionHistoryProvider), isTrue);
+    });
+
     test('a step rests for 28 days, then speaks again; "too much" brings the '
         'half alone', () async {
       await pro(true);
@@ -410,18 +436,18 @@ void main() {
       expect(raised(), isNull);
       onDay(28);
       final p = open()!;
-      // -5 and the most of one card.
-      expect(p.payload['value'], -15);
-      expect(p.gentlePayload!['value'], -10);
+      // -5 and the most of one card is held at the most of all cards.
+      expect(p.payload['value'], -10);
+      expect(p.gentlePayload!['value'], -8);
       c.read(proposalDecisionsProvider.notifier)
           .decide(p.code, p.key, ProposalDecisionKind.tooMuch);
       expect(open(), isNull);
       onDay(56);
       await live(41, 56);
       final half = open()!;
-      expect(half.payload['value'], -10);
+      expect(half.payload['value'], -8);
       expect(half.gentleChange, isNull);
-      expect(half.askLabel, startsWith('SET 1,8'));
+      expect(half.askLabel, startsWith('SET 1,9'));
     });
 
     test('back toward the formula: 14 days after the step, for everyone',
@@ -501,6 +527,9 @@ void main() {
         'free and PRO', () async {
       await foodOn(sundays(-60, 0));
       expect(c.read(goalForecastProvider)!.forecast.kind, ForecastKind.notMoving);
+      final burn = c.read(dailyBurnProvider)!;
+      expect((burn.reading.kcal, burn.reading.windowDays, burn.lastWeeks),
+          (null, 56, null), reason: 'no number, so nothing to compare it with');
       final p = raised()!;
       expect((p.code, p.key), (ProposalCode.n6, 'n6'));
       expect(
@@ -579,8 +608,7 @@ void main() {
       expect(raised(), isNull);
     });
 
-    test('no burn is shown, signed out, before the restore, a switch off: '
-        'none', () async {
+    test('no burn is shown, signed out, before the restore: none', () async {
       await foodOn(sundays(-60, 0));
       expect(raised()?.code, ProposalCode.n6);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
@@ -602,8 +630,6 @@ void main() {
       expect(raised(), isNull, reason: 'a user of 16');
       await setProfile();
       expect(raised()?.code, ProposalCode.n6);
-      await BurnCorrectionFlag.debugSet(false);
-      expect(raised(), isNull);
     });
 
     test('an answer holds it 14 days, "stop" until it is turned on', () async {
@@ -792,7 +818,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(full);
       await settle(tester, () => log().length == 2);
-      expect(stored().$1, -15);
+      expect(stored().$1, -10);
     });
 
     testWidgets('the card in both places: one accept', (tester) async {
@@ -984,12 +1010,11 @@ void main() {
       expect(stored().$1, 0);
     });
 
-    testWidgets('at rest after a new job answer, and with the switch off: the '
-        'line stays, with its way back', (tester) async {
+    testWidgets('at rest after a new job answer: the line stays, with its way '
+        'back', (tester) async {
       await tester.runAsync(() async {
         await accept(-5);
         await accept(-10);
-        await BurnCorrectionFlag.debugSet(false);
         await setProfile({
           ...profile(),
           'lifestyle_activity': 'on_feet',

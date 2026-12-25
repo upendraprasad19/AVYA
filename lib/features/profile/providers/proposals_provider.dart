@@ -58,7 +58,6 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../services/burn_correction.dart';
 import '../services/burn_correction_accepts.dart';
-import '../services/burn_correction_flag.dart';
 import '../services/burn_proposal.dart';
 import '../services/notification_prefs_repository.dart';
 import '../services/proposal_catalogue.dart';
@@ -109,7 +108,11 @@ const int kUsualFoodsMinPlaces = 4;
 /// changes once a week; the day decides when a card may come again. Where they
 /// ask for none because the log is too thin: N6 (AS4a-5).
 final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
-  if (!BurnCorrectionFlag.enabled || !_mayAsk(ref, ProposalCode.n5)) {
+  if (!_mayAsk(ref, ProposalCode.n5)) return null;
+  // Whose free change is used and whose target stands on the formula can get
+  // none of the three: their logs are not read for one.
+  if (!availableTo(ProposalCode.n2, ref.watch(cardRightsProvider)) &&
+      !ref.watch(userProfileProvider.select(hasBurnCorrection))) {
     return null;
   }
   ref.watch(calendarWeekProvider

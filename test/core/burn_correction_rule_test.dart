@@ -58,6 +58,28 @@ void main() {
     expect(burnCorrectionInForce(null, lifestyle: null), isNull);
   });
 
+  test('whether a profile holds one: at rest too, a 0 and a damaged one not', () {
+    Map<String, Object?> of(Object? pct, [Object? basis = _basis]) => {
+          'lifestyle_activity': 'on_feet',
+          'burn_correction_pct': pct,
+          'burn_correction_basis': basis,
+        };
+    expect(hasBurnCorrection(of(-10)), isTrue, reason: 'learned at a desk');
+    expect(hasBurnCorrection({...of(5), 'lifestyle_activity': 'desk_job'}),
+        isTrue);
+    for (final none in [
+      const <String, Object?>{},
+      of(0),
+      of(25),
+      of(null),
+      of(-10, null),
+      of(-10, 'desk_job|heavy|mifflin'),
+      of(-10, '${'x' * 50}|light|mifflin'),
+    ]) {
+      expect(hasBurnCorrection(none), isFalse, reason: '$none');
+    }
+  });
+
   test('the push: a 0 goes, a number goes with its basis, the rest stays home',
       () {
     Map<String, Object> push(Object? pct, [Object? basis]) =>
