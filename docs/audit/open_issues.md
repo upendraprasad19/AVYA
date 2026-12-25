@@ -7917,13 +7917,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-727 — i-see-you-callout sleepHoursOf accepts 0 and above 24 hours; the app's sleep row rule reads them as no night
 
 - **Status**: OPEN
-- **Blocked on**: an Edge Function deploy of `i-see-you-callout`, which needs the founder's go
+- **Blocked on**: the deploy of `i-see-you-callout`, which needs the founder's go. The code is ready (branch `oi727-sleep-row-rule`, diagnose `c727e4`, plan `docs/plans/oi727-sleep-row-rule.md`); this entry closes with the deploy
 - **Verified**: 2026-12-22, from the code: `supabase/functions/i-see-you-callout/pr_moment.ts:45` `sleepHoursOf` returns any finite `duration_hrs` ("a logged 0 is 0", B-pass seat C of its own landing); the app's one row rule `HealthReadService.sleepHoursOfRow` (`lib/core/services/health_read_service.dart`, OI-726) reads a value outside (0, 24] as no night. No writer stores such a row today: `logSleep` and `keepFullerSleep` refuse them, and the restore copies a cloud row the app wrote.
 - **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as2d3-sleep` (code review of PR 594, finding 4)
 - **Surfaces**: `fn:i-see-you-callout`
 - **Symptom**: none seen. A `sleep_logs` row with 0 or more than 24 hours would be "0.0h" or "30h" of sleep to the callout, and no night to the app's screens and coach (CLAUDE.md rule 25: one rule).
-- **Fix**: port the row rule to `_shared/` (values in (0, 24], `duration_hrs` then `sleep_hours`), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; `sleepHoursOf` calls it; deploy with the founder's go.
-- **Tier**: M (Edge Function and a parity fixture).
+- **Fix**: port the row rule to `_shared/` (`sleep_hours`, else `duration_hrs`, above 0 and at most 24), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; the callout reads the night with `sleepHoursReader`, which answers by the port; deploy with the founder's go.
+- **Tier**: L (an Edge Function; `platform` by its path) and a parity fixture.
 
 ## OI-735 — A deleted saved meal is never deleted in the cloud, so a full restore brings it back
 
