@@ -36,24 +36,28 @@
     "recorded_at": "2026-12-24T16:33:49.000Z"
   },
   "lib/features/nutrition/CLAUDE.md": {
-    "bytes": 10006,
-    "recorded_at": "2026-12-24T16:33:49.000Z"
+    "bytes": 9870,
+    "recorded_at": "2026-12-25T21:00:01.000Z"
   },
   "lib/features/onboarding/CLAUDE.md": {
     "bytes": 22459,
     "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
+  "lib/features/profile/CLAUDE.md": {
+    "bytes": 6601,
+    "recorded_at": "2026-12-25T18:30:25.000Z"
+  },
   "lib/features/train/CLAUDE.md": {
-    "bytes": 41400,
-    "recorded_at": "2026-12-05T01:43:07.655699Z"
+    "bytes": 7072,
+    "recorded_at": "2026-12-25T18:30:25.000Z"
   },
   "lib/shared/repositories/plan_engine/CLAUDE.md": {
-    "bytes": 48902,
-    "recorded_at": "2026-12-05T01:43:07.655699Z"
+    "bytes": 7574,
+    "recorded_at": "2026-12-25T18:30:25.000Z"
   },
   "supabase/functions/CLAUDE.md": {
-    "bytes": 83087,
-    "recorded_at": "2026-12-05T01:43:07.655699Z"
+    "bytes": 18901,
+    "recorded_at": "2026-12-25T21:00:01.000Z"
   },
   "supabase/migrations/CLAUDE.md": {
     "bytes": 27387,
