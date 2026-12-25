@@ -33,6 +33,7 @@ import 'package:icanbefitter/features/nutrition/screens/nutrition_history_screen
 import 'package:icanbefitter/features/ai_coach/screens/ai_coach/screen.dart';
 import 'package:icanbefitter/features/profile/screens/profile/screen.dart';
 import 'package:icanbefitter/features/profile/screens/edit_profile_screen.dart';
+import 'package:icanbefitter/features/profile/screens/progress_review_list_screen.dart';
 import 'package:icanbefitter/features/profile/screens/progress_review_screen.dart';
 import 'package:icanbefitter/features/profile/screens/rank_ladder_screen.dart';
 import 'package:icanbefitter/features/profile/screens/submissions_screen.dart';
@@ -567,6 +568,15 @@ class AppRouter {
                     path: 'progress-review',
                     name: 'progressReview',
                     builder: (context, state) => const ProgressReviewScreen(),
+                    routes: [
+                      GoRoute(
+                        // AS6e-2a (OI-300).
+                        path: 'all',
+                        name: 'progressReviewList',
+                        builder: (context, state) =>
+                            const ProgressReviewListScreen(),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     // AS2b1 (OI-299).

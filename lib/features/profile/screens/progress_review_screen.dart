@@ -129,6 +129,7 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
                 onOpen: _open,
                 onRetryLog: () => retryCaptainsLog(ref),
                 onOpenLog: () => context.push('/profile/captains-log'),
+                onOpenAll: () => context.push('/profile/progress-review/all'),
                 onEditProfile: _editProfile,
               ),
               // AS6e-3a: what the user can change now.

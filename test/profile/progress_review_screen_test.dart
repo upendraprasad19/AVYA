@@ -21,11 +21,12 @@ import 'package:icanbefitter/features/profile/providers/card_rights_provider.dar
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_review_repository.dart';
+import 'package:icanbefitter/features/profile/screens/progress_review_list_screen.dart';
 import 'package:icanbefitter/features/profile/screens/progress_review_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart';
-import 'package:icanbefitter/features/profile/widgets/progress_review/progress_review_body.dart';
+import 'package:icanbefitter/features/profile/widgets/progress_review/review_doc_view.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -98,9 +99,14 @@ ReviewInputsRead _facts({
         partFailed: failed);
 
 const _long = 'Dumbbell Over Bench Single Arm Neutral Grip Wrist Curl Slowly'; // 61
-ReviewDoc _doc({bool reduced = false, String? period, bool one = false}) =>
+ReviewDoc _doc(
+        {bool reduced = false,
+        String? period,
+        bool one = false,
+        ReviewSince? since}) =>
     ReviewDoc(
       reduced: reduced,
+      since: since,
       wins: const [
         (
           code: 'lift_up',
@@ -231,7 +237,12 @@ void _screen() {
           routes: [
             GoRoute(
                 path: 'progress-review',
-                builder: (_, _) => const ProgressReviewScreen()),
+                builder: (_, _) => const ProgressReviewScreen(),
+                routes: [
+                  GoRoute(
+                      path: 'all',
+                      builder: (_, _) => const ProgressReviewListScreen()),
+                ]),
             GoRoute(
                 path: 'captains-log',
                 builder: (context, _) => TextButton(
@@ -641,7 +652,7 @@ void _screen() {
 
   testWidgets('a sentence nobody can fill is left out, and reported once by its '
       'code alone', (tester) async {
-    ProgressReviewBody.debugResetReports();
+    ReviewDocView.debugResetReports();
     final sent = <String>[];
     ErrorTelemetry.debugOnRecordNonFatalForTests =
         (e, _, {required reason, extra}) => sent.add('$reason $e $extra');
@@ -812,5 +823,221 @@ void _screen() {
       expect(tester.getSize(find.byWidget(b)).height, greaterThanOrEqualTo(48));
     }
     handle.dispose();
+  });
+
+  const since = (
+    day: '2026-10-05',
+    lines: [
+      (
+        code: 'since_lift',
+        text: '{{lift}}: {{before}} then, {{now}} now.',
+        values: <String, Object?>{
+          'lift': _long,
+          'before': {'kg': 40, 'reps': 8},
+          'now': {'kg': 65, 'reps': 8},
+        }
+      ),
+      (code: 'later', text: '{{x}}', values: <String, Object?>{}),
+      (code: 'since_protein_enough', text: 'Now they bring enough.', values: <String, Object?>{}),
+    ],
+  );
+
+  testWidgets('what changed since an earlier review stands first, under the day '
+      'of this one; without a line that can be said there is no card',
+      (tester) async {
+    Future<void> of(ReviewSince? since) => pump(
+        tester,
+        _facts(),
+        _Server([
+          ReviewStanding(
+              done: true, review: _doc(period: 'free_lifetime', since: since)),
+        ]));
+    await of(since);
+    expect(texts(tester).take(5), [
+      review.first,
+      'SINCE YOUR REVIEW OF 5 OCT 2026',
+      '$_long: 40 kg × 8 then, 65 kg × 8 now.',
+      'Now they bring enough.',
+      'WHAT WENT WELL',
+    ]);
+    expect(button('all'), findsNothing);
+    for (final none in [null, (day: since.day, lines: [since.lines[1]])]) {
+      await of(none);
+      expect(texts(tester).take(2), [review.first, 'WHAT WENT WELL']);
+      expect(button('since'), findsNothing);
+    }
+    // What the cards below watched is let go of on a timer.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  group('all reviews', () {
+    final jan = (
+      at: DateTime.utc(2027, 1, 4, 20), // 5 January in India
+      doc: _doc(period: 'pro_2027-01', since: since)
+    );
+    final dec = (
+      at: DateTime.utc(2026, 12, 23, 20),
+      doc: _doc(period: 'pro_2026-12', one: true)
+    );
+    final newer = (at: DateTime.utc(2026, 11, 3), doc: null);
+    final list = ReviewList([jan, dec, newer]);
+    Finder row(StoredReview r) =>
+        find.byKey(Key('review_row_${r.at.toIso8601String()}'));
+
+    Future<_Server> page(WidgetTester tester, List<ReviewAnswer> answers,
+        {ReviewInputs? inputs,
+        double scale = 1,
+        Size size = const Size(390, 4000)}) async {
+      final server = _Server(answers);
+      await pump(tester, inputs ?? _facts(), server, scale: scale, size: size);
+      router.go('/profile/progress-review/all');
+      server.asked.clear();
+      await tester.pumpAndSettle();
+      return server;
+    }
+
+    testWidgets('from the button to a review and back: one open at a time, the '
+        'one this app cannot read says so', (tester) async {
+      final server = _Server([
+        ReviewStanding(
+            period: 'pro_2027-01', done: true, review: jan.doc, several: true),
+        list,
+      ]);
+      await pump(tester, _facts(), server);
+      await tap(tester, button('all'));
+      expect(server.asked, ['status', 'list']);
+      const days = ['5 Jan 2027', '24 Dec 2026', '3 Nov 2026'];
+      expect(texts(tester), [...days, standing]);
+      await tap(tester, row(jan));
+      expect(texts(tester).take(3), [
+        days[0], 'Written on 24 Dec 2026, from your logs.', //
+        'SINCE YOUR REVIEW OF 5 OCT 2026',
+      ]);
+      expect(find.text(days[1]), findsOneWidget);
+      await tap(tester, row(dec));
+      expect(button('since'), findsNothing, reason: 'the first one closed');
+      expect(button('wins'), findsOneWidget);
+      await tap(tester, row(newer));
+      expect(texts(tester), [...days, ProgressReviewCopy.unreadable, standing]);
+      await tap(tester, row(newer));
+      expect(texts(tester), [...days, standing]);
+      await tap(tester, find.byKey(const Key('progress_review_list_back')));
+      expect(find.byType(ProgressReviewScreen), findsOneWidget);
+      expect(find.byType(ProgressReviewListScreen), findsNothing);
+      // The next visit asks again.
+      await tap(tester, button('all'));
+      expect(server.asked.last, 'list');
+    });
+
+    testWidgets('a flag takes them away on the next frame, and they do not come '
+        'back from the old answer when it goes', (tester) async {
+      final server = await page(tester, [list]);
+      await tap(tester, row(jan));
+      expect(button('since'), findsOneWidget);
+      c.read(facts.notifier).set(_facts(flags: ['rapid_loss']));
+      await tester.pump();
+      expect(texts(tester), [ProgressReviewCopy.listReduced]);
+      await tester.pumpAndSettle();
+      final before = server.asked.length;
+      server.hold = Completer();
+      c.read(facts.notifier).set(_facts());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+        expect(row(jan), findsNothing, reason: 'frame $i');
+      }
+      expect(find.byKey(const Key('review_checking')), findsOneWidget);
+      server.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(row(jan), findsOneWidget);
+      expect(server.asked.length, before + 1);
+    });
+
+    testWidgets('another account: nothing of the first one', (tester) async {
+      final server = await page(tester, [list]);
+      expect(row(jan), findsOneWidget);
+      c.read(token.notifier).set('<anon>');
+      await tester.pump();
+      expect(texts(tester), [ProgressReviewCopy.waiting]);
+      server.hold = Completer();
+      c.read(token.notifier).set(kTestUserId);
+      await tester.pump();
+      expect(row(jan), findsNothing);
+      server.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(row(jan), findsOneWidget);
+    });
+
+    testWidgets('opened by its address: flagged, without the logs, with a log '
+        'that cannot be read, and with nothing stored', (tester) async {
+      for (final (inputs, says) in <(ReviewInputs, List<String>)>[
+        (_facts(flags: ['minor']), [ProgressReviewCopy.listReduced]),
+        (const ReviewInputsWaiting(), [ProgressReviewCopy.waiting]),
+        (const ReviewInputsFailed(), [ProgressReviewCopy.failed, 'TRY AGAIN']),
+      ]) {
+        final server = await page(tester, [list], inputs: inputs);
+        expect(texts(tester), says);
+        expect(server.asked, isEmpty);
+        await tester.pumpWidget(const SizedBox());
+      }
+      await page(tester, [list], inputs: const ReviewInputsFailed());
+      // As the facts do, which are given here.
+      c.listen(captainsLogProvider, (_, _) {});
+      final built = logBuilds;
+      await tap(tester, find.byKey(const Key('review_list_try_again')));
+      expect(logBuilds, greaterThan(built));
+      await tester.pumpWidget(const SizedBox());
+      await page(tester, [const ReviewList([])]);
+      expect(texts(tester), ['No review of yours is stored yet.']);
+    });
+
+    testWidgets('each way they do not come has its own line; only the lost one '
+        'is tried again', (tester) async {
+      for (final (answer, line) in <(ReviewAnswer, String)>[
+        (const ReviewNone(ReviewProblem.unreachable),
+          'Your reviews could not be reached just now.'),
+        (const ReviewNone(ReviewProblem.refused),
+          'Your reviews cannot be shown right now.'),
+        (const ReviewNone(ReviewProblem.update),
+          'Update the app to read your reviews.'),
+        (const ReviewNone(ReviewProblem.signIn),
+          'Sign in again to read your reviews.'),
+        (const ReviewNone(ReviewProblem.paused), 'Reviews are paused for now.'),
+        (const ReviewStanding(reduced: true),
+          'Your stored reviews are not shown right now. A new review can still '
+              'say how your training is going.'),
+      ]) {
+        final server = await page(tester, [answer]);
+        final again = line.contains('reached');
+        expect(texts(tester), [line, if (again) 'TRY AGAIN']);
+        if (answer is ReviewNone) {
+          expect(spoken(find.text(line)), findsOneWidget, reason: line);
+        }
+        if (again) {
+          server.answers[0] = list;
+          await tap(tester, find.byKey(const Key('review_list_try_again')));
+          expect(row(jan), findsOneWidget);
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('twice the text size on a narrow phone, and what a screen reader '
+        'is told', (tester) async {
+      final handle = tester.ensureSemantics();
+      await page(tester, [list], scale: 2, size: const Size(320, 8000));
+      Matcher says({required bool open}) => isSemantics(
+          label: '5 Jan 2027',
+          isButton: true,
+          hasTapAction: true,
+          hasExpandedState: true,
+          isExpanded: open);
+      expect(tester.getSemantics(row(jan)), says(open: false));
+      expect(tester.getSize(row(jan)).height, greaterThanOrEqualTo(48));
+      await tap(tester, row(jan));
+      expect(tester.takeException(), isNull);
+      expect(tester.getSemantics(row(jan)), says(open: true));
+      handle.dispose();
+    });
   });
 }

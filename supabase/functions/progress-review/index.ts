@@ -8,6 +8,9 @@
  *     or, asked for the `status`: { status: "state", reduced: true } |
  *         { status: "state", reduced: false, period: "free_lifetime" | "pro_YYYY-MM", done, review }: `review` = the
  *         stored one of this period (`done`), else the newest one or null
+ *         `several: true` beside it, and beside a review that was just written, when the user has more than one
+ *     or, asked for the `list`: { status: "list", reviews } (the stored ones, the newest first, 24 at most) |
+ *         { status: "state", reduced: true }
  *     or, asked for a `review` that would be a free user's one: { status: "confirm_free" }, nothing stored
  *     or: { error: <code>, request_id: <8-hex> }   (400 / 401 / 405 / 409 / 500 / 503)
  *
@@ -21,7 +24,10 @@
  * Requires JWT auth (`verify_jwt = true`), checked again with getUser (contract e8a1c3).
  * Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; `DISABLE_PROGRESS_REVIEW=true` turns it off:
  * every signed-in call then answers `{status: "disabled"}`, and nothing is read or written.
- * Plans: docs/plans/athlete-state-as6c-progress-review-server.md, athlete-state-as6d-review-safety.md
+ * `DISABLE_REVIEW_COMPARISON=true` turns off what AS6e-2a added alone: no `since`, no other words, no `several`, and
+ * `disabled` for the `list`.
+ * Plans: docs/plans/athlete-state-as6c-progress-review-server.md, athlete-state-as6d-review-safety.md,
+ * athlete-state-as6e2a-review-comparison.md
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { istDateStr } from "../_shared/ist_date.ts";
@@ -31,9 +37,13 @@ import { readProState } from "../_shared/subscription.ts";
 import { weighIns } from "../_shared/weight_change.ts";
 import { TREND_WINDOW_DAYS } from "../_shared/weight_trend.ts";
 import { composeReview } from "./compose.ts";
-import { type Finding, parseRequest } from "./contract.ts";
+import { type Finding, onlyLooks, parseRequest } from "./contract.ts";
+import { sinceOf, type StoredReview } from "./since.ts";
 
 const MAX_BODY_CHARS = 10_000;
+
+/** A comparison with an earlier review, every second review in other words, and the list of the stored ones (AS6e-2a). */
+const besideEarlierOn = () => Deno.env.get("DISABLE_REVIEW_COMPARISON") !== "true";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -140,9 +150,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     facts.reduced = !safe;
     facts.flags = parsed.flags.length;
     if (!safe) {
-      return parsed.ask === "status"
+      return onlyLooks(parsed.ask)
         ? answer(200, { status: "state", reduced: true }, "state")
         : unstored(parsed.findings, true, answer);
+    }
+
+    if (parsed.ask === "list") {
+      if (!besideEarlierOn()) return answer(200, { status: "disabled" }, "disabled");
+      const reviews = (await readNewest(deps.client, userId)).map(asSent);
+      facts.reviews = reviews.length;
+      return answer(200, { status: "list", reviews }, "list");
     }
 
     const state = await readProState(deps.client, userId, now);
@@ -151,20 +168,36 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     facts.period = state;
 
     if (parsed.ask === "status") {
-      const own = await readStored(deps.client, userId, periodKey);
+      const [own, several] = await Promise.all([
+        readStored(deps.client, userId, periodKey),
+        besideEarlierOn() && hasSeveral(deps.client, userId),
+      ]);
       facts.done = own !== null;
       const review = own ?? await readStored(deps.client, userId);
-      return answer(200, { status: "state", reduced: false, period: periodKey, done: own !== null, review }, "state");
+      return answer(200, {
+        status: "state", reduced: false, period: periodKey, done: own !== null, review, ...(several ? { several } : {}),
+      }, "state");
     }
 
     const stored = await readStored(deps.client, userId, periodKey);
     if (stored) return answer(200, { status: "ready", stored: true, review: stored }, "already_stored");
 
     if (Object.values(parsed.dropped).some((n) => n > 0)) return unstored(parsed.findings, false, answer);
-    const review = composeReview(parsed.findings, { reduced: false });
+    let review = composeReview(parsed.findings, { reduced: false });
     if (!review) return answer(200, { status: "insufficient_data" }, "insufficient_data");
     // The one review for life is spent only with a yes, whatever the phone believed the user's plan to be.
     if (state === "free" && parsed.ask !== "free_review") return answer(200, { status: "confirm_free" }, "confirm_free");
+
+    let several = false;
+    if (besideEarlierOn()) {
+      const earlier = await readNewest(deps.client, userId);
+      const wording = earlier.length > 0 && earlier[0].review?.wording !== "other" ? "other" : undefined;
+      review = composeReview(parsed.findings, { reduced: false, wording })!;
+      const since = sinceOf(review.findings, earlier, today);
+      if (since) review = { ...review, since };
+      several = earlier.length > 0;
+      facts.since = since?.lines.length ?? 0;
+    }
 
     const { error: writeError } = await deps.client
       .from("progress_reviews")
@@ -176,7 +209,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // Another request can have won: what is stored is the review, whoever wrote it.
     const saved = await readStored(deps.client, userId, periodKey);
     if (!saved) throw new StoreError("no row after the write");
-    return answer(200, { status: "ready", stored: true, review: saved }, "stored");
+    return answer(200, { status: "ready", stored: true, review: saved, ...(several ? { several } : {}) }, "stored");
   } catch (e) {
     // Only our own text: a network error's message can hold the request's address, with the user id in it.
     facts.error = e instanceof StoreError ? e.message : e instanceof Error ? e.name : "unknown";
@@ -195,6 +228,26 @@ function unstored(
     : answer(200, { status: "insufficient_data", ...(reduced ? { reduced: true } : {}) }, "insufficient_data");
 }
 
+type Row = StoredReview & { id: string; period_key: string };
+
+const asSent = (row: Row): Record<string, unknown> => ({
+  ...row.review, id: row.id, period_key: row.period_key, created_at: row.created_at,
+});
+
+/** The stored reviews of the user, the newest first: two years of them. */
+async function readNewest(client: Client, userId: string): Promise<Row[]> {
+  const { data, error } = await client.from("progress_reviews").select("id, period_key, review, created_at").eq("user_id", userId)
+    .order("created_at", { ascending: false }).limit(24);
+  if (error) throw new StoreError(`read ${error.code ?? "failed"}`);
+  return data ?? [];
+}
+
+async function hasSeveral(client: Client, userId: string): Promise<boolean> {
+  const { data, error } = await client.from("progress_reviews").select("id").eq("user_id", userId).limit(2);
+  if (error) throw new StoreError(`read ${error.code ?? "failed"}`);
+  return (data?.length ?? 0) > 1;
+}
+
 /** The stored review of a period; without one, the newest of the user. */
 async function readStored(client: Client, userId: string, periodKey?: string): Promise<Record<string, unknown> | null> {
   const own = client.from("progress_reviews").select("id, period_key, review, created_at").eq("user_id", userId);
@@ -203,7 +256,7 @@ async function readStored(client: Client, userId: string, periodKey?: string): P
     : own.eq("period_key", periodKey).limit(1));
   if (error) throw new StoreError(`read ${error.code ?? "failed"}`);
   const row = data?.[0];
-  return row ? { ...row.review, id: row.id, period_key: row.period_key, created_at: row.created_at } : null;
+  return row ? asSent(row) : null;
 }
 
 if (import.meta.main) {

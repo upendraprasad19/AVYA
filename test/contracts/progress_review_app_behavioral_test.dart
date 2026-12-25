@@ -754,4 +754,149 @@ void main() {
       expect(asks(), ['status']);
     });
   });
+
+  group('all stored reviews', () {
+    final two = {
+      'status': 'list',
+      'reviews': [_review(period: 'pro_2027-01'), _review(period: 'pro_2026-11')],
+    };
+
+    /// The answer the page has now; null while there is none.
+    ReviewAnswer? held() {
+      final v = c.read(progressReviewListProvider);
+      return v.isLoading ? null : v.value;
+    }
+
+    /// The page is open: what it watches lives.
+    Future<ReviewAnswer?> openPage() {
+      inputs();
+      final sub = c.listen(progressReviewListProvider, (_, _) {});
+      addTearDown(sub.close);
+      return c.read(progressReviewListProvider.future);
+    }
+
+    test('one question with nothing of the user in it; asked anew by the next '
+        'visit', () async {
+      answers.add(two);
+      final page = c.listen(progressReviewListProvider, (_, _) {});
+      final a = await c.read(progressReviewListProvider.future);
+      expect([for (final r in (a! as ReviewList).reviews) r.doc?.periodKey],
+          ['pro_2027-01', 'pro_2026-11']);
+      expect(asked.single, {
+        'contract_version': 1,
+        'ask': 'list',
+        'for_user': kTestUserId,
+        'findings': <Object>[],
+        'safety_flags': <Object>[],
+      });
+      page.close();
+      await c.pump();
+      await openPage();
+      expect(asks(), ['list', 'list']);
+      expect(events, isEmpty);
+    });
+
+    test('a flag of the phone: nothing is asked; one that comes takes the answer '
+        'away, one that goes asks anew', () async {
+      answers.add(two);
+      await setProfile({'date_of_birth': '2012-01-01'});
+      expect(await openPage(), isNull);
+      expect(asked, isEmpty);
+      await setProfile();
+      expect((inputs() as ReviewInputsRead).flags, isEmpty);
+      hold = Completer();
+      expect(held(), isNull, reason: 'being asked');
+      hold!.complete();
+      expect(await c.read(progressReviewListProvider.future), isA<ReviewList>());
+      expect(asks(), ['list']);
+      await setProfile({'date_of_birth': '2012-01-01'});
+      expect((inputs() as ReviewInputsRead).flags, ['minor']);
+      expect(await c.read(progressReviewListProvider.future), isNull);
+      expect(asks(), ['list']);
+    });
+
+    test('flagged by the server alone, and a server that does not know the '
+        'question', () async {
+      answers.add({'status': 'state', 'reduced': true});
+      final a = await openPage();
+      expect((a! as ReviewStanding).reduced, isTrue);
+      answers[0] = (400, {'error': 'bad_request', 'request_id': 'x'});
+      c.invalidate(progressReviewListProvider);
+      final b = await c.read(progressReviewListProvider.future);
+      expect((b! as ReviewNone).problem, ReviewProblem.refused);
+    });
+
+    test('it is sent again after a gateway error; a phone without a network is '
+        'no error', () async {
+      answers
+        ..add((502, {'message': 'bad gateway'}))
+        ..add(two);
+      expect(await openPage(), isA<ReviewList>());
+      expect(asks(), ['list', 'list']);
+      expect(reports, isEmpty);
+      await server.close(force: true);
+      c.invalidate(progressReviewListProvider);
+      final a = await c.read(progressReviewListProvider.future);
+      expect((a! as ReviewNone).problem, ReviewProblem.unreachable);
+      expect(reports, isEmpty);
+    });
+
+    test('another account while it runs: the answer is nobody\'s, and theirs is '
+        'asked', () async {
+      answers.add(two);
+      hold = Completer();
+      unawaited(openPage());
+      for (var i = 0; i < 400 && asked.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      await HiveUserSession.openForUser(_other);
+      HiveUserSession.debugCurrentUidResolverForTests = () => _other;
+      await signIn(_other);
+      c.read(token.notifier).set(_other);
+      expect(held(), isNull);
+      hold!.complete();
+      answers[0] = {'status': 'list', 'reviews': <Object>[]};
+      await setProfile();
+      await live();
+      inputs();
+      final a = await c.read(progressReviewListProvider.future);
+      expect((a! as ReviewList).reviews, isEmpty);
+      expect([for (final a in asked) a['for_user']], [kTestUserId, _other]);
+    });
+
+    test('the boxes of one and the token of the other: nothing is asked',
+        () async {
+      answers.add(two);
+      inputs();
+      c.read(token.notifier).set(_other);
+      expect(await openPage(), isNull);
+      expect(asked, isEmpty);
+    });
+  });
+
+  test('the server says that there are more: beside where the user stands, and '
+      'beside the review it just wrote', () async {
+    answers.add({..._state('pro', stored: 'pro_2026-11'), 'several': true});
+    await open();
+    expect((view().stage, view().several), (ReviewStage.older, true));
+    for (final several in [true, null]) {
+      answers[0] = _state('pro', stored: 'pro_2026-11');
+      await open();
+      expect(view().several, isFalse);
+      answers[0] = {
+        'status': 'ready', 'stored': true, 'several': ?several, //
+        'review': _review(period: 'pro_2027-01'),
+      };
+      await ask();
+      expect((view().stage, view().several),
+          (ReviewStage.done, several ?? false));
+    }
+    // The free one was asked for by a phone that thought the user was PRO.
+    answers[0] = {..._state('pro', stored: 'pro_2026-11'), 'several': true};
+    await open();
+    answers[0] = {'status': 'confirm_free'};
+    await ask();
+    expect((view().stage, view().several, view().asksFirst),
+        (ReviewStage.older, true, true));
+  });
 }

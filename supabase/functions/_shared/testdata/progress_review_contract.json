@@ -15,13 +15,20 @@
       "group": "goal",
       "values": {},
       "text": "You have reached your goal weight.",
-      "next": "Hold here for a while before you choose the next goal."
+      "next": "Hold here for a while before you choose the next goal.",
+      "other": {
+        "text": "Your goal weight is reached.",
+        "next": "Give your body some weeks at this weight before you set a new goal."
+      }
     },
     "goal_held": {
       "kind": "win",
       "group": "goal",
       "values": {},
-      "text": "You are close to the weight you want to hold."
+      "text": "You are close to the weight you want to hold.",
+      "other": {
+        "text": "Your weight is close to where you want to hold it."
+      }
     },
     "goal_on_track": {
       "kind": "win",
@@ -33,7 +40,11 @@
         }
       },
       "text": "At your current pace you will reach your goal around {{date}}.",
-      "text_without": "You are moving toward your goal, and it is a long road."
+      "text_without": "You are moving toward your goal, and it is a long road.",
+      "other": {
+        "text": "If your pace stays the same, you reach your goal around {{date}}.",
+        "text_without": "You are getting closer to your goal, and there is still a long way to go."
+      }
     },
     "lift_up": {
       "kind": "win",
@@ -50,7 +61,11 @@
         }
       },
       "text": "{{lift}} improved, from {{from}} to {{to}}.",
-      "next": "Keep building {{lift}} in small steps."
+      "next": "Keep building {{lift}} in small steps.",
+      "other": {
+        "text": "{{lift}} went up: {{from}} before, {{to}} now.",
+        "next": "Add a little to {{lift}} when your last sets feel solid."
+      }
     },
     "training_days": {
       "kind": "win",
@@ -61,7 +76,11 @@
         }
       },
       "text": "Your usual training days: {{days}}.",
-      "next": "Keep your training days as fixed as they are now."
+      "next": "Keep your training days as fixed as they are now.",
+      "other": {
+        "text": "You usually train on these days: {{days}}.",
+        "next": "Keep the same days free for your training."
+      }
     },
     "logging_good": {
       "kind": "win",
@@ -78,13 +97,19 @@
           "max": 366
         }
       },
-      "text": "On {{good_days}} of {{window_days}} days you logged more than a single meal."
+      "text": "On {{good_days}} of {{window_days}} days you logged more than a single meal.",
+      "other": {
+        "text": "Your food log holds more than a single meal on {{good_days}} of {{window_days}} days."
+      }
     },
     "protein_even": {
       "kind": "win",
       "group": "protein",
       "values": {},
-      "text": "On average, your days of food bring enough protein."
+      "text": "On average, your days of food bring enough protein.",
+      "other": {
+        "text": "Your days of food hold enough protein on average."
+      }
     },
     "goal_behind": {
       "kind": "watchout",
@@ -97,14 +122,23 @@
       },
       "text": "At your current pace you will reach your goal around {{date}}. That is later than your plan.",
       "text_without": "You are moving toward your goal, slower than your plan.",
-      "next": "Stay with your plan and keep logging."
+      "next": "Stay with your plan and keep logging.",
+      "other": {
+        "text": "If your pace stays the same, you reach your goal around {{date}}, which is later than your plan.",
+        "text_without": "You are getting closer to your goal, but at a slower pace than your plan.",
+        "next": "Follow your plan day by day, and log as you go."
+      }
     },
     "goal_not_moving": {
       "kind": "watchout",
       "group": "goal",
       "values": {},
       "text": "Your weight has not moved toward your goal yet.",
-      "next": "Stay with your plan and keep logging."
+      "next": "Stay with your plan and keep logging.",
+      "other": {
+        "text": "Your weight is not moving toward your goal so far.",
+        "next": "Follow your plan day by day, and log as you go."
+      }
     },
     "goal_drifted": {
       "kind": "watchout",
@@ -115,7 +149,11 @@
         }
       },
       "text": "Your weight is {{gap}} away from where you want to hold it.",
-      "next": "Weigh in regularly, so you see early which way it goes."
+      "next": "Weigh in regularly, so you see early which way it goes.",
+      "other": {
+        "text": "You are {{gap}} away from the weight you want to hold.",
+        "next": "Step on the scale regularly, so a change does not surprise you."
+      }
     },
     "lift_down": {
       "kind": "watchout",
@@ -132,7 +170,11 @@
         }
       },
       "text": "{{lift}} dropped back, from {{from}} to {{to}}.",
-      "next": "Start {{lift}} a little lighter and build it up again."
+      "next": "Start {{lift}} a little lighter and build it up again.",
+      "other": {
+        "text": "{{lift}} is lower than before: {{from}} then, {{to}} now.",
+        "next": "Take a little off {{lift}} and work your way up again."
+      }
     },
     "protein_short": {
       "kind": "watchout",
@@ -143,7 +185,11 @@
         }
       },
       "text": "On average, your days of food are short of protein. Of your main meals, {{slot}} brings the least.",
-      "next": "Add a protein food to your {{slot}}."
+      "next": "Add a protein food to your {{slot}}.",
+      "other": {
+        "text": "Your days of food hold too little protein on average, and of your main meals {{slot}} brings the least.",
+        "next": "Plan a protein food for your {{slot}}."
+      }
     },
     "logging_thin": {
       "kind": "watchout",
@@ -161,7 +207,11 @@
         }
       },
       "text": "You logged more than a single meal on {{good_days}} of {{window_days}} days, so this review can only say part of the story.",
-      "next": "Log your main meals on the day you have them."
+      "next": "Log your main meals on the day you have them.",
+      "other": {
+        "text": "With more than a single meal logged on {{good_days}} of {{window_days}} days, this review knows only part of the story.",
+        "next": "Log each main meal soon after you have had it."
+      }
     },
     "lift_steady": {
       "kind": "note",
@@ -177,7 +227,10 @@
           "type": "set"
         }
       },
-      "text": "{{lift}} is holding steady: {{from}} before, {{to}} now."
+      "text": "{{lift}} is holding steady: {{from}} before, {{to}} now.",
+      "other": {
+        "text": "{{lift}} stays at its level: {{from}} before, {{to}} now."
+      }
     },
     "weight_down": {
       "kind": "note",
@@ -187,7 +240,10 @@
           "type": "kg"
         }
       },
-      "text": "Your weight is going down by about {{per_week}} a week."
+      "text": "Your weight is going down by about {{per_week}} a week.",
+      "other": {
+        "text": "You are losing about {{per_week}} a week."
+      }
     },
     "weight_up": {
       "kind": "note",
@@ -197,13 +253,19 @@
           "type": "kg"
         }
       },
-      "text": "Your weight is going up by about {{per_week}} a week."
+      "text": "Your weight is going up by about {{per_week}} a week.",
+      "other": {
+        "text": "You are gaining about {{per_week}} a week."
+      }
     },
     "weight_steady": {
       "kind": "note",
       "group": "weight",
       "values": {},
-      "text": "Your weight is holding steady."
+      "text": "Your weight is holding steady.",
+      "other": {
+        "text": "Your weight is not changing much."
+      }
     },
     "usual_sleep": {
       "kind": "note",
@@ -220,7 +282,10 @@
           "max": 366
         }
       },
-      "text": "You usually sleep about {{minutes}}, counted over {{nights}} nights."
+      "text": "You usually sleep about {{minutes}}, counted over {{nights}} nights.",
+      "other": {
+        "text": "A usual night of yours has about {{minutes}} of sleep, counted over {{nights}} nights."
+      }
     },
     "usual_steps": {
       "kind": "note",
@@ -237,7 +302,16 @@
           "max": 366
         }
       },
-      "text": "You usually walk about {{steps}} steps a day, counted over {{days}} days."
+      "text": "You usually walk about {{steps}} steps a day, counted over {{days}} days.",
+      "other": {
+        "text": "A usual day of yours has about {{steps}} steps, counted over {{days}} days."
+      }
     }
+  },
+  "since": {
+    "since_lift": "{{lift}}: {{before}} then, {{now}} now.",
+    "since_protein_enough": "On average, your days of food were short of protein then. Now they bring enough.",
+    "since_protein_short": "On average, your days of food brought enough protein then. Now they are short of it.",
+    "since_logging": "You logged more than a single meal on {{before_days}} of {{window_days}} days then, and on {{good_days}} now."
   }
 }

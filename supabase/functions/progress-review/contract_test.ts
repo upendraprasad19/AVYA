@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertMatch } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 import { CATALOGUE, CONTRACT_VERSION, type Finding, MAX_FINDINGS, parseRequest, SAFETY_FLAGS } from "./contract.ts";
+import { SINCE } from "./since.ts";
 
 const TODAY = "2026-12-24";
 const FIXTURE = new URL("../_shared/testdata/progress_review_contract.json", import.meta.url);
@@ -180,50 +181,73 @@ Deno.test("safety flags: a closed list, each once", () => {
   }
 });
 
-Deno.test("our sentences: placeholders are values of their code, no number, and no weight or goal talk elsewhere", () => {
-  const numbers =
+const NUMBERS =
     /\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|hundred|once|twice|double|half|percent|dozen|couple|none|zero|third|quarter)\b/i;
-  const sensitive = /\b(weight|weigh|heavier|kilos?|kg|fat|slim|lose|goals?|target|calories?|kcal|diet|deficit|eat|eating)\b/i;
+const SENSITIVE = /\b(weight|weigh|heavier|kilos?|kg|fat|slim|lose|goals?|target|calories?|kcal|diet|deficit|eat|eating)\b/i;
+const places = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
+
+/** What every sentence of ours is held to. */
+function plain(text: string, code: string, mayBeSensitive: boolean) {
+  const bare = text.replace(/\{\{\w+\}\}/g, "X");
+  assertMatch(bare, /^[A-Za-z][A-Za-z ,.:]*\.$/, code);
+  assert(!NUMBERS.test(bare), `${code}: a number in "${text}"`);
+  if (!mayBeSensitive) assert(!SENSITIVE.test(bare), `${code}: "${text}"`);
+}
+
+Deno.test("our sentences: placeholders are values of their code, no number, and no weight or goal talk elsewhere", () => {
   for (const [code, spec] of Object.entries(CATALOGUE)) {
     const names = Object.keys(spec.values);
     const optional = names.filter((n) => "optional" in spec.values[n]);
-    assertEquals(spec.text_without !== undefined, optional.length > 0, code);
-    for (const text of [spec.text, spec.text_without, spec.next]) {
-      if (text === undefined) continue;
-      const used = [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
-      for (const name of used) assert(names.includes(name), `${code}: ${name}`);
-      const bare = text.replace(/\{\{\w+\}\}/g, "X");
-      assertMatch(bare, /^[A-Za-z][A-Za-z ,.:]*\.$/, code);
-      assert(!numbers.test(bare), `${code}: a number in "${text}"`);
-      if (spec.group !== "goal" && spec.group !== "weight") assert(!sensitive.test(bare), `${code}: "${text}"`);
-    }
-    assertEquals([...spec.text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort(), [...names].sort(), `${code} says all`);
-    for (const text of [spec.text_without, spec.next]) {
-      for (const name of optional) assert(!text?.includes(`{{${name}}}`), `${code}: optional ${name}`);
+    for (const words of [spec, spec.other]) {
+      assertEquals(words.text_without !== undefined, optional.length > 0, code);
+      assertEquals(words.next !== undefined, spec.next !== undefined, `${code}: a next step in both or in none`);
+      for (const text of [words.text, words.text_without, words.next]) {
+        if (text === undefined) continue;
+        for (const name of places(text)) assert(names.includes(name), `${code}: ${name}`);
+        plain(text, code, spec.group === "goal" || spec.group === "weight");
+      }
+      assertEquals(places(words.text).sort(), [...names].sort(), `${code} says all`);
+      for (const text of [words.text_without, words.next]) {
+        for (const name of optional) assert(!text?.includes(`{{${name}}}`), `${code}: optional ${name}`);
+      }
     }
   }
+  for (const [code, text] of Object.entries(SINCE)) plain(text, code, false);
+  assertEquals(Object.fromEntries(Object.entries(SINCE).map(([code, text]) => [code, places(text)])), {
+    since_lift: ["lift", "before", "now"],
+    since_protein_enough: [],
+    since_protein_short: [],
+    since_logging: ["before_days", "window_days", "good_days"],
+  });
 });
 
-Deno.test("no two codes share a sentence", () => {
-  const texts = Object.values(CATALOGUE).flatMap((s) => [s.text, s.text_without]).filter(Boolean);
+Deno.test("no two codes share a sentence, and none says the same in its other words", () => {
+  const texts = [...Object.values(CATALOGUE).flatMap((s) => [s.text, s.text_without, s.other.text, s.other.text_without]).filter(Boolean), ...Object.values(SINCE)];
   assertEquals(new Set(texts).size, texts.length);
+  for (const [code, { next, other }] of Object.entries(CATALOGUE)) assert(next === undefined || next !== other.next, code);
+});
+
+Deno.test("a line about an earlier review is nothing the app may send", () => {
+  for (const code of Object.keys(SINCE)) assertEquals(refused(request([{ code, values: {} }])), "bad_finding");
 });
 
 Deno.test("the shared fixture is this catalogue (RECORD_PROGRESS_REVIEW_CONTRACT=1 writes it)", async () => {
-  const text = JSON.stringify({ contract_version: CONTRACT_VERSION, safety_flags: SAFETY_FLAGS, codes: CATALOGUE }, null, 2) + "\n";
+  const text = JSON.stringify({ contract_version: CONTRACT_VERSION, safety_flags: SAFETY_FLAGS, codes: CATALOGUE, since: SINCE }, null, 2) + "\n";
   if (Deno.env.get("RECORD_PROGRESS_REVIEW_CONTRACT") === "1") await Deno.writeTextFile(FIXTURE, text);
   assertEquals(JSON.parse(await Deno.readTextFile(FIXTURE)), JSON.parse(text));
 });
 
-Deno.test("what is asked for: one of three, and a question for the status carries no finding", () => {
+Deno.test("what is asked for: one of four, and one that only looks carries no finding", () => {
   const f = { code: "protein_even", values: {} };
   for (const ask of ["review", "free_review"]) {
     assertEquals(refused(request([f], { ask })), "accepted");
     assertEquals(refused(request([], { ask })), "no_findings");
   }
-  assertEquals(refused(request([], { ask: "status" })), "accepted");
-  assertEquals(refused(request([f], { ask: "status" })), "bad_request");
-  for (const ask of [undefined, null, "Status", ""]) assertEquals(refused(request([f], { ask })), "bad_request");
+  for (const ask of ["status", "list"]) {
+    assertEquals(refused(request([], { ask })), "accepted");
+    assertEquals(refused(request([f], { ask })), "bad_request");
+  }
+  for (const ask of [undefined, null, "Status", "all", ""]) assertEquals(refused(request([f], { ask })), "bad_request");
   for (const for_user of [undefined, null, 7]) assertEquals(refused(request([f], { for_user })), "bad_request");
   const r = parseRequest(request([], { ask: "status", for_user: "me" }), TODAY);
   assertEquals(r.ok && [r.ask, r.forUser], ["status", "me"]);

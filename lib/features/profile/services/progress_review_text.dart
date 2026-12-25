@@ -32,7 +32,10 @@ String? _valueOf(String name, Object? v, bool metric) => switch ((name, v)) {
       ('lift' || 'slot', final String s) when s.isNotEmpty => s,
       ('date', final String key) when parseDayKey(key) != null =>
         CaptainsLogCopy.dayMonthYear(key),
-      ('from' || 'to', {'kg': final num kg, 'reps': final int reps}) =>
+      (
+        'from' || 'to' || 'before' || 'now',
+        {'kg': final num kg, 'reps': final int reps}
+      ) =>
         CaptainsLogCopy.liftSet(kg.toDouble(), reps),
       ('days', final List<Object?> days)
           when days.isNotEmpty &&
@@ -42,7 +45,11 @@ String? _valueOf(String name, Object? v, bool metric) => switch ((name, v)) {
         CaptainsLogCopy.weightOf(kg * (metric ? 1 : kLbsPerKg), metric),
       ('minutes', final int n) => CaptainsLogCopy.duration(n),
       ('steps', final int n) => CaptainsLogCopy.grouped(n),
-      ('good_days' || 'window_days' || 'nights' || 'days', final int n) => '$n',
+      (
+        'good_days' || 'before_days' || 'window_days' || 'nights' || 'days',
+        final int n
+      ) =>
+        '$n',
       _ => null,
     };
 
@@ -51,6 +58,10 @@ String reviewDayOf(ReviewDoc doc, String todayKey) {
   final at = doc.createdAt;
   return CaptainsLogCopy.dayMonthYear(at == null ? todayKey : istDateStr(at));
 }
+
+/// What is different, and from which review.
+String reviewSinceTitle(ReviewSince since) =>
+    ProgressReviewCopy.since(CaptainsLogCopy.dayMonthYear(since.day));
 
 /// The first day of the month after `pro_YYYY-MM`.
 String reviewNextFrom(String period) {

@@ -508,7 +508,9 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/own_logs_back.dart': 1,
   // AS6e-1c: build() reads no box, so no `_cases()` entry
   // (progress_review_app_behavioral_test.dart).
-  'lib/features/profile/providers/progress_review_provider.dart': 1,
+  // AS6e-2a: the list of the stored ones asks only for the owner of the facts
+  // just read, and only when that is who is signed in.
+  'lib/features/profile/providers/progress_review_provider.dart': 2,
   // AS6e-3a: reads userBox (a case below).
   'lib/features/profile/providers/card_rights_provider.dart': 1,
   // AS6e-3b: 2 = the watch in build() + the read in the guard; build() reads no
@@ -517,6 +519,8 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/proposals_provider.dart': 1,
   'lib/features/profile/screens/photo_then_vs_now_screen.dart': 1,
   'lib/features/profile/screens/photo_timeline_viewer.dart': 1,
+  // AS6e-2a: compares whose facts these are; reads no box.
+  'lib/features/profile/screens/progress_review_list_screen.dart': 1,
   // Two providers, no box read (nothing to serve stale): no `_cases()` entry.
   'lib/features/profile/services/progress_photo_bytes.dart': 2,
   'lib/features/profile/providers/profile_completeness_provider.dart': 1,

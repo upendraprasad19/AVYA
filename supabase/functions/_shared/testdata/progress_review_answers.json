@@ -374,6 +374,93 @@
       }
     },
     {
+      "name": "stands: PRO, with several",
+      "status": 200,
+      "body": {
+        "status": "state",
+        "reduced": false,
+        "period": "pro_2026-12",
+        "done": true,
+        "review": {
+          "contract_version": 1,
+          "source": "template",
+          "reduced": false,
+          "headline": {
+            "finding_id": "f1",
+            "text": "{{lift}} improved, from {{from}} to {{to}}."
+          },
+          "wins": [
+            {
+              "finding_id": "f1",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Your usual training days: {{days}}."
+            }
+          ],
+          "watchouts": [],
+          "notes": [
+            {
+              "finding_id": "f3",
+              "text": "Your weight is holding steady."
+            }
+          ],
+          "next_four_weeks": [
+            {
+              "finding_id": "f1",
+              "text": "Keep building {{lift}} in small steps."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Keep your training days as fixed as they are now."
+            }
+          ],
+          "findings": [
+            {
+              "id": "f1",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Secret Curl",
+                "from": {
+                  "kg": 61.7,
+                  "reps": 8
+                },
+                "to": {
+                  "kg": 66.7,
+                  "reps": 8
+                }
+              }
+            },
+            {
+              "id": "f2",
+              "code": "training_days",
+              "kind": "win",
+              "values": {
+                "days": [
+                  1,
+                  4
+                ]
+              }
+            },
+            {
+              "id": "f3",
+              "code": "weight_steady",
+              "kind": "note",
+              "values": {}
+            }
+          ],
+          "numbers_from": "device",
+          "doctor_line": true,
+          "id": "new",
+          "period_key": "pro_2026-12",
+          "created_at": "2026-10-02T08:00:00+00:00"
+        },
+        "several": true
+      }
+    },
+    {
       "name": "stands: flagged, with a stored one",
       "status": 200,
       "body": {
@@ -536,6 +623,283 @@
           "period_key": "free_lifetime",
           "created_at": "2026-10-02T08:00:00+00:00"
         }
+      }
+    },
+    {
+      "name": "asked: compared with an earlier one",
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "stored": true,
+        "review": {
+          "contract_version": 1,
+          "source": "template",
+          "reduced": false,
+          "headline": {
+            "finding_id": "f1",
+            "text": "{{lift}} went up: {{from}} before, {{to}} now."
+          },
+          "wins": [
+            {
+              "finding_id": "f1",
+              "text": "{{lift}} went up: {{from}} before, {{to}} now."
+            },
+            {
+              "finding_id": "f2",
+              "text": "{{lift}} went up: {{from}} before, {{to}} now."
+            }
+          ],
+          "watchouts": [],
+          "notes": [],
+          "next_four_weeks": [
+            {
+              "finding_id": "f1",
+              "text": "Add a little to {{lift}} when your last sets feel solid."
+            },
+            {
+              "finding_id": "f2",
+              "text": "Add a little to {{lift}} when your last sets feel solid."
+            }
+          ],
+          "findings": [
+            {
+              "id": "f1",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Squat",
+                "from": {
+                  "kg": 61.7,
+                  "reps": 5
+                },
+                "to": {
+                  "kg": 100,
+                  "reps": 5
+                }
+              }
+            },
+            {
+              "id": "f2",
+              "code": "lift_up",
+              "kind": "win",
+              "values": {
+                "lift": "Secret Curl",
+                "from": {
+                  "kg": 65,
+                  "reps": 8
+                },
+                "to": {
+                  "kg": 70,
+                  "reps": 8
+                }
+              }
+            }
+          ],
+          "numbers_from": "device",
+          "doctor_line": true,
+          "wording": "other",
+          "since": {
+            "day": "2026-10-02",
+            "lines": [
+              {
+                "code": "since_lift",
+                "text": "{{lift}}: {{before}} then, {{now}} now.",
+                "values": {
+                  "lift": "Secret Curl",
+                  "before": {
+                    "kg": 66.7,
+                    "reps": 8
+                  },
+                  "now": {
+                    "kg": 70,
+                    "reps": 8
+                  }
+                }
+              }
+            ]
+          },
+          "id": "new",
+          "period_key": "pro_2027-01",
+          "created_at": "2026-12-24T10:00:00+00:00"
+        },
+        "several": true
+      }
+    },
+    {
+      "name": "the list",
+      "status": 200,
+      "body": {
+        "status": "list",
+        "reviews": [
+          {
+            "contract_version": 1,
+            "source": "template",
+            "reduced": false,
+            "headline": {
+              "finding_id": "f1",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            },
+            "wins": [
+              {
+                "finding_id": "f1",
+                "text": "{{lift}} improved, from {{from}} to {{to}}."
+              },
+              {
+                "finding_id": "f2",
+                "text": "Your usual training days: {{days}}."
+              }
+            ],
+            "watchouts": [],
+            "notes": [
+              {
+                "finding_id": "f3",
+                "text": "Your weight is holding steady."
+              }
+            ],
+            "next_four_weeks": [
+              {
+                "finding_id": "f1",
+                "text": "Keep building {{lift}} in small steps."
+              },
+              {
+                "finding_id": "f2",
+                "text": "Keep your training days as fixed as they are now."
+              }
+            ],
+            "findings": [
+              {
+                "id": "f1",
+                "code": "lift_up",
+                "kind": "win",
+                "values": {
+                  "lift": "Secret Curl",
+                  "from": {
+                    "kg": 61.7,
+                    "reps": 8
+                  },
+                  "to": {
+                    "kg": 66.7,
+                    "reps": 8
+                  }
+                }
+              },
+              {
+                "id": "f2",
+                "code": "training_days",
+                "kind": "win",
+                "values": {
+                  "days": [
+                    1,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "f3",
+                "code": "weight_steady",
+                "kind": "note",
+                "values": {}
+              }
+            ],
+            "numbers_from": "device",
+            "doctor_line": true,
+            "id": "new",
+            "period_key": "pro_2026-12",
+            "created_at": "2026-11-02T08:00:00+00:00"
+          },
+          {
+            "contract_version": 1,
+            "source": "template",
+            "reduced": false,
+            "headline": {
+              "finding_id": "f1",
+              "text": "{{lift}} improved, from {{from}} to {{to}}."
+            },
+            "wins": [
+              {
+                "finding_id": "f1",
+                "text": "{{lift}} improved, from {{from}} to {{to}}."
+              },
+              {
+                "finding_id": "f2",
+                "text": "Your usual training days: {{days}}."
+              }
+            ],
+            "watchouts": [],
+            "notes": [
+              {
+                "finding_id": "f3",
+                "text": "Your weight is holding steady."
+              }
+            ],
+            "next_four_weeks": [
+              {
+                "finding_id": "f1",
+                "text": "Keep building {{lift}} in small steps."
+              },
+              {
+                "finding_id": "f2",
+                "text": "Keep your training days as fixed as they are now."
+              }
+            ],
+            "findings": [
+              {
+                "id": "f1",
+                "code": "lift_up",
+                "kind": "win",
+                "values": {
+                  "lift": "Secret Curl",
+                  "from": {
+                    "kg": 61.7,
+                    "reps": 8
+                  },
+                  "to": {
+                    "kg": 66.7,
+                    "reps": 8
+                  }
+                }
+              },
+              {
+                "id": "f2",
+                "code": "training_days",
+                "kind": "win",
+                "values": {
+                  "days": [
+                    1,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "f3",
+                "code": "weight_steady",
+                "kind": "note",
+                "values": {}
+              }
+            ],
+            "numbers_from": "device",
+            "doctor_line": true,
+            "id": "new",
+            "period_key": "free_lifetime",
+            "created_at": "2026-10-02T08:00:00+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the list: none",
+      "status": 200,
+      "body": {
+        "status": "list",
+        "reviews": []
+      }
+    },
+    {
+      "name": "the list: flagged",
+      "status": 200,
+      "body": {
+        "status": "state",
+        "reduced": true
       }
     },
     {

@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 /// The version of the contract this app reads.
@@ -16,6 +17,9 @@ final _period = RegExp(r'^(free_lifetime|pro_\d{4}-\d{2})$');
 /// One sentence: [text] with `{{name}}` places, [values] what goes into them.
 typedef ReviewLine = ({String code, String text, Map<String, Object?> values});
 
+/// What is different now from the review written on [day] (AS6e-2a).
+typedef ReviewSince = ({String day, List<ReviewLine> lines});
+
 /// A review as the server wrote it.
 class ReviewDoc {
   const ReviewDoc({
@@ -24,6 +28,7 @@ class ReviewDoc {
     required this.watchouts,
     required this.notes,
     required this.next,
+    this.since,
     this.periodKey,
     this.createdAt,
   });
@@ -31,6 +36,7 @@ class ReviewDoc {
   /// It leaves out goal, weight and food.
   final bool reduced;
   final List<ReviewLine> wins, watchouts, notes, next;
+  final ReviewSince? since;
 
   /// Null for a review that was not stored, and for a period this app does not
   /// know.
@@ -75,12 +81,35 @@ class ReviewDoc {
       watchouts: watchouts,
       notes: notes,
       next: next,
+      since: _sinceOf(raw['since']),
       periodKey:
           period is String && _period.hasMatch(period) ? period : null,
       createdAt: at is String ? DateTime.tryParse(at) : null,
     );
   }
+
+  /// Null for what this app cannot read: the review is still one without it.
+  static ReviewSince? _sinceOf(Object? raw) {
+    if (raw case {'day': final String day, 'lines': final List<Object?> list}
+        when parseDayKey(day) != null) {
+      final lines = <ReviewLine>[
+        for (final l in list)
+          if (l
+              case {
+                'code': final String code,
+                'text': final String text,
+                'values': final Map<Object?, Object?> values,
+              })
+            (code: code, text: text, values: values.cast<String, Object?>()),
+      ];
+      return lines.isEmpty ? null : (day: day, lines: lines);
+    }
+    return null;
+  }
 }
+
+/// One of the stored reviews; [doc] is null when this app cannot read it.
+typedef StoredReview = ({DateTime at, ReviewDoc? doc});
 
 sealed class ReviewAnswer {
   const ReviewAnswer();
@@ -93,7 +122,8 @@ class ReviewStanding extends ReviewAnswer {
       {this.reduced = false,
       this.period = kFreeReviewPeriod,
       this.done = false,
-      this.review});
+      this.review,
+      this.several = false});
   final bool reduced;
 
   /// [kFreeReviewPeriod], or `pro_YYYY-MM`: the month of a PRO user.
@@ -104,14 +134,26 @@ class ReviewStanding extends ReviewAnswer {
   final bool done;
   final ReviewDoc? review;
 
+  /// There are more stored ones than [review].
+  final bool several;
+
   bool get pro => period != kFreeReviewPeriod;
 }
 
 /// A review; [stored] or for this moment only.
 class ReviewWritten extends ReviewAnswer {
-  const ReviewWritten(this.doc, {required this.stored});
+  const ReviewWritten(this.doc, {required this.stored, this.several = false});
   final ReviewDoc doc;
   final bool stored;
+
+  /// It is not the only stored one.
+  final bool several;
+}
+
+/// The stored reviews, the newest first.
+class ReviewList extends ReviewAnswer {
+  const ReviewList(this.reviews);
+  final List<StoredReview> reviews;
 }
 
 /// It would have been the free user's one, and they have not said yes.
@@ -174,7 +216,17 @@ ReviewAnswer reviewAnswerOf(Object? data) {
       final stored = data['stored'] == true;
       // Stored, but for no period this app knows: where the user stands says it.
       if (stored && doc.periodKey == null) return _unreachable;
-      return ReviewWritten(doc, stored: stored);
+      return ReviewWritten(doc,
+          stored: stored, several: data['several'] == true);
+    case 'list':
+      final list = data['reviews'];
+      if (list is! List) return _unreachable;
+      return ReviewList([
+        for (final r in list)
+          if (r case {'created_at': final String at})
+            if (DateTime.tryParse(at) case final at?)
+              (at: at, doc: ReviewDoc.of(r)),
+      ]);
     case 'state':
       if (data['reduced'] == true) return const ReviewStanding(reduced: true);
       final raw = data['review'], period = data['period'];
@@ -182,7 +234,10 @@ ReviewAnswer reviewAnswerOf(Object? data) {
       if (raw != null && doc == null) return later(raw) ?? _unreachable;
       if (period is! String || !_period.hasMatch(period)) return _unreachable;
       return ReviewStanding(
-          period: period, done: data['done'] == true && doc != null, review: doc);
+          period: period,
+          done: data['done'] == true && doc != null,
+          review: doc,
+          several: data['several'] == true);
   }
   return _unreachable;
 }

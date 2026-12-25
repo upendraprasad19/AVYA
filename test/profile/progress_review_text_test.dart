@@ -46,18 +46,20 @@ const _values = <String, Map<String, Object?>>{
 };
 
 void main() {
-  final codes = (jsonDecode(File(
+  final contract = jsonDecode(File(
           'supabase/functions/_shared/testdata/progress_review_contract.json')
-      .readAsStringSync()) as Map<String, dynamic>)['codes'] as Map;
+      .readAsStringSync()) as Map<String, dynamic>;
+  final codes = contract['codes'] as Map;
 
-  /// Every sentence and next step of the catalogue, filled.
-  Map<String, List<String?>> all({required bool metric}) => {
+  /// Every sentence and next step of the catalogue, filled; [other]: the same in
+  /// the words of every second review.
+  Map<String, List<String?>> all({required bool metric, bool other = false}) => {
         for (final MapEntry(key: code as String, value: spec as Map)
             in codes.entries)
           code: [
-            for (final text in [
-              spec['text'], spec['text_without'], spec['next'], //
-            ])
+            for (final text in switch (other ? spec['other'] as Map : spec) {
+              final Map w => [w['text'], w['text_without'], w['next']],
+            })
               if (text is String)
                 reviewSentence((
                   code: code,
@@ -133,6 +135,112 @@ void main() {
     });
   });
 
+  test('the other words of every second review', () {
+    expect(all(metric: true, other: true), {
+      'goal_reached': [
+        'Your goal weight is reached.',
+        'Give your body some weeks at this weight before you set a new goal.',
+      ],
+      'goal_held': ['Your weight is close to where you want to hold it.'],
+      'goal_on_track': [
+        'If your pace stays the same, you reach your goal around 1 Mar 2027.',
+        'You are getting closer to your goal, and there is still a long way to '
+            'go.',
+      ],
+      'lift_up': [
+        'Bench Press went up: 60 kg × 8 before, 62.5 kg × 8 now.',
+        'Add a little to Bench Press when your last sets feel solid.',
+      ],
+      'training_days': [
+        'You usually train on these days: Mon, Wed and Fri.',
+        'Keep the same days free for your training.',
+      ],
+      'logging_good': [
+        'Your food log holds more than a single meal on 25 of 28 days.',
+      ],
+      'protein_even': ['Your days of food hold enough protein on average.'],
+      'goal_behind': [
+        'If your pace stays the same, you reach your goal around 9 Jun 2027, '
+            'which is later than your plan.',
+        'You are getting closer to your goal, but at a slower pace than your '
+            'plan.',
+        'Follow your plan day by day, and log as you go.',
+      ],
+      'goal_not_moving': [
+        'Your weight is not moving toward your goal so far.',
+        'Follow your plan day by day, and log as you go.',
+      ],
+      'goal_drifted': [
+        'You are 2.4 kg away from the weight you want to hold.',
+        'Step on the scale regularly, so a change does not surprise you.',
+      ],
+      'lift_down': [
+        'Plank is lower than before: 30 kg then, 20 kg now.',
+        'Take a little off Plank and work your way up again.',
+      ],
+      'protein_short': [
+        'Your days of food hold too little protein on average, and of your main '
+            'meals breakfast brings the least.',
+        'Plan a protein food for your breakfast.',
+      ],
+      'logging_thin': [
+        'With more than a single meal logged on 1 of 28 days, this review knows '
+            'only part of the story.',
+        'Log each main meal soon after you have had it.',
+      ],
+      'lift_steady': [
+        'Cable Row stays at its level: 40 kg × 10 before, 40 kg × 10 now.',
+      ],
+      'weight_down': ['You are losing about 0.3 kg a week.'],
+      'weight_up': ['You are gaining about 0.2 kg a week.'],
+      'weight_steady': ['Your weight is not changing much.'],
+      'usual_sleep': [
+        'A usual night of yours has about 7h 10m of sleep, counted over 20 '
+            'nights.',
+      ],
+      'usual_steps': [
+        'A usual day of yours has about 8,200 steps, counted over 12 days.',
+      ],
+    });
+    expect(all(metric: false, other: true)['weight_down'],
+        ['You are losing about 0.7 lbs a week.']);
+  });
+
+  test('the lines about an earlier review, and the day of it', () {
+    const values = <String, Map<String, Object?>>{
+      'since_lift': {
+        'lift': 'Squat',
+        'before': {'kg': 80, 'reps': 5},
+        'now': {'kg': 102.5, 'reps': 5},
+      },
+      'since_logging': {'before_days': 6, 'window_days': 28, 'good_days': 22},
+    };
+    final since = contract['since'] as Map;
+    for (final metric in [true, false]) {
+      expect({
+        for (final MapEntry(:key, :value) in since.entries)
+          key: reviewSentence((
+            code: key as String,
+            text: value as String,
+            values: values[key] ?? const {},
+          ), metric: metric),
+      }, {
+        'since_lift': 'Squat: 80 kg × 5 then, 102.5 kg × 5 now.',
+        'since_protein_enough':
+            'On average, your days of food were short of protein then. Now they '
+                'bring enough.',
+        'since_protein_short':
+            'On average, your days of food brought enough protein then. Now they '
+                'are short of it.',
+        'since_logging':
+            'You logged more than a single meal on 6 of 28 days then, and on 22 '
+                'now.',
+      });
+    }
+    expect(reviewSinceTitle((day: '2026-10-05', lines: const [])),
+        'SINCE YOUR REVIEW OF 5 OCT 2026');
+  });
+
   test('in pounds: the user\'s own weight, not the sets', () {
     final kg = all(metric: true), lbs = all(metric: false);
     expect(lbs['goal_drifted']!.first,
@@ -164,6 +272,7 @@ void main() {
     for (final (name, value) in <(String, Object?)>[
       ('date', '2027-02-30'), ('date', 'soon'), ('lift', ''), ('lift', 3), //
       ('from', {'kg': 60}), ('to', {'kg': 'x', 'reps': 3}),
+      ('before', {'reps': 3}), ('now', 60), ('before_days', '6'),
       ('days', <int>[]), ('days', [0]), ('days', [8]), ('days', ['Mon']),
       ('gap', 'x'), ('minutes', '430'), ('steps', 1.5), ('nights', null),
     ]) {
