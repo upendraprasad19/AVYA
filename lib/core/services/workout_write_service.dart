@@ -189,7 +189,7 @@ class WorkoutWriteService {
     }
 
     final dateStr = istDateStr(date);
-    final lockKey = '$dateStr::${exerciseName.toLowerCase().trim()}';
+    final lockKey = '$dateStr::${exerciseNameKey(exerciseName)}';
     final c = await _acquireLock(lockKey);
 
     try {
@@ -1542,7 +1542,7 @@ class WorkoutWriteService {
       return WriteResult.fail('log missing exercise_name or date');
     }
 
-    final lockKey = '$dateStr::${exerciseName.toLowerCase().trim()}';
+    final lockKey = '$dateStr::${exerciseNameKey(exerciseName)}';
     final c = await _acquireLock(lockKey);
     try {
       // APK Test #12.1 — legacy field-name normalization for callers
@@ -1696,7 +1696,7 @@ class WorkoutWriteService {
       return WriteResult.fail('log missing exercise_name or date');
     }
 
-    final lockKey = '$dateStr::${exerciseName.toLowerCase().trim()}';
+    final lockKey = '$dateStr::${exerciseNameKey(exerciseName)}';
     final c = await _acquireLock(lockKey);
     try {
       // Stash for undo (1-hour TTL)

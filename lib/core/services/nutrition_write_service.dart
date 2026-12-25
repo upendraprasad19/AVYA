@@ -915,11 +915,12 @@ class NutritionWriteService {
     final templateKey = 'meal_$hash';
 
     final typed = pgSafeText(customName ?? '');
+    final food = (rawItems.first['name']?.toString() ?? '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     final name = typed.trim().isNotEmpty
         ? typed
-        : (rawItems.first['name']?.toString() ?? 'Saved Meal')
-            .replaceAll(RegExp(r'\s+'), ' ')
-            .trim();
+        : (food.isEmpty ? 'Saved Meal' : food);
 
     final payload = <String, dynamic>{
       'template_key': templateKey,

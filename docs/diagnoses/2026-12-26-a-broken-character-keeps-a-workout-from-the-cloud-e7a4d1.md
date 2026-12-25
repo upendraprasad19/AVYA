@@ -20,8 +20,8 @@ writers:
   - { file: lib/features/train/repositories/workout_repository.dart, method_or_widget: "createCustomExercise", line: 1351 }
   - { file: lib/features/train/repositories/workout_repository.dart, method_or_widget: "createTemplate", line: 1699 }
   - { file: lib/core/services/nutrition_write_service.dart, method_or_widget: "saveMealAsTemplate", line: 917 }
-  - { file: lib/core/services/nutrition_write_service.dart, method_or_widget: "saveMealPreset", line: 985 }
-  - { file: lib/core/services/nutrition_write_service.dart, method_or_widget: "upsertCustomFood", line: 1236 }
+  - { file: lib/core/services/nutrition_write_service.dart, method_or_widget: "saveMealPreset", line: 986 }
+  - { file: lib/core/services/nutrition_write_service.dart, method_or_widget: "upsertCustomFood", line: 1237 }
   - { file: lib/features/profile/services/profile_write_service.dart, method_or_widget: "_stamped (every put of a new profile text)", line: 211 }
   - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "send", line: 1077 }
   - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "serve (the request body)", line: 373 }
@@ -33,7 +33,7 @@ readers:
   - { file: lib/core/services/sync/sync_workout.dart, method_or_widget: "the push of a planned day", line: 2495 }
   - { file: lib/core/services/sync/sync_community.dart, method_or_widget: "_projectCustomExercise", line: 216 }
   - { file: lib/shared/repositories/user_repository.dart, method_or_widget: "syncOnboardingToSupabase through sanitizeForCloud", line: 1532 }
-  - { file: lib/core/services/sync/sync_coach.dart, method_or_widget: "the look-ups and the send of a turn the phone kept", line: 469 }
+  - { file: lib/core/services/sync/sync_coach.dart, method_or_widget: "the look-ups and the send of a turn the phone kept", line: 473 }
 hive_key_prefix: "exlog_, tmpl_, scheduled_, schedule_week_, custom_exercise_, custom_food_, saved_meal_, meal_, profile, inbox rows (unchanged)"
 hive_key_formula: "as before, made of the cleaned name: the same key for every name that has nothing to clean"
 sync_methods: [syncWorkoutData, syncTemplates, _projectCustomExercise, syncOnboardingToSupabase]
@@ -54,7 +54,7 @@ forbidden_patterns_checked:
 proposed_fix: |
   Every door through which a text comes in stores text the database takes (pgSafeText, pgSafeRow of lib/core/utils/pg_text.dart, the rule of OI-741), before a key, an id, a lock or a check sees it. The two questions "is this a name" and "is it taken" are asked of the clean text inside their own rules, so the screens that ask have it too, and the key rules (exerciseNameKey, exlogKey, libraryLoggingTypeOf, customFoodNameKey) clean what they are given: whoever asks with the typed text finds the stored row. A cut of a text that is stored never ends inside an emoji (cutText). The server's port is supabase/functions/_shared/pg_text.ts, with one fixture for both sides; the two coach functions clean the whole request as they read it.
 regression_test_planned: |
-  test/contracts/names_safe_to_send_behavioral_test.dart (20), test/core/pg_text_test.dart (6), supabase/functions/_shared/pg_text_test.ts (3), cases in coach_chat_refresh_during_send_test.dart, coach_client_key_push_test.dart, compact_context_sanitized_length_test.dart and custom_name_fixture.json. 42 breaks in a copy, each one taking a cleaning or a cut away, or trimming first, all make a test fail.
+  test/contracts/names_safe_to_send_behavioral_test.dart (20), test/core/pg_text_test.dart (6), supabase/functions/_shared/pg_text_test.ts (3), cases in coach_chat_refresh_during_send_test.dart, coach_client_key_push_test.dart, coach_client_key_restore_test.dart, compact_context_sanitized_length_test.dart and custom_name_fixture.json. 58 breaks, each one taking a cleaning or a cut away, or trimming first, all make a test fail.
 impact_analysis: |
   A clean text comes back as the same object, so a row with nothing to take out keeps its types and its key; pinned by tests. A row that already holds such a character on a phone is not changed: none is known (it would have reported itself at every sync, and 30 days of reports hold none). A saved meal named with spaces only takes the food's name now, where it took the spaces. The app part is live with the merge; the server part with the next deploy of ai-proxy and ai-media-proxy, each with its own go.
 touched_layers_checked:

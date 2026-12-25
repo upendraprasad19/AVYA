@@ -30,7 +30,7 @@ Where such a character comes from: a pasted text; and our own code, where it cut
 2. `WorkoutRepository`: `createCustomExercise`, `createTemplate` (name, days), before the name rule and the id. A name of which nothing is left is an empty name, as today.
 3. `NutritionWriteService`: `saveMealPreset`, `saveMealAsTemplate`, `upsertCustomFood`: the stored name is the one the key is made of; the foods of a saved meal and the serving's words with it.
 4. The profile: every put of a new text passes `ProfileWriteService._stamped` (two other puts write back what is stored: `auth_session_bootstrapper.dart`, `body_fat_default_healer.dart`); the sign-up's own send passes `UserRepository.sanitizeForCloud`.
-5. The coach's chat: the message is cleaned before it is kept and sent (`ai_coach_provider.dart`, both ways to send). A turn that an older app kept with such a character is looked up and sent clean (`sync_coach.dart`): no key is made of its text.
+5. The coach's chat: the message is cleaned before it is kept and sent (`ai_coach_provider.dart`, both ways to send). A turn that an older app kept with such a character is looked up and sent clean, and recognised when the clean one comes back (`sync_coach.dart`, `coachTurnText`): no key is made of its text.
 
 **Whoever asks with the text as it was typed finds the clean one.** The two questions of F8, and the keys themselves, clean the text they are given: `exerciseNameKey`, `exerciseDuplicateKey`, `exlogKey`, `libraryLoggingTypeOf` (so also `knownLoggingTypeOf`), `customFoodNameKey`, `savedMealKey`. For a clean name each gives what it gave before.
 
@@ -66,8 +66,8 @@ A clean text is the same object after the cleaning, at every depth: `pgSafeJson`
 - The chat: `coach_chat_refresh_during_send_test.dart`, `coach_client_key_push_test.dart` (a turn an older app kept), `compact_context_sanitized_length_test.dart` (across the 1000). The name rule: `custom_name_fixture.json`, read by both sides (three new cases).
 - The two server doors are pinned by their source line: no test runs a request through them.
 - Two source pins follow the changed lines (`ai_request_replay_wiring_test.dart`, `coach_client_key_ef_insert_test.dart`).
-- 42 breaks in a copy, each taking one cleaning or one cut away or trimming before the cleaning: all make a test fail (three only after a test was added: the "taken" question of the screens, the days of a coach's template, a character between two spaces).
+- 58 breaks, each taking one cleaning or one cut away or trimming before the cleaning, 12 of them on GitHub: all make a test fail, some only after a test was added for them (the "taken" question of the screens, the days of a coach's template, the order of cleaning and trimming, the server's import).
 
 ## 5. Order
 
-App and server in one branch; the app is live with the merge, the server part with the next deploy of `ai-proxy` and `ai-media-proxy`, each with its own go. Until then the app is right alone: it sends clean text. The server's part matters for an app older than this one and for the 500 cut of a food text.
+App and server in one branch; the app is live with the merge, the server part with the next deploy of `ai-proxy` and `ai-media-proxy`, each with its own go. Until then the names, the profile and the chat are right through the app alone. The text of a food entry and the estimate of an own food go up as they are typed: with such a character in it the request fails as today, until that deploy. The server's part also serves an app older than this one.

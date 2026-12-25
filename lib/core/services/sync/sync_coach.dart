@@ -187,9 +187,13 @@ Map<String, dynamic>? nearestRowToInstant(
 final RegExp _coachMediaTag = RegExp(r'^\[(?:Photo(?::[^\]]*)?|Video)\]\s*');
 
 /// The turn's text with the media tag removed, so the phone's `[Photo] cap`
-/// and the server's `[Photo: image] cap` / `[Video] cap` compare equal.
-String coachTurnText(String? userMessage) =>
-    (userMessage ?? '').trim().replaceFirst(_coachMediaTag, '').trim();
+/// and the server's `[Photo: image] cap` / `[Video] cap` compare equal. Cleaned
+/// ([pgSafeText]): a turn an older app kept with a character the database
+/// refuses is the turn whose clean text went up (OI-751).
+String coachTurnText(String? userMessage) => pgSafeText(userMessage ?? '')
+    .trim()
+    .replaceFirst(_coachMediaTag, '')
+    .trim();
 
 /// A cloud row that carries a real reply: non-empty, not the `pending`
 /// reservation, not a hard failure (an apology text or the loop-threw marker).

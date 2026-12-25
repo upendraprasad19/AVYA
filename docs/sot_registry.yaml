@@ -905,7 +905,7 @@ concepts:
       disable_move_meal_item (MoveMealFlags) removes the per-food scope list.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 2111-2232
+        line_range: 2112-2233
         method: moveMealItem
         notes: |
           Identity-guarded (name, quantity, kcal of items[itemIndex]) so a
@@ -914,7 +914,7 @@ concepts:
           bad_slot / bad_date / not_found / bad_index / item_changed /
           move_in_progress. Test seam debugMoveItemFramesForTests.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 2026-2109
+        line_range: 2027-2110
         method: splitMealRows
         notes: |
           Pure: per field moved = clamp(round(S * v / V), 0, S), source = S -
@@ -922,7 +922,7 @@ concepts:
           logged_at (slot-sync merge clock). The slot-sync test harness
           (test/sync/nutrition_slot_harness.dart splitItem) calls it too.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 2020-2029
+        line_range: 2021-2030
         method: destinationKeyFor
         notes: |
           The key rule moveMealLog and moveMealItem share: firstFreeLogKey of
@@ -1069,11 +1069,11 @@ concepts:
           Retag route strips items and unknown_fields from macroUpdates, then applies
           statedFields; the same-slot route hands both to editLog (also with no macro map).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1814-1839
+        line_range: 1815-1840
         method: _applyStatedFields
         notes: The one place a stated field leaves the entry key; kEditLogProtectedKeys follows.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 2026-2109
+        line_range: 2027-2110
         method: splitMealRows
         notes: Each row gets the union of ITS items; a stale source key is removed.
       - file: lib/core/services/nutrition_write_source.dart
@@ -1281,7 +1281,7 @@ concepts:
           meanwhile, on a copy (OI-493 Landing B, diagnose 4cb58f). Fires
           provider invalidation + cloud delete projection.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1085-1127
+        line_range: 1086-1128
         method: restoreFoodLog (Map-based restore for legacy snackbar)
         notes: |
           OI-493 Landing B: same owner rule and first-free-occurrence
@@ -3236,10 +3236,10 @@ concepts:
         line_range: 682-820
         method: restoreLastDeleted + owner record + _restoreTargetKey / _withLogKey
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1073-1127
+        line_range: 1074-1128
         method: restoreFoodLog (same owner rule and target)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1894-1916
+        line_range: 1895-1917
         method: kNlogKeyShape / baseLogKey / firstFreeLogKey
       - file: lib/core/services/nlog_key_migrator.dart
         line_range: 1-179
@@ -3492,7 +3492,7 @@ concepts:
       test/contracts/custom_food_created_at_compare_test.dart, test/sync/custom_food_created_at_push_shape_test.dart.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1664-1787
+        line_range: 1665-1788
         method: adoptCloudFoodEdits
         semantic: hive-write (restore-time adoption of another device's edit, under the writer lock)
         notes: |
@@ -3500,7 +3500,7 @@ concepts:
           ownerChangedSince and the Hive owner; per id over all keys; one putAll; records the written row's
           fingerprint through the sync layer's closure (this file imports no sync internals).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1152-1440
+        line_range: 1153-1441
         method: upsertCustomFood + _upsertCustomFoodLocked
         semantic: hive-write (create and edit) + immediate sync
         notes: |
@@ -3597,7 +3597,7 @@ concepts:
       skips a queued or drained id. Switch `disable_custom_food_delete` (removal OI-583).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1442-1606
+        line_range: 1443-1607
         method: deleteCustomFood + _syncAfterCustomFoodDelete + _deleteCustomFoodLocked + settleQueuedCustomFoodDelete
         semantic: hive-write (delete) + queue-first cloud delete
         notes: |
@@ -3610,7 +3610,7 @@ concepts:
         notes: |
           cancelFor does NOT swallow an error (a failed cancel fails a create before its put).
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1442-1448
+        line_range: 1443-1449
         method: _cancelQueuedCustomFoodDelete (called by create at 1222 and by edit at 1312, BEFORE their put)
         semantic: cancels a queued delete of the id being written, clears its drained mark
         notes: |
@@ -3707,19 +3707,19 @@ concepts:
       PATCH under RLS is OI-619.
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1342-1350
+        line_range: 1343-1351
         method: _upsertCustomFoodLocked (edit refusal)
         semantic: hive-write refusal (food_locked) before any write
         notes: |
           Any key decides; before duplicate_name, the queued-delete cancel and the put.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1492-1520
+        line_range: 1493-1521
         method: _deleteCustomFoodLocked (delete refusal)
         semantic: hive-write refusal (food_locked) before the queue add
         notes: |
           Any key decides; nothing is queued or removed.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1613-1662
+        line_range: 1614-1663
         method: adoptCloudApprovedFoods
         semantic: hive-write (approved only), under the writer lock
         notes: |
@@ -3791,7 +3791,7 @@ concepts:
       is REMOVED by default since OI-568 (concept community_pull_removed).
     writers:
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1152-1440
+        line_range: 1153-1441
         method: upsertCustomFood (the notifier addCustomFood delegates)
         semantic: hive-write (customBox only; the foodBox copy is removed)
       - file: lib/core/services/sync/sync_community.dart
@@ -7021,10 +7021,10 @@ concepts:
         line_range: 1289-1359
         method: SavedMealsNotifier.saveMealPreset + relogSavedMeal + deleteSavedMeal (delegators — relogSavedMeal no longer bumps times_used, a8e3f1)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 975-1127
+        line_range: 976-1128
         method: saveMealPreset (keys Hive via savedMealKey(name) — diagnose b8d5c2) + deleteSavedMeal + restoreFoodLog (sole writers post-C-12)
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 836-965
+        line_range: 836-966
         method: relogSavedMeal (owns the times_used bump for BOTH formats — a8e3f1) + saveMealAsTemplate (meal_<hash> templates; a re-save keeps times_used)
       - file: lib/core/services/saved_meal_key_migrator.dart
         line_range: 1-100
@@ -8999,7 +8999,7 @@ concepts:
           label is what dedupDecision reads on the next request):
           supabase/functions/_shared/row_model_label_test.ts.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 717-916
+        line_range: 721-920
         method: "`_restoreCoachInteractions` (SyncServiceCoach extension)"
         notes: |
           Plan-review round 1 finding, same diagnose — the RESTORE-path twin
@@ -9266,7 +9266,7 @@ concepts:
           Nightly walks of coachBox.values to extract facts +
           patterns into coaching_notes singleton + memory_embeddings.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 365-916
+        line_range: 369-920
         method: _syncCoachInteractions (push) + _restoreCoachInteractions (pull)
         semantic: pass-through
         fields_read: [<all interaction fields>]
@@ -9955,7 +9955,7 @@ concepts:
           cap. Never truncate in the writer — truncation is the trimmer's
           job so the on-disk corpus stays complete.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 329-330
+        line_range: 333-334
         method: syncCoachMemoryNow upward projection
         semantic: pass-through
         fields_read: [coaching_notes]
@@ -9964,7 +9964,7 @@ concepts:
           cloud column 'coach_notes' (different word). Before this
           projection the column was 100% NULL across all users.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 930-986
+        line_range: 934-990
         method: _restoreCoachMemory downward sync
         semantic: pass-through
         fields_read: [coach_notes]
@@ -11107,7 +11107,7 @@ concepts:
       reader drift instance).
     writers:
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 302-347
+        line_range: 306-351
         method: syncCoachMemoryNow
         notes: |
           The Hive read uses 'coaching_notes' (singular Hive key); the
@@ -11134,7 +11134,7 @@ concepts:
           Server-side reader. Pulls coach_memory.coach_notes for the
           nightly summary prompt context.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 930-986
+        line_range: 934-990
         method: _restoreCoachMemory (downward pull)
         semantic: pass-through
         fields_read: [coach_notes]
@@ -11461,7 +11461,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 365-572
+        line_range: 369-576
         method: _syncCoachInteractions (push side cross-channel dedup)
         semantic: flag-check
         fields_read: [id, channel, user_message, created_at]
@@ -12258,7 +12258,7 @@ concepts:
         fields_read: []
         notes: Fired at :58/:285/:883; invalidates subscriptionInfoProvider + messageLimitProvider.
       - file: lib/core/services/nutrition_write_service.dart
-        line_range: 1805-1805
+        line_range: 1806-1806
         method: onStateChanged
         semantic: callback-invocation
         fields_read: []
@@ -19448,7 +19448,7 @@ concepts:
       proactive channel can't repeat the same silent drop.
     writers:
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 717-916
+        line_range: 721-920
         method: _restoreCoachInteractions
         notes: pulls ALL ai_coach_interactions rows for the user, no channel filter of its own — the filter lives entirely on the render side.
     readers:

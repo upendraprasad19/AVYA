@@ -210,6 +210,10 @@ void main() {
       expect(template()['name'], 'Lunch');
       await n.saveMealAsTemplate(sourceLogKey: 'nlog_x', customName: '$_nul $_half');
       expect(template()['name'], 'Dal', reason: 'a name of which nothing is left is no name');
+      await hive.nutritionBox.put('nlog_y', {'items': [{'name': '$_nul $_half', 'quantity_g': 1}]});
+      await hive.nutritionBox.deleteAll(hive.nutritionBox.keys.where((k) => '$k'.startsWith('meal_')).toList());
+      await n.saveMealAsTemplate(sourceLogKey: 'nlog_y');
+      expect(template()['name'], 'Saved Meal', reason: 'the food has no name left either');
     });
 
     test('an own food: name and serving, and no second one', () async {

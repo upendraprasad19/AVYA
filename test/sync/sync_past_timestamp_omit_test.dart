@@ -12,7 +12,7 @@
 // `body.containsKey('p_phase_started_at')` is false. Reason: the omission
 // fix in `_replayPendingOnboardingSync` only removes the key from the
 // `progressData` map it builds. That map passes through
-// `UserRepository.syncOnboardingToSupabase` -> `_sanitize` (which correctly
+// `UserRepository.syncOnboardingToSupabase` -> `sanitizeForCloud` (which correctly
 // drops keys absent from its input) -> `SyncService.pushOnboardingProgressSnapshot`,
 // whose `rpcParams` is a Dart map LITERAL:
 //   'p_phase_started_at': progressData['phase_started_at'],

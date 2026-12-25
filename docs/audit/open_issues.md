@@ -8002,7 +8002,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: `configBox['disable_nutrition_sent_note']` (`kDisableNutritionSentNoteKey`, `lib/core/services/sync/nutrition_slot_engine.dart`; read once in `nutrition_slot_section.dart`) turns off the note a phone makes of what it sends (CLAUDE.md 4.6). Delete the key, `notesSent`, its branch in `readLedger` and in `_noteSent`, its test, and the sentences in `docs/architecture/sync.md` and `docs/naming_conventions.md`.
 - **Tier**: M
 
-## OI-751 — A broken character in a name or a note keeps a workout, an exercise, a template or a weigh-in from being backed up
+## OI-751 — A broken character in a name or a note keeps a workout, an exercise or a template from being backed up
 
 - **Status**: OPEN
 - **Blocked on**: the merge of branch `names-safe-to-send` (the app), then the deploys of `ai-proxy` and `ai-media-proxy`, each with the founder's go

@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/28d0ae132-review.md
 ---
 
 # Plan-review record: a broken character in a name keeps nothing back
@@ -47,3 +49,7 @@ Main (bb2fcefbb) is taken in after this round: the new server port stands in the
 | T3: a Hindi name can be refused as too long with fewer than 60 letters | Older than this change, OI-756 |
 
 The seat ran no test (the machine was held by another run); its eight breaks were run by the author. **Convergence:** the design did not move in either round; what changed after the second is one wrapped return value, one line moved into a belt, tests and words.
+
+## Code review (2026-12-26, 28d0ae132): 5 P3, accepted
+
+One was a gap of the second round's own answer: the turn of an older app went up clean, and its clean copy came back as a second one. The text rule of the restore cleans both sides now. The rest: a saved meal whose only food has no name left, three locks, the server's import in the test, two sentences.

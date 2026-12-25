@@ -2127,7 +2127,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           BmrCalculator.resolveActivityLevel(_lifestyleActivity, _daysPerWeek);
 
       // DOB + wake-up-time: format for storage ("YYYY-MM-DD" + "HH:MM:SS").
-      // Empty string for un-set values — sync_service._sanitize/_hasValue
+      // Empty string for un-set values — UserRepository.sanitizeForCloud
       // will drop them before Postgres sees the empty column write.
       final dobIso = _dateOfBirth == null
           ? null

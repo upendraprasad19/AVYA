@@ -30,13 +30,15 @@ Deno.test("a request body: every text and key in it, the rest as it was", () => 
 });
 
 Deno.test("both coach functions clean the whole request before they read it (source)", async () => {
-  for (const [file, line] of [
-    ["../ai-proxy/index.ts", "const body = pgSafeJson(await req.json());"],
-    ["../ai-media-proxy/index.ts", "body = pgSafeJson(await req.json());"],
+  for (const [file, line, names] of [
+    ["../ai-proxy/index.ts", "const body = pgSafeJson(await req.json());", "cutText, pgSafeJson"],
+    ["../ai-media-proxy/index.ts", "body = pgSafeJson(await req.json());", "pgSafeJson"],
   ]) {
     const src = (await Deno.readTextFile(new URL(file, import.meta.url))).replace(/^\s*\/\/.*$/gm, "");
     assertEquals(src.split("req.json()").length, 2, `${file}: one door`);
     assert(src.includes(line), file);
+    // The names are the shared rule, not ones of the file's own.
+    assert(src.includes(`import { ${names} } from "../_shared/pg_text.ts";`), `${file}: import`);
   }
   const proxy = await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url));
   assert(proxy.includes("const truncatedText = cutText(text, 500);"));
