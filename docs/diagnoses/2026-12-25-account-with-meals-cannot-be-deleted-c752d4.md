@@ -3,7 +3,7 @@ bug_id: c752d4
 date: 2026-12-25
 batch: delete-account-with-meals
 tier: l_fix
-status: fixed
+status: fixed_in_code
 blast_radius: platform
 symptom: >
   "Delete account" fails for every account that has ever logged a meal: the app shows its general error, delete-account answers 500 auth_delete_failed, the account stays. An account without a meal is deleted.
@@ -21,7 +21,7 @@ restore_methods: []
 cloud_table: nutrition_logs
 cloud_columns: [user_id, date, meal_type, rev, entries]
 contract_test_path: test/contracts/account_delete_with_meals_test.dart
-related_bugs: [a6c4e2, c7d4f1, 72ea41, b4e2a9, d5b2f8]
+related_bugs: [a6c4e2, c7d4f1, 72ea41, b4e2a9, e8a1c3, d5b2f8]
 recurrence: >
   A new cause of an old symptom. Account deletion failed four times before, each time inside the function (72ea41 its first version, b4e2a9 a missing column, e8a1c3 the sign-in check, d5b2f8 the log after it). This is the first time the database refuses. The shape is c7d4f1's: what the owner may do says nothing about the role that does it.
 ist_handling: not_applicable (no date key changes).
@@ -33,7 +33,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   Both functions step aside for current_user = 'supabase_auth_admin' before they touch a table; the depth guard, which never fires in a cascade (the depth is 1 there), goes. Two CREATE OR REPLACE FUNCTION. Rejected: owner's rights, rights for the role, deleting the meals in the Edge Function; reasons in docs/plans/delete-account-with-meals.md section 3.
 regression_test_planned: >
-  scripts/ci/delete_account_check.py in the required CI job on a throwaway Supabase with the live structure: a row in every table that hangs on a user (52, read from the structure; the optional columns filled too, both users signed in), deleted through the sign-in service; the two triggers for the user and for our server; the owner's deletion. test/contracts/account_delete_with_meals_test.dart pins the newest text of the functions, ci_integration_job_on_pr_test.dart the step. Fifteen breaks, fifteen red: see below.
+  scripts/ci/delete_account_check.py in the required CI job on a throwaway Supabase with the live structure: a row in every table that hangs on a user (52, read from the structure), once with every column filled and once with the required ones only, both deleted through the sign-in service; the two triggers for the user and for our server; the owner's deletion. test/contracts/account_delete_with_meals_test.dart pins the newest text of the functions, ci_integration_job_on_pr_test.dart the step. 28 cases, each as it should be: see below.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "delete_account_screen.dart shows a general error for the 500 and changes nothing locally; no app code is changed. That it reports nothing is OI-753." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "server only; the app clears its boxes after a success alone." }
@@ -59,4 +59,4 @@ The front matter holds the facts, `docs/plans/delete-account-with-meals.md` the 
 
 **Why nothing had shown it.** The migration was checked as the owner of the database, who may read and write everything. The one step that would have found it, a throwaway user deleted through the sign-in service, stood in the check's file as a step "by hand", and nobody wrote down that it was done. The guard for the cascade had a comment that sounded right and was never true.
 
-**Breaks, each applied alone on the throwaway stack, checked to have applied, and put back:** the live text; each half of the fix alone; each guard for everybody; each guard for all but the app; the question about a missing user gone; a new table that refuses by a link to the user, and by a link to a template; a trigger that asks for a column which may stay empty; a table in another schema; a trigger on a session of the sign-in service; a table that goes on naming the user; one that takes one row for all users. Fifteen, all red. Three harmless new tables stay green: a parent with a text key, two links that need a person, a row that stays without a name.
+**Breaks, each applied alone on the throwaway stack, checked to have applied, and put back:** the live text; each half of the fix alone; each guard for everybody; each guard for all but the app; the question about a missing user gone; a new table that refuses by a link to the user, and by a link to a template; a trigger that asks for a column which may stay empty; a table in another schema; a trigger on a session of the sign-in service; one for a column that is empty; one for an optional link that is set; a table that goes on naming the user. Sixteen, all red. Three tables stop the check with what to do: one that takes one row for all users, a closed list of values, no primary key. Eight harmless new ones stay green: a parent with a text key, two links that need a person, two people who must differ, a row that stays without a name, a child of such a row, a parent that stays by one link and goes by another, a needed link to an empty list, names that need quotes. The twenty-eighth is the unbroken structure.

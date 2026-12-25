@@ -3,9 +3,9 @@ branch: delete-account-with-meals
 date: 2026-12-25
 plan: docs/plans/delete-account-with-meals.md
 blast_radius: platform
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
-verdict: pending
+verdict: converged
 ---
 
 # Plan-review record: an account with meals can be deleted again
@@ -29,3 +29,23 @@ Verdict needs-changes: P0 0, P1 0, P2 3, P3 9. The SQL: "right and needs no edit
 | P3-7 | Documents | The older test says what it pins; the order of the class list; the header's tag; one order of the two guards in both functions. The renamed copy of `weekly-report` in the first commit belongs to the deploy of 2026-12-25, whose files had no other branch to go in |
 | P3-8 | OI-753 misses the five tries an hour | Added |
 | P3-9 | A public repository names the fault | It is a fault, no weakness: nobody gains anything by it, and it is told as the user sees it |
+
+## Round 2 (2026-12-26, a new context-blind seat, with the finished diff at b40c3d3a2, on a throwaway stack)
+
+Verdict needs-changes: P0 0, P1 0, P2 3, P3 8. The SQL: "right and needs no edit", a second time, compared line by line and with migration 181's own check file, which answers "all ok" with the old and with the new bodies. The changes below touch the check and the documents, not the SQL.
+
+| # | Point | Answer |
+|---|---|---|
+| P2-1 | The optional columns are filled for both users, so a trigger for the empty case is not seen | Taken: one user with every column, one with the required ones only, both deleted through the sign-in service |
+| P2-2 | Optional links were never filled, and the plan said they were | Taken: they get the user's own row or the first row of a list |
+| P2-3 | Section 5 cannot be done at night as written | Taken: the project, the four values, the question to ask before and after, where to stop, which account does what, what to do when the tool refuses |
+| P3-1 | A rule over two people cannot be met | Taken: a second link names a second person, and `VALUES` wins for every column that is not the link itself |
+| P3-2 | A parent that stays by one link and goes by another makes a false red | Taken: a child hangs on the parent that goes, where there is one, and is expected to go or stay with it |
+| P3-3 | A needed link to an empty list stops the check | Taken: the list gets a made-up row |
+| P3-4 | Names that need quotes, and a table without a primary key | Taken: names come quoted from the database; without a key the check says so |
+| P3-5 | "The price" promises an alert that does not exist | Taken: silent to us until OI-753 is live; what GitHub sees is said as it is |
+| P3-6 | A second try after 429; the helper's `|| true`; which key the sign-in uses | The first two taken. The key: the job on GitHub signs in with it and is green |
+| P3-7 | Documents | Taken: the diagnosis is `fixed_in_code` until the apply; `e8a1c3` among the related ones; the correction in the older plan stands behind the false half-sentence; what a Google sign-in leaves is named in section 4. The renamed copy of `weekly-report` is named in the pull request |
+| P3-8 | The count line cannot fail | Taken: under nine in ten the check fails |
+
+From its last item: who watches until OI-753 is live is in section 3; one test account is no longer spent on the interface test alone, and a refusal stops the other two. Breaks after the rebuild: 28 cases, each as it should be.

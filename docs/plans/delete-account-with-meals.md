@@ -33,7 +33,7 @@ The depth guard goes, for it guards nothing. The question about a missing user s
 
 Why the role's name is enough: the sign-in service writes no meal, item or marker in any other statement than the cascade of a deleted user. Its other statements touch the `auth` tables, and the trigger that makes a new user's rows runs with the owner's rights. Nobody can become that role: not a signed-in user, not our server, not the owner (tried, five roles).
 
-**The price:** the name. If Supabase ever deletes users under another role, the fault is back for everybody with a meal, loudly (the deletion is refused). The check below deletes through the sign-in service, so it notices when GitHub's version of that service changes; the live one is noticed by the alert of OI-753.
+**The price:** the name, read from the live log on 2026-12-25. If Supabase ever deletes users under another role, the fault is back for everybody with a meal. The person sees it (the deletion is refused); we do not hear of it until the alert of OI-753 is live. GitHub's sign-in service changes only when somebody raises the version of the Supabase tool in the workflow, and then the check below notices; the live one is not watched by anything else. Until OI-753 is live, which comes before the store launch, only test accounts can meet it.
 
 **Weighed and not taken**
 
@@ -48,25 +48,39 @@ Why the role's name is enough: the sign-in service writes no meal, item or marke
 
 `scripts/ci/delete_account_check.py`, a step of the required job "Supabase Integration Tests" on every pull request. On the throwaway database with the live structure it
 
-1. signs two made-up users in and gives them a row in every table that hangs on a user, by every link, in every schema of ours, read from the structure (52 tables today): a new table is in without a line of code, and one whose columns refuse a plain value stops the check and says what it needs. The columns that may stay empty get a value too (365 of 383), for a trigger may ask for one;
+1. signs made-up users in and gives three of them a row in every table that hangs on a user, by every link, in every schema of ours, read from the structure (52 tables today): a new table is in without a line of code, and one whose columns refuse a plain value stops the check and says what it needs. One user gets a value in every column that may stay empty, links to other tables included (377 of 395 take one; fewer than nine in ten and the check fails); the other two get the required columns only. A trigger may act on either;
 2. shows the other side of the two functions, as the signed-in user and as our server: a food added raises the meal's revision, a meal taken away leaves its marker;
-3. deletes one user through the sign-in service, as `delete-account` does: 200, no row left that hangs on them, no table that names them anywhere (one that is meant to is entered in `MAY_NAME`, with the reason), a row that the structure keeps is there without a name, the other user has lost nothing;
-4. deletes the other one as the owner, as the SQL editor does.
+3. deletes the full and the bare user through the sign-in service, as `delete-account` does: 200, no row left that hangs on them, no table that names them anywhere (one that is meant to is entered in `MAY_NAME`, with the reason), each row went or stayed without a name as its link says, the third user has lost nothing;
+4. deletes the third one as the owner, as the SQL editor does.
 
-What it does not show: a trigger that acts on one particular value (a status, a number above a limit), and rows of the sign-in service that a password sign-in does not make (a second factor).
+The rows are written with triggers and links switched off, so they say nothing about what the app's own triggers make of a write. What the check does not show either: a trigger that acts on one particular value (a status, a number above a limit); two rows of one kind that matter to each other; and what a password sign-in does not make at the sign-in service (a second factor, the identity of a Google sign-in, which is how most people come in).
 
 `test/contracts/account_delete_with_meals_test.dart` says what stands in the newest text of the two functions; `test/contracts/ci_integration_job_on_pr_test.dart` that the step is there and cannot fail softly.
 
-**Breaks** (local, each alone, `docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md`): fifteen that must be red are red, among them the three faults the first review built and the first draft of the check let pass (a trigger that asks for an optional column, a table in another schema, a trigger on a session); three harmless new tables are green (a parent with a text key, two links that need a person, a row that stays without a name).
+**Breaks** (local, each alone, `docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md`): 28 cases. Sixteen faults are red, among them the five that the two reviews built and an earlier form of the check let pass (a trigger that asks for an optional column, a table in another schema, a trigger on a session; a trigger for the empty case, a trigger for an optional link). Three tables the check cannot fill stop it with a sentence that says what to do. Eight harmless new tables stay green, and so does the unbroken structure.
 
 ## 5. Order of the live step
 
+Project `dedsavbjuwgarrhphgnl`, confirmed before the first call. The two functions are told by the md5 of `prosrc`, which is the text between the `$$` with both line breaks:
+
+| Function | live now (migration 181) | after the apply (the draft) |
+|---|---|---|
+| `nutrition_log_items_rev_trg` | `1f8613db96e3b1ce2e801721c1b451d4` | `7fd734cd41906b24a4b4003ee0c7cc38` |
+| `nutrition_logs_tombstone_trg` | `96593e66b0a80e8ae930a85161a9049c` | `6629fa948761a9fa9cef6403d797ca4b` |
+
+```sql
+SELECT p.proname, md5(p.prosrc), p.prosecdef, p.proconfig, p.proacl::text, pg_get_userbyid(p.proowner) AS owner,
+  (SELECT string_agg(t.tgname || ' ' || t.tgenabled, ', ' ORDER BY t.tgname) FROM pg_trigger t WHERE t.tgfoid = p.oid) AS triggers,
+  (SELECT count(*) FROM pg_stat_activity WHERE state <> 'idle' AND pid <> pg_backend_pid() AND backend_type = 'client backend') AS others
+FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('nutrition_log_items_rev_trg', 'nutrition_logs_tombstone_trg') ORDER BY 1;
+```
+
 1. This branch green with the draft, two reviews, the code review.
 2. The founder's go for this one change.
-3. `sh scripts/mint_migration.sh account_delete_with_meals`; the draft goes byte for byte (`cmp`) into `supabase/migrations/<n>_account_delete_with_meals.sql`; before it: `md5(prosrc)` of the two functions live equals that of migration 181's bodies, their three triggers are on (`tgenabled` = `O`), nothing else is running.
-4. `apply_migration` with that text. No lock on a table (measured: a write to an item while the change was open took 1 ms). A write at that second may meet the old text in one trigger and the new one in the next; for a user both do the same. PostgREST reads the structure again, as after every change of a function.
-5. After it: `md5(prosrc)` of both functions equals the file's bodies, `prosecdef` false, `proconfig` `search_path=public`, `proacl` and the triggers as before. Then, with one of the three test accounts that were refused, over the app's own interface: a food added raises the meal's revision by one, a meal taken away leaves its marker. Then the three delete themselves through the app's function: 200 three times, no row left.
-6. Same commit: the migration, `backups/applied_migrations.json`, the draft deleted, the migration's row in `docs/sot_registry.yaml` (concept `nutrition_slot_sync`), OI-752 closed.
+3. `sh scripts/mint_migration.sh account_delete_with_meals`; the draft goes byte for byte (`cmp`) into `supabase/migrations/<n>_account_delete_with_meals.sql`. The question above: both md5 of the middle column, `prosecdef` false, `proconfig` `search_path=public`, triggers `O`; the whole answer is kept for step 5. **Another md5: stop**, somebody changed the functions, nothing is applied.
+4. `apply_migration` with that text, as one call. If the tool refuses it, the founder pastes the file into the SQL editor of the dashboard. No lock on a table (measured: a write to an item while the change was open took 1 ms). A write at that second may meet the old text in one trigger and the new one in the next; for a user both do the same. PostgREST reads the structure again, as after every change of a function.
+5. The question again: both md5 of the right column, everything else as kept in step 3. **Otherwise the way back.** Then the three test accounts of 2026-12-25 that were refused (their names and sign-ins are not in the repository). The first one, over the app's own interface: a food added raises the meal's revision by one, a meal taken away leaves its marker; it logs a meal again, so that it still is an account with meals, and deletes itself through the app's function: 200, no row left. **A refusal: stop**; the other two are not tried, for every try erases files and counts against the five an hour (OI-753). Then the second and the third.
+6. Same commit: the migration, `backups/applied_migrations.json` (its `cloud_version` read with `list_migrations`), the draft deleted, the migration's row in `docs/sot_registry.yaml` (concept `nutrition_slot_sync`), the diagnosis `fixed`, OI-752 closed. `supabase/local/live_structure.sql` stays: the local database applies this migration after it.
 
 **Way back:** the text at the end of the file. It brings the fault back and nothing else; only on the founder's word.
 
@@ -78,3 +92,4 @@ What it does not show: a trigger that acts on one particular value (a status, a 
 ## 7. Reviews
 
 **Plan review 1** (2026-12-26, with the draft; 3 P2, 9 P3; `docs/plan-reviews/delete-account-with-meals.md`). The change itself stood. Two of the reasons in section 3 were wrong and are corrected; the check is wider and says what it does not show.
+**Plan review 2** (2026-12-26, with the finished diff on a throwaway stack; 3 P2, 8 P3). The SQL again: no edit. Two faults the wider check still let pass and four harmless tables it refused: rebuilt with a full and a bare user. Section 5 holds the values, the question and the points where to stop.

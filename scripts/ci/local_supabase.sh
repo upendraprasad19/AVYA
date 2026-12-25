@@ -105,7 +105,7 @@ PY
 last_lines() {
   local part
   for part in "$@"; do
-    echo "== the last lines of $part"; docker logs --tail 25 "supabase_${part}_avya-ci" 2>&1 | sed -E 's/(eyJ|sb_(secret|publishable)_)[A-Za-z0-9._-]+/***/g' | cut -c1-300
+    echo "== the last lines of $part"; docker logs --tail 25 "supabase_${part}_avya-ci" 2>&1 | sed -E 's/(eyJ|sb_(secret|publishable)_)[A-Za-z0-9._-]+/***/g' | cut -c1-300 || true
   done
 }
 
