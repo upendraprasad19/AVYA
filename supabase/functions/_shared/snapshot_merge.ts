@@ -26,3 +26,22 @@ export function mergeSnapshotJson(
 ): Record<string, unknown> {
   return { ...(existing ?? {}), ...incoming };
 }
+
+/** What the nightly chat summary (`rolling-context`) writes into the day's row, and nobody else does. */
+const NIGHT_KEYS = ["fitness_summary", "fitness_summary_updated_at", "messages_summarized", "messages_kept"];
+
+/**
+ * [incoming] from an app without the night's keys. A build of before 2026-09-21 sends its own, older copy of the
+ * summary, and `incoming` wins the merge: the next night would go on from that copy (OI-748).
+ */
+export function withoutNightKeys(incoming: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(incoming).filter(([k]) => !NIGHT_KEYS.includes(k)));
+}
+
+/** The day's row after an app's push. [existing] is null only when there is no row, never when it could not be read. */
+export function mergePush(
+  existing: Record<string, unknown> | null | undefined,
+  push: Record<string, unknown>,
+): Record<string, unknown> {
+  return mergeSnapshotJson(existing, withoutNightKeys(push));
+}

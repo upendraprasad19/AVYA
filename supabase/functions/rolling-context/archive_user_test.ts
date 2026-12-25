@@ -16,7 +16,7 @@ Deno.env.set("SUPABASE_URL", "https://example.supabase.co");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
 Deno.env.set("DISABLE_GEMINI_FAILURE_ALERT", "true");
 
-const { archiveUser, batchOf, troubleOf, BATCH_MAX_CHARS, MIN_SUMMARY_CHARS } =
+const { archiveUser, batchOf, archiveAll, isFailedNight, troubleOf, BATCH_MAX_CHARS, MIN_SUMMARY_CHARS } =
   await import("./index.ts");
 
 // deno-lint-ignore no-explicit-any
@@ -94,6 +94,7 @@ class Db {
       order: (c: string, o: { ascending: boolean }) => (orders.push([c, o.ascending]), q),
       range: (a: number, b: number) => (range = [a, b], q),
       limit: (n: number) => (range = [0, n - 1], q),
+      is: (c: string, _v: null) => (where.push((r) => at(r, c) == null), q),
       not: (c: string, _op: "is", _v: null) => (where.push((r) => at(r, c) != null), q),
       single: () => (one = "one", q),
       maybeSingle: () => (one = "maybe", q),
@@ -160,6 +161,8 @@ async function night(
     snapshots?: Row[];
     fault?: Fault;
     summary?: string | null;
+    /** No model will read the chat; "last": the first one was busy, and only the one after it refused. */
+    blocked?: true | "last";
     embed?: (t: string) => number[] | null;
   } = {},
 ): Promise<Night> {
@@ -186,8 +189,16 @@ async function night(
       chat: ((a: any) => {
         db.log.push("chat");
         prompts.push(a);
-        const content = o.summary === undefined ? GOOD : o.summary;
-        return Promise.resolve({ content, lastError: content ? null : "x", attemptStatuses: [] });
+        const content = o.blocked ? null : o.summary === undefined ? GOOD : o.summary;
+        const lastError = content
+          ? null
+          : o.blocked
+          ? { status: null, message: "no candidate (finishReason=blocked:PROHIBITED_CONTENT)" }
+          : { status: 503, message: "overloaded" };
+        const attemptStatuses = [{ model: "m", status: lastError?.status ?? null }];
+        // geminiChat sets deterministicFailure from the last attempt alone.
+        const deterministicFailure = o.blocked !== undefined;
+        return Promise.resolve({ content, lastError, attemptStatuses, deterministicFailure, refusedByAll: o.blocked === true });
         // deno-lint-ignore no-explicit-any
       }) as any,
     },
@@ -518,6 +529,71 @@ Deno.test("the log row: nothing for a clean run, else counts by kind and no user
   );
 });
 
+// ── OI-747: a chat the model will not read, and a night the database spoils ──
+
+Deno.test("a refused chat on a full batch: its kept turns go, the stored summary stays, and the next night has other turns", async () => {
+  const rows = turns(90, (i) => ({ ai_response: `answer ${i} ` + "x".repeat(900) }));
+  const before = [{ user_id: U, snapshot_date: "2026-12-23", snapshot_json: { fitness_summary: GOOD } }];
+  const n = await night(rows, { blocked: true, snapshots: before, embed: (t) => t.includes("question 7\n") ? null : [1] });
+  assertEquals([n.result.state, n.result.embedFailed, n.day], ["answer_blocked", 1, undefined]);
+  assertEquals(n.db.tables.user_daily_snapshots, before);
+  const gone = 90 - n.left.length;
+  assert(gone > 20 && gone < 50, `${gone}`);
+  assertEquals(n.left, ["t007", ...ids(gone + 1, 90)]);
+  assertEquals(n.db.tables.memory_embeddings.length, gone);
+  const next = await night(n.db.tables.ai_coach_interactions, { snapshots: before });
+  assert(next.prompts[0].userPrompt.includes(`question ${gone + 1}\n`));
+  assertEquals(next.result.state, "archived");
+});
+
+Deno.test("one model busy and the other one refusing is an outage: a full batch stays, and the alert comes", async () => {
+  Deno.env.delete("DISABLE_GEMINI_FAILURE_ALERT");
+  try {
+    const n = await night(turns(90, (i) => ({ ai_response: `answer ${i} ` + "x".repeat(900) })), { blocked: "last" });
+    assertEquals([n.result.state, n.left.length, n.db.tables.alerts.length], ["no_answer", 90, 1]);
+    assertEquals(n.db.tables.user_daily_snapshots, []);
+  } finally {
+    Deno.env.set("DISABLE_GEMINI_FAILURE_ALERT", "true");
+  }
+});
+
+Deno.test("a refused chat that is all there is waits: nothing is stored and nothing goes", async () => {
+  const n = await night(turns(60), { blocked: true });
+  assertEquals([n.result.state, n.prompts.length], ["answer_blocked", 1]);
+  nothingHappened(n, 60);
+});
+
+Deno.test("an outage raises the alert, by its own source and with what the model said; a refusal raises none", async () => {
+  Deno.env.delete("DISABLE_GEMINI_FAILURE_ALERT");
+  try {
+    const out = await night(turns(60), { summary: null });
+    assertEquals(out.result.state, "no_answer");
+    nothingHappened(out, 60);
+    const [alert, ...more] = out.db.tables.alerts;
+    assertEquals([alert.source, alert.severity, more.length], ["rolling_context_gemini_exhausted", "critical", 0]);
+    const { endpoint, status, message, attempt_statuses } = alert.context_json;
+    assertEquals([endpoint, status, message], ["rolling_context_summarize", 503, "overloaded"]);
+    assertEquals(attempt_statuses, [{ model: "m", status: 503 }]);
+    assertEquals((await night(turns(60), { blocked: true })).db.tables.alerts, undefined);
+  } finally {
+    Deno.env.set("DISABLE_GEMINI_FAILURE_ALERT", "true");
+  }
+});
+
+Deno.test("a night is failed when the database refused everybody; one who was served, or what the model did, is none", () => {
+  // deno-lint-ignore no-explicit-any
+  const of = (...states: string[]) => isFailedNight(states.map((state) => ({ state, embedFailed: 1, deleteFailed: 0 })) as any);
+  const faults = ["read_failed", "earlier_read_failed", "store_failed", "threw"];
+  for (const s of faults) assertEquals([of(s), of(s, s), of(s, "archived"), of("skipped", s)], [true, true, false, false], s);
+  assertEquals(of(...faults), true);
+  for (const s of ["archived", "skipped", "no_answer", "answer_blocked", "summary_refused"]) assertEquals(of(s), false, s);
+  assertEquals(of(), false);
+  // Every summary stored and no delete done: the chat would grow for ever, and the same turns be read every night.
+  const kept = { state: "archived", embedFailed: 0, deleteFailed: 1 } as const;
+  const served = { ...kept, deleteFailed: 0 };
+  assertEquals([isFailedNight([kept]), isFailedNight([kept, { ...served, state: "threw" }]), isFailedNight([kept, served])], [true, true, false]);
+});
+
 // ── AS6b-2b: the summary carries on ─────────────────────────────────────────
 
 const day = (date: string, summary: unknown, user = U): Row => ({
@@ -673,9 +749,29 @@ Deno.test("carry: a long summary is stored to its last whole sentence", async ()
   assertEquals((await night(turns(60), { summary: long })).day!.snapshot_json.fitness_summary, "One more fact. ".repeat(106).trim());
 });
 
+Deno.test("the users of a night: the longest chat first, and one user's throw is counted and stops nobody", async () => {
+  const users = [["a", 60], ["b", 200], ["e", 60], ["c", 51], ["d", 75], ["f", 60]].map(([user_id, msg_count]) => ({ user_id, msg_count })) as {
+    user_id: string;
+    msg_count: number;
+  }[];
+  const asked: string[] = [];
+  const results = await archiveAll(users, (id) => {
+    asked.push(id);
+    return id === "b" ? Promise.reject(new Error("boom")) : Promise.resolve({ state: "archived", embedFailed: 1, deleteFailed: 0 });
+  });
+  // Equal ones in the order they came in, and the list itself is left as it is.
+  assertEquals(asked, ["b", "d", "a", "e", "f", "c"]);
+  assertEquals(users.map((u) => u.user_id), ["a", "b", "e", "c", "d", "f"]);
+  assertEquals(results.map((r) => r.state), ["threw", "archived", "archived", "archived", "archived", "archived"]);
+  assertEquals([troubleOf(results), isFailedNight(results)], ["threw 1, embed_failed 5 (6 users)", false]);
+  assertEquals(await archiveAll([], () => Promise.reject(new Error("nobody"))), []);
+});
+
 // serve() stands behind import.meta.main, so the handler cannot be called here.
-Deno.test("the run hands its trouble to the cron log, and one user's throw is counted, not thrown", async () => {
-  const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url))).replace(/\s+/g, " ");
-  assert(src.includes('await logCronEnd(logId, "success", { httpStatus: 200, errorSummary: troubleOf(results), });'));
-  assert(src.includes('results.push({ state: "threw", embedFailed: 0, deleteFailed: 0 });'));
+Deno.test("the run archives its users and hands their trouble to the cron log", async () => {
+  const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url))).replace(/\/\/ .*$/gm, "").replace(/\s+/g, " ");
+  assert(src.includes("const results = await archiveAll(usersToProcess, (id) => archiveUser(supabaseClient, id, snapshotDate));"));
+  // A night with nobody to do is a good one: eight days without a success are an alert.
+  assert(src.includes('if (usersToProcess.length === 0) { await logCronEnd(logId, "success", { httpStatus: 200 });'));
+  assert(src.includes('await logCronEnd(logId, isFailedNight(results) ? "failed" : "success", { httpStatus: 200, errorSummary: troubleOf(results), });'));
 });
