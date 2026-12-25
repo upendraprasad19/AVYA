@@ -64,6 +64,7 @@ const List<String> kTrackedArtifacts = [
   // OI-742: their rules moved to topic files; tracked so the general file does not fill up again.
   'lib/features/nutrition/CLAUDE.md',
   'lib/features/home/CLAUDE.md',
+  'lib/features/profile/CLAUDE.md',
 ];
 
 const String kBaselinePath = 'backups/context_artifact_sizes.json';

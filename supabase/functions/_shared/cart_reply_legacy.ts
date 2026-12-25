@@ -4,7 +4,7 @@
 // DISABLE_CART_REPLY_SHAPE_RULE is exactly "true". Imported ONLY by
 // _shared/cart_reply.ts (pinned) and NOT scanned by the snapshot-path forcing
 // test: it names the old reply keys the screen never read. Removal: with the
-// switch (see supabase/functions/CLAUDE.md, cart_auditor_reply_shape).
+// switch (see supabase/functions/.claude/rules/food.md, cart_auditor_reply_shape).
 
 export const CART_PROMPT_OLD =
   `You are a nutrition expert with deep knowledge of Indian grocery products. Analyse this grocery cart, receipt, or shopping screenshot carefully. Identify all food/grocery items visible and return ONLY a JSON object (no markdown, no code block) in this exact format:

@@ -1,0 +1,25 @@
+---
+paths:
+  - "providers/train_provider.dart"
+  - "repositories/workout_repository.dart"
+  - "screens/active_workout/exercise_picker_sheet.dart"
+  - "screens/active_workout/swap_sheets.dart"
+  - "screens/template_builder_screen.dart"
+  - "screens/train/collapsible_section.dart"
+  - "screens/train/schedule_template.dart"
+  - "screens/train/screen.dart"
+  - "screens/train/templates_section.dart"
+  - "screens/train/your_exercises_section.dart"
+  - "widgets/create_custom_exercise_sheet.dart"
+  - "widgets/exercise_card.dart"
+---
+
+# Templates and custom exercises
+
+## Single-source-of-truth contracts
+
+| Concept | Writer | Reader |
+|---|---|---|
+| `workout_templates` | `WorkoutWriteService.upsertTemplate` / `deleteTemplate` (PRO). OI-252: identity is `newTemplateKey()`'s client-minted UUID, minted once at create; delete is a rename-on-delete tombstone (migration 145), not a row drop. **A template is ONE day (Landing 2b, `9d4e1b`):** the coach's `WorkoutRepository.createTemplate` writes each day of a split as its own template (`<name> - <dayName>`) through `upsertTemplate`, `created_at` one millisecond apart, and deletes what it wrote if a later day's write fails; no `group_*` field exists. **One name once** (`lib/core/services/template_names.dart` `TemplateNames.takenBy`, key `exerciseDuplicateKey`): the Builder (`saveRefusal`, before `_isSaving`; an edit that keeps its name always saves) and the coach's create show the same sentence. The first delete on a device used to fail after its local delete (`PendingTemplateDeletes` mutated a `const []`, OI-270); fixed with this landing. | `template_builder_screen`, `screens/train/screen.dart` template picker; `TemplatesNotifier.build` and the coach snapshot's `saved_templates` both list through `templatesInLibraryOrder` (oldest first, then name). Tests `test/contracts/coach_template_one_rule_behavioral_test.dart`, `test/train/templates_order_test.dart`, `test/train/template_builder_name_guard_test.dart`, `test/sync/pending_template_deletes_fresh_box_test.dart`. |
+| `custom_exercises_mutations` | `WorkoutWriteService.upsertCustomExercise`. **CREATE has one path: `WorkoutRepository.createCustomExercise`** — the AI tool AND `CreateCustomExerciseSheet` both call it (diagnose `d5c2e8`; the sheet used a raw `customBox.put`, skipping the duplicate guard, the 60-char cap and the writer stamps). Never put a custom row from a widget. **One name once (f2a6c8, founder 2026-11-25):** a name the exercise list holds (its name or an older name in `name_aliases`), or any of the user's exercises, is refused with `duplicate_name` before the write (`ExerciseRepository.isNameTaken`); the sheet shows the message and stays open, the coach tool says the same words. Exact match only, ignoring case, extra or non-breaking spaces and curly apostrophes (`exerciseDuplicateKey`; the log identity `exerciseNameKey` is unchanged), so a longer or shorter name creates. Every hand-pick list shows every row (81a2dd), so the message says to search the name, and no row is exempt from the guard. A NEW create door goes through `createCustomExercise`. **Delete (founder 2026-12-10, plan `docs/plans/custom-exercise-delete.md`):** the edit sheet's `DELETE EXERCISE` (confirm dialog; an approved exercise shows `Approved for the community. It cannot be deleted.` and no button) calls `WorkoutRepository.deleteCustomExercise`. NO cascade: templates, planned days, a live session and logs keep the name as a plain exercise (their rows carry their own `logging_type`); the pickers stop offering it; creating the name again reconnects it. The sheet's edit passes `mustExist: true` and one in-flight flag covers SAVE and DELETE. The sheet reads the approved flag only through `customExerciseLocked` (the literal stays out of its source, pinned). Writer, sync and the approved-flag rules: `lib/core/services/CLAUDE.md` rows `custom_exercise_delete`, `custom_exercise_approved_flag`. | `swap_picker_sheet`, exercise pickers. |
+| `custom_exercise_default_bounds` (number-field 3c-2d, `9b4f2e`; SoT `train_number_field_bounds`) | `kCustomExerciseDefaultBounds` (`lib/core/services/custom_exercise_rules.dart`, pure, with `customExerciseDefaultsError` / `customRepsTextError`): sets 1-10, reps 1-60 (= `kLogRepsMax`, OI-689), duration 5-3600 s, the coach tool's own numbers (rule 25, `custom_exercise_bounds_parity_test.dart`, coach-one-rule `test:` row). `createCustomExercise` refuses out-of-range defaults with `invalid_input` for BOTH doors. | `create_custom_exercise_sheet.dart` checks `customExerciseDefaultsError(old, edited)` first (create: against `{}`; edit: CHANGED fields only, so a legacy 12-set row saves when untouched) and shows every create refusal INSIDE the sheet, never a snackbar. Sets `WardNumberInput` 2.0 (`3 if empty`), duration 4.0 (`30 s if empty`), reps `CustomRepsInputFormatter` (N / N-M, 2 digits each, a legacy longer value keeps its count) with the line `Logged sets allow up to 60`. Tests `custom_exercise_defaults_bounds_behavioral_test.dart`, `test/features/train/custom_exercise_sheet_bounds_test.dart`. |
