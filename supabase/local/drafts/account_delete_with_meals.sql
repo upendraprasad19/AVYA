@@ -1,7 +1,7 @@
 -- Intent: Let an account that holds logged meals be deleted again: the two trigger functions on nutrition_logs and nutrition_log_items step aside for the sign-in service's own role (OI-752).
 -- Destructive?: no   -- two CREATE OR REPLACE FUNCTION with one early return each; no table, row, grant, policy or trigger changes.
 -- Rollback strategy: inline   -- the bodies of migration 181 stand at the end of this file
--- Linked diagnose-doc: docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md
+-- Linked diagnose-doc: c752d4   -- docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md
 
 -- ---------------------------------------------------------------------
 -- Plan docs/plans/delete-account-with-meals.md.
@@ -15,8 +15,9 @@
 -- answered 42501 and stayed. Its guard "pg_trigger_depth() > 1" is never true in a
 -- cascade and goes.
 --
--- Both keep the caller's rights. With the owner's rights a signed-in user's write to an
--- item would raise the revision of any meal row its log_id names, past that row's policy.
+-- Both keep the caller's rights. With the owner's rights the deletion would work too, but
+-- every user's write would then run past the policies of nutrition_logs, for the sake of
+-- one statement of one role that has nothing to do here.
 -- ---------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.nutrition_log_items_rev_trg()
@@ -57,17 +58,17 @@ SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN
-  IF coalesce(current_setting('app.nutrition_rpc', true), '') = 'on' THEN
-    RETURN NULL;
-  END IF;
   -- An account is being deleted: the sign-in service does that under its own role,
   -- which may neither read nor write our tables. The rows go with their user, so
   -- there is no other device to tell. That role touches meals at no other time.
   IF current_user = 'supabase_auth_admin' THEN
     RETURN NULL;
   END IF;
-  -- The same from any role that may read users (the SQL editor): the marker's link
-  -- to a user who is gone would fail.
+  IF coalesce(current_setting('app.nutrition_rpc', true), '') = 'on' THEN
+    RETURN NULL;
+  END IF;
+  -- An account deleted by a role that may read users (the SQL editor): the marker's
+  -- link to a user who is gone would fail.
   IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = OLD.user_id) THEN
     RETURN NULL;
   END IF;

@@ -723,7 +723,7 @@ jobs:
       - name: The reload in one statement returns what the reads return
         run: bash scripts/ci/local_supabase.sh bundle
       # OI-752. The sign-in service deletes under its own role: only this shows that every table lets a user go.
-      - name: An account with a row in every table can be deleted
+      - name: An account with a row in every table that hangs on a user can be deleted
         run: bash scripts/ci/local_supabase.sh delete
 
   # ── Build Gate: Verify APK compiles ─────────────────────────────

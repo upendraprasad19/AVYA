@@ -6,7 +6,7 @@
 #                               check the columns against backups/live_schema_columns.json
 #                               (and supabase/local/drafts/, see there)
 #   local_supabase.sh bundle    the reload in one statement against its reads (restore_bundle_check.py)
-#   local_supabase.sh delete    an account with a row in every table can be deleted (delete_account_check.py)
+#   local_supabase.sh delete    an account with a row in every table that hangs on a user can be deleted (delete_account_check.py)
 #   local_supabase.sh user      create the QA user and print KEY=value lines for the tests
 # Holds no live secret and needs no login.
 set -euo pipefail
@@ -105,7 +105,7 @@ PY
 last_lines() {
   local part
   for part in "$@"; do
-    echo "== the last lines of $part"; docker logs --tail 25 "supabase_${part}_avya-ci" 2>&1 | cut -c1-300 | grep -viE 'key|secret|eyJ' || true
+    echo "== the last lines of $part"; docker logs --tail 25 "supabase_${part}_avya-ci" 2>&1 | sed -E 's/(eyJ|sb_(secret|publishable)_)[A-Za-z0-9._-]+/***/g' | cut -c1-300
   done
 }
 

@@ -101,6 +101,8 @@ void main() {
     expect(RegExp(r'SECURITY INVOKER').allMatches(_sql()).length, 7);
   });
 
+  // As migration 181 was written. The newest text of the two delete-side functions stands in
+  // account_delete_with_meals_test.dart: the guard by depth never fired in a cascade and goes (OI-752).
   test('the delete trigger keeps both guards; the triggers sort after the '
       'redundant-update suppression', () {
     final sql = _sql();

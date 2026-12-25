@@ -21,7 +21,7 @@ Whoever has ever logged a meal cannot delete their account. The app says that it
 
 ## 3. The change
 
-Both functions begin with
+Both functions begin, before anything else, with
 
 ```sql
 IF current_user = 'supabase_auth_admin' THEN
@@ -31,14 +31,16 @@ END IF;
 
 The depth guard goes, for it guards nothing. The question about a missing user stays: it is what lets the owner delete an account from the SQL editor. Two `CREATE OR REPLACE FUNCTION`, no table, row, right, policy or trigger is touched. The text waits in `supabase/local/drafts/account_delete_with_meals.sql`; the bodies of migration 181 stand at its end as the way back.
 
-Why the role's name is enough: the sign-in service writes no meal, item or marker in any other statement than the cascade of a deleted user. Its other statements touch the `auth` tables, and the trigger that makes a new user's rows runs with the owner's rights.
+Why the role's name is enough: the sign-in service writes no meal, item or marker in any other statement than the cascade of a deleted user. Its other statements touch the `auth` tables, and the trigger that makes a new user's rows runs with the owner's rights. Nobody can become that role: not a signed-in user, not our server, not the owner (tried, five roles).
+
+**The price:** the name. If Supabase ever deletes users under another role, the fault is back for everybody with a meal, loudly (the deletion is refused). The check below deletes through the sign-in service, so it notices when GitHub's version of that service changes; the live one is noticed by the alert of OI-753.
 
 **Weighed and not taken**
 
 | Instead | Why not |
 |---|---|
-| Owner's rights for the two functions | The item function updates the meal that `log_id` names. With the owner's rights a signed-in user could raise the revision of a stranger's meal and empty its `entries` by writing an item with that id: the item's own policy checks the item, not that update |
-| Rights on our tables for the sign-in service's role | A platform role gets rights it has no other use for, and the marker's insert would then fail on the link to the user who is gone |
+| Owner's rights for the two functions | Works too (measured), and needs no role's name. But then every user's write to a meal's item runs past the policies of `nutrition_logs`, held only by the policy of the item (today it does hold: a stranger's `log_id` is refused before the trigger runs), for the sake of one statement of one role that has nothing to do in these functions. The first draft of this plan said that a user could reach a stranger's meal this way: wrong, corrected after the first review |
+| Rights on our tables for the sign-in service's role | Works too (measured: the question about the missing user comes before the marker's insert). But a platform role gets rights on the users and their meals that it has no other use for, and a new table with such a trigger would need the same again |
 | `delete-account` deletes the meals first | A second place that must know the order; every other way to delete a user stays broken |
 | `pg_trigger_depth() >= 1` | True for every trigger: nobody would leave a marker again |
 
@@ -46,22 +48,24 @@ Why the role's name is enough: the sign-in service writes no meal, item or marke
 
 `scripts/ci/delete_account_check.py`, a step of the required job "Supabase Integration Tests" on every pull request. On the throwaway database with the live structure it
 
-1. gives two made-up users a row in every table that hangs on a user, by every link, read from the structure (52 tables today): a new table is in without a line of code, and one whose columns refuse a plain value stops the check until it has one;
+1. signs two made-up users in and gives them a row in every table that hangs on a user, by every link, in every schema of ours, read from the structure (52 tables today): a new table is in without a line of code, and one whose columns refuse a plain value stops the check and says what it needs. The columns that may stay empty get a value too (365 of 383), for a trigger may ask for one;
 2. shows the other side of the two functions, as the signed-in user and as our server: a food added raises the meal's revision, a meal taken away leaves its marker;
-3. deletes one user through the sign-in service, as `delete-account` does: 200, no row left that hangs on them, no table that names them anywhere, a row that the structure keeps is there without a name, the other user has lost nothing;
+3. deletes one user through the sign-in service, as `delete-account` does: 200, no row left that hangs on them, no table that names them anywhere (one that is meant to is entered in `MAY_NAME`, with the reason), a row that the structure keeps is there without a name, the other user has lost nothing;
 4. deletes the other one as the owner, as the SQL editor does.
+
+What it does not show: a trigger that acts on one particular value (a status, a number above a limit), and rows of the sign-in service that a password sign-in does not make (a second factor).
 
 `test/contracts/account_delete_with_meals_test.dart` says what stands in the newest text of the two functions; `test/contracts/ci_integration_job_on_pr_test.dart` that the step is there and cannot fail softly.
 
-**Breaks** (local, each alone, checked to have applied): the live text (red at the deletion), the marker half alone, the item half alone (both red at the deletion), the item guard for everybody and for all but the app (red at the revision), the marker guard for everybody and for all but the app (red at the marker), the question about a missing user gone (red at the owner's deletion), a new table that refuses a deletion by a link to the user, and one by a link to a template (red at the deletion). Ten of ten. A new table that keeps its row without a name is green, as it should be.
+**Breaks** (local, each alone, `docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md`): fifteen that must be red are red, among them the three faults the first review built and the first draft of the check let pass (a trigger that asks for an optional column, a table in another schema, a trigger on a session); three harmless new tables are green (a parent with a text key, two links that need a person, a row that stays without a name).
 
 ## 5. Order of the live step
 
 1. This branch green with the draft, two reviews, the code review.
 2. The founder's go for this one change.
-3. `sh scripts/mint_migration.sh account_delete_with_meals`; the draft goes byte for byte (`cmp`) into `supabase/migrations/<n>_account_delete_with_meals.sql`; before it: the two functions live equal migration 181's (`pg_get_functiondef`), nothing else is running.
-4. `apply_migration` with that text. No lock on a table; a request that runs at that second ends with the old text.
-5. After it: both functions live equal the file, `prosecdef` false, `proconfig` `search_path=public`, the rights unchanged. Then the three test accounts that were refused delete themselves through the app's function: 200 three times, no row left.
+3. `sh scripts/mint_migration.sh account_delete_with_meals`; the draft goes byte for byte (`cmp`) into `supabase/migrations/<n>_account_delete_with_meals.sql`; before it: `md5(prosrc)` of the two functions live equals that of migration 181's bodies, their three triggers are on (`tgenabled` = `O`), nothing else is running.
+4. `apply_migration` with that text. No lock on a table (measured: a write to an item while the change was open took 1 ms). A write at that second may meet the old text in one trigger and the new one in the next; for a user both do the same. PostgREST reads the structure again, as after every change of a function.
+5. After it: `md5(prosrc)` of both functions equals the file's bodies, `prosecdef` false, `proconfig` `search_path=public`, `proacl` and the triggers as before. Then, with one of the three test accounts that were refused, over the app's own interface: a food added raises the meal's revision by one, a meal taken away leaves its marker. Then the three delete themselves through the app's function: 200 three times, no row left.
 6. Same commit: the migration, `backups/applied_migrations.json`, the draft deleted, the migration's row in `docs/sot_registry.yaml` (concept `nutrition_slot_sync`), OI-752 closed.
 
 **Way back:** the text at the end of the file. It brings the fault back and nothing else; only on the founder's word.
@@ -70,3 +74,7 @@ Why the role's name is enough: the sign-in service writes no meal, item or marke
 
 - `delete-account` erases the user's files and cancels their subscription before the step that failed, and a refusal is reported to nobody: OI-753, with a function deploy of its own.
 - Who was refused since 23 November is not known: `account_deletion_log` holds successes only. The app is in no store and every account is a test account.
+
+## 7. Reviews
+
+**Plan review 1** (2026-12-26, with the draft; 3 P2, 9 P3; `docs/plan-reviews/delete-account-with-meals.md`). The change itself stood. Two of the reasons in section 3 were wrong and are corrected; the check is wider and says what it does not show.

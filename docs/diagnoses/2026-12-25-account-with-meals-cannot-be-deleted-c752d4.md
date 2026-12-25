@@ -29,11 +29,11 @@ cross_account_guard: "the two functions keep the caller's rights, so no policy i
 provider_invalidations: none.
 telemetry_op_types: none.
 forbidden_patterns_checked: >
-  No owner's rights for a trigger that updates another table; no table rights for the sign-in service's role; no secret and no user's id in the check's output beyond made-up ones; the check refuses any address but this machine.
+  Neither the owner's rights for the two functions nor table rights for the sign-in service's role (both would work, and give more than one statement needs); no secret and no user's id in the check's output beyond made-up ones; the check refuses any address but this machine.
 proposed_fix: >
   Both functions step aside for current_user = 'supabase_auth_admin' before they touch a table; the depth guard, which never fires in a cascade (the depth is 1 there), goes. Two CREATE OR REPLACE FUNCTION. Rejected: owner's rights, rights for the role, deleting the meals in the Edge Function; reasons in docs/plans/delete-account-with-meals.md section 3.
 regression_test_planned: >
-  scripts/ci/delete_account_check.py in the required CI job on a throwaway Supabase with the live structure: a row in every table that hangs on a user (52, read from the structure), deleted through the sign-in service; the two triggers for the user and for our server; the owner's deletion. test/contracts/account_delete_with_meals_test.dart pins the newest text of the functions, ci_integration_job_on_pr_test.dart the step. Ten breaks, ten red: see below.
+  scripts/ci/delete_account_check.py in the required CI job on a throwaway Supabase with the live structure: a row in every table that hangs on a user (52, read from the structure; the optional columns filled too, both users signed in), deleted through the sign-in service; the two triggers for the user and for our server; the owner's deletion. test/contracts/account_delete_with_meals_test.dart pins the newest text of the functions, ci_integration_job_on_pr_test.dart the step. Fifteen breaks, fifteen red: see below.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "delete_account_screen.dart shows a general error for the 500 and changes nothing locally; no app code is changed. That it reports nothing is OI-753." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "server only; the app clears its boxes after a success alone." }
@@ -59,4 +59,4 @@ The front matter holds the facts, `docs/plans/delete-account-with-meals.md` the 
 
 **Why nothing had shown it.** The migration was checked as the owner of the database, who may read and write everything. The one step that would have found it, a throwaway user deleted through the sign-in service, stood in the check's file as a step "by hand", and nobody wrote down that it was done. The guard for the cascade had a comment that sounded right and was never true.
 
-**Breaks, each applied alone on the throwaway stack, checked to have applied, and put back:** the live text; each half of the fix alone; each guard for everybody; each guard for all but the app; the question about a missing user gone; a new table that refuses by a link to the user, and by a link to a template. Ten, all red. A new table that keeps its row without a name stays green.
+**Breaks, each applied alone on the throwaway stack, checked to have applied, and put back:** the live text; each half of the fix alone; each guard for everybody; each guard for all but the app; the question about a missing user gone; a new table that refuses by a link to the user, and by a link to a template; a trigger that asks for a column which may stay empty; a table in another schema; a trigger on a session of the sign-in service; a table that goes on naming the user; one that takes one row for all users. Fifteen, all red. Three harmless new tables stay green: a parent with a text key, two links that need a person, a row that stays without a name.
