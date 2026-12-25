@@ -53,11 +53,11 @@ Why the role's name is enough: the sign-in service writes no meal, item or marke
 3. deletes the full and the bare user through the sign-in service, as `delete-account` does: 200, no row left that hangs on them, no table that names them anywhere (one that is meant to is entered in `MAY_NAME`, with the reason), each row went or stayed without a name as its link says, the third user has lost nothing;
 4. deletes the third one as the owner, as the SQL editor does.
 
-The rows are written with triggers and links switched off, so they say nothing about what the app's own triggers make of a write. What the check does not show either: a trigger that acts on one particular value (a status, a number above a limit); two rows of one kind that matter to each other; and what a password sign-in does not make at the sign-in service (a second factor, the identity of a Google sign-in, which is how most people come in).
+The rows are written with triggers and links switched off, so they say nothing about what the app's own triggers make of a write. What the check does not show either: a trigger that acts on one particular value (a status, a number above a limit); two rows of one kind that matter to each other; what a password sign-in does not make at the sign-in service (a second factor, the identity of a Google sign-in, which is how most people come in); and the function `delete-account` itself, which does not run here. A column that names a user without a link to one stops the check: such a row would outlive the account (one is meant to, in `account_deletion_log`).
 
-`test/contracts/account_delete_with_meals_test.dart` says what stands in the newest text of the two functions; `test/contracts/ci_integration_job_on_pr_test.dart` that the step is there and cannot fail softly.
+`test/contracts/account_delete_with_meals_test.dart` says what stands in the newest text of the two functions; `test/contracts/ci_integration_job_on_pr_test.dart` that the step is there, that it cannot fail softly, that the check ends red when one thing does not hold, and that it refuses an address which is not this machine.
 
-**Breaks** (local, each alone, `docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md`): 28 cases. Sixteen faults are red, among them the five that the two reviews built and an earlier form of the check let pass (a trigger that asks for an optional column, a table in another schema, a trigger on a session; a trigger for the empty case, a trigger for an optional link). Three tables the check cannot fill stop it with a sentence that says what to do. Eight harmless new tables stay green, and so does the unbroken structure.
+**Breaks** (local, each alone, `docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md`): 34 cases, all of them again after the code review. Nineteen faults are red, among them the five that the two reviews built and an earlier form of the check let pass (a trigger that asks for an optional column, a table in another schema, a trigger on a session; a trigger for the empty case, a trigger for an optional link). Four tables the check cannot fill stop it with a sentence that says what to do. Ten harmless new tables stay green, and so does the unbroken structure. Ten more breaks, of the check's own end, of its look at the addresses and of the step that calls it, each make a test red.
 
 ## 5. Order of the live step
 
@@ -70,8 +70,7 @@ Project `dedsavbjuwgarrhphgnl`, confirmed before the first call. The two functio
 
 ```sql
 SELECT p.proname, md5(p.prosrc), p.prosecdef, p.proconfig, p.proacl::text, pg_get_userbyid(p.proowner) AS owner,
-  (SELECT string_agg(t.tgname || ' ' || t.tgenabled, ', ' ORDER BY t.tgname) FROM pg_trigger t WHERE t.tgfoid = p.oid) AS triggers,
-  (SELECT count(*) FROM pg_stat_activity WHERE state <> 'idle' AND pid <> pg_backend_pid() AND backend_type = 'client backend') AS others
+  (SELECT string_agg(t.tgname || ' ' || t.tgenabled::text, ', ' ORDER BY t.tgname) FROM pg_trigger t WHERE t.tgfoid = p.oid) AS triggers
 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('nutrition_log_items_rev_trg', 'nutrition_logs_tombstone_trg') ORDER BY 1;
 ```
 
@@ -93,3 +92,4 @@ FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('
 
 **Plan review 1** (2026-12-26, with the draft; 3 P2, 9 P3; `docs/plan-reviews/delete-account-with-meals.md`). The change itself stood. Two of the reasons in section 3 were wrong and are corrected; the check is wider and says what it does not show.
 **Plan review 2** (2026-12-26, with the finished diff on a throwaway stack; 3 P2, 8 P3). The SQL again: no edit. Two faults the wider check still let pass and four harmless tables it refused: rebuilt with a full and a bare user. Section 5 holds the values, the question and the points where to stop.
+**Code review** (2026-12-26, at 540eeef72; 2 P2, 6 P3, no false alarm; `docs/reviews/540eeef72-review.md`). The SQL again: no edit. The question of section 5 did not run as it stood (a missing cast): it has been run on the throwaway stack now, before and after the change. The check could have been made to pass by one edit without a test noticing.

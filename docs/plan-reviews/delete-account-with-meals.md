@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/540eeef72-review.md
 ---
 
 # Plan-review record: an account with meals can be deleted again
@@ -49,3 +51,7 @@ Verdict needs-changes: P0 0, P1 0, P2 3, P3 8. The SQL: "right and needs no edit
 | P3-8 | The count line cannot fail | Taken: under nine in ten the check fails |
 
 From its last item: who watches until OI-753 is live is in section 3; one test account is no longer spent on the interface test alone, and a refusal stops the other two. Breaks after the rebuild: 28 cases, each as it should be.
+
+## Code review (2026-12-26, at 540eeef72)
+
+P0 0, P1 0, P2 2, P3 6; every point with its answer in `docs/reviews/540eeef72-review.md`. All break cases again after it, 34 on the throwaway stack and 10 in a copy: each as it should be.

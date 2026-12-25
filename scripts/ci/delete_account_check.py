@@ -11,7 +11,8 @@ structure keeps without a name (ON DELETE SET NULL), and another user has lost n
 What it does not show: a trigger that acts on one particular value (a status, a number above a limit), for the rows hold
 plain made-up values; two rows of one kind that matter to each other; and rows of the sign-in service that a password
 sign-in does not make (a second factor, a Google identity). The rows are written with triggers and foreign keys switched
-off, so they say nothing about what the app's own triggers make of a write.
+off, so they say nothing about what the app's own triggers make of a write. The function delete-account itself, which
+erases files and cancels a subscription before this last step, does not run here.
 
 Usage: delete_account_check.py <sign-in service url> <service key> <database url (superuser)>
 Throwaway database only: it refuses any address that is not this machine.
@@ -22,6 +23,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -44,6 +46,24 @@ VALUES = {
 }
 # A table that may name a user after the account is gone, and why.
 MAY_NAME = {}
+# A column that says whose row it is and has no link to the user: the delete does not touch it. Why that is meant.
+NO_LINK = {"public.account_deletion_log.deleted_user_id": "the record that this account was deleted"}
+
+
+class Checks:
+    """Each thing asked, and whether it held. finish() ends the run red when one did not."""
+
+    def __init__(self):
+        self.failed = 0
+
+    def __call__(self, good, what):
+        print(("ok    " if good else "FAIL  ") + what)
+        self.failed += not good
+
+    def finish(self, all_well):
+        if self.failed:
+            raise SystemExit(f"{self.failed} problem(s)")
+        print(all_well)
 
 
 def request(method, url, headers, body=None):
@@ -75,14 +95,9 @@ def guess(kind, column):
 
 
 def main(auth, service, database):
-    if not auth.startswith(("http://127.0.0.1:", "http://localhost:")) or "@127.0.0.1:" not in database:
+    if any(urllib.parse.urlsplit(address).hostname not in ("127.0.0.1", "localhost") for address in (auth, database)) or "?" in database:
         raise SystemExit("this machine only")
-    problems = []
-
-    def check(good, what):
-        print(("ok    " if good else "FAIL  ") + what)
-        if not good:
-            problems.append(what)
+    check = Checks()
 
     def sql(text):
         done = subprocess.run(["psql", database, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-f", "-"], input=text, capture_output=True, text=True)
@@ -93,22 +108,20 @@ def main(auth, service, database):
     # The sign-in service, the file store and the database's own schemas are not ours: a delete there is theirs to do.
     ours = "('auth', 'storage', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'"
     # Every foreign key of our tables: table, column, the table and column it points to, what a delete there does.
-    # All names come quoted from the database; plain() gives the word back that a row's JSON uses.
+    # All names come quoted from the database; plain() gives the word back that a row's JSON uses. A partitioned table
+    # counts once, not again for each of its parts.
     keys = json.loads(sql(f"""SELECT json_agg(json_build_array(quote_ident(n.nspname) || '.' || quote_ident(t.relname), quote_ident(a.attname),
           quote_ident(rn.nspname) || '.' || quote_ident(r.relname), quote_ident(ra.attname), c.confdeltype, cardinality(c.conkey)))
         FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
         JOIN pg_class r ON r.oid = c.confrelid JOIN pg_namespace rn ON rn.oid = r.relnamespace
         JOIN pg_attribute ra ON ra.attrelid = c.confrelid AND ra.attnum = c.confkey[1]
-        WHERE c.contype = 'f' AND n.nspname NOT IN {ours}"""))
-    wide = sorted({k[0] for k in keys if k[5] > 1})
-    if wide:
-        raise SystemExit(f"a link over two columns, which this script does not fill: {wide}")
+        WHERE c.contype = 'f' AND c.conparentid = 0 AND NOT t.relispartition AND n.nspname NOT IN {ours}"""))
     columns = json.loads(sql(f"""SELECT json_object_agg(t, cols) FROM (SELECT quote_ident(n.nspname) || '.' || quote_ident(c.relname) AS t,
           json_agg(json_build_array(quote_ident(a.attname), format_type(a.atttypid, NULL), a.attnotnull AND NOT a.atthasdef AND a.attidentity = '')) AS cols
         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = ''
-        WHERE n.nspname NOT IN {ours} AND c.relkind = 'r' GROUP BY 1) x"""))
+        WHERE n.nspname NOT IN {ours} AND c.relkind IN ('r', 'p') AND NOT c.relispartition GROUP BY 1) x"""))
     # What tells one row of a table from another.
     primary = json.loads(sql(f"""SELECT json_object_agg(t, cols) FROM (SELECT quote_ident(n.nspname) || '.' || quote_ident(c.relname) AS t,
           json_agg(quote_ident(a.attname)) AS cols
@@ -129,6 +142,9 @@ def main(auth, service, database):
         owned.update(new)
     # users itself hangs on the sign-in service's row
     owned["public.users"] = [("id", "auth.users", "id", "c")]
+    wide = sorted({k[0] for k in keys if k[5] > 1 and k[0] in owned})
+    if wide:
+        raise SystemExit(f"a link over two columns, which this script does not fill: {wide}")
     keyless = sorted(set(owned) - set(primary))
     if keyless:
         raise SystemExit(f"a table without a primary key: {keyless}. Give it one; this check tells rows apart by it")
@@ -141,6 +157,11 @@ def main(auth, service, database):
 
     def this(table, row):
         return " AND ".join(f"{c} = {quoted(row[plain(c)])}" for c in primary[table])
+
+    loose = [f"{t}.{c}" for t, cols in columns.items() for c, _, _ in cols if plain(c).endswith("user_id")
+             and not any(k[0] == t and k[1] == c for k in keys) and f"{t}.{c}" not in NO_LINK]
+    check(not loose, "each column that names a user is linked to one" + (f": not {sorted(loose)}. Such a row outlives the account; "
+          "link it (ON DELETE CASCADE), or enter it in NO_LINK with the reason" if loose else ""))
 
     # The app's own limits on a write (daily caps, required fields) are not what is asked here.
     off = "SET session_replication_role = replica; "
@@ -258,9 +279,10 @@ def main(auth, service, database):
         claims = json.dumps({"sub": users["stays"], "role": role})
         return sql(f"BEGIN; SET LOCAL ROLE {role}; SET LOCAL request.jwt.claims = '{claims}'; {text}; COMMIT;")
 
+    day = sql("SELECT current_date + 1")  # the filled meals stand on today
     for role, slot in (("authenticated", "breakfast"), ("service_role", "dinner")):
-        where = f"user_id = '{users['stays']}' AND date = '2026-01-05' AND meal_type = '{slot}'"
-        first = as_user(role, f"INSERT INTO public.nutrition_logs (user_id, date, meal_type) VALUES ('{users['stays']}', '2026-01-05', '{slot}') RETURNING rev")
+        where = f"user_id = '{users['stays']}' AND date = '{day}' AND meal_type = '{slot}'"
+        first = as_user(role, f"INSERT INTO public.nutrition_logs (user_id, date, meal_type) VALUES ('{users['stays']}', '{day}', '{slot}') RETURNING rev")
         item = f"INSERT INTO public.nutrition_log_items (log_id, item_index, food_name) SELECT id, 0, 'rice' FROM public.nutrition_logs WHERE {where}"
         second = as_user(role, f"{item}; SELECT rev FROM public.nutrition_logs WHERE {where}")
         check(int(second) == int(first) + 1, f"{role}: a food added to a meal raises the meal's revision ({first} to {second})")
@@ -299,9 +321,7 @@ def main(auth, service, database):
     except RuntimeError as error:
         check(False, f"the database owner deletes an account the same way: {error}")
 
-    if problems:
-        raise SystemExit(f"{len(problems)} problem(s)")
-    print("an account with a row by every link to a user can be deleted")
+    check.finish("an account with a row by every link to a user can be deleted")
 
 
 if __name__ == "__main__":
