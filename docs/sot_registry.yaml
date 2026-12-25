@@ -22582,8 +22582,8 @@ concepts:
       - supabase/functions/_shared/review_safety_test.ts
     description: |
       AS6c (OI-300; plan docs/plans/athlete-state-as6c-progress-review-server.md). The stored Progress Reviews: one for
-      life for a free user, one per IST month for a PRO user (UNIQUE user_id, period_key). BUILT SWITCHED OFF:
-      progress-review/index.ts PROGRESS_REVIEW_BUILT = false. The app sends typed findings (contract.ts); the server
+      life for a free user, one per IST month for a PRO user (UNIQUE user_id, period_key). Switched on in the code by
+      docs/plans/flip-progress-review-server.md, live with its deploy; off switch DISABLE_PROGRESS_REVIEW (env). The app sends typed findings (contract.ts); the server
       orders them and writes our own sentences; no AI model. Safety is judged before the stored review is read: by the
       flags the app sends and by serverSafety (AS6d-1), which asks reviewSafetyFlags, the app's rule
       (lib/features/profile/services/review_safety.dart, port _shared/review_safety.ts, one fixture), about the server's
@@ -22614,7 +22614,7 @@ concepts:
     cloud:
       table: progress_reviews
       columns: [id, user_id, period_key, review, created_at]
-      also_reads: "user_profile (date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal) and weight_logs (date, weight_kg), in serverSafety"
+      also_reads: "user_profile (date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal, goal_changed_at) and weight_logs (date, weight_kg), in serverSafety"
     sync_methods: []
     restore_methods: []
     class_constraints: |
