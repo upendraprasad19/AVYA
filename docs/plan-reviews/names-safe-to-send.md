@@ -28,3 +28,5 @@ verdict: pending
 | P3-7: a saved meal named only with such characters gets an empty name | Fixed: it takes the food's name, with an assertion |
 
 Also taken out: a file of a simulation run (`docs/sim/amar_plans_to_lt_2029-06-17.xls`) that had slipped into the commit.
+
+Main (bb2fcefbb) is taken in after this round: the new server port stands in the topics `ai-proxy` and `media` of the server rules.

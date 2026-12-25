@@ -42,7 +42,7 @@ caller before this field existed, and any client build that predates it) therefo
 exactly the 19 legacy tools; a client declaring the capability sees 20. A second
 capability, `request_completion_tile` (coach workout parity S3), adds the FREE tool
 `requestCompletionTile`: a client declaring it sees one more, both, 21. See
-`supabase/functions/CLAUDE.md` `consume-day-swap` and
+`supabase/functions/.claude/rules/day-swap.md` `consume-day-swap` and
 `lib/features/ai_coach/.claude/rules/workouts.md` `coach_swap_workout_days` for the routing block
 (`day_swap_routing.ts`) and the execution-time `capability_blocked` re-check
 (`tool-loop.ts`) that defends against a model calling the tool by name without ever
@@ -101,8 +101,7 @@ deterministic template (`morning-alert/message.ts`), and
 the user's own weight/lift/adherence history
 (`future-prediction/trend.ts`), falling back to the existing static
 per-field formulas when there isn't enough history. Neither row belongs
-in this table any more; see `supabase/functions/CLAUDE.md`'s AI
-Architecture section for the current, grep-derived list of every function
+in this table any more; see `supabase/functions/.claude/rules/llm-callers.md` for the current, grep-derived list of every function
 that still calls an LLM (6, as of the same batch).
 
 | Edge Function | Model | Purpose |
@@ -113,7 +112,7 @@ that still calls an LLM (6, as of the same batch).
 | `assess-body-composition` | `gemini-3.1-flash-lite` | Body-fat % from photo |
 | `daily-snapshot` (coaching notes) | `gemini-3.1-flash-lite` | Extract facts from daily conversations |
 | `rolling-context` | `gemini-3.1-flash-lite` | Nightly conversation summary; a turn is deleted only when `memory_embeddings` holds it or its reply was the hard-coded apology (AS6b-2a); written from the last summary and the new turns (AS6b-2b) |
-| `weekly-report` | `gemini-3.1-flash-lite` (`thinking: "on"`, 4096 cap) | PRO-only weekly report; planned sessions and protein beside the 7 days before (AS6b-3) |
+| `weekly-report` | `gemini-3.1-flash-lite` (`thinking: "on"`, 4096 cap) | PRO-only weekly report; the headline and one line about the 7 days before (planned sessions, protein) are written by the code, not the model (AS6b-3, OI-754) |
 | `_shared/embeddings.ts` | `gemini-embedding-001` | Memory retrieval vectors |
 
 ## Shared helper: `_shared/gemini.ts`
@@ -150,7 +149,7 @@ Input $0.075/M · output $0.30/M for Flash; $1.25/M · $10/M for Pro; Flash-Lite
 
 ## Request replay for food, scan and cart (OI-428, ENABLE_REQUEST_REPLAY)
 
-The unit of `food_text_analysis`, `scan_meal` and `cart_auditor` is spent by the BEFORE INSERT trigger of the reservation row, so a gateway error that arrives after the handler ran made every re-send spend another unit. The app now sends one `client_request_id` per tap and re-sends a gateway failure once; `ai-proxy` (behind `ENABLE_REQUEST_REPLAY`, default OFF) answers a re-send from the first run (`replay_body`), 409 `in_progress` or 409 `refused`, and a UNIQUE partial index on `(user_id, channel, client_request_id)` makes a second spend of one id impossible. Full contract: `supabase/functions/CLAUDE.md` `ai_request_replay`; plan `docs/plans/ai-gateway-retry-no-double-spend.md`.
+The unit of `food_text_analysis`, `scan_meal` and `cart_auditor` is spent by the BEFORE INSERT trigger of the reservation row, so a gateway error that arrives after the handler ran made every re-send spend another unit. The app now sends one `client_request_id` per tap and re-sends a gateway failure once; `ai-proxy` (behind `ENABLE_REQUEST_REPLAY`, default OFF) answers a re-send from the first run (`replay_body`), 409 `in_progress` or 409 `refused`, and a UNIQUE partial index on `(user_id, channel, client_request_id)` makes a second spend of one id impossible. Full contract: `supabase/functions/.claude/rules/ai-proxy.md` `ai_request_replay`; plan `docs/plans/ai-gateway-retry-no-double-spend.md`.
 
 ## Input Validation (all AI Edge Functions)
 - **Message length:** Max 5,000 chars. Enforced server-side on `ai-proxy`, `ai-media-proxy`.

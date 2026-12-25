@@ -7777,40 +7777,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Step 2 deployed 2026-12-18 10:58 IST**: `ai-proxy` v150 from the merge commit `efd1cf12a` (PR 564), read back equal (101 files) and different from v149's source, booted (an anon-bearer POST got the module's own 401). Rollback source: main at `8bb1457c2` (v149), or the secret `DISABLE_SUGGESTMEAL_APP_DIET_FILTER=true` for the old rule alone.
 - **Done when**: (1) on the founder's go: the five ids read live (a SELECT), a migration number minted, the draft copied byte for byte, rehearsed and applied, the file and its ledger entry committed and the draft deleted; (2) `veganRowAllowed` no longer runs on the library path of `suggestMeal` (it stays for the user's saved foods, `ownNameAllowed`), with a test that a cloud row correctly tagged is the only thing that hides a food from a vegan; (3) after one release with no rollback: the switch, `animalRowAllowed`'s library use, `carbsStdCapFor`, `LOW_CARB_CARBS_STD_CAP`, the old note, the golden and the switch-on tests are gone; the registry row becomes `own:` (saved foods only) or is removed; whole-tree Deno suite green; the x2 plan review of the removal recorded.
 
-## OI-705 — Captain's Log AS3: no proposal engine, card or synced decision log (accept, decline, revert, outcome)
-
-- **Status**: OPEN
-- **Blocked on**: AS2 merged (AS2b1, AS2b2 and AS2c, the Home card, are built); before AS3b the founder is asked about the order with the scale and cost programme (2026-12-21); the decision table's migration apply needs its own founder go and waits on OI-310's code half
-- **Verified**: 2026-12-19 (design row G18): the only outcome store is the coach-card outbox (`coach_card_outcome_outbox.dart`), built for one first-write-wins event
-- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
-- **Why**: the loop "propose, one tap, measure" (founder decisions 12, 14, 17) has no home, and a decision made on one device must not apply twice on another.
-- **Fix**: design §5 AS3a (pure engine, closed catalogue, the Full / Gentle / Not now card, timers) and AS3b (append-only event log carrying absolute values, server-ordered, idempotent; outbox with the owner check; own-row RLS table with cascade and restore; the PRO feature key).
-
-## OI-706 — Captain's Log AS4: calorie target never learns from results (burn correction N1/N2/N5/N6), water target is static, diet plan ignores logged foods
-
-- **Status**: OPEN
-- **Blocked on**: OI-705 (AS3) landing first; the migration for `burn_correction_pct` and `burn_correction_basis` is live (222, 2026-12-24); OI-281's check on a real phone stays open
-- **Verified**: 2026-12-19 (design rows G2, G6, G12): targets come from `calculateTargets` alone; the curated diet plan generator reads no food log (`curated_diet_plan_generator.dart`); the water target is 35 ml per kg plus fixed bonuses
-- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
-- **Why**: the formula can be off by a few hundred kcal for a given user and nothing corrects it; the diet plan proposes foods the user never eats.
-- **Fix**: design §5 AS4a (one new derivation input, a signed percentage of formula TDEE, set only by an accepted proposal; explicit 0 for "back to the formula"; no N1 ratchet; N1 only when weight is not moving at all; safety thresholds approved by the founder; ADR-0012 amendment) and AS4b (hydration that learns; N3, N4 in the curated generator only).
-- **From AS1b4 (2026-12-20, OI-712, plan `docs/plans/athlete-state-as1b4.md`)**: (1) **a good logging day is not a complete day.** `isGoodLoggingDay` is "meals in 2 or more slots" and reads no calories. Live on 2026-12-20 (test accounts, read-only): of 83 logged days 39 had two or more slots, and of those 2 were under 300 kcal, 4 under 600 and 15 under 1,000. The burn fact's "mean intake on good days" must decide whether a day also has to be complete (`DayStatus.isComplete`); AS4a's plan settles it. (2) **The window.** `loggingConsistency` covers the 28 days BEFORE today and hands out its bounds (`fromDay`, `toDay`); `weightTrend`'s window is the 28 days ending today. AS4a aligns the two on purpose and takes the logging bounds from the record, never re-derives them. (3) **The ask and the bar.** `meetsLoggingAsk` (with `kGoodLoggingDaysAskPerWeek` = 3) is "3 or more good logging days in a whole 7-day block" and has no weekend clause; each block carries `weekendGoodDay`. The burn bar ("3 good days a week for 4 weeks, a weekend day included (the same 3 days the app asks for)", design §3) is four such blocks; its bracket can also be read as a weekend day inside the ask itself: AS4a settles that reading with the founder before N6's copy is written. No account met the ask on 2026-12-20 (best: 8 good days in 28)
-- **Progress (2026-12-23)**: AS4b-1's five live water defects are fixed (diagnose `c8e4f1`). AS4b-2 (N4, `docs/plans/athlete-state-as4b2-usual-foods.md`) and AS4b-3 (N3, `docs/plans/athlete-state-as4b3-protein-meal.md`) are on for everyone since `docs/plans/flip-suggestions.md`. Left: AS4a. **AS4a's plan must say that its `revert` leaves an accepted N3 or N4 alone** (their way back is TURN OFF on the Diet Plan screen).
-- **AS4a-1 (2026-12-23, `docs/plans/athlete-state-as4a1-daily-burn.md`) settles what AS1b4 left open**: a good logging day need not be a complete one (the number is in logged calories; a day under half of the usual food widens the range); the food window is the trend's own, one day shorter, and `loggingConsistency` is not read; the bar is 14 good days in up to 8 weeks, two at a weekend, and not the ask. On for everyone since `docs/plans/flip-captains-log.md`. Left: AS4a-2 to AS4a-4.
-- **AS4a-2 and AS4a-3 (2026-12-23)**: "What's coming" is built (`docs/plans/athlete-state-as4a2-whats-coming.md`; on for everyone since `docs/plans/flip-captains-log.md`). The correction is stored, used and synced as a pair, a percent and the answers it was learned on (`docs/plans/athlete-state-as4a3-burn-correction-input.md`); nothing sets one yet.
-- **AS4a-4 (2026-12-24, `docs/plans/athlete-state-as4a4-burn-cards.md`)**: N2 and N5 from the food log, the accept, USE THE FORMULA and the free first correction are built, and on since `docs/plans/flip-calorie-cards.md`. Left: the three things below.
-- **AS4a-5 (2026-12-24, `docs/plans/athlete-state-as4a5-ask-to-log.md`)**: N6, the ask to log, on with them. Left out, on the founder's page "Captain's Log Switch-On" as part of decision 3: N1 and N5 from the weight alone, without a food log; and the stored outcome of an accept (criterion 7: nothing reads it, and it follows from the accept and the weigh-ins, which sync).
-- **The water part is done (2026-12-23, AS4b-1, diagnose `c1f7a3`)**: the target is worked out from weight, gender, job and the plan's training day, with the founder's numbers of that day (plan `docs/plans/athlete-state-as4b1-water-target.md`). It learns nothing from logged water, steps or urine colour, by that decision.
-
-## OI-707 — Captain's Log AS5: Train screen adds a flat 2.5 kg, preferences read 84 days, no learned volume step
-
-- **Status**: OPEN
-- **Blocked on**: OI-705 (AS3) landing first for the proposals (AS5a needs nothing but its own plan)
-- **Verified**: 2026-12-19 (design rows G7, G11): `suggested = lastWeight + 2.5` (`train_provider.dart:81-127`; gone since `docs/plans/flip-learned-try.md`: TRY is the plan's own rule for everyone, AS5a is finished); `ProgressionResolver.resolve` returns `{}` in phase 1 (`progression_resolver.dart:55`); `weakMuscles` / `demotedExercises` default `recentDays = 84`
-- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
-- **Why**: the graded progression rule existed but the Train screen did not use it, so a free user in phase 1 never benefited from it (both true until `docs/plans/flip-learned-try.md`); AS5b and AS5c wait for the switch-on of the suggestions.
-- **Fix**: design §5 AS5a (a pure next-load function extracted from the resolver, used by the Train screen in every phase; no cold-start weight, OI-173), AS5b (full-history preferences; T1, T2), AS5c (T3 inside `resolveDeltas`, one set fewer only; T4, the swap card). "One set more" and favouring the lifts the user progresses on were dropped by the founder on 2026-12-23. T2 is AS5b-3 (`docs/plans/athlete-state-as5b3-session-length.md`), built dark; it did not need OI-721.
-
 ## OI-708 — Captain's Log AS7: the workout reminder ignores preferred_workout_time (fixed 21:00 IST)
 
 - **Status**: OPEN
@@ -7824,7 +7790,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-709 — Captain's Log AS8: no cross-domain rules between the training and nutrition loops
 
 - **Status**: OPEN
-- **Blocked on**: OI-706 and OI-707 (AS4, AS5) landed and producing outcome data
+- **Blocked on**: outcome data: the calorie cards and the training cards are on since 2026-12-25 (OI-706 and OI-707, closed), and a rule that joins them needs users who have taken some
 - **Verified**: 2026-12-19: no rule joins the two loops (design §5 AS8)
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: a deficit with falling strength, or a high-step day, is visible only when both loops are read together.
@@ -7947,19 +7913,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a (what the night deletes) is live since 2026-12-24 (OI-398). AS6b-2b (the summary that carries on) and AS6b-3 (the weekly report beside the 7 days before) have no switch any more and go live with their deploys. AS6b-1 and AS6b-1b (the coach knows the open suggestion, its card under the reply) are on `main`, dark in the app until `docs/plans/flip-coach-reads-log.md`
 - **Tier**: L (Edge Functions, prompts)
 
-## OI-742 — The per-feature rule files are up to three times the root rule file: shorten them like the root one
-
-- **Status**: OPEN
-- **Blocked on**: for four files their open pull request (635 `supabase/functions`, 643 `lib/features/profile`, 648 `train` and `plan_engine`); founder go for all on 2026-12-24
-- **Verified**: 2026-12-24, by size: 699 KB in 13 files; `supabase/functions` 106 KB, `lib/core/services` 100 KB, `lib/features/profile` 87 KB, `nutrition` 78 KB, `ai_coach` 67 KB, `train` 56 KB, `plan_engine` 51 KB. The root file is 35 KB
-- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `oi-shorter-feature-rules`
-- **Found**: change 4 of the discipline work (PR 646, `docs/plans/shorter-rules.md`, "Not now")
-- **Symptom**: a session that touches a folder loads that folder's `CLAUDE.md` whole, so a fix in sync starts with about 28,000 tokens of rules, much of it history of past incidents. Slower, dearer, and the rule that matters is harder to see.
-- **Was urgent**: `lib/core/services/CLAUDE.md` stood at +41.5% over its recorded size and the size gate blocks every commit at +50%. Gone since PR 649.
-- **Fix**: changed on 2026-12-24 (`docs/plans/shorter-feature-rules.md`): shortening the text saved 6%, so the rules load BY TOPIC from `<folder>/.claude/rules/<topic>.md`, words unchanged, except names that were false (listed in the plan).
-- **Done**: `lib/core/services` (PR 649), `nutrition`, `ai_coach`, `home` (PR 651). Measured and left whole: `supabase/migrations`, `auth`, `onboarding`, `wardroom`, `admin`, `lib`. **Left**: `supabase/functions`, `profile`, `train`, `plan_engine`, each once its pull request above is merged. Ledger `docs/audit/shorter-feature-rules.closure.yaml`.
-- **Tier**: L (rule files); no app code.
-
 ## OI-743 — Load test before the store launch: 500, 2,000 and 10,000 simulated users on a copy, and the decision on the single trip (PR 626)
 
 - **Status**: OPEN
@@ -8072,3 +8025,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Who is hit**: only a turn whose cloud row carries no `client_key` (sent before OI-503, or with a key of another form). A turn with a key is found by the key, before the text is asked.
 - **Fix**: the 500 belongs to the text of a food entry, which the phone never looks up. Not simply the whole text in the comparison: it travels in the address of the request, and 5,000 Hindi characters make it some 45,000 long, which the server may refuse; then the turn would not go up at all. For a longer message, read the turns of the time window with their texts and compare on the phone. With a test of a 501-character message on both look-ups.
 - **Tier**: L (sync)
+
+## OI-754 — The weekly report judges the week before, or leaves it out, when the model is only asked not to
+
+- **Status**: OPEN
+- **Blocked on**: the deploy of `weekly-report`, which needs the founder's go (branch `weekly-report-line-by-code`)
+- **Verified**: 2026-12-25, live (`weekly-report` v66), four reports of test accounts: three as planned; the fourth, after a worse week, wrote "Protein intake trending down" and "Stabilize protein intake at 100g" (100 g was the earlier week's average, no target), and left out the sessions of the 7 days before. Every number it did give was right
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `weekly-report-line-by-code`
+- **Found**: the check after the deploy of 2026-12-25 23:31 IST
+- **What happens**: a PRO user reads a trend made of two weeks, which our rule forbids, and may take an old average for a target. No wrong number. And the headline, whose date the model was asked to copy, came without its weekday or with another day or month.
+- **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
+- **Tier**: L (Edge Function)

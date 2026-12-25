@@ -395,7 +395,7 @@ date already carried a template link; travels WITH the template so a swap-back c
 (template / progress / profile restore writes); `disable_restore_single_plan_fetch`;
 `disable_restore_paging_fix` (every legacy paged restore read's tie-break, the three formerly
 un-paged reads, and the community pull's tie-break (the pull itself is removed by default since OI-568, behind `disable_community_pull_removal`); diagnose c7e2a9);
-`disable_day_swap_train_ui` (Train UI only — see `lib/features/train/CLAUDE.md`).
+`disable_day_swap_train_ui` (Train UI only — see `lib/features/train/.claude/rules/swaps-and-pickers.md`).
 
 **M1 (unchanged limitation):** two overlapping sync passes for the same domain can still both
 read the OLD stored fingerprint before either writes the new one, so a genuinely concurrent

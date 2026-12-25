@@ -868,17 +868,17 @@ Subagent investigation dispatches prepend the 12-tier checklist via `docs/agent_
 
 | Topic | Path / detail |
 |---|---|
-| Active workout, swap, edit log, train screen | `lib/features/train/CLAUDE.md` |
-| Food logging, water, scan meal, AI breakdown | `lib/features/nutrition/CLAUDE.md` |
-| Home cards, weight log, streak, freeze | `lib/features/home/CLAUDE.md` |
-| AI coach chat + tool dispatcher | `lib/features/ai_coach/CLAUDE.md` |
+| Active workout, swap, edit log, train screen | `lib/features/train/CLAUDE.md`; by topic `lib/features/train/.claude/rules/<topic>.md` |
+| Food logging, water, scan meal, AI breakdown | `lib/features/nutrition/CLAUDE.md`; by topic `lib/features/nutrition/.claude/rules/<topic>.md` |
+| Home cards, weight log, streak, freeze | `lib/features/home/CLAUDE.md`; by topic `lib/features/home/.claude/rules/<topic>.md` |
+| AI coach chat + tool dispatcher | `lib/features/ai_coach/CLAUDE.md`; by topic `lib/features/ai_coach/.claude/rules/<topic>.md` |
 | Onboarding (stepped flow) | `lib/features/onboarding/CLAUDE.md` |
 | Auth, session, cross-account guard | `lib/features/auth/CLAUDE.md` |
-| Profile & settings | `lib/features/profile/CLAUDE.md` |
+| Profile & settings | `lib/features/profile/CLAUDE.md`; by topic `lib/features/profile/.claude/rules/<topic>.md` |
 | WriteServices, sync fan-out, Hive contracts | `lib/core/services/CLAUDE.md`; by topic `lib/core/services/.claude/rules/<topic>.md` |
-| Plan generator V4 | `lib/shared/repositories/plan_engine/CLAUDE.md` |
+| Plan generator V4 | `lib/shared/repositories/plan_engine/CLAUDE.md`; by topic `lib/shared/repositories/plan_engine/.claude/rules/<topic>.md` |
 | Wardroom design system | `lib/shared/widgets/wardroom/CLAUDE.md` |
-| Edge Function deploy + AI architecture | `supabase/functions/CLAUDE.md` |
+| Edge Function deploy + AI architecture | `supabase/functions/CLAUDE.md`; by topic `supabase/functions/.claude/rules/<topic>.md` |
 | Migration apply protocol | `supabase/migrations/CLAUDE.md` |
 | AI architecture (model matrix, tools, triggers, semantic retrieval) | `docs/architecture/ai.md` |
 | Sync schedule, SoT rules, Hive field-name contracts, restore-completeness | `docs/architecture/sync.md` |
