@@ -1,0 +1,29 @@
+{
+  "_comment": "Rule 25, OI-727. The hours one night's row states: the app's lib/core/services/health_read_service.dart sleepHoursOfRow and the server's _shared/sleep_row.ts sleepHoursOfRow. Read by _shared/sleep_row_test.ts (Deno) and test/contracts/sleep_row_hours_parity_test.dart (the app's own function).",
+  "rows": [
+    { "row": { "sleep_hours": 7.25 }, "hours": 7.25, "note": "the app's name alone" },
+    { "row": { "duration_hrs": 5.5 }, "hours": 5.5, "note": "the cloud's name alone, all a cloud or a restored row has" },
+    { "row": { "sleep_hours": 6, "duration_hrs": 8 }, "hours": 6, "note": "both: the app's name first" },
+    { "row": { "sleep_hours": 0, "duration_hrs": 8 }, "hours": 8, "note": "the first is no night, the second is" },
+    { "row": { "sleep_hours": 30, "duration_hrs": 6.5 }, "hours": 6.5, "note": "the first is above a day" },
+    { "row": { "sleep_hours": 8, "duration_hrs": 6 }, "hours": 8, "note": "both, the first larger: not the smaller of the two" },
+    { "row": { "sleep_hours": 7, "duration_hrs": 0 }, "hours": 7, "note": "the second is no night" },
+    { "row": { "sleep_hours": "6", "duration_hrs": 8 }, "hours": 8, "note": "the first is a text" },
+    { "row": { "sleep_hours": null, "duration_hrs": 8 }, "hours": 8, "note": "the first is blank" },
+    { "row": { "sleep_hours": 0, "duration_hrs": 25 }, "hours": null, "note": "neither is a night" },
+    { "row": { "duration_hrs": 0.1 }, "hours": 0.1, "note": "just above nothing" },
+    { "row": { "duration_hrs": 24 }, "hours": 24, "note": "a whole day still counts" },
+    { "row": { "duration_hrs": 24.01 }, "hours": null, "note": "more than a day" },
+    { "row": { "duration_hrs": 0 }, "hours": null, "note": "a stored 0 is no night" },
+    { "row": { "duration_hrs": -1 }, "hours": null, "note": "below nothing" },
+    { "row": { "duration_hrs": null }, "hours": null, "note": "a blank column" },
+    { "row": { "duration_hrs": "5.5" }, "hours": null, "note": "a text is no number" },
+    { "row": { "duration_hrs": "" }, "hours": null, "note": "an empty text" },
+    { "row": { "duration_hrs": true }, "hours": null, "note": "a truth value is no number" },
+    { "row": { "quality": "good" }, "hours": null, "note": "a night without hours" },
+    { "row": {}, "hours": null, "note": "an empty row" },
+    { "row": null, "hours": null, "note": "no row" },
+    { "row": [7], "hours": null, "note": "a list is no row" },
+    { "row": 7, "hours": null, "note": "a bare number is no row" }
+  ]
+}

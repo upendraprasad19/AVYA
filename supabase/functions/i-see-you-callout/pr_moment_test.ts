@@ -7,7 +7,7 @@ import { buildDayMap } from "../_shared/exercise_day.ts";
 import { workoutLogIdForDate } from "../_shared/uuid_v5.ts";
 import { type ExerciseValues, loadExerciseValues } from "../_shared/pr_value.ts";
 import { fakeSb } from "../_shared/tools/__tests__/fake_sb.ts";
-import { prAfterBadSleep, sleepHoursOf, sleepRowDateOf } from "./pr_moment.ts";
+import { prAfterBadSleep, sleepHoursReader, sleepRowDateOf } from "./pr_moment.ts";
 import fixture from "../_shared/testdata/sleep_night_fixture.json" with { type: "json" };
 
 const NOW = new Date("2026-12-02T12:00:00+05:30");
@@ -59,16 +59,71 @@ Deno.test("OI-595 fixture: the row read is the workout day's, and only today's r
   }
 });
 
-Deno.test("sleepHoursOf: no row or a blank value is no log, never 0.0h; a logged 0 is 0", () => {
-  assertEquals(sleepHoursOf(null), null);
-  assertEquals(sleepHoursOf({}), null);
-  assertEquals(sleepHoursOf({ duration_hrs: null }), null);
-  assertEquals(sleepHoursOf({ duration_hrs: "" }), null);
-  assertEquals(sleepHoursOf({ duration_hrs: "abc" }), null);
-  assertEquals(sleepHoursOf({ duration_hrs: Number.NaN }), null);
-  assertEquals(sleepHoursOf({ duration_hrs: true }), null);
-  assertEquals(sleepHoursOf({ duration_hrs: "5.5" }), 5.5);
-  assertEquals(sleepHoursOf({ duration_hrs: 0 }), 0);
+/** One `sleep_logs` table that, like the REST server, sends the asked columns only and refuses one it does not have. */
+function nights(rows: Array<Record<string, unknown>>) {
+  const columns = ["id", "user_id", "date", "duration_hrs", "quality", "bed_time", "wake_time", "notes", "created_at"];
+  return {
+    from(table: string) {
+      assertEquals(table, "sleep_logs");
+      let asked: string[] = [];
+      const by: Array<[string, unknown]> = [];
+      const b = {
+        select: (c: string) => { asked = c.split(",").map((x) => x.trim()); return b; },
+        eq: (c: string, v: unknown) => { by.push([c, v]); return b; },
+        maybeSingle: () => {
+          if (asked.some((c) => !columns.includes(c))) return Promise.resolve({ data: null, error: { code: "42703" } });
+          const hit = rows.filter((r) => by.every(([c, v]) => r[c] === v));
+          if (hit.length > 1) return Promise.resolve({ data: null, error: { code: "PGRST116" } });
+          return Promise.resolve({
+            data: hit.length === 0 ? null : Object.fromEntries(asked.map((c) => [c, hit[0][c]])),
+            error: null,
+          });
+        },
+      };
+      return b;
+    },
+  };
+}
+
+Deno.test("OI-727: the night is read from the user's own row of that date and stated by the app's rule", async () => {
+  const db = nights([
+    { user_id: "u1", date: "2026-12-01", duration_hrs: 8 },
+    { user_id: "u1", date: "2026-12-02", duration_hrs: 5.5 },
+    { user_id: "u1", date: "2026-12-03", duration_hrs: 0 },
+    { user_id: "u1", date: "2026-12-04", duration_hrs: 24.5 },
+    { user_id: "u1", date: "2026-12-05", duration_hrs: null },
+    { user_id: "u2", date: "2026-12-02", duration_hrs: 3 },
+    { user_id: "u2", date: "2026-12-06", duration_hrs: 3 },
+  ]);
+  const read = sleepHoursReader(db, "u1");
+  assertEquals(await read("2026-12-01"), 8);
+  assertEquals(await read("2026-12-02"), 5.5);
+  for (const none of ["2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"]) {
+    assertEquals(await read(none), null, none);
+  }
+});
+
+Deno.test("OI-727: a failed read is no night, and its code is written to the log", async () => {
+  const said: string[] = [];
+  const warn = console.warn;
+  console.warn = (m: string) => { said.push(m); };
+  try {
+    const twice = nights([{ user_id: "u1", date: "2026-12-02", duration_hrs: 5 }, { user_id: "u1", date: "2026-12-02", duration_hrs: 5 }]);
+    assertEquals(await sleepHoursReader(twice, "u1")("2026-12-02"), null);
+  } finally {
+    console.warn = warn;
+  }
+  assertEquals(said, ["[i-see-you] sleep read failed: PGRST116"]);
+});
+
+Deno.test("OI-727: a night stored as 0 hours gives no message, 5 hours give it", async () => {
+  const dayMap = await buildDayMap(NOW);
+  const { sb } = fakeSb({ workout_log_exercises: [await summary("Squat", "weight_reps", { weight_kg: 100 })] });
+  const told = async (hours: unknown) =>
+    await prAfterBadSleep("u1", [await pr("Squat")], dayMap, (u, n) => loadExerciseValues(sb, u, n, { now: NOW }),
+      sleepHoursReader(nights([{ user_id: "u1", date: "2026-12-02", duration_hrs: hours }]), "u1"), NOW);
+  assertEquals(await told(0), null);
+  assertEquals((await told(5))?.message, "5.0h of sleep last night and you still hit a PR on Squat: 100 kg. Dum hai, Sailor. Carry on.");
 });
 
 Deno.test("B-pass C1: the callout for yesterday's workout logged today reads yesterday's row (the night before it)", async () => {
