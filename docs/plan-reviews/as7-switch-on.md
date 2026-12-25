@@ -20,4 +20,4 @@ The full review pass of a flip (CLAUDE.md §4.12.4): two independent seats, the 
 
 **Live state the reviews and the author read:** migration 220 and version 31 of `workout-window-closing` are live, switched off; no job for the early run exists; 22 profiles have a usual time, 12 would get an early reminder.
 
-**Live steps, each with its own go of the founder:** the cron job first, then the deploy. Neither is done at the time of this record.
+**Live steps, each with its own go of the founder:** the cron job first: done on 2026-12-25 at 08:35 IST (migration 224, jobid 50; the founder's "Ok" in chat of that morning). Then the deploy, which is not done at the time of this record.

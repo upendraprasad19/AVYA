@@ -578,7 +578,8 @@ resolved:
     note: >
       AS7 (OI-708): the server constant that kept the reminder at the usual training time off is gone; the kill switch
       DISABLE_WORKOUT_REMINDER_TIMING stays until OI-739 deletes it with the path it goes back to. Live only with the
-      cron job workout_reminder_early and the deploy, each with its own go of the founder.
+      cron job workout_reminder_early (migration 224, live since 2026-12-25) and the deploy, which waits for its own
+      go of the founder.
 
   # ── Captain's Log, wave 2: TRY follows what was lifted, FLIPPED by deletion (plan docs/plans/flip-learned-try.md) ──
   - flag: enable_learned_next_load
