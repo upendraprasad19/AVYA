@@ -37,6 +37,32 @@
 # exist. `flip_review_record:` exists so the claim carries its evidence.
 
 pending:
+  # ── The 13 workout-generator-overhaul flags (OI-53) ─────────────────────
+  #
+  # BACKFILLED 2026-07-27, gate-input-family batch. OI-53 asserted these were
+  # "logged in docs/ship_dark_pending_review.yaml"; they were not — this file
+  # held only enable_hold_weeks. Thirteen flags had shipped ship-dark with no
+  # ledger entry at all, which is precisely what §4.12.4's ledger clause exists
+  # to prevent ("the guardrail against a flag quietly going live, or sitting
+  # forgotten"). The claim is now true.
+  #
+  # Recovered from source, not from memory: each `build_commit` is the first
+  # commit introducing that flag's string into plan_engine_flags.dart
+  # (`git log -S"'<flag>'" --reverse`), and each `branch` comes from the subject
+  # of the first merge containing it (`git log --merges --ancestry-path`).
+  #
+  # All 13 remain default OFF. Every flip-on commit needs its own full ×2 +
+  # `bpass: accepted` per §4.12.4 — there is no batch discount, and flipping
+  # thirteen flags in one commit would be one review pretending to be thirteen.
+  #
+  # FLIP ORDER IS CONSTRAINED BY CODE, not preference. Verified in
+  # plan_engine_flags.dart, not assumed:
+  #   - enable_plateau_escalation "Presupposes `enable_readiness` ON (the fatigue
+  #     gate needs data; `plateauedGroups` self-gates on `readinessEnabled`)"
+  #   - enable_triggered_deload's consumer "additionally requires readiness ON
+  #     (`&& readinessEnabled` at the eval site … running the eval without it
+  #     biases toward LIFTING)"
+  # So enable_readiness flips FIRST or those two are inert-to-wrong.
 
   - flag: enable_body_measurements
     branch: coach-measurement-sheet-ui
@@ -381,7 +407,7 @@ resolved:
     branch: as6c-progress-review-server
     build_commit: 2f0fdabff
     build_date: 2026-12-24
-    flip_reviewed: false
+    flip_reviewed: true
     flip_commit: null
     flip_review_record: docs/plan-reviews/flip-progress-review-server.md
     note: >

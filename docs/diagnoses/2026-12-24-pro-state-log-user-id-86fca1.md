@@ -12,10 +12,10 @@ symptom: |
 concept: server_progress_reviews
 sot_registry_entry: server_progress_reviews
 writers:
-  - { file: supabase/functions/_shared/subscription.ts, method_or_widget: "readProState, the error branch: console.error(..., code, message)", line: 402 }
+  - { file: supabase/functions/_shared/subscription.ts, method_or_widget: "readProState, the error branch: console.error(..., code, message)", line: 403 }
   - { file: supabase/functions/_shared/subscription.ts, method_or_widget: "readProState, the catch: console.error(..., err)", line: 414 }
 readers:
-  - { file: supabase/functions/progress-review/index.ts, method_or_widget: "handle: the function's log, read by the owners of the project", line: 145 }
+  - { file: supabase/functions/progress-review/index.ts, method_or_widget: "handle: the function's log, read by the owners of the project", line: 91 }
 hive_key_prefix: not_applicable
 hive_key_formula: "unchanged"
 sync_methods: []

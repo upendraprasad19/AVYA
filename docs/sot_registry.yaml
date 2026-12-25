@@ -22614,7 +22614,7 @@ concepts:
     cloud:
       table: progress_reviews
       columns: [id, user_id, period_key, review, created_at]
-      also_reads: "user_profile (date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal) and weight_logs (date, weight_kg), in serverSafety"
+      also_reads: "user_profile (date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal, goal_changed_at) and weight_logs (date, weight_kg), in serverSafety"
     sync_methods: []
     restore_methods: []
     class_constraints: |

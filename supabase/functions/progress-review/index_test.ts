@@ -226,7 +226,7 @@ Deno.test("the off switch of the environment", async () => {
     assertEquals(w.calls, ["getUser tok"], "the token first, then nothing");
   }
   assertEquals((await withSwitch("true", () => call(world({ user: null }), body()))).status, 401);
-  for (const other of ["1", "True", ""]) {
+  for (const other of ["1", "True", "", "true "]) {
     assertEquals((await withSwitch(other, () => call(world(), body()))).json.status, "ready", other);
   }
 });
