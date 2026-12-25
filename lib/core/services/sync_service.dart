@@ -92,7 +92,6 @@ import 'package:icanbefitter/core/utils/equipment_vocab.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/notification_prefs_repository.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';

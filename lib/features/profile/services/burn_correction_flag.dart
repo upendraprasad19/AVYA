@@ -5,7 +5,6 @@
 
 import 'package:icanbefitter/core/services/hive_service.dart';
 
-import 'goal_change_stamp_flag.dart';
 import 'proposals_flag.dart';
 
 /// `configBox['enable_burn_correction']`, default OFF, also on a read error.
@@ -24,10 +23,7 @@ class BurnCorrectionFlag {
     }
   }
 
-  /// Without the goal-change stamp a new goal does not restart the window, and
-  /// the weight is held against the pace of a goal it was not logged under.
-  static bool get enabled =>
-      stored && ProposalsFlag.enabled && GoalChangeStampFlag.enabled;
+  static bool get enabled => stored && ProposalsFlag.enabled;
 
   static Future<void> debugSet(bool on) => on
       ? HiveService.instance.configBox.put(_key, true)

@@ -12,7 +12,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_history_prov
 import '../services/burn_correction_flag.dart';
 import '../services/calorie_safety.dart';
 import '../services/daily_burn.dart';
-import '../services/goal_change_stamp.dart' show goalChangeDayKey;
+import '../services/goal_change_stamp.dart' show dayUpTo, goalChangeDayKey;
 import 'goal_forecast_provider.dart';
 import 'profile_provider.dart';
 
@@ -42,7 +42,7 @@ final dailyBurnProvider = Provider.autoDispose<DailyBurnView?>((ref) {
         fromKg: burnShownFromKg(p, nowWall()),
         floorKcal: BmrCalculator.calorieFloorOf(
             p['gender'] is String ? p['gender'] as String : null),
-        sinceKey: goalChangeDayKey(p),
+        changedOn: goalChangeDayKey(p),
       )));
   final fromKg = who.fromKg;
   if (fromKg == null) return null;
@@ -52,8 +52,9 @@ final dailyBurnProvider = Provider.autoDispose<DailyBurnView?>((ref) {
   final history = ref.watch(nutritionHistoryProvider);
   final days = [for (final j in history.days) j.day];
   final ins = weighIns([for (final e in history.weights) (e.date, e.weight)]);
+  final since = dayUpTo(who.changedOn, history.todayKey);
   final reading = dailyBurnThisWeek(days, ins,
-      todayKey: history.todayKey, sinceKey: who.sinceKey);
+      todayKey: history.todayKey, sinceKey: since);
   final shortest = kBurnWindows.last;
   return (
     reading: reading,
@@ -63,7 +64,7 @@ final dailyBurnProvider = Provider.autoDispose<DailyBurnView?>((ref) {
                 reading.windowDays > shortest
             ? dailyBurnOf(days, ins,
                 asOfKey: reading.asOfKey,
-                sinceKey: who.sinceKey,
+                sinceKey: since,
                 windows: [shortest])
             : null,
     floorKcal: who.floorKcal,

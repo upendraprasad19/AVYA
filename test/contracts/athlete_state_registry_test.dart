@@ -1216,8 +1216,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
         '`goalChangeDayKey`',
         '(`lib/features/profile/services/goal_change_stamp.dart`)',
         'test/contracts/goal_change_stamp_writer_to_reader_test.dart',
-        'test/contracts/goal_change_stamp_flag_off_identity_test.dart',
-        '`enable_goal_change_stamp`, default OFF',
+        'test/contracts/goal_change_stamp_sync_writer_to_reader_test.dart',
       ],
     };
     wants.forEach((start, needles) {

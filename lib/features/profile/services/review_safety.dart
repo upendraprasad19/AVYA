@@ -10,7 +10,7 @@ import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart';
 
 import 'calorie_safety.dart' show heightCmOf, kAdultYears, thinUnderKgAt;
-import 'goal_change_stamp.dart' show storedGoalOf;
+import 'goal_change_stamp.dart' show dayUpTo, storedGoalOf;
 import 'goal_forecast.dart' show forecastWeightKg;
 
 /// The second half of `rapid_loss`: the newest weigh-in, at most
@@ -58,10 +58,8 @@ List<String> reviewSafetyFlags(
   final target = profile['target_weight_kg'];
   final goal = storedGoalOf(profile);
   final gains = goal != null && FitnessGoals.of(goal).deltaMult > 0;
-  final since =
-      sinceKey != null && sinceKey.compareTo(todayKey) > 0 ? null : sinceKey;
-  final movement = weightMovementOf(
-      weightTrend(inWindow, todayKey: todayKey, sinceKey: since));
+  final movement = weightMovementOf(weightTrend(inWindow,
+      todayKey: todayKey, sinceKey: dayUpTo(sinceKey, todayKey)));
   return [
     if (years == null) 'age_unknown',
     if (years != null && years < kAdultYears) 'minor',

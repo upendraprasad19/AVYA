@@ -179,43 +179,6 @@ pending:
       tiles, no LOG, blank appended rows) plus the existing source pins, which
       pass unchanged.
       See the HARD PRECONDITIONS block below.
-  - flag: enable_goal_change_stamp
-    branch: as1b2-goal-change-stamp
-    build_commit: ef3fff329
-    build_date: 2026-12-19
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      Captain's Log AS1b2 (OI-306, device half; diagnose 6d2f9b), plan
-      docs/plans/athlete-state-as1b2.md v2.2, record
-      docs/plan-reviews/as1b2-goal-change-stamp.md. This build took the FULL
-      x2 plan review (two rounds, four seats, plus a confirmation seat) and a
-      B-pass, NOT the one-round ship_dark_build tier this file's header
-      describes. The flag (configBox, default OFF: only a stored `true` is ON)
-      gates the goal-change stamp: ProfileWriteService stamping
-      `goal_changed_at` on every profile write, the coach goal switch no
-      longer stamping it, and the coach snapshot handing the model the IST day
-      (prompt-visible, which is why it ships dark: design principle 6). OFF
-      identity is proved by
-      test/contracts/goal_change_stamp_flag_off_identity_test.dart and the
-      flag-OFF groups of goal_target_weight_two_doors_behavioral_test.dart and
-      closeout_snapshot_keys_test.dart. The only writer of the flag is the
-      debug-only dev panel; sign-out clears configBox.
-      build_commit is null in the commit that adds this entry (a commit cannot
-      name itself); it is filled by the next commit on the branch.
-      FLIP: its own commit with the full x2 review and bpass: accepted, after
-      a debug-build device check with the toggle ON. It DELETES the flag (the
-      deletion list is the plan's Design 6) and with it the last reader of the
-      zero-writer key `primary_goal_updated_at`. ORDER: this flag flips BEFORE
-      `enable_one_forecast` (AS1b3, OI-711), whose trend restarts on the day
-      this stamp records. Tracked on OI-306.
-      SYNC HALF (AS6d-2, plan docs/plans/athlete-state-as6d2-goal-stamp-sync.md):
-      the same flag gates the push of user_profile.goal_changed_at (migration
-      223) and both merges of the cloud row; the flip deletes its reads in
-      sync_profile.dart, auth_session_bootstrapper.dart and the argument
-      goalStampOn of profile_cloud_merge.dart too. The device check covers two
-      phones: a goal changed on one, the day on the other after its next start.
-
   - flag: enable_captains_log
     branch: as2b-captains-log-screen
     build_commit: 3f624bbef
@@ -253,7 +216,7 @@ pending:
       docs/plans/athlete-state-as4a2-whats-coming.md): its lines, its counts,
       Home's introduction, and whether a line may name what PRO does with an
       entry. ORDER: after
-      AS2d is merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
+      AS2d is merged. DELETION LIST:
       captains_log_flag.dart, the route's redirect, the condition and Photos'
       conditional border in profile_content.dart, the dev-panel row and toggle,
       the condition of the slot's one line in home_screen.dart, the flag's
@@ -383,7 +346,7 @@ pending:
       B-pass before the merge), and AS4a-5, N6, the ask to log, plan docs/plans/athlete-state-as4a5-ask-to-log.md
       (two plan reviews; the same B-pass). N6 reads the forecast's kind, so this flag goes on after
       enable_one_forecast: before that Home does not say what the card says. The founder also confirms that a user
-      without PRO gets N6 while their first correction is free. OFF (default), or with enable_proposals or enable_goal_change_stamp OFF: no card and
+      without PRO gets N6 while their first correction is free. OFF (default), or with enable_proposals OFF: no card and
       no reading for one (test/contracts/calorie_card_behavioral_test.dart). NOT behind the flag: a stored correction
       counts, and its line with USE THE FORMULA shows in the Captain's Log, so whoever has one can undo it. The
       accepts sync and the switch is per device, which principle 6 allows only because the debug dev panel is its
@@ -424,8 +387,8 @@ pending:
       AS6e-1c, asking for a Progress Review, plan docs/plans/athlete-state-as6e1b-review-app.md (two plan reviews; B-pass
       before the merge). The screen is AS6e-1d (branch as6e1d-review-screen). OFF (default), or with enable_captains_log
       OFF: no fact is worked out and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart), no row under
-      REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after enable_captains_log,
-      enable_goal_change_stamp and enable_proposals, after the deploy of progress-review with PROGRESS_REVIEW_BUILT on
+      REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after enable_captains_log
+      and enable_proposals, after the deploy of progress-review with PROGRESS_REVIEW_BUILT on
       (its own founder go), after AS6e-3c's lines for PRO (they go in with the flip). AS6e-3b (plan
       docs/plans/athlete-state-as6e3b-review-news.md) hangs on the same switch: OFF, Home has the children it had, and
       nothing is read, stored or asked (test/contracts/progress_review_news_behavioral_test.dart). AS6e-3a (same branch, plan
@@ -513,8 +476,7 @@ pending:
       build_commit was null in the commit that added this entry (a commit
       cannot name itself) and was filled by the next commit on the branch.
       FLIP: its own commit with the full x2 review and bpass: accepted, and
-      the founder's go. ORDER: `enable_goal_change_stamp` flips FIRST (the
-      trend restarts on the day that stamp records). PREREQUISITES (OI-711,
+      the founder's go. The goal-change day it needs is on. PREREQUISITES (OI-711,
       "Built, dark"): the founder confirms the sentence of every state, the
       two flagged sentences, the pace sheet's "Current:" note, the numbers of
       docs/architecture/athlete-state.md, and chooses which Profile card
@@ -581,6 +543,20 @@ pending:
 # one (FOB-4's deploy is blocked_on_user; it does not block the flip).
 
 resolved:
+  # ── Captain's Log, wave 1: the day the goal last changed, FLIPPED by deletion (plan docs/plans/flip-goal-change-stamp.md) ──
+  - flag: enable_goal_change_stamp
+    branch: flip-goal-change-stamp
+    build_commit: ef3fff329
+    build_date: 2026-12-19
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-goal-change-stamp.md
+    note: >
+      The flag, its file, its dev-panel row and every OFF branch are deleted: ProfileWriteService stamps
+      goal_changed_at on every profile write, the push sends it (user_profile.goal_changed_at, migration 223, live
+      before the merge), both merges of the cloud row take the later one, the coach snapshot hands over the IST day,
+      and the last reader of the zero-writer key primary_goal_updated_at is gone (OI-306). The look at two phones is a
+      row of the phone checks for the next app version.
   # ── Captain's Log, wave 2: TRY follows what was lifted, FLIPPED by deletion (plan docs/plans/flip-learned-try.md) ──
   - flag: enable_learned_next_load
     branch: flip-learned-try
