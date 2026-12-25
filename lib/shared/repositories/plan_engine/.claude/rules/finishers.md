@@ -6,6 +6,7 @@ paths:
   - "models.dart"
   - "plan_engine_flags.dart"
   - "plan_generator.dart"
+  - "session_budget.dart"
   - "warmup_cooldown.dart"
 ---
 

@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/d8d7acd9a-review.md
 ---
 
 # Plan-review record: the last four rule files load by topic
@@ -48,3 +50,7 @@ Verdict needs-changes: P0 0, P1 0, P2 1, P3 9. By a script of its own nothing is
 | P3-9 | The record | This round; the code review follows |
 
 Twenty breaks, fifteen of the guard and five in the real files, the unbroken copy first. Two were green at first: one got its fixture, the other showed a condition that nothing needed, which is gone.
+
+## Code review (2026-12-26, on d8d7acd9a)
+
+P0 0, P1 0, P2 1, P3 4; every point with its answer in `docs/reviews/d8d7acd9a-review.md`. The largest: a rule cut out of its topic was seen only when the index wrote its name in code. Now also when the index names it in words. Thirty-four breaks in a copy after it, the unbroken copy first, all caught; one part of the new check that no test needed is gone.

@@ -178,7 +178,6 @@ const _mentionOnly = <String, Map<String, String>>{
     'models.dart': 'data classes',
     'allocator.md/volume_filter.dart': 'said only to keep every slot',
     'progression.md/sequencing_engine.dart': 'named to define the lead; the rule is in allocator',
-    'finishers.md/session_budget.dart': 'a field in passing',
   },
   'supabase/functions': {
     '_shared/cron_auth.ts': 'its rule is in CLAUDE.md',
@@ -264,6 +263,43 @@ List<String> _rowsOf(String text) {
     for (var i = 0; i < lines.length; i++)
       if (lines[i].startsWith('| ') && !(i + 1 < lines.length && _separator.hasMatch(lines[i + 1])))
         lines[i].substring(2).split(' | ').first,
+  ];
+}
+
+/// Where a rule can begin: a row's first cell, a list item, a bold start, a line after an empty one (a paragraph, a
+/// heading).
+List<String> _placesOf(String prose) {
+  final lines = prose.split('\n');
+  return [
+    ..._rowsOf(prose),
+    for (var i = 0; i < lines.length; i++)
+      if (!lines[i].startsWith('|') &&
+          (RegExp(r'^\s*(?:- |\d+\. |\*\*)').hasMatch(lines[i]) || (i > 0 && lines[i - 1].trim().isEmpty)))
+        lines[i],
+  ];
+}
+
+/// The names in an index row: parted by `;` outside quotes and brackets, without the bracket that may follow a name.
+/// `in `x`, `y`` at its end tells which functions the topic is about and names no rule.
+List<String> _entriesOf(String row) {
+  final entries = <String>[''];
+  var quoted = false, depth = 0;
+  for (final c in row.split(' | ').skip(1).join(' | ').replaceFirst(RegExp(r' \|$'), '').split('')) {
+    if (c == '"') quoted = !quoted;
+    if (!quoted) depth += c == '(' ? 1 : (c == ')' ? -1 : 0);
+    if (c == ';' && !quoted && depth == 0) {
+      entries.add('');
+    } else {
+      entries.last += c;
+    }
+  }
+  return [
+    for (final e in entries.map((e) => e.trim()))
+      if (e.isNotEmpty && !e.startsWith('in `'))
+        ...switch (e.replaceFirst(RegExp(r'\s*\([^()]*\)$'), '')) {
+          final name when name.startsWith('"') && name.endsWith('"') => [name.substring(1, name.length - 1)],
+          final names => names.split(' / '),
+        },
   ];
 }
 
@@ -359,8 +395,9 @@ List<String> problemsOf(RuleFolder f,
         if (!indexed(n)) out.add('the index does not name "$n" of $topic');
       }
     }
-    for (final m in RegExp(r'`([a-z]+(?:_[a-z]+)+)`').allMatches(own)) {
-      if (!RegExp('(?<!\\w)${m.group(1)!}(?!\\w)').hasMatch(body)) out.add('the index names "${m.group(1)!}", which $topic does not have');
+    final places = _placesOf(prose);
+    for (final entry in _entriesOf(own)) {
+      if (!places.any((p) => p.contains(entry))) out.add('the index names "$entry", where no rule of $topic begins');
     }
     out.addAll(_hollowPlaces(topic, body));
     var inTests = false;
@@ -432,7 +469,7 @@ RuleFolder _fixture({
       'lib/x',
       {'a.dart': 'void alphaWriter() {}\n', 'sub/b.dart': 'class BetaReader {}\n', ...extraCode},
       index,
-      {'one.md': '---\npaths:\n$paths---\n\n# One\n\n$body\n'},
+      {'one.md': '---\npaths:\n$paths---\n\n# One: alpha\n\n$body\n'},
     );
 
 void main() {
@@ -567,8 +604,29 @@ void main() {
           ['the index does not name "some_concept" of one.md']);
     });
     test('a rule that is gone, while the index still names it', () {
-      const index = '$_indexHead| `.claude/rules/one.md` | alpha; `gone_concept` (OI-1) |\n';
-      expect(problemsOf(_fixture(index: index)), ['the index names "gone_concept", which one.md does not have']);
+      for (final (entry, name) in [
+        ('`gone_concept` (OI-1)', '`gone_concept`'),
+        ('"A pitfall; in / words"', 'A pitfall; in / words'),
+        ('Core rule (its date; more)', 'Core rule'),
+      ]) {
+        List<String> withBody(String body) => problemsOf(
+            _fixture(index: '$_indexHead| `.claude/rules/one.md` | alpha; $entry; in `x`, `y` |\n', body: body));
+        expect(withBody('A first line,\nthen $name in passing.'), ['the index names "$name", where no rule of one.md begins']);
+        for (final body in [
+          '$_rowHead| $name | writer | reader |',
+          '- $name: words',
+          'Words.\n\n1. $name: words',
+          '**$name:** words',
+          '## $name\n\nWords.',
+          'Words.\n\n$name begins a paragraph.',
+        ]) {
+          expect(withBody(body), isEmpty, reason: body);
+        }
+      }
+      // Two names in one entry: each has its place.
+      const both = '$_indexHead| `.claude/rules/one.md` | alpha; `one_a` / `two_b` |\n';
+      expect(problemsOf(_fixture(index: both, body: '- `one_a`: x\n- `two_b`: y')), isEmpty);
+      expect(problemsOf(_fixture(index: both, body: '- `one_a`: x')), ['the index names "`two_b`", where no rule of one.md begins']);
     });
     test('rows whose head is gone', () {
       expect(problemsOf(_fixture(body: '| alpha | x |\n| alpha | y |')), ['one.md has rows without a head: | alpha | x |']);

@@ -54,10 +54,12 @@ It walks every `.claude/rules` folder under `lib/` and `supabase/`, so the later
 2. every code file that a topic's text NAMES, by file name or by a type, function, getter or constant declared only in that file, matches the topic's `paths`. Exceptions (a helper every topic calls, a passing mention)
    are listed with a reason, and an exception nobody needs fails;
 3. every path is a literal path or `dir/**` and matches something (a rename fails); every topic has at least one;
-4. the index in the folder's `CLAUDE.md` and the topic files agree, both ways, and the row of each topic names every row, listed item and bold paragraph of that topic (as a whole word, not as a piece of another name), and nothing that the topic does not have. It also says to read the topic BEFORE writing a new file, which belongs to no topic yet;
+4. the index in the folder's `CLAUDE.md` and the topic files agree, both ways, and the row of each topic names every row, listed item and bold paragraph of that topic (as a whole word, not as a piece of another name); and each name in the row, in code or in words, must be the beginning of a row, an item, a paragraph or a heading there, so a rule that is cut out of its topic fails. The index also says to read the topic BEFORE writing a new file, which belongs to no topic yet;
 5. size: a topic at most 25,000 characters (then split it by code files), `CLAUDE.md` at most 40,000. A band per topic like the budget gate's would block one new row in a 1 KB file; `CLAUDE.md` itself stays in that gate.
 
-What it cannot see: a caller that a rule governs without naming it. For that, review 1 listed the callers of every named function; the `paths` lists include them.
+What it cannot see: a caller that a rule governs without naming it (review 1 listed the callers of every named function; the `paths` lists include them); what a rule SAYS (a number, ON for OFF, a line of code that moved); and a line taken out of a folder's `CLAUDE.md`. That nothing was lost or changed in the split is proven by the script below and by the reviews, not by this test.
+
+A test or a fixture beside its code (server functions) loads the general part only; the topics name the code. The general part says to open that code first.
 
 Mutations, each run once on the real tree (2026-12-24), all red: a path dropped (2 problems), an unassigned new file, a misspelt path (3), an index line removed, a topic over its size.
 
@@ -88,7 +90,7 @@ The last four, together in one pull request (branch `last-rules-by-topic`, 2026-
 
 | Folder | Before | `CLAUDE.md` now | Topics | Median load per code file | Largest load |
 |---|---|---|---|---|---|
-| `supabase/functions` | 107,635 | 18,799 | 16 | 30 KB | 66 KB (`weekly-report/index.ts`), 66 KB (`ai-proxy/index.ts`) |
+| `supabase/functions` | 107,635 | 18,901 | 16 | 30 KB | 66 KB (`weekly-report/index.ts`), 66 KB (`ai-proxy/index.ts`) |
 | `profile` | 86,576 | 6,601 | 13 | 12 KB | 49 KB (`profile_provider.dart`) |
 | `train` | 56,787 | 7,072 | 10 | 14 KB | 66 KB (`train_provider.dart`, every topic but `receipt-and-edit`) |
 | `plan_engine` | 50,774 | 7,574 | 6 | 23 KB | 56 KB (`plan_generator.dart`, `plan_engine_flags.dart`: every topic) |

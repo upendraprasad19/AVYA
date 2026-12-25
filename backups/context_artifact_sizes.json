@@ -36,8 +36,8 @@
     "recorded_at": "2026-12-24T16:33:49.000Z"
   },
   "lib/features/nutrition/CLAUDE.md": {
-    "bytes": 10006,
-    "recorded_at": "2026-12-24T16:33:49.000Z"
+    "bytes": 9870,
+    "recorded_at": "2026-12-25T21:00:01.000Z"
   },
   "lib/features/onboarding/CLAUDE.md": {
     "bytes": 22459,
@@ -56,8 +56,8 @@
     "recorded_at": "2026-12-25T18:30:25.000Z"
   },
   "supabase/functions/CLAUDE.md": {
-    "bytes": 18799,
-    "recorded_at": "2026-12-25T18:30:25.000Z"
+    "bytes": 18901,
+    "recorded_at": "2026-12-25T21:00:01.000Z"
   },
   "supabase/migrations/CLAUDE.md": {
     "bytes": 27387,
