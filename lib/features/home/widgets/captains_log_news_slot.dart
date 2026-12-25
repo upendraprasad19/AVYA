@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
-    show restoreCompletedTickProvider;
+    show restoreCompletedTickProvider, restoreGaveUpTickProvider;
 import 'package:icanbefitter/features/profile/providers/captains_log_news_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
 
@@ -48,6 +48,7 @@ class _CaptainsLogNewsSlotState extends ConsumerState<CaptainsLogNewsSlot> {
   @override
   Widget build(BuildContext context) {
     ref.listen(restoreCompletedTickProvider, (_, _) => _check());
+    ref.listen(restoreGaveUpTickProvider, (_, _) => _check());
     final news = ref.watch(captainsLogNewsProvider);
     final kinds = news.kinds;
     if (kinds.isEmpty && !news.intro) return const SizedBox.shrink();

@@ -58,6 +58,7 @@ import 'package:icanbefitter/core/services/sync_domains/workouts_sync_domain.dar
 import 'package:icanbefitter/core/services/sync/schedule_completion_time.dart';
 import 'package:icanbefitter/core/services/sync/sched_week_rows.dart';
 import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
+import 'package:icanbefitter/core/services/sync/own_logs_back_marks.dart';
 import 'package:icanbefitter/core/services/sync/sched_unpushed_swaps.dart';
 import 'package:icanbefitter/core/services/target_history_service.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_engine.dart';
@@ -287,6 +288,7 @@ class SyncService {
     // for an A -> B -> A return. (`restoreCompletedTick` never reset — that was
     // the 2026-09-17 spurious debit.)
     _restoreSettledUserId = null;
+    _restoreEndedUserId = null;
     _lastRestoreWithheldReason = null;
     // A reload of another account may no longer report.
     RestoreHealth.instance.ownerChanged(HiveUserSession.currentOwnerFullId,
@@ -2522,13 +2524,55 @@ class SyncService {
     return marker == _liveUserId && marker == HiveUserSession.currentOwnerFullId;
   }
 
+  /// The account whose full restore is over in this run of the app, good,
+  /// partial or failed; null until one is. In-memory only (OI-744).
+  String? _restoreEndedUserId;
+
+  /// See [debugSetRestoreSettledUserIdForTest]; null outside a test.
+  bool? _debugOwnLogsBack;
+
+  /// Bumped when a full restore ended short of its end (no network, say): no
+  /// heal and no [restoreCompletedTick] follow it, and whoever waits for
+  /// [ownLogsBackForCurrentUser] asks again.
+  final ValueNotifier<int> restoreGaveUpTick = ValueNotifier<int>(0);
+
+  /// Whether the CURRENT account's own history is on this phone: this run's
+  /// restore is over, however it ended, so nothing newer is on its way; and
+  /// every part came back in the last days, in this run or an earlier one
+  /// ([OwnLogsBackMarks], OI-744). For whoever judges a user's own logs (the
+  /// Captain's Log, its news, the suggestions, the Progress Review, the coach).
+  /// The streak and the plan ask [restoreSettledForCurrentUser], which is about
+  /// this run's restore, and so does this one with
+  /// [SyncFlags.ownLogsBackMarksEnabled] off. PURE.
+  bool get ownLogsBackForCurrentUser {
+    if (!SyncFlags.ownLogsBackMarksEnabled) return restoreSettledForCurrentUser;
+    final uid = _liveUserId;
+    return uid != null &&
+        uid == HiveUserSession.currentOwnerFullId &&
+        uid == _restoreEndedUserId &&
+        (_debugOwnLogsBack ?? OwnLogsBackMarks.complete);
+  }
+
   /// See [_lastRestoreWithheldReason].
   String? get lastRestoreWithheldReason => _lastRestoreWithheldReason;
 
-  /// Test seam: set / clear the marker directly.
+  /// Test seam: set / clear the marker directly, and with it the answer about
+  /// the own logs. [ownLogs] false: the restore settled and lost a part of them.
+  /// [uid] null: no restore is over, and the marks in the boxes answer again.
   @visibleForTesting
-  void debugSetRestoreSettledUserIdForTest(String? uid) =>
-      _restoreSettledUserId = uid;
+  void debugSetRestoreSettledUserIdForTest(String? uid, {bool ownLogs = true}) {
+    _restoreSettledUserId = uid;
+    _restoreEndedUserId = uid;
+    _debugOwnLogsBack = uid == null ? null : ownLogs;
+  }
+
+  /// Test seam: a restore of [uid] is over and settled nothing (a start without
+  /// a network); the marks in the boxes answer.
+  @visibleForTesting
+  void debugSetRestoreEndedUserIdForTest(String? uid) {
+    _restoreEndedUserId = uid;
+    _debugOwnLogsBack = null;
+  }
 
   /// Test seam: replaces the plan-window push body so a test can make it hang
   /// (the bounded push in `generateAndSchedule`). Null in production.
@@ -2559,15 +2603,62 @@ class SyncService {
       liveUid == uid &&
       ownerUid == uid;
 
-  void _settleRestoreMarker(
-      String? uid, RestoreResult result, Set<String> failures) {
-    if (shouldSettleRestoreMarker(
-      uid: uid,
-      liveUid: _liveUserId,
-      ownerUid: HiveUserSession.currentOwnerFullId,
-      result: result,
-      failures: failures,
-    )) {
+  /// The number the open Hive session has while a restore of [uid] that starts
+  /// now still writes into its own boxes: the open one, or the one it opens.
+  static int _sessionOfRestore(String? uid) =>
+      HiveUserSession.sessionOpenGeneration +
+      (HiveUserSession.currentOwnerFullId == uid ? 0 : 1);
+
+  /// Whether the open boxes are the ones a restore wrote into: only then may it
+  /// say what came back. [session] sees what the ids do not: a sign-out and a
+  /// sign-in of the SAME account in between, which emptied the boxes. Pure, so
+  /// every clause has a test.
+  @visibleForTesting
+  static bool restoreWroteIntoOpenBoxes({
+    required String? uid,
+    required String? liveUid,
+    required String? ownerUid,
+    required int session,
+    required int sessionNow,
+  }) =>
+      uid != null &&
+      liveUid == uid &&
+      ownerUid == uid &&
+      sessionNow == session;
+
+  bool _wroteIntoOpenBoxes(String? uid, int session) =>
+      restoreWroteIntoOpenBoxes(
+        uid: uid,
+        liveUid: _liveUserId,
+        ownerUid: HiveUserSession.currentOwnerFullId,
+        session: session,
+        sessionNow: HiveUserSession.sessionOpenGeneration,
+      );
+
+  /// The restore of [uid] is over; [reachedEnd] false: it broke off. [session]
+  /// null: [SyncFlags.ownLogsBackMarksEnabled] was off when it began.
+  void _noteRestoreEnded(String? uid, int? session, {required bool reachedEnd}) {
+    if (session == null || !_wroteIntoOpenBoxes(uid, session)) return;
+    _restoreEndedUserId = uid;
+    if (!reachedEnd) RequestGate.foreground(() => restoreGaveUpTick.value++);
+  }
+
+  void _settleRestoreMarker(String? uid, RestoreResult result,
+      Set<String> failures, Set<String> ownLogFailures, int? session) {
+    // [session] null: as in [_noteRestoreEnded]; nothing about the boxes is asked.
+    final sameBoxes = session == null || _wroteIntoOpenBoxes(uid, session);
+    // A restore that lost one part brought the others back.
+    if (session != null && result.reachedEnd && sameBoxes) {
+      OwnLogsBackMarks.record(failed: ownLogFailures);
+    }
+    if (sameBoxes &&
+        shouldSettleRestoreMarker(
+          uid: uid,
+          liveUid: _liveUserId,
+          ownerUid: HiveUserSession.currentOwnerFullId,
+          result: result,
+          failures: failures,
+        )) {
       _restoreSettledUserId = uid;
       _lastRestoreWithheldReason = null;
       return;
@@ -2575,7 +2666,8 @@ class SyncService {
     // A failed restore never clears an earlier success for the same account.
     _lastRestoreWithheldReason = 'succeeded=${result.succeeded} '
         'cancelled=${result.cancelled} failed=${failures.toList()..sort()} '
-        'uidMatch=${uid != null && uid == _liveUserId}';
+        'uidMatch=${uid != null && uid == _liveUserId}'
+        '${session == null ? '' : ' sameBoxes=$sameBoxes'}';
   }
 
   /// OI-284 — the public entry every production caller uses
@@ -2593,20 +2685,28 @@ class SyncService {
   ///
   /// Scale phase 4a-2: a call while a full restore of the same account is going
   /// shares it instead of reading everything twice. Not one that was cancelled:
-  /// its result would be "cancelled" for a caller that wants the data.
+  /// its result would be "cancelled" for a caller that wants the data. Nor one
+  /// that began before a sign-out: its first parts went with the old boxes, and
+  /// it can no longer say that anything is back.
   Future<RestoreResult> restoreFromCloudForUser() async {
     final uid = _liveUserId;
+    final session =
+        SyncFlags.ownLogsBackMarksEnabled ? _sessionOfRestore(uid) : null;
     final single = uid != null && SyncFlags.singleLaunchRestoreEnabled;
-    final going = single && !_restoreCancelled ? launchReload.running(uid) : null;
+    final going = single && !_restoreCancelled
+        ? launchReload.running(uid, session: session)
+        : null;
     if (going != null) return going.result;
-    final run = single ? launchReload.started(uid) : null;
+    final run = single ? launchReload.started(uid, session: session) : null;
     _progressRowRead = null;
     final healthToken = RestoreHealth.instance.begin(uid);
     RestoreResult? ended;
     try {
       final failures = <String>{};
+      final ownLogFailures = <String>{};
       final result = await RestoreFailureCollector.run(
-          failures, () => _restoreFromCloudForUserCore());
+          failures, () => _restoreFromCloudForUserCore(),
+          ownLogs: ownLogFailures);
       ended = result;
       if (shouldHealAfterRestore(result)) {
         await healCompletedTitlesAfterRestore();
@@ -2619,10 +2719,12 @@ class SyncService {
       if (result.succeeded) {
         await LegacyGoalHealer.run(uid, liveUid: () => _liveUserId);
       }
-      _settleRestoreMarker(uid, result, failures);
+      _settleRestoreMarker(uid, result, failures, ownLogFailures, session);
       // AS3b-1: a new phone gets the user's decisions right after the sign-in;
-      // no suggestion card shows before they arrived.
-      if (result.succeeded && uid != null) {
+      // no suggestion card shows before they arrived. Also after a restore that
+      // lost a part: a card answered on another phone goes away here too.
+      final answersToo = session == null ? result.succeeded : result.reachedEnd;
+      if (answersToo && uid != null) {
         unawaited(syncProposalDecisions(uid));
       }
       if (single && result.reachedEnd) await _applySyncEpochAfterReload(uid);
@@ -2633,6 +2735,7 @@ class SyncService {
       // wiped the phone copy), whatever the restore's result.
       _refreshDaySwapAllowance(force: true);
       try {
+        _noteRestoreEnded(uid, session, reachedEnd: ended?.reachedEnd ?? false);
         RestoreHealth.instance.end(
           healthToken,
           liveUid: _liveUserId,

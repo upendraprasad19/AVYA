@@ -356,6 +356,9 @@ void main() {
       expect(open(), isNotNull);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
       expect(raised(), isNull);
+      SyncService.instance
+          .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false);
+      expect(raised(), isNull, reason: 'food or weigh-ins did not come back (OI-744)');
       for (final t in ['<anon>', _other]) {
         c.read(token.notifier).set(t);
         c.read(authUserIdTokenProvider);

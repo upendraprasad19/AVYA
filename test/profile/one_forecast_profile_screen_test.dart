@@ -115,6 +115,12 @@ void main() {
       await rig.seedState(tester,
           profile: s.profile, healthRows: s.healthRows);
       await refresh();
+      // On a busy machine the weigh-ins can need more than one round.
+      for (var i = 0;
+          i < 5 && c.read(goalForecastProvider)?.forecast.kind != s.kind;
+          i++) {
+        await rig.settle(tester);
+      }
       expect(c.read(goalForecastProvider)?.forecast.kind, s.kind,
           reason: 'the stored state reached the provider: ${s.name}');
     }

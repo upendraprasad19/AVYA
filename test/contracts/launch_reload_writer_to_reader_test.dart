@@ -38,8 +38,9 @@ void main() {
       'going.result',
       'RestoreHealth.instance.begin(uid)',
       '_restoreFromCloudForUserCore()',
-      '_settleRestoreMarker(uid, result, failures)',
+      '_settleRestoreMarker(uid, result, failures, ownLogFailures, session)',
       '_applySyncEpochAfterReload(uid)',
+      '_noteRestoreEnded(uid, session,', // after the marks, OI-744
       'RestoreHealth.instance.end(',
       'launchReload.end(run,',
     ].map(body.indexOf).toList();

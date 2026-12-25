@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/sync/own_logs_back_marks.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart' show resetTestClock, setTestClock;
@@ -57,6 +58,8 @@ void main() {
 
   final tick = NotifierProvider<_Tick, int>(_Tick.new);
   final token = NotifierProvider<_Token, String>(_Token.new);
+
+  final back = Provider<bool>(ownLogsAreBack);
 
   ProviderContainer container() {
     final c = ProviderContainer(overrides: [
@@ -126,8 +129,13 @@ void main() {
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
     });
     final c = container();
-    final sub = c.listen(ownLogsBackProvider, (_, _) {});
+    final sub = c.listen(back, (_, _) {});
     expect(sub.read(), isFalse);
+    SyncService.instance
+        .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false);
+    c.read(tick.notifier).bump();
+    expect(sub.read(), isFalse,
+        reason: 'food or weigh-ins did not come back (OI-744)');
     SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
     c.read(tick.notifier).bump();
     expect(sub.read(), isTrue);
@@ -135,6 +143,23 @@ void main() {
     expect(sub.read(), isFalse, reason: 'the boxes are of the first account');
     c.read(token.notifier).set('<anon>');
     expect(sub.read(), isFalse);
+  });
+
+  test('a start without a network: the marks of an earlier restore open the '
+      'page once this one has given up, and the page hears it (OI-744)', () {
+    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+    final sync = SyncService.instance;
+    addTearDown(() {
+      HiveUserSession.debugCurrentUidResolverForTests = null;
+      sync.debugSetRestoreSettledUserIdForTest(null);
+    });
+    OwnLogsBackMarks.record(failed: const {});
+    final sub = container().listen(back, (_, _) {});
+    expect(sub.read(), isFalse, reason: 'the restore of this start still runs');
+    sync.debugSetRestoreEndedUserIdForTest(kTestUserId);
+    sync.restoreGaveUpTick.value++;
+    expect(sub.read(), isTrue);
+    expect(sync.restoreSettledForCurrentUser, isFalse);
   });
 
   test('signed out, and a token with no open session: null, and no source is '

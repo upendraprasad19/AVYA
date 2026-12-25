@@ -1528,6 +1528,11 @@ void main() {
 
         // Sign back in as the same user: Layer B must re-run build() with data.
         await HiveUserSession.closeAll();
+        if (k.onSignedIn != null) {
+          // The sign-out took the phone's copy, and the marks that say it is
+          // here (OI-744).
+          SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+        }
         debugAuthUidResolverForTests = () => HiveUserSession.currentOwnerFullId;
         await HiveUserSession.openForUser(kTestUserId);
         await Future<void>.delayed(Duration.zero);

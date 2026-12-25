@@ -50,7 +50,7 @@ class ProgressReviewNewsNotifier extends Notifier<bool> {
       return false;
     }
     try {
-      return SyncService.instance.restoreSettledForCurrentUser;
+      return SyncService.instance.ownLogsBackForCurrentUser;
     } catch (_) {
       return false; // no sync service
     }

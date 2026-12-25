@@ -39,6 +39,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/plan_integrity_reconciler.dart';
 import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
+import 'package:icanbefitter/core/services/sync/own_logs_back_marks.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/screens/restoring_screen.dart'
@@ -111,6 +112,45 @@ void main() {
         RestoreFailureCollector.note('');
       });
       expect(sink, isEmpty);
+    });
+
+    test('the parts of the own logs go to a sink of their own (OI-744): neither '
+        'takes what is not on its list, and clear() empties both', () async {
+      final streak = <String>{};
+      final own = <String>{};
+      await RestoreFailureCollector.run(streak, () async {
+        for (final op in kOwnLogsParts.keys) {
+          RestoreFailureCollector.note(op);
+        }
+        RestoreFailureCollector.note('restore_freezes');
+        RestoreFailureCollector.note('restore_sync_weight');
+        RestoreFailureCollector.note('restore_measurements');
+        expect(RestoreFailureCollector.current, kStreakCriticalRestoreOpTypes,
+            reason: 'the result of the restore names no meal and no glass');
+        expect(own, kOwnLogsParts.keys.toSet());
+        RestoreFailureCollector.clear();
+        expect(streak, isEmpty);
+        expect(own, isEmpty);
+        RestoreFailureCollector.note('restore_weight_logs');
+      }, ownLogs: own);
+      expect(streak, isEmpty);
+      expect(own, {'restore_weight_logs'});
+      // of what the streak needs, only the freezes tell the log nothing
+      expect(kStreakCriticalRestoreOpTypes.difference(kOwnLogsParts.keys.toSet()),
+          {'restore_freezes'});
+    });
+
+    test('every part of the own logs is a name a restore step reports '
+        '(presence only)', () {
+      final steps = [
+        for (final f in Directory('lib/core/services/sync').listSync().whereType<File>())
+          if (!f.path.endsWith('sync_restore_failure_collector.dart') &&
+              !f.path.endsWith('own_logs_back_marks.dart'))
+            f.readAsStringSync(),
+      ].join('\n');
+      for (final op in kOwnLogsParts.keys) {
+        expect(steps, contains("'$op'"), reason: op);
+      }
     });
 
     test('a note OUTSIDE any zone is a silent no-op (never throws)', () {

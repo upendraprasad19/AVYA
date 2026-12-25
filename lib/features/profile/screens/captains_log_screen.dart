@@ -35,8 +35,9 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
 
   /// After a frame that shows an entry Home has not been told of: it is not
   /// news there any more (AS2c). Also one that becomes known while the log is
-  /// open (a retry, a meal logged from another screen). Refused while the restore
-  /// has not settled: the log is built again on its tick, and Home hears it then.
+  /// open (a retry, a meal logged from another screen). Refused while the own
+  /// logs are not back: the log is built again on a restore's tick, and Home
+  /// hears it then.
   void _tellHome(CaptainsLog log) {
     final known = knownKindsOf(log);
     if (_told?.containsAll(known) ?? false) return;

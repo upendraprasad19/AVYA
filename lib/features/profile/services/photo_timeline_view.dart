@@ -66,9 +66,9 @@ const double _photoAndRows = 384;
 /// The height of the viewer's graph box, its photo lane included, for a body
 /// [bodyHeight] high (OI-659, founder: half and half): 40% of the body, but
 /// never so much that the photo keeps under 200 px, and never under the 120 px
-/// plot plus the lane. That floor comes first: the photo is under 200 px on a
-/// body below 530 px plus [sentenceHeight].
-///
+/// plot plus the lane. That floor comes first: at the normal text size the photo
+/// is under 200 px on a body below 530 px plus [sentenceHeight]; with larger
+/// text the other rows grow and take more of it, as they always did.
 /// [sentenceHeight]: the goal sentence as it is laid out on this phone, 0 with
 /// none.
 double photoTimelineGraphHeight(double bodyHeight,

@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/5b92e2b42-review.md
 ---
 
 # Plan-review record: the switch-on of the one goal sentence (`enable_one_forecast`, OI-711)

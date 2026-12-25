@@ -194,6 +194,18 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('it looks at its first frame, and again when a restore ended, '
+      'at its end or short of it (OI-744)', (tester) async {
+    final news = await pump(tester, const []);
+    expect(news.checks, 1);
+    SyncService.instance.restoreCompletedTick.value++;
+    await tester.pump(const Duration(milliseconds: 1)); // riverpod's zero timer
+    expect(news.checks, 2);
+    SyncService.instance.restoreGaveUpTick.value++;
+    await tester.pump(const Duration(milliseconds: 1)); // riverpod's zero timer
+    expect(news.checks, 3);
+  });
+
   testWidgets('two buttons for a screen reader, the X 44 dp, and no overflow '
       'at text scale 2.0 on a 320 px phone', (tester) async {
     tester.view.physicalSize = const Size(320, 640);

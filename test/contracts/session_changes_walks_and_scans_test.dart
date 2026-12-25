@@ -109,18 +109,20 @@ void main() {
       expect(rows, [v]);
     });
 
-    test('both screen files call the extracted walks', () {
+    test('the screen and the export call the extracted walks', () {
       final daily = stripDartComments(File(
               'lib/features/profile/screens/profile/daily_completion.dart')
           .readAsStringSync());
       expect(daily.contains('isCompletedWorkoutRowFor(raw, todayStr)'), isTrue);
       final export = stripDartComments(
+          File('lib/features/profile/services/user_data_export.dart')
+              .readAsStringSync());
+      expect(export.contains('exportedWorkoutRows(workoutBox.values)'), isTrue);
+      final screen = stripDartComments(
           File('lib/features/profile/screens/profile/export_data.dart')
               .readAsStringSync());
-      expect(
-          export.contains(
-              "data['workout_logs'] = exportedWorkoutRows(hive.workoutBox.values)"),
-          isTrue);
+      expect(screen.contains('userDataExport('), isTrue);
+      expect(screen.contains('workoutBox: hive.workoutBox,'), isTrue);
     });
   });
 

@@ -537,7 +537,7 @@ const _alwaysOk = <String>{
   // reader are the same engine and are pinned by test/sync/nutrition_slot_*.
   'rev', 'ts', 'e', 'ua', 'rows', 'tombs', '_k',
   'rebaselined', 'full', 'inflight_sigs', 'inflight_since',
-  // Same batch: export_data.dart now walks nlog_* keys (only meal rows are
+  // Same batch: user_data_export.dart walks nlog_* keys (only meal rows are
   // exported), and these are keys of the EXPORT JSON it builds
   // (`data['nutrition_logs']`, ...), not fields of a Hive row.
   'health_logs', 'nutrition_logs', 'nutrition_logs_count', 'workout_logs',
