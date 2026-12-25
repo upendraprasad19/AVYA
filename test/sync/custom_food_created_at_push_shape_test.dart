@@ -116,4 +116,51 @@ void main() {
     await SyncService.instance.pushCustomItemsForSyncDomain();
     expect(foodWrites().single['created_at'], withOffset);
   });
+
+  // OI-741: the database refuses half an emoji and U+0000, and with them the row.
+  test('a broken character in a name does not reach the cloud', () async {
+    final half = String.fromCharCode(0xD83E);
+    final nul = String.fromCharCode(0);
+    await HiveService.instance.customBox.put('custom_food_3', {
+      'id': _idOffset,
+      'name': 'Ragi Dosa$half',
+      'calories_per_100g': 100,
+      'standard_serving_desc': '1 pie${nul}ce',
+      'standard_serving_g': 100,
+    });
+    await SyncService.instance.pushCustomItemsForSyncDomain();
+    final food = foodWrites().single;
+    expect((food['name'], food['standard_serving_desc']),
+        ('Ragi Dosa', '1 piece'));
+
+    final saved = await NutritionWriteService.instance.saveMealPreset(
+      name: 'My Bowl$half',
+      items: [
+        {'name': 'rice$nul', 'quantity_g': 100, 'calories': 130}
+      ],
+      totalCalories: 130,
+      totalProtein: 3,
+      totalCarbs: 28,
+      totalFat: 0,
+    );
+    expect(saved.success, isTrue);
+    await SyncService.instance.pushSavedMealsForSyncDomain();
+    final meal = h.server.writesTo('user_saved_meals').last.rows.single;
+    expect(meal['name'], 'My Bowl');
+    expect(((meal['items'] as List).single as Map)['name'], 'rice');
+    expect(NutritionWriteService.savedMealKey('My Bowl$half'),
+        NutritionWriteService.savedMealKey('My Bowl'),
+        reason: 'a reload finds the meal under the key it has here');
+
+    // Nothing is left of this name: a meal without one would be stored.
+    final none = await NutritionWriteService.instance.saveMealPreset(
+      name: ' $nul$half ',
+      items: const [],
+      totalCalories: 0,
+      totalProtein: 0,
+      totalCarbs: 0,
+      totalFat: 0,
+    );
+    expect(none.success, isFalse);
+  });
 }

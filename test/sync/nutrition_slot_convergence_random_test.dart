@@ -85,8 +85,15 @@ Future<String?> _runSeed(int seed, Directory dir) async {
   final devs = <Dev>[];
   final nDevs = 2 + rng.nextInt(2);
   try {
+    // OI-740: a third stream loses answers and requests, one line per phone, so
+    // the scripts of the other two streams stay as they were.
+    final lrng = Random(seed ^ 0x6c6f7374);
+    final lines = <Dev, LossyLine>{};
     for (var i = 0; i < nDevs; i++) {
-      devs.add(await Dev.open('s${seed}d$i', server, clockOffsetMs: rng.nextInt(5000)));
+      final line = LossyLine(server);
+      final d = await Dev.open('s${seed}d$i', line, clockOffsetMs: rng.nextInt(5000));
+      lines[d] = line;
+      devs.add(d);
     }
     // Pre-build history: a legacy cloud row per slot the "old build" pushed,
     // and id-less local rows on each device (overlapping, not identical).
@@ -169,8 +176,14 @@ Future<String?> _runSeed(int seed, Directory dir) async {
           server.oldClientDeleteSlot(date, meal);
         }
       } else if (roll < 0.78) {
+        final line = lines[d]!
+          ..loseAnswers = lrng.nextInt(4) == 0
+          ..dropRequests = lrng.nextInt(8) == 0;
         await d.push();
         await d.settle();
+        line
+          ..loseAnswers = false
+          ..dropRequests = false;
       } else {
         await d.pull();
         await d.settle();

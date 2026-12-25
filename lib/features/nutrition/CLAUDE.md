@@ -50,7 +50,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 
 | Pitfall | How to avoid | Source |
 |---|---|---|
-| No goal sentence on MY TARGETS or the calorie card | Both print `goalForecastProvider`'s one sentence (`lib/features/profile/CLAUDE.md`). It is null, and nothing is drawn, without a goal or a target weight, for a goal without a direction, and with neither a weigh-in of the last 27 days nor a profile weight. | (relocated 2026-05-18 — see docs/diagnoses/INDEX.md, a local build: CLAUDE.md §4.1.5) |
+| No goal sentence on MY TARGETS or the calorie card | Both print `goalForecastProvider`'s one sentence (`lib/features/profile/.claude/rules/goal-targets.md`). It is null, and nothing is drawn, without a goal or a target weight, for a goal without a direction, and with neither a weigh-in of the last 27 days nor a profile weight. | (relocated 2026-05-18 — see docs/diagnoses/INDEX.md, a local build: CLAUDE.md §4.1.5) |
 | A sentence with a tappable piece typed as a `Row` of `Text`s runs off a narrow phone (the empty YOUR FOODS line was 310 px in DM Sans against 276 px on a 320 dp phone; the same `Row` was typed twice more on Train) | A `Row` cannot wrap. The empty hint and the header of an "own items" section are the shared `OwnItemsEmptyHint` / `OwnItemsHeader` (`lib/shared/widgets/own_items_section.dart`): a label gives way with an ellipsis, a sentence wraps, an action never shrinks. A new own-items strip calls both; never a `WidgetSpan` for the tappable words (the framework scales it by the text size and a `Text` inside scales again). Tests: `test/contracts/your_foods_empty_line_no_overflow_test.dart`, `test/widgets/own_items_section_test.dart`, `test/contracts/own_items_section_wiring_test.dart` | OI-714, diagnose `4d9a2f` |
 
 ## Tests pinning the rules here
@@ -64,6 +64,6 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 
 - `lib/features/ai_coach/CLAUDE.md` — AI breakdown card + tool dispatcher routing.
 - `lib/core/services/CLAUDE.md` — `NutritionWriteService` + sync fan-out + counters.
-- `supabase/functions/CLAUDE.md` — the `ai-proxy` request types `food_text_analysis`, `scan_meal` and `cart_auditor`. All three are `type` values on `ai-proxy`, **not** Edge Functions of their own; all three call sites are in `nutrition_provider.dart` (`AiBreakdownNotifier.analyse`, `ScanMealNotifier.scanImage`, `CartAuditorNotifier.analyseCart`).
+- `supabase/functions/.claude/rules/ai-proxy.md` — the `ai-proxy` request types `food_text_analysis`, `scan_meal` and `cart_auditor`. All three are `type` values on `ai-proxy`, **not** Edge Functions of their own; all three call sites are in `nutrition_provider.dart` (`AiBreakdownNotifier.analyse`, `ScanMealNotifier.scanImage`, `CartAuditorNotifier.analyseCart`).
 - `docs/architecture/business-rules.md` — calorie/protein formulas.
 - `docs/reference/food-database.md` — Hive food_database box (5K rows).

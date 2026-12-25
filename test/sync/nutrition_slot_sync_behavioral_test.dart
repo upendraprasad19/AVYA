@@ -365,7 +365,7 @@ void main() {
 
   test('a slot over the bounds is refused locally (no RPC, LOW)', () async {
     final (p, _) = await pair();
-    await p.log(d1, 'lunch', [('x' * 201, 10, 10)]);
+    await p.log(d1, 'lunch', [('Feast', 1000, 10001)]);
     server.calls.clear();
     await p.push();
     expect(server.calls.where((c) => c.startsWith('put')), isEmpty);

@@ -232,4 +232,58 @@ void main() {
     expect((v.stage, v.review, v.canAsk, v.asksFirst),
         (ReviewStage.passing, left, true, true));
   });
+
+  test('the way to all reviews: under one that stays or an older one, and only '
+      'when the server says there are more', () {
+    ReviewView of(ReviewStanding? s, {List<String> flags = const []}) =>
+        reviewViewOf(_facts(flags: flags), _state(standing: s));
+    for (final done in [true, false]) {
+      expect(of(ReviewStanding(done: done, review: stored, several: true)).several,
+          isTrue);
+      expect(of(ReviewStanding(done: done, review: stored)).several, isFalse);
+    }
+    expect(
+        of(ReviewStanding(done: true, review: stored, several: true),
+            flags: ['minor']).several,
+        isFalse);
+    expect(of(null).several, isFalse);
+    expect(
+        reviewViewOf(
+            _facts(),
+            _state(
+                standing: ReviewStanding(review: stored, several: true),
+                passing: left)).several,
+        isFalse);
+  });
+
+  test('the page of all reviews: nothing of them with a flag, or before the '
+      'phone has looked for one', () {
+    final list = ReviewList([(at: DateTime.utc(2026, 12, 1), doc: stored)]);
+    String of(ReviewInputs i, ReviewAnswer? a) {
+      final v = reviewListViewOf(i, a);
+      expect(v.reviews.isNotEmpty, v.stage == ReviewListStage.list);
+      expect(v.problem != null, v.stage == ReviewListStage.problem);
+      return '${v.stage.name}${v.problem == null ? '' : ' ${v.problem!.name}'}';
+    }
+
+    expect(of(_facts(), list), 'list');
+    for (final answer in [list, null]) {
+      expect(of(const ReviewInputsWaiting(), answer), 'waiting');
+      expect(of(const ReviewInputsFailed(), answer), 'failed');
+      for (final flag in ['very_low_intake', 'minor']) {
+        expect(of(_facts(flags: [flag]), answer), 'reduced');
+      }
+    }
+    expect(of(_facts(), null), 'checking');
+    expect(of(_facts(), const ReviewStanding(reduced: true)), 'reduced');
+    for (final p in ReviewProblem.values) {
+      expect(of(_facts(), ReviewNone(p)), 'problem ${p.name}');
+    }
+    // No answer to this question.
+    expect(of(_facts(), const ReviewStanding()), 'problem unreachable');
+    expect(of(_facts(), const ReviewNeedsYes()), 'problem unreachable');
+    // A part of the log that cannot be read hides no flag the phone found, and
+    // says nothing about a stored review.
+    expect(of(_facts(partFailed: true), list), 'list');
+  });
 }

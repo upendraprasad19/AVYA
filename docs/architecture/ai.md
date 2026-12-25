@@ -42,7 +42,7 @@ caller before this field existed, and any client build that predates it) therefo
 exactly the 19 legacy tools; a client declaring the capability sees 20. A second
 capability, `request_completion_tile` (coach workout parity S3), adds the FREE tool
 `requestCompletionTile`: a client declaring it sees one more, both, 21. See
-`supabase/functions/CLAUDE.md` `consume-day-swap` and
+`supabase/functions/.claude/rules/day-swap.md` `consume-day-swap` and
 `lib/features/ai_coach/.claude/rules/workouts.md` `coach_swap_workout_days` for the routing block
 (`day_swap_routing.ts`) and the execution-time `capability_blocked` re-check
 (`tool-loop.ts`) that defends against a model calling the tool by name without ever
@@ -85,7 +85,7 @@ All 8 cron-driven Edge Functions in prod. The ones that dedup through `_shared/p
 
 **The workout reminder at the usual training time** (AS7, OI-708, plans `docs/plans/athlete-state-as7-server-reminder.md` and `athlete-state-as7-switch-on.md`): the job `workout_reminder_early` asks every 15 minutes whether somebody is due, and only then calls `workout-window-closing` with `{"mode":"early"}`: a user with `user_profile.preferred_workout_time` gets the reminder about 30 minutes before that time, and not at 21:00 that day. None before the wake-up time, or in the quarter of an hour of the morning message (it does not count for a user who switched it off); those users and everyone without the field keep 21:00. The rule is one database function (`workout_reminder_open`); `workout_reminder_sends` allows one reminder per user per IST day, claimed right before the push. Kill switch `DISABLE_WORKOUT_REMINDER_TIMING`: then everybody has the 21:00 run of before. Whether the job and the function that serves it are live: OI-708.
 
-**The Progress Review** (AS6c, OI-300, plan `docs/plans/athlete-state-as6c-progress-review-server.md`) is on in the app since `docs/plans/flip-progress-review.md` (the server's part went on first, `docs/plans/flip-progress-review-server.md`; its off switch is the env `DISABLE_PROGRESS_REVIEW`): `progress-review` takes the facts the app computed, chooses and orders them, writes the review from our own sentences and stores it (free: one for life; PRO: one per IST month). It calls no AI model. Before a review is full, `serverSafety` asks the app's own safety rule about the server's copy of the profile and the weigh-ins (AS6d-1, `_shared/review_safety.ts`, plan `docs/plans/athlete-state-as6d-review-safety.md`): any flag leaves goal, weight and food out, and a read that fails is `try_later`. Asked for the `status` it says where a user stands and writes nothing; the one review of a free user is written only for `free_review`, the user's own yes (AS6e-1b, plan `docs/plans/athlete-state-as6e1b-review-app.md`).
+**The Progress Review** (AS6c, OI-300, plan `docs/plans/athlete-state-as6c-progress-review-server.md`) is on in the app since `docs/plans/flip-progress-review.md` (the server's part went on first, `docs/plans/flip-progress-review-server.md`; its off switch is the env `DISABLE_PROGRESS_REVIEW`): `progress-review` takes the facts the app computed, chooses and orders them, writes the review from our own sentences and stores it (free: one for life; PRO: one per IST month). It calls no AI model. Before a review is full, `serverSafety` asks the app's own safety rule about the server's copy of the profile and the weigh-ins (AS6d-1, `_shared/review_safety.ts`, plan `docs/plans/athlete-state-as6d-review-safety.md`): any flag leaves goal, weight and food out, and a read that fails is `try_later`. Asked for the `status` it says where a user stands and writes nothing; the one review of a free user is written only for `free_review`, the user's own yes (AS6e-1b, plan `docs/plans/athlete-state-as6e1b-review-app.md`). A later review says what changed since an earlier one and takes other words than the one before it, and the ask `list` gives all stored ones, after the same safety check (AS6e-2a, plan `docs/plans/athlete-state-as6e2a-review-comparison.md`; its own off switch is the env `DISABLE_REVIEW_COMPARISON`).
 
 Cron registrations live in `supabase/migrations/031_proactive_triggers_cron.sql`. Each uses `private.morning_alert_get_service_key()` for the Bearer token (consistent with `compute_coach_signals` cron pattern).
 
@@ -101,8 +101,7 @@ deterministic template (`morning-alert/message.ts`), and
 the user's own weight/lift/adherence history
 (`future-prediction/trend.ts`), falling back to the existing static
 per-field formulas when there isn't enough history. Neither row belongs
-in this table any more; see `supabase/functions/CLAUDE.md`'s AI
-Architecture section for the current, grep-derived list of every function
+in this table any more; see `supabase/functions/.claude/rules/llm-callers.md` for the current, grep-derived list of every function
 that still calls an LLM (6, as of the same batch).
 
 | Edge Function | Model | Purpose |
@@ -150,7 +149,7 @@ Input $0.075/M · output $0.30/M for Flash; $1.25/M · $10/M for Pro; Flash-Lite
 
 ## Request replay for food, scan and cart (OI-428, ENABLE_REQUEST_REPLAY)
 
-The unit of `food_text_analysis`, `scan_meal` and `cart_auditor` is spent by the BEFORE INSERT trigger of the reservation row, so a gateway error that arrives after the handler ran made every re-send spend another unit. The app now sends one `client_request_id` per tap and re-sends a gateway failure once; `ai-proxy` (behind `ENABLE_REQUEST_REPLAY`, default OFF) answers a re-send from the first run (`replay_body`), 409 `in_progress` or 409 `refused`, and a UNIQUE partial index on `(user_id, channel, client_request_id)` makes a second spend of one id impossible. Full contract: `supabase/functions/CLAUDE.md` `ai_request_replay`; plan `docs/plans/ai-gateway-retry-no-double-spend.md`.
+The unit of `food_text_analysis`, `scan_meal` and `cart_auditor` is spent by the BEFORE INSERT trigger of the reservation row, so a gateway error that arrives after the handler ran made every re-send spend another unit. The app now sends one `client_request_id` per tap and re-sends a gateway failure once; `ai-proxy` (behind `ENABLE_REQUEST_REPLAY`, default OFF) answers a re-send from the first run (`replay_body`), 409 `in_progress` or 409 `refused`, and a UNIQUE partial index on `(user_id, channel, client_request_id)` makes a second spend of one id impossible. Full contract: `supabase/functions/.claude/rules/ai-proxy.md` `ai_request_replay`; plan `docs/plans/ai-gateway-retry-no-double-spend.md`.
 
 ## Input Validation (all AI Edge Functions)
 - **Message length:** Max 5,000 chars. Enforced server-side on `ai-proxy`, `ai-media-proxy`.

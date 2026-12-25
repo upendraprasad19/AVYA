@@ -113,12 +113,13 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
     switch (answer) {
       case ReviewStanding():
         _set(standing: answer, passing: answer.done ? null : was.passing);
-      case ReviewWritten(:final doc, stored: true):
+      case ReviewWritten(:final doc, stored: true, :final several):
         _set(
             standing: ReviewStanding(
                 period: doc.periodKey ?? kFreeReviewPeriod,
                 done: true,
-                review: doc));
+                review: doc,
+                several: several));
       case ReviewWritten(:final doc):
         _set(
             standing: doc.reduced ? const ReviewStanding(reduced: true) : standing,
@@ -129,13 +130,17 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
         _set(
             standing: standing == null || standing.reduced
                 ? null
-                : ReviewStanding(review: standing.review));
+                : ReviewStanding(
+                    review: standing.review, several: standing.several));
       case ReviewReducedToNothing():
         _set(
             standing: const ReviewStanding(reduced: true),
             problem: ReviewProblem.refused);
       case ReviewNone(:final problem):
         _set(standing: standing, passing: was.passing, problem: problem);
+      // No answer to anything asked here: progressReviewListProvider asks for it.
+      case ReviewList():
+        _set(standing: standing, problem: ReviewProblem.unreachable);
     }
     return answer;
   }
@@ -159,10 +164,24 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
         ReviewNone(:final problem) => problem.name,
         ReviewReducedToNothing() => ReviewProblem.refused.name,
         ReviewNeedsYes() => 'confirm_free',
-        ReviewWritten() || ReviewStanding() => 'ready',
+        ReviewWritten() || ReviewStanding() || ReviewList() => 'ready',
       };
 }
 
 final progressReviewProvider =
     NotifierProvider<ProgressReviewNotifier, ReviewState>(
         ProgressReviewNotifier.new);
+
+/// All stored reviews (AS6e-2a), asked for each time their page opens, and again
+/// for another account or after a flag that went; kept nowhere. Null without
+/// somebody to ask for: the facts of the phone, which are there only for whoever
+/// is signed in, say first that nothing is flagged.
+final progressReviewListProvider =
+    FutureProvider.autoDispose<ReviewAnswer?>((ref) async {
+  final owner = ref.watch(progressReviewInputsProvider.select((i) =>
+      i is ReviewInputsRead && i.flags.isEmpty ? i.owner : null));
+  if (owner == null) return null;
+  return ref
+      .read(progressReviewRepositoryProvider)
+      .send(reviewRequest(ReviewAsk.list, owner, const [], const []));
+});

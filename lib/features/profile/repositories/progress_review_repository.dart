@@ -23,12 +23,14 @@ class ProgressReviewRepository {
   /// review is sent once: it can have been written all the same, so the app asks
   /// where the user stands first.
   Future<ReviewAnswer> send(Map<String, Object> request) async {
+    final writes = ReviewAsk.values
+        .any((ask) => ask.writes && ask.wire == request['ask']);
     ReviewAnswer answer;
     try {
       final response = await SupabaseService.instance.callFunction(
           'progress-review',
           body: request,
-          spendsQuotaPerCall: request['ask'] != ReviewAsk.status.wire,
+          spendsQuotaPerCall: writes,
           maxColdStartRetries: 1,
           timeout: timeout);
       answer = reviewAnswerOf(response.data);
@@ -39,7 +41,7 @@ class ProgressReviewRepository {
       final nobodyAnswered =
           e is TimeoutException || (e is FunctionException && e.status == 0);
       if (answer case ReviewNone(problem: ReviewProblem.unreachable)
-          when request['ask'] != ReviewAsk.status.wire || !nobodyAnswered) {
+          when writes || !nobodyAnswered) {
         // A body that is no JSON: the error holds a piece of it.
         final told = e is FormatException
             ? StateError('progress-review: unreadable answer')

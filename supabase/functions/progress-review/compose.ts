@@ -3,6 +3,7 @@
  * names inside the typed values. The order of the catalogue is the priority.
  */
 import { CATALOGUE, CONTRACT_VERSION, type Finding, type Group, type Kind } from "./contract.ts";
+import type { Since } from "./since.ts";
 
 const MAX_PER_KIND: Record<Kind, number> = { win: 3, watchout: 3, note: 4 };
 const MAX_NEXT = 3;
@@ -32,10 +33,13 @@ export interface Review {
   findings: { id: string; code: string; kind: Kind; values: Record<string, unknown> }[];
   numbers_from: "device";
   doctor_line: true;
+  /** Written in the catalogue's `other` words; not there = in the first ones (AS6e-2a). */
+  wording?: "other";
+  since?: Since;
 }
 
 /** Null when no win and no watch-out is left: notes alone are no review. */
-export function composeReview(findings: Finding[], opts: { reduced: boolean }): Review | null {
+export function composeReview(findings: Finding[], opts: { reduced: boolean; wording?: Review["wording"] }): Review | null {
   const codes = Object.keys(CATALOGUE);
   const usable = findings
     .filter((f) => !(opts.reduced && NOT_WHEN_REDUCED.includes(CATALOGUE[f.code].group)))
@@ -47,10 +51,10 @@ export function composeReview(findings: Finding[], opts: { reduced: boolean }): 
   if (wins.length + watchouts.length === 0) return null;
 
   const id = (f: Finding) => `f${shown.indexOf(f) + 1}`;
+  const words = (f: Finding) => opts.wording ? CATALOGUE[f.code].other : CATALOGUE[f.code];
   const line = (f: Finding): ReviewText => {
-    const spec = CATALOGUE[f.code];
-    const complete = Object.keys(spec.values).every((name) => name in f.values);
-    return { finding_id: id(f), text: complete ? spec.text : spec.text_without! };
+    const complete = Object.keys(CATALOGUE[f.code].values).every((name) => name in f.values);
+    return { finding_id: id(f), text: complete ? words(f).text : words(f).text_without! };
   };
 
   return {
@@ -62,11 +66,12 @@ export function composeReview(findings: Finding[], opts: { reduced: boolean }): 
     watchouts: watchouts.map(line),
     notes: notes.map(line),
     next_four_weeks: [...watchouts, ...wins]
-      .filter((f) => CATALOGUE[f.code].next)
+      .filter((f) => words(f).next)
       .slice(0, MAX_NEXT)
-      .map((f) => ({ finding_id: id(f), text: CATALOGUE[f.code].next! })),
+      .map((f) => ({ finding_id: id(f), text: words(f).next! })),
     findings: shown.map((f) => ({ id: id(f), code: f.code, kind: CATALOGUE[f.code].kind, values: f.values })),
     numbers_from: "device",
     doctor_line: true,
+    wording: opts.wording,
   };
 }

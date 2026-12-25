@@ -395,7 +395,7 @@ date already carried a template link; travels WITH the template so a swap-back c
 (template / progress / profile restore writes); `disable_restore_single_plan_fetch`;
 `disable_restore_paging_fix` (every legacy paged restore read's tie-break, the three formerly
 un-paged reads, and the community pull's tie-break (the pull itself is removed by default since OI-568, behind `disable_community_pull_removal`); diagnose c7e2a9);
-`disable_day_swap_train_ui` (Train UI only — see `lib/features/train/CLAUDE.md`).
+`disable_day_swap_train_ui` (Train UI only — see `lib/features/train/.claude/rules/swaps-and-pickers.md`).
 
 **M1 (unchanged limitation):** two overlapping sync passes for the same domain can still both
 read the OLD stored fingerprint before either writes the new one, so a genuinely concurrent
@@ -497,6 +497,12 @@ Cross-device meal sync per slot (`date` + `meal_type`). Spec: `docs/plans/nutrit
   `legacy_rev = rev` (trigger `trg_zz_nutrition_rev`).
 - **Device store** (nutritionBox, never read by a meal reader): `nslot_ledger_<date>` (per slot the
   last `rev` and entry signatures this device agreed with the server), `nslot_cursor`, `nslot_meta`.
+  **A lost answer (OI-740, `docs/plans/meal-sync-lost-answer.md`):** before a put or a delete goes out
+  its content is noted on the slot (`o`: entry id to the states sent, each signature and time, `''` = left out). Where the
+  cloud later holds exactly such a state, that state is the base of the merge, so a delete, an edit or
+  an UNDO made since then holds. The first answer that moves `rev` drops the note, and so do a pull, a restore and a re-baseline that take the slot from the cloud. Its limit: another
+  phone's delete looks like this phone's own unanswered one, so a meal deleted and taken back here is kept. Off:
+  `configBox['disable_nutrition_sent_note']` (OI-750).
 - **Push.** Only slots whose rows differ from the ledger: put (or delete, when emptied), new slot
   before old slot. On a conflict the cloud state is merged in and the put retried (3 rounds). The
   ledger records the payload SENT, never the rows on disk after the call.
@@ -504,6 +510,10 @@ Cross-device meal sync per slot (`date` + `meal_type`). Spec: `docs/plans/nutrit
   `rev` over everything read; on app resume (2 min throttle) and in `checkAndSync`.
 - **Merge.** Three-way by `entry_id` with the ledger as base (`nutrition_slot_merge.dart`, pure),
   then a day pass: one copy of an `entry_id` per date, the newer wins (a meal moved on two devices).
+- **Names (OI-741).** `nslotFoodName` is the one reading of an item's name, for the signature and the
+  payload: without what Postgres refuses (`lib/core/utils/pg_text.dart`), trimmed, at most 200
+  characters. The phone keeps the name as typed. Never clean it on one side only: the signature would
+  differ from the cloud's and the slot be sent for ever.
 - **Entry keys beyond the fixed set (step 6d-ii, plan `docs/plans/custom-food-slot-carry.md`).** The
   RPC stores `p_entries` verbatim and validates only `id k s la ca src n t`, so an entry may carry
   optional keys: `u` (the logged entry's unknown marker, a list of `protein`/`carbs`/`fat`) and `ui` (a
