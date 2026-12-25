@@ -7903,17 +7903,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix** (the plan chooses and sizes): the smallest is that the chat card passes its own `completed_via` value, and a session length is read only from a row stamped by the Active Workout; a restored row then has none ("not recorded"), so the fact restarts after a reinstall. The fuller fix also stores the stamp in the cloud (a column, with OI-718's schema work), so a length survives a reinstall. Either way: the SoT entry `hive_field_name_wlog` names the two meanings; rows written before the fix stay "not recorded" (never guessed from the number); a contract test writes through both doors and reads the stamp back.
 - **Tier**: L if the cloud column is taken (schema and sync), else M at `account` blast radius.
 
-## OI-722 — CI Build Check (APK) goes red on a Maven Central 429 (the saved Gradle cache never holds the patrol plugin's ktor files)
-
-- **Status**: OPEN
-- **Blocked on**: a push that may change `.github/workflows/` (the VPS GitHub token has no `workflow` scope, so a push touching that folder is rejected): the founder pushes the one-line change, or gives the token the scope
-- **Verified**: 2026-12-21, from run 50714931803 (attempt 1, main `bbbe896cd`) and the files. The job restored its Gradle cache with an exact key hit (`setup-java-Linux-x64-gradle-cf40b4dc...`, saved 2026-11-21T04:50Z, about 3 GB) and still asked Maven Central for `io.ktor:ktor-bom:3.2.2`, required by `project :patrol`; the server answered 429 Too Many Requests. `patrol` 4.11.0 declares that file in its own `android/build.gradle:79` (3.20.0 did not); the bump is commit `ddddc4281` of 2026-11-21
-- **Identified**: 2026-12-21 · filed via mint_oi.sh from branch `as1c-session-changes-sync` (the third red run of this kind in two landings: PR 584, main after it, main after PR 585)
-- **Symptom**: `Build Check (APK)` fails now and then with `Received status code 429` though nothing in the app changed; `gh run rerun <id> --failed` passes. Each time costs a wait before a merge, or a red `main`.
-- **Cause**: `actions/setup-java` builds the cache key from the repository's own Gradle files only (`.github/workflows/test.yml:779`, `cache: 'gradle'`). A Flutter plugin's Gradle file lives in the pub cache, so a plugin bump changes what is downloaded but not the key; a run with an exact key hit does not save the cache again. The missing files are therefore downloaded on every run. The order fits: the cache was saved on `main` at 04:50Z and the bump reached `main` at 05:08Z the same day (merge `eecb4360f`).
-- **Fix**: add `cache-dependency-path` to that step, listing the present Gradle patterns plus `pubspec.lock`, so a plugin bump makes a new cache. Proof: the first run on `main` saves a new cache, and a later run's log downloads nothing from `io/ktor`. It lowers the number of requests to Maven Central; it cannot rule out a 429 on the run that fills a new cache.
-- **Tier**: S (one CI step; no app code).
-
 ## OI-727 — i-see-you-callout sleepHoursOf accepts 0 and above 24 hours; the app's sleep row rule reads them as no night
 
 - **Status**: OPEN
