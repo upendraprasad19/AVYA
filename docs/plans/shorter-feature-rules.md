@@ -84,11 +84,23 @@ Split the same way, together in one pull request (branch `nutrition-rules-by-top
 | `ai_coach` | 67,177 | 15,293 | 9 | 28 KB | 74 KB (`ai_coach_provider.dart`) |
 | `home` | 42,688 | 9,840 | 6 | 14 KB | 48 KB (`home_provider.dart`) |
 
+The last four, together in one pull request (branch `last-rules-by-topic`, 2026-12-25), once 635, 643 and 648 were merged:
+
+| Folder | Before | `CLAUDE.md` now | Topics | Median load per code file | Largest load |
+|---|---|---|---|---|---|
+| `supabase/functions` | 107,635 | 18,096 | 16 | 30 KB | 65 KB (`weekly-report/index.ts`), 62 KB (`ai-proxy/index.ts`) |
+| `profile` | 86,576 | 6,484 | 13 | 12 KB | 49 KB (`profile_provider.dart`) |
+| `train` | 56,787 | 7,270 | 10 | 14 KB | 66 KB (`train_provider.dart`, every topic) |
+| `plan_engine` | 50,774 | 7,363 | 6 | 18 KB | 53 KB (`exercise_selector.dart`) |
+
+Four agents proposed the split, one per file, each checked by the script of "Nothing lost"; the coordinator read them, checked every claimed wrong name in the code and wrote the files.
+Three changes to the test: `index.ts` and `logic.ts` name a file only with their folder (every function has one); a Deno test beside its code needs no topic; the head of a table is known by the line under it.
+
 The `paths` are the files a topic's text names (by the test's own rule) plus the files that use two or more of the names it explains, each looked at once.
 `nutrition` and `home` join the size check (`kTrackedArtifacts`, the pinned list of its test, a baseline).
 
 Measured and left whole: `supabase/migrations` (33 KB; its rules bind every migration, no code file separates them), `auth` (28 KB, 16 code files, one sign-in flow), `onboarding` (25 KB, 13 code files, one flow).
-All three are below the 40,000 characters at which an on-demand file is cut. Unchanged: `wardroom`, `admin`, `lib` (30 KB). Waiting for their pull request: `supabase/functions` (635), `profile` (643), `train` and `plan_engine` (648).
+All three are below the 40,000 characters at which an on-demand file is cut. Unchanged: `wardroom`, `admin`, `lib` (30 KB).
 
 ## Per pull request
 
@@ -117,3 +129,11 @@ a break on the real tree), and names that were false before the move, the only w
 - `ai_coach`: `appendInteraction` is `saveInteraction`; `ToolResult` is `ToolExecutionResult`; `syncDomain()` is the `SyncService` call; `ai_coach_screen.dart` and `food_search_sheet.dart` are the files that exist.
 - `home`: the widget list and `homeNutritionProvider` (`nutritionSummaryProvider`); the count of invalidated providers left out.
 - `nutrition`: five ways to log food, not two; `TodayMacrosCard`, `_buildNutritionTargets`, `_buildProjectionSubtitle` have their real names; the scan and cart limits per feature beside the shared ceiling.
+
+The last four files, the only words changed besides "above" and "below" that crossed files, each a name that was false before the move:
+
+- `supabase/functions`: `validate-referral` is `redeem-referral`; `evening-alert` is no function; the routing table stands in lines 13-21 of `ai-proxy/index.ts`.
+- `profile`: `profile_screen.dart` is `screens/profile/screen.dart`; `_ownLogsAreBack` is `ownLogsAreBack`; the write service calls `syncProfileNow`; the equipment lines of `sync_profile.dart`; `SubmissionsRepository`;
+  what is refreshed after Edit Profile (`invalidateProfileDerivedSurfaces`; the row named two providers that do not exist and one that is not refreshed); the name of the sign-up date test.
+- `train`: `train_screen.dart`, `active_workout_screen.dart`, `roadmap_screen.dart`, `preview_screen.dart` and `exercise_set_row.dart` are the files that exist; the line of `upsertScheduled`; the name of the completion test.
+- `plan_engine`: the file of `detrainingFactorForGap`; two line numbers; the switches of the triggered deload are `disable_*`; the test of the goal, equipment and days contract is `generator_golden_test.dart`.
