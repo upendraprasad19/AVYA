@@ -68,6 +68,9 @@ typedef ReviewView = ({
   /// Asking spends the one review of a free user: the sheet comes first.
   bool asksFirst,
   bool busy,
+
+  /// The way to all stored reviews is there.
+  bool several,
 });
 
 /// The yes to the sheet: whose it was, and which parts were ready in it.
@@ -112,6 +115,8 @@ ReviewView reviewViewOf(ReviewInputs inputs, ReviewState state) {
         canAsk: canAsk,
         asksFirst: asksFirst,
         busy: state.busy,
+        several: (stage == ReviewStage.done || stage == ReviewStage.older) &&
+            state.standing!.several,
       );
 
   final ReviewInputsRead read;
@@ -163,4 +168,40 @@ ReviewView reviewViewOf(ReviewInputs inputs, ReviewState state) {
       partFailed: read.partFailed,
       canAsk: canAsk,
       asksFirst: !standing.pro);
+}
+
+enum ReviewListStage { waiting, failed, reduced, checking, problem, list }
+
+typedef ReviewListView = ({
+  ReviewListStage stage,
+  ReviewProblem? problem,
+  List<StoredReview> reviews,
+});
+
+/// What the page with all stored reviews shows (AS6e-2a); [answer]: null while the
+/// server is asked. The first row that fits decides. They were written before a
+/// flag and can talk of goal, weight and food, so none is shown with one, nor
+/// before the phone has looked for one.
+ReviewListView reviewListViewOf(ReviewInputs inputs, ReviewAnswer? answer) {
+  ReviewListView view(ReviewListStage stage,
+          {ReviewProblem? problem, List<StoredReview> reviews = const []}) =>
+      (stage: stage, problem: problem, reviews: reviews);
+  switch (inputs) {
+    case ReviewInputsWaiting():
+      return view(ReviewListStage.waiting);
+    case ReviewInputsFailed():
+      return view(ReviewListStage.failed);
+    case ReviewInputsRead(:final flags) when flags.isNotEmpty:
+      return view(ReviewListStage.reduced);
+    case ReviewInputsRead():
+      break;
+  }
+  return switch (answer) {
+    null => view(ReviewListStage.checking),
+    ReviewStanding(reduced: true) => view(ReviewListStage.reduced),
+    ReviewList(:final reviews) => view(ReviewListStage.list, reviews: reviews),
+    ReviewNone(:final problem) =>
+      view(ReviewListStage.problem, problem: problem),
+    _ => view(ReviewListStage.problem, problem: ReviewProblem.unreachable),
+  };
 }

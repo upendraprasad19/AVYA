@@ -1,6 +1,8 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 import { addDaysToKey } from "../_shared/schedule_rows.ts";
+import { CATALOGUE } from "./contract.ts";
 import { type Deps, handle, periodKeyOf, serverSafety } from "./index.ts";
+import { SINCE } from "./since.ts";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 
@@ -12,6 +14,10 @@ interface World {
   readError?: { code: string };
   /** What another request stores between our look and our write. */
   winner?: Record<string, unknown>;
+  /** What another request stores between our look at this period and our look at the earlier ones. */
+  quicker?: Record<string, unknown>;
+  /** The read of two ids fails: with an error, or by throwing. */
+  severalFails?: "error" | "throw";
   loseWrite?: boolean;
   /** What the safety check reads: null = no profile, "error" = a read that fails, "throw" = one that throws. */
   profile?: Record<string, unknown> | null | "error" | "throw";
@@ -70,13 +76,12 @@ function world(w: World = {}) {
             );
           }
           if (w.readError) return Promise.resolve({ data: null, error: w.readError });
-          const own = rows.filter((r) => r.user_id === filters.user_id);
-          return Promise.resolve({
-            data: newest
-              ? own.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 1)
-              : own.filter((r) => r.period_key === filters.period_key),
-            error: null,
-          });
+          if (most === 24 && w.quicker) rows.push(w.quicker);
+          if (columns.length === 1 && w.severalFails === "throw") return Promise.reject(new TypeError("fetch failed"));
+          if (columns.length === 1 && w.severalFails) return Promise.resolve({ data: null, error: { code: "57014", message: "x" } });
+          let own = rows.filter((r) => Object.entries(filters).every(([k, v]) => r[k] === v));
+          if (newest) own = own.toSorted((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+          return Promise.resolve({ data: own.slice(0, most).map((r) => Object.fromEntries(columns.map((c) => [c, r[c]]))), error: null });
         },
         upsert: (row: Record<string, unknown>, options: unknown) => {
           calls.push(`write ${table}`);
@@ -130,12 +135,12 @@ async function call(w: ReturnType<typeof world>, send: unknown, over: Partial<De
 const wrote = (w: ReturnType<typeof world>) => w.calls.includes("write progress_reviews");
 
 /** With the off switch of the environment set to `value`. */
-async function withSwitch<T>(value: string, run: () => Promise<T>): Promise<T> {
-  Deno.env.set("DISABLE_PROGRESS_REVIEW", value);
+async function withSwitch<T>(value: string, run: () => Promise<T>, name = "DISABLE_PROGRESS_REVIEW"): Promise<T> {
+  Deno.env.set(name, value);
   try {
     return await run();
   } finally {
-    Deno.env.delete("DISABLE_PROGRESS_REVIEW");
+    Deno.env.delete(name);
   }
 }
 
@@ -219,7 +224,7 @@ Deno.test("a safety read that fails is no review at all, not a thin one", async 
 });
 
 Deno.test("the off switch of the environment", async () => {
-  for (const send of [body(), ask("status")]) {
+  for (const send of [body(), ask("status"), ask("list")]) {
     const w = world();
     const r = await withSwitch("true", () => call(w, send));
     assertEquals([r.status, r.json], [200, { status: "disabled" }]);
@@ -254,6 +259,7 @@ Deno.test("a bad body: 400 with a closed code, nothing read or stored", async ()
       [body({ contract_version: 2 }), "unsupported_version"],
       [body({ findings: [] }), "no_findings"],
       [body({ ask: "status" }), "bad_request"],
+      [body({ ask: "list" }), "bad_request"],
       [body({ ask: "all" }), "bad_request"],
       [body({ for_user: 7 }), "bad_request"],
       [{ contract_version: 2 }, "unsupported_version"],
@@ -402,7 +408,7 @@ Deno.test("the log holds outcomes and counts, never a user, a name, a value or w
   assert(lines[3].includes('"error":"TypeError"'), lines[3]);
 });
 
-const ask = (what: string, over: Record<string, unknown> = {}) => body({ ask: what, ...(what === "status" ? { findings: [] } : {}), ...over });
+const ask = (what: string, over: Record<string, unknown> = {}) => body({ ask: what, ...(what === "status" || what === "list" ? { findings: [] } : {}), ...over });
 const kept = (period_key: string, created_at: string) => ({
   user_id: USER, period_key, id: period_key, created_at, review: { headline: { text: period_key } },
 });
@@ -430,10 +436,12 @@ Deno.test("where the user stands: the period, its review if it is there, else th
 
 Deno.test("where a user stands who gets no goal and weight talk: that, and no more", async () => {
   for (const [over, deps] of [[{ safety_flags: ["minor"] }, {}], [{}, { safety: () => Promise.resolve("flagged" as const) }]] as const) {
-    const w = world({ rows: [kept("free_lifetime", "2026-10-02T08:00:00+00:00")] });
-    assertEquals((await call(w, ask("status", over), deps)).json, { status: "state", reduced: true });
-    assertEquals(w.calls, ["getUser tok"]);
+    const w = world({ rows: [kept("free_lifetime", "2026-10-02T08:00:00+00:00"), kept("pro_2026-11", "2026-11-02T08:00:00+00:00")] });
+    for (const what of ["status", "list"]) assertEquals((await call(w, ask(what, over), deps)).json, { status: "state", reduced: true });
+    assertEquals(w.calls, ["getUser tok", "getUser tok"]);
   }
+  assertEquals((await call(world({ profile: "error" }), ask("list"), { safety: undefined })).status, 503);
+  assertEquals((await call(world({ readError: { code: "57014" } }), ask("list"))).status, 500);
   assertEquals((await call(world({ profile: "error" }), ask("status"), { safety: undefined })).status, 503);
   assertEquals((await call(world({ pro: "error" }), ask("status"))).status, 503);
   assertEquals((await call(world({ readError: { code: "57014" } }), ask("status"))).status, 500);
@@ -456,12 +464,160 @@ Deno.test("the free review is spent only with a yes; a PRO user needs none", asy
 });
 
 Deno.test("a request built for somebody else: nothing is read or written", async () => {
-  for (const what of ["status", "review", "free_review"]) {
+  for (const what of ["status", "review", "free_review", "list"]) {
     const w = world();
     const r = await call(w, ask(what, { for_user: "22222222-2222-4222-8222-222222222222" }), { safety: undefined });
     assertEquals([r.status, r.json.error, w.calls], [409, "other_user", ["getUser tok"]]);
     assert(!r.log.includes("2222"), r.log);
   }
+});
+
+const OFF = "DISABLE_REVIEW_COMPARISON";
+const squat = (from: number, to: number) => ({ code: "lift_up", values: { lift: "Squat", from: { kg: from, reps: 5 }, to: { kg: to, reps: 5 } } });
+const at = (iso: string) => ({ now: () => new Date(iso) });
+
+Deno.test("the second review is in the other words, the third in the first ones again; a later one says what changed", async () => {
+  const w = world({ pro: true });
+  const month = async (iso: string, ...findings: unknown[]) => {
+    const { json } = await call(w, ask("review", { findings }), at(iso));
+    assertEquals(json.several, w.rows.length > 1 ? true : undefined);
+    w.rows.at(-1)!.created_at = iso;
+    assertEquals([json.status, json.stored], ["ready", true]);
+    return json.review;
+  };
+  const first = await month("2027-01-05T10:00:00Z", squat(75, 80));
+  assertEquals([first.wins[0].text, first.wording, first.since], [CATALOGUE.lift_up.text, undefined, undefined]);
+  assertEquals(Object.keys(first).includes("wording"), false, "a first review is what it was");
+  const second = await month("2027-02-03T10:00:00Z", squat(80, 85));
+  assertEquals([second.wins[0].text, second.next_four_weeks[0].text], [CATALOGUE.lift_up.other.text, CATALOGUE.lift_up.other.next]);
+  assertEquals([second.wording, second.since], ["other", undefined], "80 kg is where its own line starts");
+  const third = await month("2027-03-03T10:00:00Z", squat(85, 90));
+  assertEquals([third.wins[0].text, third.wording], [CATALOGUE.lift_up.text, undefined]);
+  assertEquals(third.since, {
+    day: "2027-01-05",
+    lines: [{ code: "since_lift", text: SINCE.since_lift, values: { lift: "Squat", before: { kg: 80, reps: 5 }, now: { kg: 90, reps: 5 } } }],
+  });
+  assertEquals((await month("2027-04-03T10:00:00Z", squat(90, 95))).wording, "other");
+  // Every one is stored as it was answered.
+  // deno-lint-ignore no-explicit-any
+  assertEquals((w.rows[2].review as any).since, third.since);
+  assertEquals((await call(w, ask("review"), at("2027-03-20T10:00:00Z"))).json.review.since, third.since);
+});
+
+Deno.test("a lift that found no place in the review is not compared either", async () => {
+  const lift = (name: string, to: number) => ({ ...squat(95, to), values: { ...squat(95, to).values, lift: name } });
+  const rows = [{ user_id: USER, period_key: "pro_2026-08", id: "a", created_at: "2026-08-05T10:00:00Z", review: { findings: ["A", "B", "C"].map((n) => lift(n, 60)) } }];
+  // Three wins at most, and the goal comes before the lifts.
+  const r = await call(world({ rows }), ask("free_review", { findings: [GOAL, ...["A", "B", "C"].map((n) => lift(n, 100))] }));
+  assertEquals(r.json.review.wins.length, 3);
+  assertEquals(r.json.review.since.lines.map((l: { values: { lift: string } }) => l.values.lift), ["A", "B"]);
+});
+
+Deno.test("only this user's reviews, and none beside a review that is not kept", async () => {
+  const old = { user_id: USER, period_key: "pro_2026-08", id: "a", created_at: "2026-08-05T10:00:00Z", review: { findings: [squat(1, 60)] } };
+  const get = async (rows: Record<string, unknown>[], over: Record<string, unknown> = {}, deps: Partial<Deps> = {}) =>
+    (await call(world({ rows }), ask("free_review", { findings: [squat(95, 100)], ...over }), deps)).json.review;
+  assertEquals([(await get([old])).since?.day, (await get([old])).wording], ["2026-08-05", "other"]);
+  const theirs = await get([{ ...old, user_id: "somebody else" }]);
+  assertEquals([theirs.since, theirs.wording], [undefined, undefined]);
+  for (
+    const passing of [
+      await get([old], { safety_flags: ["minor"] }),
+      await get([old], {}, { safety: () => Promise.resolve("flagged") }),
+      await get([old], { findings: [squat(95, 100), { code: "goal_behind", values: { date: "soon" } }] }),
+    ]
+  ) assertEquals([passing.since, passing.wording, passing.wins[0].text], [undefined, undefined, CATALOGUE.lift_up.text]);
+});
+
+Deno.test("the list: every stored review of the user, the newest first, two years of them", async () => {
+  const rows = Array.from({ length: 30 }, (_, i) => kept(`pro_${2025 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`, `${2025 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}-03T08:00:00+00:00`));
+  const w = world({ pro: false, rows: [...rows.slice(10), { ...rows[29], user_id: "somebody else", period_key: "theirs" }, ...rows.slice(0, 10)] });
+  const r = await call(w, ask("list"));
+  assertEquals([r.status, r.json.status, r.json.reviews.length], [200, "list", 24]);
+  assertEquals([r.json.reviews[0], r.json.reviews[23].period_key], [
+    { headline: { text: "pro_2027-06" }, id: "pro_2027-06", period_key: "pro_2027-06", created_at: "2027-06-03T08:00:00+00:00" },
+    "pro_2025-07",
+  ]);
+  assertEquals(w.calls, ["getUser tok", "read progress_reviews"], "it asks nothing else and writes nothing");
+  assert(r.log.includes('"reviews":24') && !r.log.includes("pro_2027"), r.log);
+  assertEquals((await call(world(), ask("list"))).json, { status: "list", reviews: [] });
+});
+
+Deno.test("another phone was quicker with this month's review: it is the answer, and one review is not several", async () => {
+  const quicker = { id: "q", user_id: USER, period_key: "pro_2026-12", review: { contract_version: 1 }, created_at: "2026-12-24T09:59:59+00:00" };
+  const w = world({ pro: true, quicker });
+  const { json } = await call(w, body({ ask: "review" }));
+  assertEquals([json.stored, json.review.id, json.several, w.rows.length], [true, "q", undefined, 1]);
+});
+
+Deno.test("the question whether there are several cannot be answered: no button, and everything else as always", async () => {
+  for (const severalFails of ["error", "throw"] as const) {
+    const rows = [
+      { id: "1", user_id: USER, period_key: "pro_2026-11", review: { contract_version: 1 }, created_at: "2026-11-02T10:00:00+00:00" },
+      { id: "2", user_id: USER, period_key: "pro_2026-12", review: { contract_version: 1 }, created_at: "2026-12-02T10:00:00+00:00" },
+    ];
+    for (const what of ["status", "review"]) {
+      const { status, json, log } = await call(world({ pro: true, rows, severalFails }), ask(what));
+      assertEquals([status, json.review.id, "several" in json], [200, "2", false], what);
+      assert(log.includes('"several":"failed"'));
+    }
+  }
+});
+
+Deno.test("where the user stands says `several` from the second stored review on", async () => {
+  const [free, nov] = [kept("free_lifetime", "2026-10-02T08:00:00+00:00"), kept("pro_2026-11", "2026-11-30T08:00:00+00:00")];
+  const says = async (pro: boolean, ...rows: Record<string, unknown>[]) => (await call(world({ pro, rows }), ask("status"))).json;
+  for (const pro of [true, false]) {
+    assertEquals((await says(pro, free, nov)).several, true);
+    for (const rows of [[], [free], [free, { ...nov, user_id: "somebody else" }]]) assert(!("several" in await says(pro, ...rows)));
+  }
+});
+
+Deno.test("with its own switch off everything answers as before it, and the list is paused", async () => {
+  const rows = () => [
+    { user_id: USER, period_key: "pro_2026-08", id: "a", created_at: "2026-08-05T10:00:00Z", review: { findings: [squat(1, 60)] } },
+    { user_id: USER, period_key: "pro_2026-09", id: "b", created_at: "2026-09-05T10:00:00Z", review: { findings: [squat(1, 70)] } },
+  ];
+  const send = ask("free_review", { findings: [squat(95, 100)] });
+  const w = world({ rows: rows() });
+  const off = (await withSwitch("true", () => call(w, send), OFF)).json;
+  const first = (await call(world(), send)).json;
+  assertEquals(JSON.stringify(off), JSON.stringify(first), "the review of somebody who never had one");
+  assertEquals(w.calls, ["getUser tok", "read subscriptions", "read progress_reviews", "write progress_reviews", "read progress_reviews"]);
+  const status = world({ rows: rows() });
+  assert(!("several" in (await withSwitch("true", () => call(status, ask("status")), OFF)).json));
+  assertEquals(status.calls.length, 4, "the token, the tier, the period, the newest");
+  assertEquals((await withSwitch("true", () => call(world(), ask("list")), OFF)).json, { status: "disabled" });
+  // A month with the switch on writes in the first words; the next review takes the other ones.
+  const month = world({ pro: true });
+  await withSwitch("true", () => call(month, ask("review"), at("2027-01-05T10:00:00Z")), OFF);
+  month.rows[0].created_at = "2027-01-05T10:00:00Z";
+  assertEquals((await call(month, ask("review"), at("2027-02-05T10:00:00Z"))).json.review.wording, "other");
+  for (const other of ["1", "True", ""]) {
+    assertEquals((await withSwitch(other, () => call(world({ rows: rows() }), send), OFF)).json.review.since.day, "2026-08-05", other);
+  }
+});
+
+Deno.test("a comparison that is stored already goes with the switch, in every answer", async () => {
+  const since = { day: "2026-08-05", lines: [] };
+  const rows = () => [{ user_id: USER, period_key: "free_lifetime", id: "a", created_at: "2026-11-05T10:00:00Z", review: { headline: { text: "x" }, wording: "other", since } }];
+  // deno-lint-ignore no-explicit-any
+  const sent = async (what: string, of: (json: any) => any) => {
+    const [on, off] = [await call(world({ rows: rows() }), ask(what)), await withSwitch("true", () => call(world({ rows: rows() }), ask(what)), OFF)];
+    return [of(on.json)?.since, of(off.json) && ["since" in of(off.json), of(off.json).wording]];
+  };
+  assertEquals(await sent("status", (j) => j.review), [since, [false, "other"]]);
+  assertEquals(await sent("review", (j) => j.review), [since, [false, "other"]]);
+  assertEquals((await sent("list", (j) => j.reviews?.[0]))[0], since);
+});
+
+Deno.test("a review that is there already says as well that there are more", async () => {
+  const [free, nov] = [kept("free_lifetime", "2026-10-02T08:00:00+00:00"), kept("pro_2026-12", "2026-12-02T08:00:00+00:00")];
+  const w = world({ pro: true, rows: [free, nov] });
+  const r = await call(w, ask("review"));
+  assertEquals([r.json.review.period_key, r.json.several], ["pro_2026-12", true]);
+  assert(!("several" in (await call(world({ pro: true, rows: [nov] }), ask("review"))).json));
+  assert(!("several" in (await withSwitch("true", () => call(world({ pro: true, rows: [free, nov] }), ask("review")), OFF)).json));
 });
 
 /** One answer of each kind, as the app gets it: test/profile/progress_review_answer_test.dart reads the same file. */
@@ -475,7 +631,7 @@ Deno.test("the answers the app's test reads are the ones given here", async () =
     await call(w, ask("free_review", { findings: [LIFT, { code: "training_days", values: { days: [1, 4] } }, { code: "weight_steady", values: {} }] }));
     return w.rows.map((row) => ({ ...row, created_at: free }));
   };
-  const cases: [string, World, unknown, { method?: string; off?: true }?][] = [
+  const cases: [string, World, unknown, { method?: string; off?: true; now?: () => Date }?][] = [
     ["switched off", {}, ask("status"), { off: true }],
     ["stands: free, nothing written", {}, ask("status")],
     ["stands: free, written", { rows: await stored(false) }, ask("status")],
@@ -483,10 +639,17 @@ Deno.test("the answers the app's test reads are the ones given here", async () =
     ["stands: PRO, this month's is written", { pro: true, rows: await stored(true) }, ask("status")],
     ["stands: PRO, the free one is there", { pro: true, rows: await stored(false) }, ask("status")],
     ["stands: PRO ended, the free one is not used", { rows: await stored(true) }, ask("status")],
+    ["stands: PRO, with several", { pro: true, rows: [...await stored(false), ...await stored(true)] }, ask("status")],
     ["stands: flagged, with a stored one", { rows: await stored(false) }, ask("status", flagged)],
     ["asked without the yes", {}, ask("review")],
     ["asked with the yes: written", {}, ask("free_review")],
     ["asked: written before", { rows: await stored(false) }, ask("review")],
+    ["asked: compared with an earlier one", { pro: true, rows: await stored(false) }, ask("review", {
+      findings: [squat(61.7, 100), { ...LIFT, values: { ...LIFT.values, to: { kg: 70, reps: 8 }, from: { kg: 65, reps: 8 } } }],
+    }), { now: () => new Date("2027-01-04T10:00:00Z") }],
+    ["the list", { rows: [...await stored(false), { ...(await stored(true))[0], created_at: "2026-11-02T08:00:00+00:00" }] }, ask("list")],
+    ["the list: none", {}, ask("list")],
+    ["the list: flagged", { rows: await stored(false) }, ask("list", flagged)],
     ["asked: a finding was left out", {}, ask("free_review", { findings: [LIFT, soon] })],
     ["asked: flagged", {}, ask("review", flagged)],
     ["asked: flagged, nothing left", {}, ask("review", { ...flagged, findings: [GOAL] })],
@@ -508,5 +671,10 @@ Deno.test("the answers the app's test reads are the ones given here", async () =
     if (r.json.request_id) r.json.request_id = "00000000";
     given.push({ name, status: r.status, body: r.json });
   }
-  assertEquals(JSON.parse(await Deno.readTextFile(FILE)).answers, given);
+  const file = JSON.parse(await Deno.readTextFile(FILE));
+  if (Deno.env.get("RECORD_PROGRESS_REVIEW_ANSWERS") === "1") {
+    await Deno.writeTextFile(FILE, JSON.stringify({ ...file, answers: given }, null, 2) + "\n");
+  } else {
+    assertEquals(file.answers, given);
+  }
 });

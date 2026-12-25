@@ -7,12 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
+import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
+    show kLoggingWindowDays;
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart'
     show ReviewPart;
 import 'package:icanbefitter/features/profile/services/progress_review_text.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart'
+    show kLiftHalfDays;
 
 const _values = <String, Map<String, Object?>>{
   'goal_on_track': {'date': '2027-03-01'},
@@ -46,18 +50,20 @@ const _values = <String, Map<String, Object?>>{
 };
 
 void main() {
-  final codes = (jsonDecode(File(
+  final contract = jsonDecode(File(
           'supabase/functions/_shared/testdata/progress_review_contract.json')
-      .readAsStringSync()) as Map<String, dynamic>)['codes'] as Map;
+      .readAsStringSync()) as Map<String, dynamic>;
+  final codes = contract['codes'] as Map;
 
-  /// Every sentence and next step of the catalogue, filled.
-  Map<String, List<String?>> all({required bool metric}) => {
+  /// Every sentence and next step of the catalogue, filled; [other]: the same in
+  /// the words of every second review.
+  Map<String, List<String?>> all({required bool metric, bool other = false}) => {
         for (final MapEntry(key: code as String, value: spec as Map)
             in codes.entries)
           code: [
-            for (final text in [
-              spec['text'], spec['text_without'], spec['next'], //
-            ])
+            for (final text in switch (other ? spec['other'] as Map : spec) {
+              final Map w => [w['text'], w['text_without'], w['next']],
+            })
               if (text is String)
                 reviewSentence((
                   code: code,
@@ -133,6 +139,118 @@ void main() {
     });
   });
 
+  test('the other words of every second review', () {
+    expect(all(metric: true, other: true), {
+      'goal_reached': [
+        'Your goal weight is reached.',
+        'Give your body time at this weight before you set a new goal.',
+      ],
+      'goal_held': ['Your weight is close to where you want to hold it.'],
+      'goal_on_track': [
+        'If your pace stays the same, you reach your goal around 1 Mar 2027.',
+        'You are getting closer to your goal, and there is still a long way to '
+            'go.',
+      ],
+      'lift_up': [
+        'Bench Press went up: 60 kg × 8 before, 62.5 kg × 8 now.',
+        'Go on adding a little to Bench Press, step by small step.',
+      ],
+      'training_days': [
+        'You usually train on these days: Mon, Wed and Fri.',
+        'Keep the same days free for your training.',
+      ],
+      'logging_good': [
+        'Your food log holds more than a single meal on 25 of 28 days.',
+      ],
+      'protein_even': ['Your days of food hold enough protein on average.'],
+      'goal_behind': [
+        'If your pace stays the same, you reach your goal around 9 Jun 2027, '
+            'which is later than your plan.',
+        'You are getting closer to your goal, but at a slower pace than your '
+            'plan.',
+        'Follow your plan day by day, and log as you go.',
+      ],
+      'goal_not_moving': [
+        'Your weight is not moving toward your goal so far.',
+        'Follow your plan day by day, and log as you go.',
+      ],
+      'goal_drifted': [
+        'You are 2.4 kg away from the weight you want to hold.',
+        'Step on the scale regularly, and you will notice early where it is '
+            'heading.',
+      ],
+      'lift_down': [
+        'Plank went down: 30 kg before, 20 kg now.',
+        'Take a little off Plank and work your way up again.',
+      ],
+      'protein_short': [
+        'Your days of food fall short of protein on average, and of your main '
+            'meals breakfast brings the least.',
+        'Plan a protein food for your breakfast.',
+      ],
+      'logging_thin': [
+        'With more than a single meal logged on 1 of 28 days, this review knows '
+            'only part of the story.',
+        'Log each main meal soon after you have had it.',
+      ],
+      'lift_steady': [
+        'Cable Row is about the same: 40 kg × 10 before, 40 kg × 10 now.',
+      ],
+      'weight_down': ['You are losing about 0.3 kg a week.'],
+      'weight_up': ['You are gaining about 0.2 kg a week.'],
+      'weight_steady': ['Your weight is not changing much.'],
+      'usual_sleep': [
+        'Counted over 20 nights, you usually get about 7h 10m of sleep.',
+      ],
+      'usual_steps': [
+        'Counted over 12 days, you usually take about 8,200 steps a day.',
+      ],
+    });
+    expect(all(metric: false, other: true)['weight_down'],
+        ['You are losing about 0.7 lbs a week.']);
+  });
+
+  test('the lines about an earlier review, and the day of it', () {
+    const values = <String, Map<String, Object?>>{
+      'since_lift': {
+        'lift': 'Squat',
+        'before': {'kg': 80, 'reps': 5},
+        'now': {'kg': 102.5, 'reps': 5},
+      },
+      'since_logging': {'before_days': 6, 'window_days': 28, 'good_days': 22},
+    };
+    final since = contract['since'] as Map;
+    for (final metric in [true, false]) {
+      expect({
+        for (final MapEntry(:key, :value) in since.entries)
+          key: reviewSentence((
+            code: key as String,
+            text: value as String,
+            values: values[key] ?? const {},
+          ), metric: metric),
+      }, {
+        'since_lift': 'Squat: 80 kg × 5 at that review, 102.5 kg × 5 now.',
+        'since_protein_enough':
+            'On average, your days of food were short of protein at that review. '
+                'Now they bring enough.',
+        'since_protein_short':
+            'On average, your days of food brought enough protein at that review. '
+                'Now they are short of it.',
+        'since_logging':
+            'You logged more than a single meal on 6 of 28 days at that review, '
+                'and on 22 now.',
+      });
+    }
+    expect(reviewSinceTitle((day: '2026-10-05', lines: const [])),
+        'SINCE YOUR REVIEW OF 5 OCT 2026');
+  });
+
+  test('the server compares only with a review whose days are all older than '
+      'those a lift line of today reads', () {
+    expect(contract['since_min_days'], 2 * kLiftHalfDays);
+    expect(contract['since_min_days'], greaterThanOrEqualTo(kLoggingWindowDays));
+  });
+
   test('in pounds: the user\'s own weight, not the sets', () {
     final kg = all(metric: true), lbs = all(metric: false);
     expect(lbs['goal_drifted']!.first,
@@ -164,6 +282,7 @@ void main() {
     for (final (name, value) in <(String, Object?)>[
       ('date', '2027-02-30'), ('date', 'soon'), ('lift', ''), ('lift', 3), //
       ('from', {'kg': 60}), ('to', {'kg': 'x', 'reps': 3}),
+      ('before', {'reps': 3}), ('now', 60), ('before_days', '6'),
       ('days', <int>[]), ('days', [0]), ('days', [8]), ('days', ['Mon']),
       ('gap', 'x'), ('minutes', '430'), ('steps', 1.5), ('nights', null),
     ]) {

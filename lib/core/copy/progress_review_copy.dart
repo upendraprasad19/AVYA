@@ -77,6 +77,8 @@ class ProgressReviewCopy {
   static const String unreadable =
       'This version of the app cannot show your review. Update the app to read '
       'it.';
+  static String since(String day) =>
+      'SINCE YOUR REVIEW OF ${day.toUpperCase()}';
   static const String wins = 'WHAT WENT WELL';
   static const String watchouts = 'WHAT TO WATCH';
   static const String notes = 'ALSO NOTED';
@@ -92,6 +94,22 @@ class ProgressReviewCopy {
       '$lastDay.';
   static const String older =
       'This is your last review. Below is what the next one would read.';
+
+  // ── The stored ones ──
+  static const String all = 'ALL REVIEWS';
+  static const String listTitle = 'Your reviews';
+  static const String listEmpty = 'No review of yours is stored yet.';
+  static const String listUnreachable =
+      'Your reviews could not be reached just now.';
+  static const String listRefused = 'Your reviews cannot be shown right now.';
+  static const String listUpdate = 'Update the app to read your reviews.';
+  static const String listSignIn = 'Sign in again to read your reviews.';
+  static const String listReduced =
+      'Your stored reviews are not shown right now.';
+
+  /// What a screen reader says of a row of the list.
+  static String listRow(String day) => 'Review of $day';
+
   static const String standing =
       'This is no medical advice. If you are pregnant, have a condition or take '
       'medicine, ask your doctor before you change how you eat or train.';

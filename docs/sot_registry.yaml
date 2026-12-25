@@ -5676,7 +5676,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/router/app_router.dart
-        line_range: 754-872
+        line_range: 764-882
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -8797,7 +8797,7 @@ concepts:
           (restoring_screen.dart:113-114, started in parallel with resolveDestination and not awaited before it; this read sync_service.dart:454, a doc comment, until 2026-09-28) is a race.
           Kill-switch disable_local_onboarded_evidence.
       - file: lib/core/router/app_router.dart
-        line_range: 754-872
+        line_range: 764-882
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -17420,12 +17420,12 @@ concepts:
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 906-917
+        line_range: 916-927
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 754-872
+        line_range: 764-882
         method: _authRedirect
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
@@ -17926,7 +17926,7 @@ concepts:
         method: reloadUrlFor
         semantic: keeps-the-address-only-while-a-confirmation-link-still-carries-its-token
       - file: lib/core/router/app_router.dart
-        line_range: 143-163
+        line_range: 144-164
         method: "/confirm GoRoute pageBuilder"
         semantic: falls-back-to-pendingConfirmTokenHash-when-query-params-empty
     hive:
@@ -22605,6 +22605,7 @@ concepts:
     additional_tests:
       - supabase/functions/progress-review/contract_test.ts
       - supabase/functions/progress-review/compose_test.ts
+      - supabase/functions/progress-review/since_test.ts
       - test/contracts/progress_reviews_migration_test.dart
       - test/contracts/review_safety_parity_test.dart
       - test/profile/progress_review_findings_test.dart
@@ -22626,6 +22627,9 @@ concepts:
       says the period, whether its review is written, and the stored review to show; a free user's one is written only for
       `free_review`. The app keeps nothing of it (AS6e-1c, progress_review_answer.dart, progress_review_view.dart; both sides
       read _shared/testdata/progress_review_answers.json). A reduced review, one with a finding left out, or notes alone are never stored.
+      AS6e-2a (docs/plans/athlete-state-as6e2a-review-comparison.md): a stored review may hold `since` (what changed from
+      an older one, since.ts sinceOf) and `wording: other`; the ask `list` gives all stored ones, after the same safety
+      check; own off switch DISABLE_REVIEW_COMPARISON (env).
       test/sql/progress_reviews_local.sh proves the quota, the access and two sessions at once in docker.
     writers:
       - file: supabase/functions/progress-review/index.ts
@@ -22635,6 +22639,10 @@ concepts:
     readers:
       - file: supabase/functions/progress-review/index.ts
         method: readStored
+        semantic: verbatim
+        fields_read: [id, period_key, review, created_at]
+      - file: supabase/functions/progress-review/index.ts
+        method: readNewest (the list, and what a new review is compared with), hasSeveral (ids alone)
         semantic: verbatim
         fields_read: [id, period_key, review, created_at]
       - file: lib/features/profile/repositories/progress_review_repository.dart

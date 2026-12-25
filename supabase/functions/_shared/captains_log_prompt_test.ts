@@ -57,11 +57,9 @@ Deno.test("the switch: exactly \"true\" silences it", () => {
   }
 });
 
-Deno.test("the text names entries the app really sends", () => {
-  for (const title of ["TRAINING DAYS", "LIFT PROGRESS", "DAILY BURN"]) {
-    assertStringIncludes(CAPTAINS_LOG_ADDENDUM, "- " + title + " ");
-    assert(title in fixture.captains_log, title);
-  }
+Deno.test("the text explains every entry the app sends, and no other", () => {
+  const explained = [...CAPTAINS_LOG_ADDENDUM.matchAll(/^- ([A-Z ]+) (?:is|says) /gm)].map((m) => m[1]);
+  assertEquals(explained.toSorted(), Object.keys(fixture.captains_log).toSorted());
 });
 
 // Source only: the call and its place in ai-proxy, and nowhere else.
