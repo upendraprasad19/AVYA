@@ -345,6 +345,19 @@ void main() {
     expect(ledger(a).containsKey('dinner'), isFalse);
   });
 
+  test('a broken note is read as far as it goes, and never throws', () {
+    Map<String, List<String>>? sent(Object? o) =>
+        NslotLedgerSlot.fromJson({'rev': 3, 'ua': 'u', 'e': {'x': 's'}, 'o': o})
+            ?.sent;
+    expect(sent(null), isEmpty);
+    expect(sent('text'), isEmpty);
+    expect(sent([1]), isEmpty);
+    expect(sent({'x': 's'}), isEmpty, reason: 'no list');
+    expect(sent({'x': 's', 'y': ['s@t', '', 7]}), {
+      'y': ['s@t', '', '7'],
+    });
+  });
+
   test('an answered push leaves the ledger as it was before OI-740', () async {
     await a.log(_day, 'lunch', [('Dal', 100, 400)]);
     await a.sync();

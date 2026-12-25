@@ -37,7 +37,7 @@ proposed_fix: |
 regression_test_planned: |
   test/sync/nutrition_slot_names_test.dart (6), test/core/pg_text_test.dart (4), one case in test/sync/custom_food_created_at_push_shape_test.dart. The fake server now refuses a broken character in the items as the real one does.
 impact_analysis: |
-  Signatures of names that can be sent today are the same text, pinned by a test, so no phone sends a meal again. In the cloud and on other phones a broken character is missing and a long name ends after 200 characters.
+  Signatures of names that can be sent today are the same text, pinned by a test, so no phone sends a meal again. In the cloud and on other phones a broken character is missing and a long name ends after 200 characters; on the phone it was typed on too, once another phone changes that meal.
 touched_layers_checked:
   - { tier: 1, name: "Client code", status: fixed_in_this_batch, evidence: "one helper, five callers; the tests named above pass." }
   - { tier: 2, name: "Hive (local state)", status: verified, evidence: "the stored name is not changed (test: 'the phone keeps what was typed')." }

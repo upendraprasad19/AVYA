@@ -21747,7 +21747,7 @@ concepts:
       - file: lib/core/services/nutrition_write_service.dart
         line_range: 97-223
         method: logMeal
-        notes: Every meal row; pushed per slot by NslotEngine.push (nutrition_slot_engine.dart 629, _pushSlot 697).
+        notes: Every meal row; pushed per slot by NslotEngine.push and _pushSlot (nutrition_slot_engine.dart).
       - file: lib/core/services/sync/sync_profile.dart
         line_range: 357-385
         method: pushTargetHistory
