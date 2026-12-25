@@ -11,6 +11,7 @@
 import { resolveDay } from "../_shared/exercise_day.ts";
 import { istDateStr } from "../_shared/ist_date.ts";
 import { type ExerciseValues, prNameKey, prReadLabelOf } from "../_shared/pr_value.ts";
+import { sleepHoursOfRow } from "../_shared/sleep_row.ts";
 
 export interface RecentPrRow {
   user_id?: string | null;
@@ -27,6 +28,29 @@ export type SleepHoursOn = (date: string) => Promise<number | null>;
 export const BAD_SLEEP_HOURS = 6;
 
 /**
+ * The hours of [userId]'s night, read from the cloud row and stated by the app's one row rule (OI-727): no row, a
+ * failed read, or a row the app reads as no night (blank, 0, more than 24) is null. Here and not in index.ts, which
+ * serves at module scope, so the read itself is tested.
+ */
+export function sleepHoursReader(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  userId: string,
+): SleepHoursOn {
+  return async (date) => {
+    const { data, error } = await supabase
+      .from("sleep_logs")
+      .select("duration_hrs") // the cloud's one column of hours
+      .eq("user_id", userId)
+      .eq("date", date)
+      .maybeSingle();
+    // A failed read is no moment, but not a silent one (B-pass seat C finding 4): the code only.
+    if (error) console.warn(`[i-see-you] sleep read failed: ${typeof error.code === "string" ? error.code : "error"}`);
+    return sleepHoursOfRow(data);
+  };
+}
+
+/**
  * The `sleep_logs` date that holds the night before the PR's WORKOUT DAY: that day itself (rule 25, OI-595). The
  * app stores a night under the IST date of the morning it ended (`sleepRowDateFor`,
  * `lib/core/services/health_write_service.dart`), so the row dated D is the night before D. The day is the one the
@@ -36,18 +60,6 @@ export const BAD_SLEEP_HOURS = 6;
  */
 export function sleepRowDateOf(row: RecentPrRow, dayMap: Map<string, string>): string | null {
   return resolveDay(row, dayMap);
-}
-
-/**
- * The hours a `sleep_logs` row states (B-pass seat C finding 3): no row, a null / blank / non-numeric value is no
- * log (null), never "0.0h". A logged 0 is 0.
- */
-export function sleepHoursOf(row: { duration_hrs?: unknown } | null | undefined): number | null {
-  const v = row?.duration_hrs;
-  if (typeof v !== "number" && typeof v !== "string") return null;
-  if (typeof v === "string" && v.trim() === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
 }
 
 export interface PrMoment<T> {

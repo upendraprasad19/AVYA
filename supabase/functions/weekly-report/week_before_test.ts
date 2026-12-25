@@ -3,7 +3,7 @@ import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.t
 import { type Adherence, type CloudDay, workoutAdherence } from "../_shared/adherence.ts";
 import { istDatesEnding } from "../_shared/exercise_day.ts";
 import type { ScheduleDayRow } from "../_shared/schedule_rows.ts";
-import { isWeekBeforeOn, proteinBeforeText, sessionsBeforeText, WEEK_BEFORE_ON, weekReads } from "./week_before.ts";
+import { proteinBeforeText, sessionsBeforeText, weekReads } from "./week_before.ts";
 import { weeklyNutritionBlock } from "./nutrition_block.ts";
 
 /** 24 December 2026, 09:30 IST. The report's window is 18 to 24, the 7 days before are 11 to 17. */
@@ -23,19 +23,11 @@ function text(rows: Map<string, ScheduleDayRow>, anchor: string | null = null, c
   return sessionsBeforeText({ rows, cloud }, thisWeek, anchor, NOW);
 }
 
-Deno.test("the switch: dark by default, on, and on with the kill switch; what the reads ask for", () => {
-  const none = () => undefined;
-  assertEquals(WEEK_BEFORE_ON, false);
-  assertEquals(isWeekBeforeOn(none), false);
-  assertEquals(isWeekBeforeOn(none, true), true);
-  assertEquals(isWeekBeforeOn((n) => n === "DISABLE_WEEKLY_REPORT_COMPARISON" ? "true" : undefined, true), false);
-  assertEquals(isWeekBeforeOn(() => "1", true), true);
-  assertEquals(weekReads(NOW, false), { from: "2026-12-18", days: 7 });
-  assertEquals(weekReads(NOW, true), { from: "2026-12-11", days: 14 });
+Deno.test("what the two reads ask for: 14 IST dates, today the last", () => {
+  assertEquals(weekReads(NOW), { from: "2026-12-11", days: 14 });
   // 00:10 IST of a new year is still 31 December in UTC.
   const newYear = new Date("2026-12-31T18:40:00Z");
-  assertEquals(weekReads(newYear, false).from, "2026-12-26");
-  assertEquals(weekReads(newYear, true).from, "2026-12-19");
+  assertEquals(weekReads(newYear).from, "2026-12-19");
 });
 
 Deno.test("3 of 4 before, 3 of 3 now: the earlier window's own numbers", () => {
@@ -199,14 +191,13 @@ Deno.test("index.ts: both reads ask for the same dates, both additions, the rule
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   const code = src.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*\/\/.*$/gm, "");
   const has = (s: string) => assertEquals(code.split(s).length - 1, 1, s);
-  has("const weekBeforeOn = isWeekBeforeOn();");
-  has("const reads = weekReads(now, weekBeforeOn);");
+  has("const reads = weekReads(now);");
   has("readAdherenceInputs(supabase, targetUserId, reads.from, todayStr, reads.days, {");
   const nutrition = code.slice(code.indexOf('.from("nutrition_logs")'));
   assert(nutrition.slice(0, nutrition.indexOf(";")).includes('.gte("date", reads.from)'));
-  has('const proteinBefore = weekBeforeOn ? proteinBeforeText(nutritionReads, now) : "";');
+  has("const proteinBefore = proteinBeforeText(nutritionReads, now);");
   has("weeklyNutritionBlock(nutritionReads, weekDates, todayStr, proteinBefore)");
-  has('const sessionsBefore = weekBeforeOn ? sessionsBeforeText(adherenceInputs, adherence, anchor, now) : "";');
+  has("const sessionsBefore = sessionsBeforeText(adherenceInputs, adherence, anchor, now);");
   // After the fold's catch: a fault in it cannot make this window's number "unavailable".
   assert(code.indexOf("adherence fold failed") < code.indexOf("const sessionsBefore ="));
   has("- Planned sessions completed: ${weekAdherenceText(adherence)}${sessionsBefore}\n");

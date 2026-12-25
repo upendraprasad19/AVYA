@@ -3,21 +3,10 @@
 // AS6b-2b (plan docs/plans/athlete-state-as6b2b-summary-carries-on.md): the
 // nightly summary of a user's older chats is written from the last summary plus
 // the new messages, so an injury named once outlives the messages it was named
-// in. Dark: without the switch rolling-context reads nothing here and its request
-// to the model is the one of before.
+// in.
 
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import type { FencedBlock } from "../_shared/sanitize_for_prompt.ts";
-
-/** Dark. Turning it on is a commit with its own two reviews, then a deploy. */
-export const CUMULATIVE_SUMMARY_ON = false;
-
-export function isCumulativeSummaryOn(
-  get: (name: string) => string | undefined = (n) => Deno.env.get(n),
-  on: boolean = CUMULATIVE_SUMMARY_ON,
-): boolean {
-  return on && get("DISABLE_CUMULATIVE_CHAT_SUMMARY") !== "true";
-}
 
 /** A summary that grows a little every month must not grow without end. */
 export const STORED_MAX_CHARS = 1_600;
@@ -29,26 +18,30 @@ export interface EarlierSummary {
 }
 
 /**
- * The newest summary of [userId], null without one. The phone wrote blanks under
- * the same key until September 2026, so the newest row alone may say nothing.
+ * The newest summary of [userId] up to [today], null without one. The phone wrote
+ * blanks under the same key until September 2026, so the newest row alone may say
+ * nothing; and users own their rows, so one may be dated tomorrow: it would stand
+ * before every summary this job writes until that day came.
  * Throws when the read fails: starting over would drop what the last one knew.
  */
 export async function readSummarySoFar(
   client: SupabaseClient,
   userId: string,
+  today: string,
 ): Promise<EarlierSummary | null> {
   const { data, error } = await client
     .from("user_daily_snapshots")
     .select("snapshot_date, snapshot_json")
     .eq("user_id", userId)
+    .lte("snapshot_date", today)
     .not("snapshot_json->>fitness_summary", "is", null)
     .neq("snapshot_json->>fitness_summary", "")
     .order("snapshot_date", { ascending: false })
     .limit(5);
   if (error) throw new Error(`earlier summary read failed: ${error.message}`);
   for (const r of data ?? []) {
-    const text = String(r.snapshot_json?.fitness_summary ?? "").trim();
-    if (text !== "") return { text, date: r.snapshot_date };
+    const text = r.snapshot_json?.fitness_summary;
+    if (typeof text === "string" && text.trim() !== "") return { text: text.trim(), date: r.snapshot_date };
   }
   return null;
 }
@@ -62,16 +55,22 @@ export function carryInstruction(
   return "You are a fitness data summarizer. Write ONE summary, about 200 words, of what is known about this user from " +
     (earlier ? "the earlier summary and the conversation after it" : "the conversation") +
     ` with their AI fitness coach. Today is ${today}. In this order:\n` +
-    "- The user's own injuries, limits and allergies as they stated them, each with the month and year it came up: " +
-    '"knee pain (Nov 2026)". Leave one out only when the user said it is over. If the text gets long, shorten the other ' +
-    "lines, never this one.\n" +
+    "- Injuries, limits and allergies the user says they have or had, also inside a question (\"can I squat with my bad " +
+    "knee?\") or as a yes to the coach's question, each with the month and year it came up: \"knee pain (Nov 2026)\". An " +
+    "old one they tell of (\"I tore my ACL in 2019\") counts, with its year. Not " +
+    "a what-if, and not one that only the coach named. " +
+    (earlier
+      ? "Each one in the earlier summary stays, once, with the month it has there, also when the new conversation does not mention it, until"
+      : "Leave one out only when") +
+    " the user says it is over, says it was a mistake, or asks the coach to forget that fact; \"never mind\" after a " +
+    "question, or one good session, is not that. If the text gets long, shorten the other lines, never this one.\n" +
     "- Goals and preferences they mentioned\n" +
     "- Training patterns and progress noted\n" +
     "- Nutrition habits discussed\n" +
     "- Coaching advice that still applies\n" +
     (earlier
       ? "Keep what still holds, correct what the newer conversation changes, drop what it ends. Where the two differ the " +
-        "newer one is right.\n"
+        "newer one is right, but an injury goes only as said above.\n"
       : "") +
     "Leave out daily calorie, protein and water targets and what a formula worked out: the app holds the current ones. A " +
     "weight, a goal weight or a record the user stated goes in with its month.\n" +
@@ -105,7 +104,25 @@ export function cutAtSentence(text: string): string {
   return whole.slice(0, end).trim();
 }
 
-/** A new text this short beside the earlier one has lost it. */
+/**
+ * An answer that is no summary but a refusal ("I'm sorry, but I can't help with that"). Long enough, it would stand in
+ * the place of every injury the last one knew. It takes three things together, because each of them alone stands in true
+ * summaries as well ("I cannot eat dairy", "wants help with pull-ups", "As an AI engineer the user sits all day"): it
+ * begins as the model speaking of itself, with a no, about this task. A text that names a year is a summary.
+ */
+export function refusesToSummarise(text: string): boolean {
+  if (/(19|20)\d\d/.test(text)) return false;
+  const start = text.slice(0, 200);
+  const speaks = /\bI\b/.test(start) || /^\W*(sorry|apologies|unfortunately|unable|there (is|was) no|no conversation|please)\b/i.test(start);
+  const no = /\b(sorry|apolog\w*|unfortunately|afraid|unable|not able|cannot|can not|can['’]?t|could not|couldn['’]?t|will not|won['’]?t|decline|no conversation|do not have|don['’]?t have)\b/i;
+  const task = /\b(help|assist|summar\w*|conversation|request|provide|discuss|continue|respond)\b/i;
+  return speaks && no.test(start) && task.test(start);
+}
+
+/**
+ * A new text this short beside the earlier one has lost it. The earlier one counts up to the length that is stored
+ * today: a longer one (of before the cut, or written by its user) could otherwise refuse every new text for ever.
+ */
 export function lostTheEarlier(text: string, earlier: EarlierSummary | null): boolean {
-  return earlier !== null && text.length * 3 < earlier.text.length;
+  return earlier !== null && text.length * 3 < Math.min(earlier.text.length, STORED_MAX_CHARS);
 }
