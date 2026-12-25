@@ -238,7 +238,7 @@ void main() {
       expect(text, contains('snapshot.$kCaptainsLogSnapshotKey is'));
       // Presence only; the text itself is tested on the server's side.
       expect(File('supabase/functions/ai-proxy/index.ts').readAsStringSync(),
-          contains('systemPrompt += captainsLogAddendumFor(snapshot_json);'));
+          contains('systemPrompt += captainsLogAddendumFor(shownSnapshot);'));
     });
   });
 
@@ -304,7 +304,7 @@ void main() {
       }
       // Presence only; the text itself is tested on the server's side.
       expect(File('supabase/functions/ai-proxy/index.ts').readAsStringSync(),
-          contains('systemPrompt += openSuggestionAddendumFor(snapshot_json);'));
+          contains('systemPrompt += openSuggestionAddendumFor(shownSnapshot);'));
     });
   });
 

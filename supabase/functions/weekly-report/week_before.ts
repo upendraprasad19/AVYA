@@ -10,26 +10,15 @@ import { istDatesEnding } from "../_shared/exercise_day.ts";
 import { nutritionWindow } from "../_shared/on_target.ts";
 import type { ScheduleDayRow } from "../_shared/schedule_rows.ts";
 
-/** Dark. Turning it on is a commit with its own two reviews, then a deploy. */
-export const WEEK_BEFORE_ON = false;
-
-export function isWeekBeforeOn(
-  get: (name: string) => string | undefined = (n) => Deno.env.get(n),
-  on: boolean = WEEK_BEFORE_ON,
-): boolean {
-  return on && get("DISABLE_WEEKLY_REPORT_COMPARISON") !== "true";
-}
-
 /**
  * Complete days needed in BOTH windows. The report's own number (coach-one-rule.md): the app draws no week against
  * week; its month arrow also asks for 3 days, and for a difference of 5 g, which a line that judges nothing does not.
  */
 export const PROTEIN_MIN_DAYS = 3;
 
-/** What the report's two reads ask for: the window's own 7 dates, or 14 with the comparison on. */
-export function weekReads(now: Date, on: boolean): { from: string; days: number } {
-  const days = on ? 14 : 7;
-  return { from: istDatesEnding(days, now)[0], days };
+/** What the report's two reads ask for: the window's own 7 dates and the 7 before them. */
+export function weekReads(now: Date): { from: string; days: number } {
+  return { from: istDatesEnding(14, now)[0], days: 14 };
 }
 
 /** Nothing in here may cost the report: a fault leaves the addition out. */

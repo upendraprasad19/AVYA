@@ -112,8 +112,8 @@ that still calls an LLM (6, as of the same batch).
 | `ai-media-proxy` | `gemini-3.1-flash-lite` | Photo-upload chat — 5 free LIFETIME image reads (`usage_counters` key `free_image_analysis`), then PRO; PRO is capped **10 images / 5 videos per IST day** (lowered from 50/10 by Part B, 2026-10-01) (keys `pro_image_daily` / `pro_video_daily`, OI-153, 2026-09-12) via ONE atomic `consume_quota` after the Storage fetch and before Gemini; a reached cap is an HTTP 200 `gated: true` coach reply (`gate_reason: pro_image_daily_limit_reached` / `pro_video_daily_limit_reached`, `resets_at` = next IST midnight), never the paywall and never a 429. Fails CLOSED on a ledger error (`pro_quota_unavailable`) or a tier-read error (`tier_unavailable`). Video has no client picker today — the cap protects the API surface |
 | `assess-body-composition` | `gemini-3.1-flash-lite` | Body-fat % from photo |
 | `daily-snapshot` (coaching notes) | `gemini-3.1-flash-lite` | Extract facts from daily conversations |
-| `rolling-context` | `gemini-3.1-flash-lite` | Nightly conversation summary; a turn is deleted only when `memory_embeddings` holds it or its reply was the hard-coded apology (AS6b-2a); written from the last summary too once `CUMULATIVE_SUMMARY_ON` is true (AS6b-2b, dark) |
-| `weekly-report` | `gemini-3.1-flash-lite` (`thinking: "on"`, 4096 cap) | PRO-only weekly report; planned sessions and protein beside the 7 days before once `WEEK_BEFORE_ON` is true (AS6b-3, dark) |
+| `rolling-context` | `gemini-3.1-flash-lite` | Nightly conversation summary; a turn is deleted only when `memory_embeddings` holds it or its reply was the hard-coded apology (AS6b-2a); written from the last summary and the new turns (AS6b-2b) |
+| `weekly-report` | `gemini-3.1-flash-lite` (`thinking: "on"`, 4096 cap) | PRO-only weekly report; planned sessions and protein beside the 7 days before (AS6b-3) |
 | `_shared/embeddings.ts` | `gemini-embedding-001` | Memory retrieval vectors |
 
 ## Shared helper: `_shared/gemini.ts`

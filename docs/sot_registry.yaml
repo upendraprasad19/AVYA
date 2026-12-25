@@ -2288,7 +2288,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 496-509
+        line_range: 495-508
         method: "prompt line 'Diet preference:' via dietPreferenceLine (presence pin: the handler builds the prompt inline under serve(); DISABLE_FOOD_TYPE_MANUAL_RULES restores the raw line)"
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2427,7 +2427,7 @@ concepts:
         semantic: transformed
         fields_read: [snapshot.profile.diet_strategy]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 225-244
+        line_range: 224-243
         method: "handler profile read (Unit 3b-3 B-pass: selects diet_strategy; dietStrategyOn = DISABLE_DIET_STRATEGY_MANUAL_RULES not exactly 'true', read once; the line goes under the protein target in the user message, empty with the switch off; source pins weekly-report/index_test.ts)"
         semantic: pass-through
         fields_read: [diet_strategy]
@@ -12124,7 +12124,7 @@ concepts:
         notes: Client-supplied JSON at SYSTEM trust; had neither half of FC7.
       - file: supabase/functions/rolling-context/index.ts
         line_range: 1-9999
-        method: summarizeMessages
+        method: buildSummaryRequest
         semantic: sanitise-then-fence
         fields_read: [user_message, ai_response]
         notes: |
@@ -16789,7 +16789,7 @@ concepts:
         fields_read: [current_week, current_phase]
         notes: "push copy via recapMessage (_shared/hold_week.ts): 'Week ${currentWeek} debrief ready', or 'Hold H${n} debrief ready' for a Phase-I user in a hold week (Unit 3D-a, FOB-4; concept hold_week_server_signal). Re-derived 2026-11-16 from the progressMap anchor (the old 172-190 had drifted). The old note 'Pure interpolation, no EF redeploy needed' was the framing FOB-4 called false: a hold week needs the hold branch and a redeploy."
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 246-262
+        line_range: 245-261
         method: weekly brief userMessage (progress read + week line)
         semantic: pass-through
         fields_read: [current_week, current_phase]
@@ -16819,7 +16819,7 @@ concepts:
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
       - { file: supabase/functions/weekly-recap-ready/index.ts, line_range: 262-290, method_or_widget: "batch loop: recapHoldsForBatch (Phase-I holds over the IST Monday-Sunday of the run) -> holdMap -> processUser", semantic: latest, notes: "Skipped when the progress read failed; hold_read_failed in the response, the summary line and cron_call_log.error_summary. The call and the map hand-off are pinned by source (weekly-recap-ready/index_test.ts); the helper is behavioural." }
-      - { file: supabase/functions/weekly-report/index.ts, line_range: 259-262, method_or_widget: "reportWeekLineFor: the hold for TODAY's IST date (as the app shows it)", semantic: latest, notes: "Gated on a present progress row with current_phase 1 (inside the helper, tested end to end). The call is pinned by source (weekly-report/index_test.ts)." }
+      - { file: supabase/functions/weekly-report/index.ts, line_range: 258-261, method_or_widget: "reportWeekLineFor: the hold for TODAY's IST date (as the app shows it)", semantic: latest, notes: "Gated on a present progress row with current_phase 1 (inside the helper, tested end to end). The call is pinned by source (weekly-report/index_test.ts)." }
     cloud:
       table: scheduled_workouts
       columns: [user_id, scheduled_date, week_number]
@@ -21889,7 +21889,7 @@ concepts:
         fields_read: [via loadCompletionInputs; workout_logs.date; via loadDayVetoes (status, completed_at)]
         notes: The ONE loader (moved out of getProgressSummary.ts, coach one-rule Batch 4, OI-592). The coach tool starts it before its main Promise.all and awaits it on both paths; weekly-report starts it before its other reads. Inside withDeadline; null on any failure; no read starts after the deadline.
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 375-389
+        line_range: 374-388
         method: serve handler (adherence fold)
         semantic: aggregated
         fields_read: [user_profile.onboarding_completed_at]
@@ -22096,7 +22096,7 @@ concepts:
         fields_read: [is_pr]
         notes: pr-detection (live_pr_filter.ts) and i-see-you-callout (index.ts) announce the recent rows flagged is_pr.
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 343-358
+        line_range: 342-357
         method: handler (the week's PR list, w.is_pr === true)
         semantic: latest
         fields_read: [is_pr]
@@ -25710,17 +25710,19 @@ concepts:
         fields_read: [content, metadata.original_interaction_id, created_at]
       - file: supabase/functions/rolling-context/summary_carry.ts
         line_range: 1-9999
-        method: readSummarySoFar (AS6b-2b, dark)
+        method: readSummarySoFar (AS6b-2b)
         semantic: the-last-summary-to-carry-on-from
         fields_read: [snapshot_json.fitness_summary, snapshot_date]
     class_constraints: |
       1. A row of ai_coach_interactions is deleted only when its turn is in
          memory_embeddings, or when its reply was the hard-coded apology.
       2. A failed insert keeps its own turn. A failed read of the turns or of the
-         day's row, no answer or a failed store deletes nothing. A failed read of
-         the memories embeds every turn again.
-      3. A summary under 200 characters is not stored. Then nothing is deleted,
-         unless more turns wait behind a full batch: tomorrow's would be the same.
+         last summary or of the day's row, no answer or a failed store deletes
+         nothing. A failed read of the memories embeds every turn again.
+      3. A summary under 200 characters, under a third of the last one's length
+         (lostTheEarlier), or one that refuses (refusesToSummarise) is not stored. Then
+         nothing is deleted, unless more turns wait behind a full batch: tomorrow's
+         would be the same. The last one is the newest up to the day of the run.
       4. Nothing is summarised that did not fit the summary's own limit whole, but
          for one single turn longer than the limit.
     regression_test: supabase/functions/rolling-context/archive_user_test.ts
@@ -25754,13 +25756,15 @@ concepts:
         fields_read: [snapshot_json.captains_log]
       - file: supabase/functions/ai-proxy/index.ts
         line_range: 1-9999
-        method: "systemPrompt += captainsLogAddendumFor(snapshot_json)"
+        method: "systemPrompt += captainsLogAddendumFor(shownSnapshot), after withoutSilencedKeys(snapshot_json)"
         semantic: prompt-assembly
         fields_read: [snapshot_json.captains_log]
     class_constraints: |
       1. Added after every trim and only while the whole fits what the server
          takes: no other key ever loses anything to it.
       2. Never part of buildAiContext: the daily push and a photo turn have none.
+         ai-media-proxy shows a snapshot to the model too and asks neither for the
+         texts nor for withoutSilencedKeys: whoever sends the key there adds both.
       3. The block and the context of one request are read in one stretch.
       4. An entry the app does not show this user is not sent either.
     regression_test: test/contracts/coach_captains_log_behavioral_test.dart
@@ -25793,7 +25797,7 @@ concepts:
         fields_read: [snapshot_json.open_suggestion]
       - file: supabase/functions/ai-proxy/index.ts
         line_range: 1-9999
-        method: "systemPrompt += openSuggestionAddendumFor(snapshot_json)"
+        method: "systemPrompt += openSuggestionAddendumFor(shownSnapshot), after withoutSilencedKeys(snapshot_json)"
         semantic: prompt-assembly
         fields_read: [snapshot_json.open_suggestion]
       - file: lib/features/ai_coach/providers/coach_shown_suggestion_provider.dart
