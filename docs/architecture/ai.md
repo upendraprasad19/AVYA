@@ -113,7 +113,7 @@ that still calls an LLM (6, as of the same batch).
 | `assess-body-composition` | `gemini-3.1-flash-lite` | Body-fat % from photo |
 | `daily-snapshot` (coaching notes) | `gemini-3.1-flash-lite` | Extract facts from daily conversations |
 | `rolling-context` | `gemini-3.1-flash-lite` | Nightly conversation summary; a turn is deleted only when `memory_embeddings` holds it or its reply was the hard-coded apology (AS6b-2a); written from the last summary and the new turns (AS6b-2b) |
-| `weekly-report` | `gemini-3.1-flash-lite` (`thinking: "on"`, 4096 cap) | PRO-only weekly report; planned sessions and protein beside the 7 days before (AS6b-3) |
+| `weekly-report` | `gemini-3.1-flash-lite` (`thinking: "on"`, 4096 cap) | PRO-only weekly report; the headline and one line about the 7 days before (planned sessions, protein) are written by the code, not the model (AS6b-3, OI-754) |
 | `_shared/embeddings.ts` | `gemini-embedding-001` | Memory retrieval vectors |
 
 ## Shared helper: `_shared/gemini.ts`

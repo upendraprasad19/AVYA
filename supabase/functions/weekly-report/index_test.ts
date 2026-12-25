@@ -53,7 +53,7 @@ Deno.test("weekly-report destructures lastError from its geminiChat call (OI-238
 Deno.test(
   "weekly-report reports Gemini exhaustion on the !aiContent branch, BEFORE the 502 return (OI-238)",
   () => {
-    const branchIdx = source.indexOf("if (!aiContent)");
+    const branchIdx = source.indexOf("if (!aiContent?.trim())");
     assert(branchIdx >= 0, "!aiContent branch not found");
     const nextFnEnd = source.indexOf("\n    }\n", branchIdx);
     assert(nextFnEnd >= 0, "could not bound the !aiContent block");

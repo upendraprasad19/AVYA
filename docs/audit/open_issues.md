@@ -8069,5 +8069,5 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `weekly-report-line-by-code`
 - **Found**: the check after the deploy of 2026-12-25 23:31 IST
 - **What happens**: a PRO user reads a trend made of two weeks, which our rule forbids, and may take an old average for a target. No wrong number.
-- **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line itself, the model is told nothing about the earlier week.
+- **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
 - **Tier**: L (Edge Function)

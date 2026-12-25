@@ -10,7 +10,7 @@ import { type PlateauScanResult, plateauNoticeText } from "../_shared/plateau_sc
 import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
 
 export const TONE_CEREMONIAL =
-  "TONE: CEREMONIAL. User earned a rank promotion this week. Acknowledge it in the header or closing. Brief but distinguished — this is a milestone.";
+  "TONE: CEREMONIAL. User earned a rank promotion this week. Acknowledge it in the closing. Brief but distinguished — this is a milestone.";
 export const TONE_MIRROR =
   "TONE: MIRROR. Adherence is below 80%. State the count plainly. No comfort. No soft-peddling. Ask one pointed question at the close: why the gap.";
 export const TONE_BRIEFING = "TONE: BRIEFING (default). Standard weekly debrief. Specific numbers, no filler.";

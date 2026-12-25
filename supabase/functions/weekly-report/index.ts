@@ -23,7 +23,8 @@ import {
   adherencePctForTone, NOT_SET_TEXT, progressLines, storedNumberText, storedWordText, weekAdherenceText,
   weekWorkoutLines, workoutSummaryOf,
 } from "./week_facts.ts";
-import { proteinBeforeText, sessionsBeforeText, weekBeforeLine, weekReads, withOwnLines } from "./week_before.ts";
+import { briefHeadline, weekBeforeLine, withOwnLines } from "./own_lines.ts";
+import { proteinBeforeText, sessionsBeforeText, weekReads } from "./week_before.ts";
 import {
   asAuthoredPrompt, sanitizeIdentifier
 } from "../_shared/sanitize_for_prompt.ts";
@@ -421,16 +422,6 @@ serve(async (req: Request) => {
       },
     });
 
-    // Compute today's date in IST for the brief header
-    const istDate = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-    const briefDate = istDate.toLocaleDateString("en-IN", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    });
-
-    const headline = `Sunday brief — ${briefDate}. Stand to.`;
-
     const systemPrompt = `${captainManual()}
 
 You are delivering the SUNDAY STRATEGIC BRIEF — the user's weekly briefing.
@@ -438,7 +429,7 @@ This is a mission debrief and forward order, not a cheerleading session.
 
 RESPONSE FORMAT (plain text, no markdown headings, no bullet symbols — use em-dash where lists are needed):
 
-1. HEADER LINE: "${headline}"
+1. No header line: the app puts the date above your text. Begin with the verdict.
 2. LAST WEEK VERDICT (3-4 lines):
    — Sessions: the Planned sessions completed line, as written. [One-word verdict: Solid / Acceptable / Below standard / Absent; when none were planned or it is unavailable, give no verdict and say so]
    — Volume: the Total sets completed line, as written (the user data holds no earlier week to compare with)
@@ -545,7 +536,7 @@ ${progressLines(userProgress, progressFailed, weekLine).join("\n")}`;
       retries: 2,
     });
 
-    if (!aiContent) {
+    if (!aiContent?.trim()) {
       // OI-238 (sibling of A5/OI-226 — the same gap, on the 5 Gemini-calling
       // functions that fix didn't cover): reuse the SAME dedup source as
       // ai-proxy/tool-loop.ts ("ai_proxy_gemini_exhausted") since this is a
@@ -610,10 +601,8 @@ ${progressLines(userProgress, progressFailed, weekLine).join("\n")}`;
     // ── Override compliance_percent with computed value if AI hallucinated ──
     report.compliance_percent = nutrition.compliancePercent;
 
-    // The headline and the 7 days before are the code's own words (week_before.ts says why).
-    if (typeof report.summary === "string") {
-      report.summary = withOwnLines(report.summary, headline, weekBeforeLine(sessionsBefore, proteinBefore));
-    }
+    // The headline and the 7 days before are the code's own words (own_lines.ts says why).
+    report.summary = withOwnLines(report.summary, briefHeadline(now), weekBeforeLine(sessionsBefore, proteinBefore, now)) as string;
 
     // ── Log interaction ────────────────────────────────────────
     const { data: snapshotData } = await supabase

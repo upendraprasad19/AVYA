@@ -58,7 +58,7 @@ Deno.test("OI-592: MIRROR needs a stated adherence under 80; null (none planned,
 Deno.test("the tone texts are the ones before 4d-ii (byte for byte)", () => {
   assertEquals(
     TONE_CEREMONIAL,
-    "TONE: CEREMONIAL. User earned a rank promotion this week. Acknowledge it in the header or closing. Brief but distinguished — this is a milestone.",
+    "TONE: CEREMONIAL. User earned a rank promotion this week. Acknowledge it in the closing. Brief but distinguished — this is a milestone.",
   );
   assertEquals(
     TONE_MIRROR,
