@@ -21,7 +21,7 @@ ai_text_log_pro        → 10 text logs/day (free = 3/day)
 morning_alert_pro      → AI-personalised morning message (free = generic push)
 prediction_monthly     → fresh prediction card every month (free = once at onboarding)
 adaptive_workouts      → AI workout adjustments from biometrics (Phase 2)
-weekly_check           → the suggestion cards of the user's own log (free = the two open ones: calories back toward the formula, workout reminder time). Local PRO check; dark behind enable_proposals
+weekly_check           → the suggestion cards of the user's own log (free = the two open ones: calories back toward the formula, workout reminder time). Local PRO check
 ```
 
 **Q6 / APK Test #2 (2026-04-25):** `active_workout_mode` was REMOVED from PRO. Active workout logging is always free for everyone — table-stakes for any fitness app, gating it killed the entry-level experience without driving conversions. The `featureActiveWorkoutMode` constant is kept as `@Deprecated` so legacy callers don't break, but `_highValueFeatures` now contains exactly 3 features: `phases_2_to_12`, `ai_coach_unlimited`, `progress_photos`. Lock-down test in `test/subscription/high_value_features_test.dart`.

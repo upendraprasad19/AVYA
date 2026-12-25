@@ -12,8 +12,7 @@
 # after the builder, so the push never sees it; read only by ai-proxy's
 # `captainsLogAddendumFor`; dark behind `enable_coach_athlete_state`), and
 # `open_suggestion` (AS6b-1, `AiSnapshotBuilder.withOpenSuggestion`: the same
-# way, read only by ai-proxy's `openSuggestionAddendumFor`; needs
-# `enable_proposals` as well). The
+# way, read only by ai-proxy's `openSuggestionAddendumFor`). The
 # null-aware keys `hold` and `plan_status` are likewise not listed.
 #
 # Two distinct consumption paths exist; both feed off the SAME JSON blob:

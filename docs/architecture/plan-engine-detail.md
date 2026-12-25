@@ -108,7 +108,7 @@ per-group e1RM trend (trailing-35-IST-day `exlog_*`, the shared `lib/core/utils/
 the frozen D3 baseline is unmoved) + a GLOBAL readiness soreness damper (soreness is a single daily
 axis, NOT per-muscle). SAFE polarity: −1 on demonstrated e1RM DECLINE alone; +1 ONLY with POSITIVE
 readiness recovery (≥3 rows, <40% beat-up). ⚠ **CORRECTED 2026-09-01:** this used to read "with readiness ship-dark (0 rows) it only ever TRIMS" — readiness went LIVE 2026-09-01, so rows DO accumulate; titration is inert only because enable_volume_titration is still OFF and short-circuits at volume_titration.dart:60 BEFORE _recovered() runs -- _recovered() itself has NO readiness gate.
-⚠ **AS5c-2 (dark, `enable_learned_volume_step`):** at its end `resolveDeltas` gives a group the user agreed to plan a set less for (`acceptedVolumeSteps`) one set less than its answer, never under -1; a +1 becomes a 0 that stays in the map, so the plateau merge adds nothing.
+⚠ **AS5c-2:** at its end `resolveDeltas` gives a group the user agreed to plan a set less for (`acceptedVolumeSteps`) one set less than its answer, never under -1; a +1 becomes a 0 that stays in the map, so the plateau merge adds nothing.
 ⚠ **Generator step 4 (OI-53, 2026-11-16, diagnose 7c4e2a): LIVE.** The `enable_volume_titration` key is retired; the kill switch is `disable_volume_titration` (default ON), `_recovered()` now checks `readinessEnabled` (T4), and `applyToWeeks` keeps 2A's lead-first rule (T1 / T2, plan engine CLAUDE.md). The text below is the ship-dark history.
 TWO inert seams: kill-switch `enable_volume_titration` (DEFAULT OFF → `resolveDeltas` `{}`) AND opt-in
 `applyVolumeTitration` — the orchestrator applies it ONLY when the caller passes true, and the two

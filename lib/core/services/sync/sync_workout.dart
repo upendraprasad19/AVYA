@@ -3110,11 +3110,6 @@ extension SyncServiceWorkout on SyncService {
   // ── AS1c session changes: the cloud copy (OI-718) ──────────────────────
   // Plan: docs/plans/athlete-state-as1c-session-changes-sync.md (D2, D3).
 
-  /// The marker of a finished restore: the shape version it restored. In the
-  /// per-user box, so a sign-out takes it away with the data.
-  static const String _kSessionChangesRestoredKey =
-      'cloud_restored_session_changes';
-
   /// Session ids already reported as not sendable in this app run.
   static final Set<String> _sessionChangesNotPushed = <String>{};
 
@@ -3243,12 +3238,15 @@ extension SyncServiceWorkout on SyncService {
         HiveUserSession.sessionOpenGeneration != session;
     try {
       if (ownerGone()) return;
-      final done = _hive.workoutBox.get(_kSessionChangesRestoredKey);
-      if (done is int && done >= kSessionChangesVersion) return;
+      // In the per-user box, so a sign-out takes the marker away with the data.
+      if (sessionChangesRestored(
+          _hive.workoutBox.get(kSessionChangesRestoredKey))) {
+        return;
+      }
       if (!await _restoreSessionChanges(userId, ownerGone)) return;
       if (ownerGone()) return;
       await _hive.workoutBox
-          .put(_kSessionChangesRestoredKey, kSessionChangesVersion);
+          .put(kSessionChangesRestoredKey, kSessionChangesVersion);
     } catch (e, st) {
       debugPrint('[SyncService.restoreSessionChangesIfOwed] $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,

@@ -27,7 +27,6 @@ import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
 import 'package:icanbefitter/features/profile/services/proposal_name.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 import 'package:icanbefitter/features/profile/widgets/stopped_proposals.dart';
@@ -114,7 +113,6 @@ void main() {
       tmp = await setUpHiveForTests();
       ProposalDecisionStore.resetForTests();
       setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30));
-      await ProposalsFlag.debugSet(true);
       await setPro(true);
       // The first read of an empty cloud: real cards may be raised.
       expect(
@@ -342,7 +340,8 @@ void main() {
 
     testWidgets('a stop that was not recorded says nothing', (tester) async {
       await pump(tester, const ProposalCards(limit: 3));
-      await tester.runAsync(() => ProposalsFlag.debugSet(false));
+      HiveUserSession.debugCurrentUidResolverForTests = null;
+      await tester.runAsync(HiveUserSession.closeAll);
       await tester.tap(on(_n5, 'proposal_not_now'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('proposal_reason_stop')));
@@ -396,14 +395,15 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('refused (the flag went off): no line, the row stays',
+    testWidgets('refused (the boxes were closed): no line, the row stays',
         (tester) async {
       decide(_n1, _stop);
       await written(tester);
       await pump(tester, const StoppedProposals());
-      await tester.runAsync(() => ProposalsFlag.debugSet(false));
+      HiveUserSession.debugCurrentUidResolverForTests = null;
+      await tester.runAsync(HiveUserSession.closeAll);
       await tester.tap(find.byKey(const Key('proposal_resume_n1')));
-      await written(tester);
+      await tester.pumpAndSettle();
       expect(log(), [(_n1, _stop)]);
       expect(find.text(ProposalCopy.backOn), findsNothing);
       expect(find.text(ProposalCopy.nameN1), findsOneWidget);

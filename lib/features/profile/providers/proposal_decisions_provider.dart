@@ -12,7 +12,6 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_decision_store.dart';
 import '../services/proposal_engine.dart';
-import '../services/proposals_flag.dart';
 
 /// The log of [ProposalDecisionStore], in order. Watches ONLY the auth token
 /// and the log's own key: no meal or calendar change rebuilds it.
@@ -41,11 +40,11 @@ class ProposalDecisionsNotifier extends Notifier<List<ProposalDecision>> {
   bool get _isMine =>
       _owner != null && HiveUserSession.currentOwnerFullId == _owner;
 
-  /// False when nothing was recorded: signed out, no or another owner, the
-  /// flag off. The state changes at once; the box and the cloud follow.
+  /// False when nothing was recorded: signed out, no or another owner. The
+  /// state changes at once; the box and the cloud follow.
   bool decide(ProposalCode code, String key, ProposalDecisionKind kind,
       {ProposalVariant? variant, Map<String, dynamic> payload = const {}}) {
-    if (!ProposalsFlag.enabled || !ref.mounted) return false;
+    if (!ref.mounted) return false;
     if (_token != ref.read(authUserIdTokenProvider) || !_isMine) return false;
     final event = ProposalDecisionStore.add(code, key, kind,
         variant: variant, payload: payload);

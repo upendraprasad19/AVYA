@@ -26,7 +26,6 @@ import 'package:icanbefitter/features/profile/providers/proposals_provider.dart'
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/put_last_exercises.dart';
 import 'package:icanbefitter/features/train/services/session_changes.dart';
@@ -89,10 +88,11 @@ void main() {
     SyncService.pausedForSimulation = true;
     HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
     SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+    await HiveService.instance.workoutBox
+        .put(kSessionChangesRestoredKey, kSessionChangesVersion);
     await HiveService.instance.exerciseBox.putAll({
       for (final r in library) r['id'] as String: r,
     });
-    await ProposalsFlag.debugSet(true);
     await MigratedKey.write('isPro', true);
     await ProposalDecisionStore.mergeCloudRows(
       const [],
@@ -268,13 +268,18 @@ void main() {
       final name =
           library.firstWhere((r) => r['id'] == 'E147')['name'] as String;
       final box = HiveService.instance.workoutBox;
+      Future<void> anew() async {
+        await box.clear();
+        await box.put(kSessionChangesRestoredKey, kSessionChangesVersion);
+      }
+
       // Apart: the logs of one direction would count as done days of the other.
       await swappedOut(('E147', name), [0, 2, 4], to: _sumo);
       expect(card(), isNull);
-      await box.clear();
+      await anew();
       await swappedOut(_sumo, [6, 8, 10], to: ('E147', name));
       expect(card(), isNull);
-      await box.clear();
+      await anew();
       await swappedOut(_sumo, [12, 14, 16]);
       expect(card()!.key, 't4:N14', reason: 'another lift is a swap');
     },
@@ -527,6 +532,18 @@ void main() {
     expect(open(), isNot(contains(ProposalCode.t4)));
   });
 
+  test('nothing before the stored sessions were read back once', () async {
+    await swappedOut(_bench, [0, 2, 4]);
+    expect(card(), isNotNull);
+    await HiveService.instance.workoutBox.delete(kSessionChangesRestoredKey);
+    c.invalidate(swapAwayCandidateProvider);
+    expect(card(), isNull);
+    await HiveService.instance.workoutBox
+        .put(kSessionChangesRestoredKey, kSessionChangesVersion);
+    await c.pump();
+    expect(card(), isNotNull);
+  });
+
   test('nothing before the restore of this run, signed out, or for another '
       'user; the lifts stay last when PRO runs out', () async {
     await swappedOut(_bench, [0, 2, 4]);
@@ -599,8 +616,6 @@ void main() {
       }
       await box.put('proposal_decisions', stored);
       expect(last(), {_bench.$2});
-      await ProposalsFlag.debugSet(false);
-      expect(last(), isEmpty);
     },
   );
 
@@ -705,10 +720,14 @@ void main() {
     });
     expect(card(), isNull);
     expect(reported, contains('swap_away_candidate'));
-    expect(
-      [for (final p in c.read(proposalCandidatesProvider)) p.code],
-      [ProposalCode.fixture],
-    );
+    final withOther = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+      usualFoodsCandidateProvider.overrideWithValue(const Proposal(
+          code: ProposalCode.n4, key: 'n4', reason: 'r', fullChange: 'f')),
+    ]);
+    addTearDown(withOther.dispose);
+    expect([for (final p in withOther.read(proposalCandidatesProvider)) p.code],
+        [ProposalCode.n4], reason: 'the others still come');
   });
 
   test('a phase built after the accept: the lift is not picked where another '

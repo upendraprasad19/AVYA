@@ -156,24 +156,6 @@ class PlanEngineFlags {
     }
   }
 
-  /// AS5c-2: the card "one set fewer for a muscle" and the accepts that
-  /// `VolumeTitration.resolveDeltas` applies. Default OFF, also on a read error;
-  /// needs `enable_proposals` too; `docs/ship_dark_pending_review.yaml`.
-  static bool get learnedVolumeStepEnabled {
-    try {
-      return HiveService.instance.configBox.get(_learnedVolumeStep) == true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  static const _learnedVolumeStep = 'enable_learned_volume_step';
-
-  /// The write beside the read; its only caller is the debug dev panel.
-  static Future<void> debugSetLearnedVolumeStep(bool on) => on
-      ? HiveService.instance.configBox.put(_learnedVolumeStep, true)
-      : HiveService.instance.configBox.delete(_learnedVolumeStep);
-
   /// ④ (Batch 3a) goal-aware cardio finisher default. Default ON: when no
   /// `cardioPreference` is stored (always, today — there is no preference UI),
   /// the finisher shape is keyed to the goal (lose_fat→hiit, general_fitness→

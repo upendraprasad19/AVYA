@@ -15,7 +15,6 @@ import '../providers/captains_log_news_provider.dart';
 import '../providers/captains_log_provider.dart';
 import '../providers/own_logs_back.dart';
 import '../services/captains_log.dart';
-import '../services/proposals_flag.dart';
 import '../widgets/burn_correction_line.dart';
 import '../widgets/captains_log/captains_log_entry_card.dart';
 import '../widgets/proposal_cards.dart';
@@ -102,8 +101,8 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
                   .copyWith(color: AppColors.textDim, height: 1.4),
             ),
             const SizedBox(height: 14),
-            // AS3a: the open proposals (dark).
-            if (ProposalsFlag.enabled) const ProposalCards(limit: 3),
+            // AS3a: the open proposals.
+            const ProposalCards(limit: 3),
             const BurnCorrectionLine(),
             for (final entry in log.entries)
               if (entry.state != CaptainsLogState.needsMore) _card(entry),
@@ -132,8 +131,8 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
               ),
               for (final entry in coming) _card(entry, logsBack: logsBack),
             ],
-            // AS3b-2: the suggestions turned off (dark).
-            if (ProposalsFlag.enabled) const StoppedProposals(),
+            // AS3b-2: the suggestions turned off.
+            const StoppedProposals(),
           ],
         ),
       ),

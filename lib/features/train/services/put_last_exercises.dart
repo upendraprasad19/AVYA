@@ -8,7 +8,6 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 
 import 'chosen_training_days.dart' show kProposalValueKey;
@@ -34,10 +33,9 @@ Map<String, String> swapAwayAnswers(List<ProposalDecision> decisions) => {
       d.key.substring(_keyPrefix.length): d.day,
 };
 
-/// The accepts in force: library id to the name it had. Empty with the
-/// suggestions switched off, signed out, or while the log is not read.
+/// The accepts in force: library id to the name it had. Empty signed out, or
+/// while the log is not read.
 Map<String, String> putLastById() {
-  if (!ProposalsFlag.enabled) return const {};
   final today = parseDayKey(istTodayStr());
   if (today == null) return const {};
   final out = <String, String>{};

@@ -3,7 +3,8 @@
 
 /// Every proposal the app can make, in the design's §4 order, plus the debug
 /// fixture. Each real code arrives with its landing (N1, N2, N5, N6: AS4a;
-/// N3, N4: AS4b; T1 to T4: AS5; R1: AS7). `fixture` exists in debug builds only.
+/// N3, N4: AS4b; T1 to T4: AS5; R1: AS7). No rule raises `fixture`:
+/// it is the code of the tests, and the one the table refuses.
 enum ProposalCode { n1, n2, n5, n6, n3, n4, t1, t2, t3, t4, r1, fixture }
 
 /// IST days a declined (or accepted) proposal stays away (founder decision
@@ -64,7 +65,7 @@ class Proposal {
 
 /// True for a card of the PRO weekly check. Open to everyone: `n5` (a move back
 /// toward the formula is never locked) and `r1` (founder decisions 14 and 21),
-/// and the debug fixture. A rule that moves the correction back toward 0 must
+/// and the code of the tests. A rule that moves the correction back toward 0 must
 /// raise it as `n5`, whatever found it, or a free user is locked out of it.
 bool needsWeeklyCheck(ProposalCode code) => switch (code) {
       ProposalCode.n5 || ProposalCode.r1 || ProposalCode.fixture => false,
@@ -127,17 +128,3 @@ List<Proposal> raisable(List<Proposal> candidates,
             (pulled || p.code == ProposalCode.fixture))
           p,
     ];
-
-/// The debug fixture: changes nothing. Raised only when [debug] (the provider
-/// passes `kDebugMode`), so a release build never shows it.
-List<Proposal> fixtureProposals({required bool debug, required String reason,
-        required String fullChange}) =>
-    debug
-        ? [
-            Proposal(
-                code: ProposalCode.fixture,
-                key: 'fixture',
-                reason: reason,
-                fullChange: fullChange),
-          ]
-        : const [];

@@ -91,6 +91,14 @@ String? lastAcceptedOn(
   return last;
 }
 
+/// Whether the user answered a card on [todayKey]: Home then shows no other one
+/// until the next day. Turning a stopped one back on is no answer. The day is
+/// [ProposalDecision.day], the earlier of the phone's and the server's: on a
+/// phone whose clock is a day ahead an answer counts for yesterday once synced.
+bool answeredAnyOn(List<ProposalDecision> decisions, String todayKey) =>
+    decisions.any(
+        (d) => d.day == todayKey && d.kind != ProposalDecisionKind.resume);
+
 /// The user's last answer to [code], or null.
 ProposalDecision? lastAnswerTo(
         ProposalCode code, List<ProposalDecision> decisions) =>

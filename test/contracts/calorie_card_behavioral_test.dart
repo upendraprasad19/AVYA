@@ -37,7 +37,6 @@ import 'package:icanbefitter/features/profile/services/profile_write_service.dar
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/burn_correction_line.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
@@ -150,7 +149,6 @@ void main() {
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      await ProposalsFlag.debugSet(true);
       await BurnCorrectionFlag.debugSet(true);
       await ProposalDecisionStore.mergeCloudRows(const [],
           expectedOwner: kTestUserId);
@@ -374,21 +372,16 @@ void main() {
       expect(raised(), isNotNull);
     });
 
-    test('with a switch off, or the answers of the cloud not read: none',
+    test('with the switch off, or the answers of the cloud not read: none',
         () async {
       expect(open(), isNotNull);
-      for (final set in [
-        BurnCorrectionFlag.debugSet,
-        ProposalsFlag.debugSet,
-      ]) {
-        await set(false);
-        c.invalidate(dailyBurnProvider);
-        expect(raised(), isNull);
-        expect(c.exists(dailyBurnProvider), isFalse,
-            reason: 'no log is read for a card that cannot come');
-        await set(true);
-        expect(open(), isNotNull);
-      }
+      await BurnCorrectionFlag.debugSet(false);
+      c.invalidate(dailyBurnProvider);
+      expect(raised(), isNull);
+      expect(c.exists(dailyBurnProvider), isFalse,
+          reason: 'no log is read for a card that cannot come');
+      await BurnCorrectionFlag.debugSet(true);
+      expect(open(), isNotNull);
       await HiveService.instance.userBox.delete('proposal_decisions');
       ProposalDecisionStore.resetForTests();
       expect(open(), isNull, reason: 'a declined one must not flash up');
@@ -477,11 +470,14 @@ void main() {
         authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
         calendarWeekProvider.overrideWith(_Week.new),
         dailyBurnProvider.overrideWith((ref) => throw StateError('no logs')),
+        usualFoodsCandidateProvider.overrideWithValue(const Proposal(
+            code: ProposalCode.n4, key: 'n4', reason: 'r', fullChange: 'f')),
       ]);
       addTearDown(broken.dispose);
       expect(broken.read(burnCandidateProvider), isNull);
       expect(reported, contains('burn_candidate'));
-      expect(broken.read(proposalCandidatesProvider), isNotEmpty);
+      expect([for (final p in broken.read(proposalCandidatesProvider)) p.code],
+          [ProposalCode.n4], reason: 'the others still come');
     });
 
     // ── The ask for food in the log (AS4a-5) ──

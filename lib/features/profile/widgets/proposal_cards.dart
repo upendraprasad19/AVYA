@@ -1,6 +1,6 @@
 // AS3a: the open proposals, wired once for both places. Plan
-// docs/plans/athlete-state-as3a-proposals.md, D5. Mounted only behind
-// `ProposalsFlag.enabled` (Home: limit 1; the Captain's Log: limit 3).
+// docs/plans/athlete-state-as3a-proposals.md, D5 (Home: limit 1; the
+// Captain's Log: limit 3).
 
 import 'dart:async';
 
@@ -48,9 +48,14 @@ class ProposalCards extends ConsumerWidget {
     this.variant = WardCardVariant.standard,
     this.padding = EdgeInsets.zero,
     this.only,
+    this.oneADay = false,
   });
 
   final int limit;
+
+  /// Home: the one of [homeProposalProvider], none once a card was answered
+  /// today. The Captain's Log shows the others all the same.
+  final bool oneADay;
 
   /// Set: of the first [limit] open ones only this one is drawn (the coach's
   /// reply pointed to it, AS6b-1b).
@@ -60,10 +65,12 @@ class ProposalCards extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final open = [
-      for (final p in ref.watch(proposalsProvider).take(limit))
-        if (only == null || only == (p.code, p.key)) p,
-    ];
+    final open = oneADay
+        ? [?ref.watch(homeProposalProvider)]
+        : [
+            for (final p in ref.watch(proposalsProvider).take(limit))
+              if (only == null || only == (p.code, p.key)) p,
+          ];
     if (open.isEmpty) return const SizedBox.shrink();
     final decisions = ref.read(proposalDecisionsProvider.notifier);
     // Of the frame that drew the card: one that stood on the last day of the

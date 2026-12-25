@@ -20,7 +20,6 @@ import 'package:icanbefitter/features/profile/providers/progress_review_provider
 import 'package:icanbefitter/features/profile/providers/card_rights_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_review_repository.dart';
 import 'package:icanbefitter/features/profile/screens/progress_review_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
@@ -196,7 +195,9 @@ void _screen() {
   var logBuilds = 0;
 
   Future<void> pump(WidgetTester tester, ReviewInputs inputs, _Server server,
-      {double scale = 1, Size size = const Size(390, 4000)}) async {
+      {double scale = 1,
+      Size size = const Size(390, 4000),
+      bool suggests = false}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -212,13 +213,14 @@ void _screen() {
       userProfileProvider.overrideWith(_Profile.new),
       freeReviewOnProvider.overrideWith(_Day.new),
       progressReviewNewsProvider.overrideWith(() => news = _News()),
-      proposalsProvider.overrideWith((ref) => const [
-            Proposal(
-                code: ProposalCode.n4,
-                key: 'n4',
-                reason: 'You often eat paneer.',
-                fullChange: 'Plans use it.',
-                askLabel: 'USE MY FOODS'),
+      proposalsProvider.overrideWith((ref) => [
+            if (suggests)
+              const Proposal(
+                  code: ProposalCode.n4,
+                  key: 'n4',
+                  reason: 'You often eat paneer.',
+                  fullChange: 'Plans use it.',
+                  askLabel: 'USE MY FOODS'),
           ]),
     ]);
     addTearDown(c.dispose);
@@ -347,23 +349,21 @@ void _screen() {
     ]);
   });
 
-  testWidgets('with the suggestions on: the sheet says what the review opens, '
+  testWidgets('the sheet says what the review opens, '
       'and they stand under a review that stays, not under another one',
       (tester) async {
     const opens =
         'For 14 days it also opens the diet plan suggestions of PRO, when your '
         'food log supports one.';
     final cards = find.byKey(const ValueKey('proposal_n4'));
-    await tester.runAsync(() async {
-      await ProposalsFlag.debugSet(true);
-    });
     await pump(
         tester,
         _facts(),
         _Server([
           const ReviewStanding(),
           ReviewWritten(_doc(period: 'free_lifetime'), stored: true),
-        ]));
+        ]),
+        suggests: true);
     expect(cards, findsNothing);
     await tap(tester, button('ask'));
     expect(find.text(opens), findsOneWidget);
@@ -379,13 +379,9 @@ void _screen() {
       ('a flagged user', const ReviewStanding(reduced: true)),
       ('none', const ReviewStanding()),
     ]) {
-      await pump(tester, _facts(), _Server([answer]));
+      await pump(tester, _facts(), _Server([answer]), suggests: true);
       expect(cards, findsNothing, reason: name);
     }
-    await tester.runAsync(() => ProposalsFlag.debugSet(false));
-    await pump(tester, _facts(), _Server([const ReviewStanding()]));
-    await tap(tester, button('ask'));
-    expect(find.text(opens), findsNothing);
     // What the cards watched is let go of on a timer.
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 1));

@@ -14,7 +14,6 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/screens/restoring_screen.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 
 import '../helpers/hive_test_setup.dart';
 import '../helpers/sync_stub_server.dart';
@@ -396,23 +395,34 @@ void main() {
       expect(sync.ownLogsBackForCurrentUser, isFalse);
     });
 
+    // The restore of an earlier case may still be reading the answers: wait for it, then start from nothing.
+    Future<void> freshAnswers() async {
+      h.server.pagedTables['user_proposal_decisions'] = [];
+      await sync.syncProposalDecisions(kTestUserId);
+      ProposalDecisionStore.resetForTests();
+      await HiveService.instance.userBox.delete(kProposalDecisionsKey);
+      h.server.clear();
+    }
+
+    // Nobody but the restore asks for them here.
+    Future<void> answersRead() async {
+      for (var i = 0; i < 200 && !ProposalDecisionStore.pulled; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(ProposalDecisionStore.pulled, isTrue);
+    }
+
     // The answers given on another phone (AS3b-1): a card that was answered there may not show again here.
     group('the answers given on another phone', () {
       Iterable<StubRequest> asked() => h.server.requests.where((r) => r.table == 'user_proposal_decisions');
-      setUp(() async {
-        ProposalDecisionStore.resetForTests();
-        await ProposalsFlag.debugSet(true);
-        h.server.pagedTables['user_proposal_decisions'] = [];
-      });
+      setUp(freshAnswers);
       tearDown(() => h.server.pagedTables.remove('user_proposal_decisions'));
 
       test('are read after a restore that lost a part', () async {
         h.server.readReplies['workout_logs'] = _down;
         expect((await sync.restoreFromCloudForUser()).outcome, RestoreOutcome.partial);
-        await sync.syncProposalDecisions(kTestUserId); // the pass that is going, or one more
-        expect(ProposalDecisionStore.pulled, isTrue);
-        expect(asked().where((r) => r.method == 'GET').length, greaterThanOrEqualTo(2),
-            reason: 'one by the restore, one by the line above');
+        await answersRead();
+        expect(asked().where((r) => r.method == 'GET'), isNotEmpty);
       });
 
       test('not after one that broke off', () async {
@@ -475,9 +485,7 @@ void main() {
       });
 
       test('the answers of another phone wait for a restore without a lost part', () async {
-        ProposalDecisionStore.resetForTests();
-        await ProposalsFlag.debugSet(true);
-        h.server.pagedTables['user_proposal_decisions'] = [];
+        await freshAnswers();
         addTearDown(() => h.server.pagedTables.remove('user_proposal_decisions'));
         int asked() => h.server.requests.where((r) => r.table == 'user_proposal_decisions').length;
         h.server.readReplies['workout_logs'] = _down;
@@ -486,8 +494,7 @@ void main() {
         expect(asked(), 0);
         h.server.readReplies.clear();
         await sync.restoreFromCloudForUser();
-        await sync.syncProposalDecisions(kTestUserId);
-        expect(asked(), greaterThanOrEqualTo(2));
+        await answersRead();
       });
     });
 

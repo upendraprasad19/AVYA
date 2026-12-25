@@ -1,6 +1,6 @@
 // AS3b-2: the suggestions the user turned off ("Don't suggest this"), each with
-// the way back. Plan docs/plans/athlete-state-as3b2-pro-key.md, D3. Mounted
-// only behind `ProposalsFlag.enabled`, last on the Captain's Log.
+// the way back. Plan docs/plans/athlete-state-as3b2-pro-key.md, D3. Last on
+// the Captain's Log.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

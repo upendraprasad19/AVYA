@@ -41,6 +41,7 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
@@ -202,6 +203,124 @@ void main() {
       );
       expect(outcomes(), ['generated']);
       expect(events.single.metadata!['site'], 'rollover');
+    });
+
+    test('a new phone: the training days accepted on the old one count, though '
+        'they arrive after the restore', () async {
+      await _seedRestoredProUser();
+      ProposalDecisionStore.resetForTests();
+      addTearDown(ProposalDecisionStore.resetForTests);
+      addTearDown(() => ProposalsSync.debugFirstRead = null);
+      final preparing = <bool>[];
+      ProposalsSync.debugFirstRead = (userId) async {
+        preparing.add(phaseBuildRunningFor(userId));
+        expect(phaseAdvanceInFlight, isNull,
+            reason: 'the phase reconciler can still take the lock');
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        preparing.add(phaseBuildRunningFor(userId));
+        await ProposalDecisionStore.mergeCloudRows([
+            {
+              'user_id': userId,
+              'id': '6f1c1a52-7c1e-4d0c-9a53-1f1f6f0f4a01',
+              'code': 't1',
+              'proposal_key': 't1:2467',
+              'kind': 'accepted',
+              'variant': 'full',
+              'ist_day': '2026-10-05',
+              'seq': 1,
+              'accept_id': null,
+              'payload': {
+                'value': [2, 4, 6, 7],
+              },
+              'created_at': '2026-10-05T08:00:00+00:00',
+            },
+          ], expectedOwner: userId);
+      };
+      expect(ProposalDecisionStore.pulled, isFalse);
+
+      expect(await ensureProPhaseAfterRestore(site: 'heal'),
+          ProPhaseEnsureOutcome.generated);
+      final box = HiveService.instance.workoutBox;
+      expect([
+        for (var i = 0; i < 7; i++)
+          if ((box.get('schedule_2026-10-${19 + i}') as Map)['type'] ==
+              'workout')
+            i + 1,
+      ], [2, 4, 6, 7]);
+      expect(preparing, [true, true],
+          reason: 'Home says that the phase is being built during the wait');
+      expect(debugNoPhaseBuildLeft, isTrue);
+    });
+
+    for (final read in [true, false]) {
+      test('"being built" goes up ${read ? 'once on a phone that has the answers' : 'twice while they are still to read'}',
+          () async {
+        await _seedRestoredProUser();
+        ProposalDecisionStore.resetForTests();
+        addTearDown(ProposalDecisionStore.resetForTests);
+        addTearDown(() => ProposalsSync.debugFirstRead = null);
+        ProposalsSync.debugFirstRead = (_) async {};
+        if (read) {
+          await ProposalDecisionStore.mergeCloudRows(const [],
+              expectedOwner: _user);
+        }
+        expect(ProposalDecisionStore.pulled, read);
+        var up = 0, was = false;
+        void seen() {
+          final now = phaseBuildRunningFor(_user);
+          if (now && !was) up++;
+          was = now;
+        }
+
+        phaseBuildTick.addListener(seen);
+        addTearDown(() => phaseBuildTick.removeListener(seen));
+        expect(await ensureProPhaseAfterRestore(site: 'heal'),
+            ProPhaseEnsureOutcome.generated);
+        expect(up, read ? 1 : 2);
+      });
+    }
+
+    test('a new phone whose rows went half missing during the wait: nothing '
+        'is built, and the signal is down again', () async {
+      await _seedRestoredProUser();
+      ProposalDecisionStore.resetForTests();
+      addTearDown(ProposalDecisionStore.resetForTests);
+      addTearDown(() => ProposalsSync.debugFirstRead = null);
+      ProposalsSync.debugFirstRead = (userId) async {
+        final box = HiveService.instance.workoutBox;
+        await box.deleteAll(box.keys
+            .where((k) => k.toString().startsWith('schedule_'))
+            .toList());
+      };
+      expect(await ensureProPhaseAfterRestore(site: 'heal'),
+          ProPhaseEnsureOutcome.deferredRestoreIncomplete);
+      expect(debugNoPhaseBuildLeft, isTrue);
+    });
+
+    test('a new phone whose account changes during the wait: nothing is built '
+        'for the next one', () async {
+      const other = 'c1d2e3f4-0000-4000-8000-00000000c002';
+      await _seedRestoredProUser();
+      // The other account could build too: its own guards all pass.
+      await HiveUserSession.closeAll();
+      await HiveUserSession.openForUser(other);
+      await _seedRestoredProUser();
+      final before = HiveService.instance.workoutBox.length;
+      await HiveUserSession.closeAll();
+      await HiveUserSession.openForUser(_user);
+      await _seedRestoredProUser();
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(_user);
+      ProposalDecisionStore.resetForTests();
+      addTearDown(ProposalDecisionStore.resetForTests);
+      addTearDown(() => ProposalsSync.debugFirstRead = null);
+      ProposalsSync.debugFirstRead = (userId) async {
+        await HiveUserSession.closeAll();
+        await HiveUserSession.openForUser(other);
+      };
+      expect(await ensureProPhaseAfterRestore(site: 'heal'),
+          ProPhaseEnsureOutcome.ownerMissing);
+      expect(HiveService.instance.workoutBox.length, before);
+      expect(debugNoPhaseBuildLeft, isTrue);
     });
 
     test('the gap days debit the streak freeze, persisted (the post-build '

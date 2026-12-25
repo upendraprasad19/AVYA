@@ -17,7 +17,6 @@ import '../providers/progress_review_inputs_provider.dart';
 import '../providers/progress_review_news_provider.dart';
 import '../providers/progress_review_provider.dart';
 import '../services/progress_review_view.dart';
-import '../services/proposals_flag.dart';
 import '../widgets/progress_review/free_review_sheet.dart';
 import '../widgets/progress_review/progress_review_body.dart';
 import '../widgets/progress_review/review_cards.dart';
@@ -133,8 +132,7 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
                 onEditProfile: _editProfile,
               ),
               // AS6e-3a: what the user can change now.
-              if (view.stage == ReviewStage.done && ProposalsFlag.enabled)
-                const ReviewCards(),
+              if (view.stage == ReviewStage.done) const ReviewCards(),
             ],
           ),
         ),

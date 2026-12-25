@@ -32,7 +32,6 @@ import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_gener
 import 'package:icanbefitter/features/nutrition/services/diet_plan_address.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_generator.dart';
-import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
 import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
@@ -40,7 +39,6 @@ import 'package:icanbefitter/features/profile/providers/proposals_provider.dart'
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -48,13 +46,6 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import '../helpers/hive_test_setup.dart';
 
 const _other = '7a1b2c3d-1111-2222-3333-444444444444';
-
-final class _Created extends ProviderObserver {
-  final providers = <Object?>[];
-  @override
-  void didAddProvider(ProviderObserverContext context, Object? value) =>
-      providers.add(context.provider);
-}
 
 class _Token extends Notifier<String> {
   @override
@@ -173,8 +164,6 @@ void main() {
       debugDietPlanSeedOverride = 11;
       debugDietPlanGenerations = 0;
       await HiveService.instance.foodBox.putAll(foods);
-      await ProposalsFlag.debugSet(true);
-      await LearnedDietPlanFlag.debugSet(true);
       await MigratedKey.write('isPro', true);
       await MigratedKey.write('expiresAt', '2099-01-01T00:00:00.000');
       await ProposalDecisionStore.mergeCloudRows(
@@ -381,18 +370,9 @@ void main() {
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
       expect(card(), isNotNull);
 
-      final config = HiveService.instance.configBox;
-      for (final (off, on) in [
-        (LearnedDietPlanFlag.debugSet(false), LearnedDietPlanFlag.debugSet),
-        (ProposalsFlag.debugSet(false), ProposalsFlag.debugSet),
-      ]) {
-        await off;
-        expect(LearnedDietPlanFlag.enabled, isFalse);
-        expect(card(), isNull);
-        await on(true);
-      }
-      await config.put(DietPlanFlags.disableCuratedKey, true);
-      expect(LearnedDietPlanFlag.enabled, isFalse);
+      // The legacy generator knows no usual foods.
+      await HiveService.instance.configBox
+          .put(DietPlanFlags.disableCuratedKey, true);
       expect(card(), isNull);
     });
 
@@ -408,10 +388,14 @@ void main() {
       await HiveService.instance.foodBox.close();
       expect(card(), isNull);
       expect(reported, contains('usual_foods_candidate'));
-      expect(
-        [for (final p in c.read(proposalCandidatesProvider)) p.code],
-        [ProposalCode.fixture],
-      );
+      final withOther = ProviderContainer(overrides: [
+        authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+        proteinMealCandidateProvider.overrideWithValue(const Proposal(
+            code: ProposalCode.n3, key: 'n3', reason: 'r', fullChange: 'f')),
+      ]);
+      addTearDown(withOther.dispose);
+      expect([for (final p in withOther.read(proposalCandidatesProvider)) p.code],
+          [ProposalCode.n3], reason: 'the others still come');
       await answer(ProposalDecisionKind.accepted);
       expect(usualFoodsForPlan(FoodType.nonVeg, _balanced), isEmpty);
       expect(reported, contains('usual_foods_for_plan'));
@@ -426,9 +410,10 @@ void main() {
       final names = {for (final id in now()) foods[id]!['name']};
       expect(names, containsAll(['Roti (Whole Wheat)', 'Jeera Rice', 'Dal Fry']));
       expect(names, isNot(contains('Chicken Curry')));
-      await LearnedDietPlanFlag.debugSet(false);
+      final config = HiveService.instance.configBox;
+      await config.put(DietPlanFlags.disableCuratedKey, true);
       expect(now(), isEmpty);
-      await LearnedDietPlanFlag.debugSet(true);
+      await config.delete(DietPlanFlags.disableCuratedKey);
       await answer(ProposalDecisionKind.notNow);
       expect(now(), isEmpty);
     });
@@ -650,37 +635,6 @@ void main() {
       expectPlan(planned(usual: false, seed: 11 + 7919));
     });
 
-    testWidgets('with a switch off the Diet Plan is the one of today and '
-        'touches no suggestion', (tester) async {
-      tall(tester);
-      await ready(tester, savedPlan: false);
-      await tester.runAsync(() => answer(ProposalDecisionKind.accepted));
-      for (final off in [LearnedDietPlanFlag.debugSet, ProposalsFlag.debugSet]) {
-        await tester.runAsync(() => off(false));
-        final seen = _Created();
-        final own = ProviderContainer(
-          observers: [seen],
-          overrides: [authUserIdTokenProvider.overrideWithValue(kTestUserId)],
-        );
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            key: UniqueKey(),
-            container: own,
-            child: const MaterialApp(home: DietPlanScreen()),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expectPlan(planned(usual: false));
-        expect(line, findsNothing);
-        expect(seen.providers, isNot(contains(proposalDecisionsProvider)));
-        expect(seen.providers, isNot(contains(dietPlanRequestProvider)));
-        await tester.pumpWidget(const SizedBox());
-        own.dispose();
-        await tester.runAsync(() => off(true));
-      }
-      await settle(tester);
-    });
-
     testWidgets('signed out behind the card or the line: nothing is recorded, '
         'said or opened', (tester) async {
       await ready(tester);
@@ -738,7 +692,7 @@ void main() {
     });
   });
 
-  test('one door to the match, the switch and the plan', () {
+  test('one door to the match and the plan', () {
     List<String> naming(String needle) => [
       for (final f in Directory('lib').listSync(recursive: true))
         if (f is File &&
@@ -747,12 +701,6 @@ void main() {
           f.path,
     ]..sort();
     const services = 'lib/features/nutrition/services';
-    expect(naming("'enable_learned_diet_plan'"), [
-      '$services/learned_diet_plan_flag.dart',
-    ]);
-    expect(naming('LearnedDietPlanFlag.debugSet('), [
-      'lib/features/dev/dev_panel_screen.dart',
-    ]);
     expect(naming('usualCatalogFoods('), [
       '$services/usual_foods.dart',
       '$services/usual_foods_for_plan.dart',

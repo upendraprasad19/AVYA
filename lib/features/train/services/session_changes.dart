@@ -27,6 +27,15 @@ const int kSessionChangesVersion = 1;
 /// At most this many sessions are kept per day; the oldest leaves first.
 const int kSessionChangesPerDayCap = 10;
 
+/// The `workoutBox` key of the restore of the cloud copy (OI-718): the shape
+/// version it reached once on this phone (`restoreSessionChangesIfOwed`).
+const String kSessionChangesRestoredKey = 'cloud_restored_session_changes';
+
+/// Whether [marker], the value of [kSessionChangesRestoredKey], says that the
+/// account's stored sessions were read back.
+bool sessionChangesRestored(Object? marker) =>
+    marker is int && marker >= kSessionChangesVersion;
+
 /// The key of the day [istDate] (`yyyy-MM-dd`, the session date).
 String sessionChangesKey(String istDate) => '$kSessionChangesPrefix$istDate';
 

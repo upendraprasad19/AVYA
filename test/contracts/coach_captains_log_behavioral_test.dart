@@ -43,13 +43,15 @@ import 'package:icanbefitter/features/ai_coach/widgets/coach_reply_suggestion.da
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
 import 'package:icanbefitter/features/profile/services/coach_block.dart';
 import 'package:icanbefitter/features/profile/services/daily_burn.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
+import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
+import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress.dart';
 
 import '../helpers/captains_log_fixture.dart';
@@ -398,7 +400,7 @@ void main() {
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
       debugResetCoachLogReport();
       log = () => _full;
-      open = () => [_calories, _time];
+      open = () => const [];
       reports.clear();
       ErrorTelemetry.debugOnRecordNonFatalForTests =
           (e, st, {required reason, extra}) => reports.add(reason);
@@ -473,7 +475,7 @@ void main() {
     Object? sentLog(_Call call) =>
         (jsonDecode(call.context) as Map)['captains_log'];
 
-    test('both switches on: the four entries, and nothing else changed',
+    test('the four entries, and nothing else changed',
         () async {
       final call = (await turn(container())).single;
       expect(sentLog(call), _wanted());
@@ -483,7 +485,7 @@ void main() {
 
     test('an open suggestion: the first one, before the log, and nothing else '
         'changed', () async {
-      await ProposalsFlag.debugSet(true);
+      open = () => [_calories, _time];
       final call = (await turn(container())).single;
       final sent = jsonDecode(call.context) as Map<String, dynamic>;
       expect(sent['open_suggestion'], _wanted('open_suggestion'));
@@ -499,8 +501,8 @@ void main() {
           openSuggestionOf(_time));
     });
 
-    test('no suggestion, its switch off, the coach\'s switch off, the logs not '
-        'back, another user: no such key', () async {
+    test('no suggestion, the coach\'s switch off, the logs not back, another '
+        'user: no such key', () async {
       var built = 0;
       open = () {
         built++;
@@ -514,8 +516,7 @@ void main() {
         expect(sent.containsKey('captains_log'), log, reason: why);
       }
 
-      await none('the suggestions are off');
-      await ProposalsFlag.debugSet(true);
+      open = () => [_calories, _time];
       await CoachAthleteStateFlag.debugSet(false);
       await none('the coach reads nothing', log: false);
       await CoachAthleteStateFlag.debugSet(true);
@@ -535,7 +536,7 @@ void main() {
 
     test('suggestions that throw cost the suggestion, not the log; one report',
         () async {
-      await ProposalsFlag.debugSet(true);
+      open = () => [_calories, _time];
       open = () => throw StateError('test');
       for (var i = 0; i < 2; i++) {
         final call = (await turn(container())).single;
@@ -616,7 +617,7 @@ void main() {
 
     test('the re-send after a refreshed session carries it too', () async {
       SendMessageNotifier.refreshSessionOverride = () async {};
-      await ProposalsFlag.debugSet(true);
+      open = () => [_calories, _time];
       final calls = await turn(container(), authErrorFirst: true);
       expect(calls, hasLength(2));
       for (final call in calls) {
@@ -628,7 +629,7 @@ void main() {
 
     test('the re-send reads again: what may no longer be told is not sent',
         () async {
-      await ProposalsFlag.debugSet(true);
+      open = () => [_calories, _time];
       // Another account settles while the session is refreshed.
       SendMessageNotifier.refreshSessionOverride = () async =>
           SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
@@ -641,7 +642,7 @@ void main() {
     group('the card under the reply (AS6b-1b)', () {
       const pointing = 'The app suggests 2,100 kcal a day.\n\n'
           'The card is on your\nHome screen. Your call.';
-      setUp(() => ProposalsFlag.debugSet(true));
+      setUp(() => open = () => [_calories, _time]);
 
       test('the suggestion of the request, under the reply that points to it',
           () async {
@@ -654,6 +655,23 @@ void main() {
           code: ProposalCode.n2,
           key: 'n2:2026-12-21:-10',
         ));
+      });
+
+      test('after an answer of today Home shows none, so the coach is told of '
+          'none', () async {
+        ProposalDecisionStore.resetForTests();
+        final c = container();
+        expect(c.read(homeProposalProvider)?.code, ProposalCode.n2);
+        expect(
+            c.read(proposalDecisionsProvider.notifier).decide(
+                ProposalCode.t1, 't1:135', ProposalDecisionKind.notNow),
+            isTrue);
+        expect(c.read(proposalsProvider), hasLength(2), reason: 'the log lists');
+        expect(c.read(homeProposalProvider), isNull);
+        final calls = await turn(c, reply: pointing);
+        expect(calls.single.context.contains('open_suggestion'), isFalse);
+        expect(c.read(coachShownSuggestionProvider), isNull);
+        await HiveService.instance.userBox.flush();
       });
 
       test('it is there when the bubble is first drawn', () async {
@@ -762,7 +780,7 @@ void main() {
     });
 
     test('a photo turn and the daily push never carry either', () async {
-      await ProposalsFlag.debugSet(true);
+      open = () => [_calories, _time];
       final c = container();
       final before = c.read(messageLimitProvider);
       c.read(coachShownSuggestionProvider.notifier).show('older', _calories);

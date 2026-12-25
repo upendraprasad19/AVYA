@@ -5,8 +5,6 @@
 
 import 'package:icanbefitter/core/services/hive_service.dart';
 
-import 'proposals_flag.dart';
-
 /// `configBox['enable_burn_correction']`, default OFF, also on a read error.
 /// The debug-only dev panel is the only writer; sign-out clears `configBox`.
 class BurnCorrectionFlag {
@@ -14,16 +12,13 @@ class BurnCorrectionFlag {
 
   static const String _key = 'enable_burn_correction';
 
-  /// The stored switch alone, for the dev panel.
-  static bool get stored {
+  static bool get enabled {
     try {
       return HiveService.instance.configBox.get(_key) == true;
     } catch (_) {
       return false;
     }
   }
-
-  static bool get enabled => stored && ProposalsFlag.enabled;
 
   static Future<void> debugSet(bool on) => on
       ? HiveService.instance.configBox.put(_key, true)
