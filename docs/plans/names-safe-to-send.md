@@ -51,11 +51,11 @@ A clean text is the same object after the cleaning, at every depth: `pgSafeJson`
 
 ## 4. Tests
 
-- `test/contracts/names_safe_to_send_behavioral_test.dart` (17): for every door of section 3 a text with a zero character and half an emoji is stored clean, under the key of the clean name; a second save with the broken form lands on the same row or is told "taken"; a clean name in Hindi with a five-unit emoji is stored unit for unit.
+- `test/contracts/names_safe_to_send_behavioral_test.dart` (18): for every door of section 3 a text with a zero character and half an emoji is stored clean, under the key of the clean name; a second save with the broken form lands on the same row or is told "taken"; a clean name in Hindi with a five-unit emoji is stored unit for unit.
 - `test/core/pg_text_test.dart` (6) and `_shared/pg_text_test.ts` (3): the fixture both sides read (14 texts, 6 cuts), the same object for a clean value, a request body with a key called `__proto__`.
 - The chat: `coach_chat_refresh_during_send_test.dart`, `coach_client_key_push_test.dart` (an emoji across the 500), `compact_context_sanitized_length_test.dart` (across the 1000). The name rule: `custom_name_fixture.json`, read by both sides.
 - Two source pins follow the changed lines (`ai_request_replay_wiring_test.dart`, `coach_client_key_ef_insert_test.dart`).
-- 34 breaks in a copy, each taking one cleaning or one cut away: all make a test fail (two only after a test was added: the "taken" question of the screens, the days of a coach's template).
+- 37 breaks in a copy, each taking one cleaning or one cut away or trimming before the cleaning: all make a test fail (two only after a test was added: the "taken" question of the screens, the days of a coach's template).
 
 ## 5. Order
 

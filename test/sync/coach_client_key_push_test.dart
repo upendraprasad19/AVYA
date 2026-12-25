@@ -209,6 +209,15 @@ void main() {
     expect(box().get(_k), isNull);
   });
 
+  test('p11 (OI-751): both text lookups ask for the first 500 units the server kept, never half an emoji', () async {
+    h.server.pagedTables['ai_coach_interactions'] = [];
+    const emoji = '\u{1F957}'; // two units: 499 letters before it put the cut through it
+    await seed(_k, user: '${'x' * 499}$emoji and more');
+    await push();
+    final asked = [for (final r in reads()) r.query['user_message']].nonNulls.toList();
+    expect(asked, ['eq.${'x' * 499}', 'eq.${'x' * 499}']);
+  });
+
   test('p10: a text hit that carries ANOTHER turn\'s key is not stamped; this turn goes up as its own keyed orphan (B-pass A-F1)',
       () async {
     const k2 = 'coach_1763000020000';

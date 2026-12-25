@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import '../models/app_notification.dart';
 
 /// Captures OneSignal push events into `HiveService.instance.notificationsBox`
@@ -69,10 +70,11 @@ class NotificationInboxService {
   /// streak freeze event). Callers outside OneSignal use this path.
   Future<void> record(AppNotification notification) async {
     final box = HiveService.instance.notificationsBox;
-    await box.put(notification.id, notification.toJson());
+    final row = pgSafeRow(notification.toJson());
+    await box.put(notification.id, row);
     await _pruneIfOverCap();
     // Push to cloud so inbox survives reinstall (migration 048).
-    unawaited(SyncService.instance.syncNotificationsInboxEntry(notification.toJson()));
+    unawaited(SyncService.instance.syncNotificationsInboxEntry(row));
   }
 
   /// Pull all rows, newest first. Returns empty list if box hasn't

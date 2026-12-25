@@ -87,6 +87,19 @@ void main() {
               'it must have been trimmed');
     });
 
+    test('OI-751: notes cut at 1000 end before an emoji, not inside it', () {
+      const emoji = '\u{1F957}';
+      final text = '${'n' * 999}$emoji${'n' * 9000}';
+      for (final notes in [text, {'text': text}]) {
+        final out = AiService.compactForTest({
+          'data_window_days': 8,
+          'coaching_notes': notes,
+          'fitness_summary': 'f' * 9000,
+        })['coaching_notes'];
+        expect(out, '${'n' * 999}…');
+      }
+    });
+
     test('the same snapshot with the separators stripped is NOT trimmed '
         '(control: proves the separators, not the padding, drive the '
         'decision)', () {

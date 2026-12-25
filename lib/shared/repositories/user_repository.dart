@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/services/streak_settle.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -1523,9 +1524,15 @@ class UserRepository {
     'tdee',
   };
 
+  @visibleForTesting
+  static Map<String, dynamic> sanitizeForTests(Map<String, dynamic> input) =>
+      _sanitize(input);
+
+  /// Asked of texts the database takes ([pgSafeRow], OI-751): the name typed at
+  /// sign-up is sent from memory, not from the profile the phone stored.
   static Map<String, dynamic> _sanitize(Map<String, dynamic> input) {
     final out = <String, dynamic>{};
-    input.forEach((key, value) {
+    pgSafeRow(input).forEach((key, value) {
       if (value is String && value.trim().isEmpty) {
         // Drop empty string — column is either nullable (fine to omit) or
         // strict-typed and would reject the whole row.

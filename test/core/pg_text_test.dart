@@ -1,4 +1,9 @@
-// OI-741: text the database takes (lib/core/utils/pg_text.dart).
+// OI-741, OI-751: text the database takes (lib/core/utils/pg_text.dart). The
+// fixture is the one the server's port reads
+// (supabase/functions/_shared/pg_text_test.ts).
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/pg_text.dart';
 
@@ -41,5 +46,39 @@ void main() {
           {'name': 'Dal', 'kcal': 120, 'ok': null},
           ['x', 1.5, true],
         ]);
+  });
+
+  test('every case of the fixture the server reads too', () {
+    final fixture = jsonDecode(
+            File('supabase/functions/_shared/testdata/pg_text_fixture.json')
+                .readAsStringSync()) as Map<String, dynamic>;
+    final clean = (fixture['clean'] as List).cast<Map<String, dynamic>>();
+    final cut = (fixture['cut'] as List).cast<Map<String, dynamic>>();
+    expect([clean.length, cut.length], [14, 6]);
+    for (final c in clean) {
+      expect(pgSafeText(c['raw'] as String), c['safe'], reason: '${c['id']}');
+    }
+    for (final c in cut) {
+      expect(cutText(c['raw'] as String, c['max'] as int), c['cut'],
+          reason: '${c['id']}');
+    }
+  });
+
+  test('a clean value keeps its own object at every depth, a broken one only '
+      'where it is broken', () {
+    final names = <String>['Dal', 'दाल $pair'];
+    final row = <String, dynamic>{
+      'name': 'Thali',
+      'items': names,
+      'at': {'kcal': 1.5, 'ok': null},
+    };
+    expect(identical(pgSafeJson(row), row), isTrue);
+    expect(identical(pgSafeRow(row), row), isTrue);
+
+    final broken = pgSafeRow({...row, 'note': 'x$nul'});
+    expect(broken['note'], 'x');
+    expect(identical(broken['items'], names), isTrue);
+    expect(pgSafeRow({'a$nul': 1}), {'a': 1});
+    expect(pgSafeRow({'l': [1, 'b$high']}), {'l': [1, 'b']});
   });
 }

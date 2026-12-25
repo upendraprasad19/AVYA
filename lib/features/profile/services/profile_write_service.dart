@@ -8,6 +8,7 @@ import '../../../core/services/supabase_service.dart';
 import '../../../core/services/sync_service.dart';
 import '../../../core/services/target_history_service.dart';
 import '../../../core/utils/ist_date.dart';
+import '../../../core/utils/pg_text.dart';
 import 'goal_change_stamp.dart';
 
 /// Single canonical writer for the `userBox['profile']` map.
@@ -192,7 +193,9 @@ class ProfileWriteService {
   Object? debugFailNextGoalStamp;
 
   /// The goal-change stamp (AS1b2, OI-306; rule `goal_change_stamp.dart`),
-  /// applied to the map about to be written, under the lock.
+  /// applied to the map about to be written, under the lock. Every put passes
+  /// here, so this is also where its texts become ones the database takes
+  /// (OI-751): one broken character would keep the whole profile row back.
   ///
   /// The stored profile is read OUTSIDE the belt (where that read throws,
   /// the put would throw too, and the caller's own catch reports once and
@@ -204,6 +207,7 @@ class ProfileWriteService {
     Object? Function() readStored,
   ) {
     final stored = readStored();
+    next = pgSafeRow(next);
     try {
       final injected = debugFailNextGoalStamp;
       if (injected != null) {

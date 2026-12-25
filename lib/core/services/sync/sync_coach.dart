@@ -501,8 +501,7 @@ extension SyncServiceCoach on SyncService {
                   ? 'id, channel, created_at, client_key'
                   : 'id, channel, created_at')
               .eq('user_id', userId)
-              .eq('user_message', userMsg.substring(
-                  0, userMsg.length > 500 ? 500 : userMsg.length))
+              .eq('user_message', cutText(userMsg, 500))
               .gte('created_at', cutoff.toIso8601String())
               .limit(1)
               .maybeSingle();
@@ -591,8 +590,7 @@ extension SyncServiceCoach on SyncService {
         .from('ai_coach_interactions')
         .select('id, created_at')
         .eq('user_id', userId)
-        .eq('user_message',
-            userMsg.substring(0, userMsg.length > 500 ? 500 : userMsg.length))
+        .eq('user_message', cutText(userMsg, 500))
         .gte('created_at',
             turn.subtract(kCoachTurnWindowBefore).toIso8601String())
         .lte('created_at',

@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:icanbefitter/features/train/services/session_changes.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 
@@ -167,6 +168,10 @@ class WorkoutWriteService {
     /// `cardio` or `distance`, so a custom cardio exercise stays cardio.
     String? loggingTypeHint,
   }) async {
+    // OI-751: every door of this service stores text the database takes, and
+    // cleans it before a key, a lock or a check sees it.
+    exerciseName = pgSafeText(exerciseName);
+    notes = notes == null ? null : pgSafeText(notes);
     // 1. Validate
     if (exerciseName.trim().isEmpty) {
       return WriteResult.fail('exerciseName must be non-empty');
@@ -662,6 +667,7 @@ class WorkoutWriteService {
     String completedVia = 'app',
     WidgetRef? ref,
   }) async {
+    workoutName = pgSafeText(workoutName);
     if (workoutName.trim().isEmpty) {
       return WriteResult.fail('workoutName must be non-empty');
     }
@@ -933,6 +939,7 @@ class WorkoutWriteService {
       }
 
       final nowMs = DateTime.now().millisecondsSinceEpoch;
+      entry = pgSafeRow(entry);
       final stamped = <String, dynamic>{
         ...entry,
         'date': dateStr,
@@ -1478,7 +1485,7 @@ class WorkoutWriteService {
 
       for (var i = 0; i < workouts.length; i++) {
         final d = fromDate.add(Duration(days: i));
-        final m = Map<String, dynamic>.from(workouts[i]);
+        final m = pgSafeRow(Map<String, dynamic>.from(workouts[i]));
         await box.put(scheduleKey(d), {
           ...m,
           'date': istDateStr(d),
@@ -1546,7 +1553,7 @@ class WorkoutWriteService {
       // Promote legacy fields to canonical names BEFORE merging so
       // the receipt and Train view see consistent data. Founder
       // observation 2026-05-06: "0 sets · 26 reps · 85 kg".
-      final normalizedUpdates = Map<String, dynamic>.from(updates);
+      final normalizedUpdates = pgSafeRow(Map<String, dynamic>.from(updates));
       if (normalizedUpdates.containsKey('sets_completed') &&
           !normalizedUpdates.containsKey('set_number')) {
         normalizedUpdates['set_number'] = normalizedUpdates['sets_completed'];
@@ -1786,7 +1793,7 @@ class WorkoutWriteService {
 
       final box = HiveService.instance.workoutBox;
       final stamped = <String, dynamic>{
-        ...template,
+        ...pgSafeRow(template),
         'id': templateId,
         'type': 'template',
         'source': source.code,
@@ -1914,7 +1921,7 @@ class WorkoutWriteService {
         PendingCustomExerciseDeletes.drained.remove(writtenId);
       }
       final stamped = <String, dynamic>{
-        ...exercise,
+        ...pgSafeRow(exercise),
         'source': source.code,
         'updated_at': DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30)).toIso8601String(),
       };

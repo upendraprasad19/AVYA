@@ -7,6 +7,8 @@
 /// name" for every writer that can add a name to a day.
 library;
 
+import 'pg_text.dart';
+
 /// The identity of an exercise name. Keep this equal to the normalisation
 /// `WorkoutWriteService.exlogKey` hashes: two names that share a key here save
 /// to one log row. Pinned by `exercise_name_unique_in_day_behavioral_test.dart`.
@@ -43,9 +45,11 @@ String? canonicalExerciseSpelling(
 /// one space and curly apostrophes read as straight ones, so neither "Barbell
 /// Bench  Press" nor "Child’s Pose" can pose as a new name. Exercise search
 /// compares with it too, so a name the guard calls taken is one search finds.
+/// Asked of the text that is stored ([pgSafeText]): a name with an invisible
+/// zero character in it is not a new name either (OI-751).
 /// NOT the log identity: `exlogKey` and the one-per-day rules keep
 /// [exerciseNameKey].
-String exerciseDuplicateKey(String name) => exerciseNameKey(name
+String exerciseDuplicateKey(String name) => exerciseNameKey(pgSafeText(name)
     .replaceAll(RegExp('[‘’ʼ]'), "'")
     .replaceAll(RegExp(r'\s+'), ' '));
 
