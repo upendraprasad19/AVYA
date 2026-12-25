@@ -21009,7 +21009,9 @@ concepts:
         method: _syncUserProfile (push through burnCorrectionPushEntries; 0 is sent, absent stays absent)
     readers:
       - file: lib/core/utils/burn_correction_rule.dart
-        method: storedBurnCorrection, burnCorrectionInForce, burnCorrectionDiffers (the one reader of the pair)
+        method: storedBurnCorrection, burnCorrectionInForce, burnCorrectionDiffers, hasBurnCorrection (the one reader of the pair)
+      - file: lib/features/profile/providers/proposals_provider.dart
+        method: burnCandidateProvider (hasBurnCorrection; without one, and with the free change used, no log is read for a card)
       - file: lib/core/utils/target_inputs.dart
         method: targetInputsFromProfile (both policies) and targetsFor (scales the burn, held within 20% of today's formula)
       - file: lib/features/profile/services/profile_target_recompute.dart
@@ -21017,7 +21019,7 @@ concepts:
       - file: lib/features/profile/services/profile_cloud_merge.dart
         method: mergeCloudProfileWithTargets (the first sign-in's merge)
       - file: lib/features/profile/services/burn_proposal.dart
-        method: burnProposalOf (AS4a-4, dark; what the logs ask for next, through inputsOfStoredTargets)
+        method: burnProposalOf (AS4a-4; what the logs ask for next, through inputsOfStoredTargets)
     hive:
       box: userBox
       key_prefix: "profile"

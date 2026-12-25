@@ -33,10 +33,10 @@ def user(seed, ld, wd, under=.1, skip=.05, noise=.7, fsd=.10, cyc=False, water=1
         hold[d] = b * (1 - uf)
     return f, start, ins, food, hold
 
-def read(ins, food, d):
+def read(ins, food, d, windows=(56, 42, 28)):
     """'more' | 'fast' | 'unfit' | (kcal, error, days)"""
     fast = False
-    for n in (56, 42, 28):
+    for n in windows:
         s, h = d - n + 1, n // 2
         a = [(x, ins[x]) for x in range(max(0, s), max(0, s + h)) if ins[x]]
         b = [(x, ins[x]) for x in range(max(0, s + h), d + 1) if ins[x]]
@@ -59,6 +59,7 @@ def read(ins, food, d):
         up = (5 * (full(wd) - st.mean(wd)) + 2 * (full(we) - st.mean(we))) / 7 / 2
         kcal, err = kcal + up, err + up
         if kcal + max(err, .10 * kcal) < 800 or kcal > 6000: return 'unfit'
+        if err > kcal / 3: continue
         return kcal, err, n
     return 'fast' if fast else 'more'
 

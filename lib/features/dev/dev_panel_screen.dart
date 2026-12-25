@@ -20,7 +20,6 @@ import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.d
 import 'package:icanbefitter/features/train/services/log_exercise_flags.dart';
 import 'package:icanbefitter/features/dev/simulation_service.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
-import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/dev/plan_xls.dart';
 
@@ -277,16 +276,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('${LogExerciseFlags.key} = ${next ? 'ON' : 'KILLED'}');
   }
 
-  /// AS4a-4: the only door to `enable_burn_correction` (default OFF).
-  Future<void> _toggleBurnCorrection() async {
-    final next = !BurnCorrectionFlag.enabled;
-    await BurnCorrectionFlag.debugSet(next);
-    if (!mounted) return;
-    ref.invalidate(burnCandidateProvider);
-    setState(() {});
-    _toast('enable_burn_correction = ${next ? 'ON' : 'OFF'}');
-  }
-
   /// R1: the only door to `enable_reminder_time` (default OFF).
   Future<void> _toggleReminderTime() async {
     final next = !ReminderTimeFlag.enabled;
@@ -520,12 +509,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn body measurements OFF'
                         : 'Turn body measurements ON',
                     () => _toggleBodyMeasurements(),
-                  ),
-                  _btn(
-                    BurnCorrectionFlag.enabled
-                        ? 'Turn calorie cards OFF'
-                        : 'Turn calorie cards ON',
-                    () => _toggleBurnCorrection(),
                   ),
                   _btn(
                     ReminderTimeFlag.enabled
