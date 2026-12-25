@@ -381,7 +381,7 @@ resolved:
     branch: as6b2a-chat-archive
     build_commit: d92e48978
     build_date: 2026-12-24
-    flip_reviewed: false
+    flip_reviewed: true
     flip_commit: null
     flip_review_record: docs/plan-reviews/flip-coach-server.md
     note: >
@@ -392,7 +392,7 @@ resolved:
     branch: as6-coach-reads-log
     build_commit: eb371059d
     build_date: 2026-12-24
-    flip_reviewed: false
+    flip_reviewed: true
     flip_commit: null
     flip_review_record: docs/plan-reviews/flip-coach-server.md
     note: >
