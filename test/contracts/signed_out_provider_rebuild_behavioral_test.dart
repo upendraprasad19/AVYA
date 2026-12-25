@@ -29,7 +29,6 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
-import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
@@ -428,7 +427,6 @@ Future<void> _burnUnderTheFormula() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await BurnCorrectionFlag.debugSet(true);
   const p = <String, dynamic>{
     'current_weight_kg': 80.0,
     'height_cm': 175.0,

@@ -1,10 +1,12 @@
 # AS4a-4, the card's rule on simulated users who accept every card in full. python3 athlete-state-as4a4-sim.py [users a row] [weeks]
+# [percent all cards together may go; 20 without it, and in the cases of the fixture]
 # The reading is the one of AS4a-1: athlete-state-as4a1-sim.py, beside this file.
 import importlib.util, math, os, random, statistics as st, sys
 _p = next(p for p in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'athlete-state-as4a1-sim.py'),
                       'athlete-state-as4a1-sim.py') if os.path.exists(p))
 _s = importlib.util.spec_from_file_location('as4a1', _p); A = importlib.util.module_from_spec(_s); _s.loader.exec_module(A)
 med = st.median
+FAR = int(sys.argv[3]) / 100 if len(sys.argv) > 3 else .2
 
 def parts(ins, food, d, n):
     """Of the window that answered: the weekly change, and what the low days add to the middle."""
@@ -31,7 +33,7 @@ def step(f, c, target, floor, delta, kcal, err, up, rate, thin=False, last=None,
     if d < 0 and (thin or lo + rate * 1100 < floor): return None
     if last is not None and not (d > 0 and c < 0):
         if last == 'fast' or (last > b - say * f if d < 0 else last < b + say * f): return None
-    k = max(-cap, min(cap, d * .01 / (.01 + s * s))); new = max(-.2, min(.2, whole((c + k) * 100) / 100))
+    k = max(-cap, min(cap, d * .01 / (.01 + s * s))); new = max(-FAR, min(FAR, whole((c + k) * 100) / 100))
     if c * d < 0: new = min(0, new) if c < 0 else max(0, new)
     t = max(floor, f * (1 + new) + delta)
     return new if (whole(t) - whole(target)) * (1 if d > 0 else -1) >= 50 else None

@@ -7797,8 +7797,8 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Progress (2026-12-23)**: AS4b-1's five live water defects are fixed (diagnose `c8e4f1`). AS4b-2 (N4, `docs/plans/athlete-state-as4b2-usual-foods.md`) and AS4b-3 (N3, `docs/plans/athlete-state-as4b3-protein-meal.md`) are on for everyone since `docs/plans/flip-suggestions.md`. Left: AS4a. **AS4a's plan must say that its `revert` leaves an accepted N3 or N4 alone** (their way back is TURN OFF on the Diet Plan screen).
 - **AS4a-1 (2026-12-23, `docs/plans/athlete-state-as4a1-daily-burn.md`) settles what AS1b4 left open**: a good logging day need not be a complete one (the number is in logged calories; a day under half of the usual food widens the range); the food window is the trend's own, one day shorter, and `loggingConsistency` is not read; the bar is 14 good days in up to 8 weeks, two at a weekend, and not the ask. On for everyone since `docs/plans/flip-captains-log.md`. Left: AS4a-2 to AS4a-4.
 - **AS4a-2 and AS4a-3 (2026-12-23)**: "What's coming" is built (`docs/plans/athlete-state-as4a2-whats-coming.md`; on for everyone since `docs/plans/flip-captains-log.md`). The correction is stored, used and synced as a pair, a percent and the answers it was learned on (`docs/plans/athlete-state-as4a3-burn-correction-input.md`); nothing sets one yet.
-- **AS4a-4 (2026-12-24, `docs/plans/athlete-state-as4a4-burn-cards.md`)**: N2 and N5 from the food log, the accept, USE THE FORMULA and the free first correction are built dark behind `enable_burn_correction`. Left: the founder's yes to drop three things.
-- **AS4a-5 (2026-12-24, `docs/plans/athlete-state-as4a5-ask-to-log.md`)**: N6, the ask to log, built dark behind the same flag. The three: N1, N5 from the weight alone, and the stored outcome of an accept (criterion 7: nothing reads it, and it follows from the accept and the weigh-ins, which sync).
+- **AS4a-4 (2026-12-24, `docs/plans/athlete-state-as4a4-burn-cards.md`)**: N2 and N5 from the food log, the accept, USE THE FORMULA and the free first correction are built, and on since `docs/plans/flip-calorie-cards.md`. Left: the three things below.
+- **AS4a-5 (2026-12-24, `docs/plans/athlete-state-as4a5-ask-to-log.md`)**: N6, the ask to log, on with them. Left out, on the founder's page "Captain's Log Switch-On" as part of decision 3: N1 and N5 from the weight alone, without a food log; and the stored outcome of an accept (criterion 7: nothing reads it, and it follows from the accept and the weigh-ins, which sync).
 - **The water part is done (2026-12-23, AS4b-1, diagnose `c1f7a3`)**: the target is worked out from weight, gender, job and the plan's training day, with the founder's numbers of that day (plan `docs/plans/athlete-state-as4b1-water-target.md`). It learns nothing from logged water, steps or urine colour, by that decision.
 
 ## OI-707 — Captain's Log AS5: Train screen adds a flat 2.5 kg, preferences read 84 days, no learned volume step
@@ -8047,3 +8047,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Beside it, the other direction**: `_syncFitnessSummary` (`sync_service.dart`) takes the newest row with a summary, also one dated in the future, which only the user's own hand can write; the night reads up to its own day since `docs/plans/flip-coach-server.md`. One limit more in that query.
 - **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, both seats (F5 and F5).
 - **Tier**: L (an Edge Function)
+
+## OI-749 — Raise the calorie cards' limit from 10 to 20 percent after the founder has seen a card on a phone
+
+- **Status**: OPEN
+- **Blocked on**: the founder's look at a calorie card on a real phone (decision 4 of the page "Captain's Log Switch-On")
+- **Verified**: never
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-calorie-cards`
+- **What**: `kBurnProposalMaxPct` (`lib/features/profile/services/burn_proposal.dart`) from 10 to `kBurnCorrectionMaxPct` (20). Readers and the database accept 20 today, so it is this one number, the tests that name it, and the sentences that say 10 percent (`docs/architecture/athlete-state.md`, `functionality-flow.md` PROF-25, `business-rules.md`, `naming_conventions.md`).
+- **Ask with it**: whether somebody who has reached the limit gets a word about it, and the numbers of the simulation (section 3 of `docs/plans/flip-calorie-cards.md`): with 20 percent, who logs less and less ends further from what they need.
+- **Tier**: M

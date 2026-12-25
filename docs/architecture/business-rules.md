@@ -42,7 +42,7 @@ status: scaffold
 - AI coach photo / video analysis — **10 image reads + 5 video reads per IST day** (OI-153, founder decision 2026-09-12; lowered from 50/10 by Part B, founder 2026-10-01; enforced atomically server-side, reset at midnight IST, an in-app coach reply at the ceiling — not the paywall). ⚠ Not "unlimited": every copy string that promised unlimited media reads was reworded the same day, and `test/contracts/coach_replies_test.dart` pins the word absent
 - Morning alert — AI-personalised message with yesterday's data
 - Adaptive workout recommendations from biometric data (Phase 2)
-- Weekly check: suggestion cards from the user's own log (on since `docs/plans/flip-suggestions.md`; the calorie cards and the usual training time are built and switched off behind `enable_burn_correction` and `enable_reminder_time`). Free users get their first calorie correction (once, with the ask to log that leads to it), calories back toward the formula, the usual training time, and for 14 days after their one free Progress Review the two diet plan suggestions (built, switched off behind `enable_progress_review`)
+- Weekly check: suggestion cards from the user's own log (on since `docs/plans/flip-suggestions.md`, the calorie cards since `docs/plans/flip-calorie-cards.md`; the usual training time is built and switched off behind `enable_reminder_time`). Free users get their first calorie correction (once, with the ask to log that leads to it), calories back toward the formula, the usual training time, and for 14 days after their one free Progress Review the two diet plan suggestions (built, switched off behind `enable_progress_review`)
 
 ## Phase Unlock Formula
 ```

@@ -1,6 +1,6 @@
 // AS4a-4 (OI-706), plan docs/plans/athlete-state-as4a4-burn-cards.md, D5: the
 // line in the Captain's Log while a calorie correction is stored, with the way
-// back. Not behind the cards' switch: a correction syncs, and whoever has one
+// back. For every tier and at any time: a correction syncs, and whoever has one
 // must be able to undo it.
 
 import 'dart:async';

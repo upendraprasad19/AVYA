@@ -98,6 +98,9 @@ BurnCorrection? burnCorrectionInForce(BurnCorrection? stored,
 BurnCorrection? _of(Map<dynamic, dynamic> profile) => storedBurnCorrection(
     profile[kBurnCorrectionPctKey], profile[kBurnCorrectionBasisKey]);
 
+/// Whether [profile] holds a correction, in force or at rest.
+bool hasBurnCorrection(Map<dynamic, dynamic> profile) => _of(profile) != null;
+
 /// Whether two profiles hold another correction. Absent, 0 and a damaged value
 /// are one, and the basis of a 0 says nothing.
 bool burnCorrectionDiffers(
