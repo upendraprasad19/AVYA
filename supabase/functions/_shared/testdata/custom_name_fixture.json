@@ -91,6 +91,11 @@
       "reason": "empty"
     },
     {
+      "id": "sixty_behind_a_zero_character_and_a_space",
+      "raw": "\u0000 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "ok": true
+    },
+    {
       "id": "sixty_and_half_an_emoji",
       "raw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83e",
       "ok": true

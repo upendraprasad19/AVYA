@@ -406,7 +406,10 @@ class WorkoutWriteService {
     } catch (_) {
       // No user session / box closed: no custom names.
     }
-    return canonicalExerciseSpelling(exerciseName, names) ?? exerciseName;
+    // An own exercise from before OI-751 may hold a character the database
+    // refuses; the log row takes its clean spelling.
+    return pgSafeText(
+        canonicalExerciseSpelling(exerciseName, names) ?? exerciseName);
   }
 
   /// The bundled library's logging type for [exerciseName], or null when the

@@ -19,6 +19,7 @@
   "cut": [
     { "id": "fits", "raw": "abc", "max": 3, "cut": "abc" },
     { "id": "nothing_may_stay", "raw": "ab", "max": 0, "cut": "" },
+    { "id": "less_than_nothing", "raw": "ab", "max": -1, "cut": "" },
     { "id": "one_over", "raw": "abcd", "max": 3, "cut": "abc" },
     { "id": "through_an_emoji", "raw": "ab\ud83e\udd57", "max": 3, "cut": "ab" },
     { "id": "after_an_emoji", "raw": "a\ud83e\udd57b", "max": 3, "cut": "a\ud83e\udd57" },

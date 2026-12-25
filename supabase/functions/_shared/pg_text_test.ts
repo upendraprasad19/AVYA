@@ -9,7 +9,7 @@ const fixture = JSON.parse(await Deno.readTextFile(new URL("./testdata/pg_text_f
 };
 
 Deno.test("every fixture case: what is taken out, and where a cut ends", () => {
-  assert(fixture.clean.length >= 14 && fixture.cut.length >= 7);
+  assert(fixture.clean.length >= 14 && fixture.cut.length >= 8);
   for (const c of fixture.clean) {
     assertEquals(pgSafeText(c.raw), c.safe, c.id);
     assertEquals(pgSafeJson({ text: [c.raw] }), { text: [c.safe] }, c.id);

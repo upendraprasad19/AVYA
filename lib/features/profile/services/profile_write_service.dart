@@ -207,8 +207,8 @@ class ProfileWriteService {
     Object? Function() readStored,
   ) {
     final stored = readStored();
-    next = pgSafeRow(next);
     try {
+      next = pgSafeRow(next);
       final injected = debugFailNextGoalStamp;
       if (injected != null) {
         debugFailNextGoalStamp = null;

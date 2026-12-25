@@ -8036,3 +8036,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: a PRO user reads a trend made of two weeks, which our rule forbids, and may take an old average for a target. No wrong number. And the headline, whose date the model was asked to copy, came without its weekday or with another day or month.
 - **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
 - **Tier**: L (Edge Function)
+
+## OI-756 — The name field stops at 60 characters as a person counts them, the name rule counts 60 units: a shorter Hindi or emoji name is refused as too long
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code (Flutter counts `maxLength` in characters as a person sees them)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
+- **Found**: the second plan review of `docs/plans/names-safe-to-send.md` (T3)
+- **What happens**: the sheet for an own exercise and the template builder let 60 characters in, as a person counts them (`maxLength: kCustomNameMax`). The rule behind them, `customNameError`, counts UTF-16 units, as the server's port does. A Hindi letter with its vowel sign is two units or more, an emoji with a skin tone four. So a name of some 40 Hindi letters is refused with "must be 60 characters or less", although it has 40.
+- **Fix**: one count for the field and the rule, on both sides (`custom_exercise_rules.dart`, `_shared/custom_name_rules.ts`, their fixture): the characters a person sees, with a bound on the units far above it. Check the cloud columns first: they are `text`.
+- **Tier**: M

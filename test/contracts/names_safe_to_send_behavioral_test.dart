@@ -82,6 +82,14 @@ void main() {
       expect((hive.workoutBox.get(key) as Map)['sets'], hasLength(2));
     });
 
+    test('an own exercise from before, kept with a broken name: its log takes the clean spelling', () async {
+      await hive.customBox.put('custom_exercise_1', {'id': 'x', 'name': _broken('SLED Push'), 'category': 'Push', 'logging_type': 'weight_reps'});
+      await w.logExercise(date: day, exerciseName: 'sled push', sets: sets, source: WriteSource.manual);
+      final row = hive.workoutBox.get(WorkoutWriteService.exlogKey(day, 'Sled Push')) as Map;
+      expectSafe(row);
+      expect(row['exercise_name'], 'SLED Push');
+    });
+
     test('a name of which nothing is left is no name', () async {
       expect((await w.logExercise(date: day, exerciseName: _nul, sets: sets, source: WriteSource.manual)).success, isFalse);
       expect((await w.markCompleted(date: day, workoutName: _half, durationSec: 60)).success, isFalse);
@@ -255,6 +263,12 @@ void main() {
       expect(WorkoutWriteService.exlogKey(day, _broken('Sled Push')), WorkoutWriteService.exlogKey(day, 'Sled Push'));
       expect(exerciseNameKey(_broken(' Sled Push')), 'sled push');
       expect(customFoodNameKey(_broken(' Dal')), 'dal');
+      // Cleaned first, trimmed after: a character at the edge leaves a space.
+      String edge(String s) => '$_nul $s $_half';
+      expect(WorkoutWriteService.exlogKey(day, edge('Sled Push')), WorkoutWriteService.exlogKey(day, 'Sled Push'));
+      expect(exerciseNameKey(edge('Sled Push')), 'sled push');
+      expect(customFoodNameKey(edge('Dal')), 'dal');
+      expect(NutritionWriteService.savedMealKey(edge('Dal')), NutritionWriteService.savedMealKey('Dal'));
       // Taken out between two spaces, the character leaves two of them.
       expect(exerciseDuplicateKey('Sled $_nul Push'), exerciseDuplicateKey('Sled Push'));
       // A name with nothing to take out keeps the key it always had.
