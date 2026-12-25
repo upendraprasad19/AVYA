@@ -1,6 +1,6 @@
 # R1: a card that offers the time they really start as the usual training time (dark)
 
-Date: 2026-12-24 (v3, after three independent reviews: two of v1, which also held OI-737, one of v2). OI-708. Design: `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, §4 row R1, AS7, §8 point 7. The server half is on main, switched off (`docs/plans/athlete-state-as7-server-reminder.md`, migration 220). Built on AS4a-4 (the accept switch) and OI-737 (`clock_text.dart`): both merged first. Execution: inline, one worktree. Tier `account` (a profile write). No migration, no Edge Function, no sync file.
+Date: 2026-12-24 (v3, after three independent reviews: two of v1, which also held OI-737, one of v2). OI-708. Design: `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, §4 row R1, AS7, §8 point 7. The server half is on main (`docs/plans/athlete-state-as7-server-reminder.md`, migration 220); its switch-on has its own plan (`docs/plans/athlete-state-as7-switch-on.md`). Built on AS4a-4 (the accept switch) and OI-737 (`clock_text.dart`): both merged first. Execution: inline, one worktree. Tier `account` (a profile write). No migration, no Edge Function, no sync file.
 
 **One sentence.** For someone who starts their workouts at a steady time that their profile does not know, a card offers to write it into the profile, where the coach and the workout reminder read it.
 
@@ -19,7 +19,7 @@ What it gives (the third reviewer's runs of this text, 20,000 each): a steady st
 **The starts** (`usual_start_reader.dart`, the one walk, like `session_length_reader.dart`): `started_at` of the sessions in `session_changes_<day>`, the last 42 day keys, the newest first, one a key, the earliest instant. The key is the day the workout was FINISHED (`resolveSessionDate`), so a start at 23:40 stands under the next day, with its own minute: that is all the rule needs. The minute is the instant's, in IST. The records are written by the Active Workout screen alone: a user who logs through the chat has none, and gets no card. A phone abroad: the time is read in India's, as the server does for everyone.
 
 ## D2. The card (`reminderTimeCandidateProvider`, `proposals_provider.dart`)
-Behind `enable_reminder_time` (default OFF; needs `enable_proposals`, which needs `enable_captains_log`). It goes on only after the server's flip (AS7 §9), because before it the reminder does not read the time; the ship-dark row says so.
+Behind `enable_reminder_time` (default OFF; needs `enable_proposals`, which needs `enable_captains_log`). It goes on only after the server's switch-on is live (its job and its deploy), because before that no reminder reads the time; the ship-dark row says so.
 Raised when all hold: `_mayAsk(r1)` (every tier, own logs back); the workout reminder is on (`NotificationPrefsRepository.emissionMap()`, which knows the old singular key, read as the server reads it: not `== false`); a usual start; and `clockOf(preferred_workout_time)` is none or 45 minutes or more from it on the circle.
 It watches: what `_mayAsk` watches; `calendarWeekProvider` (a new day, a workout written); `preferred_workout_time` of `userProfileProvider`. The reminder's switch has no provider: it is read when the card is built, so a change shows when the screen is opened again.
 - Why: `You usually start training around 6:45 PM.`

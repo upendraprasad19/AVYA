@@ -1807,5 +1807,14 @@
     "diagnose": "n/a",
     "slug": "user_profile_goal_changed_at",
     "note": "AS6d-2 (OI-306; founder go in chat 2026-12-25, \"Number 2, the empty column. Yeah, go ahead and add it.\"). One NULLABLE column on public.user_profile, no default: goal_changed_at timestamptz, with a comment. No row rewritten, no policy, grant or function touched. Reviewed as the draft supabase/local/drafts/user_profile_goal_changed_at.sql (two plan reviews, docs/reviews/c8feff740-review.md); before the apply only its comment lost the words about the switch that the next landing deletes. Applied via MCP apply_migration (schema_migrations version 20261224195038, stored statement 1987 bytes, md5 643d1de641f00d20ff21a27c63bbd62d equal to the file). Live read after: nullable, no default, 48 columns, 53 rows as before, 0 of them set. Written by the client profile push only while enable_goal_change_stamp is on. Rollback: inline."
+  },
+  {
+    "migration": "224",
+    "applied_at": "2026-12-25T08:35:56+05:30",
+    "hash": "sha256:bc3ec8631d3cdfc9948164fbc0820d097b5071d3cf93e40fc9ac23d717b2fa51",
+    "applier": "claude-via-mcp-apply_migration",
+    "diagnose": "n/a",
+    "slug": "workout_reminder_early_job",
+    "note": "AS7 (OI-708; founder go in chat 2026-12-25, \"Ok\" to the question that names the job workout_reminder_early). One cron job (jobid 50, every quarter of an hour): it calls workout-window-closing with {\"mode\": \"early\"} only while public.workout_reminder_due(0, 1) has somebody. No table, column, policy or row touched. Reviewed as the draft test/sql/workout_reminder_early_job_draft.sql (two plan reviews, docs/reviews/1867cda61-review.md), moved byte for byte. Its condition was run alone before (read only). Applied via MCP apply_migration (schema_migrations version 20261225030556, stored statement 2404 bytes, md5 0044438acf99e07d56890a6e6ba5a841 equal to the file). Live read after: active, the command as in the file, 31 jobs (30 before). The live function (version 31) answers disabled, so nobody gets a message before its next deploy, which needs its own go. Rollback: inline."
   }
 ]
