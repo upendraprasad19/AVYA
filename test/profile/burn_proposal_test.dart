@@ -306,6 +306,41 @@ void main() {
     expect((back.code, back.pct, back.lower), (_n5, 7, true));
   });
 
+  test('a share between two whole percents, further out than a tenth: held where '
+      'it rounds to', () {
+    // Learned at six days (2692.775 by the formula), then three days (2126.125)
+    // or four (2409.45): the burn learned stays, the share moves.
+    (Map<String, dynamic>, double) moved(int pct, int days) {
+      final six = _with(_man({'days_per_week': 6}), pct);
+      final p = {...six, 'days_per_week': days};
+      final now = {...p, ...?recomputeDerivedTargets(p, now: _now)};
+      return (
+        now,
+        burnShareInForce(inputsOfStoredTargets(now,
+            now: _now, bodyFatCalcDisabled: false)!)
+      );
+    }
+
+    final (ten, share) = moved(-13, 3);
+    expect(share, closeTo(0.1019, 0.0002));
+    expect(_ask(ten, _read(2900, 60, -0.9)), isNull, reason: 'held at 10');
+    final (fifteen, more) = moved(3, 4);
+    expect(more, closeTo(0.1513, 0.0002));
+    expect(_ask(fifteen, _read(3100, 60, -0.9)), isNull, reason: 'held at 15');
+    // Less by the logs: 2250 is 5.8%, 4.4 back, 4.1 of it.
+    final back = _ask(ten, _read(2250, 60, 0.3));
+    expect((back?.code, back?.pct), (null, null), reason: 'under 5 points');
+    // 2126 is the formula itself: 10.2 back, 9.4 of it.
+    final home = _ask(ten, _read(2126, 60, 0.3))!;
+    expect((home.code, home.pct), (_n5, 1));
+  });
+
+  test('Gentle is half the way over the formula too, a half upward', () {
+    // 5 stored, held at 10: 2650.395 - 385. Half is 7.5: 2602.206 - 385.
+    final p = _ask(_with(_man(), 5), _read(3000, 60, -0.9))!;
+    expect(_short(p), (_n2, 10, 2265, 8, 2217));
+  });
+
   test('a correction that rests: from the formula, and it names what it replaces',
       () {
     final rested = {

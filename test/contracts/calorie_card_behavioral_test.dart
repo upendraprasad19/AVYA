@@ -332,6 +332,16 @@ void main() {
       expect(without(v.lastWeeks), isNull);
     });
 
+    test('a reading of the last four weeks itself: no second look at them',
+        () async {
+      await HiveService.instance.nutritionBox.clear();
+      await HiveService.instance.healthBox.clear();
+      await live(-19, 0);
+      final v = c.read(dailyBurnProvider)!;
+      expect((v.reading.state, v.reading.windowDays, v.lastWeeks),
+          (DailyBurnState.known, 28, null));
+    });
+
     test('weekends left out of the log: none, though the days in between say '
         'less', () async {
       await HiveService.instance.nutritionBox.deleteAll([
@@ -598,8 +608,7 @@ void main() {
       expect(raised(), isNull);
     });
 
-    test('no burn is shown, signed out, before the restore, a switch off: '
-        'none', () async {
+    test('no burn is shown, signed out, before the restore: none', () async {
       await foodOn(sundays(-60, 0));
       expect(raised()?.code, ProposalCode.n6);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);

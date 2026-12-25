@@ -33,7 +33,7 @@ def step(f, c, target, floor, delta, kcal, err, up, rate, thin=False, last=None,
     if d < 0 and (thin or lo + rate * 1100 < floor): return None
     if last is not None and not (d > 0 and c < 0):
         if last == 'fast' or (last > b - say * f if d < 0 else last < b + say * f): return None
-    k = max(-cap, min(cap, d * .01 / (.01 + s * s))); new = max(-FAR, min(FAR, whole((c + k) * 100) / 100))
+    k = max(-cap, min(cap, d * .01 / (.01 + s * s))); far = max(FAR, whole(abs(c) * 100) / 100); new = max(-far, min(far, whole((c + k) * 100) / 100))
     if c * d < 0: new = min(0, new) if c < 0 else max(0, new)
     t = max(floor, f * (1 + new) + delta)
     return new if (whole(t) - whole(target)) * (1 if d > 0 else -1) >= 50 else None
