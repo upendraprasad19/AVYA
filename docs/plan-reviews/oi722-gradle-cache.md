@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/a2e568d0c-review.md
 ---
 
 # Plan-review record: the app build on GitHub keeps the files of a new plugin (OI-722)

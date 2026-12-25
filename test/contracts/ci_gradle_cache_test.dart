@@ -106,12 +106,28 @@ void main() {
     final build = at('Build debug APK (validates compilation)');
     for (final e in pairs.entries) {
       expect(step(e.value)['if'],
-          "github.ref == 'refs/heads/main' && steps.${step(e.key)['id']}.outputs.cache-hit != 'true'");
+          "github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.${step(e.key)['id']}.outputs.cache-hit != 'true'");
       expect(at(e.key), lessThan(build));
+      // Before the checkout there is no file to hash, and the key would never change again.
+      expect(at(e.key), greaterThan(steps.indexWhere((s) => '${s['uses']}'.startsWith('actions/checkout@'))));
       expect(at(e.value), greaterThan(build));
       expect(step(e.key).containsKey('if'), isFalse);
     }
-    expect(build, greaterThan(0));
+    expect(build, greaterThan(0), reason: 'the build step has another name now: say it here too');
+  });
+
+  test('nothing else decides which copy is found or where Gradle writes', () {
+    for (final e in pairs.entries) {
+      // `enableCrossOsArchive` and the like are part of what GitHub matches.
+      expect(input(e.key).keys.toSet(), {'path', 'key', 'restore-keys'});
+      expect(input(e.value).keys.toSet(), {'path', 'key'});
+    }
+    expect(steps.where((s) => '${s['uses']}'.startsWith('actions/cache')), hasLength(4));
+    // The path is that of a GitHub machine of this system.
+    expect(job['runs-on'], 'ubuntu-latest');
+    for (final env in [job['env'], for (final s in steps) s['env']]) {
+      expect('$env', isNot(contains('GRADLE_USER_HOME')));
+    }
   });
 
   test("setup-java keeps no copy of its own beside this one", () {

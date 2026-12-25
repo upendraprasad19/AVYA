@@ -800,11 +800,12 @@ jobs:
           echo "RAZORPAY_KEY_ID=$RAZORPAY_KEY_ID" >> .env
           flutter build apk --dart-define-from-file=.env --flavor dev --debug
 
-      # Only a green build on main saves: a pull request with another
+      # Only a green build of a push to main saves: a pull request with another
       # pubspec.lock would leave 3 GB that nobody else can read, and GitHub
-      # holds 10 GB in all.
+      # holds 10 GB in all. `push` stands there because other events can carry
+      # main's ref with somebody else's code, and every run reads main's copy.
       - name: Save the Gradle downloads
-        if: github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -812,7 +813,7 @@ jobs:
           key: ${{ steps.gradle.outputs.cache-primary-key }}
 
       - name: Save Gradle itself
-        if: github.ref == 'refs/heads/main' && steps.gradle-wrapper.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-wrapper.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |

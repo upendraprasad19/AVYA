@@ -1,6 +1,6 @@
 # The app build on GitHub keeps the files of a new plugin (OI-722)
 
-Status: v4, 2026-12-25, after two plan reviews and the trial on GitHub (last three sections). Tier M by path (`.github/workflows/test.yml`, `platform`). One CI job; no app code, no server, no migration.
+Status: v4, 2026-12-25, after two plan reviews, the trial on GitHub (last three sections) and the code review (`docs/reviews/a2e568d0c-review.md`). Tier M by path (`.github/workflows/test.yml`, `platform`). One CI job; no app code, no server, no migration.
 
 ## What is wrong
 `Build Check (APK)` is a job every merge waits for. On 2026-12-24 and 25 it ran 66 times and failed 4 times (6 in 100), each time with the same line: `Could not GET 'https://repo.maven.apache.org/maven2/io/ktor/ktor-bom/3.2.2/ktor-bom-3.2.2.pom'. Received status code 429`. Nothing in the app had changed; a rerun passes. Each costs about 8 minutes, a rerun and somebody who looks.
@@ -13,7 +13,7 @@ Status: v4, 2026-12-25, after two plan reviews and the trial on GitHub (last thr
 In the job `build-check`:
 1. `setup-java` loses `cache: 'gradle'`; two steps of `actions/cache/restore@v6` take its place, one for `/home/runner/.gradle/caches`, one for `/home/runner/.gradle/wrapper`.
 2. The key of the downloads holds the versions of Flutter and Java and the hash of the Gradle files, the Gradle properties AND `pubspec.lock`. With no copy under that key it starts from the newest copy under `gradle-caches-`; the first time from the one setup-java saved (GitHub matches a copy by key prefix and by the path, taken relative to the job's folder, so the path is the one setup-java used). So a plugin bump fetches the new files only.
-3. **`main` alone saves**, after a green build, and only when its exact key was not there. GitHub holds 10 GB for the repository (9.5 GB in use when this was planned, 5.9 GB at the second review, about 9 GB with the new copy) and a copy saved by a pull request can be read by that pull request only: five Dependabot pull requests would push out what everybody uses.
+3. **`main` alone saves**, on a push, after a green build, and only when its exact key was not there. GitHub holds 10 GB for the repository (9.5 GB in use when this was planned, 5.9 GB at the second review, about 9 GB with the new copy) and a copy saved by a pull request can be read by that pull request only: five Dependabot pull requests would push out what everybody uses.
 
 Not changed: the build itself, its 20 minutes, its name (a required check), the other jobs. A missing or refused copy costs time and never fails the job, as before.
 
@@ -23,7 +23,7 @@ Not changed: the build itself, its 20 minutes, its name (a required check), the 
 - `test/contracts/ci_gradle_cache_test.dart`: the key's files and its two versions (read from the job's own steps), every older copy it may start from, the same path and key in both steps, main alone saves and only after the build, nothing that would fail the job over a missing copy or let a failed build reach the save, setup-java without a cache of its own. The older pin in `ci_workflow_concurrency_test.dart` asks for the new steps.
 - **On GitHub, before the merge:** the trial, below. It cannot show the words that ship (another prefix, no condition on `main`): the test holds those, and the first two runs on `main` show them.
 - After the merge: the run on `main` says "Cache saved with key: gradle-caches-flutter..."; the run after it finds the exact key.
-- Breaks of the test, each must redden: `pubspec.lock` out of the key; another Flutter in the key than in the job; each of the older copies gone; `fail-on-cache-miss`; `continue-on-error` on the build; another path in one of the steps; the save without the condition on `main`; without the condition on the hit; before the build; `cache: 'gradle'` back.
+- Breaks of the test, 14 at the end, each reddens it: a third cache step, the restores before the checkout, `enableCrossOsArchive`, another machine, `GRADLE_USER_HOME`, a save on another event, `lookup-only`, and: `pubspec.lock` out of the key; another Flutter in the key than in the job; each of the older copies gone; `fail-on-cache-miss`; `continue-on-error` on the build; another path in one of the steps; the save without the condition on `main`; without the condition on the hit; before the build; `cache: 'gradle'` back.
 
 ## The way back
 Revert the commit: setup-java finds its own copy again as long as GitHub still holds it (a copy nobody reads for 7 days goes), else it makes a new one.
@@ -35,7 +35,7 @@ It measured what the first run depends on: the hash GitHub makes of the path is 
 - **P3**: the wrapper starts from its own older copies first; two wrong words in a comment; the trial got its third run. The key no longer hashes `*.versions.toml`, `versions.properties` and `buildSrc`, which setup-java did: this repository has none. The open issue says the push needs a permission this server lacks; it has had it since 2026-12-24. The save runs while Gradle's helper processes may still live, as setup-java's did. How far Gradle itself clears old files out of a copy that is carried on was not measured; the prefix is the way to start clean.
 
 ## The trial (2026-12-25, runs 51756856457 and 51757860809 of this pull request, taken out again)
-Two builds, with the prefix `gradle-try-` and saving allowed on the pull request; a temporary workflow then ran the same build once from each copy, each under a key that no copy has.
+One build with the prefix `gradle-try-` and saving allowed on the pull request; a temporary workflow then ran the same build once from each copy, each under a key that no copy has.
 
 | Starts from | Lines about the network in the build's log | Files that were not in the copy | Build |
 |---|---|---|---|

@@ -91,7 +91,8 @@ void main() {
               .map((m) => m.group(1)),
           ['restore', 'save'],
           reason: 'without them the APK job re-downloads the whole Gradle '
-              'dependency graph on every run');
+              'dependency graph on every run (or `path` is no longer the first '
+              'input of a step: then this pattern has to follow)');
     });
   });
 }
