@@ -15,6 +15,7 @@ paths:
   - "services/exercise_move_logic.dart"
   - "services/log_exercise_logic.dart"
   - "services/move_mode_controller.dart"
+  - "services/session_length.dart"
   - "services/superset_persist_logic.dart"
   - "services/swap_move_hint.dart"
   - "widgets/readiness_sheet.dart"

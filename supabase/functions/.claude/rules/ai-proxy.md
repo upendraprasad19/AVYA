@@ -19,14 +19,15 @@ paths:
 
 ## AI Architecture (canonical)
 
+| Function | Model | Tier | Notes |
+|---|---|---|---|
+| `ai-proxy` | Gemini 3.1 Flash Lite (`MODEL_FLASH` chat/food/prediction, `MODEL_FLASH_LITE` vision types — one slug today) | Chat: free 7/day forever (no trial), PRO 20/day (not unlimited); numbers in `_shared/ai_limits.ts` | Single chat entry, and the ONLY host of the food/scan/cart AI. Inserts placeholder row BEFORE Gemini call (rate-limit trigger SoT). 60s client dedup + placeholder dedup + 3-strike circuit breaker. Per-`type` routing table below. |
+
 ### `ai-proxy` request types (NOT separate Edge Functions)
 
 Source of truth: `supabase/functions/ai-proxy/index.ts:13-21` (the function's own header).
 Client call sites are all `SupabaseService.callFunction(AppConstants.aiProxyFunction, …)`.
-| Function | Model | Tier | Notes |
-|---|---|---|---|
-| `type` | Model | Cap | Client call site |
-|---|---|---|---|
+
 | `type` | Model | Cap | Client call site |
 |---|---|---|---|
 | `food_text_analysis` | `gemini-3.1-flash-lite`, JSON mode | 10/day free · 200/day PRO — enforced atomically by the `trg_food_text_rate_limit` Postgres trigger (live definition migration 129; read the cap from the HIGHEST-numbered migration defining the function), which raises `food_text_daily_limit_reached` (SQLSTATE P0001) → 429 | `lib/features/nutrition/providers/nutrition_provider.dart` `AiBreakdownNotifier.analyse`; since programme step 6c a second client call site, `lib/features/nutrition/services/custom_food_estimator.dart` `CustomFoodEstimator.estimate` (the custom food sheet's "Estimate with AI", same body, one unit) |
@@ -39,14 +40,11 @@ Chat (`type` omitted or `"chat"`, `channel='app'` in `ai_coach_interactions`) is
 PRO 20/day — enforced atomically by `trg_chat_app_rate_limit` (live definition migration 153: counts ONLY the `model_used='pending'` reservation row, so PRO media rows on channel `app` spend no chat unit; created by 111, usage_counters since 129), which raises
 `chat_app_daily_limit_reached` (SQLSTATE P0001) → 429. All three triggers (food_text, chat, vision)
 use the insert-first "reservation" pattern: the row is inserted (or updated) BEFORE calling Gemini,
-
+so a capped request never pays for a model call it can't keep — Edge Function catches the trigger's
 error message substring and maps it to a 429 without ever reaching `geminiChat()`.
 
 Note `scan_meal` — the `type` is NOT `food-scan-analysis`; the old table named a slug that
 never existed on either side of the wire.
-| Function | Model | Tier | Notes |
-|---|---|---|---|
-| `ai-proxy` | Gemini 3.1 Flash Lite (`MODEL_FLASH` chat/food/prediction, `MODEL_FLASH_LITE` vision types — one slug today) | Chat: free 7/day forever (no trial), PRO 20/day (not unlimited); numbers in `_shared/ai_limits.ts` | Single chat entry, and the ONLY host of the food/scan/cart AI. Inserts placeholder row BEFORE Gemini call (rate-limit trigger SoT). 60s client dedup + placeholder dedup + 3-strike circuit breaker. Per-`type` routing table below. |
 
 ## Single-source-of-truth contracts
 
@@ -58,3 +56,9 @@ never existed on either side of the wire.
 | `chat_app_daily_cap` | `trg_chat_app_rate_limit` trigger (live def migration 129, PRO-aware), channel='app', quota_key `chat_app` | `ai-proxy` catches `chat_app_daily_limit_reached` → 429; client maps to "Daily message limit reached". |
 | `vision_analysis_daily_cap` | `trg_vision_analysis_rate_limit` trigger (live def migration 153: free 4 / PRO 20), quota_key `vision_analysis`, channels `scan_meal`+`cart_auditor` — one shared budget | `ai-proxy` catches `vision_analysis_daily_limit_reached` → 429. |
 | `coach_pending_guard` / `chat_turn_limit` (scale 2c, `d7c41e`) | `ai-proxy` chat: `recentRowVerdict` (`_shared/chat_dedup.ts`) answers 503 `in_progress` for a `pending` row of the same words up to 75 s old; `chatDeadlineAt` (`_shared/chat_turn_limit.ts`) ends the tool loop 45 s after the request (60 s at the latest). Every new model call or tool inside the loop must take its limit from `deadlineAtMs`. Switches `DISABLE_CHAT_PENDING_GUARD`, `DISABLE_CHAT_TURN_LIMIT` (`true`). | Out of time = a transport failure: apology + refund; a queued card keeps its text. |
+
+## Common pitfalls
+
+| Pitfall | How to avoid | Source |
+|---|---|---|
+| food_text_analysis 429 when user is below daily cap | Trigger `trg_food_text_rate_limit` (live def migration 129) enforces 10/day free / 200/day PRO atomically; read the cap from the HIGHEST-numbered migration defining it. Insert-first: `ai-proxy` inserts a placeholder BEFORE Gemini; on `food_text_daily_limit_reached` (P0001) return 429. Do NOT re-add a check-then-insert pre-check. | (relocated 2026-05-18 — see docs/diagnoses/INDEX.md, a local build: CLAUDE.md §4.1.5) |

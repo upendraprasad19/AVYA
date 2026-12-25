@@ -4,6 +4,7 @@ paths:
   - "exercise_selector.dart"
   - "goal_reps.dart"
   - "periodization_engine.dart"
+  - "plan_engine_flags.dart"
   - "plan_generator.dart"
   - "session_budget.dart"
   - "session_set_allocator.dart"

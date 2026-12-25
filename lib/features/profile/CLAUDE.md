@@ -65,7 +65,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 
 ## See also
 
-- `lib/features/auth/CLAUDE.md` — sign-out + cross-account guard.
+- `lib/features/auth/CLAUDE.md` — sign-out + cross-account guard; signing out itself: `lib/core/services/.claude/rules/sign-out.md`.
 - `lib/features/onboarding/CLAUDE.md` — initial profile capture.
 - `docs/architecture/subscription.md` — PRO gate pattern.
 - `docs/architecture/payment.md` — Razorpay + delete-account DPDP flow.

@@ -3,6 +3,8 @@ paths:
   - "cardio_finisher.dart"
   - "finisher_safety.dart"
   - "finisher_show_context.dart"
+  - "models.dart"
+  - "plan_engine_flags.dart"
   - "plan_generator.dart"
   - "warmup_cooldown.dart"
 ---

@@ -4,6 +4,7 @@ paths:
   - "_shared/embeddings.ts"
   - "_shared/memory_retrieval.ts"
   - "_shared/snapshot_merge.ts"
+  - "ai-proxy/index.ts"
   - "rolling-context/**"
 ---
 

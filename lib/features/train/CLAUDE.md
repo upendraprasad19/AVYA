@@ -66,18 +66,6 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 | `cardio` | Duration (decimal min, stored as seconds — `cardioMinutesToSeconds`, OI-389 D2) + Distance (km) |
 | `distance` | Distance + load |
 
-### SoT concepts owned here
-
-| Concept | Writer | Reader |
-|---|---|---|
-
-## Common pitfalls
-
-| Pitfall | How to avoid | Source |
-|---|---|---|
-
-## Compact top of screen (2026-11-01, founder call)
-
 ## Tests pinning the rules here
 
 - `test/contracts/`: `exercise_logs_read_path_writer_to_reader_test`, `exlog_key_canonical_test`, `exlog_migrator_handles_rogue_shapes_test`, `edit_log_field_normalization_test`, `edit_log_id_injection_test`, `edit_workout_log_sets_field_contract_test`, `exercise_personal_records_writer_to_reader_test`, `custom_exercise_writer_to_reader_test`, `workout_completion_status_writer_to_reader_test`, `workout_templates_writer_to_reader_test`, `duration_seconds_aggregate_populated_test`, `coaching_content_test`, `hold_week_labels_test` (also `phaseRoman`/`isFutureUngeneratedPhase`/`futurePhaseUnlockCopy`), `train_phase_lock_empty_state_test`.

@@ -71,7 +71,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 
 Items marked (D) have full narrative in `docs/architecture/plan-engine-detail.md`.
 
-Pipeline stages:
+Pipeline stages (0 and 5 stand in `.claude/rules/progression.md`, 7 and 8 in `finishers.md`):
 1. **Split Resolver** → `MuscleSlotDay[]` with granular muscle slots per day (8-10 P1-P5 slots per day, ordered by priority)
 2. **Volume Filter** → keeps every split slot (the fixed-count `targetCount` table was deleted by the B2 flip, 2026-11-02); only the deload rule remains (priority-1 slots). The session set budget decides how many slots a day has time for
 3. **Exercise Selector** → the core-list pool, then the thin-day top-up (the pool never crosses movement patterns; the top-up does)

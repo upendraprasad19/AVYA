@@ -318,7 +318,7 @@ _Moved verbatim from `supabase/functions/CLAUDE.md` (context-lean batch 2026-09-
 
 ## clean-orphan-media: the three-state PRO recheck (OI-321, 2026-10-11)
 
-_Detail for the `clean_orphan_media_pro_recheck` row and the "helper's fail-safe direction" pitfall in `supabase/functions/CLAUDE.md`. Diagnose: `docs/diagnoses/2026-10-11-clean-orphan-media-unreadable-pro-check-f0b6d8.md`._
+_Detail for the `clean_orphan_media_pro_recheck` row (`supabase/functions/.claude/rules/media.md`) and the "helper's fail-safe direction" pitfall (`supabase/functions/CLAUDE.md`). Diagnose: `docs/diagnoses/2026-10-11-clean-orphan-media-unreadable-pro-check-f0b6d8.md`._
 
 **The defect.** The cron's per-object recheck was `.select('end_date')...maybeSingle()` keeping only `data`. `.maybeSingle()` over two unexpired active rows (an ordinary renewal) answers PGRST116 with `data: null`, and any read failure also leaves `data` null; both read "free", and the next line removed the object. A direct recurrence of f2b9d4 (`ai-proxy` `checkPro`), and bug class 2.49 (an error fallback picks the destructive default).
 

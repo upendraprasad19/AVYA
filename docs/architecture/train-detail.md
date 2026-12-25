@@ -49,7 +49,7 @@ _Moved verbatim from `lib/features/train/CLAUDE.md` (original lines 67-67, conte
 
 ## SoT row: week_character_display (was phase_arc_display)
 
-_The "THIS PHASE" strip, `phaseArcProvider` and both kill switches were removed 2026-11-02 (train-header-b2); the concept lives on as `week_character_display` (see `lib/features/train/CLAUDE.md`). The original full row is in git history before that date._
+_The "THIS PHASE" strip, `phaseArcProvider` and both kill switches were removed 2026-11-02 (train-header-b2); the concept lives on as `week_character_display` (see `lib/features/train/.claude/rules/train-screen.md`). The original full row is in git history before that date._
 
 ## SoT row: session_detraining_cut (full)
 

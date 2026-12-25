@@ -88,13 +88,19 @@ The last four, together in one pull request (branch `last-rules-by-topic`, 2026-
 
 | Folder | Before | `CLAUDE.md` now | Topics | Median load per code file | Largest load |
 |---|---|---|---|---|---|
-| `supabase/functions` | 107,635 | 18,096 | 16 | 30 KB | 65 KB (`weekly-report/index.ts`), 62 KB (`ai-proxy/index.ts`) |
-| `profile` | 86,576 | 6,484 | 13 | 12 KB | 49 KB (`profile_provider.dart`) |
-| `train` | 56,787 | 7,270 | 10 | 14 KB | 66 KB (`train_provider.dart`, every topic) |
-| `plan_engine` | 50,774 | 7,363 | 6 | 18 KB | 53 KB (`exercise_selector.dart`) |
+| `supabase/functions` | 107,635 | 18,751 | 16 | 30 KB | 66 KB (`weekly-report/index.ts`), 66 KB (`ai-proxy/index.ts`) |
+| `profile` | 86,576 | 6,551 | 13 | 12 KB | 49 KB (`profile_provider.dart`) |
+| `train` | 56,787 | 7,072 | 10 | 14 KB | 66 KB (`train_provider.dart`, every topic) |
+| `plan_engine` | 50,774 | 7,440 | 6 | 23 KB | 56 KB (`plan_generator.dart`, `plan_engine_flags.dart`: every topic) |
 
 Four agents proposed the split, one per file, each checked by the script of "Nothing lost"; the coordinator read them, checked every claimed wrong name in the code and wrote the files.
 Three changes to the test: `index.ts` and `logic.ts` name a file only with their folder (every function has one); a Deno test beside its code needs no topic; the head of a table is known by the line under it.
+After its first review: a name with a hyphen (every function has one) or written from the root of the repository counts; the last row counts without a line end; a table without a row and a heading without a word are faults.
+"Every old line in exactly one new file" had not seen that a table head stood twice and that one sentence had lost its middle line to the general file. The split script now refuses a table head as a line of a topic, a paragraph that goes to
+two files, and leaves no empty table or heading behind.
+The index names the functions of each topic beside its concepts.
+
+The same pull request closes three issues whose work is switched on, read again on 2026-12-25: OI-705 (the suggestion cards), OI-706 (the calorie and water loop), OI-707 (the training loop); OI-709 says what it still waits for.
 
 The `paths` are the files a topic's text names (by the test's own rule) plus the files that use two or more of the names it explains, each looked at once.
 `nutrition` and `home` join the size check (`kTrackedArtifacts`, the pinned list of its test, a baseline).
@@ -136,4 +142,10 @@ The last four files, the only words changed besides "above" and "below" that cro
 - `profile`: `profile_screen.dart` is `screens/profile/screen.dart`; `_ownLogsAreBack` is `ownLogsAreBack`; the write service calls `syncProfileNow`; the equipment lines of `sync_profile.dart`; `SubmissionsRepository`;
   what is refreshed after Edit Profile (`invalidateProfileDerivedSurfaces`; the row named two providers that do not exist and one that is not refreshed); the name of the sign-up date test.
 - `train`: `train_screen.dart`, `active_workout_screen.dart`, `roadmap_screen.dart`, `preview_screen.dart` and `exercise_set_row.dart` are the files that exist; the line of `upsertScheduled`; the name of the completion test.
+  Since the first review also: the reader `train_screen` in three rows is `screens/train/screen.dart`.
 - `plan_engine`: the file of `detrainingFactorForGap`; two line numbers; the switches of the triggered deload are `disable_*`; the test of the goal, equipment and days contract is `generator_golden_test.dart`.
+- `supabase/functions` also: the words that `vision_analysis_daily_cap_test` pins; a heading of its own for the rule about who is PRO, which stood under `consume-day-swap`. New: one line in `push` that points to the rule of `notification_preferences`.
+
+The last four, round 1 (2026-12-26, on 2d0b9af49, CI green): 3 P2, 8 P3. Fixed: the torn table and sentence of `ai-proxy`; the test's blindness for a hyphen; `plan_engine_flags.dart` loads every topic whose switches it declares, `plan_generator.dart`
+and `models.dart` the topics whose fields they hold, `ai-proxy/index.ts` the chat archive; fourteen pointers in other files; a test named in `functionality-flow.md` that does not exist. Not taken: splitting `progress-ports` and `photo-timeline` further
+(both under the limit; each port is used by several of the others), moving four short pitfalls out of the general file (each binds more than one function: the cron key, the bot token, the client's error on a 409, the tier).

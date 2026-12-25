@@ -111,7 +111,6 @@ const _generalOnly = <String, Map<String, String>>{
     '_shared/gemini_fake_fetch.ts': 'for tests',
     '_shared/ist_date.ts': 'its rule is in CLAUDE.md (IST)',
     '_shared/like_escape.ts': 'no topic rule names it',
-    '_shared/notification_prefs.ts': 'no topic rule names it',
     '_shared/postgrest_fake_fetch.ts': 'for tests',
     '_shared/pr_count.ts': 'no topic rule names it',
     '_shared/quota_refund.ts': 'no topic rule names it',
@@ -176,9 +175,7 @@ const _mentionOnly = <String, Map<String, String>>{
     'training-facts.md/services/workout_completion_bookkeeping.dart': 'named as a moment in time',
   },
   'lib/shared/repositories/plan_engine': {
-    'plan_engine_flags.dart': 'only declares the switches the rules name',
     'models.dart': 'data classes',
-    'selection.md/plan_generator.dart': 'a parameter in passing; five other topics load there',
     'allocator.md/volume_filter.dart': 'said only to keep every slot',
     'progression.md/sequencing_engine.dart': 'named to define the lead; the rule is in allocator',
     'finishers.md/session_budget.dart': 'a field in passing',
@@ -205,7 +202,9 @@ const _maxTopicChars = 25000;
 const _entryFiles = {'index.ts', 'logic.ts'};
 
 class RuleFolder {
-  RuleFolder(this.code, this.claudeMd, this.topics);
+  RuleFolder(this.path, this.code, this.claudeMd, this.topics);
+
+  final String path;
 
   /// Path relative to the folder -> source.
   final Map<String, String> code;
@@ -252,6 +251,37 @@ Set<String> declaredNames(String source) {
   return out;
 }
 
+final _separator = RegExp(r'^\|[-:| ]+\|$');
+
+/// The first cell of every table row. The row over a `|---|` line is the head of its table.
+List<String> _rowsOf(String text) {
+  final lines = text.split('\n');
+  return [
+    for (var i = 0; i < lines.length; i++)
+      if (lines[i].startsWith('| ') && !(i + 1 < lines.length && _separator.hasMatch(lines[i + 1])))
+        lines[i].substring(2).split(' | ').first,
+  ];
+}
+
+/// What a moved rule leaves behind when only half of it went: a table without a row, a heading without a word.
+List<String> _hollowPlaces(String name, String text) {
+  final out = <String>[];
+  final lines = text.split('\n').where((l) => l.trim().isNotEmpty).toList();
+  int level(String l) => RegExp(r'^#+(?= )').firstMatch(l)?.group(0)!.length ?? 0;
+  var fenced = false;
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i].startsWith('```')) fenced = !fenced;
+    if (fenced) continue;
+    final next = i + 1 < lines.length ? lines[i + 1] : '';
+    final head = i + 2 < lines.length && _separator.hasMatch(lines[i + 2]);
+    if (_separator.hasMatch(lines[i]) && (!next.startsWith('|') || head)) out.add('$name has a table without a row: ${lines[i - 1]}');
+    if (level(lines[i]) > 1 && (next.isEmpty || (level(next) > 0 && level(next) <= level(lines[i])))) {
+      out.add('$name has a heading without a word: ${lines[i]}');
+    }
+  }
+  return out;
+}
+
 List<String> problemsOf(RuleFolder f,
     {Map<String, String> generalOnly = const {}, Map<String, String> mentionOnly = const {}}) {
   final out = <String>[];
@@ -285,10 +315,10 @@ List<String> problemsOf(RuleFolder f,
     }
     final body = text.substring(text.indexOf('\n---\n') + 1);
     final needed = <String, String>{};
-    for (final m in RegExp(r'[\w/]+\.(?:dart|ts)\b').allMatches(body)) {
+    for (final m in RegExp(r'[\w/.-]+\.(?:dart|ts)\b').allMatches(body)) {
       final name = m.group(0)!;
       for (final c in f.code.keys) {
-        if (c == name || (!name.contains('/') && !_entryFiles.contains(name) && c.endsWith('/$name'))) {
+        if (c == name || name == '${f.path}/$c' || (!name.contains('/') && !_entryFiles.contains(name) && c.endsWith('/$name'))) {
           needed[c] = name;
         }
       }
@@ -314,14 +344,13 @@ List<String> problemsOf(RuleFolder f,
         .split('\n')
         .firstWhere((l) => l.startsWith('| `.claude/rules/$topic` |'), orElse: () => '');
     if (own.isEmpty) out.add('CLAUDE.md does not list $topic');
-    // The row over a `|---|` line is the head of its table.
-    for (final row in RegExp(r'^\| (.+?) \| .*\n(?!\|[-:| ]+\|\n)', multiLine: true).allMatches(body)) {
-      final cell = row.group(1)!;
+    for (final cell in _rowsOf(body)) {
       final names = RegExp(r'`([a-z]+(?:_[a-z]+)+)`').allMatches(cell).map((m) => m.group(1)!).toList();
       for (final n in names.isEmpty ? [cell] : names) {
         if (!own.contains(n)) out.add('the index does not name "$n" of $topic');
       }
     }
+    out.addAll(_hollowPlaces(topic, body));
     var inTests = false;
     for (final line in body.split('\n')) {
       if (line.startsWith('## ')) inTests = line.contains('Tests');
@@ -334,6 +363,7 @@ List<String> problemsOf(RuleFolder f,
     }
     if (text.length > _maxTopicChars) out.add('$topic has ${text.length} characters');
   });
+  out.addAll(_hollowPlaces('CLAUDE.md', f.claudeMd));
   for (final k in mentionOnly.keys) {
     if (!usedExceptions.contains(k)) out.add('exception is not needed: $k');
   }
@@ -361,6 +391,7 @@ Map<String, RuleFolder> readRuleFolders() {
         if (rel.endsWith('.dart') || rel.endsWith('.ts') || rel.endsWith('.sql')) code[rel] = c.readAsStringSync();
       }
       out[_slash(folder.path)] = RuleFolder(
+        _slash(folder.path),
         code,
         File('${base}CLAUDE.md').readAsStringSync(),
         {
@@ -380,6 +411,7 @@ RuleFolder _fixture({
   String index = '| `.claude/rules/one.md` | alpha |\n',
 }) =>
     RuleFolder(
+      'lib/x',
       {'a.dart': 'void alphaWriter() {}\n', 'sub/b.dart': 'class BetaReader {}\n', ...extraCode},
       index,
       {'one.md': '---\npaths:\n$paths---\n\n# One\n\n$body\n'},
@@ -428,6 +460,13 @@ void main() {
       expect(problemsOf(_fixture(body: 'See `fn/index.ts`.', extraCode: code('index.ts')), generalOnly: general),
           ['one.md names "fn/index.ts" of fn/index.ts, which does not load it']);
     });
+    test('a name with a hyphen, and one written from the root of the repository', () {
+      const file = 'my-fn/index.ts';
+      List<String> of(String body) => problemsOf(_fixture(body: body, extraCode: {file: ''}), generalOnly: {file: 'why'});
+      expect(of('See `$file`.'), ['one.md names "$file" of $file, which does not load it']);
+      expect(of('See `lib/x/$file:12`.'), ['one.md names "lib/x/$file" of $file, which does not load it']);
+      expect(of('See `lib/y/$file` and `fn/index.ts`.'), isEmpty);
+    });
     test('a rule names a function, not the file', () {
       final f = _fixture(body: 'Call `Gamma.gammaWriter()` first.', extraCode: {
         'c.dart': 'class Gamma {\n  Future<Map<String, int>> gammaWriter(int x) async {}\n}\n',
@@ -459,6 +498,21 @@ void main() {
     test('the head of a table is no row, whatever it says', () {
       const table = '| Function | Model |\n|---|---|\n| `other_concept` | x |\n';
       expect(problemsOf(_fixture(body: table)), ['the index does not name "other_concept" of one.md']);
+    });
+    test('the last row counts too, without a line end after it', () {
+      final f = _fixture();
+      f.topics['one.md'] = '${f.topics['one.md']!}| `last_concept` | x |';
+      expect(problemsOf(f), ['the index does not name "last_concept" of one.md']);
+    });
+    test('half of a moved table or section', () {
+      const head = '| Function | Model |\n|---|---|\n';
+      expect(problemsOf(_fixture(body: '$head$head| alpha | x |')), ['one.md has a table without a row: | Function | Model |']);
+      expect(problemsOf(_fixture(body: '$head\nText.')), ['one.md has a table without a row: | Function | Model |']);
+      expect(problemsOf(_fixture(body: '## Gone\n\n## Here\n\nText.')), ['one.md has a heading without a word: ## Gone']);
+      expect(problemsOf(_fixture(body: '## Here\n\n### Deeper\n\nText.')), isEmpty);
+      expect(problemsOf(_fixture(body: '```bash\n## a comment\n## another\n```')), isEmpty);
+      expect(problemsOf(_fixture(index: '| `.claude/rules/one.md` | alpha |\n\n## Gone\n')),
+          ['CLAUDE.md has a heading without a word: ## Gone']);
     });
     test('a name that stands elsewhere in CLAUDE.md, not in the row of its topic', () {
       const index = '| `.claude/rules/one.md` | alpha |\n\n- `some_concept_test.dart`\n';

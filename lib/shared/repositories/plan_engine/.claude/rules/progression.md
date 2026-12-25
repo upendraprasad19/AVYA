@@ -8,6 +8,7 @@ paths:
   - "models.dart"
   - "next_load.dart"
   - "periodization_engine.dart"
+  - "plan_engine_flags.dart"
   - "plan_generator.dart"
   - "plateau_scan.dart"
   - "progression_resolver.dart"

@@ -2,7 +2,9 @@
 paths:
   - "budget_muscle_groups.dart"
   - "exercise_selector.dart"
+  - "models.dart"
   - "periodization_engine.dart"
+  - "plan_engine_flags.dart"
   - "plan_generator.dart"
   - "sequencing_engine.dart"
   - "session_budget.dart"
