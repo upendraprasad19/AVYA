@@ -719,9 +719,12 @@ jobs:
             --dart-define=SUPABASE_TEST_EMAIL="$SUPABASE_TEST_EMAIL" \
             --dart-define=SUPABASE_TEST_PASSWORD="$SUPABASE_TEST_PASSWORD"
           python3 scripts/ci/check_test_report.py /tmp/functions.json 29
-      # Scale phase 4a-1. Last: it adds users and rows of its own.
+      # Scale phase 4a-1. From here on: checks that add users and rows of their own.
       - name: The reload in one statement returns what the reads return
         run: bash scripts/ci/local_supabase.sh bundle
+      # OI-752. The sign-in service deletes under its own role: only this shows that every table lets a user go.
+      - name: An account with a row in every table can be deleted
+        run: bash scripts/ci/local_supabase.sh delete
 
   # ── Build Gate: Verify APK compiles ─────────────────────────────
   # Catches compile errors that flutter analyze misses (template issues,

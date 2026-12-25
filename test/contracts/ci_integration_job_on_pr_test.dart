@@ -48,6 +48,7 @@ List<String> localJobProblems(String workflow) {
     'check_test_report.py /tmp/supabase.json 38',
     'flutter test test/edge_functions/ ',
     'check_test_report.py /tmp/functions.json 29',
+    'local_supabase.sh delete',
   ].map(job.indexOf).toList();
   for (var i = 0; i < order.length; i++) {
     if (order[i] < 0 || (i > 0 && order[i] < order[i - 1])) {
@@ -61,6 +62,7 @@ List<String> localJobProblems(String workflow) {
     'compare',
     'migrate',
     r'user >> "$GITHUB_ENV"',
+    'delete',
   ]) {
     if (!job.contains('        run: bash scripts/ci/local_supabase.sh $line\n')) problems.add('[line]');
   }
@@ -104,13 +106,15 @@ void main() {
       '[soft]': ('python3 scripts/ci/check_test_report.py /tmp/supabase.json 38', 'python3 scripts/ci/check_test_report.py /tmp/supabase.json 38 || true'),
       '[line]': ('local_supabase.sh compare\n', 'local_supabase.sh compare | cat\n'),
       '[order]': ('        run: bash scripts/ci/local_supabase.sh compare\n', '        run: echo no\n'),
+      '[line] ': ('        run: bash scripts/ci/local_supabase.sh delete\n', '        run: bash scripts/ci/local_supabase.sh delete | cat\n'),
+      '[order] ': ('        run: bash scripts/ci/local_supabase.sh delete\n', '        run: echo no\n'),
       '[require]': ('            --dart-define=REQUIRE_SUPABASE_TESTS=true \\\n            --dart-define=SUPABASE_URL="\$SUPABASE_URL" \\\n', '            --dart-define=SUPABASE_URL="\$SUPABASE_URL" \\\n'),
       '[concurrency]': ('--concurrency=1 --reporter expanded --file-reporter json:/tmp/supabase.json', '--reporter expanded --file-reporter json:/tmp/supabase.json'),
     };
     mutants.forEach((token, change) {
       test('a broken copy is caught: $token', () {
         expect(workflow, contains(change.$1), reason: 'the mutation must apply');
-        expect(localJobProblems(workflow.replaceFirst(change.$1, change.$2)), contains(token));
+        expect(localJobProblems(workflow.replaceFirst(change.$1, change.$2)), contains(token.trim()));
       });
     });
   });

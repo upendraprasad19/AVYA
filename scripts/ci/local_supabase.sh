@@ -6,6 +6,7 @@
 #                               check the columns against backups/live_schema_columns.json
 #                               (and supabase/local/drafts/, see there)
 #   local_supabase.sh bundle    the reload in one statement against its reads (restore_bundle_check.py)
+#   local_supabase.sh delete    an account with a row in every table can be deleted (delete_account_check.py)
 #   local_supabase.sh user      create the QA user and print KEY=value lines for the tests
 # Holds no live secret and needs no login.
 set -euo pipefail
@@ -100,13 +101,25 @@ print("every column in live_schema_columns.json is here")
 PY
 }
 
+# last_lines <part>...: for a red check, what the services said last
+last_lines() {
+  local part
+  for part in "$@"; do
+    echo "== the last lines of $part"; docker logs --tail 25 "supabase_${part}_avya-ci" 2>&1 | cut -c1-300 | grep -viE 'key|secret|eyJ' || true
+  done
+}
+
 bundle() {
   eval "$(cd "$WORK" && supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
   python3 "$ROOT/scripts/ci/restore_bundle_check.py" "$API_URL" "$ANON_KEY" "$SERVICE_ROLE_KEY" "$ADMIN" && return 0
-  local part
-  for part in rest db edge_runtime; do
-    echo "== the last lines of $part"; docker logs --tail 25 "supabase_${part}_avya-ci" 2>&1 | cut -c1-300 | grep -viE 'key|secret|eyJ' || true
-  done
+  last_lines rest db edge_runtime
+  return 1
+}
+
+delete() {
+  eval "$(cd "$WORK" && supabase status -o env 2>/dev/null | grep -E '^(API_URL|SERVICE_ROLE_KEY)=')"
+  python3 "$ROOT/scripts/ci/delete_account_check.py" "$API_URL/auth/v1" "$SERVICE_ROLE_KEY" "$ADMIN" && return 0
+  last_lines db auth
   return 1
 }
 
