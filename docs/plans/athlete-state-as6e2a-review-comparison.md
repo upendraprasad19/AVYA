@@ -54,6 +54,8 @@ Sets stay in kilograms, as everywhere in a review.
 - A4 `progressReviewListProvider` asks each time the page opens, again for another account and after a flag that went, and never with a flag. It keeps nothing. Whose facts they are needs no second look: `ownLogsAreBack` gives them only when the open boxes are of whoever is signed in.
 - A5 The page `/profile/progress-review/all` (`progress_review_list_screen.dart`): one row a review with its day, the newest 24 (two years), one open at a time, drawn by `ReviewDocView`, which was taken out of the review's own screen unchanged. It shows all stored ones, the newest too: nobody has to work out on two sides which one is left out.
 
+**Also in this pull request, one sentence for the coach** (`_shared/captains_log_prompt.ts`): the app sends four entries of the Captain's Log, the text explained three. USUAL FOODS is a habit, not today's meals. Found by the code review of `flip-coach-reads-log`, whose own half is the app's; this one goes live with the deploy of `ai-proxy` that stands before it.
+
 **Not changed:** when a review can be written, what it reads, the free one, the safety rule, the paywall, the first review.
 
 ## 4. What is left of OI-300 after this
