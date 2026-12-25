@@ -29,8 +29,8 @@ Programme: Captain's Log, wave 2 (`docs/superpowers/specs/2026-12-19-athlete-sta
 
 ## 2. Facts (`main` at 6bddf9dd7 with the three switch-ons before this one)
 - S1 `ProposalsFlag.enabled` is read in 13 places: the four mounts (Home, the log twice, under a review), the coach's reply and its chat request, the sentence of the free review, the decision log (record; send and read, twice), `chosenTrainingDays`, `putLastExercises`, `acceptedVolumeSteps`, and inside the switches of the calorie cards and the training time. `LearnedDietPlanFlag` in 6, `learnedVolumeStepEnabled` in 1 besides the panel. The panel, in debug builds only, is the one writer.
-- S2 Every rule asks PRO first (`_mayAsk`: `availableTo`, then whether the account's rows are on this phone), so a free user's logs are not walked.
-- S3 An accept is an event of `user_proposal_decisions` and travels between a user's phones. What it does is read from that log when a plan is built, never copied. PRO is asked of the server again at the tap (`gateAndVerify`); a no is never gated.
+- S2 Every rule asks PRO first (`_mayAsk`: `availableTo`, then whether the account's rows are on this phone), so a free user's logs are not walked. The stored sessions (swaps, sets left out, when a workout began) come back by a read of their own, once per phone: the cards that count from them alone, shorter workouts, a lift always swapped out and the training time, wait for its end too (`ownSessionsAreBack`; code review, finding 1). One set fewer needs no such wait: a logged day without a stored session already keeps its card away.
+- S3 An accept is an event of `user_proposal_decisions` and travels between a user's phones. What it does is read from that log when a plan is built, never copied. PRO is asked again at the tap (`gateAndVerify`), from what the phone knows: `weekly_check` is a local check by design (`app_constants.dart`), because a card costs the server nothing; a no is never gated.
 - S4 A debug build raised one test card, "Test suggestion". Every Home of a debug build would now show it.
 - S5 The two food cards know only the curated diet plan. `LearnedDietPlanFlag` was off with the legacy generator (`disable_curated_diet_plan`), and so must they be.
 
@@ -41,7 +41,7 @@ Programme: Captain's Log, wave 2 (`docs/superpowers/specs/2026-12-19-athlete-sta
 **P4** The test card goes: its rule and its two sentences. Its code stays in the enum, because the table and the store refuse it by name and the tests use it.
 **P5** One sentence is reworded, as the founder's page says: "you did 38 of 60 planned sets for shoulders".
 **P6 One card a day on Home** (review 1, F3). `answeredAnyOn` (`proposal_engine.dart`): Home's mount (`oneADay: true`) draws nothing on a day the user answered any card, on this phone or another. Without it somebody with a long log is asked five times in a row. Home and the coach read one provider, `homeProposalProvider`: the coach says "The card is on your Home screen", and that must stay true (its own switch is still off). When it is told of none, it now sends the user to the Captain's Log, not to Home, which may show none that day.
-**P7 A new phone** (review 1, F2). A next phase that is built right after a restore (`ensureProPhaseAfterRestore`) first waits for the first read of the decisions (`firstReadOfProposalDecisions`, 5 seconds at most, nothing at all once this phone has read them), because accepted days, sets and lifts shape it. Before, the restore sent that read without waiting. The wait stands before the lock of the phase advance (the phase reconciler of the restore screen gives up after two seconds of that lock), Home says during it that the phase is being built (the signal of OI-646; found by `phase_build_running_signal_test.dart`), and an account that changed meanwhile ends it. The restore's own read, usually still on its way, is waited for and not asked for twice. The button of the "Phase complete" card, the one other build that can start in those seconds, waits in the same way.
+**P7 A new phone** (review 1, F2). A next phase that is built right after a restore (`ensureProPhaseAfterRestore`) first waits for the first read of the decisions (`firstReadOfProposalDecisions`, 5 seconds at most, nothing at all once this phone has read them), because accepted days, sets and lifts shape it. Before, the restore sent that read without waiting. The wait stands before the lock of the phase advance (the phase reconciler of the restore screen gives up after two seconds of that lock), Home says during it that the phase is being built (the signal of OI-646; found by `phase_build_running_signal_test.dart`), and an account that changed meanwhile ends it. The restore's own read, usually still on its way, is waited for and not asked for twice. The button of the "Phase complete" card, the one other build that can start in those seconds after a sign-in, waits in the same way.
 **Not changed:** a bar, a wait, who gets what, the look of a card, the coach (`enable_coach_athlete_state`) and the Progress Review.
 
 ## 4. Tests
@@ -55,6 +55,7 @@ The three ledger entries to `resolved:` with the review record, and the ORDER li
 ## 6. Risks and the way back
 - **Work on the phone.** Measured 2026-12-24 on the VPS (debug build, median). With PRO, all rules on Home's first look: 20 ms at 90 days of logs, 13 ms at a year, 32 ms at two years; with 36 workouts of twelve weeks stored as the app stores them 11 ms, of which the four training cards 4 ms. After a workout 4 to 8 ms. The very first read in a cold process 326 ms, warm-up of the debug build included. Free: about 1.3 ms. A phone's release build was not measured.
 - **Requests.** One read of `user_proposal_decisions` per daily sweep and per restore, for everyone, free too; one send and one read per tap; at launch only while an answer is owed or this phone has never read. Each read takes all of a user's rows: a few a month at one card a day. The first launch after the merge reads once. A next phase built on a phone where that read has never worked asks again, up to 5 seconds each time. A failed read is reported like every failed sync.
+- **The start screen's own pass** builds an expired phase too, before the restore. It does not wait: on a phone that was opened before, the answers are there. Only where every earlier read failed is that phase built without them; the next one has them.
 - **The other builds** (graduation, the coach's rebuild, a hold week, Edit Profile, Train's repair of a missing plan, a new diet plan) do not wait for the first read of a new phone. Each but the repair needs several taps, by when the read, about a second, is there; offline it is not, and the plan is built without the accepts.
 - **What counts as an answer for the day** is any tap but TURN ON: NOT NOW, TURN OFF on the Diet Plan and the way back to the formula hide Home's card until tomorrow too. On a phone whose clock is a day ahead the limit does not hold once the answer is synced.
 - **The coach** says "on your Home screen" of the card that stood there when the message was sent. If the user answers another one before the reply, Home shows none that day; the card stands under the reply all the same.
@@ -124,3 +125,17 @@ After review 2: eight breaks of its answers. The first read: asks for a second o
 | F10 P3 requests | section 6 and `sync.md` |
 | F11, F12 P3 weaker tests | six cases ask for another real card; the stored days that are no choice are asked again without an accept |
 | F13 P3 wording | corrected |
+
+## 10. The code review (one seat without context, 2026-12-25): 0 P0, 0 P1, 1 P2, 7 P3; 14 breaks of its own, one not caught
+| Point | What was done |
+|---|---|
+| 1 P2 three cards could count from a part of the stored sessions on a new phone | they wait for the end of that read, and come without another start of the app (S2); a new-phone case for each. For the fourth, one set fewer, the point does not hold: `muscleDoneShort` leaves out a muscle with a logged day that has no stored session |
+| 2 P3 PRO "of the server" at the tap | S3 corrected |
+| 3 P3 the start screen's own phase build | named in section 6, with the reason |
+| 4 P3 a retired name in a CLAUDE.md | corrected |
+| 5 P3 an answer dated after today was not pinned | pinned |
+| 6 P3 the pin of the test code knew one spelling | it asks for every place that names the code |
+| 7 P3 a range in the registry | corrected |
+| 8 P3 the record and the ledger | filled in with this review |
+
+Eight breaks of the answers, each applied alone in a copy: each of the three cards without the wait, the wait without its end, a marker of an older shape, the wait without the restore's own guard, an answer of tomorrow taken as today's, the test code named in a rule. All eight are caught (the last one did not compile as first written and was written again).

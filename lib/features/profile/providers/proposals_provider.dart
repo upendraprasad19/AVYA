@@ -89,7 +89,15 @@ final proposalCandidatesProvider =
 /// Whether a rule over the user's own logs may raise [code] now. A free user's
 /// logs are not walked for a card they cannot get.
 bool _mayAsk(Ref ref, ProposalCode code) =>
-    availableTo(code, ref.watch(cardRightsProvider)) && ownLogsAreBack(ref);
+    availableTo(code, ref.watch(cardRightsProvider)) &&
+    (_fromSessions.contains(code)
+        ? ownSessionsAreBack(ref)
+        : ownLogsAreBack(ref));
+
+/// The rules that count from the stored sessions alone. T3 reads them too and
+/// asks more: no card for a muscle with a logged day that has no stored session
+/// (`muscleDoneShort`).
+const _fromSessions = {ProposalCode.t2, ProposalCode.t4, ProposalCode.r1};
 
 /// The required places of a day that the usual foods must fill at once before
 /// the card comes: from four on a plan holds 1.25 to 5.3 times as many of them

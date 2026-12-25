@@ -7824,7 +7824,8 @@ concepts:
         notes: |
           AS5b-2, AS6e-1c: a suggestion that counts the user's logs is not raised,
           and no Progress Review is asked for, before those logs are on this
-          phone, so half a history is never judged.
+          phone, so half a history is never judged. ownSessionsAreBack adds the marker
+          workoutBox['cloud_restored_session_changes'] for the cards that count from the stored sessions alone (T2, T4, R1).
       - file: lib/features/profile/providers/progress_review_news_provider.dart
         line_range: 1-9999
         method: ProgressReviewNewsNotifier._mayTouch
@@ -7918,7 +7919,7 @@ concepts:
         method: nextPhaseStartDate
         notes: delegates to phaseStartAfterGap (gapStart false = the original rule, used by the graduation unlock).
       - file: lib/shared/services/pro_phase_advance.dart
-        line_range: 289-433
+        line_range: 290-434
         method: _runAdvanceWith
         notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~943-948 (`runGraduationPhaseAdvance`).
       - file: lib/core/services/streak_progress_service.dart
@@ -16896,7 +16897,7 @@ concepts:
       enforced at merge.
     writers:
       - file: docs/blast_radius.yaml
-        line_range: 39-731
+        line_range: 39-730
         method: paths list (declaration order, first match wins)
         notes: |
           THE canonical writer. Exact-path rules must be declared ABOVE the
@@ -22076,7 +22077,7 @@ concepts:
         line_range: 325-556
         method: _buildExlogPushBundle (sends 'is_pr' from its required isPr argument)
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 3350-3409
+        line_range: 3348-3407
         method: _maybeFireExlogFollowUp / _runExlogFollowUp (the follow-up pass)
       - file: lib/features/train/services/exercise_pr_flags.dart
         line_range: 25-311
@@ -26911,7 +26912,8 @@ concepts:
         fields_read: [type, v, sessions]
         notes: >-
           a malformed value, another type or version reads as no sessions; an unreadable entry is skipped. No
-          screen reads the store; four cards do: liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2), recentStarts (R1), phaseSessions (AS5b-3; scan in test/contracts/session_changes_walks_and_scans_test.dart).
+          screen reads the store; four cards do, three of them (not muscleDoneShort) only once the restore's marker is set
+          (ownSessionsAreBack, own_logs_back.dart): liftsSwappedAway (AS5c-1), muscleDoneShort (AS5c-2), recentStarts (R1), phaseSessions (AS5b-3; scan in test/contracts/session_changes_walks_and_scans_test.dart).
       - file: lib/core/services/sync/sync_workout.dart
         line_range: 1-9999
         method: _syncSessionChanges

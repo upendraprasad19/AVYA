@@ -170,6 +170,8 @@ void main() {
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      await HiveService.instance.workoutBox
+          .put(kSessionChangesRestoredKey, kSessionChangesVersion);
       await HiveService.instance.exerciseBox.putAll({
         for (final r in library) r['id'] as String: r,
       });
@@ -379,6 +381,27 @@ void main() {
       expect(card(), isNull, reason: 'built for 60, 90 from the next phase');
       await build(1, 0);
       expect(card()!.key, 't2:90:60');
+    });
+
+    test('a new phone: no card from a part of the sessions; it comes with '
+        'the end of their own read, without another start', () async {
+      await workouts([0, 2, 4, 7, 9, 11]);
+      final box = HiveService.instance.workoutBox;
+      for (final notDone in [null, 0]) {
+        notDone == null
+            ? await box.delete(kSessionChangesRestoredKey)
+            : await box.put(kSessionChangesRestoredKey, notDone);
+        await c.pump();
+        c.invalidate(sessionLengthCandidateProvider);
+        final seen = <String?>[];
+        final sub = c.listen(sessionLengthCandidateProvider,
+            (_, p) => seen.add(p?.key), fireImmediately: true);
+        expect(seen, [null], reason: 'marker $notDone');
+        await box.put(kSessionChangesRestoredKey, kSessionChangesVersion);
+        await c.pump();
+        expect(seen, [null, 't2:60:45'], reason: 'marker $notDone');
+        sub.close();
+      }
     });
 
     test('signed out, another user, before the restore, or without PRO: '

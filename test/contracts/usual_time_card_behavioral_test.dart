@@ -145,6 +145,8 @@ void main() {
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      await HiveService.instance.workoutBox
+          .put(kSessionChangesRestoredKey, kSessionChangesVersion);
       await ReminderTimeFlag.debugSet(true);
       await ProposalDecisionStore.mergeCloudRows(const [],
           expectedOwner: kTestUserId);
@@ -287,6 +289,14 @@ void main() {
         await HiveService.instance.userBox
             .delete(NotificationPrefsRepository.hiveKey);
       }
+    });
+
+    test('none before the stored sessions were read back once', () async {
+      await HiveService.instance.workoutBox.delete(kSessionChangesRestoredKey);
+      expect(raised(), isNull);
+      await HiveService.instance.workoutBox
+          .put(kSessionChangesRestoredKey, kSessionChangesVersion);
+      expect(raised(), isNotNull);
     });
 
     test('the switch, signed out, another user, before the restore: none',

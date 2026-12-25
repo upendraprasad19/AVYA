@@ -88,6 +88,8 @@ void main() {
     SyncService.pausedForSimulation = true;
     HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
     SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+    await HiveService.instance.workoutBox
+        .put(kSessionChangesRestoredKey, kSessionChangesVersion);
     await HiveService.instance.exerciseBox.putAll({
       for (final r in library) r['id'] as String: r,
     });
@@ -266,13 +268,18 @@ void main() {
       final name =
           library.firstWhere((r) => r['id'] == 'E147')['name'] as String;
       final box = HiveService.instance.workoutBox;
+      Future<void> anew() async {
+        await box.clear();
+        await box.put(kSessionChangesRestoredKey, kSessionChangesVersion);
+      }
+
       // Apart: the logs of one direction would count as done days of the other.
       await swappedOut(('E147', name), [0, 2, 4], to: _sumo);
       expect(card(), isNull);
-      await box.clear();
+      await anew();
       await swappedOut(_sumo, [6, 8, 10], to: ('E147', name));
       expect(card(), isNull);
-      await box.clear();
+      await anew();
       await swappedOut(_sumo, [12, 14, 16]);
       expect(card()!.key, 't4:N14', reason: 'another lift is a swap');
     },
@@ -523,6 +530,18 @@ void main() {
     onDay(40);
     expect(card()!.key, 't4:E024', reason: 'the rule still holds');
     expect(open(), isNot(contains(ProposalCode.t4)));
+  });
+
+  test('nothing before the stored sessions were read back once', () async {
+    await swappedOut(_bench, [0, 2, 4]);
+    expect(card(), isNotNull);
+    await HiveService.instance.workoutBox.delete(kSessionChangesRestoredKey);
+    c.invalidate(swapAwayCandidateProvider);
+    expect(card(), isNull);
+    await HiveService.instance.workoutBox
+        .put(kSessionChangesRestoredKey, kSessionChangesVersion);
+    await c.pump();
+    expect(card(), isNotNull);
   });
 
   test('nothing before the restore of this run, signed out, or for another '

@@ -181,7 +181,17 @@ void main() {
   });
 
   test('no rule raises the code of the tests, in a debug build either', () {
+    // Where the code is refused, named and let through; a rule is none of them.
+    expect(_libFilesContaining('ProposalCode.fixture'), [
+      'lib/features/profile/services/proposal_catalogue.dart',
+      'lib/features/profile/services/proposal_decision_store.dart',
+      'lib/features/profile/services/proposal_name.dart',
+    ]);
     expect(
-        _libFilesContaining('code: ProposalCode.fixture'), isEmpty);
+        'ProposalCode.fixture'
+            .allMatches(
+                _src('lib/features/profile/services/proposal_catalogue.dart'))
+            .length,
+        2);
   });
 }

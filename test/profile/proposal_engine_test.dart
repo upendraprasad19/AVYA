@@ -150,6 +150,8 @@ void main() {
       expect(answeredAnyOn([d(n1, k, today)], today),
           k != ProposalDecisionKind.resume, reason: k.name);
       expect(answeredAnyOn([d(n1, k, back(1))], today), isFalse, reason: k.name);
+      // A day after today comes from a clock that was ahead: it says nothing.
+      expect(answeredAnyOn([d(n1, k, ahead(1))], today), isFalse, reason: k.name);
     }
     expect(
         answeredAnyOn([

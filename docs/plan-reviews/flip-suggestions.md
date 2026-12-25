@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/48230be83-review.md
 ---
 
 # Plan-review record: the switch-on of the suggestion cards (`enable_proposals`, `enable_learned_diet_plan`, `enable_learned_volume_step`)
@@ -17,3 +19,4 @@ verdict: converged
 **The merge waits** until the founder has had the Captain's Log on a phone (the page's order: a wave starts after the one before was seen there).
 
 **Live:** nothing on the server. One sentence of the coach's instructions changes in a shared file; the live function has it only with its next deploy, which needs its own go, and does not read it while the coach's own switch is off. A merge puts the cards live in the web app.
+**The code review** (one seat without context, `docs/reviews/48230be83-review.md`): 0 P0, 0 P1, 1 P2, 7 P3, 14 breaks of its own, one not caught. The P2: on a new phone three cards could count from a part of the stored sessions; they wait for that read now. All eight points are answered (plan, section 10).

@@ -210,7 +210,8 @@ bool get planWindowPinnedByAdvance =>
 /// and a phone reads them only after its restore. Waits for that first read, a
 /// few seconds at most; returns at once on a phone that has them. The two
 /// builds that can start in that stretch ask this first, before the lock: the
-/// ensure after a restore and the card's button.
+/// ensure after a restore and the card's button. The start screen's pass does
+/// not: it runs before the restore, on a phone that read them at an earlier start.
 Future<void> readAcceptsBeforePhaseBuild(String? uid) async {
   if (uid == null) return;
   await SyncService.instance.firstReadOfProposalDecisions(uid);

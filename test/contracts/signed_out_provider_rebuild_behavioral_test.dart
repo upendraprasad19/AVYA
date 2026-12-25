@@ -198,6 +198,7 @@ Future<void> _swappedAwayLift() async {
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
   await MigratedKey.write('isPro', true); // PRO cards
+  await _sessionsReadBack();
   await _profile({'fitness_experience': 'beginner'});
   await HiveService.instance.exerciseBox.put('E002', {
     'id': 'E002',
@@ -231,6 +232,7 @@ Future<void> _lastSetsNotDone() async {
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
   await MigratedKey.write('isPro', true); // PRO cards
+  await _sessionsReadBack();
   await _profile({'session_duration_minutes': 60});
   final start = DaySwapRules.addDays(_today, -20);
   await MigratedKey.write('plan_start_date', '${start}T00:00:00.000');
@@ -329,11 +331,16 @@ Future<void> _chestSetsNotDone() async {
   }
 }
 
+/// The stored sessions came back once on this phone.
+Future<void> _sessionsReadBack() => HiveService.instance.workoutBox
+    .put('cloud_restored_session_changes', 1);
+
 /// Five workouts begun at 6:45 PM and none in the profile.
 Future<void> _fiveEvenings() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
+  await _sessionsReadBack();
   await ReminderTimeFlag.debugSet(true);
   await _profile({});
   for (var back = 1; back <= 5; back++) {

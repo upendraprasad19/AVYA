@@ -325,7 +325,7 @@ resolved:
     branch: flip-suggestions
     build_commit: a702ef1a7
     build_date: 2026-12-22
-    flip_reviewed: false
+    flip_reviewed: true
     flip_commit: null
     flip_review_record: docs/plan-reviews/flip-suggestions.md
     note: >
@@ -337,7 +337,7 @@ resolved:
     branch: flip-suggestions
     build_commit: 1fb384bea
     build_date: 2026-12-23
-    flip_reviewed: false
+    flip_reviewed: true
     flip_commit: null
     flip_review_record: docs/plan-reviews/flip-suggestions.md
     note: >
@@ -347,7 +347,7 @@ resolved:
     branch: flip-suggestions
     build_commit: f050cb2e9
     build_date: 2026-12-23
-    flip_reviewed: false
+    flip_reviewed: true
     flip_commit: null
     flip_review_record: docs/plan-reviews/flip-suggestions.md
     note: >
