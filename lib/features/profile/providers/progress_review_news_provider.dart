@@ -14,7 +14,6 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import '../repositories/progress_review_repository.dart';
 import '../services/progress_review_answer.dart';
 import '../services/progress_review_findings.dart';
-import '../services/progress_review_flag.dart';
 import '../services/progress_review_view.dart';
 import '../services/review_news.dart';
 import 'card_rights_provider.dart';
@@ -41,10 +40,10 @@ class ProgressReviewNewsNotifier extends Notifier<bool> {
     return false;
   }
 
-  /// The switch, one account for this build, the token and the open boxes, and
+  /// One account for this build, the token and the open boxes, and
   /// that account's logs are back.
   bool get _mayTouch {
-    if (!ProgressReviewFlag.enabled || !ref.mounted) return false;
+    if (!ref.mounted) return false;
     if (_token != ref.read(authUserIdTokenProvider) ||
         _token != HiveUserSession.currentOwnerFullId) {
       return false;

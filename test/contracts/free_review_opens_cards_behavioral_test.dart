@@ -30,7 +30,6 @@ import 'package:icanbefitter/features/profile/repositories/progress_review_repos
 import 'package:icanbefitter/features/profile/services/free_review_window.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart';
-import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_view.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
@@ -126,7 +125,6 @@ void main() {
       setTestClockTo(DateTime.utc(2026, 12, 24, 6, 30));
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
-      await ProgressReviewFlag.debugSet(true);
       await MigratedKey.write('isPro', false);
       await ProposalDecisionStore.mergeCloudRows(const [],
           expectedOwner: kTestUserId);
@@ -215,7 +213,7 @@ void main() {
     });
 
     test('another account sees none of it; an old day in the shared box is '
-        'nobody\'s; the switch off: closed', () async {
+        'nobody\'s', () async {
       await say(ReviewStanding(done: true, review: _doc()));
       expect(open(), [_n1, _n3, _n4]);
       await HiveService.instance.userBox.flush();
@@ -229,9 +227,6 @@ void main() {
       await HiveUserSession.openForUser(kTestUserId);
       c.read(token.notifier).set(kTestUserId);
       expect(open(), [_n1, _n3, _n4]);
-      await ProgressReviewFlag.debugSet(false);
-      c.invalidate(freeReviewOnProvider);
-      expect(open(), [_n1]);
     });
 
     test('no open box, or a day that is none: closed', () async {

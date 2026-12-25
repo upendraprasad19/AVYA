@@ -5,7 +5,6 @@
 @Timeout(Duration(minutes: 5))
 library;
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -15,13 +14,11 @@ import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/router/app_router.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
-import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/progress_review_inputs_provider.dart';
 import 'package:icanbefitter/features/profile/providers/progress_review_provider.dart';
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/screens/profile/screen.dart';
 import 'package:icanbefitter/features/profile/screens/progress_review_screen.dart';
-import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/profile_row.dart';
 
 import '../helpers/one_forecast_fixture.dart';
@@ -40,7 +37,7 @@ void main() {
   rig.install();
 
   testWidgets('the last row opens the screen, and computes nothing before; the '
-      'Progress Review above it has its own switch', (tester) async {
+      'Progress Review stands above it', (tester) async {
     final profile = _routesNamed(
         AppRouter.router.configuration.routes, 'profile').single;
     final route = _routesNamed(profile.routes, 'captainsLog').single;
@@ -87,10 +84,24 @@ void main() {
       ('Predictions', true),
       ('Progress Comparison', true),
       ('Photos', true),
+      ('Progress Review', true),
       ("Captain's Log", false),
     ]);
-    expect(c.exists(captainsLogProvider), isFalse,
-        reason: 'the row alone computes nothing');
+    expect(
+        [
+          for (final r
+              in tester.widgetList<ProfileRow>(find.byType(ProfileRow)))
+            if (r.title == 'Progress Review') r.subtitle,
+        ],
+        ['What your last weeks add up to']);
+    expect(
+        [
+          c.exists(captainsLogProvider),
+          c.exists(progressReviewProvider),
+          c.exists(progressReviewInputsProvider),
+        ],
+        everyElement(isFalse),
+        reason: 'the rows alone compute nothing');
     await tester.ensureVisible(find.text("Captain's Log"));
     await tester.pump();
     await tester.tap(find.text("Captain's Log"));
@@ -101,30 +112,7 @@ void main() {
     expect(c.exists(goalForecastProvider), isTrue,
         reason: 'the weight entry reads the trend it carries');
 
-    // ═══ AS6e-1d: the Progress Review's own switch ═══
-    router.go('/profile');
-    await rig.settle(tester);
-    for (final review in [false, true]) {
-      unawaited(ProgressReviewFlag.debugSet(review));
-      await rig.settle(tester);
-      c.invalidate(userProfileProvider);
-      await rig.settle(tester);
-      expect(rows(), [
-        ('Predictions', true),
-        ('Progress Comparison', true),
-        ('Photos', true),
-        if (review) ('Progress Review', true),
-        ("Captain's Log", false),
-      ], reason: '$review');
-      router.go('/profile/progress-review');
-      await rig.settle(tester);
-      expect(find.byType(ProgressReviewScreen),
-          review ? findsOneWidget : findsNothing);
-      if (!review) {
-        expect(c.exists(progressReviewProvider), isFalse);
-        expect(c.exists(progressReviewInputsProvider), isFalse);
-      }
-    }
+    // ═══ AS6e-1d: the Progress Review's row ═══
     router.go('/profile');
     await rig.settle(tester);
     // The screen that is leaving has the same words in its bar.
@@ -138,28 +126,26 @@ void main() {
     expect(find.byType(ProgressReviewScreen), findsOneWidget);
   });
 
-  test('one writer of the review\'s switch in lib/, no trace of the retired '
-      'one, and the only forecast reader of '
-      'the Log is its provider',
-      () {
-    final retired = <String>[], reviewWriters = <String>[];
+  test('no trace of the retired switches in lib/, and the only forecast reader '
+      'of the Log is its provider', () {
+    final retired = <String>[];
     final forecast = <String>[];
     for (final f in Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'))) {
       final src = f.readAsStringSync();
-      if (RegExp('CaptainsLogFlag|enable_captains_log').hasMatch(src)) {
+      if (RegExp('CaptainsLogFlag|enable_captains_log|ProgressReviewFlag|'
+              'enable_progress_review')
+          .hasMatch(src)) {
         retired.add(f.path);
       }
-      if (src.contains('ProgressReviewFlag.debugSet(')) reviewWriters.add(f.path);
       if (f.path.contains('captains_log') &&
           RegExp('goal_forecast|one_forecast').hasMatch(src)) {
         forecast.add(f.path);
       }
     }
     expect(retired, isEmpty);
-    expect(reviewWriters, ['lib/features/dev/dev_panel_screen.dart']);
     expect(forecast,
         ['lib/features/profile/providers/captains_log_provider.dart']);
   });

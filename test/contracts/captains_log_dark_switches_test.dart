@@ -9,7 +9,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
-import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -18,10 +17,6 @@ void main() {
     'enable_coach_athlete_state': (
       () => CoachAthleteStateFlag.enabled,
       CoachAthleteStateFlag.debugSet
-    ),
-    'enable_progress_review': (
-      () => ProgressReviewFlag.enabled,
-      ProgressReviewFlag.debugSet
     ),
   };
 

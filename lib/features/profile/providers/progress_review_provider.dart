@@ -42,8 +42,7 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
       identical(state.run, was.run) &&
       HiveUserSession.currentOwnerFullId == was.owner;
 
-  /// With the switch off the facts are never [ReviewInputsRead], so nothing is
-  /// sent. Asks where the user stands: when the screen opens, when they come back from
+  /// Asks where the user stands: when the screen opens, when they come back from
   /// their profile, whenever [ReviewStage.checking] shows, and after an answer
   /// that was lost. A flag of the phone needs no question: nothing the server
   /// holds may be shown. What it said before is not shown while it is asked: it

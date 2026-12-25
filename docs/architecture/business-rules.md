@@ -29,6 +29,7 @@ status: scaffold
 - Diet plan — preview + swap + save to device + share as PDF (generated from food DB, no AI). Saved plans loadable on re-entry.
 - Exercise coaching cues, common mistakes, pro tips — all visible
 - Workout Receipt PNG (shareable) — after every completed workout
+- Progress Review — one written review of the last four weeks, once; it stays readable (since `docs/plans/flip-progress-review.md`)
 
 ## PRO — ₹349/month or ₹2,999/year
 - Auto-generate new plans after Week 4 (all phases, no end point)
@@ -37,12 +38,13 @@ status: scaffold
 - Cart Auditor — 10 scans/day (soft cap warning at 7/10)
 - Weekly AI nutrition report (ongoing)
 - Future Prediction card — fresh AI prediction every month
+- Progress Review — a new written review each calendar month (IST; since `docs/plans/flip-progress-review.md`)
 - Unlimited progress photos (free users: 1 per IST week, server-enforced; viewing free for everyone; OI-348 Landing 3c)
 - Dedicated AI coaching with a higher daily limit (Gemini 3.1 Flash Lite — 20 messages/day, no trial window; NOT unlimited)
 - AI coach photo / video analysis — **10 image reads + 5 video reads per IST day** (OI-153, founder decision 2026-09-12; lowered from 50/10 by Part B, founder 2026-10-01; enforced atomically server-side, reset at midnight IST, an in-app coach reply at the ceiling — not the paywall). ⚠ Not "unlimited": every copy string that promised unlimited media reads was reworded the same day, and `test/contracts/coach_replies_test.dart` pins the word absent
 - Morning alert — AI-personalised message with yesterday's data
 - Adaptive workout recommendations from biometric data (Phase 2)
-- Weekly check: suggestion cards from the user's own log (on since `docs/plans/flip-suggestions.md`; the calorie cards and the usual training time are built and switched off behind `enable_burn_correction` and `enable_reminder_time`). Free users get their first calorie correction (once, with the ask to log that leads to it), calories back toward the formula, the usual training time, and for 14 days after their one free Progress Review the two diet plan suggestions (built, switched off behind `enable_progress_review`)
+- Weekly check: suggestion cards from the user's own log (on since `docs/plans/flip-suggestions.md`; the calorie cards and the usual training time are built and switched off behind `enable_burn_correction` and `enable_reminder_time`). Free users get their first calorie correction (once, with the ask to log that leads to it), calories back toward the formula, the usual training time, and for 14 days after their one free Progress Review the two diet plan suggestions (on since `docs/plans/flip-progress-review.md`)
 
 ## Phase Unlock Formula
 ```

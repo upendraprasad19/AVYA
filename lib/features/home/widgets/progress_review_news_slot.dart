@@ -10,8 +10,8 @@ import 'package:icanbefitter/features/profile/providers/progress_review_news_pro
 import 'home_notice_card.dart';
 
 /// Home's word that a Progress Review can be written: once for each period, for
-/// three days at most. Home mounts it only with `enable_progress_review` on. It
-/// owns its triggers: its first frame, an app resume, and the restore tick.
+/// three days at most. It owns its triggers: its first frame, an app resume, and
+/// the restore tick.
 class ProgressReviewNewsSlot extends ConsumerStatefulWidget {
   const ProgressReviewNewsSlot({super.key});
 
