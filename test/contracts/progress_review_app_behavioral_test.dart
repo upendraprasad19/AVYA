@@ -575,6 +575,8 @@ void main() {
       answers[0] = (500, {'error': 'internal'});
       await open();
       expect(view().stage, ReviewStage.problem);
+      expect(reports.single, startsWith('progress_review_send '),
+          reason: 'the server answered, with an error');
       expect(c.read(progressReviewProvider).standing!.review, isNotNull);
     });
 
@@ -603,10 +605,18 @@ void main() {
     });
 
     test('no server at all, and no session on this phone', () async {
+      answers.add(_state('free'));
+      await open();
       final port = server.port;
       await server.close(force: true);
+      // The review somebody asked for is reported; the question alone, which
+      // Home sends at a start, is no error on a phone without a network.
+      expect(await ask(yes: true), isTrue);
+      expect(reports.single, startsWith('progress_review_send '));
+      reports.clear();
       await open();
       expect(view().problem, ReviewProblem.unreachable);
+      expect(reports, isEmpty);
       final signedOut =
           SupabaseClient('http://127.0.0.1:$port', 'stub-anon-key');
       SupabaseService.clientOverrideForTest = signedOut;

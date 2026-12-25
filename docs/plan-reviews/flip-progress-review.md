@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/ea0ab7411-review.md
 ---
 
 # Plan-review record: the switch-on of the Progress Review (`enable_progress_review`)
@@ -18,3 +20,4 @@ verdict: converged
 **The server's half** is live since 2026-12-25, 16:33 IST, and its check with three accounts is done (`docs/plan-reviews/flip-progress-review-server.md`, "Live"). Its step 7 is this landing's: the web build of the app's half, on our own machine, signed in as the free account F, showed F's stored review, with the numbers in their places, and "This was your one free review. It stays here."
 
 **Live:** nothing on the server by this merge; the server's half is there (`docs/plans/flip-progress-review-server.md`). The app's part is live in the web app with the merge.
+**The code review** (one seat without context, `docs/reviews/ea0ab7411-review.md`): 0 P0, 0 P1, 1 P2, 6 P3, 14 breaks of its own, three not caught. The P2 is the order: three texts are true only with the calorie cards, so those are merged first. Every point and its answer is in the plan's section 10; seven breaks for the answers, all red.

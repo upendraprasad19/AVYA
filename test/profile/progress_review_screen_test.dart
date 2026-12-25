@@ -357,6 +357,7 @@ void _screen() {
       'This was your one free review. It stays here.',
       standing,
     ]);
+    expect(spoken(find.text(review.first)), findsOneWidget);
   });
 
   testWidgets('the sheet says what the review opens, '
@@ -721,6 +722,7 @@ void _screen() {
     await pump(tester, _facts(), server);
     expect(find.byKey(const Key('review_checking')), findsOneWidget);
     expect(find.bySemanticsLabel('Looking up your review'), findsOneWidget);
+    expect(spoken(find.byKey(const Key('review_checking'))), findsOneWidget);
     expect(texts(tester), isEmpty);
     server.hold!.complete();
     await tester.pumpAndSettle();
