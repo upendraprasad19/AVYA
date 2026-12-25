@@ -2720,11 +2720,11 @@ class SyncService {
       if (result.reachedEnd && _liveUserId == uid) _noteDataOnDevice();
       return result;
     } finally {
-      _noteRestoreEnded(uid, session, reachedEnd: ended?.reachedEnd ?? false);
       // OI-287: the swap count is part of the sign-in restore too (a sign-out
       // wiped the phone copy), whatever the restore's result.
       _refreshDaySwapAllowance(force: true);
       try {
+        _noteRestoreEnded(uid, session, reachedEnd: ended?.reachedEnd ?? false);
         RestoreHealth.instance.end(
           healthToken,
           liveUid: _liveUserId,
