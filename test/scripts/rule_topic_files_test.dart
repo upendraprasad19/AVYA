@@ -54,6 +54,91 @@ const _generalOnly = <String, Map<String, String>>{
     'widgets/calorie_ring_painter.dart': 'looks only',
     'widgets/macro_bar.dart': 'looks only',
   },
+  'lib/features/profile': {
+    'providers/profile_completeness_provider.dart': 'no topic rule names it',
+    'screens/credits_licenses_screen.dart': 'no topic rule names it',
+    'screens/profile/body_stats.dart': 'lays out a card',
+    'screens/profile/build_card.dart': 'lays out a card',
+    'screens/profile/daily_completion.dart': 'lays out a card',
+    'screens/profile/flush_card.dart': 'lays out a card',
+    'screens/profile/launch_url.dart': 'opens a link',
+    'screens/profile/open_instagram.dart': 'opens a link',
+    'screens/profile/perform_sign_out.dart': 'the sign-out rules are in lib/core/services and lib/features/auth',
+    'screens/profile/prediction_card.dart': 'the old Predictions, no topic rule names it',
+    'screens/profile/prediction_sheet.dart': 'the old Predictions, no topic rule names it',
+    'screens/profile/privacy_dialog.dart': 'no topic rule names it',
+    'screens/profile/sign_out_dialog.dart': 'the sign-out rules are in lib/core/services and lib/features/auth',
+    'screens/settings_screen.dart': 'its rule is in CLAUDE.md (Screens)',
+    'services/body_composition_stats.dart': 'no topic rule names it',
+    'services/coach_athlete_state_flag.dart': 'a debug switch',
+    'services/workout_box_walks.dart': 'two walks for the export, no topic rule names it',
+    'utils/profile_image_url.dart': 'no topic rule names it',
+    'widgets/badges_grid.dart': 'looks only',
+    'widgets/baseline_grid.dart': 'looks only',
+    'widgets/build_stamp.dart': 'looks only',
+    'widgets/journey_phase_dots.dart': 'looks only',
+    'widgets/menu_item.dart': 'looks only',
+    'widgets/profile_banner.dart': 'looks only',
+    'widgets/profile_completeness_card.dart': 'looks only',
+    'widgets/profile_identity.dart': 'looks only',
+    'widgets/profile_row.dart': 'looks only',
+    'widgets/section_header.dart': 'looks only',
+    'widgets/slim_achievements_card.dart': 'looks only',
+    'widgets/stat_card.dart': 'looks only',
+  },
+  'lib/features/train': {
+    'providers/video_render_provider.dart': 'no topic rule names it',
+    'services/quote_picker.dart': 'no topic rule names it',
+    'utils/set_count_label.dart': 'a label',
+    'widgets/day_card.dart': 'looks only',
+    'widgets/muscle_recovery_map.dart': 'looks only',
+    'widgets/rest_timer.dart': 'no topic rule names it',
+    'widgets/rest_timer_modal.dart': 'no topic rule names it',
+    'widgets/roadmap_year_band.dart': 'looks only',
+  },
+  'lib/shared/repositories/plan_engine': {
+    'muscle_groups.dart': 'names of muscles',
+    'superset_pairer.dart': 'its line is in CLAUDE.md (the pipeline)',
+  },
+  'supabase/functions': {
+    '_shared/body_measurement_sites.ts': 'no topic rule names it',
+    '_shared/body_stats_line.ts': 'no topic rule names it',
+    '_shared/client_key.ts': 'no topic rule names it',
+    '_shared/cron_auth.ts': 'its rule is in CLAUDE.md (cron auth)',
+    '_shared/cron_telemetry.ts': 'its rule is in CLAUDE.md (cron telemetry)',
+    '_shared/deadline_test_kit.ts': 'for tests',
+    '_shared/error.ts': 'its rule is in CLAUDE.md (catch blocks)',
+    '_shared/gemini_fake_fetch.ts': 'for tests',
+    '_shared/ist_date.ts': 'its rule is in CLAUDE.md (IST)',
+    '_shared/like_escape.ts': 'no topic rule names it',
+    '_shared/notification_prefs.ts': 'no topic rule names it',
+    '_shared/postgrest_fake_fetch.ts': 'for tests',
+    '_shared/pr_count.ts': 'no topic rule names it',
+    '_shared/quota_refund.ts': 'no topic rule names it',
+    '_shared/row_model_label.ts': 'no topic rule names it',
+    '_shared/send_notification.ts': 'no topic rule names it',
+    '_shared/telegram.ts': 'its rule is in CLAUDE.md (the bot token)',
+    '_shared/testdata/capture_push_copy_literals.ts': 'for tests',
+    'admin-dashboard-data/index.ts': 'for the founder, the rules in CLAUDE.md are enough',
+    'admin-verify-payment/index.ts': 'for the founder, the rules in CLAUDE.md are enough',
+    'admin-wipe-storage/index.ts': 'for the founder, the rules in CLAUDE.md are enough',
+    'alert-critical-notify/index.ts': 'for the founder, the rules in CLAUDE.md are enough',
+    'compute-admin-metrics-daily/index.ts': 'for the founder, the rules in CLAUDE.md are enough',
+    'compute-coach-signals/index.ts': 'no topic rule names it',
+    'compute-coach-signals/signals.ts': 'no topic rule names it',
+    'founder-digest/index.ts': 'for the founder, the rules in CLAUDE.md are enough',
+    're-engagement/index.ts': 'no topic rule names it',
+    're-engagement/message.ts': 'no topic rule names it',
+    'revenuecat-reconcile/index.ts': 'its rules are in docs/architecture/payment.md',
+    'revenuecat-reconcile/logic.ts': 'its rules are in docs/architecture/payment.md',
+    'revenuecat-sync/index.ts': 'its rules are in docs/architecture/payment.md',
+    'revenuecat-sync/logic.ts': 'its rules are in docs/architecture/payment.md',
+    'revenuecat-webhook/index.ts': 'its rules are in docs/architecture/payment.md',
+    'revenuecat-webhook/logic.ts': 'its rules are in docs/architecture/payment.md',
+    'telegram-admin-bot/index.ts': 'for the founder, the rules in CLAUDE.md are enough',
+    'video-render-trigger/index.ts': 'no topic rule names it',
+    'video-status/index.ts': 'no topic rule names it',
+  },
 };
 
 /// Code files a topic mentions only in passing: `file` (any topic) or `topic/file` -> reason.
@@ -71,6 +156,43 @@ const _mentionOnly = <String, Map<String, String>>{
     'custom-exercises.md/day_swap/day_swap_allowance.dart': 'another `hiveKey`',
     'custom-exercises.md/sync/measurement_push_rules.dart': 'named as the precedent only',
   },
+  'lib/features/profile': {
+    'photo-timeline.md/providers/profile_provider.dart': 'read for the goal only',
+    'photo-timeline.md/providers/goal_forecast_provider.dart': 'read for one sentence; its rule is in goal-targets',
+    'captains-log.md/providers/goal_forecast_provider.dart': 'read for one entry; its rule is in goal-targets',
+  },
+  'lib/features/train': {
+    'logs-and-completion.md/providers/preview_plan_provider.dart': 'another `hashCode`',
+    'receipt-and-edit.md/repositories/workout_repository.dart': 'another `logExercise`',
+    'receipt-and-edit.md/widgets/week_selector.dart': 'a field name',
+    'set-logging.md/widgets/exercise_card.dart': 'the text means the card of the active workout',
+    'active-session.md/widgets/exercise_card.dart': 'the text means the card of the active workout',
+    'active-session.md/repositories/workout_repository.dart': 'another `toString`',
+    'swaps-and-pickers.md/screens/train/screen.dart': 'the text means the screen of the active workout',
+    'templates-and-custom.md/services/log_exercise_logic.dart': 'named as the origin of a bound',
+    'train-screen.md/repositories/workout_repository.dart': 'a read in passing',
+    'train-screen.md/services/log_exercise_logic.dart': 'named as what the finisher is not part of',
+    'hold-and-phases.md/repositories/workout_repository.dart': 'a read in passing',
+    'training-facts.md/services/workout_completion_bookkeeping.dart': 'named as a moment in time',
+  },
+  'lib/shared/repositories/plan_engine': {
+    'plan_engine_flags.dart': 'only declares the switches the rules name',
+    'models.dart': 'data classes',
+    'selection.md/plan_generator.dart': 'a parameter in passing; five other topics load there',
+    'allocator.md/volume_filter.dart': 'said only to keep every slot',
+    'progression.md/sequencing_engine.dart': 'named to define the lead; the rule is in allocator',
+    'finishers.md/session_budget.dart': 'a field in passing',
+  },
+  'supabase/functions': {
+    '_shared/cron_auth.ts': 'its rule is in CLAUDE.md',
+    '_shared/cron_telemetry.ts': 'its rule is in CLAUDE.md',
+    '_shared/ist_date.ts': 'its rule is in CLAUDE.md',
+    'day-swap.md/_shared/subscription.ts': 'the source of the tier; its rules are in payments',
+    'push.md/_shared/subscription.ts': 'the source of the tier; its rules are in payments',
+    'media.md/_shared/gemini.ts': 'the name of a model',
+    'weekly-report.md/_shared/gemini.ts': 'the name of a model',
+    'coach-tools.md/_shared/founder_digest_content.ts': 'a shared name only',
+  },
 };
 
 /// The folder's CLAUDE.md (its growth is also watched by check_context_artifact_budget.dart).
@@ -78,6 +200,9 @@ const _maxChars = 40000;
 
 /// A topic: past this, split it by its code files instead of raising the number.
 const _maxTopicChars = 25000;
+
+/// Every Edge Function has these: such a name alone names no file.
+const _entryFiles = {'index.ts', 'logic.ts'};
 
 class RuleFolder {
   RuleFolder(this.code, this.claudeMd, this.topics);
@@ -163,7 +288,9 @@ List<String> problemsOf(RuleFolder f,
     for (final m in RegExp(r'[\w/]+\.(?:dart|ts)\b').allMatches(body)) {
       final name = m.group(0)!;
       for (final c in f.code.keys) {
-        if (c == name || (!name.contains('/') && c.endsWith('/$name'))) needed[c] = name;
+        if (c == name || (!name.contains('/') && !_entryFiles.contains(name) && c.endsWith('/$name'))) {
+          needed[c] = name;
+        }
       }
     }
     for (final span in RegExp(r'`([^`\n]+)`').allMatches(body)) {
@@ -187,9 +314,9 @@ List<String> problemsOf(RuleFolder f,
         .split('\n')
         .firstWhere((l) => l.startsWith('| `.claude/rules/$topic` |'), orElse: () => '');
     if (own.isEmpty) out.add('CLAUDE.md does not list $topic');
-    for (final row in RegExp(r'^\| (.+?) \| ', multiLine: true).allMatches(body)) {
+    // The row over a `|---|` line is the head of its table.
+    for (final row in RegExp(r'^\| (.+?) \| .*\n(?!\|[-:| ]+\|\n)', multiLine: true).allMatches(body)) {
       final cell = row.group(1)!;
-      if (cell == 'Concept' || cell == 'Pitfall') continue;
       final names = RegExp(r'`([a-z]+(?:_[a-z]+)+)`').allMatches(cell).map((m) => m.group(1)!).toList();
       for (final n in names.isEmpty ? [cell] : names) {
         if (!own.contains(n)) out.add('the index does not name "$n" of $topic');
@@ -229,6 +356,8 @@ Map<String, RuleFolder> readRuleFolders() {
       final code = <String, String>{};
       for (final c in folder.listSync(recursive: true, followLinks: false).whereType<File>()) {
         final rel = _slash(c.path).substring(base.length);
+        // A Deno test stands beside its code; the rules bind the code.
+        if (RegExp(r'[._]test\.ts$').hasMatch(rel)) continue;
         if (rel.endsWith('.dart') || rel.endsWith('.ts') || rel.endsWith('.sql')) code[rel] = c.readAsStringSync();
       }
       out[_slash(folder.path)] = RuleFolder(
@@ -292,6 +421,13 @@ void main() {
       final f = _fixture(body: 'See `c.dart`.', extraCode: {'c.dart': ''});
       expect(problemsOf(f, generalOnly: {'c.dart': 'why'}), ['one.md names "c.dart" of c.dart, which does not load it']);
     });
+    test('the file every function has is named by its folder only', () {
+      Map<String, String> code(String name) => {'fn/$name': '', 'other/$name': ''};
+      final general = {'fn/index.ts': 'why', 'other/index.ts': 'why'};
+      expect(problemsOf(_fixture(body: 'See `index.ts`.', extraCode: code('index.ts')), generalOnly: general), isEmpty);
+      expect(problemsOf(_fixture(body: 'See `fn/index.ts`.', extraCode: code('index.ts')), generalOnly: general),
+          ['one.md names "fn/index.ts" of fn/index.ts, which does not load it']);
+    });
     test('a rule names a function, not the file', () {
       final f = _fixture(body: 'Call `Gamma.gammaWriter()` first.', extraCode: {
         'c.dart': 'class Gamma {\n  Future<Map<String, int>> gammaWriter(int x) async {}\n}\n',
@@ -319,6 +455,10 @@ void main() {
       expect(problemsOf(_fixture(body: '| `some_concept` | writer | reader |')),
           ['the index does not name "some_concept" of one.md']);
       expect(problemsOf(_fixture(body: '| A pitfall | avoid | source |')), hasLength(1));
+    });
+    test('the head of a table is no row, whatever it says', () {
+      const table = '| Function | Model |\n|---|---|\n| `other_concept` | x |\n';
+      expect(problemsOf(_fixture(body: table)), ['the index does not name "other_concept" of one.md']);
     });
     test('a name that stands elsewhere in CLAUDE.md, not in the row of its topic', () {
       const index = '| `.claude/rules/one.md` | alpha |\n\n- `some_concept_test.dart`\n';

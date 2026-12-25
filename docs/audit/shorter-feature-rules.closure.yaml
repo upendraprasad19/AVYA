@@ -1,5 +1,4 @@
 # Closure ledger: the per-feature rule files load by topic (OI-742, docs/plans/shorter-feature-rules.md).
-# The four blocked entries flip to closed_in_commit in the pull request that splits their file.
 batch: shorter-feature-rules
 total_findings: 14
 closed_count: 14
@@ -12,17 +11,17 @@ findings:
   - id: nutrition
     title: "lib/features/nutrition/CLAUDE.md"
     terminal_state: closed_in_commit
-    commit: "nutrition-rules-by-topic (branch of the features pull request)"
+    commit: "3b7347caa"
     verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
   - id: ai-coach
     title: "lib/features/ai_coach/CLAUDE.md"
     terminal_state: closed_in_commit
-    commit: "nutrition-rules-by-topic (branch of the features pull request)"
+    commit: "3b7347caa"
     verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
   - id: home
     title: "lib/features/home/CLAUDE.md"
     terminal_state: closed_in_commit
-    commit: "nutrition-rules-by-topic (branch of the features pull request)"
+    commit: "3b7347caa"
     verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
   - id: migrations
     title: "supabase/migrations/CLAUDE.md"
@@ -50,21 +49,21 @@ findings:
     evidence: "5,831 bytes, already short"
   - id: functions
     title: "supabase/functions/CLAUDE.md"
-    terminal_state: upstream_blocked
-    blocker: "open pull request 635 edits the file"
-    reopen_when: "pull request 635 is merged or closed"
+    terminal_state: closed_in_commit
+    commit: "last-rules-by-topic (branch of its pull request)"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
   - id: profile
     title: "lib/features/profile/CLAUDE.md"
-    terminal_state: upstream_blocked
-    blocker: "open pull request 643 edits the file"
-    reopen_when: "pull request 643 is merged or closed"
+    terminal_state: closed_in_commit
+    commit: "last-rules-by-topic (branch of its pull request)"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
   - id: train
     title: "lib/features/train/CLAUDE.md"
-    terminal_state: upstream_blocked
-    blocker: "open pull request 648 edits the file"
-    reopen_when: "pull request 648 is merged or closed"
+    terminal_state: closed_in_commit
+    commit: "last-rules-by-topic (branch of its pull request)"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
   - id: plan-engine
     title: "lib/shared/repositories/plan_engine/CLAUDE.md"
-    terminal_state: upstream_blocked
-    blocker: "open pull request 648 edits the file"
-    reopen_when: "pull request 648 is merged or closed"
+    terminal_state: closed_in_commit
+    commit: "last-rules-by-topic (branch of its pull request)"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"

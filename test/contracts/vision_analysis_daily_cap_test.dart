@@ -90,18 +90,19 @@ void main() {
       );
     });
 
-    test('supabase/functions/CLAUDE.md documents the combined cap, not two '
+    test('the rules of ai-proxy document the combined cap, not two '
         'independent per-channel caps', () {
-      final doc = _src('supabase/functions/CLAUDE.md');
+      final doc = _src('supabase/functions/.claude/rules/ai-proxy.md');
       expect(
-        doc.contains('COMBINED with'),
+        doc.contains('**COMBINED with `cart_auditor`') &&
+            doc.contains('**COMBINED with `scan_meal`'),
         isTrue,
         reason: 'the doc must state scan_meal and cart_auditor share one '
             'combined daily budget (OI-46 correction), not two separate caps.',
       );
       expect(
-        doc.contains('20/day COMBINED'),
-        isTrue,
+        RegExp(r'\*\*COMBINED with `(?:cart_auditor|scan_meal)` \(free 4/day, PRO 20/day').allMatches(doc).length,
+        2,
         reason: 'the doc must reflect the raised 20/day cap (migration 114), '
             'not the superseded migration-111 value of 15.',
       );

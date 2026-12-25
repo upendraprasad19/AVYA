@@ -42,7 +42,7 @@ caller before this field existed, and any client build that predates it) therefo
 exactly the 19 legacy tools; a client declaring the capability sees 20. A second
 capability, `request_completion_tile` (coach workout parity S3), adds the FREE tool
 `requestCompletionTile`: a client declaring it sees one more, both, 21. See
-`supabase/functions/CLAUDE.md` `consume-day-swap` and
+`supabase/functions/.claude/rules/day-swap.md` `consume-day-swap` and
 `lib/features/ai_coach/.claude/rules/workouts.md` `coach_swap_workout_days` for the routing block
 (`day_swap_routing.ts`) and the execution-time `capability_blocked` re-check
 (`tool-loop.ts`) that defends against a model calling the tool by name without ever
@@ -101,8 +101,7 @@ deterministic template (`morning-alert/message.ts`), and
 the user's own weight/lift/adherence history
 (`future-prediction/trend.ts`), falling back to the existing static
 per-field formulas when there isn't enough history. Neither row belongs
-in this table any more; see `supabase/functions/CLAUDE.md`'s AI
-Architecture section for the current, grep-derived list of every function
+in this table any more; see `supabase/functions/.claude/rules/llm-callers.md` for the current, grep-derived list of every function
 that still calls an LLM (6, as of the same batch).
 
 | Edge Function | Model | Purpose |
