@@ -5,7 +5,7 @@ batch: email-confirm-resend (founder-forwarded support screenshot, account tier)
 status: fixed
 blast_radius: account
 symptom: |
-  Founder forwarded a screenshot of a real signup (sumitk142003@gmail.com)
+  Founder forwarded a screenshot of a real signup (tester1@example.com)
   hitting a persistent "Email not confirmed" red SnackBar on sign-in,
   despite the founder having observed the user tap the confirmation link
   and be shown what looked like a success/confirmed state.
@@ -15,14 +15,14 @@ symptom: |
   sign-in error itself is accurate, not a display bug. Widening the query to
   every user who ever had a confirmation email sent in the prior 10 days
   found 6 of 9 real external signups never completed confirmation at all —
-  some over a week old (`creativesekhar91@gmail.com` from 2026-09-21,
-  `fdf@gmail.com` from 2026-09-17) — versus near-instant confirms for the
+  some over a week old (`tester6@example.com` from 2026-09-21,
+  `tester9@example.com` from 2026-09-17) — versus near-instant confirms for the
   founder's own QA/test accounts. Only one genuine external user
-  (`chintamani78987@gmail.com`) ever completed confirmation via email, and
+  (`tester5@example.com`) ever completed confirmation via email, and
   that took 15 minutes. No hour in the sample had more than 2 signups, so
   this is not the built-in-mailer burst rate limit.
 
-  Separately: `auth.one_time_tokens` still held sumitk142003@gmail.com's
+  Separately: `auth.one_time_tokens` still held tester1@example.com's
   original, unconsumed `confirmation_token` row at investigation time — a
   successful `verifyOTP` consumes/deletes this row, so whatever the founder
   and Sumit saw, the confirmation call had not actually succeeded against
@@ -104,7 +104,7 @@ impact_analysis: |
   invalidation semantics, unchanged by this fix.
 touched_layers_checked:
   - { tier: 1, name: "Client code", status: fixed_in_this_batch, evidence: "flutter analyze lib/features/auth/ — No issues found (10.3s). New/changed: auth_provider.dart (resendConfirmationEmail + isEmailNotConfirmedMessage), sign_in_screen.dart (_showResendConfirmation + _buildResendConfirmationLink)." }
-  - { tier: 4, name: "Postgres data", status: verified, evidence: "Live SQL against dedsavbjuwgarrhphgnl: auth.users.email_confirmed_at IS NULL for sumitk142003@gmail.com; auth.one_time_tokens still holds its original unconsumed confirmation_token row; auth.audit_log_entries is empty project-wide (0 rows) so no audit trail was available for the confirm attempt itself." }
+  - { tier: 4, name: "Postgres data", status: verified, evidence: "Live SQL against dedsavbjuwgarrhphgnl: auth.users.email_confirmed_at IS NULL for tester1@example.com; auth.one_time_tokens still holds its original unconsumed confirmation_token row; auth.audit_log_entries is empty project-wide (0 rows) so no audit trail was available for the confirm attempt itself." }
   - { tier: 11, name: "External services", status: not_applicable, evidence: "Founder confirmed Brevo SMTP is already configured for this project — the historically-undocumented 'no custom SMTP' cause from lib/features/auth/CLAUDE.md's pitfall table does not apply here as originally suspected. The 6-of-9 non-confirmation rate is still unexplained by this fix alone; see residual." }
 mutation_proven:
   mutated: "lib/features/auth/providers/auth_provider.dart:346 — isEmailNotConfirmedMessage's body replaced with a bare `false;` (detector permanently off)."

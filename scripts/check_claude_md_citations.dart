@@ -86,6 +86,12 @@ const List<String> _codeExtensions = ['.dart', '.ts', '.js', '.sql', '.sh'];
 /// should not vary by the machine that produced it.
 String _rel(String p) => p.replaceAll(r'\', '/');
 
+/// A nested CLAUDE.md, or a rule file that loads by topic (`<folder>/.claude/rules/<topic>.md`, OI-742).
+bool _isRuleFile(String path) {
+  final p = _rel(path);
+  return p.endsWith('CLAUDE.md') || (p.contains('/.claude/rules/') && p.endsWith('.md'));
+}
+
 void main(List<String> args) async {
   final warnOnly = args.contains('--warn-only');
   // Build heading set for root CLAUDE.md only — nested files cite root §.
@@ -109,10 +115,10 @@ void main(List<String> args) async {
   files.add(rootClaude);
   if (File('AGENTS.md').existsSync()) files.add(File('AGENTS.md'));
   for (final entity in Directory('lib').listSync(recursive: true)) {
-    if (entity is File && entity.path.endsWith('CLAUDE.md')) files.add(entity);
+    if (entity is File && _isRuleFile(entity.path)) files.add(entity);
   }
   for (final entity in Directory('supabase').listSync(recursive: true)) {
-    if (entity is File && entity.path.endsWith('CLAUDE.md')) files.add(entity);
+    if (entity is File && _isRuleFile(entity.path)) files.add(entity);
   }
 
   // Citation pattern: §N, §N.M, or §Na (allow trailing punctuation/text).

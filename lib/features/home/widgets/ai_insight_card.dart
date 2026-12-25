@@ -97,3 +97,44 @@ class AiInsightCard extends StatelessWidget {
     );
   }
 }
+
+/// The line above the coach's card on Home: a green dot and
+/// "AI COACH · INSIGHTS", which takes a second line with large text.
+class AiCoachEyebrow extends StatelessWidget {
+  const AiCoachEyebrow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.gutter,
+        12,
+        AppSpacing.gutter,
+        8,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: AppColors.ok,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'AI COACH \u00B7 INSIGHTS',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.textMute,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -125,15 +125,20 @@ void main() {
         // entries that came with the user's data are never called new (a tenth
         // deciding reader, on purpose).
         'lib/features/profile/providers/captains_log_news_provider.dart',
-        // The suggestion cards (AS5b-2, 2026-12-23): a card that counts the
-        // user's logs is not raised before the restore for THIS account
-        // settled, so half a history is never judged (an eleventh deciding
-        // reader, on purpose).
-        'lib/features/profile/providers/proposals_provider.dart',
+        // The suggestion cards (AS5b-2, 2026-12-23) and the Progress Review
+        // (AS6e-1c, 2026-12-24): what counts the user's logs says nothing before
+        // the restore for THIS account settled, so half a history is never
+        // judged (an eleventh deciding reader, on purpose).
+        'lib/features/profile/providers/own_logs_back.dart',
         // The coach's copy of the Captain's Log (AS6a, 2026-12-24): nothing of
         // it goes with a message before the restore for THIS account settled
         // (a twelfth deciding reader, on purpose).
         'lib/features/ai_coach/services/coach_log_for_turn.dart',
+        // Home's word that a Progress Review can be written (AS6e-3b,
+        // 2026-12-24): no look before the restore for THIS account settled, or
+        // half a history would be judged and an old notice told again (a
+        // thirteenth deciding reader, on purpose).
+        'lib/features/profile/providers/progress_review_news_provider.dart',
       },
           reason: 'a new file deciding on the marker must be added here on '
               'purpose (the dev simulator only MENTIONS it, in a comment)');

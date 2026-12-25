@@ -4,22 +4,32 @@
  * BUILT SWITCHED OFF: `PROGRESS_REVIEW_BUILT` is false, so every signed-in call answers `{status: "disabled"}`.
  *
  * Triggers: the app, when the user asks for a review (none yet: AS6e).
- * Input:  { contract_version, findings: [{code, values}], safety_flags: [] }   (contract.ts)
- * Output: { status: "ready", stored, review } | { status: "insufficient_data" } | { status: "disabled" }
- *     or: { error: <code>, request_id: <8-hex> }   (400 / 401 / 405 / 500 / 503)
+ * Input:  { contract_version, ask, for_user, findings: [{code, values}], safety_flags: [] }   (contract.ts)
+ * Output: { status: "ready", stored, review } | { status: "insufficient_data", reduced? } | { status: "disabled" }
+ *     or, asked for the `status`: { status: "state", reduced: true } |
+ *         { status: "state", reduced: false, period: "free_lifetime" | "pro_YYYY-MM", done, review }: `review` = the
+ *         stored one of this period (`done`), else the newest one or null
+ *     or, asked for a `review` that would be a free user's one: { status: "confirm_free" }, nothing stored
+ *     or: { error: <code>, request_id: <8-hex> }   (400 / 401 / 405 / 409 / 500 / 503)
  *
  * One review for life for a free user, one per IST month for a PRO user: UNIQUE (user_id, period_key) in
  * `progress_reviews`, one insert that does nothing on a conflict, then the stored row is what everybody gets.
  * A review that is reduced for safety, or that had to leave a finding out, is returned but not stored, so it uses
- * nothing up. The numbers are the app's; no AI model is called here (AS6d brings it, with the server's safety checks).
+ * nothing up. The numbers are the app's; no AI model is called here. Whether goal, weight and food talk is safe is
+ * checked here too, over the server's own copy of the profile and the weigh-ins (AS6d-1, `_shared/review_safety.ts`);
+ * a check that cannot be made is `try_later`.
  *
  * Requires JWT auth (`verify_jwt = true`), checked again with getUser (contract e8a1c3).
  * Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; `DISABLE_PROGRESS_REVIEW=true` turns it off after the switch-on.
- * Plan: docs/plans/athlete-state-as6c-progress-review-server.md
+ * Plans: docs/plans/athlete-state-as6c-progress-review-server.md, athlete-state-as6d-review-safety.md
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { istDateStr } from "../_shared/ist_date.ts";
+import { goalChangeDay, reviewSafetyFlags } from "../_shared/review_safety.ts";
+import { addDaysToKey } from "../_shared/schedule_rows.ts";
 import { readProState } from "../_shared/subscription.ts";
+import { weighIns } from "../_shared/weight_change.ts";
+import { TREND_WINDOW_DAYS } from "../_shared/weight_trend.ts";
 import { composeReview } from "./compose.ts";
 import { type Finding, parseRequest } from "./contract.ts";
 
@@ -33,14 +43,31 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-/** Whether the server's own data says that goal and weight talk is safe for this user. */
-export type ServerSafety = (userId: string) => Promise<"clear" | "flagged" | "unknown">;
-
-/** AS6d replaces this with the real checks. Until then no review can hold goal or weight talk, or be stored. */
-export const serverSafety: ServerSafety = () => Promise.resolve("unknown");
-
 // deno-lint-ignore no-explicit-any
 type Client = any;
+
+/** Whether the server's own data says that goal and weight talk is safe for this user. */
+export type ServerSafety = (userId: string, client: Client, today: string) => Promise<"clear" | "flagged" | "unknown">;
+
+/**
+ * The app's safety rule over the server's copy of the profile and of the last 28 days of weigh-ins (AS6d-1): a flag that
+ * a faulty or old app version forgets is found here. `unknown` = there is no profile. A read that fails throws.
+ */
+export const serverSafety: ServerSafety = async (userId, client, today) => {
+  const from = addDaysToKey(today, 1 - TREND_WINDOW_DAYS);
+  const [profiles, weights] = await Promise.all([
+    client.from("user_profile").select("date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal, goal_changed_at")
+      .eq("user_id", userId).limit(1),
+    // One a day (unique index), so 28 at most.
+    client.from("weight_logs").select("date, weight_kg").eq("user_id", userId).gte("date", from).lte("date", today).limit(100),
+  ]);
+  if (profiles.error || weights.error) {
+    throw new StoreError(`safety read ${(profiles.error ?? weights.error).code || "failed"}`);
+  }
+  const profile = profiles.data?.[0];
+  if (!profile) return "unknown";
+  return reviewSafetyFlags(profile, weighIns(weights.data ?? []), today, goalChangeDay(profile.goal_changed_at)).length === 0 ? "clear" : "flagged";
+};
 
 export interface Deps {
   client: Client;
@@ -96,6 +123,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const today = istDateStr(now);
     const parsed = parseRequest(body, today);
     if (!parsed.ok) return answer(400, { error: parsed.error }, parsed.error);
+    // The app's token is the one of the moment it sends: after a change of account the logs are somebody else's.
+    if (parsed.forUser !== userId) return answer(409, { error: "other_user" }, "other_user");
+    facts.ask = parsed.ask;
     facts.codes = parsed.findings.map((f) => f.code);
     facts.dropped = parsed.dropped;
 
@@ -103,19 +133,33 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     let safe = parsed.flags.length === 0;
     if (safe) {
       try {
-        safe = (await (deps.safety ?? serverSafety)(userId)) === "clear";
-      } catch (_) {
-        safe = false;
+        // Which flag it was stands nowhere, not in the log either.
+        facts.server_safety = await (deps.safety ?? serverSafety)(userId, deps.client, today);
+      } catch (e) {
+        facts.error = e instanceof StoreError ? e.message : "safety read failed";
+        return answer(503, { error: "try_later" }, "safety_read_failed");
       }
+      safe = facts.server_safety === "clear";
     }
     facts.reduced = !safe;
     facts.flags = parsed.flags.length;
-    if (!safe) return unstored(parsed.findings, true, answer);
+    if (!safe) {
+      return parsed.ask === "status"
+        ? answer(200, { status: "state", reduced: true }, "state")
+        : unstored(parsed.findings, true, answer);
+    }
 
     const state = await readProState(deps.client, userId, now);
     if (state === "unknown") return answer(503, { error: "try_later" }, "tier_unknown");
     const periodKey = periodKeyOf(state === "pro", today);
     facts.period = state;
+
+    if (parsed.ask === "status") {
+      const own = await readStored(deps.client, userId, periodKey);
+      facts.done = own !== null;
+      const review = own ?? await readStored(deps.client, userId);
+      return answer(200, { status: "state", reduced: false, period: periodKey, done: own !== null, review }, "state");
+    }
 
     const stored = await readStored(deps.client, userId, periodKey);
     if (stored) return answer(200, { status: "ready", stored: true, review: stored }, "already_stored");
@@ -123,6 +167,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (Object.values(parsed.dropped).some((n) => n > 0)) return unstored(parsed.findings, false, answer);
     const review = composeReview(parsed.findings, { reduced: false });
     if (!review) return answer(200, { status: "insufficient_data" }, "insufficient_data");
+    // The one review for life is spent only with a yes, whatever the phone believed the user's plan to be.
+    if (state === "free" && parsed.ask !== "free_review") return answer(200, { status: "confirm_free" }, "confirm_free");
 
     const { error: writeError } = await deps.client
       .from("progress_reviews")
@@ -150,16 +196,15 @@ function unstored(
   const review = composeReview(findings, { reduced });
   return review
     ? answer(200, { status: "ready", stored: false, review }, "not_stored")
-    : answer(200, { status: "insufficient_data" }, "insufficient_data");
+    : answer(200, { status: "insufficient_data", ...(reduced ? { reduced: true } : {}) }, "insufficient_data");
 }
 
-async function readStored(client: Client, userId: string, periodKey: string): Promise<Record<string, unknown> | null> {
-  const { data, error } = await client
-    .from("progress_reviews")
-    .select("id, period_key, review, created_at")
-    .eq("user_id", userId)
-    .eq("period_key", periodKey)
-    .limit(1);
+/** The stored review of a period; without one, the newest of the user. */
+async function readStored(client: Client, userId: string, periodKey?: string): Promise<Record<string, unknown> | null> {
+  const own = client.from("progress_reviews").select("id, period_key, review, created_at").eq("user_id", userId);
+  const { data, error } = await (periodKey === undefined
+    ? own.order("created_at", { ascending: false }).limit(1)
+    : own.eq("period_key", periodKey).limit(1));
   if (error) throw new StoreError(`read ${error.code ?? "failed"}`);
   const row = data?.[0];
   return row ? { ...row.review, id: row.id, period_key: row.period_key, created_at: row.created_at } : null;

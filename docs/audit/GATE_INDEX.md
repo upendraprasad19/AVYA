@@ -27,7 +27,7 @@ Total gates: **113** (47 numbered, 66 by filename only).
 | — | `check_blast_radius_stdin_usage.dart` | Blocks a STAGED ADDED line that pipes into | mutation_proven |
 | — | `check_bug_class_numbers_unique.dart` | Assert that the debugging skill's bug-class numbers are unique and agree between the two files | mutation_proven |
 | 10 | `check_bugfix_commits_have_diagnose.dart` | Bug-fix commits since last APK build reference a valid diagnose-doc. | grandfathered |
-| — | `check_ci_flutter_version.dart` | CI / dev / Vercel Flutter-version parity. | grandfathered |
+| — | `check_ci_flutter_version.dart` | CI / dev / Vercel Flutter-version parity. | mutation_proven |
 | 26 | `check_claude_md_citations.dart` | assert that every `§N` and `§N.M` citation across CLAUDE.md + nested CLAUDE.md files | grandfathered |
 | 29 | `check_client_errors_alert.dart` | assert an alert config exists at `supabase/alerts/client_errors.yaml` declaring a threshold rule | grandfathered |
 | — | `check_closes_oi_cited.dart` | Commit-msg gate: a commit that flips an OI from OPEN to CLOSED in | grandfathered |

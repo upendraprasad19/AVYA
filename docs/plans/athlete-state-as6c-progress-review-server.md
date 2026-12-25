@@ -47,6 +47,8 @@ The app sends the facts it already computed ("findings"). The server checks them
 
 `review`: `contract_version`, `source` (`template`), `reduced`, `headline`, `wins[]`, `watchouts[]`, `notes[]`, `next_four_weeks[]` (all `{finding_id, text}`), `findings[]` (`id`, `code`, `kind`, `values`), `numbers_from: "device"`, `doctor_line: true` (the app shows its standing line). A stored one also has `id`, `period_key`, `created_at`. Texts carry `{{name}}` placeholders; the app fills them from the typed values in the user's units (AS6e). The app reads old reviews straight from the table.
 
+(AS6e-1b, 2026-12-24, adds two keys to the request, `ask` and `for_user`, and the answers `state`, `confirm_free` and 409 `other_user`. Plan `athlete-state-as6e1b-review-app.md`, section 2.)
+
 ## 4. The findings contract, version 1
 
 Closed list, one row per code: `kind`, `group`, values, our sentence, our next step (or none). Every fact exists in the app today.
@@ -73,6 +75,8 @@ Our sentences and next steps contain no digit and no number word: every number t
 ## 5. Safety
 
 Flags from the device: `minor`, `age_unknown`, `underweight_now`, `underweight_target`, `safety_unknown`, `rapid_loss`, `very_low_intake`. Any of them, or a server check that does not say "clear" (a failure included), makes the review **reduced**: no finding of the groups `goal`, `weight`, `logging` and `protein` (no forecast, no weight talk, no remark about eating; the last two since the code review), and not stored.
+
+(AS6d-1, 2026-12-24, changes two things here: the real check exists, and a check that fails is `try_later`, not a reduced review. Plan `athlete-state-as6d-review-safety.md`, section 3.)
 
 The server check is a function passed in. In this landing the real one always answers `unknown`, so until AS6d replaces it every review of the live function would be reduced and nothing would be stored, even if the switch were turned on by mistake. The answer says `reduced: true`, never which flag; the log names the number of flags only.
 

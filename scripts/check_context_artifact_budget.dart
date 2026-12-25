@@ -61,6 +61,9 @@ const List<String> kTrackedArtifacts = [
   'lib/shared/repositories/plan_engine/CLAUDE.md',
   'supabase/migrations/CLAUDE.md',
   'lib/features/onboarding/CLAUDE.md',
+  // OI-742: their rules moved to topic files; tracked so the general file does not fill up again.
+  'lib/features/nutrition/CLAUDE.md',
+  'lib/features/home/CLAUDE.md',
 ];
 
 const String kBaselinePath = 'backups/context_artifact_sizes.json';

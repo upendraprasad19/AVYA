@@ -13,7 +13,7 @@
 //
 // PR count was also stale — pre-fix counted per-log `is_pr` boolean
 // flags rather than delegating to the canonical
-// `allExercisePRsProvider` (per lib/features/home/CLAUDE.md +
+// `allExercisePRsProvider` (per lib/features/home/.claude/rules/records.md +
 // `exercise_personal_records` SoT).
 //
 // This contract pins:

@@ -51,12 +51,15 @@ class WardPhaseBlock extends StatelessWidget {
                 ),
               ),
               alignment: Alignment.center,
-              child: Text(
-                roman,
-                style: AppTypography.h3.copyWith(
-                  color: active ? AppColors.accent : AppColors.textDim,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  roman,
+                  style: AppTypography.h3.copyWith(
+                    color: active ? AppColors.accent : AppColors.textDim,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ),
             ),

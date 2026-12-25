@@ -6,10 +6,9 @@ import 'models.dart';
 /// no box here, the caller passes them in; only [topSetOf] asks one switch
 /// (`isAssistedLift`), and [nextLoad] reads its stamp.
 /// Callers: `ProgressionResolver.resolve` (a new phase's starting weights) and
-/// the Train screen's TRY line (`train_provider.dart`, AS5a-1b, behind
-/// `enable_learned_next_load`).
+/// the Train screen's TRY line (`train_provider.dart`, AS5a-1b).
 
-/// Lower-body muscle/category keywords for +5 kg progression.
+/// The words that make a lift a lower-body one (its full step: [kFullLegStepFromKg]).
 const _lowerBodyKeywords = {
   'legs',
   'leg',
@@ -27,6 +26,10 @@ const _lowerBodyKeywords = {
   'leg curl',
   'leg extension',
 };
+
+/// From this weight a lower-body lift's full step is 5 kg, a tenth of it; below,
+/// 2.5 kg: 5 kg more on a 10 kg lunge is half as much again.
+const double kFullLegStepFromKg = 50;
 
 /// Logging types that use bodyweight (no weight suggestion).
 const _bodyweightTypes = {
@@ -153,8 +156,8 @@ bool beginnerLinearOf(Map? profile, DateTime now) {
 /// The next load for [exerciseName] in kg, rounded to 0.1, from its [last]
 /// session's top set. [sessions] (any order, [last] included) feed only the
 /// two-bad-days back-off. [decayFactor] scales the start, never the cap.
-/// [beginnerNeedsReps] (founder, 2026-12-22): a beginner adds weight only from
-/// the bottom of the range (5 with no range), else holds; false adds always.
+/// In [beginnerLinear] (founder, 2026-12-22) weight is added only from the bottom
+/// of the range (5 with no range), else held, never taken off.
 /// [askedReps] (OI-730): what the plan asked for in the [last] session
 /// (`askedRepsOf`); null, or not [graded], is the rule without it.
 NextLoad nextLoad({
@@ -163,7 +166,6 @@ NextLoad nextLoad({
   required List<LoggedTopSet> sessions,
   required String? repRange,
   required bool beginnerLinear,
-  required bool beginnerNeedsReps,
   required bool graded,
   required double decayFactor,
   int? askedReps,
@@ -191,10 +193,12 @@ NextLoad nextLoad({
           askedReps: askedReps,
           repRange: repRange,
           beginnerLinear: beginnerLinear,
-          beginnerNeedsReps: beginnerNeedsReps,
           sessions: sessions,
         )
-      : _fixedSuggestion(exerciseName, base: base, reps: last.reps);
+      : _fixedSuggestion(exerciseName,
+          base: base,
+          reps: last.reps,
+          step: _isLowerBody(exerciseName) ? 5.0 : 2.5);
 
   // OI-731: the reps judge the session as on any lift; the kilos turn round.
   if (last.assisted) {
@@ -226,13 +230,9 @@ NextLoad _nextHelp(double help, NextLoadStep step, {required bool afterBreak}) {
   String exerciseName, {
   required double base,
   required int reps,
+  required double step,
 }) {
-  if (reps >= 10) {
-    return (
-      base + (_isLowerBody(exerciseName) ? 5.0 : 2.5),
-      NextLoadStep.progress,
-    );
-  }
+  if (reps >= 10) return (base + step, NextLoadStep.progress);
   if (reps >= 5) return (base, NextLoadStep.hold);
   return (_backOff(exerciseName, base), NextLoadStep.backOff);
 }
@@ -251,14 +251,14 @@ NextLoad _nextHelp(double help, NextLoadStep step, {required bool afterBreak}) {
   required int? askedReps,
   required String? repRange,
   required bool beginnerLinear,
-  required bool beginnerNeedsReps,
   required List<LoggedTopSet> sessions,
 }) {
-  final increment = _isLowerBody(exerciseName) ? 5.0 : 2.5;
+  final increment =
+      _isLowerBody(exerciseName) && base >= kFullLegStepFromKg ? 5.0 : 2.5;
   final parsed = parseRepRange(repRange);
   if (beginnerLinear) {
     // Linear ramp for true newbies.
-    return beginnerNeedsReps && reps < (parsed?.$1 ?? 5)
+    return reps < (parsed?.$1 ?? 5)
         ? (base, NextLoadStep.hold)
         : (base + increment, NextLoadStep.progress);
   }
@@ -275,8 +275,9 @@ NextLoad _nextHelp(double help, NextLoadStep step, {required bool afterBreak}) {
   }
 
   if (parsed == null) {
-    // No/invalid range → verbatim fixed-10/5 semantics.
-    return _fixedSuggestion(exerciseName, base: base, reps: reps);
+    // No/invalid range → the fixed 10/5 bars.
+    return _fixedSuggestion(exerciseName,
+        base: base, reps: reps, step: increment);
   }
 
   final (lo, hi) = parsed;
@@ -326,7 +327,7 @@ List<LoggedTopSet> _top2DistinctDays(List<LoggedTopSet> sessions) {
   return days.take(2).toList();
 }
 
-/// Check if exercise targets lower body (for +5 kg vs +2.5 kg increment).
+/// Whether the lift is a lower-body one, by its name (the size of a step).
 bool _isLowerBody(String exerciseName) {
   final lower = exerciseName.toLowerCase();
   return _lowerBodyKeywords.any((kw) => lower.contains(kw));

@@ -134,17 +134,20 @@ class _LogFoodSheetState extends ConsumerState<LogFoodSheet> {
               ),
             ),
           ),
-          const Spacer(),
-          Text(
-            widget.lockedSlot == null
-                ? 'LOG FOOD'
-                : 'LOG TO ${mealSlotLabel(currentSlot)}',
-            style: AppTypography.mono.copyWith(
-              color: AppColors.textPrimary,
-              letterSpacing: 2,
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                widget.lockedSlot == null
+                    ? 'LOG FOOD'
+                    : 'LOG TO ${mealSlotLabel(currentSlot)}',
+                style: AppTypography.mono.copyWith(
+                  color: AppColors.textPrimary,
+                  letterSpacing: 2,
+                ),
+              ),
             ),
           ),
-          const Spacer(),
           IconButton(
             icon: Icon(Icons.close, color: AppColors.textDim),
             onPressed: _dismiss,

@@ -12,6 +12,7 @@ import 'goal_targets_preview.dart';
 import 'phase_note.dart';
 import '../../../profile/services/goal_change_patch.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
+import 'diff_day_header.dart';
 
 /// Diff preview for a `switch_goal` intent (Phase D.5).
 ///
@@ -274,26 +275,18 @@ class _SwitchGoalDiffState extends State<SwitchGoalDiff> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                _dayLabel(day.date),
-                style: AppTypography.body.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  day.workoutName,
-                  style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (day.willSkip)
-                _badge('SKIP (DONE)', AppColors.textSecondary)
-              else if (day.replacing)
-                _badge('REPLACES', AppColors.proGold),
-            ],
+          DiffDayHeader(
+            day: Text(
+              _dayLabel(day.date),
+              style: AppTypography.body.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
+            ),
+            name: day.workoutName,
+            nameStyle: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+            badge: day.willSkip
+                ? _badge('SKIP (DONE)', AppColors.textSecondary)
+                : day.replacing
+                    ? _badge('REPLACES', AppColors.proGold)
+                    : null,
           ),
           if (day.willSkip)
             Padding(

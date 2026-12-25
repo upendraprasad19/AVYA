@@ -18,6 +18,7 @@ BatchCloseInputs _inputs({
   String? lastReported,
   bool stopActive = false,
   bool kill = false,
+  bool otherSession = false,
   DateTime? retrospective,
   DateTime? oldest,
   List<String> reviews = const [],
@@ -29,6 +30,7 @@ BatchCloseInputs _inputs({
       lastReportedSha: lastReported,
       stopHookActive: stopActive,
       killSwitch: kill,
+      otherSessionsCommits: otherSession,
       newestRetrospective: retrospective,
       oldestUnpushedAt: oldest,
       reviewsAdded: reviews,
@@ -43,6 +45,12 @@ void main() {
           reason: 'blocking on Stop re-triggers Stop; ignoring this flag is an '
               'infinite loop that wedges the session');
       expect(v.rows, isEmpty);
+    });
+
+    test("another session's commits never block", () {
+      final v = evaluateBatchClose(_inputs(otherSession: true));
+      expect(v.shouldBlock, isFalse);
+      expect(v.reason, contains('another session'));
     });
 
     test('kill switch never blocks', () {
@@ -77,7 +85,7 @@ void main() {
       expect(v.shouldBlock, isTrue);
       final findings = v.rows;
       expect(findings, isNotEmpty);
-      expect(v.reason, contains('3 unpushed'));
+      expect(v.reason, contains('3 commit(s) not on main yet'));
     });
 
     test('a retrospective NEWER than the batch marks that row satisfied', () {
@@ -220,14 +228,14 @@ void main() {
   // ── chooseRange: the P0 the B-pass found live. origin/main..HEAD alone pulled
   // in THREE unrelated unpushed batches, contaminating every derived row.
   group('chooseRange — must not measure a batch against a stale mainline', () {
-    test('THE REGRESSION: local main ahead of origin/main uses main..HEAD', () {
+    test('THE REGRESSION: local main ahead of origin/main excludes local main', () {
       // The live state when this was found: origin/main..HEAD = 9, main..HEAD = 2.
       // The wide range picked up another batch's review file and fix commits and
       // reported three rows green on somebody else's evidence.
       expect(
         chooseRange(
             mainExists: true, commitsNotInMain: 2, originMainExists: true),
-        'main..HEAD',
+        ['HEAD', '^main', '^origin/main'],
       );
     });
 
@@ -235,7 +243,7 @@ void main() {
       expect(
         chooseRange(
             mainExists: true, commitsNotInMain: 0, originMainExists: true),
-        'origin/main..HEAD',
+        ['HEAD', '^origin/main'],
       );
     });
 
@@ -243,7 +251,15 @@ void main() {
       expect(
         chooseRange(
             mainExists: false, commitsNotInMain: 0, originMainExists: true),
-        'origin/main..HEAD',
+        ['HEAD', '^origin/main'],
+      );
+    });
+
+    test('no origin/main: only local main is excluded', () {
+      expect(
+        chooseRange(
+            mainExists: true, commitsNotInMain: 1, originMainExists: false),
+        ['HEAD', '^main'],
       );
     });
 
@@ -262,6 +278,40 @@ void main() {
       // so the behaviour stays deliberate rather than accidental — the doc
       // comment on _range() used to claim the opposite.
       expect(evaluateBatchClose(_inputs(unpushed: 0)).shouldBlock, isFalse);
+    });
+  });
+
+  group('ownedByAnotherSession — silent only on proof', () {
+    bool owned(String log, {String? me = 'me'}) => ownedByAnotherSession(
+        rangeShas: const ['aaa', 'bbb'], ownerLog: log, sessionId: me);
+
+    test('every recorded commit in the range is another session: true', () {
+      expect(owned('aaa other\nbbb third\n'), isTrue);
+    });
+
+    test('one commit of mine in the range: false, in either order', () {
+      expect(owned('aaa other\nbbb me\n'), isFalse);
+      expect(owned('aaa me\nbbb other\n'), isFalse);
+    });
+
+    test('one commit nobody recorded: false', () {
+      expect(owned(''), isFalse);
+      expect(owned('aaa other\n'), isFalse,
+          reason: 'bbb may be mine: amended, cherry-picked, made by hand');
+      expect(
+          ownedByAnotherSession(
+              rangeShas: const [], ownerLog: 'aaa other\n', sessionId: 'me'),
+          isFalse);
+      expect(owned('zzz other\n'), isFalse,
+          reason: 'an older batch in the same worktree says nothing here');
+      expect(owned('garbage\naaa\naaa other extra\n'), isFalse);
+    });
+
+    test('no session id in the payload: false', () {
+      const log = 'aaa other\nbbb other\n';
+      expect(owned(log), isTrue, reason: 'only the missing id decides below');
+      expect(owned(log, me: null), isFalse);
+      expect(owned(log, me: ''), isFalse);
     });
   });
 }

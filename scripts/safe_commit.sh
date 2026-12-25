@@ -76,6 +76,12 @@ if [ -n "$STAGED_LEFT" ]; then
   echo "    git show --stat $AFTER_HEAD" >&2
 fi
 
+# Who made this commit, for the Stop hook (scripts/batch_close_hook.dart): it asks
+# its close-out questions only of the session that owes the answers. Never fatal.
+if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && [ -d .claude ]; then
+  { echo "$AFTER_HEAD $CLAUDE_CODE_SESSION_ID" >> .claude/.batch_close_sessions; } 2>/dev/null || true
+fi
+
 echo ""
 echo "[safe_commit] OK -- HEAD advanced $BEFORE_HEAD -> $AFTER_HEAD."
 git log -1 --oneline

@@ -139,12 +139,15 @@ class SetInputRow extends StatelessWidget {
         child: Center(
           child: tick
               ? Icon(Icons.check, size: 16, color: AppColors.bgDeep)
-              : Text(
-                  isWarmUp ? 'W' : '$setNumber',
-                  style: AppTypography.mono.copyWith(
-                    color: isWarmUp ? AppColors.warn : AppColors.accent,
-                    fontSize: 11,
-                    letterSpacing: 1.2,
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    isWarmUp ? 'W' : '$setNumber',
+                    style: AppTypography.mono.copyWith(
+                      color: isWarmUp ? AppColors.warn : AppColors.accent,
+                      fontSize: 11,
+                      letterSpacing: 1.2,
+                    ),
                   ),
                 ),
         ),

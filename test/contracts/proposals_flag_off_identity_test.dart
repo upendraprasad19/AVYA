@@ -165,13 +165,26 @@ void main() {
         ['lib/features/dev/dev_panel_screen.dart']);
   });
 
-  test('three mounts, each behind the flag; Home below the quick actions', () {
+  test('four mounts, each behind the flag; Home below the quick actions', () {
     expect(_libFilesContaining('ProposalCards('), [
       'lib/features/ai_coach/widgets/coach_reply_suggestion.dart',
       'lib/features/home/screens/home_screen.dart',
       'lib/features/profile/screens/captains_log_screen.dart',
+      'lib/features/profile/widgets/progress_review/review_cards.dart',
       'lib/features/profile/widgets/proposal_cards.dart',
     ]);
+    // AS6e-3a: under a review that stays, and nowhere else.
+    expect(_libFilesContaining('ReviewCards('), [
+      'lib/features/profile/screens/progress_review_screen.dart',
+      'lib/features/profile/widgets/progress_review/review_cards.dart',
+    ]);
+    expect(
+        RegExp(r'if \(view\.stage == ReviewStage\.done && ProposalsFlag\.enabled\)'
+                r'\s*const ReviewCards\(')
+            .allMatches(
+                _src('lib/features/profile/screens/progress_review_screen.dart'))
+            .length,
+        1);
     final home = _src('lib/features/home/screens/home_screen.dart');
     expect(
         RegExp(r'_buildQuickActions\(context\),\s*const SizedBox\(height: 10\),'

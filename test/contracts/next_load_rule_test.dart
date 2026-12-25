@@ -18,7 +18,6 @@ double _next(
   List<LoggedTopSet>? sessions,
   String? range = '8-12',
   bool beginner = false,
-  bool needsReps = false,
   bool graded = true,
   double decay = 1.0,
 }) =>
@@ -27,7 +26,6 @@ double _next(
             sessions: sessions,
             range: range,
             beginner: beginner,
-            needsReps: needsReps,
             graded: graded,
             decay: decay)
         .weight;
@@ -38,7 +36,6 @@ NextLoad _ask(
   List<LoggedTopSet>? sessions,
   String? range = '8-12',
   bool beginner = false,
-  bool needsReps = false,
   bool graded = true,
   double decay = 1.0,
 }) =>
@@ -48,7 +45,6 @@ NextLoad _ask(
         sessions: sessions ?? [last],
         repRange: range,
         beginnerLinear: beginner,
-        beginnerNeedsReps: needsReps,
         graded: graded,
         decayFactor: decay);
 
@@ -65,7 +61,6 @@ NextLoad _askedOf(double w, int reps, int? low, int? asked,
         sessions: [LoggedTopSet(date: _d, weight: w, reps: reps, lowReps: low)],
         repRange: range,
         beginnerLinear: beginner,
-        beginnerNeedsReps: true,
         graded: graded,
         decayFactor: decay,
         askedReps: asked);
@@ -96,7 +91,8 @@ void main() {
       expect(after(5.5), 6.5);
       expect(after(24), 26.5);
       expect(after(60), 62.5);
-      expect(after(40, 'Back Squat'), 44);
+      expect(after(40, 'Back Squat'), 42.5);
+      expect(after(50, 'Back Squat'), 55);
       expect(after(60, 'Back Squat'), 65);
     });
 
@@ -152,6 +148,24 @@ void main() {
           reason: 'the keyword is all it reads');
     });
 
+    test('a light lower-body lift steps 2.5 kg, from 50 kg on 5', () {
+      for (final (kg, next) in [(10, 12.5), (49.5, 52), (50, 55), (80, 85)]) {
+        for (final (range, reps, beginner) in [
+          ('8-12', 12, false), ('8-12', 8, true), (null, 10, false), //
+        ]) {
+          expect(
+              _next(_s(kg.toDouble(), reps),
+                  name: 'Dumbbell Lunge', range: range, beginner: beginner),
+              next,
+              reason: '$kg, $range, $reps');
+        }
+      }
+      expect(_next(_s(60, 12), name: 'Back Squat', decay: 0.825), 52,
+          reason: 'the weight it starts from: 49.5 after a gap');
+      expect(_next(_s(10, 12), name: 'Dumbbell Lunge', graded: false), 14,
+          reason: 'the old fixed rule keeps 5, capped at the one-rep max');
+    });
+
     test('inside the range holds, both ends checked', () {
       expect(_next(_s(60, 11)), 60);
       expect(_next(_s(60, 8)), 60);
@@ -205,24 +219,20 @@ void main() {
     expect(_next(_s(60, 4), graded: false, name: 'Back Squat'), 57.5);
   });
 
-  test('a beginner always adds weight', () {
+  test('a beginner adds weight from the bottom of the range, else holds', () {
     expect(_next(_s(60, 9), beginner: true), 62.5);
-    expect(_next(_s(60, 6), beginner: true, name: 'Back Squat'), 65);
-  });
-
-  test('AS5a-1b: a beginner who must reach the range first, else holds', () {
+    expect(_next(_s(60, 8), beginner: true, name: 'Back Squat'), 65);
+    expect(_next(_s(60, 7), beginner: true, name: 'Back Squat'), 60);
     double at(int reps, {String? range = '8-12'}) => _next(_s(60, reps),
         beginner: true,
-        needsReps: true,
         range: range,
         sessions: [_s(60, reps), _s(60, reps, 3)]);
     expect(at(7), 60, reason: 'two days below: no back-off either');
     expect(at(8), 62.5);
     expect(at(4, range: null), 60);
     expect(at(5, range: null), 62.5);
-    expect(_next(_s(60, 9), needsReps: true), 60, reason: 'not a beginner');
-    expect(_next(_s(60, 4), needsReps: true, beginner: true, graded: false),
-        58.8);
+    expect(_next(_s(60, 9)), 60, reason: 'not a beginner');
+    expect(_next(_s(60, 4), beginner: true, graded: false), 58.8);
   });
 
   test('AS5a-1b: the step is the branch that ran, not the weight', () {
@@ -235,12 +245,13 @@ void main() {
     expect(_ask(_s(1, 7), sessions: [_s(1, 7), _s(1, 7, 3)]),
         (weight: 1.0, step: b),
         reason: 'floored at the base, still a back-off');
-    expect(_ask(_s(60, 0), beginner: true), (weight: 60.0, step: p),
-        reason: 'capped at the old weight, still progress');
+    expect(_ask(_s(60, 1), beginner: true, range: '1-3', name: 'Back Squat'),
+        (weight: 62.0, step: p),
+        reason: 'capped under the step, still progress');
     expect(_ask(_s(60, 12), decay: 0.5), (weight: 32.5, step: p));
     expect(_ask(_s(22.25, 9)), (weight: 22.3, step: h),
         reason: 'rounding up is not progress');
-    expect(_ask(_s(60, 7), beginner: true, needsReps: true).step, h);
+    expect(_ask(_s(60, 7), beginner: true).step, h);
     expect(_ask(_s(60, 10), range: null).step, p);
     expect(_ask(_s(60, 9), range: null).step, h);
     expect(_ask(_s(60, 4), range: null).step, b);
@@ -256,7 +267,9 @@ void main() {
 
   test('never above the estimated one-rep max of the logged weight', () {
     expect(_next(_s(5, 12)), 7, reason: '5 x (1 + 12/30)');
-    expect(_next(_s(100, 1), beginner: true, name: 'Back Squat'), 103.3);
+    expect(
+        _next(_s(100, 1), beginner: true, range: '1-3', name: 'Back Squat'),
+        103.3);
     expect(_next(_s(100, 0), beginner: true), 100, reason: 'no reps, no room');
     expect(_next(_s(5, 12), decay: 0.925), 7,
         reason: '4.625 + 2.5 = 7.125, capped from 5 kg and not from 4.625');
@@ -362,7 +375,6 @@ void main() {
             final step = _ask(_s(60, reps),
                     range: range,
                     beginner: beginner && graded,
-                    needsReps: true,
                     graded: graded)
                 .step;
             if (step != NextLoadStep.hold) continue;

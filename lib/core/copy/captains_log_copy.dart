@@ -131,11 +131,12 @@ class CaptainsLogCopy {
   static const String weightTitle = 'WEIGHT DIRECTION';
   static const String weightSteady = 'Holding steady';
   static String weightDown(double perWeek, {required bool metric}) =>
-      'Going down about ${_rate(perWeek, metric)} a week';
+      'Going down about ${weightOf(perWeek, metric)} a week';
   static String weightUp(double perWeek, {required bool metric}) =>
-      'Going up about ${_rate(perWeek, metric)} a week';
-  static String _rate(double perWeek, bool metric) =>
-      '${perWeek.toStringAsFixed(1)} ${metric ? 'kg' : 'lbs'}';
+      'Going up about ${weightOf(perWeek, metric)} a week';
+  /// [weight] in the user's unit already.
+  static String weightOf(double weight, bool metric) =>
+      '${weight.toStringAsFixed(1)} ${metric ? 'kg' : 'lbs'}';
   static String weightDetail(int windowDays) =>
       'The middle of your later weigh-ins against the middle of your earlier '
       'ones, over the last $windowDays days.';
@@ -162,10 +163,10 @@ class CaptainsLogCopy {
   // are handed in from daily_burn.dart.
   static const String burnTitle = 'DAILY BURN';
   static String burnRange(int from, int to) =>
-      'By your logs, your weight holds at about ${_grouped(from)} to '
-      '${_grouped(to)} kcal a day';
+      'By your logs, your weight holds at about ${grouped(from)} to '
+      '${grouped(to)} kcal a day';
   static String burnAtMost(int to) =>
-      'By your logs, your weight holds at about ${_grouped(to)} kcal a day or '
+      'By your logs, your weight holds at about ${grouped(to)} kcal a day or '
       'less';
   static String burnDetail({
     required int foodDays,
@@ -176,7 +177,7 @@ class CaptainsLogCopy {
   }) =>
       'Worked out from '
       '$foodDays good logging days and $weighInDays weigh-in days in the '
-      '$windowDays days up to ${_dayMonth(asOfKey)}. '
+      '$windowDays days up to ${dayMonth(asOfKey)}. '
       '${atMost ? 'This is not your calorie target, and not a limit on what to eat.' : 'This is not your calorie target.'}';
   static const String burnUnlogged =
       'Food or drinks that were not logged make this number too low.';
@@ -220,9 +221,13 @@ class CaptainsLogCopy {
   ];
 
   /// `2026-12-21` as `21 Dec`.
-  static String _dayMonth(String dayKey) =>
+  static String dayMonth(String dayKey) =>
       '${int.parse(dayKey.substring(8, 10))} '
       '${_months[int.parse(dayKey.substring(5, 7)) - 1]}';
+
+  /// `2026-12-21` as `21 Dec 2026`.
+  static String dayMonthYear(String dayKey) =>
+      '${dayMonth(dayKey)} ${dayKey.substring(0, 4)}';
 
   // ── Food logging ──
   static const String loggingTitle = 'FOOD LOGGING';
@@ -262,10 +267,13 @@ class CaptainsLogCopy {
   static const String sleepTitle = 'USUAL SLEEP';
   static const String sleepNeedsMore =
       'Shows from 14 nights in four weeks, one of them in the last 7 days.';
-  static String sleepUsual(int minutes) {
+  static String sleepUsual(int minutes) => 'About ${duration(minutes)}';
+
+  /// `7h 10m`; `7h`; `45m`.
+  static String duration(int minutes) {
     final h = minutes ~/ 60, m = minutes % 60;
-    if (h == 0) return 'About ${m}m';
-    return m == 0 ? 'About ${h}h' : 'About ${h}h ${m}m';
+    if (h == 0) return '${m}m';
+    return m == 0 ? '${h}h' : '${h}h ${m}m';
   }
   static String sleepDetail(int nights) =>
       'The middle of $nights nights in the last 28 days.';
@@ -274,10 +282,11 @@ class CaptainsLogCopy {
   static const String stepsNeedsMore =
       'Shows from 10 days with steps in two weeks, one of them in the last 7 '
       'days, checked against your phone.';
-  static String stepsUsual(int steps) => 'About ${_grouped(steps)} a day';
+  static String stepsUsual(int steps) => 'About ${grouped(steps)} a day';
   static String stepsDetail(int days) =>
       'The middle of $days days with steps, out of 14.';
-  static String _grouped(int n) => n < 1000
+  /// `8,200`.
+  static String grouped(int n) => n < 1000
       ? '$n'
       : '${n ~/ 1000},${(n % 1000).toString().padLeft(3, '0')}';
 }

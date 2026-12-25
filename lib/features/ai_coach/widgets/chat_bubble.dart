@@ -444,32 +444,36 @@ class ChatBubble extends StatelessWidget {
         border: Border.all(color: AppColors.bad.withValues(alpha: 0.4)),
       ),
       padding: const EdgeInsets.all(8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.image_not_supported_outlined,
-            color: AppColors.bad.withValues(alpha: 0.85),
-            size: 22,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'PHOTO FAILED',
-            textAlign: TextAlign.center,
-            style: AppTypography.monoXs.copyWith(
-              fontSize: 9,
-              letterSpacing: 1.2,
-              color: AppColors.bad,
-              fontWeight: FontWeight.w700,
+      // The tile keeps its size; with large text its words shrink to it.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.image_not_supported_outlined,
+              color: AppColors.bad.withValues(alpha: 0.85),
+              size: 22,
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Tap to retry',
-            textAlign: TextAlign.center,
-            style: AppTypography.body.copyWith(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.textMute),
-          ),
-        ],
+            const SizedBox(height: 6),
+            Text(
+              'PHOTO FAILED',
+              textAlign: TextAlign.center,
+              style: AppTypography.monoXs.copyWith(
+                fontSize: 9,
+                letterSpacing: 1.2,
+                color: AppColors.bad,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Tap to retry',
+              textAlign: TextAlign.center,
+              style: AppTypography.body.copyWith(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.textMute),
+            ),
+          ],
+        ),
       ),
     );
     if (onMediaRetry == null) return tile;
@@ -484,8 +488,10 @@ class ChatBubble extends StatelessWidget {
   /// `isUser`. Two tap targets: Save (filled) and No thanks (outline only,
   /// lower visual weight — declining is the lower-emphasis action).
   Widget _buildMediaConsentChip() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         GestureDetector(
           onTap: isSavingMedia ? null : onSaveMedia,
@@ -529,7 +535,6 @@ class ChatBubble extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
         GestureDetector(
           onTap: isSavingMedia ? null : onDeclineMedia,
           child: Padding(

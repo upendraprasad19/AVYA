@@ -468,6 +468,7 @@ void main() {
         now: DateTime(2026, 11, 25),
         bodyFatCalcDisabled: false,
         recomputeDisabled: true,
+        goalStampOn: false,
       );
       expect(merged['daily_calories'], 2400);
       expect(merged.containsKey('target_history'), isFalse);

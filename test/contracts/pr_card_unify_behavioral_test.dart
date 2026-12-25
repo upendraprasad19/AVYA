@@ -17,6 +17,7 @@ import 'package:icanbefitter/features/home/widgets/pr_trend_sheet.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import '../helpers/large_text.dart';
 
 class _FakePrs extends AllExercisePRsNotifier {
   _FakePrs(this._prs);
@@ -168,5 +169,19 @@ void main() {
     expect(find.text('M'), findsOneWidget);
     expect(find.textContaining('1800'), findsNothing);
     expect(find.text('KM'), findsNothing);
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the empty PR line stays inside the screen (scale 1.3)',
+      (tester) async {
+    await _pump(tester, train, prs: const [], series: const {});
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pump();
+    });
+    expect(reports, isEmpty);
+    final line = find.text('Log workouts to see your PRs here');
+    expect(line, findsOneWidget);
+    expect(tester.getBottomRight(line).dx, lessThanOrEqualTo(320));
   });
 }

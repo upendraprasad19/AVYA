@@ -54,7 +54,7 @@ import '../../helpers/hive_test_setup.dart';
 final _fakeRestoreTick = ValueNotifier<int>(0);
 
 /// Mirrors `_AiCoachScreenState`'s restore-invalidation wiring exactly —
-/// same guard shape, same invalidate call — without the real screen's
+/// same guard shape, same refresh call — without the real screen's
 /// unrelated speech/camera/subscription dependencies or the real singleton.
 class _FakeAiCoachScreen extends ConsumerStatefulWidget {
   const _FakeAiCoachScreen();
@@ -75,7 +75,7 @@ class _FakeAiCoachScreenState extends ConsumerState<_FakeAiCoachScreen> {
 
   void _onRestoreCompleted() {
     if (!mounted) return;
-    ref.invalidate(chatHistoryProvider);
+    ref.read(chatHistoryProvider.notifier).refreshFromHive();
   }
 
   @override
@@ -183,6 +183,62 @@ void main() {
     });
 
     testWidgets(
+        'a restore that ends while a reply is under way: the dots stay, the '
+        'restored turn shows, the reply takes the place of the dots (6f1d28)',
+        (tester) async {
+      await tester.runAsync(() => HiveService.instance.coachBox.put('coach_2', {
+            'id': 'coach_2',
+            'user_message': 'my question',
+            'ai_response': '',
+            'created_at': DateTime(2026, 9, 21).toIso8601String(),
+            'pending': true,
+            'failed': false,
+          }));
+      final container = ProviderContainer(overrides: [
+        authUserIdTokenProvider.overrideWithValue(kTestUserId),
+      ]);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: _FakeAiCoachScreen()),
+      ));
+      // What a send shows: the question and the dots, both in memory.
+      final chat = container.read(chatHistoryProvider.notifier);
+      chat.replaceLastMessage(ChatMessage(
+          text: '(dots)',
+          isUser: false,
+          timestamp: DateTime(2026, 9, 21),
+          isLoading: true,
+          coachKey: 'coach_2'));
+      await tester.pump();
+      expect(find.text('(dots)'), findsOneWidget);
+
+      await tester.runAsync(() => HiveService.instance.coachBox.put('coach_1', {
+            'id': 'coach_1',
+            'user_message': 'older question',
+            'ai_response': 'older answer',
+            'created_at': DateTime(2026, 9, 20).toIso8601String(),
+            'pending': false,
+            'failed': false,
+          }));
+      _fakeRestoreTick.value++;
+      await tester.pumpAndSettle();
+      expect(find.text('older answer'), findsOneWidget);
+      expect(find.textContaining("didn't finish"), findsNothing);
+      expect(find.text('(dots)'), findsOneWidget);
+
+      container.read(chatHistoryProvider.notifier).replaceLastMessage(
+          ChatMessage(
+              text: 'the reply',
+              isUser: false,
+              timestamp: DateTime(2026, 9, 21)));
+      await tester.pump();
+      expect(find.text('the reply'), findsOneWidget);
+      expect(find.text('(dots)'), findsNothing);
+      expect(find.text('my question'), findsOneWidget);
+    });
+
+    testWidgets(
         'disposing the screen removes the listener — no leak, no '
         'invalidate-after-dispose crash', (tester) async {
       final container = ProviderContainer();
@@ -228,13 +284,19 @@ void main() {
       );
     });
 
-    test('_onRestoreCompleted invalidates chatHistoryProvider', () {
+    test('_onRestoreCompleted reads Hive again and keeps a send in flight '
+        '(6f1d28)', () {
       final start = source.indexOf('void _onRestoreCompleted() {');
       expect(start, greaterThanOrEqualTo(0));
       final end = source.indexOf('}', start);
       final body = source.substring(start, end);
       expect(body.contains('if (!mounted) return;'), isTrue);
-      expect(body.contains('ref.invalidate(chatHistoryProvider)'), isTrue);
+      expect(
+          body.contains(
+              'ref.read(chatHistoryProvider.notifier).refreshFromHive();'),
+          isTrue);
+      expect(body.contains('invalidate('), isFalse,
+          reason: 'a plain invalidate loses the loading bubble');
     });
 
     test('dispose removes the listener (no leak)', () {

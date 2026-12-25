@@ -26,6 +26,7 @@ import 'package:icanbefitter/features/train/services/log_exercise_flags.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_animation_view.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_sheet.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_thumb.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
 
 import 'card_harness.dart';
 
@@ -794,25 +795,41 @@ void main() {
   });
 
   group('cues and LAST / TRY', () {
-    testWidgets('TRY is hidden under a session cut, LAST stays',
-        (tester) async {
+    testWidgets('TRY is hidden under a session cut and in a deload week, LAST '
+        'stays', (tester) async {
       const perf = LastPerformanceData(
-          lastWeight: 100, lastReps: 8, suggestedWeight: 102.5);
-      await pumpScreen(tester,
-          exercises: [exercise(name: _bench)],
-          libraryRows: _rows,
-          lastPerf: perf,
-          seed: (b) => b.copyWith(sessionDetrainingFactor: 0.8));
-      await _openViewer(tester);
-      expect(_inViewer(find.textContaining('LAST:')), findsOneWidget);
-      expect(_inViewer(find.textContaining('TRY:')), findsNothing);
-      await unmountScreen(tester);
+          lastWeight: 100, lastReps: 8, learnedTry: NextTry(
+        weight: 102.5, step: NextLoadStep.progress, topReps: 8));
+      for (final (seed, shown) in <(
+        ActiveWorkoutData Function(ActiveWorkoutData),
+        Matcher
+      )>[
+        ((b) => b.copyWith(sessionDetrainingFactor: 0.8), findsNothing),
+        (
+          (b) => b.copyWith(
+              workoutDay: const WorkoutDayData(
+                  dayNumber: 1, name: 'Push', weekMode: 'Deload')),
+          findsNothing
+        ),
+        ((b) => b, findsOneWidget),
+      ]) {
+        await pumpScreen(tester,
+            exercises: [exercise(name: _bench)],
+            libraryRows: _rows,
+            lastPerf: perf,
+            seed: seed);
+        await _openViewer(tester);
+        expect(_inViewer(find.textContaining('LAST:')), findsOneWidget);
+        expect(_inViewer(find.textContaining('TRY:')), shown);
+        await unmountScreen(tester);
+      }
     });
 
     testWidgets('inline puts LAST and TRY on one line when they fit, stacked '
         'when they do not', (tester) async {
       const perf = LastPerformanceData(
-          lastWeight: 100, lastReps: 8, suggestedWeight: 102.5);
+          lastWeight: 100, lastReps: 8, learnedTry: NextTry(
+        weight: 102.5, step: NextLoadStep.progress, topReps: 8));
       _view(tester, 800, 900);
       await pumpScreen(tester,
           exercises: [exercise(name: _bench)], libraryRows: _rows, lastPerf: perf);

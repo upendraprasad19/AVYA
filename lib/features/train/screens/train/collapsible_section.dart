@@ -123,31 +123,35 @@ class _CollapsibleExerciseSectionState
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
-                Text(
-                  widget.label,
-                  style: AppTypography.mono.copyWith(
-                    color: widget.color.withValues(alpha: 0.7),
-                    letterSpacing: 2,
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        widget.label,
+                        style: AppTypography.mono.copyWith(
+                          color: widget.color.withValues(alpha: 0.7),
+                          letterSpacing: 2,
+                        ),
+                      ),
+                      Text(
+                        '${widget.exercises.length}',
+                        style: AppTypography.monoXs.copyWith(
+                          color: widget.color.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      if (widget.trailing != null)
+                        Text(
+                          widget.trailing!,
+                          style: AppTypography.monoXs.copyWith(
+                            color: widget.color.withValues(alpha: 0.4),
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  '${widget.exercises.length}',
-                  style: AppTypography.monoXs.copyWith(
-                    color: widget.color.withValues(alpha: 0.4),
-                  ),
-                ),
-                if (widget.trailing != null) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    widget.trailing!,
-                    style: AppTypography.monoXs.copyWith(
-                      color: widget.color.withValues(alpha: 0.4),
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ],
-                const Spacer(),
                 AnimatedRotation(
                   duration: const Duration(milliseconds: 200),
                   turns: _expanded ? 0.5 : 0.0,

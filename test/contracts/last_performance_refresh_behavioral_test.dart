@@ -143,7 +143,7 @@ void main() {
     await HiveUserSession.closeAll();
     final data = c.read(lastPerformanceProvider(_bench));
     expect(data.hasData, isFalse);
-    expect(data.suggestedWeight, isNull);
+    expect((data.topWeight, data.learnedTry), (null, null));
   });
 
   test('T5: a finished restore moves LAST to the restored row', () async {

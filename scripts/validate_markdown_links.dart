@@ -9,6 +9,12 @@
 
 import 'dart:io';
 
+/// A nested CLAUDE.md, or a rule file that loads by topic (`<folder>/.claude/rules/<topic>.md`, OI-742).
+bool _isRuleFile(String path) {
+  final p = path.replaceAll(r'\', '/');
+  return p.endsWith('CLAUDE.md') || (p.contains('/.claude/rules/') && p.endsWith('.md'));
+}
+
 void main() {
   final root = Directory.current.path;
   final files = <File>[];
@@ -19,10 +25,10 @@ void main() {
     if (entry is File && entry.path.endsWith('.md')) files.add(entry);
   }
   for (final entry in Directory('lib').listSync(recursive: true)) {
-    if (entry is File && entry.path.endsWith('CLAUDE.md')) files.add(entry);
+    if (entry is File && _isRuleFile(entry.path)) files.add(entry);
   }
   for (final entry in Directory('supabase').listSync(recursive: true)) {
-    if (entry is File && entry.path.endsWith('CLAUDE.md')) files.add(entry);
+    if (entry is File && _isRuleFile(entry.path)) files.add(entry);
   }
   files.add(File('CLAUDE.md'));
 

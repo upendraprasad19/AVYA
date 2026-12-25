@@ -52,11 +52,14 @@ String _update(String ref, {String? remoteRef}) =>
 String _delete(String remoteRef) => '(delete) $_zeros $remoteRef $_sha';
 
 class _Run {
-  _Run(this.exitCode, this.calls, this.stdout, this.stderr);
+  _Run(this.exitCode, this.calls, this.stdout, this.stderr, this.sweepArgs);
   final int exitCode;
   final List<String> calls;
   final String stdout;
   final String stderr;
+
+  /// The arguments of each contract_sweep.dart call, `|`-terminated so an empty one stays visible.
+  final List<String> sweepArgs;
 }
 
 void main() {
@@ -107,7 +110,9 @@ void main() {
     // NOTHING when TIER_STUB is empty -- which is how an unknown tier is made.
     File('${stubDir.path}/flutter').writeAsStringSync(
         '#!/bin/sh\necho "\$1" >> "\$FLUTTER_STUB_LOG"\nexit 0\n');
-    File('${stubDir.path}/dart').writeAsStringSync('#!/bin/sh\ncat > /dev/null\n'
+    File('${stubDir.path}/dart').writeAsStringSync('#!/bin/sh\n'
+        'case "\$*" in *scripts/contract_sweep.dart*) printf "%s|" "\$@" >> "\$SWEEP_ARGS_LOG"; echo >> "\$SWEEP_ARGS_LOG"; exit 0;; esac\n'
+        'cat > /dev/null\n'
         'if [ -n "\$TIER_STUB" ]; then printf "Running build hooks...Blast-radius: %s\\n" "\$TIER_STUB"; fi\n'
         'exit 0\n');
     runSpawn('chmod', ['+x', '${stubDir.path}/flutter', '${stubDir.path}/dart'],
@@ -128,10 +133,12 @@ void main() {
     String? tier,
     bool prePushFull = false,
     Directory? repo,
+    String remoteArgs = 'origin https://example.invalid/r.git',
   }) {
     final dir = repo ?? nonEmptyRange;
     final id = seq++;
     final log = File('${stubDir.path}/calls_$id.log')..writeAsStringSync('');
+    final sweepLog = File('${stubDir.path}/sweep_$id.log')..writeAsStringSync('');
     final stdinFile = File('${stubDir.path}/refs_$id.txt')
       ..writeAsStringSync(refs.isEmpty ? '' : '${refs.join('\n')}\n');
     final r = runSpawn(
@@ -139,13 +146,14 @@ void main() {
       [
         '-c',
         'PATH="${_toPosixPath(stubDir.path)}:\$PATH"; export PATH; '
-            'exec sh scripts/pre-push.sh < "${_toPosixPath(stdinFile.path)}"',
+            'exec sh scripts/pre-push.sh $remoteArgs < "${_toPosixPath(stdinFile.path)}"',
       ],
       why: 'copied scripts/pre-push.sh, refs=$refs tier=$tier full=$prePushFull',
       workingDirectory: dir.path,
       extraEnv: {
         'CONTRACT_SWEEP_SKIP': '1',
         'FLUTTER_STUB_LOG': _toPosixPath(log.path),
+        'SWEEP_ARGS_LOG': _toPosixPath(sweepLog.path),
         'TIER_STUB': tier ?? '',
         if (prePushFull) 'PRE_PUSH_FULL': '1',
       },
@@ -157,7 +165,8 @@ void main() {
         .map((l) => l.trim())
         .where((l) => l.isNotEmpty)
         .toList();
-    return _Run(r.exitCode, calls, r.stdout.toString(), r.stderr.toString());
+    final sweepArgs = sweepLog.readAsStringSync().split('\n').where((l) => l.isNotEmpty).toList();
+    return _Run(r.exitCode, calls, r.stdout.toString(), r.stderr.toString(), sweepArgs);
   }
 
   void expectSkips(_Run r, String what) {
@@ -225,6 +234,56 @@ void main() {
       final r = runHook([_update('refs/heads/docs-only')], tier: 'feature');
       expectSkips(r, 'feature tier');
       expect(r.stdout, contains('blast-radius=feature'));
+    });
+  });
+
+  // docs/plans/push-sweep-open-pr.md: the hook hands the pushed branches to the sweep runner, which skips when each has
+  // an open pull request. An EMPTY list means "run as before", so every push that is not a plain branch push to origin
+  // must hand over an empty list.
+  group('the branches handed to the contract sweep', () {
+    String handedOver(List<String> refs, {String? remoteArgs, bool full = false}) {
+      final r = remoteArgs == null
+          ? runHook(refs, tier: 'platform', prePushFull: full)
+          : runHook(refs, tier: 'platform', prePushFull: full, remoteArgs: remoteArgs);
+      expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+      expect(r.sweepArgs, hasLength(1), reason: 'the sweep runner is called exactly once: ${r.sweepArgs}');
+      final args = r.sweepArgs.single.split('|')..removeLast();
+      expect(args.take(3), ['run', 'scripts/contract_sweep.dart', '--warn-only']);
+      expect(args, hasLength(4));
+      const flag = '--pushed-branches=';
+      expect(args.last, startsWith(flag));
+      return args.last.substring(flag.length);
+    }
+
+    test('a plain branch push to origin hands over the REMOTE branch names', () {
+      expect(handedOver([_update('refs/heads/feat/a')]), 'feat/a');
+      expect(handedOver([_update('refs/heads/a'), _update('refs/heads/b')]), 'a b');
+      expect(handedOver([_update('refs/heads/local-name', remoteRef: 'refs/heads/remote-name')]), 'remote-name');
+      expect(handedOver([_update('refs/heads/a'), _delete('refs/heads/old')]), 'a', reason: 'a deleted branch is not looked up');
+    });
+
+    test('everything else hands over nothing', () {
+      expect(handedOver([_update('refs/heads/main')]), '');
+      expect(handedOver([_update('refs/heads/develop')]), '');
+      expect(handedOver([_update('refs/heads/x', remoteRef: 'refs/heads/main')]), '');
+      expect(handedOver([_update('refs/heads/a'), _update('refs/heads/main')]), '');
+      expect(handedOver([_update('refs/tags/v1')]), '');
+      expect(handedOver([_update('refs/heads/a'), 'garbage']), '');
+      expect(handedOver([]), '');
+      expect(handedOver([_update('refs/heads/a')], full: true), '', reason: 'PRE_PUSH_FULL=1 asks for everything');
+    });
+
+    test('a push to another remote, to a URL or with no remote name hands over nothing', () {
+      expect(handedOver([_update('refs/heads/a')], remoteArgs: 'backup https://example.invalid/r.git'), '');
+      expect(handedOver([_update('refs/heads/a')], remoteArgs: 'https://example.invalid/r.git https://example.invalid/r.git'), '');
+      expect(handedOver([_update('refs/heads/a')], remoteArgs: ''), '');
+    });
+
+    test('a push that only deletes branches does not start the sweep at all', () {
+      final r = runHook([_delete('refs/heads/old')], tier: 'platform');
+      expectSkips(r, 'delete-only');
+      expect(r.sweepArgs, isEmpty);
+      expect(r.stdout, contains('only deletes branches'));
     });
   });
 

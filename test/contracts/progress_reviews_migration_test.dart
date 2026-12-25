@@ -36,9 +36,10 @@ void main() {
     ts = _code(_read('supabase/functions/progress-review/index.ts'), ['//', '*', '/*']);
   });
 
-  test('switched off, and the server check clears nobody until AS6d', () {
+  test('switched off, and the server looks at its own data before a review is full (AS6d-1)', () {
     expect(ts, contains('export const PROGRESS_REVIEW_BUILT = false;'));
-    expect(ts, contains('export const serverSafety: ServerSafety = () => Promise.resolve("unknown");'));
+    expect(ts, contains('await (deps.safety ?? serverSafety)(userId, deps.client, today)'));
+    expect(ts, contains('safe = facts.server_safety === "clear";'));
   });
 
   test('the only write is an insert that changes nothing on a conflict', () {

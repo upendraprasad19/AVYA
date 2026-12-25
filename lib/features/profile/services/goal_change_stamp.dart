@@ -7,9 +7,11 @@
 // (`docs/naming_conventions.md`: an `_at` field is one). Its ONE writer is
 // `ProfileWriteService`, which applies [withGoalChangeStamp] under its lock to
 // every profile write; no caller stamps. Its reader is [goalChangeDayKey].
+// It syncs as the column of the same name (AS6d-2): [goalStampPushEntry] sends
+// it, [mergeGoalStamp] takes the later of two when a cloud row comes in.
 //
-// OFF until the flip: the service, the coach tool and the coach snapshot use
-// this file only while `GoalChangeStampFlag.enabled`
+// OFF until the flip: the service, the coach tool, the coach snapshot, the push
+// and the two merges use this file only while `GoalChangeStampFlag.enabled`
 // (`goal_change_stamp_flag.dart`).
 
 import 'package:icanbefitter/core/constants/fitness_goals.dart';
@@ -54,13 +56,15 @@ bool isGoalChange(Map<dynamic, dynamic>? stored, Map<dynamic, dynamic> next) {
 /// The map to write in place of [next]: a copy with [kGoalChangedAtKey]
 /// decided here and nowhere else.
 ///
-/// 1. A goal change ([isGoalChange]) stamps [now] as a UTC instant; a value
-///    the caller sent is replaced.
-/// 2. Otherwise a stamp the STORED profile holds (a non-empty string) is kept:
-///    the stored profile is read under the writer's lock, so a caller's map
-///    built from an older read, or a fresh literal, cannot erase it or roll it
-///    back.
-/// 3. Otherwise the caller's own value is kept when it is a non-empty string;
+/// 1. A later instant in [next] than the stored one is kept, with a goal change
+///    or without: only a cloud row brings one ([mergeGoalStamp]), and it is the
+///    day another phone changed the goal.
+/// 2. Otherwise a goal change ([isGoalChange]) stamps [now] as a UTC instant.
+/// 3. Otherwise a stamp the STORED profile holds (a non-empty string) is kept
+///    word for word: the stored profile is read under the writer's lock, so a
+///    caller's map built from an older read, or a fresh literal, cannot erase it
+///    or roll it back.
+/// 4. Otherwise the caller's own value is kept when it is a non-empty string;
 ///    anything else under the key is removed.
 ///
 /// So the key is always a non-empty string or absent in what is written.
@@ -71,8 +75,9 @@ Map<String, dynamic> withGoalChangeStamp(
   DateTime now,
 ) {
   final out = Map<String, dynamic>.from(next);
-  if (isGoalChange(stored, next)) {
-    out[kGoalChangedAtKey] = utcInstantStamp(now);
+  final later = _laterStamp(stored, next, now);
+  if (later != null || isGoalChange(stored, next)) {
+    out[kGoalChangedAtKey] = utcInstantStamp(later ?? now);
     return out;
   }
   final kept = _stampOf(stored) ?? _stampOf(next);
@@ -84,9 +89,68 @@ Map<String, dynamic> withGoalChangeStamp(
   return out;
 }
 
+/// Decides the stamp of [merged], a cloud row laid over [existing] (AS6d-2),
+/// before the merge asks whether anything changed: the later instant in our own
+/// form, else what [existing] holds word for word, or none. The cloud writes
+/// one instant in another form (`+00:00` for `Z`), and a profile must not be
+/// written at every start for that. While the flag is off ([stampOn] false) the
+/// cloud's stamp is not taken: it would reach the coach's snapshot.
+void mergeGoalStamp(Map<dynamic, dynamic>? existing,
+    Map<String, dynamic> merged, DateTime now, {required bool stampOn}) {
+  final later = stampOn ? _laterStamp(existing, merged, now) : null;
+  if (later != null) {
+    merged[kGoalChangedAtKey] = utcInstantStamp(later);
+  } else if (existing != null && existing.containsKey(kGoalChangedAtKey)) {
+    merged[kGoalChangedAtKey] = existing[kGoalChangedAtKey];
+  } else {
+    merged.remove(kGoalChangedAtKey);
+  }
+}
+
+/// The entry of the profile push (AS6d-2): the stamp as a UTC instant, or none.
+/// Not sent: one nobody can read (the server would refuse the whole profile for
+/// it), one more than a day after [now] (a wrong clock's), and one without a
+/// zone (the coach's old line wrote it on this phone, whether or not the goal
+/// changed: OI-306).
+Map<String, String> goalStampPushEntry(
+    Map<dynamic, dynamic> profile, DateTime now) {
+  final at = _soundInstantOf(profile, now);
+  return at == null || !_zone.hasMatch(_stampOf(profile)!)
+      ? const {}
+      : {kGoalChangedAtKey: utcInstantStamp(at)};
+}
+
+final RegExp _zone = RegExp(r'([zZ]|[+-]\d{2}(:?\d{2})?)$');
+
+/// The instant in [next] when it is later than the stored one, or there is no
+/// stored one.
+DateTime? _laterStamp(Map<dynamic, dynamic>? stored,
+    Map<dynamic, dynamic> next, DateTime now) {
+  final theirs = _soundInstantOf(next, now);
+  final ours = _soundInstantOf(stored, now);
+  return theirs != null && (ours == null || theirs.isAfter(ours)) ? theirs : null;
+}
+
+/// [_instantOf], and none for one more than a day after [now]: a wrong clock
+/// wrote it.
+DateTime? _soundInstantOf(Map<dynamic, dynamic>? profile, DateTime now) {
+  final at = _instantOf(profile);
+  return at == null || at.isAfter(now.add(const Duration(days: 1))) ? null : at;
+}
+
 String? _stampOf(Map<dynamic, dynamic>? profile) {
   final raw = profile?[kGoalChangedAtKey];
   return raw is String && raw.isNotEmpty ? raw : null;
+}
+
+/// The stamp as an instant; null for one [goalChangeDayKey] cannot read.
+DateTime? _instantOf(Map<dynamic, dynamic>? profile) {
+  final raw = _stampOf(profile);
+  if (raw == null || raw.length <= 10) return null;
+  final at = DateTime.tryParse(raw);
+  if (at == null) return null;
+  final year = at.toUtc().year;
+  return year < 1 || year > 9998 ? null : at;
 }
 
 /// The IST day (`YYYY-MM-DD`) on which the goal last changed, or null.
@@ -106,11 +170,6 @@ String? _stampOf(Map<dynamic, dynamic>? profile) {
 /// produces such a stamp; a corrupted one must not throw into the coach
 /// snapshot (B-pass of AS1b2, finding 6).
 String? goalChangeDayKey(Map<dynamic, dynamic>? profile) {
-  final raw = _stampOf(profile);
-  if (raw == null || raw.length <= 10) return null;
-  final at = DateTime.tryParse(raw);
-  if (at == null) return null;
-  final year = at.toUtc().year;
-  if (year < 1 || year > 9998) return null;
-  return istDateStr(at);
+  final at = _instantOf(profile);
+  return at == null ? null : istDateStr(at);
 }

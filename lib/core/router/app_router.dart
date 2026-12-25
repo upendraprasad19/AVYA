@@ -33,6 +33,8 @@ import 'package:icanbefitter/features/nutrition/screens/nutrition_history_screen
 import 'package:icanbefitter/features/ai_coach/screens/ai_coach/screen.dart';
 import 'package:icanbefitter/features/profile/screens/profile/screen.dart';
 import 'package:icanbefitter/features/profile/screens/edit_profile_screen.dart';
+import 'package:icanbefitter/features/profile/screens/progress_review_screen.dart';
+import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/features/profile/screens/rank_ladder_screen.dart';
 import 'package:icanbefitter/features/profile/screens/submissions_screen.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
@@ -52,6 +54,7 @@ import 'package:icanbefitter/shared/repositories/plan_generator.dart';
 import 'package:icanbefitter/features/dev/dev_panel_screen.dart';
 import 'package:icanbefitter/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:icanbefitter/core/router/root_navigator_key.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 
 /// GoRouter configuration with auth redirect logic.
 ///
@@ -562,6 +565,14 @@ class AppRouter {
                         const ProgressComparisonScreen(),
                   ),
                   GoRoute(
+                    // AS6e-1d (OI-300): dark behind `enable_progress_review`.
+                    path: 'progress-review',
+                    name: 'progressReview',
+                    redirect: (context, state) =>
+                        ProgressReviewFlag.enabled ? null : '/profile',
+                    builder: (context, state) => const ProgressReviewScreen(),
+                  ),
+                  GoRoute(
                     // AS2b1 (OI-299): dark behind `enable_captains_log`.
                     path: 'captains-log',
                     name: 'captainsLog',
@@ -943,20 +954,53 @@ class _MainShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: MainNavigationBar(
+        currentIndex: navigationShell.currentIndex,
+        onSelected: (index) {
+          navigationShell.goBranch(
+            index,
+            initialLocation: index == navigationShell.currentIndex,
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The five tabs at the foot of the app.
+class MainNavigationBar extends StatelessWidget {
+  const MainNavigationBar({
+    super.key,
+    required this.currentIndex,
+    required this.onSelected,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    // Material enlarges these labels to 1.3 at most. On a 320-wide phone
+    // "Workout" and "Nutrition" are then 0.4 and 4 points wider than their
+    // fifth of the bar and broke inside the word: with large text the letters
+    // stand a little closer (OI-715).
+    final theme = Theme.of(context);
+    final label = theme.textTheme.labelMedium;
+    return Theme(
+      data: !textRoomIsTight(context)
+          ? theme
+          : theme.copyWith(
+              textTheme: theme.textTheme
+                  .copyWith(labelMedium: label?.copyWith(letterSpacing: -0.2))),
+      child: NavigationBar(
         backgroundColor: AppColors.header,
         // Bug #25 — streetlight beam indicator. indicatorColor is set to
         // transparent so Material's default pill doesn't paint; the custom
         // shape IS the selection indicator.
         indicatorColor: Colors.transparent,
         indicatorShape: const StreetlightBeamShape(),
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) {
-          navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
-          );
-        },
+        selectedIndex: currentIndex,
+        onDestinationSelected: onSelected,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: const [
           NavigationDestination(

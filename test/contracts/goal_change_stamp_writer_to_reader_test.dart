@@ -107,15 +107,39 @@ void main() {
       expect(withGoalChangeStamp(_p('lose_fat'), _p('build_muscle'), _now.toLocal())[_k], _nowStamp);
     });
 
-    test('no change: the stored stamp is kept, also over a value the caller sent', () {
+    test('no change: the stored stamp is kept, also over an older or unreadable one the caller sent', () {
       expect(withGoalChangeStamp(_p('lose_fat', stamp: _old), _p('lose_fat'), _now)[_k], _old);
-      expect(withGoalChangeStamp(_p('lose_fat', stamp: _old), _p('lose_fat', stamp: _nowStamp), _now)[_k], _old);
+      for (final sent in <Object?>['2026-10-31T23:59:59Z', _old, '2026-11-01T06:00:00+00:00', '2026-11-01T11:30:00+05:30', 'junk', 5]) {
+        expect(withGoalChangeStamp(_p('lose_fat', stamp: _old), _p('lose_fat', stamp: sent), _now)[_k], _old, reason: '$sent');
+      }
       expect(withGoalChangeStamp(_p('lose_fat', stamp: _old), {'current_weight_kg': 81.0}, _now)[_k], _old,
           reason: 'a map without the goal');
       expect(withGoalChangeStamp(_p('lose_fat', stamp: _old), _p('lose_fat', withStamp: true), _now)[_k], _old,
           reason: 'a null under the key in the caller\'s map');
       expect(withGoalChangeStamp(_p('strength', stamp: _old), _p('build_muscle'), _now)[_k], _old,
           reason: 'the legacy rename');
+    });
+
+    // AS6d-2 (OI-306): only a cloud row brings a later one.
+    test('a later stamp in the new map is taken, with a goal change or without, in our own form', () {
+      for (final to in ['lose_fat', 'build_muscle']) {
+        String? after(Object? stored, Object? sent) =>
+            withGoalChangeStamp(_p('lose_fat', stamp: stored), _p(to, stamp: sent), _now)[_k] as String?;
+        expect(after(_old, '2026-11-01T06:00:00.000001+00:00'), '2026-11-01T06:00:00.000001Z', reason: to);
+        // The texts sort the other way round than the instants.
+        expect(after('2026-11-02T00:00:00.000Z', '2026-11-02T05:31:00+05:30'), '2026-11-02T00:01:00.000Z', reason: to);
+        expect(after('junk', _old), _old, reason: 'the stored one cannot be read');
+        expect(after('2027-12-19T00:00:00.000Z', _old), _old, reason: 'the stored one is a wrong clock\'s');
+        // A day ahead at most: a phone whose clock runs a little fast.
+        expect(after(_old, '2026-12-20T19:00:00Z'), '2026-12-20T19:00:00.000Z', reason: to);
+        expect(after(_old, '2026-12-20T19:00:01Z'), to == 'lose_fat' ? _old : _nowStamp, reason: to);
+      }
+    });
+
+    test('a goal change with an older stamp, the same one or none is stamped now', () {
+      for (final sent in <Object?>[null, '2026-10-01T00:00:00Z', _old, '2026-11-01T06:00:00+00:00']) {
+        expect(withGoalChangeStamp(_p('lose_fat', stamp: _old), _p('build_muscle', stamp: sent), _now)[_k], _nowStamp, reason: '$sent');
+      }
     });
 
     test('no change and no stored stamp: the caller\'s non-empty string is kept, anything else removed', () {
@@ -423,7 +447,7 @@ void main() {
       ]);
     });
 
-    test('the flag is read by exactly four product files, once each, plus the debug-only dev panel', () {
+    test('the flag is read by exactly these product files, plus the debug-only dev panel', () {
       const devPanel = 'lib/features/dev/dev_panel_screen.dart';
       final reads = <String, int>{};
       for (final f in libDart()) {
@@ -432,12 +456,23 @@ void main() {
       }
       expect(reads.remove(devPanel), greaterThan(0), reason: 'the row, the button label and the toggle');
       expect(reads, {
+        'lib/core/services/auth_session_bootstrapper.dart': 1, // AS6d-2: the first sign-in
+        'lib/core/services/sync/sync_profile.dart': 2, // AS6d-2: the push and the reload
         'lib/features/ai_coach/services/ai_snapshot_builder.dart': 1,
         'lib/features/ai_coach/services/tool_dispatcher.dart': 1,
         // AS4a-4: the calorie card needs the day the goal last changed.
         'lib/features/profile/services/burn_correction_flag.dart': 1,
         'lib/features/profile/services/profile_write_service.dart': 1,
       });
+    });
+
+    // The two merges and the push take the flag as it is, on every path.
+    test('AS6d-2: nothing else decides whether the stamp syncs', () {
+      String src(String path) => readSourceFileStripped(path).replaceAll(RegExp(r'\s+'), ' ');
+      expect(src('lib/core/services/auth_session_bootstrapper.dart'), contains('goalStampOn: GoalChangeStampFlag.enabled, );'));
+      final sync = src('lib/core/services/sync/sync_profile.dart');
+      expect(sync, contains('mergeGoalStamp(existingMap, merged, nowWall(), stampOn: GoalChangeStampFlag.enabled);'));
+      expect(sync, contains('if (GoalChangeStampFlag.enabled) ...goalStampPushEntry(p, nowWall()),'));
     });
 
     test('the flag key literal lives in the rule file only', () {

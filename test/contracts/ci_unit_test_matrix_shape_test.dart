@@ -134,6 +134,10 @@ List<String> _matrixKeys(String job) {
   return keys;
 }
 
+/// The one condition that may keep a test job from running: `already-tested` PROVED that the pull request ran it green on
+/// this content (docs/plans/main-tested-once.md). A skipped or failed `already-tested` has no output, so the job runs.
+String _notTested(String output) => "!cancelled() && needs.already-tested.outputs.$output != 'true'";
+
 /// Every `${{ ... }}` expression in [text], trimmed. A set: the question is WHICH
 /// contexts reach the job, not how often.
 Set<String> _expressions(String text) =>
@@ -189,8 +193,9 @@ void main() {
               'half runs nowhere under a green gate (528 of 1057 files, measured by the B-pass)');
     });
 
-    test('the only expressions in the shard job are matrix.shard and strategy.job-total', () {
-      expect(_expressions(matrixJob), {'matrix.shard', 'strategy.job-total', if (set == 'sweep') 'github.event_name'},
+    test('the only expressions in the shard job are matrix.shard, strategy.job-total and its one condition', () {
+      expect(_expressions(matrixJob),
+          {'matrix.shard', 'strategy.job-total', if (set == 'sweep') 'github.event_name', _notTested(set == 'core' ? 'core' : 'sweeps')},
           reason: 'nothing else (github.event.*, a branch name, a secret) may reach the shell script; the '
               'sweep job alone also reads the event NAME, through env, for its scope step');
     });
@@ -233,10 +238,10 @@ void main() {
   group('the gate job is THE `Unit Tests` check', () {
     test('named exactly `Unit Tests`, needs BOTH matrices, and runs even when a shard failed', () {
       expect(gateJob, contains('name: Unit Tests\n'));
-      expect(gateJob, matches(RegExp(r'needs:\s*\[unit-test, sweep-test\]\s*\n')),
+      expect(gateJob, matches(RegExp(r'needs:\s*\[already-tested, unit-test, sweep-test\]\s*\n')),
           reason: 'a gate that does not need the sweep matrix passes while a sweep leg is red');
-      expect(gateJob, contains(r'if: ${{ !cancelled() }}'),
-          reason: 'without it a failed shard SKIPS the gate, and a skipped gate is not a failure '
+      expect(gateJob, contains('if: \${{ ${_notTested('core')} }}'),
+          reason: 'without `!cancelled()` a failed shard SKIPS the gate, and a skipped gate is not a failure '
               'the merge wrapper can see as one');
     });
 
@@ -249,12 +254,12 @@ void main() {
       expect(RegExp(r'^\s*SHARDS_RESULT:', multiLine: true).allMatches(gateJob), hasLength(1),
           reason: 'a second assignment could shadow the pinned one');
       expect(RegExp(r'^\s*SWEEPS_RESULT:', multiLine: true).allMatches(gateJob), hasLength(1));
-      expect(_expressions(gateJob), {'!cancelled()', 'needs.unit-test.result', 'needs.sweep-test.result'},
+      expect(_expressions(gateJob), {_notTested('core'), 'needs.unit-test.result', 'needs.sweep-test.result'},
           reason: 'the gate has exactly three inputs: the job-level condition and the two matrix results');
     });
 
-    test('nothing can turn a red shard green: no continue-on-error, no `if:` on the shard job or '
-        'its steps, no `if:` on the gate step', () {
+    test('nothing can turn a red shard green: no continue-on-error, no `if:` on the shard job but the proven '
+        '"already tested", none on its steps, no `if:` on the gate step', () {
       // A job with `continue-on-error: true` reports `success` in needs.*.result when it
       // fails, a step with `if: false` is skipped (a green step), and a gate step with
       // `if: false` is skipped inside a green job: each leaves every check green with
@@ -262,14 +267,18 @@ void main() {
       for (final (name, job) in [('unit-test', matrixJob), ('sweep-test', sweepJob), ('unit-tests-gate', gateJob)]) {
         expect(_keyLines(job, 'continue-on-error'), isEmpty, reason: '$name must not set continue-on-error');
       }
-      expect(_keyLines(matrixJob, 'if'), isEmpty,
-          reason: 'a shard job or step with a condition can be skipped, and a skipped test step is a green one');
-      expect(_keyLines(sweepJob, 'if'), ["if: steps.scope.outputs.run != 'false'"],
-          reason: 'the sweep job has exactly ONE condition, on its test step, written so that a MISSING '
-              'output runs the tests (compared against false, never against true)');
-      expect(_keyLines(gateJob, 'if'), [r'if: ${{ !cancelled() }}'],
+      expect(_keyLines(matrixJob, 'if'), ['if: \${{ ${_notTested('core')} }}'],
+          reason: 'a shard job or step with another condition can be skipped, and a skipped test step is a green one');
+      expect(_keyLines(sweepJob, 'if'), ['if: \${{ ${_notTested('sweeps')} }}', "if: steps.scope.outputs.run != 'false'"],
+          reason: 'the sweep job has exactly ONE more condition, on its test step; both are written so that a MISSING '
+              'output runs the tests');
+      for (final job in [matrixJob, sweepJob]) {
+        expect(job, matches(RegExp(r'^    needs: already-tested\n    if: ', multiLine: true)),
+            reason: 'the condition is the JOB\'s, and without `needs` its output would always read as empty');
+      }
+      expect(_keyLines(gateJob, 'if'), ['if: \${{ ${_notTested('core')} }}'],
           reason: 'the gate has ONE condition; a second `if:` is on its step');
-      expect(gateJob, contains('\n    if: \${{ !cancelled() }}\n'),
+      expect(gateJob, contains('\n    if: \${{ ${_notTested('core')} }}\n'),
           reason: 'and that one is the JOB-level condition (4 spaces), not a step condition');
     });
 
@@ -321,7 +330,7 @@ void main() {
         sweepTestStepName,
       ], reason: 'land_pr_lib.sweepTestStepName must be the test step\'s exact name: land_pr reads that step\'s conclusion');
       final lines = sweepJob.split('\n');
-      final ifLine = lines.indexWhere((l) => l.trim().startsWith('if:'));
+      final ifLine = lines.indexWhere((l) => l.trim().startsWith('if: steps.'));
       expect(lines[ifLine - 1].trim(), '- name: $sweepTestStepName',
           reason: 'the one `if:` belongs to the test step; on pub get or the index build it would break '
               'ci_local_indexes_steps_test, on the scope step it would leave the output unset');
@@ -494,6 +503,64 @@ void main() {
         });
       }
     });
+  });
+
+  group('the `Already tested?` job (docs/plans/main-tested-once.md)', () {
+    late String job;
+    setUpAll(() => job = _job(src, 'already-tested')!);
+
+    test('runs on a push to main only, cannot redden the run, and may only read', () {
+      expect(job, contains("\n    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n"),
+          reason: 'on a pull request it must be skipped: its outputs are then empty and every test runs');
+      expect(_keyLines(job, 'if'), hasLength(1));
+      expect(_keyLines(job, 'continue-on-error'), ['continue-on-error: true']);
+      expect(job, contains('\n    timeout-minutes: 5\n'), reason: 'every shard waits for this job');
+      expect(
+          job,
+          contains('\n    permissions:\n      contents: read\n      actions: read\n      checks: read\n'
+              '      pull-requests: read\n    outputs:\n'),
+          reason: 'one right less and GitHub refuses a question: the rule would silently never say yes');
+      expect(_expressions(job), {
+        'steps.ask.outputs.core', 'steps.ask.outputs.sweeps', 'github.token', 'github.event.before', 'vars.CI_ALWAYS_TEST_MAIN',
+      });
+    });
+
+    test('no job but the two matrices and their gate depends on it', () {
+      final ids = [for (final m in RegExp(r'^  ([A-Za-z0-9_-]+):\s*$', multiLine: true).allMatches(src)) m.group(1)!];
+      final using = [for (final id in ids) if (id != 'already-tested' && (_job(src, id) ?? '').contains('already-tested')) id];
+      expect(using, [_matrixJobId, _sweepJobId, _gateJobId],
+          reason: 'analyze, the audit gates, the plan-review record, Supabase, Deno and the build run on every push');
+    });
+
+    for (final shell in ['sh', 'bash']) {
+      test('BEHAVIOUR under $shell -e: only the exact answer says tested', () {
+        final step = _runBlock(job, contains: 'ci_already_tested.dart');
+        final tmp = Directory.systemTemp.createTempSync('ci_already_tested_step_');
+        addTearDown(() => tmp.deleteSync(recursive: true));
+        String outputs(String answer, {int rc = 0}) {
+          File('${tmp.path}/answer').writeAsStringSync(answer);
+          final out = File('${tmp.path}/out')..writeAsStringSync('');
+          final r = runSpawn(shell, ['-e', '-c', 'dart() { echo "\$*" > call; cat answer; return $rc; }\n$step'],
+              why: '$shell: already-tested step, answer "$answer" rc $rc',
+              workingDirectory: tmp.path,
+              extraEnv: {'GITHUB_OUTPUT': out.path},
+              allowControl: const {'GITHUB_OUTPUT'});
+          expect(r.exitCode, 0, reason: '${r.stderr}');
+          expect(File('${tmp.path}/call').readAsStringSync(), 'scripts/ci_already_tested.dart\n');
+          return out.readAsStringSync();
+        }
+
+        expect(outputs('core=true\nsweeps=true\n'), 'core=true\nsweeps=true\n');
+        expect(outputs('core=true\nsweeps=false\n'), 'core=true\nsweeps=false\n');
+        for (final other in [
+          '', 'core=false\nsweeps=false\n', 'core=false\nsweeps=true\n', 'core=true\n', 'sweeps=true\n',
+          'Running build hooks...\ncore=true\nsweeps=true\n', 'core=true\nsweeps=true\ncore=false\n', 'core=true sweeps=true\n',
+        ]) {
+          expect(outputs(other), 'core=false\nsweeps=false\n', reason: other);
+        }
+        expect(outputs('', rc: 254), 'core=false\nsweeps=false\n', reason: 'a script that does not compile');
+      });
+    }
   });
 
   for (final (jobId, set, _) in _matrices) {

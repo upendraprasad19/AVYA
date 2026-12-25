@@ -6,7 +6,7 @@ status: in_progress
 symptom: |
   Founder reported during APK Test #2 (2026-04-25) generated a
   referral code via Profile -> Invite Friends. Two weeks later, on a
-  fresh reinstall (sumitt@gmail.com cross-device login flow), the
+  fresh reinstall (tester7@example.com cross-device login flow), the
   Invite Friends sheet showed loading then generated a BRAND NEW
   code with a fresh 7-day window. The original code's expiry timer
   effectively reset, and any audit history of who redeemed it (the

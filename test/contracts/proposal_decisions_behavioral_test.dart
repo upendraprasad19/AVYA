@@ -260,7 +260,12 @@ void main() {
     final all = [p(ProposalCode.n1), p(_fx)];
     List<ProposalCode> raised({required bool pulled, required bool pro}) => [
           for (final p in raisable(all,
-              pulled: pulled, pro: pro, firstCorrectionFree: false))
+              pulled: pulled,
+              rights: (
+                pro: pro,
+                firstCorrectionFree: false,
+                reviewOpen: false
+              )))
             p.code,
         ];
     expect(raised(pulled: false, pro: true), [_fx]);

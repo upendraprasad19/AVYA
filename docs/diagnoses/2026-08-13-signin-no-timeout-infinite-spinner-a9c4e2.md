@@ -17,7 +17,7 @@ symptom: |
   A session was issued. The credentials were never in question.
 
   What hung was everything after it. From 23:03:45 onward the same browser
-  (remote_addr 106.222.236.110) logged:
+  (remote_addr <redacted>) logged:
     23:03:45 GET  /user   200 but 9.4s      (already degraded)
     23:03:48 POST /token  504  10.7s  "context deadline exceeded"
     23:04:09 POST /token  504  12.2s

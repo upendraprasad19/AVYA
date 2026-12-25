@@ -355,6 +355,7 @@ consumers of the same cloud snapshot can never disagree:
   `test/sync/sched_restore_unpushed_swap_test.dart`.
 
 - **Burn correction (AS4a-3, 2026-12-23).** `user_profile.burn_correction_pct` and `burn_correction_basis` (migration 222). The push sends the pair, or a 0 alone; a profile without one sends neither key. Both merges ask `burnCorrectionDiffers` in place of comparing the two keys, so absent, 0 and a damaged value are one. Where a merge changed no input and a correction is in force, the phone keeps its own six calorie numbers (`keepCorrectedTargets`): an older client, or a push that has not landed, leaves the formula's beside the pair in the cloud.
+- **The day the goal changed (AS6d-2, 2026-12-24).** `user_profile.goal_changed_at` (migration 223), behind `enable_goal_change_stamp` (off: not sent, not taken). The push sends a sound instant with a zone, as UTC (`goalStampPushEntry`); anything else is left out, because the server would refuse the whole profile for it. Both merges decide the key before they compare (`mergeGoalStamp`): the later of two sound instants, in the app's own form, so that the cloud's other spelling of one instant is no change and a start writes nothing. The goal itself is the cloud's, as for every answer (OI-256).
 - **Target history (2026-11-25, `docs/plans/target-history-cloud.md`).** `user_profile.target_history` is NOT part of the profile map. `_restoreUserProfile` removes it from the cloud row always and merges it into `userBox['target_history']` through `TargetHistoryService.adoptFromCloud` before the profile write (also on the write-if-changed early return); the push is `pushTargetHistory`, the last step of `_syncUserProfile` after a successful upsert, through the `merge_target_history` function (a merge by day; a column upsert would let a short list delete a longer one). Kill switch `disable_target_history_cloud`.
 
 **7. The past-timestamp rule (never "now") and Gate G2.** A sync payload never sends `DateTime.now()`
@@ -512,6 +513,9 @@ Cross-device meal sync per slot (`date` + `meal_type`). Spec: `docs/plans/nutrit
   `nslotCanonicalText` signs both sets (`~u=` after the fifth total and after a marked item's fiber
   number), so a marker-only change is pushed and equal signatures mean equal markers. An older
   build's `buildPayload` rewrites every entry of its slot from the fixed key set and so strips them.
+  A third key, `qi` (`docs/plans/food-amount-text.md`): the amount of each food in words, one text or
+  null by the same position, each read and written through `cleanAmountText`. It is deliberately NOT
+  signed: a phone whose copy has no texts would otherwise delete them on the phone that logged them.
 - **Legacy.** A row written by an older app (or `legacy_rev` above the ledger) stops the pass and
   schedules a FULL re-baseline. Kill switch `disable_nutrition_slot_sync` runs the old push / restore
   verbatim and forces a FULL re-baseline when it is cleared. Until the RPCs exist (migration 181
@@ -806,7 +810,7 @@ The freeze columns of `user_progress` (`streak_freezes_available`, `_used_dates`
 `_first_pro_grant_done`, plus `streak_freezes_server_owned` and `streak_freezes_last_gap_reset`) are NOT synced by
 push and merge any more. One database function, `settle_streak_freezes(p_client_ist_date, p_candidates,
 p_gap_start)`, is their only writer; a device asks and replaces its cache with the answer. Plan
-`docs/plans/streak-freeze-spend-integrity.md`; device row in `lib/core/services/CLAUDE.md`
+`docs/plans/streak-freeze-spend-integrity.md`; device row in `lib/core/services/.claude/rules/streak-rank-phase.md`
 (`streak_freeze_server_settle`).
 
 Why: every device used to decide a spend from its OWN copy of the schedule, and two devices then reconciled by

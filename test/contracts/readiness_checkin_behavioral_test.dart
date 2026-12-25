@@ -256,9 +256,12 @@ void main() {
               'overload indicator + TRY gate), never the raw ⑦b factor — a '
               'readiness deload would otherwise render red ↓ + TRY (shame).');
       // OI-731: prefill and arrow read it through prefillLoadFactor, which is
-      // 1.0 on an assisted lift only; both TRY gates read it directly.
-      expect('effectiveLoadFactor('.allMatches(code).length, 2,
-          reason: 'the two TRY-hint gates.');
+      // 1.0 on an assisted lift only; both TRY gates ask `showsTry`, which reads
+      // it (learned_try_behavioral_test.dart runs that rule).
+      expect('effectiveLoadFactor('.allMatches(code).length, 0);
+      expect('showTry: widget.data.showsTry(widget.exercise)'
+          .allMatches(code)
+          .length, 2, reason: 'the two TRY-hint gates.');
       expect('prefillLoadFactor('.allMatches(code).length, 2,
           reason: 'prefill + _OverloadIndicator callsite.');
     });

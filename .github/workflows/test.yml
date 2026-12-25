@@ -28,6 +28,57 @@ env:
   TZ: Asia/Kolkata
 
 jobs:
+  # ── Did the pull request already test exactly this content? ────
+  # Push to `main` only (docs/plans/main-tested-once.md, 2026-12-24). On 77 of the last 80 merges the merge commit's tree
+  # was the tree the pull request's green CI had tested an hour before, and this workflow ran every test on it again. When
+  # that is PROVEN, `unit-test`, `sweep-test` and their gate do not run; every other job here always does. Anything
+  # unproven, unreadable or slow means "run them": the rule is in scripts/ci_already_tested_lib.dart. The repository
+  # variable CI_ALWAYS_TEST_MAIN=1 switches it off. On a pull request this job is skipped and its outputs are empty, so
+  # the jobs below, which only ask `!= 'true'`, run as always. `continue-on-error`: a failure in here must neither redden
+  # `main` nor skip a test.
+  already-tested:
+    name: Already tested?
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+    outputs:
+      core: ${{ steps.ask.outputs.core }}
+      sweeps: ${{ steps.ask.outputs.sweeps }}
+
+    steps:
+      # Every commit, no old file contents: the question is about commits and their tree ids.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: 'tree:0'
+          sparse-checkout: scripts
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+
+      - name: Ask git and GitHub
+        id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          CI_ALWAYS_TEST_MAIN: ${{ vars.CI_ALWAYS_TEST_MAIN }}
+        run: |
+          ANSWER="$(dart scripts/ci_already_tested.dart || true)"
+          CORE=false
+          SWEEPS=false
+          if [ "$ANSWER" = "$(printf 'core=true\nsweeps=true')" ]; then CORE=true; SWEEPS=true; fi
+          if [ "$ANSWER" = "$(printf 'core=true\nsweeps=false')" ]; then CORE=true; fi
+          printf 'core=%s\nsweeps=%s\n' "$CORE" "$SWEEPS" >> "$GITHUB_OUTPUT"
+
   # ── Tier 1: Static Analysis + Unit Tests ───────────────────────
   # Was ONE job running analyze + the full suite. Measured on run 31350916315 it
   # was 7m49s and the ENTIRE workflow wall clock — every other job finished with
@@ -135,6 +186,8 @@ jobs:
   # count is the matrix length (`strategy.job-total`), never a second literal.
   unit-test:
     name: Unit Tests shard ${{ matrix.shard }}/${{ strategy.job-total }}
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.core != 'true' }}
     runs-on: ubuntu-latest
     # 30 min per shard (OI-461, 2026-11-04). It was 20, restored from the single job's
     # limit because of test.yml's 2026-07-01 note (run 28517992078, cancelled at a 10-min
@@ -230,6 +283,8 @@ jobs:
   #   (5) median queue delay of the 9 matrix legs over the first 5 runs above 120 s.
   sweep-test:
     name: Unit Tests sweep shard ${{ matrix.shard }}/${{ strategy.job-total }}
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.sweeps != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -319,11 +374,13 @@ jobs:
   # input fails reports "skipped", which scripts/safe_pr_merge_lib.dart does not
   # treat as success for this job. It passes only on `success`: a skipped, failed or
   # cancelled shard set is a failure of THIS check. Since 2026-11-24 it needs BOTH
-  # matrices: the core shards and the sweep shards.
+  # matrices: the core shards and the sweep shards. On `main` it is skipped together with the
+  # core shards when `already-tested` proved the content tested; a sweep leg that still runs
+  # there reddens the run by itself.
   unit-tests-gate:
     name: Unit Tests
-    needs: [unit-test, sweep-test]
-    if: ${{ !cancelled() }}
+    needs: [already-tested, unit-test, sweep-test]
+    if: ${{ !cancelled() && needs.already-tested.outputs.core != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

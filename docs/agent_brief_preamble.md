@@ -66,6 +66,12 @@ ignore-respecting directory walk. A coordinator builds them
 (`dart run scripts/build_local_indexes.dart --lenient`) before dispatching only for
 subagents that share its working directory.
 
+NEVER BREAK CODE IN A SESSION'S WORKTREE to test a guard, and never run
+`git checkout --`, `git restore` or `git stash` there: uncommitted work of others
+is lost. Break a copy of your own, or hand the coordinator a list of breaks
+(`name`, `file`, exact `from`, `to`, and the test files that should turn red);
+`scripts/remote_mutants.sh` runs them on GitHub.
+
 See `docs/discipline.md` for the canonical 12-question explanation and
 3 worked examples (Test #8 receipt fields, Test #12.7 completed_at race,
 Test #12.9 telemetry blackout).

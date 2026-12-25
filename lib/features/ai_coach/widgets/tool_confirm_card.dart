@@ -138,11 +138,12 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
             children: [
               Icon(_iconForType(intent.type), color: AppColors.accent, size: 20),
               const SizedBox(width: 8),
-              Text(
-                _titleForType(intent.type),
-                style: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
+              Expanded(
+                child: Text(
+                  _titleForType(intent.type),
+                  style: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
+                ),
               ),
-              const Spacer(),
             ],
           ),
           const SizedBox(height: 12),

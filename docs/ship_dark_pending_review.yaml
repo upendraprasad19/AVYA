@@ -73,8 +73,10 @@ pending:
     note: >
       AS6c (OI-300), plan docs/plans/athlete-state-as6c-progress-review-server.md: a server constant in
       progress-review/index.ts, not an app flag (kill switch DISABLE_PROGRESS_REVIEW). The build had two plan
-      reviews. Before the flip: (1) AS6d replaces serverSafety, which clears nobody today, and puts a limit per user in
-      front of the model it adds; (2) AS6e has the screen, and the founder has read our sentences (contract.ts);
+      reviews. Before the flip: (1) serverSafety asks the app's rule since AS6d-1; the deploy of it (from the host shell: its
+      files hold _shared/tools/iso_date.ts, a nested path), one real read of both tables through it (progress-review was never tried with a signed-in user), and AS6d-2 (OI-306: the server knows
+      the day the goal changed) are open, and so is the founder's word on 1.5% a week and 3% (OQ-L3b);
+      (2) AS6e has the screen, and the founder has read our sentences (contract.ts) and said who writes the words;
       (3) the founder's go for the deploy; (4) the flip has its own two reviews.
 
   - flag: enable_body_measurements
@@ -194,6 +196,12 @@ pending:
       zero-writer key `primary_goal_updated_at`. ORDER: this flag flips BEFORE
       `enable_one_forecast` (AS1b3, OI-711), whose trend restarts on the day
       this stamp records. Tracked on OI-306.
+      SYNC HALF (AS6d-2, plan docs/plans/athlete-state-as6d2-goal-stamp-sync.md):
+      the same flag gates the push of user_profile.goal_changed_at (migration
+      223) and both merges of the cloud row; the flip deletes its reads in
+      sync_profile.dart, auth_session_bootstrapper.dart and the argument
+      goalStampOn of profile_cloud_merge.dart too. The device check covers two
+      phones: a goal changed on one, the day on the other after its next start.
 
   - flag: enable_captains_log
     branch: as2b-captains-log-screen
@@ -393,6 +401,33 @@ pending:
       DELETION LIST: reminder_time_flag.dart, the dev-panel toggle, the clause in reminderTimeCandidateProvider, the
       OFF half of the test.
 
+  - flag: enable_progress_review
+    branch: as6e1-review-app
+    build_commit: null
+    build_date: 2026-12-24
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      AS6e-1c, asking for a Progress Review, plan docs/plans/athlete-state-as6e1b-review-app.md (two plan reviews; B-pass
+      before the merge). The screen is AS6e-1d (branch as6e1d-review-screen). OFF (default), or with enable_captains_log
+      OFF: no fact is worked out and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart), no row under
+      REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after enable_captains_log,
+      enable_goal_change_stamp and enable_proposals, after the deploy of progress-review with PROGRESS_REVIEW_BUILT on
+      (its own founder go), after AS6e-3c's lines for PRO (they go in with the flip). AS6e-3b (plan
+      docs/plans/athlete-state-as6e3b-review-news.md) hangs on the same switch: OFF, Home has the children it had, and
+      nothing is read, stored or asked (test/contracts/progress_review_news_behavioral_test.dart). AS6e-3a (same branch, plan
+      docs/plans/athlete-state-as6e3-review-opens.md) reads the same switch: OFF, the day of the free review is neither read
+      nor written and every suggestion is the one of today (test/contracts/free_review_opens_cards_behavioral_test.dart).
+      AS6e-2 comes after the flip. TO THE FOUNDER BEFORE THE FLIP: a review cannot be read without a
+      network (nothing of it is kept on the phone, an exception to Hive-first); a review reduced for safety still says how
+      much somebody walks and sleeps. FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go,
+      one real call of a signed-in test user before it, and a listen with TalkBack on a phone (that WRITING and the review
+      are spoken when they appear is read in the code, not heard).
+      DELETION LIST: progress_review_flag.dart, the dev-panel toggle, the clause in progressReviewInputsProvider, the
+      condition of the row in profile_content.dart, the route's redirect, the condition of ProgressReviewNewsSlot's line in
+      home_screen.dart, the flag's clause in card_rights_provider.dart and progress_review_news_provider.dart, the OFF
+      halves of the tests above.
+
   - flag: enable_coach_athlete_state
     branch: as6-coach-reads-log
     build_commit: null
@@ -437,37 +472,6 @@ pending:
       DELETION LIST: the getter, its key _learnedVolumeStep and
       debugSetLearnedVolumeStep (plan_engine_flags.dart), the dev-panel button,
       volumeStepEnabled in volume_step_accepts.dart, the OFF half of the test.
-
-  - flag: enable_learned_next_load
-    branch: as5a1b-learned-try
-    build_commit: 45e2ae31b
-    build_date: 2026-12-22
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      AS5a-1b, plan docs/plans/athlete-state-as5a1b-learned-try.md (three review
-      rounds and a confirming pass; B-pass before the merge). OFF (default): the
-      TRY line is the first set + 2.5 kg and every plan weight is as before
-      (test/contracts/learned_try_behavioral_test.dart, next_load_resolver_parity_test.dart).
-      ON: the TRY line follows nextLoad, and a beginner below the rep range
-      holds, on the TRY line AND in the plan's starting weights. The only writer
-      is the debug-only dev panel; sign-out clears configBox. FLIP: its own
-      commit with the full x2 review, bpass: accepted, a device check on a debug
-      build (the panel is not in a release build) and the founder's go on the
-      list in the plan: LAST of a warm-up over TRY of the top set, the level and
-      down arrows, a deload's lower base, +5 kg on lower body, no 7.5% cut
-      between 8 and 21 days (the plan does not cut up to 17 days either while the
-      user trains, OI-730), the 22-day limit, a beginner's long hold, the Cut
-      accessory's 10 above its range, the ramping lifter's back-off; OI-730 (the
-      plan's own reps count as success) is in both callers. For the
-      device check restart the app after the toggle: an open session keeps its
-      old TRY, and stored plan rows keep their weights until the next build.
-      DELETION LIST: the getter, its key _learnedNextLoad and
-      debugSetLearnedNextLoad (plan_engine_flags.dart),
-      learned_next_load_toggle.dart, the dev-panel button and import, the pin
-      on the key's one file (athlete_state_registry_test.dart), `learned` and
-      `suggestedWeight` with the old arm of exercise_last_try_lines.dart and
-      triedRepsText, `beginnerNeedsReps`, the OFF half of the tests above.
 
   - flag: enable_one_forecast
     branch: as1b3-one-forecast-sentence
@@ -576,6 +580,19 @@ resolved:
       DISABLE_WORKOUT_REMINDER_TIMING stays until OI-739 deletes it with the path it goes back to. Live only with the
       cron job workout_reminder_early and the deploy, each with its own go of the founder.
 
+  # ── Captain's Log, wave 2: TRY follows what was lifted, FLIPPED by deletion (plan docs/plans/flip-learned-try.md) ──
+  - flag: enable_learned_next_load
+    branch: flip-learned-try
+    build_commit: 45e2ae31b
+    build_date: 2026-12-22
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-learned-try.md
+    note: >
+      The flag, its key and setter, the dev panel's toggle, the old "first set + 2.5 kg" (suggestedWeight,
+      triedRepsText) and nextLoad's beginnerNeedsReps are deleted: TRY is the plan's own load rule for everyone, LAST
+      names the heaviest set, no TRY in a deload week, and a beginner adds weight from the bottom of the range in the
+      plan's starting weights too.
   # ── OI-530 Landing C: schedule sync by week row FLIPPED by deletion (plan docs/plans/oi530-landing-c-flip.md) ──
   # The two client switches and the Edge Function env are deleted, not flipped: the week rows + plan row are the only
   # schedule sync path, the user_progress.plan_json bundle push and restore are removed in the same batch (CLAUDE.md

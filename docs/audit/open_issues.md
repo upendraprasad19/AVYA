@@ -19,6 +19,10 @@ diagnose pass that hasn't yet been closed by a shipped commit lives here.
   offline — the script refuses, by design. The cloud never prunes (no `gh`);
   the next laptop mint prunes for it. Spec:
   `docs/superpowers/specs/2026-09-12-oi-allocator-design.md`.
+- **The repository is PUBLIC: an unfixed security weakness is filed WITHOUT its detail (founder, 2026-12-24).** Mint
+  the number with a neutral title, put the full text in a private draft advisory
+  (`gh api -X POST repos/upendraprasad19/AVYA/security-advisories`), and leave the entry's `Details` line pointing at
+  it. Never write a real person's email address or full user id in a tracked file: use `tester1@example.com`.
 - **Status transitions:**
   - `OPEN` — identified, not started
   - `IN_PROGRESS` — being worked this session
@@ -1103,24 +1107,13 @@ cloud sessions; **this file is the cross-session backlog.**
   identifier or a sentinel closes the gate's remaining blind spot.
 - **Blast radius estimate**: `feature` (docs + a constant), though it touches many files.
 
-## OI-113 — the anon telemetry lane's daily budget is a non-atomic count-then-insert
+## OI-113 — telemetry budget for signed-out devices (details private)
 
 - **Status**: OPEN
 - **Blocked on**: nothing
-- **Verified**: 2026-08-09 (B-pass on `d4a8de00`, reviewer read the deployed function source)
-- **Identified**: 2026-08-09 · raised by the B-pass reviewer as an un-filed caveat rather than a
-  finding, because it is not a regression from that commit
-- **Risk class**: soft rate limit presented as a hard one
-- **What's wrong**: `log-client-error`'s anon lane counts existing rows and then inserts, with no
-  DB-side reservation or trigger — unlike this codebase's own ai-proxy reservation pattern. Under
-  concurrency the effective ceiling exceeds `ANON_DAILY_RATE_LIMIT = 200`. It is now reachable
-  with only the public anon key, which is what makes it worth writing down.
-- **Why it is not urgent**: the lane is allow-list-only (six op_types, all `_failed`), is forced
-  non-high-priority so it cannot bypass the priority budget, and writes `user_id NULL` rows that
-  the authenticated RLS policy still refuses. The exposure is noise volume, not authz.
-- **Fix shape**: either a Postgres-side reservation (the ai-proxy pattern) or accept the soft cap
-  explicitly and say so in the function header, so nobody later reads 200 as a guarantee.
-- **Blast radius estimate**: `platform` (Edge Function + possibly a migration).
+- **Verified**: 2026-08-09
+- **Identified**: 2026-08-09
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-qfq2-896c-whc9 --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-114 — `.claude/deploy_via_api.js` cannot be unit-tested, so its logic is only ever proven by hand
 
@@ -2655,7 +2648,7 @@ Unit 2's blocked question — what a regeneration does when the plan window is E
 - **Full research record**: `docs/research/returning-user-reentry.md` — 21-app table with per-row evidence grading, detraining timelines, UX patterns with verbatim copy, and an explicit list of what the evidence does NOT settle
 - **Related**: OI-166 (regen scope), OI-60 (hold-weeks flip — hold weeks are the *other* answer to the same moment; closed 2026-11-16, holds always on), OI-53 (ship-dark flag flips, incl. `sessionDetrainingCutEnabled`; closed 2026-11-16, all 13 flipped)
 
-- **2026-12-22 (AS5a-1b)**: the Train screen's learned TRY line (behind `enable_learned_next_load`, OFF) shows nothing from day 22 of a lift's OWN gap, so it prescribes no load after a long break; it picks no re-entry rule, and this entry stays open. For 8 to 21 days it builds on the undecayed weight, while the plan's resolver takes 7.5% off (⑦a).
+- **2026-12-22 (AS5a-1b)**: the Train screen's TRY line (on for everyone since `docs/plans/flip-learned-try.md`) shows nothing from day 22 of a lift's OWN gap, so it prescribes no load after a long break; it picks no re-entry rule, and this entry stays open. For 8 to 21 days it builds on the undecayed weight, while the plan's resolver takes 7.5% off (⑦a).
 ## OI-190 — Unit 1's §4.11 gate `check_single_schedule_row_builder.dart` is WARN-only past its window because the shared builder it guards was never built: the 2026-09-07 "one implementation" decision has no owner (P2, process/gate)
 
 - **Status**: OPEN
@@ -3122,6 +3115,7 @@ material), the telemetry reader sums it across recent records, and M/L counts de
 ## OI-220 — Contract-sweep gate: pre-push targeted SoT contract testing
 
 - **Status**: OPEN — narrowed to the `--warn-only` → hard-fail FLIP; the build shipped 2026-09-19
+- **Narrowed again 2026-12-24** (`docs/plans/push-sweep-open-pr.md`): the sweep no longer runs on a push whose branches all have an open pull request, so the flip now concerns only the pushes that still run it: a branch without one, `main`/`develop`, tags, another remote, and any case where GitHub gives no clear answer (the full list is the sweep row in `docs/architecture/hooks.md`).
 - **Blocked on**: one clean batch under `--warn-only` (batch B, OI-204, is the baseline batch); the flip removes BOTH tokens of `--warn-only || true` at the `scripts/pre-push.sh` wiring line and takes the full ×2 review (§4.12.4's flip-on rule)
 - **Verified**: 2026-09-19 — shipped on `gate-integrity` (`scripts/contract_sweep.dart` + pure `scripts/contract_sweep_lib.dart`; wired in `pre-push.sh` for every tier above `run_full_suite()`; guards `CONTRACT_SWEEP_SKIP=1` / `CONTRACT_SWEEP_NESTED=1`). Real-tree measurement for the flip decision: selection 1.9 s / 17 tests on a 15-file range; 18.5 s / 505 tests on a 366-file range (`origin/main~40...HEAD`) — near full-suite size, so on a ≥account push the sweep is ADDITIVE to the full suite until the flip and can never short-circuit under `|| true`; after the flip a red sweep saves the full run on exactly the pushes that would have failed it. The baseline batch records real seconds per push. **Trust model (replaces this entry's original "rule-24 mutation-proven ledger entry" obligation, which is unsatisfiable by construction):** the sweep is deliberately NOT a `check_*` gate — `pre-commit.sh` and `test.yml` enumerate every `check_*.dart`, and `gate_test_ledger_lib.dart` rejects a ledger key with no `check_*` script on disk — so it carries NO ledger entry; its wiring is pinned by `test/contracts/contract_sweep_wired_test.dart` (+ a behavioural assertion in `pre_push_analyze_always_e2e_test.dart` that the real hook reaches the line) and its proof is rule 21: 6 mutations, 9 reds (+2 for un-wiring the line), one leg re-run by the coordinator. Tests: `test/scripts/contract_sweep_lib_test.dart` (10), `contract_sweep_e2e_test.dart` (7), `contract_sweep_wired_test.dart` (1). Riders (1) and (2) below landed as CLAUDE.md §4.1.5 item 6 and §4.12.7; the riverpod-3 playbook section landed in `docs/playbook/common-pitfalls.md`.
 - **Identified**: 2026-09-18 · filed via mint_oi.sh from branch `main`
@@ -3825,7 +3819,7 @@ session working in this repo simultaneously.
 - **Verified**: 2026-09-23 — reproduced live on 2 real devices (see f92d17), then reproduced a SECOND, distinct failure live twice more post-deploy (see 42a98d)
 - **Identified**: 2026-09-23 · filed via mint_oi.sh from branch `claude/oi-242-flaky-test-filing`
 
-Founder forwarded a screenshot of `sumitk142003@gmail.com` hitting
+Founder forwarded a screenshot of `tester1@example.com` hitting
 "Email not confirmed" on sign-in, and reported having observed Sumit tap
 the confirmation link and be shown what looked like a success/confirmed
 state. Live SQL against `auth.users` (project `dedsavbjuwgarrhphgnl`)
@@ -3838,7 +3832,7 @@ attempt (no success AND no failure event), so `AuthNotifier.confirmEmail`
 was never observed completing either way.
 
 Widening the query: of the last 9 real external signups (10-day window)
-that ever had a confirmation email sent, only 1 (`chintamani78987@gmail.com`,
+that ever had a confirmation email sent, only 1 (`tester5@example.com`,
 15 min) ever completed confirmation via email. 6 never confirmed at all,
 some over a week old. No hour in the sample exceeded 2 signups (rules out
 built-in-mailer burst rate limiting). Founder confirmed custom SMTP (Brevo)
@@ -3862,7 +3856,7 @@ these apart:**
 
 **UPDATE 2026-09-23 — root cause #1 (of two) found and fixed in code, not
 yet deployed.** Reproduced live with the founder: signed up a fresh account
-(avyaanshfit@gmail.com), tapped the real confirmation email link on an
+(tester3@example.com), tapped the real confirmation email link on an
 iPhone (Safari) AND on the Android device with the app installed. BOTH
 landed on `ConfirmEmailScreen`'s "This confirmation link is missing its
 token" error — including on Android, where the tap opened a browser
@@ -4092,6 +4086,7 @@ this entry needs would cover it.
 - **Source**: found during a2b-2 design (single-owner batch, 2026-09-27); the
   underlying whole-object-overwrite pattern is `sync_profile.dart`'s existing,
   pre-AI design, not something a2b-2 introduced.
+- **Evidence (2026-12-24, plan review of AS6d-2)**: a case on ONE phone: at a start the reload of the cloud row comes before the profile's push (`checkAndSync`; `_pushOwedFirst` in `lib/core/services/sync_service.dart` carries workouts and meals only), so an answer changed offline (the goal, a weight in the profile) is replaced by the cloud's older one if the app was closed before it could push.
 
 ## OI-259 — check_plan_review_record_exists.dart cannot parse hand-authored reconciliation-merge subjects
 
@@ -4628,6 +4623,7 @@ Update 2026-11-23 (OI-348 Landing 1a-ii, diagnose a6c4e2): `nutrition_logs` is t
 - **Status**: OPEN
 - **Blocked on**: migration 181 is live (applied 2026-11-23 on the founder's go, live verify passed A to N); next the merge of branch oi348-slot-sync, a build that carries it, and a two-device check (delete on one, cold start on both: the meal stays gone), with the web app as one of the two devices: a meal logged on the web shows exactly once on the phone after a pull, and the reverse. That web leg is the only check that the meal identity (signature and key) comes out the same on the web; `flutter test --platform chrome` does not run on the founder's Windows machine ("Connection closed before test suite loaded", even for a trivial test, 2026-11-23) and CI runs no web tests. The fix: OI-348 Landing 1a-ii (`docs/plans/nutrition-slot-sync.md`): a delete empties the slot, the push calls `nutrition_slot_delete` (a tombstone keeps the slot's `rev`), and every restore and pull merges three ways against the device's ledger, so a deleted meal is not written back.
 - **Verified**: 2026-10-02 - code read, NOT reproduced on a device: `NutritionWriteService.deleteLog` (`nutrition_write_service.dart:493`) removes the Hive key and fires `syncNutritionData()` / `pushSnapshot()`; the only cloud `.delete()` in `sync_nutrition.dart` is the `nutrition_log_items` vacuum for item indexes past a log's current count (`:403-406`), so a deleted LOG never leaves the cloud; `_restoreNutritionLogs` (`:609`) writes back a cloud row whose local key is absent (legacy path `:768-771`).
+- **Note (2026-12-24)**: the identity half of the web leg is measured. `flutter test --platform chrome` runs on the VPS (Chrome through a wrapper that adds `--no-sandbox`, named in `CHROME_EXECUTABLE`): 4,000 made-up meals were signed in the VM and again in Chrome (names in Hindi, Tamil and with accents, blanks around them, whole and broken numbers up to 15 digits, missing fibre, unknown markers): canonical text, signature, synthetic entry id, place key and `logged_at` text came out the same, 0 differences, and `nutrition_slot_merge_test.dart` is green there. The Hive key hashed from the food names (`logKeyForMaps`; `exlogKey` and `savedMealKey` have the same shape) differs for names with a few rare letters, because `toLowerCase()` does (439 code points, among them the Turkish capital I with a dot and a capital Greek sigma at the end of a word; none of ASCII, Hindi or Tamil): it only decides where a meal is put, never whether two copies are the same meal. Still open: the check with two devices, for the delete, the pull and what the screens show
 - **Identified**: 2026-10-02 · filed via mint_oi.sh from branch `claude/resilient-client-phase1`
 
 A meal the user deleted can come back at the next cold start, because the delete is local-only and the full-history restore re-adds every cloud row it does not find locally. Same restore-completeness class as the exercise-log delete. Phase 1b deliberately does NOT pull meals for this reason (a resume pull would resurrect them faster).
@@ -4703,6 +4699,7 @@ Fix shape: a cloud tombstone (or a cloud delete) written by `deleteLog`, and `_r
 
 - **Status**: OPEN
 - **Blocked on**: its own plan (split out of swap-title-and-launch-refresh by plan round 2, CLAUDE.md 4.12.1). Design must: (1) refresh at a step boundary or in a `finally`, not on a returned `RestoreResult` (a wrapper that acts on `!result.succeeded` almost never fires - see Verified); (2) use a SEPARATE tick (UPDATED 2026-10-06, b4e7a1: `restoreCompletedTick` NO LONGER gates streak decay, the per-account `SyncService.restoreSettledForCurrentUser` does, and the tick is bumped last by `DayRolloverObserver.reckonAndNotifyAfterRestore`; a separate tick is now cleaner, not a correctness requirement); (3) skip when the owner changed (a refresh during an account-switch cancel invalidates providers while boxes swap); (4) share ONE generic data-refresh listenable with Phase 1b/OI-279 (its draft wants `resumePullTick`; D7 bumps `restoreCompletedTick`, contradicting its own requirement 4); (5) add a real test seam - `restoreFromCloudForUser` in `SyncHarness` always returns `failed('No authenticated user')` at `sync_service.dart:1886` because `SupabaseClient(url,key)` has no session.
+- **Note (2026-12-24, `b29c39`)**: narrowed. When the full reload hangs, the start check stops waiting after 5 minutes (scale phase 4a-2), restores by itself and now bumps the tick. Still silent: a start-check restore that itself hangs, a full reload that ends as failed (Home's banner with Retry owns it), and the weights and measurements of the last 24 hours that `pullRecentCrossChannelLogs` writes after that bump
 - **Verified**: 2026-10-04 - code read, NOT reproduced on a device. Premise 1 (cold start): `splash_screen.dart:312` routes every authenticated cold start to `/restoring`, which starts a FULL `restoreFromCloudForUser()` and, only `if (result.succeeded)`, runs `_healAfterRestoreInBackground` -> `bumpRestoreCompleted()` (`restoring_screen.dart:327-334`, `heal_after_restore.dart:74`). Premise 2: `_safeRestoreOp` (`sync_service.dart:2681-2714`) swallows every per-op error AND timeout, so a failing step never makes the restore `failed`; single-call faults fall back to the legacy fan-out; the other `failed` returns (`:1886` no user, `:1911` openForUser) are zero-write; `cancelInflightRestore` has two callers, both in `restoring_screen.dart:143,223` for new/mid-onboarding users (nothing to refresh). So the founder's outage mornings (`restore_started` 05:48Z and 06:24Z with no `restore_completed`) were a restore that never RETURNED (process kill or a hang - un-ceilinged candidates: `ensureFreshToken` at `:1925` outside the try, `SubscriptionService.refreshFromSupabase` at `:2052`). Unreproduced; needs OI-293-style evidence.
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `swap-cross-device-reconcile`; corrected twice 2026-10-04 from branch `swap-title-and-launch-refresh`
 
@@ -4760,14 +4757,13 @@ Residual (iv) of the B1 plan's D1, the OI-283 class: a dashboard edit of the pro
 
 **OI-348 Landing 3c (2026-11-26).** The free weekly cap lives in a trigger on `storage.objects` (`trg_progress_photo_object_cap`): a dashboard edit or a Storage platform migration that drops it leaves every free user UNCAPPED with no alert (migration 154's policy conjunct failed closed; this fails open). The live verify (`test/sql/progress_photos_free_weekly_cap_live_verify.sql`, C3) catches it once, at apply time; the recurring check this OI asks for should include the trigger. The trigger fires on INSERT only, so a bucket UPDATE policy (none exists today) would let a free user MOVE an object into this week (a rename or a bucket change of another object) past the cap: the catalog check this item asks for must flag any UPDATE policy on the bucket too (Hermes seat A, 2026-11-26).
 
-## OI-323 — weekly-report has no server-side per-day cap for PRO: consume_quota runs only for non-PRO (weekly-report/index.ts:716), so the client once-per-IST-day cap is bypassed by a direct API call or a second device and each call is a thinking-on Gemini call - product decision needed on a PRO cap
+## OI-323 — weekly report server limit for PRO (details private)
 
 - **Status**: OPEN
-- **Blocked on**: a FOUNDER product decision: cap PRO weekly reports per IST day (and at what number) or accept the client-only cap; PRO is "20 AI messages a day, NOT unlimited" elsewhere, so a server rule is consistent. Then a `consume_quota` call for PRO in `weekly-report/index.ts`.
-- **Verified**: 2026-10-08 - read `supabase/functions/weekly-report/index.ts`: the free gate (`!hasPro && !isFirstReport` -> 403) runs before Gemini and `consume_quota('weekly_report_free', 'epoch')` runs only for `!hasPro` (:716); a PRO caller has no ledger row at all. Found by the issue #78 batch (diagnose `d7b2e5`, review `docs/reviews/weekly-report-issue78-review.md`).
-- **Identified**: 2026-10-08 · filed via mint_oi.sh from branch `issue78-closeout`
-
-Issue #78 capped the SCREEN (PRO-only silent refresh, at most once per IST day, one call at a time), which is a client rule only: a direct `functions.invoke('weekly-report')`, a second device, or a reinstall each makes another `MODEL_PRO` thinking-on call with `maxTokens: 4096` and `retries: 2` (up to 3 Gemini attempts). Nothing server-side bounds a PRO user. Shape of a fix: `consume_quota('weekly_report_pro', <IST day window>, cap)` for `hasPro`, fail closed on a ledger error like the free meter, 429 with a coach-voice message, plus the client mapping; same pattern as `pro_media_daily_caps` in `supabase/functions/CLAUDE.md`. Owner decision first: the number.
+- **Blocked on**: a founder product decision
+- **Verified**: 2026-10-08
+- **Identified**: 2026-10-08
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-8676-vjmm-mwpf --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-324 — SupabaseService.callFunction has no timeout of its own (supabase_service.dart:395-441; _invokeRaw is a bare functions.invoke and retryColdStart retries 502/503/504 three times): every Edge Function caller can hang for minutes, only the Weekly Report screen now bounds its call (120s)
 
@@ -4908,7 +4904,7 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 ## OI-300 — Progress Review: a grounded, coach-generated multi-month review (new progress-review EF + progress_reviews table + Reports entry) replacing the Predictions row
 
 - **Status**: OPEN
-- **Blocked on**: the server part AS6c is built and switched off (2026-12-24, branch `as6c-progress-review-server`, plan `docs/plans/athlete-state-as6c-progress-review-server.md`): the table and `progress-review` from our own sentences, without an AI model. Open: AS6d (the server's safety checks and the model), AS6e (the screen, the card, the free unlock), then the flip with its own go.
+- **Blocked on**: the server part AS6c is built and switched off (2026-12-24, branch `as6c-progress-review-server`, plan `docs/plans/athlete-state-as6c-progress-review-server.md`): the table and `progress-review` from our own sentences, without an AI model. AS6d-1, the server's own safety check, is built (2026-12-24, plan `docs/plans/athlete-state-as6d-review-safety.md`; not deployed). Open: AS6d-2 (the sync half of OI-306), who writes the words (the founder; recommended: our own sentences, no AI model), AS6e, in six landings (plan `docs/plans/athlete-state-as6e1a-review-findings.md`, section 0): -1a, what a review is written from and when it opens, is built (2026-12-24); -1b (the server says where a user stands and asks before it spends the free review; not deployed) and -1c (the app without a screen, behind `enable_progress_review`) are built too (plan `docs/plans/athlete-state-as6e1b-review-app.md`); -1d the screen, -3a what the free review opens (plan `docs/plans/athlete-state-as6e3-review-opens.md`) and -3b Home's word that a review can be written (plan `docs/plans/athlete-state-as6e3b-review-news.md`) are built (2026-12-24, branch `as6e1d-review-screen`); -3c, whether a suggestion a free user cannot get is shown closed, is the founder's to decide; then the flip with its own go; after it -2 (the comparison with the last review; the list of earlier reviews, which asks the safety rule too; no automatic retry of a 503; a setting that turns weight talk off; two or three wordings for each fact; the button to the coach).
 - **Verified**: 2026-10-03: the only multi-period report is `weekly-report` (7-day window, `weekly-report/index.ts:~166`); Reports offers `WeeklyReportCard` + the Predictions row (`profile_content.dart:~299-345`); chat runs thinking off and only `weekly-report` turns it on (`ai.md:114`).
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `coach-progress-review`
 - **Why**: a user six months in has no way to get a whole-journey verdict whose numbers are traceable to their data.
@@ -4937,6 +4933,7 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 - **Re-scope (2026-12-19)**: split across `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`: the device half (one goal-change timestamp written from every goal-change path) lands in AS1b, where the weight trend uses it as its restart boundary; the sync half lands in AS6d.
 - **Landing AS1b2 (2026-12-19)**: the device half is its own landing, AS1b2, directly after the AS1b rules (OI-703, closed), whose `weightTrend` takes the goal-change day as `sinceKey`. Until AS1b2 lands the stamp has one writer (the coach's goal switch), so a goal changed in Edit Profile does not restart the trend window. Findings of the AS1b plan review to start its plan from (each verified against the code on 2026-12-19): (a) `ProfileWriteService.updateProfile` is a full replace (`profile_write_service.dart:65-87`): a caller's map without `goal_changed_at` (onboarding `saveProfile`) would erase a stored stamp when the goal is unchanged, so the service must carry the stored stamp forward; (b) two writers put the profile directly, outside the service (`auth_session_bootstrapper.dart:451`, `body_fat_default_healer.dart:73`); neither changes the goal; (c) the coach tool writes `goal_changed_at` as a device-local string with no zone whether or not the goal changed, with `goal_changed_via` and `previous_goal` beside it (`tool_dispatcher.dart:1603-1605`, since AS1b2 the flag-off branch): the same class as OI-652 (run the §4.1.5 history lookup); (d) decide the legacy heal (`strength` → Build is a relabel, `recompose` → Cut is not) and the restore case (a stamp of "now" is not the true change day); (e) the reader must turn a UTC stamp into an IST day, and read a stamp with no zone as device-local; (f) tier account (`docs/blast_radius.yaml:447`); the write is live for everyone and has no switch, so it takes the full review.
 - **AS1b2 built, dark (2026-12-19)**: plan `docs/plans/athlete-state-as1b2.md`, diagnose `docs/diagnoses/2026-12-19-goal-change-stamp-one-writer-6d2f9b.md`, SoT `goal_change_stamp`. One pure rule (`lib/features/profile/services/goal_change_stamp.dart`) applied by `ProfileWriteService` under its lock to every profile write stamps `goal_changed_at` as a UTC instant when the user's goal changes, whichever door changed it; the coach's goal switch no longer stamps; `goalChangeDayKey` reads the IST day; the coach snapshot carries that day. All of it sits behind `configBox['enable_goal_change_stamp']`, default OFF, because the snapshot key reaches the model's prompt (design principle 6): **until the flip the defect described above is still what runs.** Answers to (a) to (f): (a) the stored stamp is carried through a full replace; (b) the two direct writers keep every key and cannot change the goal; (c) fixed (UTC, only on a real change); (d) the legacy heal is NOT a change (it can repeat after a failed push, and Edit Profile opens an unhealed goal healed), a restore that changes the goal stamps restore time; (e) done, a stamp with no zone is read as local time, a bare date is refused; (f) the build took the full x2 review. **Measured before the flip (a copy of the branch after the B-pass fixes, with the flag forced ON; the 1,332-test ripple set was measured at `ef3fff329`, the eight files that name the flag or the dev panel again after the fixes):** 38 tests fail and all 38 hold the OFF path: 32 of the 38 tests of `test/contracts/goal_change_stamp_flag_off_identity_test.dart` (the file the flip deletes), three of `test/ai_coach/closeout_snapshot_keys_test.dart` ("returns value from goal_changed_at field in profile", "falls back to primary_goal_updated_at when goal_changed_at absent", "flag OFF: a stamp or a fallback that is not a String throws, as before") and the three of the group "goal-change stamp, flag OFF: the three keys exactly as before" in `test/contracts/goal_target_weight_two_doors_behavioral_test.dart`; nothing else in the set changes. **Next steps, in order:** (1) the FLIP of `enable_goal_change_stamp`: its own commit with x2 review and B-pass after a debug-build device check, deleting the flag and the last reader of `primary_goal_updated_at` (`docs/ship_dark_pending_review.yaml`; deletion list in the plan's Design 6); it comes before the flip of `enable_one_forecast` (OI-711); (2) the sync half in AS6d, which must also replace the rule's step 2 ("a stored stamp beats a caller's stamp") with a rule for two stamps, because a restored stamp can be newer than the device's.
+- **AS6d-2 built, dark (2026-12-24)**: the sync half, plan `docs/plans/athlete-state-as6d2-goal-stamp-sync.md`. `user_profile.goal_changed_at` (migration 223, applied 2026-12-25); the push sends it, both merges of the cloud row take the later of two sound instants, and the Progress Review's safety check reads the day (`supabase/functions/_shared/review_safety.ts`). Step 2 of the rule is replaced, as asked above. Everything on the phone sits behind the same `enable_goal_change_stamp`. **Left on this entry: the flip**, with a look at two phones (`docs/ship_dark_pending_review.yaml`).
 
 ## OI-307 — workout_log_exercises keeps a second LIVE summary row when a log's set count changes after sync (set_number is in the natural key), so readers that count or sum summary rows double-count - 44 groups / 99 rows live for one user
 
@@ -5104,18 +5101,13 @@ Design constraint found while filing: do NOT implement "the paid cycle starts la
 
 Work: (1) `create-razorpay-order`: narrow the 409 so an active `referral_trial` (and any other non-paid plan) no longer blocks, while an active PAID row still does (the 2026-05-06 protection); return the stacked end date for the client to show; (2) `verify-payment` and `razorpay-webhook`: compute `end_date` the same stacked way, byte-identically in both, keeping the existing idempotency against each other; (3) client: paywall copy that says the plan starts after the trial, a PRO-expiry display that matches; (4) grep every reader of `end_date - start_date` (renewal, analytics, display) for the longer-than-plan-length row; (5) tests: stacked end for a trial in progress, the double-pay regression of 2026-05-06, trial with 0 days left, a paid row still blocked, webhook and verify-payment agree; (6) the referral effect: no change to the job, a case in its live verify with a payment made during the trial. Two plan-review rounds, B-pass, hermes pass, then both payment functions and the order function deployed together.
 
-## OI-343 — Referral abuse by throwaway accounts: email confirmation is on but disposable email addresses pass it and phone authentication is disabled on the live project, so the optional phone-verified-friend rule for the referral reward cannot be built without enabling phone auth and an SMS provider
+## OI-343 — referral reward and throwaway accounts (details private)
 
 - **Status**: OPEN
-- **Blocked on**: the founder's decision: accept the current exposure, add a disposable-email block, or enable phone verification (which needs an SMS provider).
-- **Verified**: 2026-10-13 - by reading the live auth config (Management API `GET /config/auth`, ten named keys read, no secret printed) and the code. `mailer_autoconfirm = false` (email confirmation is ON, 6-digit code valid 3600 s), `external_email_enabled = true`, `external_google_enabled = true`, `external_phone_enabled = false`. In the app `lib/features/auth/screens/sign_in_screen.dart:40-41` hard-codes `_kEnablePhoneEnlist = false` ("Phone OTP disabled - Twilio not wired to Supabase Auth (AUTH-04)") although `auth_provider.dart:645-671` carries the phone OTP code. `signUpWithEmail` expects a null session until the email is confirmed (`auth_provider.dart:443`). CLAUDE.md section 2 lists "Phone OTP" in the Auth row; it is not live.
-- **Identified**: 2026-10-13 · filed via mint_oi.sh from branch `referral-pay-on-conversion`
-
-Source: plan section 6 and closure ledger item X5; the founder asked whether emails are verified (yes, on this project). Filed at the founder's request.
-
-What the check proves: control of an inbox. Throwaway inbox services pass it. Under the referral rule a throwaway account earns only its own 7 trial days (accepted default 6 of the plan, watched by the `referral_conversions_volume` alert): the referrer earns nothing without a real payment.
-
-Options: (1) keep as is; (2) refuse known disposable-email domains at sign-up (no SMS cost, no friction for real users, needs a maintained list and a sign-up hook or function); (3) phone verification: enable phone auth, wire an SMS provider, and (for India) register for the telecom regulator's DLT sender rules, at a per-SMS cost and with sign-up friction. Also correct the CLAUDE.md section 2 Auth row to say that phone sign-in is not live.
+- **Blocked on**: the founder's decision
+- **Verified**: 2026-10-13
+- **Identified**: 2026-10-13
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-245v-rc9x-679p --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-345 — Remove the enable_body_measurements OFF path (flag checks, kill switch, platform rule) once the founder's device check of the flipped build is recorded
 
@@ -5319,21 +5311,6 @@ The flip batch (`docs/plans/log-exercise-flip.md`, branch `log-exercise-flip`) m
 
 To do once A12 passes: delete the per-set branches in `exercise_card.dart` (`interactiveCheck`, the check-tile `onCheck`, `_captureSetValues` on toggle, the `Tap to edit values` hint), `toggleSet` if no other caller remains, the `logMode` branches in `screen.dart`, `header.dart` and `finish_dialog.dart` (keep the OI-361 block), the flag file and its dev-panel row; repoint the OFF-path tests (`log_exercise_card_test.dart` "flag OFF" group, P6, U-D5, U-E2, the flags test); move the ship-dark entry to `resolved:`.
 
-## OI-363 — Active Workout: the FINISH/CANCEL button row overflows sideways at 320 dp with 2x system text
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-10-21 · filed via mint_oi.sh from branch `log-exercise-flip`
-
-Found by the flip batch's dialog layout tests (`test/features/train/log_exercise/log_exercise_finish_dialog_test.dart` U-D3 and the blocked-at-320 dp U-E2 case), which lay out the end of the Active Workout list first and take this report so they check only the dialog. Founder confirmed it on screen 2026-10-21 ("the workout finish cancel button overloads sideways"). Pre-existing: not caused by the flip batch.
-
-Mechanism: `WardButton` (`lib/shared/widgets/wardroom/ward_button.dart:96`) lays its label out in a `Row` whose `Text` is neither `Flexible` nor allowed to wrap. At 320 dp with 2.0 system text, the uppercase label with +2.5 letter-spacing is wider than the button. The test reports two overflows (85 px and 174 px) at the Active Workout list end (`lib/features/train/screens/active_workout/screen.dart`: the `+ ADD EXERCISE`, `✓ FINISH WORKOUT` and `✕ CANCEL` `WardButton`s). Which label owns which overflow is not yet pinned. Release builds clip the label silently, and the debug build paints the overflow stripe.
-
-To do:
-- Make the label fit inside `WardButton`: `Flexible` + `softWrap`/`textAlign: center` (wrap to two lines), or `FittedBox(fit: BoxFit.scaleDown)`. Pick one with the Wardroom soul (`lib/shared/widgets/wardroom/CLAUDE.md`). It is a shared primitive with about 60 call sites under `lib/`, so check the goldens (`test/widgets/wardroom/`) and the `fullWidth: false` (`MainAxisSize.min`) callers, where `Flexible` needs a bounded parent.
-- Regression test: `pumpScreen` + `scrollToFinish` from `test/features/train/log_exercise/card_harness.dart` at 320 dp × 2.0, asserting `tester.takeException()` is null. Then drop the `takeException()` workaround in the two dialog tests above.
-
 ## OI-364 — Remove the disable_lapse_gap_policy kill switch (client Hive key + server DISABLE_LAPSE_GAP_POLICY env) and its old code paths after the PRO gap policy passes the device check
 
 - **Status**: OPEN
@@ -5502,7 +5479,7 @@ To do: build the FC2 line from the rank in scope (or drop the address), make the
 
 To do: delete the dead hook (platform-tier file), route the copies through the helper (decide `aiInsightProvider` once), and decide what "LAST" means mid-session.
 
-- **2026-12-22 (AS5a-0, diagnose `9c4e7a`)**: two copies now also invalidate `lastPerformanceProvider`: `_persistCompletion` in `train_provider.dart` (in its `finally`, its own try next to `allExercisePRsProvider`, so a failed mark after the rows were written still refreshes it) and the edit sheet's batch (`edit_workout_log_sheet.dart`). The provider itself watches `authUserIdTokenProvider` (empty on `'<anon>'`) and `restoreCompletedTickProvider`; the launch restore on a device with no workout history does not bump that tick (OI-728); REVIEW WORKOUT keeps comparing with the session before (`sessionLastPerformanceProvider`, code review). Decided there: "LAST" means the latest SAVED session, today's included once saved; in the app no exercise row is written before FINISH. The rest of this entry stays open (the dead hook, routing the copies through the helper, `aiInsightProvider`).
+- **2026-12-22 (AS5a-0, diagnose `9c4e7a`)**: two copies now also invalidate `lastPerformanceProvider`: `_persistCompletion` in `train_provider.dart` (in its `finally`, its own try next to `allExercisePRsProvider`, so a failed mark after the rows were written still refreshes it) and the edit sheet's batch (`edit_workout_log_sheet.dart`). The provider itself watches `authUserIdTokenProvider` (empty on `'<anon>'`) and `restoreCompletedTickProvider`; a launch restore the full reload does not cover bumps that tick too since OI-728 (`b29c39`); REVIEW WORKOUT keeps comparing with the session before (`sessionLastPerformanceProvider`, code review). Decided there: "LAST" means the latest SAVED session, today's included once saved; in the app no exercise row is written before FINISH. The rest of this entry stays open (the dead hook, routing the copies through the helper, `aiInsightProvider`).
 
 ## OI-377 — Train: WorkoutRepository.getExerciseLogsForDate duplicates the canonical exlog reader WorkoutReadService.exerciseLogsForIstDate
 
@@ -5645,10 +5622,10 @@ Added 2026-11-12 (OI-500 close-out): one more local-midnight site, `train_provid
 ## OI-398 — rolling-context re-embeds the same coach interaction on several nights (no dedupe on original_interaction_id; 31 repeats in the week of 10-12)
 
 - **Status**: OPEN
-- **Blocked on**: the founder's go for the deploy of `rolling-context` (§4.3); the code is written (AS6b-2a, diagnose `b2a7e4`)
+- **Blocked on**: the founder's go for the clean-up of the copies already stored, a live data change (§4.3). The code is live: AS6b-2a, diagnose `b2a7e4`, `rolling-context` v32 from `2491064`, deployed 2026-12-24 16:37 IST on the founder's go. Its first night, 2026-12-25 02:30 IST, ended with status success and no `error_summary`; nobody had the 50 messages that start an archive, so the first one is still to be read in `cron_call_log`
 - **Verified**: 2026-12-24, live and read only: 1,527 archived memories hold 187 different texts; 60 of the 187 also stand there from the live turn (`ai-proxy`)
 - **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
-- **After the deploy**: close this entry. The copies already there are a live data change with its own founder go; until then the coach's five nearest memories can be copies of two
+- **What is left**: no new copy is made. The old ones stay until the clean-up; until then the coach's five nearest memories can be copies of two. Close this entry with it
 
 `rolling-context` re-embeds the same `ai_coach_interactions` row on several nights: no dedupe on `original_interaction_id` (31 repeats in the week of 10-12, found during OI-390). Catastrophic-tier Edge Function; not OI-390's class.
 
@@ -6200,6 +6177,7 @@ Found by the sync-storm-first-sweep batch while measuring its Day-0 web check (l
 
 - **Status**: OPEN
 - **Blocked on**: the founder: dashboard actions (plan change, Spend Cap, alert). `reopen_when`: before the first store launch, or earlier if the storage total approaches 900 MB.
+- **Progress**: 2026-12-24, the plan is DONE: the organization is on Pro and the project on compute Micro (read back through the API and on the server). STILL OPEN: the Spend Cap is ON (the default); the founder's decision of 2026-10-27 is OFF together with a usage alert, before the store launch.
 - **Verified**: 2026-10-27 - by reading the Supabase documentation through the docs search (guides `platform/manage-your-usage/egress`, `platform/billing-faq`, `storage/cdn/fundamentals`; recorded as F16 and F17 of `docs/plans/2026-10-27-library-batch-m1-media-data.md`). The live storage total and the plan were not read for this entry.
 - **Identified**: 2026-10-27 · filed via mint_oi.sh from branch `library-batch-m`
 
@@ -6207,16 +6185,13 @@ Found by the sync-storm-first-sweep batch while measuring its Day-0 web check (l
 
 **Done when.** The project is on Pro before the first store launch (design spec D10), the Spend Cap is off, a usage alert exists for egress and storage, and `docs/operations/GO_LIVE_CHECKLIST.md` section 5 records the three rows as done. The app has no per-account cap and, until M2c ships, no prefetch budget: the egress controls are on-demand-only delivery (one file per opened exercise, or per focused card of the active workout since M2b Part A) and the session-counter event, so this alert is the first hard signal. The event is queried with `select * from client_errors where op_type = 'exercise_media_session_over_budget'`; it is a LOW-priority row that a rate-limit cooldown can drop, so an empty result is not proof of low use. Blast radius: none (account settings).
 
-## OI-445 — Auth CAPTCHA at sign-up: the open sign-up is the one way past the exercise-media login gate, and the sign-up screens must send a CAPTCHA token
+## OI-445 — sign-up protection before the store launch (details private)
 
 - **Status**: OPEN
-- **Blocked on**: none for the decision; the client change is agent work and the dashboard switch is the founder's. `reopen_when`: before the first store launch.
-- **Verified**: 2026-10-27 - by reading the Supabase Auth CAPTCHA guide through the docs search (F17 of `docs/plans/2026-10-27-library-batch-m1-media-data.md`); `grep -rn signInAnonymously lib supabase/functions` finds nothing, so the app never opens an anonymous session. Not tested: whether the live project has CAPTCHA enabled (the Management API config was not read for this entry).
-- **Identified**: 2026-10-27 · filed via mint_oi.sh from branch `library-batch-m`
-
-**What.** The `exercise-media` login gate stops a visitor with no account; it does not stop a scraper who signs up, because sign-up is open. Supabase Auth supports CAPTCHA against bot sign-ups, and once it is on the Auth server rejects a sign-up that arrives without a token, so the switch is not only a dashboard setting: the sign-up screens (email and Google) must obtain and send the CAPTCHA token, which is app work. The app has no per-account cap (access design A of OI-440); until M2c the other controls are on-demand-only delivery with its session-counter event, and the usage alert of OI-444.
-
-**Done when.** A provider is chosen, the sign-up and sign-in screens send the token, an automated test covers the path where the token is absent, and the dashboard setting is on. Blast radius: `account` (auth).
+- **Blocked on**: none for the decision; `reopen_when`: before the first store launch
+- **Verified**: 2026-10-27
+- **Identified**: 2026-10-27
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-xcwf-xr4r-wgpq --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-446 — merge_scope_git_test S21 is red on a Windows dev machine and green in CI: its setup asserts that git rev-parse --git-path MERGE_HEAD starts with a slash
 
@@ -6258,17 +6233,6 @@ Found by the sync-storm-first-sweep batch while measuring its Day-0 web check (l
 **Founder direction (2026-11-03).** Parked: it is an onboarding change and the founder wants to change onboarding later, in a different way. Do NOT change onboarding as part of OI-456. Options noted for then: ask how many months the user has trained; or treat the first phase of a new account as beginner-leaning whatever the rating; or both.
 
 **Done when.** The founder's onboarding redesign decides the safeguard; then a plan reviewed twice. Blast radius: `account` at least (onboarding, plan input).
-
-## OI-455 — Collapsed active-workout card header overflows by 13 px at 360 dp (RenderFlex, exercise_card.dart ~line 1388), seen in Chrome during M2b Part B, present on main
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-11-04 · filed via mint_oi.sh from branch `library-batch-m2b-viewer`
-
-Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exercise library with seeded data). The header `Row` of a COLLAPSED active-workout card in `lib/features/train/screens/active_workout/exercise_card.dart` (the `Exercise header row` block of `build`, about line 1388 when it was seen) reports a 13 px `RenderFlex` overflow. It is on `main` and not in the Part B diff: the widget tests run under the Ahem font, whose glyph widths are not the real ones, so no test sees it. The cause is NOT established (the long name, the meta line or the trailing controls are all candidates). Founder go to file it: 2026-11-04.
-
-**Done when.** The overflow is reproduced (Chrome at 360 dp with real fonts, or a widget test at a text scale that reddens it), the row is fixed so no child overflows at 360 dp and at the largest text scale the app supports, and the fix carries a regression test that fails without it (mutated and run, rule 21). UI only: a Train widget.
 
 ## OI-463 — workout_log_confirm_card test (f) skips its tap-guard assertion in a run that stalls past 480 ms; a deterministic check needs an injectable guard clock in lib
 
@@ -7240,16 +7204,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: Programme step 4c (`docs/plans/custom-food-lock.md`, OI-588) ships behind `configBox['disable_custom_food_lock']` (`SyncFlags.customFoodLockEnabled`, opt-out polarity, debug-set only per OI-95: the field rollback is a revert of the merge), read in exactly FIVE places (`test/contracts/custom_food_lock_switch_reads_test.dart` pins the count): the writer's edit and delete (`nutrition_write_service.dart`), `adoptCloudApprovedFoods` (same file), the push projection (`sync_community.dart` `_projectCustomFood`) and `CustomFoodNotifier.isCustomFoodLocked`. Remove, in one batch (CLAUDE.md 4.6 step 4): the switch and its getter, the five reads, the `enabled:` parameter of `customFoodLocked`, 4a's `approved`-only-when-true push body, the `(approved && wasSubmitted)` arm of the writer's `submitted_to_db` rule and the `approved` branch of `submittedAfterEdit` (both unreachable once the lock is unconditional), the engaged-switch cases of the three lock test files and the four repointed 4a/6a/6b tests, and the rows in `docs/naming_conventions.md` and the nested CLAUDE.md files.
 - **Done when**: `grep -rn disable_custom_food_lock lib test` returns nothing and the full suite is green; the removal batch gets its own plan-review record. Reopen trigger for starting: the founder's device check of 4c (an approved food opens read-only on the phone and on the web after a restore, and its Save and DELETE FOOD are gone).
 
-## OI-619 — An owner can PATCH their own user_custom_foods row under RLS update_own: set approved = true or change an approved food (the 4c lock is client-side)
+## OI-619 — custom food approval rule on the server (details private)
 
 - **Status**: OPEN
 - **Blocked on**: none
 - **Verified**: never
-- **Identified**: 2026-12-05 · filed via mint_oi.sh from branch `custom-food-lock`
-- **What**: found by the round 1 review of step 4c (verified live 2026-12-05): `user_custom_foods` has the policies `user_custom_foods_update_own` and `user_custom_foods_delete_own` (`auth.uid() = user_id`) and the table grant covers `approved`, so the owner can PATCH their own row to `approved = true` (skipping the 10 votes, so the row other users read is unreviewed) or change the content of a food that WAS approved. Step 4c locks an approved food in the app (the writer, the sheet, the restore's mirror of the cloud value) and guards the trigger that approves it (a migration), but a direct PostgREST call is not stopped. The fix is a server rule: a BEFORE UPDATE trigger (or a column grant, or a view) that lets only the approval function and the service role change `approved`, and refuses a content change once `approved` is true (the SECURITY DEFINER trigger function, `promote-community-item` and `get-community-review-items` must keep working). Catastrophic tier (RLS and a SECURITY DEFINER function), own plan, x2 review, B-pass, Hermes, and the founder's own go to apply. The 4c ledger carries it as `upstream_blocked` with this OI as the owner.
-- **Same fix, found by the Hermes L1 seat (2026-12-05)**: `get-community-review-items` lists any `submitted_to_db = true` and `approved = false` food without checking that the four values are known, so an owner PATCH that sets one to NULL leaves a food in reviewers' queue that neither the trigger (migration 201) nor the cron can ever approve; and a PATCH of `approved` to NULL matches the trigger's `IS NOT TRUE` but never the queue's `.eq("approved", false)`. Both are unreachable from the app (the writer cannot produce them; live count 0).
-- **Vote integrity (migration 203, OI-624, 2026-12-06)**: the vote trigger and the revoked UPDATE protect the COUNT of votes, nothing here: an owner who can PATCH `approved` to true needs no vote at all, so migration 203's vote integrity is nominal until this OI is fixed. The exercise table has the same `update_own` policy (`user_custom_exercises`, the same PATCH of `approved_for_library`).
-- **Done when**: a PATCH of `approved` or of an approved row's content by its owner is refused by the database and the approval function and the cron still work, with a rehearsal in local docker.
+- **Identified**: 2026-12-05
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-9q8h-vm98-32xq --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-620 — promote-community-item never copies a trigger-approved food to food_database: the cron skips approved = true, so a food approved by the 10th vote is never promoted
 
@@ -7295,17 +7256,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: found by two review seats of programme step 6e part 2 (2026-12-06, read against `assets/data/food_database.json` and live `food_database`): five library rows read wrongly in their unit. (1) Marked `weight_unit: "ml"` but their serving text is not a volume: F1228 `Maaza Original 600ml` (`standard_serving_desc` `"200"`, `standard_serving_g` 100), F1229 `Red bull sugar free` (`"250 g"`, 250), F1379 `B Natural Guava Juice 1ltr` (`"1 serving"`, 100); the app shows the serving text beside an ml amount, and since 6e part 2b the coach says the amount in ml next to that text. (2) Liquid egg whites marked grams: F0876 `Egg Whites Carton (250ml)` (`"1 cup"`, 240) and F0877 `Liquid Egg Whites` (`"1/2 cup"`, 120), absent from the audited ml set (`test/contracts/food_weight_unit_asset_test.dart`, OI-517, decided row by row). Neither is caused by migration 202, which mirrors the asset; changing any of them is an edit of the asset, the expected list in that test, a `_foodLibraryVersion` bump AND a migration that sets the cloud column (`docs/sot_registry.yaml` concept `food_weight_unit`).
 - **Done when**: each of the five rows is decided (the unit or the serving text corrected, or the row confirmed as it is with the reason written in the audit test), with the asset, the test, the seed version and the cloud column kept in step.
 
-## OI-627 — Client roles hold TRUNCATE, TRIGGER and REFERENCES on community_reviews, public.users and the two custom-item tables (platform default ACL); TRUNCATE bypasses every row trigger of the vote integrity rules (found by the migration 203 Hermes security seat)
+## OI-627 — default database privileges on four tables (details private)
 
 - **Status**: OPEN
-- **Blocked on**: the founder's decision, parked: not critical (the three privileges are not reachable through the app's connection; they matter only if a database credential leaks); `reopen_when`: before the store launch
+- **Blocked on**: the founder's decision, parked; `reopen_when`: before the store launch
 - **Verified**: never
-- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `oi-624-vote-integrity`
-- **Surfaces**: `table:community_reviews`, `table:users`, `table:user_custom_foods`, `table:user_custom_exercises`
-- **Also (2026-12-12, review of migration 208)**: `public.user_progress` carries the same default grant (live read 2026-12-11: `authenticated` and `anon` hold `TRUNCATE`, `TRIGGER`, `REFERENCES`). The freeze guard of migration 208 is a row trigger, so a `TRUNCATE` would pass it; like the tables above it is not reachable through the app's connection (PostgREST has no truncate). Include `user_progress` when the revoke is measured.
-- **Founder note (2026-12-07)**: explained in plain terms; not critical, decided later (`blocked_on_user`). Recommendation: revoke `TRUNCATE`, `TRIGGER` and `REFERENCES` from `anon` and `authenticated` on the tables that hold app data (every public table to be measured first), with a live `has_table_privilege` readback and a tripwire; the live apply needs the founder's own go. Before the store launch.
-- **What**: found by the security seat of the Hermes pass on migration 203 (2026-12-06, live `relacl` and a local-docker probe at the live ACL): `anon` and `authenticated` hold `TRUNCATE`, `TRIGGER` and `REFERENCES` on `public.community_reviews`, `public.users`, `public.user_custom_foods` and `public.user_custom_exercises` (the platform default grant; no migration line grants them). `TRUNCATE` bypasses row-level security and every row trigger, so it also bypasses the vote integrity rules of migration 203 (the BEFORE INSERT vote trigger, the purge triggers) and the approval trigger; the seat ran `TRUNCATE public.community_reviews` as `authenticated` in the harness and it succeeded (on `public.users` it needs `CASCADE` because of the foreign keys). PostgREST and pg_graphql do not expose `TRUNCATE`, so it is not reachable with the app's API key and a JWT; it matters only if a database credential or direct SQL access ever leaks. Other public tables very likely carry the same default grant (not measured here).
-- **Done when**: the founder decides whether the client roles keep these three privileges; if not, a migration (draft first, rehearsal, review, the founder's own go at the live apply, `supabase/migrations/CLAUDE.md`) revokes `TRUNCATE`, `TRIGGER` and `REFERENCES` from `anon` and `authenticated` on the tables that hold app data, with a live `has_table_privilege` readback and a tripwire against a newer re-grant; or the decision to keep the platform default is written here with the reason.
+- **Identified**: 2026-12-06
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-mr3v-hfrh-7g3h --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-633 — OI-428 follow-up: a worker that dies leaves a pending ai_coach_interactions row for 150 s then refused: sweep dead-worker pending rows
 
@@ -7725,17 +7682,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 **To do.** Not diagnosed yet. First read the bug history (`docs/diagnoses/INDEX.md`, the voice-input plan `docs/plans/voice-input-unified.md`, and OI-524's `disable_speech_segment_accumulate` kill switch, which accumulates segments across platform restarts). Then reproduce on the device with timestamps (start, each partial, the status callback and the final) to see whether the plugin reports `done` or `notListening` at about 18 to 20 s and what error code came with it. Name writer and reader by file:line before proposing a fix. Check whether the session restarts transparently after the platform ends it (the accumulate path) and why it did not here, or whether the Android recognizer's own limit needs a restart loop. Test on web as well: the web path sets no `pauseFor` (`:116`). Founder device re-check: speak one continuous 40-second sentence on the Coach tab and on Log Food; the words must keep forming until Stop.
 
-## OI-687 — The 'LOGGING TO' meal slot row is a plain Row in three places and overflowed 22 px in the test font when the clock reads breakfast (real-font effect unmeasured)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-13 · filed via mint_oi.sh from branch `fix-caption-test-slot-clock`
-
-**What.** The "LOGGING TO [slot chip]" line is a plain `Row` (no wrapping, no `Flexible`) in three places: `ai_breakdown_card.dart:92-108`, `scan_meal_section.dart:500-515` and `log_food_modes/search_mode_body.dart:66-82`. The slot defaults to the wall clock (`MealTypeNotifier.build`, `nutrition_provider.dart:1441`, `inferMealSlot`: breakfast 05:00 to 10:30, lunch 11:30 to 15:30, dinner 18:00 to 22:00, otherwise snack). The longest label is `BREAKFAST` (9 letters; the others are LUNCH, DINNER, SNACK). In the widget-test font (Ahem, one em per glyph) the AI card's row overflowed by exactly 22 px at 390 px wide and text scale 1.3, only for breakfast (a probe over the four slots, 2026-12-13): this turned CI red every morning until `unknown_caption_wrap_test.dart` pinned the slot (diagnose `b76754`). **Not measured:** whether the real fonts (the mono face and DM Sans) overflow on a real phone. My rough estimate for 390 dp at scale 1.3 is about 280 dp, which fits; at the largest accessibility scale (2.0) it is likely to overflow in the morning. That estimate is a calculation, not a measurement.
-
-**To do.** Measure the three rows with the real font files at 360 and 390 dp for scales 1.0, 1.3 and 2.0 and every slot (measure the font, memory `feedback_measure_the_font_before_claiming_a_layout`). If any overflows, make the row a `Wrap` (or `Flexible` with ellipsis) through ONE shared widget used by all three call sites, with a test over all four slots at scale 2.0 that fails on the plain `Row`. If none overflows, close with the measurement in the diagnose doc. Founder device check, if a change is made: largest system font in the morning on Log Food, Scan and Search.
-
 ## OI-682 — Referral invite link carries no code: friend must copy and type it by hand (web, Android, iOS)
 
 - **Status**: OPEN
@@ -7783,14 +7729,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Decision needed (founder)**: one range for both screens (40..250, or 30..300 with the plan screen's clamp widened), or keep them apart with a reason.
 - **Done when**: both screens and the plan screen use one named range constant, with a test that reads it on both sides.
 
-## OI-690 — Platform default privileges hand anon/authenticated every new public table, sequence and function; 3 more serial sequences (alerts, daily_quotes, subscription_events) still hold rwU for both roles
+## OI-690 — default database privileges for new tables (details private)
 
 - **Status**: OPEN
 - **Blocked on**: none
-- **Identified**: 2026-12-15 · filed via mint_oi.sh from branch `oi184-oi78-revoke-grants`
-- **Verified**: 2026-12-15, live, read-only (`pg_default_acl`, `pg_class.relacl` for `relkind = 'S'`): the `public`-schema default ACLs for owners `postgres` and `supabase_admin` grant `anon`, `authenticated` and `service_role` all table privileges (`arwdDxtm`), `rwU` on sequences and EXECUTE on functions, so every NEW public table, sequence and function starts open to the client roles. Three serial sequences outside OI-184's table list hold `anon=rwU, authenticated=rwU`: `alerts_id_seq`, `daily_quotes_id_seq`, `subscription_events_id_seq` (OI-184/OI-78's migration 211 closes only the two behind its own tables, `cron_call_log_id_seq` and `admin_metrics_daily_id_seq`).
-- **What's wrong**: RLS is the only protection for each new table, and nothing covers a sequence (`nextval` / `setval` ignore RLS). Found by round-2 plan review of the OI-184 + OI-78 unit (lens C, completeness).
-- **Fix shape**: (1) revoke the three sequences from `anon`/`authenticated` and re-measure which of their tables' clients, if any, need INSERT (a client insert needs sequence USAGE, so check each writer first); (2) decide whether to `ALTER DEFAULT PRIVILEGES ... REVOKE` for the `public` schema (a policy change: every later migration would then need explicit GRANTs, so list each client-facing table first) or to add a gate that fails a migration creating a public object with no explicit ACL line. Founder decision on (2).
+- **Verified**: 2026-12-15
+- **Identified**: 2026-12-15
+- **Details**: unfixed security weakness, so the full entry is a private draft advisory: `gh api repos/upendraprasad19/AVYA/security-advisories/GHSA-84jq-rjgq-pg8h --jq .description` (owner login only). Work from it, and put the detail back here when the fix is live.
 
 ## OI-691 — Remove the unused DaySwapCopy.movedTag constant (and its test line) with the next change to lib/core/services/day_swap
 
@@ -7873,9 +7818,9 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Status**: OPEN
 - **Blocked on**: OI-705 (AS3) landing first for the proposals (AS5a needs nothing but its own plan)
-- **Verified**: 2026-12-19 (design rows G7, G11): `suggested = lastWeight + 2.5` (`train_provider.dart:81-127`); `ProgressionResolver.resolve` returns `{}` in phase 1 (`progression_resolver.dart:55`); `weakMuscles` / `demotedExercises` default `recentDays = 84`
+- **Verified**: 2026-12-19 (design rows G7, G11): `suggested = lastWeight + 2.5` (`train_provider.dart:81-127`; gone since `docs/plans/flip-learned-try.md`: TRY is the plan's own rule for everyone, AS5a is finished); `ProgressionResolver.resolve` returns `{}` in phase 1 (`progression_resolver.dart:55`); `weakMuscles` / `demotedExercises` default `recentDays = 84`
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
-- **Why**: the graded progression rule exists but the Train screen does not use it, and a free user in phase 1 never benefits from it.
+- **Why**: the graded progression rule existed but the Train screen did not use it, so a free user in phase 1 never benefited from it (both true until `docs/plans/flip-learned-try.md`); AS5b and AS5c wait for the switch-on of the suggestions.
 - **Fix**: design §5 AS5a (a pure next-load function extracted from the resolver, used by the Train screen in every phase; no cold-start weight, OI-173), AS5b (full-history preferences; T1, T2), AS5c (T3 inside `resolveDeltas`, one set fewer only; T4, the swap card). "One set more" and favouring the lifts the user progresses on were dropped by the founder on 2026-12-23. T2 is AS5b-3 (`docs/plans/athlete-state-as5b3-session-length.md`), built dark; it did not need OI-721.
 
 ## OI-708 — Captain's Log AS7: the workout reminder ignores preferred_workout_time (fixed 21:00 IST)
@@ -7929,27 +7874,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Symptom**: after a weight edit in Edit Profile the Home chart, the Reports callout, the Journey card and the "reached" rule keep the older weigh-in, while Nutrition, MY TARGETS, the pace sheet and the calorie targets use the new profile weight. After a health-import weigh-in the reverse holds. Neither store dates its weight against the other, so no reader can tell which is newer.
 - **Why**: one fact in two stores (founder decision 25). The goal forecast had to add a rule for it: `forecastWeightKg` (`lib/features/profile/services/goal_forecast.dart`) takes the last weigh-in when it is at most 27 days old, else the profile weight; the cases it cannot order are recorded in `docs/architecture/athlete-state.md`.
 - **Fix** (the choice): (a) an Edit Profile weight change also logs today's weigh-in through `WeightLogNotifier.logWeight` (one writer for both stores; recommended), and the health import patches the profile as the in-app logger does; or (b) keep two stores and stamp the profile weight with the day it was set, so a reader can order them. Either is a write-path change: diagnose doc, a writer-to-reader contract test, account tier.
-
-## OI-715 — Section header rows (eyebrow + Spacer + action) overflow at large system text on a narrow phone: about 12 more rows share the shape fixed in OI-714
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-20, by a widget test and by arithmetic. The test of OI-714 (`test/contracts/your_foods_empty_line_no_overflow_test.dart`), run on the code before that fix, reported a SECOND overflow besides the helper line at text size x1.3 and x2.0: the header `Row` of `lib/features/nutrition/widgets/your_foods_section.dart` (a mono eyebrow, a `Spacer`, a `WardChip`), 54 px over at 320 px wide in the test font. In the real fonts (JetBrains Mono, 0.6 em a glyph; letter spacing is not scaled) that header is about 183 px at text size x1.0 and about 308 px at x2.0, against 276 px on a 320 dp phone: it overflows from about x1.75. The same shape (`Text` eyebrow with `letterSpacing: 2`, then `const Spacer()`, then an action) is in about 12 more files: `train/screens/template_builder_screen.dart`, `train/screens/active_workout/exercise_picker_sheet.dart`, `train/screens/active_workout/coaching_content_panel.dart`, `profile/screens/reports_screen.dart`, `profile/screens/profile/subscription_section.dart`, `profile/screens/profile/journey_timeline.dart`, `profile/screens/profile/body_stats.dart`, `nutrition/widgets/log_food_sheet.dart`, `nutrition/widgets/insights_section.dart`, `nutrition/widgets/hydration_sheet.dart`, `nutrition/widgets/hydration_card.dart`, `ai_coach/widgets/coach_suggested_actions.dart` (a grep, each still to be read and measured: some may hold a short eyebrow and a small action and fit at every size)
-- **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `oi714-your-foods-row-overflow`
-- **Symptom**: with the system text size raised to about 1.75 times or more on a narrow (320 dp) phone, a section header runs past the right edge (clipped in release, striped in debug). Not seen on a device; derived from a widget test and the fonts' widths
-- **Why**: a `Row` with a `Spacer` between two unflexed children never shrinks either of them. Same class as OI-714 and the diagnoses `c9e0a4`, `7e3c91`, `e5c1a2`
-- **Fix**: OI-714 fixed the three headers it touched (YOUR FOODS, YOUR EXERCISES, MY TEMPLATES: the three sections whose empty helper line it fixed) through one shared widget, `OwnItemsHeader` (`lib/shared/widgets/own_items_section.dart`): the eyebrow is `Expanded` with one line and an ellipsis, the action keeps its width. This entry is the sweep of the others: read each row, measure it at text size x2.0 on 320 dp, and give the ones that overflow the same treatment (the shared widget where the row is an eyebrow plus one action). Tier M with the full diagnose template (recurrence class)
-
-
-## OI-716 — PR card's empty line ("Log workouts to see your PRs here") is an unflexed Text in a Row: overflows from about x1.11 system text size on a 320 dp phone (Home and Train)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-20, by a widget test and by the font's widths. A trial test that pumped the real `TrainScreen` on the code before OI-714's fix, at 412 px and 320 px wide in the test font, reported a `RenderFlex` right overflow created at `lib/features/home/widgets/pr_snapshot.dart:52` (88 px and 180 px over; the test font is about twice as wide as DM Sans, so those sizes are not a phone's). Read: the card's empty state is a centred `Row` of an `Icon` (16 px), a `SizedBox` (10 px) and `Text('Log workouts to see your PRs here')` in `bodySm` (DM Sans 12) with no `Flexible`, inside a `Container` padded 16 px each side with a 1 px border, inside the screen's 22 px padding (`train/screen.dart:361-364`, `home_screen.dart:591-593`: ONE card for Home and Train). From the DM Sans font file the sentence is 16.246 em = 195 px at 12 px; the row has 320 - 44 - 32 - 2 - 26 = 216 px on a 320 dp phone and 256 px on a 360 dp phone. So it fits at the normal text size and overflows from about x1.11 on a 320 dp phone and about x1.31 on a 360 dp phone (the app does not clamp the system text size)
-- **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `oi714-your-foods-row-overflow` (found while measuring the Train screen for OI-714's test; founder's 2026-11-12 rule: a measurement's finding becomes an OI for the next step)
-- **Symptom**: a user with no personal record yet and the phone's text size raised (about 1.11 times or more on a 320 dp phone) gets the line "Log workouts to see your PRs here" clipped at the right edge of the card on Home and on Train (striped in a debug build). Not seen on a device; derived from the layout and the font's widths
-- **Why**: a `Row` never wraps and an unflexed `Text` in it never shrinks. Same class as OI-714 (diagnose `4d9a2f`) and the diagnoses `c9e0a4`, `7e3c91`, `e5c1a2`; this one is a plain sentence with no action inside it
-- **Fix**: make the sentence wrap (`Flexible` around the `Text`, centred, no `maxLines`: a sentence wraps, it is not cut; the rule is in the bug-class entry OI-714 adds). Regression test: pump `PrSnapshot` with no PRs at 320 px wide and text size x1.3 and expect no overflow and the whole sentence drawn; mutate the `Flexible` away and see it redden. While there, grep for other one-line sentences that are an unflexed `Text` in a `Row` (this one was found by pumping a real screen narrow, not by a grep). Tier S by path if it stays in `lib/features/home/**`, but a recurrence class, so the full diagnose template. Next step: its own fix, taken before or with OI-715's sweep (both are the layout class of OI-714)
 
 ## OI-723 — Remove the unbatched telemetry path and the disable_telemetry_batching switch
 
@@ -8026,16 +7950,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: port the row rule to `_shared/` (values in (0, 24], `duration_hrs` then `sleep_hours`), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; `sleepHoursOf` calls it; deploy with the founder's go.
 - **Tier**: M (Edge Function and a parity fixture).
 
-## OI-728 — The launch restore on a device with no workout history does not bump the restore tick, so a LAST read before it stays empty until a refresh
-
-- **Status**: OPEN
-- **Blocked on**: the order with the other session: `lib/core/services/sync_service.dart` is in the scale and cost hardening programme's phases 1, 2 and 4 (ask the founder who goes first)
-- **Verified**: 2026-12-22, from the code (corrected by the code review of PR 597): `lastPerformanceProvider` (`lib/features/train/providers/train_provider.dart`) watches `restoreCompletedTickProvider` since AS5a-0 (diagnose `9c4e7a`). The tick is bumped only by `SyncService.bumpRestoreCompleted()` (`sync_service.dart:2160`), from the day rollover's `reckonAndNotifyAfterRestore` (`day_rollover_service.dart:202`, also the bump of the restoring screen's heal in `heal_after_restore.dart`, after `restoreFromCloudForUser`), the streak settle (`streak_settle.dart:680`) and the phase advance (`pro_phase_advance.dart:840`, `:853`). One restore writes exercise rows and bumps nothing: `_restoreIfNeeded` (`sync_service.dart:1918`) calls `restoreFromCloud` (`:2077`, exercise logs at `:2100`) when the device has NO local workout history. With history it calls `restoreLightweightAlways` (`:1963`), which writes no exercise rows. The sync-domain restores (`restoreExerciseLogsForSyncDomain`) run only from tests (their flags default off). Not run on a device
-- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as5a-next-weight` (AS5a-0 plan, the named limit; the founder's 2026-11-12 rule: a finding becomes an OI)
-- **Symptom**: on a device with no workout history whose launch restore brings rows in (not through the restoring screen), a lift whose LAST was read before that restore finished shows no LAST until the next workout finished in the app, a tick bump or a restart. Rare; not seen.
-- **Fix**: bump the tick at the end of a launch `restoreFromCloud` that wrote rows, with a test that restores a row after LAST was read and reads it back. Check every other watcher of the tick (`home_provider.dart`) for the extra rebuild.
-- **Tier**: M (`sync_service.dart` is `account` tier).
-
 ## OI-735 — A deleted saved meal is never deleted in the cloud, so a full restore brings it back
 
 - **Status**: OPEN
@@ -8064,8 +7978,56 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Blocked on**: the founder's go for the deploys (`ai-proxy`, `rolling-context`, `weekly-report`) and, after them, for turning each part on (its own commit with two reviews: `docs/ship_dark_pending_review.yaml`)
 - **Verified**: 2026-12-24, by building it; nothing of it runs live
 - **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
-- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a and AS6b-2b, the nightly chat memory: built on branch `as6b2a-chat-archive` (OI-398 closes with the deploy of the first). AS6b-1 (the coach knows the open suggestion), AS6b-1b (its card under the reply) and AS6b-3 (the weekly report beside the 7 days before): written, they follow in the branch of AS6a
+- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a and AS6b-2b, the nightly chat memory: built on branch `as6b2a-chat-archive`; the first is live since 2026-12-24 (OI-398). AS6b-1 (the coach knows the open suggestion), AS6b-1b (its card under the reply) and AS6b-3 (the weekly report beside the 7 days before): written, they follow in the branch of AS6a
 - **Tier**: L (Edge Functions, prompts)
+
+## OI-740 — A meal deleted or taken back comes to life again when the answer to its push was lost
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-24, by running it on the two-device harness of `test/sync/` with a remote that stores the put and then throws: 400 kcal are back on BOTH devices, for LOG AGAIN with UNDO and for an ordinary log followed by a delete alike. Not seen live
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `meal-history-by-day`
+- **Found**: the code review of PR 637 (`docs/reviews/dc7c2aa9f-review.md`, finding 4)
+- **Symptom**: a meal the user deleted (or took back with UNDO) is there again after the next sync, on every device. It needs the server to have stored the push while its answer never arrived (`kNslotRpcTimeout`, 10 s, or the connection dropped), and the delete before the next successful pass. LOG AGAIN with UNDO makes "log, push, remove" more common.
+- **Cause**: `NslotEngine._pushSlot` (`lib/core/services/sync/nutrition_slot_engine.dart`) writes the ledger only from an answer. After a lost one the ledger does not know the entry; the next put or pull finds it in the cloud row, not on the device and not in the base, which the merge reads as "new from another device".
+- **Fix** (the plan chooses): remember the entry ids and signatures about to be sent BEFORE the RPC, durably, and let the merge treat a cloud entry that is in that set and gone locally as deleted here. The tests: the lost answer, then a delete; the delete while the put is out; a real other device adding a meal at the same time (it must stay).
+- **Tier**: L (sync).
+
+## OI-741 — A broken character in a food's name keeps that meal from being backed up
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-24, from the code only (`NslotEngine.buildPayload` sends `food_name` trimmed but not cleaned); what Postgres refuses was not run. Not seen live
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `food-amount-text`
+- **Found**: the code review of PR 641 (`docs/reviews/c950e1841-review.md`, finding 6)
+- **Symptom**: a food whose name holds a NUL or half a surrogate pair (a broken emoji): Postgres refuses such text, so the push of that meal slot fails every time and the slot is never backed up.
+- **Fix**: clean the name where it is WRITTEN (`FoodItem`), not in the push: the signature reads the name, so a name cleaned only in the push would differ from the stored one and be sent again and again. Old rows need the same cleaning once.
+- **Tier**: M (sync).
+
+## OI-742 — The per-feature rule files are up to three times the root rule file: shorten them like the root one
+
+- **Status**: OPEN
+- **Blocked on**: for four files their open pull request (635 `supabase/functions`, 643 `lib/features/profile`, 648 `train` and `plan_engine`); founder go for all on 2026-12-24
+- **Verified**: 2026-12-24, by size: 699 KB in 13 files; `supabase/functions` 106 KB, `lib/core/services` 100 KB, `lib/features/profile` 87 KB, `nutrition` 78 KB, `ai_coach` 67 KB, `train` 56 KB, `plan_engine` 51 KB. The root file is 35 KB
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `oi-shorter-feature-rules`
+- **Found**: change 4 of the discipline work (PR 646, `docs/plans/shorter-rules.md`, "Not now")
+- **Symptom**: a session that touches a folder loads that folder's `CLAUDE.md` whole, so a fix in sync starts with about 28,000 tokens of rules, much of it history of past incidents. Slower, dearer, and the rule that matters is harder to see.
+- **Was urgent**: `lib/core/services/CLAUDE.md` stood at +41.5% over its recorded size and the size gate blocks every commit at +50%. Gone since PR 649.
+- **Fix**: changed on 2026-12-24 (`docs/plans/shorter-feature-rules.md`): shortening the text saved 6%, so the rules load BY TOPIC from `<folder>/.claude/rules/<topic>.md`, words unchanged, except names that were false (listed in the plan).
+- **Done**: `lib/core/services` (PR 649), `nutrition`, `ai_coach`, `home` (PR 651). Measured and left whole: `supabase/migrations`, `auth`, `onboarding`, `wardroom`, `admin`, `lib`. **Left**: `supabase/functions`, `profile`, `train`, `plan_engine`, each once its pull request above is merged. Ledger `docs/audit/shorter-feature-rules.closure.yaml`.
+- **Tier**: L (rule files); no app code.
+
+## OI-743 — Load test before the store launch: 500, 2,000 and 10,000 simulated users on a copy, and the decision on the single trip (PR 626)
+
+- **Status**: OPEN
+- **Blocked on**: the founder: when to run it (proposed: after the Android build, before the first production rollout) and a go for the cost of a paid copy of the server; `reopen_when`: the Android build is done, at the latest before row 5.10 of `docs/operations/GO_LIVE_CHECKLIST.md`
+- **Verified**: 2026-12-24. Server on Supabase Pro, compute Micro since 19:31 IST. One user, no load: a full reload takes 2.5 and 3.9 s on the server (11.4 and 9.1 s on the old Nano). How it behaves with many users is unknown
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `load-test-oi`
+- **What**: phase 5 of the scale and cost hardening programme. Simulate 500, 2,000 and 10,000 people (opening the app, logging a meal and a workout, asking the coach) with k6 or a similar tool.
+- **Rules (founder)**: on a COPY of the server, never on production; Gemini is replaced by a stand-in or rate-limited, so no real AI calls are spent. A paid copy or a larger size needs the founder's go with the price first.
+- **To decide with the result**: (1) the server size to launch with; (2) the single trip, PR 626 (a full reload in one database call instead of about 60): measure both ways under the same load. Clearly better with many users: switch it on (time limit for `restore_bundle()`, one deploy of `restore-user-snapshot`, each with the founder's go). No real difference: close PR 626 and remove the unused function. Founder, 2026-12-24: decide it here, not right after the Android build.
+- **Done when**: the numbers for the three steps are written down (time of a reload and of a write, error rate, memory, connections), the two decisions are made, and row 5.10 of the go-live checklist names them.
+- **Tier**: M (scripts and a copy; nothing on production).
 
 ## OI-739 — Delete the way back of the workout reminder (DISABLE_WORKOUT_REMINDER_TIMING and the 21:00 run without claims), four weeks after AS7 is switched on
 

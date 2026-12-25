@@ -573,13 +573,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       children: [
                         Icon(icon, size: iconSize, color: AppColors.accent),
                         const SizedBox(width: 12),
-                        Text(
-                          label,
-                          style: AppTypography.mono.copyWith(
-                            fontSize: 13,
-                            letterSpacing: 1.4,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.accent,
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              label,
+                              style: AppTypography.mono.copyWith(
+                                fontSize: 13,
+                                letterSpacing: 1.4,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.accent,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -636,12 +641,19 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       children: [
                         SvgPicture.string(_googleGSvg, width: 18, height: 18),
                         const SizedBox(width: 10),
-                        Text(
-                          'Sign in with Google',
-                          style: AppTypography.body.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.googleButtonText,
+                        // One line, as in WardButton: with large text on a
+                        // narrow phone it shrinks to the button.
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Sign in with Google',
+                              style: AppTypography.body.copyWith(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.googleButtonText,
+                              ),
+                            ),
                           ),
                         ),
                       ],

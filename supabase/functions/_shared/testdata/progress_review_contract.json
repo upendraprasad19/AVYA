@@ -21,7 +21,7 @@
       "kind": "win",
       "group": "goal",
       "values": {},
-      "text": "You are holding your weight where you want it."
+      "text": "You are close to the weight you want to hold."
     },
     "goal_on_track": {
       "kind": "win",
@@ -60,8 +60,8 @@
           "type": "weekdays"
         }
       },
-      "text": "You have a steady training rhythm: {{days}}.",
-      "next": "Protect your training days: {{days}}."
+      "text": "Your usual training days: {{days}}.",
+      "next": "Keep your training days as fixed as they are now."
     },
     "logging_good": {
       "kind": "win",
@@ -78,13 +78,13 @@
           "max": 366
         }
       },
-      "text": "You logged your food well on {{good_days}} of {{window_days}} days."
+      "text": "On {{good_days}} of {{window_days}} days you logged more than a single meal."
     },
     "protein_even": {
       "kind": "win",
       "group": "protein",
       "values": {},
-      "text": "All your main meals bring enough protein."
+      "text": "On average, your days of food bring enough protein."
     },
     "goal_behind": {
       "kind": "watchout",
@@ -95,16 +95,16 @@
           "optional": true
         }
       },
-      "text": "At your current pace you will reach your goal around {{date}}. That is later than you planned.",
-      "text_without": "You are moving toward your goal, slower than you planned.",
-      "next": "Stay with your plan and keep logging, so the next review can say more."
+      "text": "At your current pace you will reach your goal around {{date}}. That is later than your plan.",
+      "text_without": "You are moving toward your goal, slower than your plan.",
+      "next": "Stay with your plan and keep logging."
     },
     "goal_not_moving": {
       "kind": "watchout",
       "group": "goal",
       "values": {},
       "text": "Your weight has not moved toward your goal yet.",
-      "next": "Stay with your plan and keep logging, so the next review can say more."
+      "next": "Stay with your plan and keep logging."
     },
     "goal_drifted": {
       "kind": "watchout",
@@ -142,7 +142,7 @@
           "type": "slot"
         }
       },
-      "text": "Your {{slot}} is often short of protein.",
+      "text": "On average, your days of food are short of protein. Of your main meals, {{slot}} brings the least.",
       "next": "Add a protein food to your {{slot}}."
     },
     "logging_thin": {
@@ -160,7 +160,7 @@
           "max": 366
         }
       },
-      "text": "Your food log was complete on {{good_days}} of {{window_days}} days, so it can only tell you a part.",
+      "text": "You logged more than a single meal on {{good_days}} of {{window_days}} days, so this review can only say part of the story.",
       "next": "Log your main meals on the day you have them."
     },
     "lift_steady": {

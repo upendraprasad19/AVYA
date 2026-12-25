@@ -4,12 +4,17 @@ library;
 // AS5a-1a (docs/plans/athlete-state-as5a1a-next-load-rule.md, T2): moving the
 // load rule into next_load.dart changed no plan weight. The WHOLE old resolver
 // (frozen from cf4a9a00a) and the new one read the same Hive rows, flags and
-// profile; the whole maps are compared, keys included.
+// profile; the whole maps are compared, keys included. Two differences are meant
+// (flip-learned-try.md): a beginner below the range holds, and a lower-body lift
+// under 50 kg steps 2.5 kg, not 5.
+
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/models.dart'
+    show parseRepRange;
 import 'package:icanbefitter/shared/repositories/plan_engine/progression_resolver.dart';
 
 import '../helpers/frozen_progression_resolver.dart';
@@ -23,6 +28,9 @@ String _day(int ago) => istDateStr(_now.subtract(Duration(days: ago)));
 final _names = <String>[];
 final _ranges = <String, String?>{};
 final _ids = <String, String?>{};
+
+/// The lifts with one session at 42.5 kg: its reps, and the bottom of the range.
+final _one = <String, (int, int)>{};
 var _rows = 0;
 
 const _rangeCases = <String?>[
@@ -58,7 +66,9 @@ Future<void> _writeFixtures() async {
   // 1. One session: every range x reps 0..15.
   for (final range in _rangeCases) {
     for (var reps = 0; reps <= 15; reps++) {
-      await _put(_lift('one', range: range), _day(3), _sets(42.5, reps));
+      final n = _lift('one', range: range);
+      _one[n] = (reps, parseRepRange(range)?.$1 ?? 5);
+      await _put(n, _day(3), _sets(42.5, reps));
     }
   }
   // 2. Several sessions around the bottom of the range, days and order mixed.
@@ -239,14 +249,17 @@ void main() {
     _names.clear();
     _ranges.clear();
     _ids.clear();
+    _one.clear();
     _rows = 0;
     await _writeFixtures();
   });
 
-  test('every flag x every profile: the same map as the frozen resolver',
-      () async {
+  test('every flag x every profile: the same map as the frozen resolver, but '
+      'for the two meant differences', () async {
     final config = HiveService.instance.configBox;
     final seen = <String>{};
+    var held = 0, lighter = 0;
+    bool legs(String n) => n.startsWith('Back Squat') || n.startsWith('Leg Raise');
     for (final entry in _profiles.entries) {
       entry.value == null
           ? await HiveService.instance.userBox.delete('profile')
@@ -255,14 +268,47 @@ void main() {
         await config.put('disable_graded_progression', bits & 1 != 0);
         await config.put('disable_detraining_decay', bits & 2 != 0);
         await config.put('disable_exercise_id_history', bits & 4 != 0);
-        final want = _old(2);
-        expect(_new(2), want, reason: '${entry.key}, switches $bits');
+        final want = _old(2), got = _new(2);
+        final reason = '${entry.key}, switches $bits';
+        final linear = const {
+          'beginner 30d', 'beginner 119d', 'beginner in the future', //
+        }.contains(entry.key);
+        if (bits & 1 == 0) {
+          // The graded rule: never above the old number.
+          expect(got.keys, want.keys, reason: reason);
+          // A beginner's own number, on the lifts with one session at 42.5 kg: a
+          // step from the bottom of the range, else the same weight, capped.
+          for (final MapEntry(key: n, value: (reps, lo)) in _one.entries) {
+            if (!linear || got[n] == null) continue;
+            final cap = 42.5 * (1 + reps / 30);
+            expect(got[n], closeTo(math.min(reps >= lo ? 45.0 : 42.5, cap), 0.051),
+                reason: '$reason, $n: $reps reps, from $lo');
+          }
+          for (final n in got.keys) {
+            final less = want[n]! - got[n]!;
+            if (less == 0) continue;
+            expect(less, greaterThan(0), reason: '$reason, $n');
+            // Outside a beginner's first months only the leg step can differ,
+            // so `lighter` proves that step on its own.
+            if (linear) {
+              held++;
+              continue;
+            }
+            expect(legs(n) && want[n]! < 55, isTrue, reason: '$reason, $n');
+            expect(less, closeTo(2.5, 1e-9), reason: '$reason, $n');
+            lighter++;
+          }
+        } else {
+          expect(got, want, reason: reason);
+        }
         expect(want.length, greaterThan(200));
         seen.add(want.entries.map((e) => '${e.key}${e.value}').join());
       }
     }
     // The switches and profiles moved the numbers, so the loop is not vacuous.
     expect(seen.length, greaterThanOrEqualTo(12));
+    expect(held, greaterThan(0));
+    expect(lighter, greaterThan(0));
   });
 
   test('the fixtures reach progress, hold, back-off, the cap and the decay',
@@ -286,36 +332,6 @@ void main() {
     expect(m.keys.where((k) => k.contains('bad dates')), isEmpty);
     expect(m.keys.where((k) => k.contains('never logged')), isEmpty);
     expect(m.keys.where((k) => k.contains('id only')), hasLength(1));
-  });
-
-  test('AS5a-1b switch ON: the same map for everyone but a beginner, and '
-      'for a beginner with the graded rule off', () async {
-    await PlanEngineFlags.debugSetLearnedNextLoad(true);
-    for (final entry in _profiles.entries) {
-      entry.value == null
-          ? await HiveService.instance.userBox.delete('profile')
-          : await HiveService.instance.userBox.put('profile', entry.value);
-      final linear = const {
-        'beginner 30d', 'beginner 119d', 'beginner in the future', //
-      }.contains(entry.key);
-      final want = _old(2);
-      final got = _new(2);
-      if (!linear) {
-        expect(got, want, reason: entry.key);
-        continue;
-      }
-      // Below the range the beginner holds: never above the old number, equal
-      // from the bottom of the range up.
-      expect(got.keys, want.keys);
-      expect(got, isNot(want));
-      for (final n in got.keys) {
-        expect(got[n]!, lessThanOrEqualTo(want[n]!), reason: n);
-      }
-      await HiveService.instance.configBox
-          .put('disable_graded_progression', true);
-      expect(_new(2), _old(2), reason: '${entry.key}, graded off');
-      await HiveService.instance.configBox.delete('disable_graded_progression');
-    }
   });
 
   test('one row whose date is not text: both give up on every lift', () async {

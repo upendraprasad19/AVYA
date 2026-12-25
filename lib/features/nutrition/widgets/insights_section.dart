@@ -41,14 +41,15 @@ class _NutritionInsightsSectionState
                   const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               child: Row(
                 children: [
-                  Text(
-                    'INSIGHTS & TRENDS',
-                    style: AppTypography.mono.copyWith(
-                      color: AppColors.textMute,
-                      letterSpacing: 2,
+                  Expanded(
+                    child: Text(
+                      'INSIGHTS & TRENDS',
+                      style: AppTypography.mono.copyWith(
+                        color: AppColors.textMute,
+                        letterSpacing: 2,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   Icon(
                     _expanded
                         ? Icons.keyboard_arrow_up

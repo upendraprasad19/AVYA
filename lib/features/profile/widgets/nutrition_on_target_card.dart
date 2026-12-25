@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 
 const String kNutritionOnTargetTitle = 'Nutrition on target';
 const String kNotJudgedYet = 'Not judged yet';
@@ -79,25 +80,28 @@ class _ShareBar extends StatelessWidget {
   }
 }
 
-Widget _headline(String big, Color color, String label, {double size = 28}) =>
-    Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Text(
-          big,
-          key: const ValueKey('nutrition_on_target_headline'),
-          style: AppTypography.body.copyWith(
-              fontSize: size, fontWeight: FontWeight.w900, color: color),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            label,
-            style: AppTypography.bodyM.copyWith(color: AppColors.textSecondary),
-          ),
-        ),
-      ],
+Widget _headline(BuildContext context, String big, Color color, String label,
+    {double size = 28}) {
+  final number = Text(
+    big,
+    key: const ValueKey('nutrition_on_target_headline'),
+    style: AppTypography.body.copyWith(
+        fontSize: size, fontWeight: FontWeight.w900, color: color),
+  );
+  final words = Text(
+    label,
+    style: AppTypography.bodyM.copyWith(color: AppColors.textSecondary),
+  );
+  // With large text on a narrow phone "Not judged yet" is as wide as the card
+  // (OI-715): the sentence stands under it.
+  if (textRoomIsTight(context)) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [number, const SizedBox(height: 4), words],
     );
+  }
+  return Row(children: [number, const SizedBox(width: 10), Expanded(child: words)]);
+}
 
 Widget _line(String text) => Padding(
       padding: const EdgeInsets.only(top: 2),
@@ -129,6 +133,7 @@ class NutritionOnTargetCard extends StatelessWidget {
         Text(kNutritionOnTargetTitle, style: AppTypography.titleS),
         const SizedBox(height: 14),
         _headline(
+          context,
           hasTarget ? kNotJudgedYet : kNoTargetSet,
           AppColors.textSecondary,
           hasTarget
@@ -144,7 +149,7 @@ class NutritionOnTargetCard extends StatelessWidget {
     return _CardFrame(children: [
       Text(kNutritionOnTargetTitle, style: AppTypography.titleS),
       const SizedBox(height: 14),
-      _headline('$onTarget/$judged', onTargetShareColor(share),
+      _headline(context, '$onTarget/$judged', onTargetShareColor(share),
           'full days on target'),
       const SizedBox(height: 10),
       _ShareBar(share),
@@ -232,17 +237,17 @@ class NutritionOnTargetGauge extends StatelessWidget {
       Text(kNutritionOnTargetTitle, style: AppTypography.titleS),
       const SizedBox(height: 10),
       if (readFailed)
-        _headline(kNotAvailable, AppColors.textSecondary,
+        _headline(context, kNotAvailable, AppColors.textSecondary,
             daysLogged == null
                 ? 'The food log could not be read for this report.'
                 : 'Your targets could not be read for this report.',
             size: 20)
       else if (pct == null)
-        _headline(kNotJudgedYet, AppColors.textSecondary,
+        _headline(context, kNotJudgedYet, AppColors.textSecondary,
             'No full day with a target this week.',
             size: 20)
       else
-        _headline('$pct%', onTargetShareColor(pct / 100),
+        _headline(context, '$pct%', onTargetShareColor(pct / 100),
             earlierRule ? 'of logged days (earlier rule)' : 'of judged days',
             size: 32),
       if (lines.isNotEmpty) ...[const SizedBox(height: 6), ...lines],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/chat_bubble.dart';
+import '../helpers/large_text.dart';
 
 /// Unit 8 (coach-media-consent, OI-25) — the "Save this photo?" consent
 /// chip on a user photo bubble.
@@ -315,5 +316,30 @@ void main() {
         expect(saveTaps, 1);
       });
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the SAVE PHOTO / NO THANKS chips stay inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(wrap(
+        ChatBubble(
+          text: 'Analyse this photo',
+          isUser: true,
+          mediaUrl: testUrl,
+          mediaType: 'image',
+          mediaAnalysisComplete: true,
+          onSaveMedia: () {},
+          onDeclineMedia: () {},
+        ),
+      ));
+      await tester.pump();
+    });
+    expect(reports, isEmpty);
+    expect(find.text('SAVE PHOTO'), findsOneWidget);
+    expect(find.text('NO THANKS'), findsOneWidget);
+    expect(tester.getBottomRight(find.text('SAVE PHOTO')).dx, lessThanOrEqualTo(320));
+    expect(tester.getBottomRight(find.text('NO THANKS')).dx, lessThanOrEqualTo(320));
   });
 }

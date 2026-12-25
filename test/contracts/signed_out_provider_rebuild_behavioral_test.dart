@@ -35,6 +35,7 @@ import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
+import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -54,6 +55,7 @@ import 'package:icanbefitter/features/home/providers/pr_series_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_serving_view_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_supplements_active_provider.dart';
+import 'package:icanbefitter/features/nutrition/providers/meals_by_day_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/core/constants/food_types.dart';
@@ -61,12 +63,14 @@ import 'package:icanbefitter/features/nutrition/repositories/nutrition_repositor
 import 'package:icanbefitter/features/nutrition/services/diet_serving_label.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_strategy_state.dart';
 import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
+import 'package:icanbefitter/features/nutrition/services/past_meals.dart';
 import 'package:icanbefitter/features/onboarding/providers/onboarding_provider.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/notifications_inbox_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
+import 'package:icanbefitter/features/profile/providers/card_rights_provider.dart';
 import 'package:icanbefitter/features/profile/providers/daily_burn_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
@@ -489,6 +493,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/nutrition/providers/diet_plan_provider.dart': 2,
   'lib/features/nutrition/providers/diet_serving_view_provider.dart': 1,
   'lib/features/nutrition/providers/diet_supplements_active_provider.dart': 1,
+  'lib/features/nutrition/providers/meals_by_day_provider.dart': 3,
   'lib/features/nutrition/providers/nutrition_history_provider.dart': 2,
   'lib/features/nutrition/providers/nutrition_provider.dart': 12,
   'lib/features/nutrition/screens/diet_plan_screen.dart': 4,
@@ -513,7 +518,17 @@ const _kTokenWatchSites = <String, int>{
   // AS3a: 2 = the watch in build() + the read in decide(); 1 = the watch.
   // The first reads userBox since AS3b-1 (a case below).
   'lib/features/profile/providers/proposal_decisions_provider.dart': 2,
-  'lib/features/profile/providers/proposals_provider.dart': 2,
+  // The guard of what counts the user's own logs; no provider of its own.
+  'lib/features/profile/providers/own_logs_back.dart': 1,
+  // AS6e-1c: build() reads no box, so no `_cases()` entry
+  // (progress_review_app_behavioral_test.dart).
+  'lib/features/profile/providers/progress_review_provider.dart': 1,
+  // AS6e-3a: reads userBox (a case below).
+  'lib/features/profile/providers/card_rights_provider.dart': 1,
+  // AS6e-3b: 2 = the watch in build() + the read in the guard; build() reads no
+  // box (progress_review_news_behavioral_test.dart).
+  'lib/features/profile/providers/progress_review_news_provider.dart': 2,
+  'lib/features/profile/providers/proposals_provider.dart': 1,
   'lib/features/profile/screens/photo_then_vs_now_screen.dart': 1,
   'lib/features/profile/screens/photo_timeline_viewer.dart': 1,
   // Two providers, no box read (nothing to serve stale): no `_cases()` entry.
@@ -568,6 +583,21 @@ List<_Case> _cases() => <_Case>[
         wakeUpTimeProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(wakeUpTimeProvider),
+  ),
+  _Case(
+    'freeReviewOnProvider (AS6e-3a)',
+    freeReviewOnProvider,
+    isEmpty: (v) => v == null,
+    seed: () async {
+      await CaptainsLogFlag.debugSet(true);
+      await ProgressReviewFlag.debugSet(true);
+      await HiveService.instance.userBox.put('free_review_on', '2026-12-20');
+    },
+    isSeeded: (v) => v == '2026-12-20',
+    listen: (c, onError) => c.listen<String?>(
+        freeReviewOnProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(freeReviewOnProvider),
   ),
   _Case(
     'proposalDecisionsProvider (AS3b-1)',
@@ -1050,6 +1080,29 @@ List<_Case> _cases() => <_Case>[
       'total_calories': 500.0,
     }),
     isSeeded: (v) => v is NutritionHistoryData && v.daysLogged == 1,
+  ),
+  // Meals by day: the days with a meal, and one past day; own guards.
+  _Case(
+    'mealDaysProvider',
+    mealDaysProvider,
+    isEmpty: (v) => (v as MealDays).firstDay == null && v.logged.isEmpty,
+    seed: () => HiveService.instance.nutritionBox.put('nlog_${_today}_lunch_aaaa0005', {
+      'date': _today,
+      'meal_type': 'lunch',
+      'total_calories': 500.0,
+    }),
+    isSeeded: (v) => (v as MealDays).firstDay == _today,
+  ),
+  _Case(
+    'pastDayProvider',
+    pastDayProvider('2026-10-12'),
+    isEmpty: (v) => v is PastDay && v.isEmpty,
+    seed: () => HiveService.instance.nutritionBox.put('nlog_2026-10-12_lunch_aaaa0006', {
+      'date': '2026-10-12',
+      'meal_type': 'lunch',
+      'total_calories': 500.0,
+    }),
+    isSeeded: (v) => v is PastDay && v.kcal == 500,
   ),
   // OI-538 Landing 4c: the Reports card's figures; same reads and same guard
   // as nutritionHistoryProvider. State type is nullable: typed closures.

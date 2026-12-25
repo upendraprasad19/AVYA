@@ -28,6 +28,7 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../providers/ai_coach_provider.dart';
@@ -197,14 +198,13 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   }
 
   /// A4 — a completed background restore rewrote coachBox underneath a
-  /// screen that already built chatHistoryProvider. Invalidate it so the
-  /// next build re-reads Hive; the existing ref.listen(chatHistoryProvider,
-  /// ...) below already scrolls to bottom on any value change, so a fresh
-  /// history re-triggers that too, with no separate scroll-specific fix
-  /// needed.
+  /// screen that already built chatHistoryProvider: read Hive again. Never a
+  /// plain invalidate (6f1d28): that drops the loading bubble of a message
+  /// under way and shows it as "didn't finish". The ref.listen below scrolls
+  /// to the bottom on any value change, so on this one too.
   void _onRestoreCompleted() {
     if (!mounted) return;
-    ref.invalidate(chatHistoryProvider);
+    ref.read(chatHistoryProvider.notifier).refreshFromHive();
   }
 
   @override
@@ -365,7 +365,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
+            constraints: const BoxConstraints(maxWidth: kAppBodyMaxWidth),
             child: Column(
               children: [
                 // Plan D D-8 — AI Coach uses _buildCompactHeader as its

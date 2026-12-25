@@ -414,12 +414,15 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
               borderRadius: BorderRadius.circular(AppRadius.sharp),
             ),
             child: Center(
-              child: Text(
-                '$setNumber',
-                style: AppTypography.mono.copyWith(
-                  fontSize: 11,
-                  color: AppColors.bgDeep,
-                  letterSpacing: 1.2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$setNumber',
+                  style: AppTypography.mono.copyWith(
+                    fontSize: 11,
+                    color: AppColors.bgDeep,
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ),
             ),

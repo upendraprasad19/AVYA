@@ -233,7 +233,7 @@ active_users_missing_preferences: 1
 Affected active user:
 
 ```text
-sumitt@gmail.com
+tester7@example.com
 created_at=2026-05-12 06:58:48+00
 last_active_at=2026-05-12 12:29:16+00
 ```
@@ -390,7 +390,7 @@ Severity: Medium
 Active users in last 14 days:
 
 ```text
-sumitt@gmail.com: latest_snapshot_at=2026-05-12 06:59:22+00, snapshot_count=1
+tester7@example.com: latest_snapshot_at=2026-05-12 06:59:22+00, snapshot_count=1
 upendraprasad19@gmail.com: latest_snapshot_at=2026-05-12 05:11:05+00, snapshot_count=12
 ```
 

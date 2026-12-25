@@ -389,9 +389,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           const SizedBox(height: 32),
 
           // ── Primary CTA: keep account ─────────────────────────────
-          SizedBox(
-            width: double.infinity,
-            height: 52,
+          ConstrainedBox(
+            // 52 high, higher when large text takes a second line.
+            constraints: const BoxConstraints(
+                minWidth: double.infinity, minHeight: 52),
             child: ElevatedButton(
               onPressed: () => context.pop(),
               style: ElevatedButton.styleFrom(
@@ -548,9 +549,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           const SizedBox(height: 32),
 
           // Final delete button
-          SizedBox(
-            width: double.infinity,
-            height: 52,
+          ConstrainedBox(
+            // 52 high, higher when large text takes a second line.
+            constraints: const BoxConstraints(
+                minWidth: double.infinity, minHeight: 52),
             child: ElevatedButton(
               onPressed: _confirmValid && !_loading
                   ? _onConfirmDelete
@@ -579,6 +581,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                     )
                   : Text(
                       'IRREVERSIBLE — DELETE MY ACCOUNT',
+                      textAlign: TextAlign.center,
                       style: AppTypography.mono.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w900,

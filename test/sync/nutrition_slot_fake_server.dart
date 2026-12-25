@@ -271,6 +271,17 @@ class FakeNslotServer implements NslotRemote {
     if (!_meals.contains(meal)) bad('bad slot');
     if (entries.isEmpty || entries.length > 100) bad('entry count');
     if (items.length > 500) bad('item count');
+    // Postgres refuses NUL and half a surrogate pair inside a jsonb value.
+    void text(Object? v) {
+      if (v is Map) v.values.forEach(text);
+      if (v is List) v.forEach(text);
+      if (v is String &&
+          v.runes.any((r) => r == 0 || (r >= 0xD800 && r < 0xE000))) {
+        bad('unsupported Unicode escape sequence');
+      }
+    }
+
+    text(entries);
     final ids = entries.map((e) => e['id']).toSet();
     if (ids.length != entries.length) bad('duplicate entry id');
     final sums = <String, num>{

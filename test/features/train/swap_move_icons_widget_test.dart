@@ -68,7 +68,9 @@ Future<_Calls> _pumpHeader(
     container: container,
     child: MaterialApp(
       home: MediaQuery(
-        data: MediaQueryData(disableAnimations: disableAnimations),
+        // With a size: without one the card sees a screen 0 points wide.
+        data: MediaQueryData(
+            size: Size(width ?? 800, 600), disableAnimations: disableAnimations),
         child: Scaffold(body: Align(alignment: Alignment.topLeft, child: card)),
       ),
     ),

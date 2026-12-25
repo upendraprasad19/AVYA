@@ -125,15 +125,18 @@ class _WaterQuickSheetState extends ConsumerState<WaterQuickSheet> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                const Spacer(),
-                Text(
-                  'LOG WATER',
-                  style: AppTypography.mono.copyWith(
-                    color: AppColors.accent,
-                    letterSpacing: 3,
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'LOG WATER',
+                      style: AppTypography.mono.copyWith(
+                        color: AppColors.accent,
+                        letterSpacing: 3,
+                      ),
+                    ),
                   ),
                 ),
-                const Spacer(),
                 GestureDetector(
                   onTap: _openEditTarget,
                   child: Padding(
