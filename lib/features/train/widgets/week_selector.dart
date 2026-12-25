@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/past_week_days.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_shrink_to_box.dart';
 import 'hold_chip_group.dart';
 
 /// Horizontal scrollable week tab bar — extended to 12 weeks (3 phases).
@@ -620,31 +621,34 @@ class _PastWeekChip extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'W$weekInPhase',
-                    style: AppTypography.monoXs.copyWith(
-                      fontSize: 10,
-                      color: fg,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                      height: 1.1,
+              // The chip keeps its size; with large text its words shrink to it.
+              WardShrinkToBox(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'W$weekInPhase',
+                      style: AppTypography.monoXs.copyWith(
+                        fontSize: 10,
+                        color: fg,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.5,
+                        height: 1.1,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    range.toUpperCase(),
-                    style: AppTypography.monoXs.copyWith(
-                      color: fg.withValues(alpha: 0.85),
-                      fontSize: 7,
-                      letterSpacing: 1,
-                      height: 1.1,
+                    const SizedBox(height: 2),
+                    Text(
+                      range.toUpperCase(),
+                      style: AppTypography.monoXs.copyWith(
+                        color: fg.withValues(alpha: 0.85),
+                        fontSize: 7,
+                        letterSpacing: 1,
+                        height: 1.1,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+                  ],
+                ),
               ),
               if (hasCompletedDay)
                 Positioned(
@@ -832,33 +836,36 @@ class _WeekChip extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'W$week',
-                  style: AppTypography.monoXs.copyWith(
-                    fontSize: 10,
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                    height: 1.1,
-                  ),
-                ),
-                if (sub != null) ...[
-                  const SizedBox(height: 2),
+            // The chip keeps its size; with large text its words shrink to it.
+            WardShrinkToBox(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    sub.toUpperCase(),
+                    'W$week',
                     style: AppTypography.monoXs.copyWith(
-                      color: fg.withValues(alpha: 0.85),
-                      fontSize: 7,
-                      letterSpacing: 1,
+                      fontSize: 10,
+                      color: fg,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
                       height: 1.1,
                     ),
-                    textAlign: TextAlign.center,
                   ),
+                  if (sub != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      sub.toUpperCase(),
+                      style: AppTypography.monoXs.copyWith(
+                        color: fg.withValues(alpha: 0.85),
+                        fontSize: 7,
+                        letterSpacing: 1,
+                        height: 1.1,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
             if (isLocked)
               Positioned(

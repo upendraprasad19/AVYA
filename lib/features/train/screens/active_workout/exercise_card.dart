@@ -1586,12 +1586,21 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
                                           ),
                                         ),
                                       ),
+                                    // With large text on a narrow phone the
+                                    // same buttons sit under the name, which
+                                    // needs the width (OI-455, OI-715).
+                                    if (textRoomIsTight(context))
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: _headerActions(),
+                                      ),
                                   ],
                                 ),
                               ),
 
                               // ⇄ / ⇅, the move-mode tag, or Done.
-                              _headerActions(),
+                              if (!textRoomIsTight(context)) _headerActions(),
 
                               // Bug #15b — Expand/collapse chevron. Rotates
                               // when this card becomes the focused one.

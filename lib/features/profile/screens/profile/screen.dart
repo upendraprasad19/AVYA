@@ -69,6 +69,7 @@ import '../../widgets/rank_service_record_sheet.dart';
 import '../invite_friends_sheet.dart';
 import '../credits_licenses_screen.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 
 
 part 'profile_content.dart';
@@ -358,11 +359,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     Icon(Icons.mail_outline,
                         size: 16, color: AppColors.accent),
                     const SizedBox(width: 10),
-                    Text(
-                      'upendra@icanbefitter.com',
-                      style: AppTypography.body.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w500,
+                    Expanded(
+                      child: Text(
+                        'upendra@icanbefitter.com',
+                        style: AppTypography.body.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],

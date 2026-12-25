@@ -52,13 +52,19 @@ class LogActionRow extends StatelessWidget {
           children: [
             Icon(Icons.add, color: AppColors.bgDeep, size: 18),
             const SizedBox(width: 6),
-            Text(
-              'LOG FOOD',
-              style: AppTypography.mono.copyWith(
-                color: AppColors.bgDeep,
-                fontSize: 13,
-                letterSpacing: 2,
-                fontWeight: FontWeight.w800,
+            // Shrinks to the button with large text; never cut (OI-715).
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'LOG FOOD',
+                  style: AppTypography.mono.copyWith(
+                    color: AppColors.bgDeep,
+                    fontSize: 13,
+                    letterSpacing: 2,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
             ),
           ],

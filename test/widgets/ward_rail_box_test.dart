@@ -20,6 +20,7 @@ import 'package:icanbefitter/features/profile/screens/notifications_screen.dart'
 import 'package:icanbefitter/shared/widgets/streak_warning_banner.dart';
 import 'package:icanbefitter/shared/widgets/subscription_expiry_banner.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_rail_box.dart';
+import '../helpers/large_text.dart';
 
 const _inner = Key('inner');
 
@@ -343,6 +344,39 @@ void main() {
       }
     }
     expect(found, isEmpty, reason: 'use WardRailBox');
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the notification filter chips stay inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    AppNotification n(String id, AppNotificationPriority p) => AppNotification(
+        id: id,
+        category: AppNotificationCategory.values.first,
+        title: 'title $id',
+        body: 'body',
+        createdAt: DateTime(2026, 12, 24, 8),
+        priority: p,
+        read: false);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          notificationsInboxProvider.overrideWith(() => _Two([
+                n('a', AppNotificationPriority.gold),
+                n('b', AppNotificationPriority.normal),
+              ])),
+        ],
+        child: const MaterialApp(home: NotificationsScreen()),
+      ));
+      await tester.pump();
+    });
+    expect(reports, isEmpty, reason: reports.join('\n'));
+    expect(find.textContaining('ALL \u00B7 2'), findsOneWidget);
+    for (final e in find.byType(GestureDetector).evaluate()) {
+      final r = tester.getRect(find.byElementPredicate((x) => x == e));
+      expect(r.right, lessThanOrEqualTo(320.5));
+    }
+    expect(textsPastTheEdge(tester), isEmpty);
   });
 }
 

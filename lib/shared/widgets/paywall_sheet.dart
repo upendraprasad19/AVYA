@@ -671,8 +671,11 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
               const SizedBox(height: AppSpacing.stackS),
 
               // Dismiss + Restore row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              // A Wrap: with large system text on a narrow phone RESTORE goes
+              // to a second line instead of past the edge (OI-715).
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
@@ -910,30 +913,34 @@ class _PricingCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
           ],
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                '\u20B9',
-                style: AppTypography.h3.copyWith(
-                  fontSize: 16,
-                  color: originalPrice != null
-                      ? AppColors.ok
-                      : AppColors.textPrimary,
+          // One line that shrinks to its card: a price is never cut (OI-715).
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  '\u20B9',
+                  style: AppTypography.h3.copyWith(
+                    fontSize: 16,
+                    color: originalPrice != null
+                        ? AppColors.ok
+                        : AppColors.textPrimary,
+                  ),
                 ),
-              ),
-              Text(
-                price,
-                style: AppTypography.h1.copyWith(
-                  fontSize: 28,
-                  color: originalPrice != null
-                      ? AppColors.ok
-                      : AppColors.textPrimary,
+                Text(
+                  price,
+                  style: AppTypography.h1.copyWith(
+                    fontSize: 28,
+                    color: originalPrice != null
+                        ? AppColors.ok
+                        : AppColors.textPrimary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 2),
           Text(

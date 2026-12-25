@@ -45,7 +45,7 @@ touched_layers_checked:
   - { tier: 3, name: "Postgres schema", status: verified, evidence: "live_structure.sql: memory_embeddings has content, metadata, created_at; its index is on user_id and created_at." }
   - { tier: 4, name: "Postgres data", status: verified, evidence: "Read 2026-12-24: 1,527 archived memories, 187 texts, 60 of them also live copies; 14 summaries, two of 40 and 54 characters; longest turn 4,238 characters." }
   - { tier: 5, name: "Migrations applied", status: not_applicable, evidence: "No migration." }
-  - { tier: 6, name: "Edge Function code vs deploy", status: fixed_in_this_batch, evidence: "Code only. The deploy waits for the founder's go; until then the old job runs. OI-398 stays open for it." }
+  - { tier: 6, name: "Edge Function code vs deploy", status: fixed_in_this_batch, evidence: "Live since 2026-12-24 16:37 IST, v32 from 2491064, verify_jwt false as before, on the founder's go. First night 2026-12-25 02:30 IST: status success, no error_summary, nobody at 50 messages. OI-398 stays open for the clean-up of the old copies." }
   - { tier: 7, name: "Cron jobs", status: verified, evidence: "Schedule and auth unchanged; the run's cron_call_log row gains an error_summary on trouble." }
   - { tier: 8, name: "RLS policies", status: not_applicable, evidence: "Service role, scoped by user_id." }
   - { tier: 9, name: "Storage buckets", status: not_applicable, evidence: "Not involved." }

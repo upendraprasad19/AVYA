@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
 import '../services/meal_slot_inference.dart';
@@ -89,22 +90,12 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
             // Slot chip row — Logging to: 🍱 LUNCH ▾
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-              child: Row(
-                children: [
-                  Text(
-                    'LOGGING TO',
-                    style: AppTypography.monoXs.copyWith(
-                      color: AppColors.textMute,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  MealSlotChip(
-                    slot: slot,
-                    onSelected: (s) =>
-                        ref.read(mealTypeProvider.notifier).select(s),
-                  ),
-                ],
+              child: LoggingToLine(
+                chip: MealSlotChip(
+                  slot: slot,
+                  onSelected: (s) =>
+                      ref.read(mealTypeProvider.notifier).select(s),
+                ),
               ),
             ),
 
@@ -231,6 +222,19 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
 
   Widget _buildItemRow(
       BuildContext context, WidgetRef ref, AiFoodItem item, int index) {
+    final tight = textRoomIsTight(context);
+    final macros = <Widget>[
+      // Macros — PRO / CARB / FAT / FIBER / KCAL. Colors:
+      // protein=gold, carb=parchment, fat=ghee-amber, fiber=teal, kcal=parchment.
+      _macroCol(item.unknown.contains('protein') ? '?' : item.protein,
+          'PRO', AppColors.accent),
+      _macroCol(item.unknown.contains('carbs') ? '?' : item.carbs,
+          'CARB', AppColors.textPrimary),
+      _macroCol(item.unknown.contains('fat') ? '?' : item.fat,
+          'FAT', AppColors.warn),
+      _macroCol('${item.fiber}g', 'FIBER', AppColors.ok),
+      _macroCol('${item.calories}', 'KCAL', AppColors.textPrimary),
+    ];
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: const BoxDecoration(
@@ -270,21 +274,12 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                   ],
                 ),
               ),
-
-              // Macros — PRO / CARB / FAT / FIBER / KCAL. Colors:
-              // protein=gold, carb=parchment, fat=ghee-amber, fiber=teal, kcal=parchment.
-              _macroCol(item.unknown.contains('protein') ? '?' : item.protein,
-                  'PRO', AppColors.accent),
-              const SizedBox(width: 6),
-              _macroCol(item.unknown.contains('carbs') ? '?' : item.carbs,
-                  'CARB', AppColors.textPrimary),
-              const SizedBox(width: 6),
-              _macroCol(item.unknown.contains('fat') ? '?' : item.fat,
-                  'FAT', AppColors.warn),
-              const SizedBox(width: 6),
-              _macroCol('${item.fiber}g', 'FIBER', AppColors.ok),
-              const SizedBox(width: 6),
-              _macroCol('${item.calories}', 'KCAL', AppColors.textPrimary),
+              if (!tight) ...[
+                for (var i = 0; i < macros.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  macros[i],
+                ],
+              ],
               const SizedBox(width: 8),
 
               // Edit button — tappable
@@ -308,6 +303,13 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
               ),
             ],
           ),
+          // With large text on a narrow phone the five numbers go under the name
+          // (OI-715): beside it they left it no width.
+          if (tight)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(spacing: 14, runSpacing: 4, children: macros),
+            ),
           // OI-655 / step 7: a saved food with a blank value says so. The
           // caption sits on its OWN full-width line under the row, wrapping
           // with no clamp: the row's name column is squeezed by the macro
@@ -536,6 +538,37 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "LOGGING TO [chip]": the one line above every list that logs a meal (the
+/// AI card, the photo scan, the search). The chip goes under the words when the
+/// two do not fit side by side, as BREAKFAST does with large text (OI-687).
+class LoggingToLine extends StatelessWidget {
+  const LoggingToLine({super.key, required this.chip});
+
+  final MealSlotChip chip;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'LOGGING TO',
+            style: AppTypography.monoXs.copyWith(
+              color: AppColors.textMute,
+              letterSpacing: 1.5,
+            ),
+          ),
+          chip,
+        ],
+      ),
     );
   }
 }

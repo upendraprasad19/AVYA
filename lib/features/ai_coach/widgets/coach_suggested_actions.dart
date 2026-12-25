@@ -35,26 +35,23 @@ class CoachSuggestedActions extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Text(
-                'SUGGESTED ACTIONS',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w600,
-                ),
+          WardTwoEnds(
+            start: Text(
+              'SUGGESTED ACTIONS',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.textMute,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w600,
               ),
-              const Spacer(),
-              Text(
-                '${suggestions.length} NEW',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.textGhost,
-                  fontSize: 9,
-                  letterSpacing: 1.5,
-                ),
+            ),
+            end: Text(
+              '${suggestions.length} NEW',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.textGhost,
+                fontSize: 9,
+                letterSpacing: 1.5,
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < suggestions.length; i++) ...[

@@ -11,6 +11,7 @@ import 'package:icanbefitter/features/home/widgets/water_quick_sheet.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/widgets/hydration_card.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import '../helpers/large_text.dart';
 
 class _Drunk extends WaterIntakeNotifier {
   _Drunk(this.start);
@@ -216,4 +217,18 @@ void main() {
       );
     });
   }
+
+  testWidgets(
+      'large text on a 320-wide phone: the LOG WATER title stays inside the sheet (scale 1.3)',
+      (tester) async {
+    await show(tester, const WaterQuickSheet(), target: 2500);
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pump();
+    });
+    expect(reports, isEmpty);
+    final title = find.text('LOG WATER');
+    expect(title, findsOneWidget);
+    expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320));
+  });
 }

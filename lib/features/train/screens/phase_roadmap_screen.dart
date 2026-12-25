@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
+import 'package:icanbefitter/features/train/widgets/roadmap_year_band.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet_phase_variant.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_rank_insignia.dart';
@@ -207,9 +208,10 @@ class PhaseRoadmapScreen extends ConsumerWidget {
           ? null
           : Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 52,
+              child: ConstrainedBox(
+                // 52 high, higher when large text takes a second line.
+                constraints: const BoxConstraints(
+                    minWidth: double.infinity, minHeight: 52),
                 child: ElevatedButton(
                   onPressed: () => showPaywallSheetPhaseVariant(context),
                   style: ElevatedButton.styleFrom(
@@ -222,6 +224,7 @@ class PhaseRoadmapScreen extends ConsumerWidget {
                     showsUpgradeAffordance()
                         ? 'UPGRADE TO PRO  →'
                         : PurchaseCopy.seeWhatProIncludesCta,
+                    textAlign: TextAlign.center,
                     style: AppTypography.mono.copyWith(
                       fontSize: 13,
                       letterSpacing: 1.4,
@@ -352,7 +355,7 @@ class RoadmapBody extends StatelessWidget {
 
         // ── Rank ladder (Year 1 → Years 3-5) ──────────
         for (final row in _ladder) ...[
-          if (row.band != null) _YearBand(label: row.band!),
+          if (row.band != null) RoadmapYearBand(label: row.band!),
           _PromotionMarker(
             rankCode: row.rankCode,
             whenLabel: row.whenLabel,
@@ -451,13 +454,15 @@ class _CompletedDeployment extends StatelessWidget {
         children: [
           const Icon(Icons.check_circle, size: 14, color: AppColors.accent),
           const SizedBox(width: 8),
-          Text(
-            'DEPLOYMENT ${number.toString().padLeft(2, '0')} · COMPLETE',
-            style: AppTypography.mono.copyWith(
-              fontSize: 10,
-              letterSpacing: 1.6,
-              color: AppColors.textDim,
-              fontWeight: FontWeight.w700,
+          Expanded(
+            child: Text(
+              'DEPLOYMENT ${number.toString().padLeft(2, '0')} · COMPLETE',
+              style: AppTypography.mono.copyWith(
+                fontSize: 10,
+                letterSpacing: 1.6,
+                color: AppColors.textDim,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -555,12 +560,15 @@ class _PhaseBlock extends StatelessWidget {
                 border: Border.all(color: AppColors.accent),
               ),
               alignment: Alignment.center,
-              child: Text(
-                number,
-                style: AppTypography.mono.copyWith(
-                  fontSize: 12,
-                  color: AppColors.accent,
-                  fontWeight: FontWeight.w700,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  number,
+                  style: AppTypography.mono.copyWith(
+                    fontSize: 12,
+                    color: AppColors.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -569,13 +577,14 @@ class _PhaseBlock extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         name,
                         style: AppTypography.titleL.copyWith(fontSize: 14),
                       ),
-                      const SizedBox(width: 8),
                       Text(
                         weekRange,
                         style: AppTypography.mono.copyWith(
@@ -763,37 +772,6 @@ class _PromotionMarker extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ── Year band ─────────────────────────────────────────────────────
-
-class _YearBand extends StatelessWidget {
-  const _YearBand({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Row(
-        children: [
-          Expanded(child: Container(height: 1, color: AppColors.line2)),
-          const SizedBox(width: 12),
-          Text(
-            label,
-            style: AppTypography.mono.copyWith(
-              fontSize: 10,
-              letterSpacing: 2.0,
-              color: AppColors.textMute,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Container(height: 1, color: AppColors.line2)),
-        ],
       ),
     );
   }

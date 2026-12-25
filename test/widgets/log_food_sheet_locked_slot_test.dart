@@ -5,6 +5,8 @@ import 'package:icanbefitter/features/nutrition/widgets/log_food_sheet.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/meal_slot_inference.dart';
 
+import '../helpers/large_text.dart';
+
 void main() {
   testWidgets('lockedSlot sets mealTypeProvider and shows all 5 tabs', (tester) async {
     final container = ProviderContainer();
@@ -93,5 +95,36 @@ void main() {
             'pre-fix, MealTypeNotifier.build() only infers once per app '
             'session, so this would have silently kept logging to '
             '$staleValue (an earlier locked sheet\'s leftover value)');
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the LOG TO BREAKFAST title stays inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+                body: LogFoodSheet(
+                    initial: LogFoodMode.ai, lockedSlot: 'breakfast')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+    final mine = reportsIn(reports, ['log_food_sheet.dart']);
+    expect(mine, isEmpty, reason: mine.join('\n'));
+    final title = find.text('LOG TO BREAKFAST');
+    expect(title, findsOneWidget, reason: 'the title is still there');
+    expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320));
+    final close = find.byIcon(Icons.close).first;
+    expect(tester.getBottomRight(close).dx, lessThanOrEqualTo(320));
+    expect(tester.getBottomRight(title).dx,
+        lessThanOrEqualTo(tester.getTopLeft(close).dx + 0.5),
+        reason: 'the title ends before the close button starts');
   });
 }

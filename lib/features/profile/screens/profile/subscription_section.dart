@@ -60,13 +60,15 @@ extension _SubscriptionSection on _ProfileScreenState {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               const WardChip(
                                 label: 'PRO',
                                 tone: WardChipTone.gold,
                               ),
-                              const SizedBox(width: 8),
                               Text(
                                 planLabel,
                                 style: AppTypography.monoXs.copyWith(
@@ -76,24 +78,29 @@ extension _SubscriptionSection on _ProfileScreenState {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              if (subInfo.isVerifying) ...[
-                                const SizedBox(width: 8),
-                                Icon(
-                                  Icons.sync,
-                                  size: 11,
-                                  color: AppColors.accent.withValues(alpha: 0.75),
+                              if (subInfo.isVerifying)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.sync,
+                                      size: 11,
+                                      color: AppColors.accent
+                                          .withValues(alpha: 0.75),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'CONFIRMING',
+                                      style: AppTypography.monoXs.copyWith(
+                                        fontSize: 9,
+                                        color: AppColors.accent
+                                            .withValues(alpha: 0.75),
+                                        letterSpacing: 1.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'CONFIRMING',
-                                  style: AppTypography.monoXs.copyWith(
-                                    fontSize: 9,
-                                    color: AppColors.accent.withValues(alpha: 0.75),
-                                    letterSpacing: 1.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -143,13 +150,15 @@ extension _SubscriptionSection on _ProfileScreenState {
                       behavior: HitTestBehavior.opaque,
                       child: Row(
                         children: [
-                          Text(
-                            'MANAGE SUBSCRIPTION \u2192',
-                            style: AppTypography.mono.copyWith(
-                              fontSize: 9,
-                              color: AppColors.accent,
-                              letterSpacing: 2,
-                              fontWeight: FontWeight.w700,
+                          Expanded(
+                            child: Text(
+                              'MANAGE SUBSCRIPTION \u2192',
+                              style: AppTypography.mono.copyWith(
+                                fontSize: 9,
+                                color: AppColors.accent,
+                                letterSpacing: 2,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
@@ -192,12 +201,13 @@ extension _SubscriptionSection on _ProfileScreenState {
         children: [
           Row(
             children: [
-              Text('FREE PLAN',
-                  style: AppTypography.mono.copyWith(
-                    color: AppColors.textMute,
-                    letterSpacing: 2.0,
-                  )),
-              const Spacer(),
+              Expanded(
+                child: Text('FREE PLAN',
+                    style: AppTypography.mono.copyWith(
+                      color: AppColors.textMute,
+                      letterSpacing: 2.0,
+                    )),
+              ),
               if (showsUpgradeAffordance())
               GestureDetector(
                 onTap: () => showPaywallSheet(context, feature: PaywallSheet.genericUpgrade),

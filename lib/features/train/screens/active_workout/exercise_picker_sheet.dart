@@ -102,45 +102,42 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
           // Title + Create Custom button
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Row(
-              children: [
-                Text(
-                  'ADD EXERCISE',
-                  style: AppTypography.mono.copyWith(
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                    letterSpacing: 2.5,
-                  ),
+            child: WardTwoEnds(
+              start: Text(
+                'ADD EXERCISE',
+                style: AppTypography.mono.copyWith(
+                  fontSize: 12,
+                  color: AppColors.textPrimary,
+                  letterSpacing: 2.5,
                 ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () async {
-                    await showModalBottomSheet(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      isScrollControlled: true,
-                      builder: (_) => Padding(
-                        padding: EdgeInsets.only(
-                            bottom: MediaQuery.of(context).viewInsets.bottom),
-                        child: CreateCustomExerciseSheet(
-                          onCreated: (ex) {
-                            widget.onSelect(ex);
-                          },
-                        ),
+              ),
+              end: GestureDetector(
+                onTap: () async {
+                  await showModalBottomSheet(
+                    context: context,
+                    backgroundColor: Colors.transparent,
+                    isScrollControlled: true,
+                    builder: (_) => Padding(
+                      padding: EdgeInsets.only(
+                          bottom: MediaQuery.of(context).viewInsets.bottom),
+                      child: CreateCustomExerciseSheet(
+                        onCreated: (ex) {
+                          widget.onSelect(ex);
+                        },
                       ),
-                    );
-                    // Refresh list in case user created and then dismissed
-                    if (mounted) {
-                      setState(() => _loadAllExercises());
-                      _applyFilter();
-                    }
-                  },
-                  child: const WardChip(
-                    label: '+ CREATE CUSTOM',
-                    tone: WardChipTone.gold,
-                  ),
+                    ),
+                  );
+                  // Refresh list in case user created and then dismissed
+                  if (mounted) {
+                    setState(() => _loadAllExercises());
+                    _applyFilter();
+                  }
+                },
+                child: const WardChip(
+                  label: '+ CREATE CUSTOM',
+                  tone: WardChipTone.gold,
                 ),
-              ],
+              ),
             ),
           ),
 

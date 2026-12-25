@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
+import '../helpers/large_text.dart';
 
 WeightTrendPoint _p(String date, double kg) =>
     WeightTrendPoint(date: date, weight: kg);
@@ -189,5 +190,27 @@ void main() {
       expect(calls, isEmpty);
       expect(find.byKey(const Key('host_footer')), findsNothing);
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the empty weight chart line stays inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(16),
+            child: WeightTrendChart(entries: [], targetWeight: 70),
+          ),
+        ),
+      ));
+    });
+    expect(reports, isEmpty, reason: reports.join('\n'));
+    final line = find.text('Log your weight to see trends here');
+    expect(line, findsOneWidget);
+    expect(tester.getBottomRight(line).dx, lessThanOrEqualTo(320));
+    expect(tester.widget<Text>(line).textAlign, TextAlign.center,
+        reason: 'its second line stands under the first, centred as the line is');
   });
 }

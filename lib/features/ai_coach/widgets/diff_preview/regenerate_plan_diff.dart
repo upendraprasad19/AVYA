@@ -8,6 +8,7 @@ import '../../models/tool_intent.dart';
 import '../../services/regenerate_plan_planner.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'phase_note.dart';
+import 'diff_day_header.dart';
 
 /// Diff preview for a `regenerate_plan_block` intent (Phase D.3).
 ///
@@ -215,26 +216,18 @@ class _RegeneratePlanDiffState extends State<RegeneratePlanDiff> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                _dayLabel(day.date),
-                style: AppTypography.body.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  day.workoutName,
-                  style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (day.willSkip)
-                _badge('SKIP (DONE)', AppColors.textSecondary)
-              else if (day.replacing)
-                _badge('REPLACES', AppColors.proGold),
-            ],
+          DiffDayHeader(
+            day: Text(
+              _dayLabel(day.date),
+              style: AppTypography.body.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
+            ),
+            name: day.workoutName,
+            nameStyle: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+            badge: day.willSkip
+                ? _badge('SKIP (DONE)', AppColors.textSecondary)
+                : day.replacing
+                    ? _badge('REPLACES', AppColors.proGold)
+                    : null,
           ),
           if (day.willSkip)
             Padding(

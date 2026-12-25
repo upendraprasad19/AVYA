@@ -274,28 +274,32 @@ class SealGlyph extends StatelessWidget {
               ),
             ),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label.toUpperCase(),
-                style: AppTypography.monoXs.copyWith(
-                  fontSize: 7,
-                  color: c,
-                  letterSpacing: 1.5,
-                  fontWeight: FontWeight.w700,
+          // The two words shrink to the ring with large system text (OI-715).
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label.toUpperCase(),
+                  style: AppTypography.monoXs.copyWith(
+                    fontSize: 7,
+                    color: c,
+                    letterSpacing: 1.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                date,
-                style: AppTypography.mono.copyWith(
-                  fontSize: 9,
-                  color: c,
-                  letterSpacing: 0.5,
+                const SizedBox(height: 1),
+                Text(
+                  date,
+                  style: AppTypography.mono.copyWith(
+                    fontSize: 9,
+                    color: c,
+                    letterSpacing: 0.5,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

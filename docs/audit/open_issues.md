@@ -5298,21 +5298,6 @@ The flip batch (`docs/plans/log-exercise-flip.md`, branch `log-exercise-flip`) m
 
 To do once A12 passes: delete the per-set branches in `exercise_card.dart` (`interactiveCheck`, the check-tile `onCheck`, `_captureSetValues` on toggle, the `Tap to edit values` hint), `toggleSet` if no other caller remains, the `logMode` branches in `screen.dart`, `header.dart` and `finish_dialog.dart` (keep the OI-361 block), the flag file and its dev-panel row; repoint the OFF-path tests (`log_exercise_card_test.dart` "flag OFF" group, P6, U-D5, U-E2, the flags test); move the ship-dark entry to `resolved:`.
 
-## OI-363 — Active Workout: the FINISH/CANCEL button row overflows sideways at 320 dp with 2x system text
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-10-21 · filed via mint_oi.sh from branch `log-exercise-flip`
-
-Found by the flip batch's dialog layout tests (`test/features/train/log_exercise/log_exercise_finish_dialog_test.dart` U-D3 and the blocked-at-320 dp U-E2 case), which lay out the end of the Active Workout list first and take this report so they check only the dialog. Founder confirmed it on screen 2026-10-21 ("the workout finish cancel button overloads sideways"). Pre-existing: not caused by the flip batch.
-
-Mechanism: `WardButton` (`lib/shared/widgets/wardroom/ward_button.dart:96`) lays its label out in a `Row` whose `Text` is neither `Flexible` nor allowed to wrap. At 320 dp with 2.0 system text, the uppercase label with +2.5 letter-spacing is wider than the button. The test reports two overflows (85 px and 174 px) at the Active Workout list end (`lib/features/train/screens/active_workout/screen.dart`: the `+ ADD EXERCISE`, `✓ FINISH WORKOUT` and `✕ CANCEL` `WardButton`s). Which label owns which overflow is not yet pinned. Release builds clip the label silently, and the debug build paints the overflow stripe.
-
-To do:
-- Make the label fit inside `WardButton`: `Flexible` + `softWrap`/`textAlign: center` (wrap to two lines), or `FittedBox(fit: BoxFit.scaleDown)`. Pick one with the Wardroom soul (`lib/shared/widgets/wardroom/CLAUDE.md`). It is a shared primitive with about 60 call sites under `lib/`, so check the goldens (`test/widgets/wardroom/`) and the `fullWidth: false` (`MainAxisSize.min`) callers, where `Flexible` needs a bounded parent.
-- Regression test: `pumpScreen` + `scrollToFinish` from `test/features/train/log_exercise/card_harness.dart` at 320 dp × 2.0, asserting `tester.takeException()` is null. Then drop the `takeException()` workaround in the two dialog tests above.
-
 ## OI-364 — Remove the disable_lapse_gap_policy kill switch (client Hive key + server DISABLE_LAPSE_GAP_POLICY env) and its old code paths after the PRO gap policy passes the device check
 
 - **Status**: OPEN
@@ -5624,10 +5609,10 @@ Added 2026-11-12 (OI-500 close-out): one more local-midnight site, `train_provid
 ## OI-398 — rolling-context re-embeds the same coach interaction on several nights (no dedupe on original_interaction_id; 31 repeats in the week of 10-12)
 
 - **Status**: OPEN
-- **Blocked on**: the founder's go for the deploy of `rolling-context` (§4.3); the code is written (AS6b-2a, diagnose `b2a7e4`)
+- **Blocked on**: the founder's go for the clean-up of the copies already stored, a live data change (§4.3). The code is live: AS6b-2a, diagnose `b2a7e4`, `rolling-context` v32 from `2491064`, deployed 2026-12-24 16:37 IST on the founder's go. Its first night, 2026-12-25 02:30 IST, ended with status success and no `error_summary`; nobody had the 50 messages that start an archive, so the first one is still to be read in `cron_call_log`
 - **Verified**: 2026-12-24, live and read only: 1,527 archived memories hold 187 different texts; 60 of the 187 also stand there from the live turn (`ai-proxy`)
 - **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
-- **After the deploy**: close this entry. The copies already there are a live data change with its own founder go; until then the coach's five nearest memories can be copies of two
+- **What is left**: no new copy is made. The old ones stay until the clean-up; until then the coach's five nearest memories can be copies of two. Close this entry with it
 
 `rolling-context` re-embeds the same `ai_coach_interactions` row on several nights: no dedupe on `original_interaction_id` (31 repeats in the week of 10-12, found during OI-390). Catastrophic-tier Edge Function; not OI-390's class.
 
@@ -6235,17 +6220,6 @@ Found by the sync-storm-first-sweep batch while measuring its Day-0 web check (l
 **Founder direction (2026-11-03).** Parked: it is an onboarding change and the founder wants to change onboarding later, in a different way. Do NOT change onboarding as part of OI-456. Options noted for then: ask how many months the user has trained; or treat the first phase of a new account as beginner-leaning whatever the rating; or both.
 
 **Done when.** The founder's onboarding redesign decides the safeguard; then a plan reviewed twice. Blast radius: `account` at least (onboarding, plan input).
-
-## OI-455 — Collapsed active-workout card header overflows by 13 px at 360 dp (RenderFlex, exercise_card.dart ~line 1388), seen in Chrome during M2b Part B, present on main
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-11-04 · filed via mint_oi.sh from branch `library-batch-m2b-viewer`
-
-Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exercise library with seeded data). The header `Row` of a COLLAPSED active-workout card in `lib/features/train/screens/active_workout/exercise_card.dart` (the `Exercise header row` block of `build`, about line 1388 when it was seen) reports a 13 px `RenderFlex` overflow. It is on `main` and not in the Part B diff: the widget tests run under the Ahem font, whose glyph widths are not the real ones, so no test sees it. The cause is NOT established (the long name, the meta line or the trailing controls are all candidates). Founder go to file it: 2026-11-04.
-
-**Done when.** The overflow is reproduced (Chrome at 360 dp with real fonts, or a widget test at a text scale that reddens it), the row is fixed so no child overflows at 360 dp and at the largest text scale the app supports, and the fix carries a regression test that fails without it (mutated and run, rule 21). UI only: a Train widget.
 
 ## OI-463 — workout_log_confirm_card test (f) skips its tap-guard assertion in a run that stalls past 480 ms; a deterministic check needs an injectable guard clock in lib
 
@@ -7695,17 +7669,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 **To do.** Not diagnosed yet. First read the bug history (`docs/diagnoses/INDEX.md`, the voice-input plan `docs/plans/voice-input-unified.md`, and OI-524's `disable_speech_segment_accumulate` kill switch, which accumulates segments across platform restarts). Then reproduce on the device with timestamps (start, each partial, the status callback and the final) to see whether the plugin reports `done` or `notListening` at about 18 to 20 s and what error code came with it. Name writer and reader by file:line before proposing a fix. Check whether the session restarts transparently after the platform ends it (the accumulate path) and why it did not here, or whether the Android recognizer's own limit needs a restart loop. Test on web as well: the web path sets no `pauseFor` (`:116`). Founder device re-check: speak one continuous 40-second sentence on the Coach tab and on Log Food; the words must keep forming until Stop.
 
-## OI-687 — The 'LOGGING TO' meal slot row is a plain Row in three places and overflowed 22 px in the test font when the clock reads breakfast (real-font effect unmeasured)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-13 · filed via mint_oi.sh from branch `fix-caption-test-slot-clock`
-
-**What.** The "LOGGING TO [slot chip]" line is a plain `Row` (no wrapping, no `Flexible`) in three places: `ai_breakdown_card.dart:92-108`, `scan_meal_section.dart:500-515` and `log_food_modes/search_mode_body.dart:66-82`. The slot defaults to the wall clock (`MealTypeNotifier.build`, `nutrition_provider.dart:1441`, `inferMealSlot`: breakfast 05:00 to 10:30, lunch 11:30 to 15:30, dinner 18:00 to 22:00, otherwise snack). The longest label is `BREAKFAST` (9 letters; the others are LUNCH, DINNER, SNACK). In the widget-test font (Ahem, one em per glyph) the AI card's row overflowed by exactly 22 px at 390 px wide and text scale 1.3, only for breakfast (a probe over the four slots, 2026-12-13): this turned CI red every morning until `unknown_caption_wrap_test.dart` pinned the slot (diagnose `b76754`). **Not measured:** whether the real fonts (the mono face and DM Sans) overflow on a real phone. My rough estimate for 390 dp at scale 1.3 is about 280 dp, which fits; at the largest accessibility scale (2.0) it is likely to overflow in the morning. That estimate is a calculation, not a measurement.
-
-**To do.** Measure the three rows with the real font files at 360 and 390 dp for scales 1.0, 1.3 and 2.0 and every slot (measure the font, memory `feedback_measure_the_font_before_claiming_a_layout`). If any overflows, make the row a `Wrap` (or `Flexible` with ellipsis) through ONE shared widget used by all three call sites, with a test over all four slots at scale 2.0 that fails on the plain `Row`. If none overflows, close with the measurement in the diagnose doc. Founder device check, if a change is made: largest system font in the morning on Log Food, Scan and Search.
-
 ## OI-682 — Referral invite link carries no code: friend must copy and type it by hand (web, Android, iOS)
 
 - **Status**: OPEN
@@ -7887,27 +7850,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Why**: one fact in two stores (founder decision 25). The goal forecast had to add a rule for it: `forecastWeightKg` (`lib/features/profile/services/goal_forecast.dart`) takes the last weigh-in when it is at most 27 days old, else the profile weight; the cases it cannot order are recorded in `docs/architecture/athlete-state.md`.
 - **Fix** (the choice): (a) an Edit Profile weight change also logs today's weigh-in through `WeightLogNotifier.logWeight` (one writer for both stores; recommended), and the health import patches the profile as the in-app logger does; or (b) keep two stores and stamp the profile weight with the day it was set, so a reader can order them. Either is a write-path change: diagnose doc, a writer-to-reader contract test, account tier.
 
-## OI-715 — Section header rows (eyebrow + Spacer + action) overflow at large system text on a narrow phone: about 12 more rows share the shape fixed in OI-714
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-20, by a widget test and by arithmetic. The test of OI-714 (`test/contracts/your_foods_empty_line_no_overflow_test.dart`), run on the code before that fix, reported a SECOND overflow besides the helper line at text size x1.3 and x2.0: the header `Row` of `lib/features/nutrition/widgets/your_foods_section.dart` (a mono eyebrow, a `Spacer`, a `WardChip`), 54 px over at 320 px wide in the test font. In the real fonts (JetBrains Mono, 0.6 em a glyph; letter spacing is not scaled) that header is about 183 px at text size x1.0 and about 308 px at x2.0, against 276 px on a 320 dp phone: it overflows from about x1.75. The same shape (`Text` eyebrow with `letterSpacing: 2`, then `const Spacer()`, then an action) is in about 12 more files: `train/screens/template_builder_screen.dart`, `train/screens/active_workout/exercise_picker_sheet.dart`, `train/screens/active_workout/coaching_content_panel.dart`, `profile/screens/reports_screen.dart`, `profile/screens/profile/subscription_section.dart`, `profile/screens/profile/journey_timeline.dart`, `profile/screens/profile/body_stats.dart`, `nutrition/widgets/log_food_sheet.dart`, `nutrition/widgets/insights_section.dart`, `nutrition/widgets/hydration_sheet.dart`, `nutrition/widgets/hydration_card.dart`, `ai_coach/widgets/coach_suggested_actions.dart` (a grep, each still to be read and measured: some may hold a short eyebrow and a small action and fit at every size)
-- **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `oi714-your-foods-row-overflow`
-- **Symptom**: with the system text size raised to about 1.75 times or more on a narrow (320 dp) phone, a section header runs past the right edge (clipped in release, striped in debug). Not seen on a device; derived from a widget test and the fonts' widths
-- **Why**: a `Row` with a `Spacer` between two unflexed children never shrinks either of them. Same class as OI-714 and the diagnoses `c9e0a4`, `7e3c91`, `e5c1a2`
-- **Fix**: OI-714 fixed the three headers it touched (YOUR FOODS, YOUR EXERCISES, MY TEMPLATES: the three sections whose empty helper line it fixed) through one shared widget, `OwnItemsHeader` (`lib/shared/widgets/own_items_section.dart`): the eyebrow is `Expanded` with one line and an ellipsis, the action keeps its width. This entry is the sweep of the others: read each row, measure it at text size x2.0 on 320 dp, and give the ones that overflow the same treatment (the shared widget where the row is an eyebrow plus one action). Tier M with the full diagnose template (recurrence class)
-
-
-## OI-716 — PR card's empty line ("Log workouts to see your PRs here") is an unflexed Text in a Row: overflows from about x1.11 system text size on a 320 dp phone (Home and Train)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-20, by a widget test and by the font's widths. A trial test that pumped the real `TrainScreen` on the code before OI-714's fix, at 412 px and 320 px wide in the test font, reported a `RenderFlex` right overflow created at `lib/features/home/widgets/pr_snapshot.dart:52` (88 px and 180 px over; the test font is about twice as wide as DM Sans, so those sizes are not a phone's). Read: the card's empty state is a centred `Row` of an `Icon` (16 px), a `SizedBox` (10 px) and `Text('Log workouts to see your PRs here')` in `bodySm` (DM Sans 12) with no `Flexible`, inside a `Container` padded 16 px each side with a 1 px border, inside the screen's 22 px padding (`train/screen.dart:361-364`, `home_screen.dart:591-593`: ONE card for Home and Train). From the DM Sans font file the sentence is 16.246 em = 195 px at 12 px; the row has 320 - 44 - 32 - 2 - 26 = 216 px on a 320 dp phone and 256 px on a 360 dp phone. So it fits at the normal text size and overflows from about x1.11 on a 320 dp phone and about x1.31 on a 360 dp phone (the app does not clamp the system text size)
-- **Identified**: 2026-12-20 · filed via mint_oi.sh from branch `oi714-your-foods-row-overflow` (found while measuring the Train screen for OI-714's test; founder's 2026-11-12 rule: a measurement's finding becomes an OI for the next step)
-- **Symptom**: a user with no personal record yet and the phone's text size raised (about 1.11 times or more on a 320 dp phone) gets the line "Log workouts to see your PRs here" clipped at the right edge of the card on Home and on Train (striped in a debug build). Not seen on a device; derived from the layout and the font's widths
-- **Why**: a `Row` never wraps and an unflexed `Text` in it never shrinks. Same class as OI-714 (diagnose `4d9a2f`) and the diagnoses `c9e0a4`, `7e3c91`, `e5c1a2`; this one is a plain sentence with no action inside it
-- **Fix**: make the sentence wrap (`Flexible` around the `Text`, centred, no `maxLines`: a sentence wraps, it is not cut; the rule is in the bug-class entry OI-714 adds). Regression test: pump `PrSnapshot` with no PRs at 320 px wide and text size x1.3 and expect no overflow and the whole sentence drawn; mutate the `Flexible` away and see it redden. While there, grep for other one-line sentences that are an unflexed `Text` in a `Row` (this one was found by pumping a real screen narrow, not by a grep). Tier S by path if it stays in `lib/features/home/**`, but a recurrence class, so the full diagnose template. Next step: its own fix, taken before or with OI-715's sweep (both are the layout class of OI-714)
-
 ## OI-723 — Remove the unbatched telemetry path and the disable_telemetry_batching switch
 
 - **Status**: OPEN
@@ -8011,7 +7953,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Blocked on**: the founder's go for the deploys (`ai-proxy`, `rolling-context`, `weekly-report`) and, after them, for turning each part on (its own commit with two reviews: `docs/ship_dark_pending_review.yaml`)
 - **Verified**: 2026-12-24, by building it; nothing of it runs live
 - **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
-- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a and AS6b-2b, the nightly chat memory: built on branch `as6b2a-chat-archive` (OI-398 closes with the deploy of the first). AS6b-1 (the coach knows the open suggestion), AS6b-1b (its card under the reply) and AS6b-3 (the weekly report beside the 7 days before): written, they follow in the branch of AS6a
+- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a and AS6b-2b, the nightly chat memory: built on branch `as6b2a-chat-archive`; the first is live since 2026-12-24 (OI-398). AS6b-1 (the coach knows the open suggestion), AS6b-1b (its card under the reply) and AS6b-3 (the weekly report beside the 7 days before): written, they follow in the branch of AS6a
 - **Tier**: L (Edge Functions, prompts)
 
 ## OI-740 — A meal deleted or taken back comes to life again when the answer to its push was lost

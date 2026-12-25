@@ -108,33 +108,37 @@ class _WarmupCooldownSectionState extends State<_WarmupCooldownSection> {
                   children: [
                     Icon(widget.icon, size: 16, color: widget.color),
                     const SizedBox(width: 8),
-                    Text(
-                      widget.title,
-                      style: AppTypography.mono.copyWith(
-                        color: widget.color,
-                        letterSpacing: 2.5,
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            widget.title,
+                            style: AppTypography.mono.copyWith(
+                              color: widget.color,
+                              letterSpacing: 2.5,
+                            ),
+                          ),
+                          if (widget.trailingLabel != null)
+                            Text(
+                              widget.trailingLabel!,
+                              style: AppTypography.monoXs.copyWith(
+                                color: widget.color.withValues(alpha: 0.6),
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                          if (_checkedCount > 0)
+                            Text(
+                              '$_checkedCount/${widget.exercises.length}',
+                              style: AppTypography.monoXs.copyWith(
+                                color: widget.color.withValues(alpha: 0.6),
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    if (widget.trailingLabel != null) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        widget.trailingLabel!,
-                        style: AppTypography.monoXs.copyWith(
-                          color: widget.color.withValues(alpha: 0.6),
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: 8),
-                    if (_checkedCount > 0)
-                      Text(
-                        '$_checkedCount/${widget.exercises.length}',
-                        style: AppTypography.monoXs.copyWith(
-                          color: widget.color.withValues(alpha: 0.6),
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    const Spacer(),
                     if (_allDone)
                       Icon(Icons.check_circle, size: 16, color: widget.color)
                     else
@@ -179,6 +183,24 @@ class _WarmupCooldownSectionState extends State<_WarmupCooldownSection> {
                   detail = '${ex.sets} × ${ex.reps}';
                 }
 
+                // Large system text on a narrow phone: the dose goes under the
+                // name instead of past the edge (OI-715).
+                final under = textRoomIsTight(context);
+                final nameText = Text(
+                  ex.name,
+                  style: AppTypography.bodySm.copyWith(
+                    color: done ? AppColors.textDim : AppColors.textPrimary,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                  ),
+                );
+                final detailText = Text(
+                  detail,
+                  style: AppTypography.monoXs.copyWith(
+                    color: AppColors.textDim,
+                    letterSpacing: 1.2,
+                  ),
+                );
+
                 return GestureDetector(
                   onTap: () {
                     setState(() => _checked[idx] = !_checked[idx]);
@@ -198,25 +220,14 @@ class _WarmupCooldownSectionState extends State<_WarmupCooldownSection> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(
-                            ex.name,
-                            style: AppTypography.bodySm.copyWith(
-                              color: done
-                                  ? AppColors.textDim
-                                  : AppColors.textPrimary,
-                              decoration: done
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                            ),
-                          ),
+                          child: under
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [nameText, detailText],
+                                )
+                              : nameText,
                         ),
-                        Text(
-                          detail,
-                          style: AppTypography.monoXs.copyWith(
-                            color: AppColors.textDim,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
+                        if (!under) detailText,
                       ],
                     ),
                   ),

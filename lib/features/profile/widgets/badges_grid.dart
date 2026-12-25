@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/models/achievement_badge.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Redesigned achievements section for the Profile screen.
 /// - Unlocked badges in a prominent 3-column grid with gold border + share icon
@@ -49,26 +50,23 @@ class _BadgesGridState extends State<BadgesGrid> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header
-          Row(
-            children: [
-              Text(
-                'ACHIEVEMENTS',
-                style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textDim, letterSpacing: 1.2),
+          WardTwoEnds(
+            start: Text(
+              'ACHIEVEMENTS',
+              style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textDim, letterSpacing: 1.2),
+            ),
+            end: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.proGold.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(100),
+                border: Border.all(color: AppColors.proGold.withValues(alpha: 0.3)),
               ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.proGold.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(100),
-                  border: Border.all(color: AppColors.proGold.withValues(alpha: 0.3)),
-                ),
-                child: Text(
-                  '${unlocked.length} / ${allBadges.length}',
-                  style: AppTypography.bodySm.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.proGold),
-                ),
+              child: Text(
+                '${unlocked.length} / ${allBadges.length}',
+                style: AppTypography.bodySm.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.proGold),
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 14),
 
@@ -88,11 +86,12 @@ class _BadgesGridState extends State<BadgesGrid> {
                 children: [
                   Icon(Icons.lock_outline, size: 14, color: AppColors.textSecondary),
                   const SizedBox(width: 6),
-                  Text(
-                    '${locked.length} more to unlock',
-                    style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w600, color: AppColors.textDim),
+                  Expanded(
+                    child: Text(
+                      '${locked.length} more to unlock',
+                      style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w600, color: AppColors.textDim),
+                    ),
                   ),
-                  const Spacer(),
                   Icon(
                     _showLocked ? Icons.expand_less : Icons.expand_more,
                     size: 18,
@@ -252,31 +251,37 @@ class _UnlockedBadgeCard extends StatelessWidget {
             width: 1.5,
           ),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(badge.emoji, style: const TextStyle(fontSize: 28)),
-            const SizedBox(height: 4),
-            Text(
-              badge.name,
-              style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 2),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.share, size: 10, color: AppColors.accent),
-                const SizedBox(width: 3),
-                Text(
-                  _fmtDate(badge.unlockedAt!),
-                  style: AppTypography.monoXs.copyWith(fontWeight: FontWeight.w400, color: AppColors.proGold),
+        // The tile keeps its size: with large text its words shrink to it.
+        child: WardShrinkToBox(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(badge.emoji, style: const TextStyle(fontSize: 28)),
+              const SizedBox(height: 4),
+              Text(
+                badge.name,
+                style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.share, size: 10, color: AppColors.accent),
+                    const SizedBox(width: 3),
+                    Text(
+                      _fmtDate(badge.unlockedAt!),
+                      style: AppTypography.monoXs.copyWith(fontWeight: FontWeight.w400, color: AppColors.proGold),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );

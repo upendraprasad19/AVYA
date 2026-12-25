@@ -27,6 +27,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -36,6 +37,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:icanbefitter/core/router/app_router.dart';
 import 'package:icanbefitter/features/auth/screens/reset_password_screen.dart';
+
+import '../helpers/large_text.dart';
 
 void _mockPrefsChannel() {
   const prefsChannel = MethodChannel('plugins.flutter.io/shared_preferences');
@@ -187,6 +190,15 @@ void main() {
             'so a wrong-account reset was indistinguishable from a right one. '
             'Only answerable once a session exists to read currentUser from.',
       );
+
+      // OI-715: with large system text the button's words stay on one line
+      useLargeTextPhone(tester, textScale: 2.0);
+      await collectOverflows(() => tester.pump());
+      final label = find.text('UPDATE PASSWORD');
+      final words = tester.renderObject<RenderParagraph>(
+          find.descendant(of: label, matching: find.byType(RichText)));
+      expect(words.size.width, words.getMaxIntrinsicWidth(double.infinity));
+      expect(tester.getRect(label).right, lessThanOrEqualTo(320));
     });
   });
 }

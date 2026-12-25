@@ -119,11 +119,9 @@ void main() {
           ],
           seed: logged([0]),
           lastPerf: const LastPerformanceData());
-      // The screen's own FINISH/CANCEL buttons overflow at 320 dp × 2.0
-      // (pre-existing, not this dialog): lay them out and take that report
-      // first, so the check below sees only the dialog.
+      // The screen's own FINISH/CANCEL buttons fit too (OI-363).
       await scrollToFinish(tester);
-      tester.takeException();
+      expect(tester.takeException(), isNull);
       await openFinish(tester);
       expect(tester.takeException(), isNull);
       final line = skippedLine(
@@ -457,7 +455,7 @@ void main() {
       await pumpScreen(tester,
           exercises: [exercise(name: 'Bench Press')], logMode: false);
       await scrollToFinish(tester); // the screen's own buttons, as in U-D3
-      tester.takeException();
+      expect(tester.takeException(), isNull);
       await openFinish(tester);
       expect(tester.takeException(), isNull);
       expect(dialogScrollable(tester), isTrue);

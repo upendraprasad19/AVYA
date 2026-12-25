@@ -21,7 +21,7 @@ import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import '../providers/nutrition_provider.dart';
-import 'ai_breakdown_card.dart' show MealSlotChip;
+import 'ai_breakdown_card.dart' show LoggingToLine, MealSlotChip;
 
 /// Camera-based meal scanning card with usage counter.
 ///
@@ -102,6 +102,7 @@ class _ScanMealSectionState extends ConsumerState<ScanMealSection> {
             WardChip(
               label: '$used OF $limit SCANS USED TODAY',
               tone: WardChipTone.warn,
+              wraps: true,
             ),
           ],
 
@@ -268,14 +269,16 @@ class _ScanMealSectionState extends ConsumerState<ScanMealSection> {
               child: Icon(icon, color: AppColors.accent, size: 20),
             ),
             const SizedBox(width: 14),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: AppTypography.h3),
-                Text(subtitle,
-                    style: AppTypography.bodySm
-                        .copyWith(color: AppColors.textDim)),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: AppTypography.h3),
+                  Text(subtitle,
+                      style: AppTypography.bodySm
+                          .copyWith(color: AppColors.textDim)),
+                ],
+              ),
             ),
           ],
         ),
@@ -501,22 +504,11 @@ class _ScanResultEditorState extends ConsumerState<_ScanResultEditor> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Slot chip row — Logging to: 🍱 LUNCH ▾
-        Row(
-          children: [
-            Text(
-              'LOGGING TO',
-              style: AppTypography.monoXs.copyWith(
-                color: AppColors.textMute,
-                letterSpacing: 1.5,
-              ),
-            ),
-            const SizedBox(width: 8),
-            MealSlotChip(
-              slot: slot,
-              onSelected: (s) =>
-                  ref.read(mealTypeProvider.notifier).select(s),
-            ),
-          ],
+        LoggingToLine(
+          chip: MealSlotChip(
+            slot: slot,
+            onSelected: (s) => ref.read(mealTypeProvider.notifier).select(s),
+          ),
         ),
         const SizedBox(height: 10),
         // Editable meal name + live total

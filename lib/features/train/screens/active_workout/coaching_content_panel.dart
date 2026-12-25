@@ -82,30 +82,33 @@ class _CoachingContentPanelState extends State<CoachingContentPanel> {
                     const Icon(Icons.tips_and_updates_outlined,
                         size: 15, color: accent),
                     const SizedBox(width: 8),
-                    Text(
-                      'FORM & CUES',
-                      style: AppTypography.mono.copyWith(
-                        color: accent,
-                        letterSpacing: 2.5,
-                      ),
-                    ),
-                    const Spacer(),
-                    // The SECOND door. The thumb answers "what is this
-                    // movement?" while scanning; this answers "am I doing it
-                    // right?" at the rep. Placed before the Spacer's chevron so
-                    // it reads as part of the label group, and with its own
-                    // detector so the panel's expand/collapse tap is untouched.
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () =>
-                          ExercisePlateSheet.show(context, widget.exerciseName),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Text(
-                          'VIEW PLATE',
-                          style: AppTypography.monoXs.copyWith(
+                    Expanded(
+                      child: WardTwoEnds(
+                        start: Text(
+                          'FORM & CUES',
+                          style: AppTypography.mono.copyWith(
                             color: accent,
-                            letterSpacing: 2,
+                            letterSpacing: 2.5,
+                          ),
+                        ),
+                        // The SECOND door. The thumb answers "what is this
+                        // movement?" while scanning; this answers "am I doing it
+                        // right?" at the rep. Placed before the chevron so
+                        // it reads as part of the label group, and with its own
+                        // detector so the panel's expand/collapse tap is untouched.
+                        end: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => ExercisePlateSheet.show(
+                              context, widget.exerciseName),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(
+                              'VIEW PLATE',
+                              style: AppTypography.monoXs.copyWith(
+                                color: accent,
+                                letterSpacing: 2,
+                              ),
+                            ),
                           ),
                         ),
                       ),

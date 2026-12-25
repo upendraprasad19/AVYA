@@ -41,6 +41,7 @@ import 'package:icanbefitter/features/nutrition/services/meal_slot_inference.dar
 import 'package:icanbefitter/features/nutrition/widgets/log_food_sheet.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import '../helpers/large_text.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -362,5 +363,46 @@ void main() {
     expect(written, hasLength(1));
     expect(written.single['meal_type'], picked,
         reason: 'the slot the chip shows is the slot the tap writes');
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the Search tab filters and LOGGING TO line stay inside the screen (scale 1.3)',
+      (tester) async {
+    PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
+    await tester.runAsync(() async {
+      Hive.init(tempDir.path);
+      GuardedBox.testBypassOwnership = true;
+      await HiveService.instance.init();
+      await HiveUserSession.openForUser(testUserId);
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: LogFoodSheet(initial: LogFoodMode.search),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+    expect(reports, isEmpty, reason: reports.join('\n'));
+    for (final w in ['ALL', 'SAVED MEALS', 'RECENT', 'LOGGING TO']) {
+      expect(find.text(w), findsWidgets, reason: w);
+      expect(tester.getBottomRight(find.text(w).first).dx, lessThanOrEqualTo(320),
+          reason: w);
+    }
+    // the three filters do not fit in one row: the last one wraps under
+    expect(tester.getTopLeft(find.text('RECENT').first).dy,
+        greaterThan(tester.getTopLeft(find.text('ALL').first).dy));
+    // the slot chip goes under LOGGING TO
+    expect(
+        tester.getTopLeft(find.byKey(const ValueKey('search_meal_slot_chip'))).dy,
+        greaterThanOrEqualTo(tester.getBottomRight(find.text('LOGGING TO')).dy - 0.5));
   });
 }

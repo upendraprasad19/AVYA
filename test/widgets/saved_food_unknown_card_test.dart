@@ -17,6 +17,7 @@ import 'package:icanbefitter/features/ai_coach/widgets/coach_meal_items_view.dar
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/widgets/ai_breakdown_card.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
+import '../helpers/large_text.dart';
 
 class _Notifier extends AiBreakdownNotifier {
   @override
@@ -187,5 +188,25 @@ void main() {
       expect(find.text('12g'), findsOneWidget);
       expect(find.text('6g'), findsOneWidget);
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the AI breakdown card, its LOGGING TO line and each food stay inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await _pump(tester);
+      await tester.pump();
+    });
+    expect(reports, isEmpty, reason: reports.join('\n'));
+    expect(find.text('LOGGING TO'), findsOneWidget);
+    expect(find.text('Amul Shake'), findsOneWidget);
+    expect(find.text('KCAL'), findsNWidgets(2));
+    expect(textsPastTheEdge(tester), isEmpty);
+    // the five numbers of a food go UNDER its name, not beside it
+    final name = tester.getBottomRight(find.text('Amul Shake'));
+    expect(tester.getTopLeft(find.text('PRO').first).dy,
+        greaterThanOrEqualTo(name.dy - 0.5));
+    expect(tester.getBottomRight(find.text('KCAL').first).dx, lessThanOrEqualTo(320));
   });
 }
