@@ -141,15 +141,19 @@ class NslotLedgerSlot {
   /// only when there is something.
   final Map<String, List<String>> sent;
 
-  /// This slot with one more write noted: [sigs] is all it sent.
+  /// This slot with one more write noted: [sigs] is all it sent. The same slot
+  /// when that is noted already.
   NslotLedgerSlot noting(Map<String, String> sigs) {
     final next = {for (final x in sent.entries) x.key: [...x.value]};
-    for (final id in {...e.keys, ...sent.keys, ...sigs.keys}) {
+    var added = false;
+    for (final id in {...e.keys, ...sigs.keys}) {
       final states = next[id] ??= [];
       final s = sigs[id] ?? '';
-      if (!states.contains(s)) states.add(s);
+      if (states.contains(s)) continue;
+      states.add(s);
+      added = true;
     }
-    return NslotLedgerSlot(rev: rev, ua: ua, e: e, sent: next);
+    return added ? NslotLedgerSlot(rev: rev, ua: ua, e: e, sent: next) : this;
   }
 
   static NslotLedgerSlot? fromJson(Object? raw) {
@@ -742,8 +746,9 @@ class NslotEngine {
               .toList()
             ..sort())
           .join(',');
-      // An unanswered write is a state of its own: without it, a slot the user
-      // put back as it was would be skipped as already sent (OI-740).
+      // An unanswered write is a state of its own (OI-740): with the app closed
+      // before the index forgot the slot, one the user put back as it was
+      // would be skipped as already sent.
       final fp = '${ledger?.rev ?? 0}|${ledger?.ua ?? ''}|$sortedPairs'
           '${(ledger?.sent ?? const {}).isEmpty ? '' : '|unanswered'}';
       final isDelete = local.isEmpty;
@@ -860,6 +865,8 @@ class NslotEngine {
         // Nothing at all on the server (rev 0): local entries are all new.
         shard[meal] = NslotLedgerSlot(rev: res.rev, ua: '', e: const {});
       } else {
+        // With the note of THIS request too: it can have arrived twice, and then
+        // the refusal is the answer to the second time.
         final applied = await applyLocked(date, {meal: w}, {meal: ?shard[meal]});
         if (applied.wrote) out.wroteLocal = true;
         shard[meal] = NslotLedgerSlot(
@@ -885,8 +892,10 @@ class NslotEngine {
     if (stale()) return false;
     if (!notesSent) return true;
     final shard = readLedger(date);
-    shard[meal] = (shard[meal] ?? NslotLedgerSlot(rev: 0, ua: '', e: const {}))
-        .noting(sigs);
+    final slot = shard[meal] ?? NslotLedgerSlot(rev: 0, ua: '', e: const {});
+    final noted = slot.noting(sigs);
+    if (identical(noted, slot)) return true;
+    shard[meal] = noted;
     return await _writeLedgerShards({date: shard}) && !stale();
   }
 

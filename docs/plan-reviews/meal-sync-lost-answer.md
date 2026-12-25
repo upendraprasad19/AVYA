@@ -3,12 +3,14 @@ branch: meal-sync-lost-answer
 date: 2026-12-25
 plan: docs/plans/meal-sync-lost-answer.md
 blast_radius: platform
-review_rounds: 0
-ground_truth_verified: false
+review_rounds: 1
+ground_truth_verified: true
 verdict: pending
 bpass: pending
 ---
 
 # Plan-review record: a lost answer in the meal sync, and names the database refuses
 
-Two reviews with a finished draft, then the code review. Their results go here.
+**Round 1** (v1 with the finished draft at 7ed470870, all of GitHub's checks green; one seat without context): `needs-changes`, 0 P0, 0 P1, 2 P2, 5 P3 and four orders of events no test walked. It ran a bench of its own with late requests: 250 and 1,800 random schedules end equal, `main` fails it. One P2 is kept as it was, with a test for each of the two orders that pull in opposite directions; the other is a limit the plan did not name. Every point and its answer is in the plan's section 8.
+**Breaks.** 36 on GitHub (30 caught; five of the six others have a test now, the sixth was a clause that changed nothing), then eight again on the code after round 1, all caught.
+**Ground truth.** The engine, the merge, the section, the skip index, migration 181 and the fake server were read at d40375f4a; the reviewer checked F1 to F5 against the code and the SQL again. The founder's word is not needed: app only, no live step.

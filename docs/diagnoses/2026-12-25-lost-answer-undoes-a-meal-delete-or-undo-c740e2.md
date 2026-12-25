@@ -10,10 +10,10 @@ symptom: |
 concept: nutrition_slot_sync
 sot_registry_entry: nutrition_slot_sync
 writers:
-  - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "NslotEngine._pushSlot (wrote the ledger only from an answer; now _noteSent before the request)", line: 772 }
-  - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "NslotEngine._noteSent (the note `o` on the ledger slot)", line: 883 }
+  - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "NslotEngine._pushSlot (wrote the ledger only from an answer; now _noteSent before the request)", line: 777 }
+  - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "NslotEngine._noteSent (the note `o` on the ledger slot)", line: 890 }
 readers:
-  - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "NslotEngine.applyLocked (the one place that merges: pull, restore, push conflict)", line: 539 }
+  - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "NslotEngine.applyLocked (the one place that merges: pull, restore, push conflict)", line: 543 }
   - { file: lib/core/services/sync/nutrition_slot_merge.dart, method_or_widget: "nslotBaseAfterSent (the base after unanswered writes), nslotMergeSlot (rules unchanged)", line: 231 }
 hive_key_prefix: "nslot_ledger_<date> (nutritionBox)"
 hive_key_formula: "nslot_ledger_<date> = {<meal>: {rev, ua, e: {entry_id: signature}, o?: {entry_id: [signature]}}}"
@@ -35,9 +35,9 @@ forbidden_patterns_checked:
 proposed_fix: |
   The ledger slot notes, before the request, every signature this device gives each entry on top of the slot's revision ('' = left out). Where the cloud later holds an entry in exactly such a state, that state is the merge base: the cloud then counts as unchanged since the base (rule 3) and what the user did since holds. The first answer that moves the revision drops the note, because the server refuses a write that names an older one. A slot with a note counts as not sent, also when its rows equal the ledger. Kill switch disable_nutrition_sent_note (removal OI-750). Plan docs/plans/meal-sync-lost-answer.md.
 regression_test_planned: |
-  test/sync/nutrition_slot_lost_answer_test.dart (13 tests; 9 fail on the code of main, run on 2026-12-25 before the fix), and lost answers in test/sync/nutrition_slot_convergence_random_test.dart.
+  test/sync/nutrition_slot_lost_answer_test.dart (20 tests; 16 fail with the engine of main, run on 2026-12-25), and lost answers in test/sync/nutrition_slot_convergence_random_test.dart.
 impact_analysis: |
-  An answered write leaves a ledger byte for byte as before. One more box write for each slot sent. An older app version ignores the note and drops it with its next ledger write. Not settled, as before: another phone deletes the meal before this one learns that its write arrived (it looks like a write that never arrived; the meal is kept), and a full re-baseline in between.
+  An answered write leaves a ledger byte for byte as before. One more box write for each slot sent. An older app version ignores the note and drops it with its next ledger write. Not settled, as before: another phone deletes the meal before this one learns that its write arrived (it looks like a write that never arrived; the meal is kept), and a full re-baseline in between. New: this phone deletes a meal and takes it back without an answer, and then another phone deletes it for good: the meal is kept, where main removes it (plan, section 3).
 touched_layers_checked:
   - { tier: 1, name: "Client code", status: fixed_in_this_batch, evidence: "engine, merge and section changed; the slot sync test files pass; analyze shows no warning." }
   - { tier: 2, name: "Hive (local state)", status: fixed_in_this_batch, evidence: "the note is read back after a restart of the section on the same box (test 'the app was closed in between')." }

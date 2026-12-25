@@ -151,5 +151,16 @@ void main() {
     expect(NutritionWriteService.savedMealKey('My Bowl$half'),
         NutritionWriteService.savedMealKey('My Bowl'),
         reason: 'a reload finds the meal under the key it has here');
+
+    // Nothing is left of this name: a meal without one would be stored.
+    final none = await NutritionWriteService.instance.saveMealPreset(
+      name: ' $nul$half ',
+      items: const [],
+      totalCalories: 0,
+      totalProtein: 0,
+      totalCarbs: 0,
+      totalFat: 0,
+    );
+    expect(none.success, isFalse);
   });
 }

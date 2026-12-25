@@ -126,6 +126,115 @@ void main() {
     expect((kcal(a), kcal(b)), (530, 530));
   });
 
+  test('an edit on its way when the app was closed, then taken back: the push '
+      'alone sends it', () async {
+    final k = await a.log(_day, 'lunch', [('Dal', 100, 400)]);
+    await a.sync();
+    await a.sync(); // the index now holds the revision too
+    final before = undoOf(a, k);
+    await a.editQty(k, 250);
+    // Closed: nothing after the answer runs, so the index of what was sent
+    // still says that the meal of before is in the cloud.
+    line.onceOnTheWay = () async => a.ownerChanged = true;
+    await a.push();
+    await a.settle();
+    a.ownerChanged = false;
+    a.restart();
+    await a.nut.put(k, before);
+    await a.push();
+    await a.settle();
+    await b.pull();
+    await b.settle();
+    expect(((b.meals.single['items'] as List).single as Map)['quantity_g'],
+        100.0);
+  });
+
+  test('a push that arrives after the delete that overtook it: the meal stays '
+      'deleted', () async {
+    final k = await a.log(_day, 'lunch', [('Dal', 100, 400)]);
+    line.holdRequests = true;
+    await a.push();
+    await a.settle();
+    line.holdRequests = false;
+    await a.delete(k);
+    await a.push();
+    await a.settle();
+    await line.deliver();
+    await b.pull();
+    await b.settle();
+    expect(kcal(b), 400, reason: 'it did arrive');
+    await settleAll();
+    expect((kcal(a), kcal(b)), (0, 0));
+  });
+
+  test('a push that arrives twice, the meal deleted while it is on its way: it '
+      'stays deleted', () async {
+    final k = await a.log(_day, 'lunch', [('Dal', 100, 400)]);
+    line
+      ..sendTwice = true
+      ..onceOnTheWay = () => a.delete(k);
+    await a.push();
+    await a.settle();
+    expect(kcal(a), 0);
+    await settleAll();
+    expect((kcal(a), kcal(b)), (0, 0));
+  });
+
+  test('deleted on both phones, taken back on the first while its delete is on '
+      'the way: the UNDO was last, the meal stays', () async {
+    final k = await a.log(_day, 'lunch', [('Dal', 100, 400)]);
+    await a.sync();
+    await b.sync();
+    final undo = undoOf(a, k);
+    final onB = b.nut.keys.firstWhere((x) => nslotIsMealRow(x, b.nut.get(x)));
+    await b.delete(onB as String);
+    await a.delete(k);
+    line.beforeItArrives = () async {
+      await b.push();
+      await b.settle();
+      await a.nut.put(k, undo);
+    };
+    await a.push();
+    await a.settle();
+    await settleAll();
+    expect((kcal(a), kcal(b)), (400, 400));
+  });
+
+  test('tried again and again without a network: noted once, and gone with the '
+      'first answer', () async {
+    final k = await a.log(_day, 'lunch', [('Dal', 100, 400)]);
+    line.dropRequests = true;
+    var writes = 0;
+    final sub = a.nut
+        .watch(key: '$kNslotLedgerPrefix$_day')
+        .listen((_) => writes++);
+    for (var i = 0; i < 4; i++) {
+      await a.push();
+      await a.settle();
+    }
+    await sub.cancel();
+    line.dropRequests = false;
+    final id = (a.nut.get(k) as Map)['entry_id'];
+    expect(((ledger(a)['lunch'] as Map)['o'] as Map)[id], hasLength(1));
+    expect(writes, 1);
+    await a.push();
+    await a.settle();
+    expect((ledger(a)['lunch'] as Map).containsKey('o'), isFalse);
+  });
+
+  test('signed out while the note goes to the disk: nothing is sent', () async {
+    await a.log(_day, 'lunch', [('Dal', 100, 400)]);
+    final before = server.calls.length;
+    final sub = a.nut
+        .watch(key: '$kNslotLedgerPrefix$_day')
+        .listen((_) => a.ownerChanged = true);
+    await a.push();
+    await a.settle();
+    await sub.cancel();
+    expect(a.ownerChanged, isTrue, reason: 'the note was written');
+    expect(server.calls.skip(before).where((c) => c != 'now'), isEmpty);
+  });
+
   test('a meal moved after a lost answer is in the new slot alone', () async {
     final k = await a.log(_day, 'lunch', [('Dal', 100, 400)]);
     await pushLost(a);
@@ -239,6 +348,7 @@ void main() {
           for (final k in w.nut.keys)
             if (nslotIsMealRow(k, w.nut.get(k))) k as String,
         ];
+        if (rng.nextInt(4) == 0) await l.deliver();
         final roll = rng.nextInt(10);
         final slot = ['lunch', 'dinner'][rng.nextInt(2)];
         if (roll < 2 || (roll < 6 && keys.isEmpty)) {
@@ -265,15 +375,17 @@ void main() {
         } else {
           l
             ..loseAnswers = rng.nextInt(3) == 0
-            ..dropRequests = rng.nextInt(6) == 0;
+            ..dropRequests = rng.nextInt(6) == 0
+            ..holdRequests = rng.nextInt(5) == 0;
           final before = w.content();
           await (roll < 9 ? w.push() : w.pull());
           await w.settle();
           trail.add('${roll < 9 ? 'push' : 'pull'}'
-              '${l.dropRequests ? '!' : l.loseAnswers ? '?' : ''}');
+              '${l.dropRequests ? '!' : l.holdRequests ? '~' : l.loseAnswers ? '?' : ''}');
           l
             ..loseAnswers = false
-            ..dropRequests = false;
+            ..dropRequests = false
+            ..holdRequests = false;
           if ('${w.content()}' != '$before') {
             failures.add('seed $seed after $trail\n$before\n${w.content()}');
             break;
@@ -281,6 +393,7 @@ void main() {
         }
       }
       final want = w.content();
+      await l.deliver();
       for (var i = 0; i < 3; i++) {
         await w.sync();
         await r.sync();

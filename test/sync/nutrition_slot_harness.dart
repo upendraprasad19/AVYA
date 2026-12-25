@@ -19,16 +19,44 @@ import 'nutrition_slot_fake_server.dart';
 const String kUser = 'u1';
 
 /// The connection of one phone: writes reach [inner] unless [dropRequests] is
-/// set, and their answers get lost while [loseAnswers] is.
+/// set, and their answers get lost while [loseAnswers] is. With [holdRequests]
+/// the phone gives up and the write arrives at [deliver]. [beforeItArrives] and
+/// [onceOnTheWay] run one time, before the write and between it and its answer;
+/// with [sendTwice] the write arrives once more, and the second answer counts.
 class LossyLine implements NslotRemote {
   LossyLine(this.inner);
   final FakeNslotServer inner;
   bool loseAnswers = false;
   bool dropRequests = false;
+  bool holdRequests = false;
+  bool sendTwice = false;
+  Future<void> Function()? beforeItArrives, onceOnTheWay;
+  final List<Future<NslotWriteResult> Function()> _held = [];
+
+  Future<void> deliver() async {
+    for (final call in _held) {
+      await call();
+    }
+    _held.clear();
+  }
 
   Future<NslotWriteResult> _send(Future<NslotWriteResult> Function() call) async {
     if (dropRequests) throw FakeNetworkError();
-    final r = await call();
+    if (holdRequests) {
+      _held.add(call);
+      throw FakeNetworkError();
+    }
+    final first = beforeItArrives;
+    beforeItArrives = null;
+    await first?.call();
+    var r = await call();
+    final onTheWay = onceOnTheWay;
+    onceOnTheWay = null;
+    await onTheWay?.call();
+    if (sendTwice) {
+      sendTwice = false;
+      r = await call();
+    }
     if (loseAnswers) throw FakeNetworkError();
     return r;
   }
