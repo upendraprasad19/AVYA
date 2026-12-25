@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 
 import '../providers/ai_coach_provider.dart' show ChatMessage;
@@ -26,7 +25,6 @@ class CoachReplySuggestion extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ProposalsFlag.enabled) return bubble;
     final shown = ref.watch(coachShownSuggestionProvider);
     if (shown == null || shown.replyKey != replyKey) return bubble;
     return Column(

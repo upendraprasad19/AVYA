@@ -19,7 +19,6 @@ import 'package:icanbefitter/features/profile/services/proposal_name.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 
@@ -99,7 +98,6 @@ void main() {
       tmp = await setUpHiveForTests();
       ProposalDecisionStore.resetForTests();
       setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30));
-      await ProposalsFlag.debugSet(true);
       await MigratedKey.write('isPro', true); // an accept asks the PRO gate
     });
     tearDown(() async {
@@ -107,7 +105,8 @@ void main() {
       await tearDownHiveForTests(tmp);
     });
 
-    Future<void> pump(WidgetTester tester, int limit) async {
+    Future<void> pump(WidgetTester tester, int limit,
+        {bool oneADay = false}) async {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           authUserIdTokenProvider.overrideWithValue(kTestUserId),
@@ -122,6 +121,7 @@ void main() {
                 body: SingleChildScrollView(
                     child: ProposalCards(
                         limit: limit,
+                        oneADay: oneADay,
                         padding: const EdgeInsets.all(7))))),
       ));
       await tester.pump();
@@ -163,6 +163,29 @@ void main() {
         ProposalVariant.full,
         '2026-12-21',
       ]);
+      expect(shown(), ['n5']);
+    });
+
+    testWidgets('one a day (Home): after an answer nothing more until the next '
+        'day', (tester) async {
+      await pump(tester, 1, oneADay: true);
+      expect(shown(), ['n1']);
+      await tester.tap(find.byKey(const Key('proposal_full')));
+      await written(tester);
+      expect(shown(), isEmpty);
+      // The day rollover rebuilds the list; read here, because the disk work of
+      // `written` leaves the container's own refresh outside the fake clock.
+      Future<void> at(DateTime now) async {
+        setTestClockTo(now);
+        container
+          ..invalidate(proposalsProvider)
+          ..read(homeProposalProvider);
+        await tester.pump();
+      }
+
+      await at(DateTime.utc(2026, 12, 21, 18, 29)); // 23:59 IST
+      expect(shown(), isEmpty);
+      await at(DateTime.utc(2026, 12, 21, 18, 30));
       expect(shown(), ['n5']);
     });
 

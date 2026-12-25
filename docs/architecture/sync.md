@@ -894,8 +894,8 @@ requires (1) a cloud column/table, (2) a `syncX()` method on SyncService,
 - **Read**: all of the user's rows, which confirms what was sent and brings another device's.
 - **Call sites**: after a tap; the end of a succeeded `restoreFromCloudForUser`; `weeklyFullSync`; `checkAndSync` through
   `syncProposalDecisionsAtLaunch`, only while something is owed or the box has never read the cloud, so an ordinary
-  app opening sends nothing. An account's first launch with the flag on reads once; a box this build cannot read
+  app opening sends nothing. An account's first launch reads once; a box this build cannot read
   (a newer version's log after a downgrade) reads at every launch. One pass at a time; one past 60 s ends at its
-  next await.
-- **Off**: with `enable_proposals` off, no request and no write. It has no skip index:
-  `server_at` is the receipt.
+  next await. A next phase built right after a restore waits for the first read (`firstReadOfProposalDecisions`, 5 s at
+  most): it joins the restore's own pass, and asks itself, at each such build, only while that read has never worked.
+- **No skip index**: `server_at` is the receipt.

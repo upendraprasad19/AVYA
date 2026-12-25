@@ -16,7 +16,6 @@ import 'package:icanbefitter/features/profile/providers/proposals_provider.dart'
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -49,7 +48,6 @@ void main() {
     tmp = await setUpHiveForTests();
     ProposalDecisionStore.resetForTests();
     setTestClockTo(DateTime.utc(2026, 12, 21, 20, 0)); // 01:30 IST on the 22nd
-    await ProposalsFlag.debugSet(true);
   });
 
   tearDown(() async {
@@ -62,6 +60,9 @@ void main() {
     final c = ProviderContainer(overrides: [
       authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
       calendarWeekProvider.overrideWith(() => week),
+      proposalCandidatesProvider.overrideWith((_) => const [
+            Proposal(code: _fx, key: 'fixture', reason: 'r', fullChange: 'f'),
+          ]),
     ]);
     addTearDown(c.dispose);
     return c;
@@ -104,15 +105,12 @@ void main() {
     expect(sub.read().map((p) => p.code), [_fx]);
   });
 
-  test('refused: signed out, the flag off', () async {
+  test('refused: signed out', () async {
     final c = container();
     c.read(token.notifier).set('<anon>');
     expect(decide(c, ProposalDecisionKind.stop), isFalse);
     expect(c.read(proposalsProvider), isEmpty, reason: 'signed out: nothing');
     c.read(token.notifier).set(kTestUserId);
-    await ProposalsFlag.debugSet(false);
-    expect(decide(c, ProposalDecisionKind.stop), isFalse);
-    await ProposalsFlag.debugSet(true);
     expect(decide(c, ProposalDecisionKind.stop), isTrue);
   });
 

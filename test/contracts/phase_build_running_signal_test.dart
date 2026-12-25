@@ -37,7 +37,6 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
@@ -154,6 +153,10 @@ void main() {
     await HiveService.instance.userBox.clear();
     await HiveService.instance.workoutBox.clear();
     await HiveService.instance.configBox.clear();
+    // This phone has read the accepted suggestions before; a new phone waits
+    // for them first (pro_phase_ensure_current_behavioral_test.dart).
+    ProposalDecisionStore.resetForTests();
+    await ProposalDecisionStore.mergeCloudRows([], expectedOwner: _user);
     setTestClockTo(_today);
     HiveUserSession.debugCurrentUidResolverForTests = () => _user;
     SyncService.instance.debugSetRestoreSettledUserIdForTest(_user);
@@ -297,7 +300,6 @@ void main() {
           {if (profile is Map) ...profile, 'days_per_week': 3});
       if (days != null) {
         ProposalDecisionStore.resetForTests();
-        await ProposalsFlag.debugSet(true);
         await ProposalDecisionStore.append(
             ProposalDecisionStore.add(
                 ProposalCode.t1, 't1', ProposalDecisionKind.accepted,

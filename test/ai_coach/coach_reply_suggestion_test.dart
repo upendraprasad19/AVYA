@@ -20,7 +20,6 @@ import 'package:icanbefitter/features/profile/providers/proposals_provider.dart'
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -51,7 +50,6 @@ void main() {
       tmp = await setUpHiveForTests();
       ProposalDecisionStore.resetForTests();
       setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30));
-      await ProposalsFlag.debugSet(true);
       await MigratedKey.write('isPro', true); // an accept asks the PRO gate
       candidates = [_n1, _t1];
       created = 0;
@@ -171,17 +169,6 @@ void main() {
       shown().show('coach_1', _t1);
       await tester.pump();
       expect(find.byType(ProposalCard), findsOneWidget);
-    });
-
-    testWidgets('the switch off: the bubble alone, nothing computed',
-        (tester) async {
-      await tester.runAsync(() => ProposalsFlag.debugSet(false));
-      await pump(tester);
-      expect(container.exists(coachShownSuggestionProvider), isFalse);
-      shown().show('coach_1', _n1);
-      await tester.pump();
-      expect(find.byType(ProposalCard), findsNothing);
-      expect(created, 0);
     });
 
     test('another account starts without it', () {

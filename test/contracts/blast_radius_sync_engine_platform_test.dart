@@ -424,12 +424,6 @@ const _declined = <String, String>{
       'so platform would turn them all into full pipeline runs; it keeps its '
       'feature-tier rule. If the engine ever calls anything else from it, or it '
       'starts writing cloud rows, it stops being declined-eligible',
-  'lib/features/profile/services/proposals_flag.dart':
-      'the switch of the suggestion card: sync_proposals.dart reads '
-      'ProposalsFlag.enabled and does nothing at all while it is off. It can '
-      'only stop the pass, never choose a value or a row, and the flip deletes '
-      'the file. If it ever decides WHAT is pushed, it stops being '
-      'declined-eligible (AS3b-1)',
   'lib/features/profile/services/proposal_catalogue.dart':
       'the closed list of proposals and which may be raised: '
       'proposal_decision_store.dart (engine file) uses only its ProposalCode '

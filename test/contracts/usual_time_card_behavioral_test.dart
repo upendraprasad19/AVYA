@@ -31,7 +31,6 @@ import 'package:icanbefitter/features/profile/services/profile_write_service.dar
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
@@ -146,7 +145,6 @@ void main() {
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      await ProposalsFlag.debugSet(true);
       await ReminderTimeFlag.debugSet(true);
       await ProposalDecisionStore.mergeCloudRows(const [],
           expectedOwner: kTestUserId);
@@ -291,15 +289,13 @@ void main() {
       }
     });
 
-    test('each switch, signed out, another user, before the restore: none',
+    test('the switch, signed out, another user, before the restore: none',
         () async {
       expect(open(), isNotNull);
-      for (final set in [ReminderTimeFlag.debugSet, ProposalsFlag.debugSet]) {
-        await set(false);
-        expect(raised(), isNull);
-        await set(true);
-        expect(raised(), isNotNull);
-      }
+      await ReminderTimeFlag.debugSet(false);
+      expect(raised(), isNull);
+      await ReminderTimeFlag.debugSet(true);
+      expect(raised(), isNotNull);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
       expect(raised(), isNull);
       for (final t in ['<anon>', _other]) {

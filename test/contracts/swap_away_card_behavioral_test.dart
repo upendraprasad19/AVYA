@@ -26,7 +26,6 @@ import 'package:icanbefitter/features/profile/providers/proposals_provider.dart'
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/put_last_exercises.dart';
 import 'package:icanbefitter/features/train/services/session_changes.dart';
@@ -92,7 +91,6 @@ void main() {
     await HiveService.instance.exerciseBox.putAll({
       for (final r in library) r['id'] as String: r,
     });
-    await ProposalsFlag.debugSet(true);
     await MigratedKey.write('isPro', true);
     await ProposalDecisionStore.mergeCloudRows(
       const [],
@@ -599,8 +597,6 @@ void main() {
       }
       await box.put('proposal_decisions', stored);
       expect(last(), {_bench.$2});
-      await ProposalsFlag.debugSet(false);
-      expect(last(), isEmpty);
     },
   );
 
@@ -705,10 +701,14 @@ void main() {
     });
     expect(card(), isNull);
     expect(reported, contains('swap_away_candidate'));
-    expect(
-      [for (final p in c.read(proposalCandidatesProvider)) p.code],
-      [ProposalCode.fixture],
-    );
+    final withOther = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+      usualFoodsCandidateProvider.overrideWithValue(const Proposal(
+          code: ProposalCode.n4, key: 'n4', reason: 'r', fullChange: 'f')),
+    ]);
+    addTearDown(withOther.dispose);
+    expect([for (final p in withOther.read(proposalCandidatesProvider)) p.code],
+        [ProposalCode.n4], reason: 'the others still come');
   });
 
   test('a phase built after the accept: the lift is not picked where another '

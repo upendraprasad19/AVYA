@@ -144,6 +144,21 @@ void main() {
     expect(lastAcceptedOn([d(n1, acc, '')], n1, today), isNull);
   });
 
+  test('a card answered today, whatever the answer; turning one on is none', () {
+    expect(answeredAnyOn([], today), isFalse);
+    for (final k in ProposalDecisionKind.values) {
+      expect(answeredAnyOn([d(n1, k, today)], today),
+          k != ProposalDecisionKind.resume, reason: k.name);
+      expect(answeredAnyOn([d(n1, k, back(1))], today), isFalse, reason: k.name);
+    }
+    expect(
+        answeredAnyOn([
+          d(n1, notNow, today),
+          d(n1, ProposalDecisionKind.resume, today),
+        ], today),
+        isTrue);
+  });
+
   test('accepted holds back the code whatever the key', () {
     expect(open([p(n3, 'new')], [d(n3, acc, back(1), key: 'old')]), isEmpty);
   });

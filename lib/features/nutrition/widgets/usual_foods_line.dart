@@ -16,7 +16,7 @@ import 'package:icanbefitter/features/profile/widgets/stopped_proposals.dart'
     show showProposalLine;
 
 import '../providers/diet_plan_provider.dart';
-import '../services/learned_diet_plan_flag.dart';
+import '../services/diet_plan_flags.dart';
 import '../services/usual_foods_for_plan.dart';
 
 /// Nothing while the usual foods are off. It speaks of new plans only: the one
@@ -35,7 +35,7 @@ class UsualFoodsLine extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!LearnedDietPlanFlag.enabled) return const SizedBox.shrink();
+    if (!DietPlanFlags.curatedEnabled) return const SizedBox.shrink();
     if (!usualFoodsOn(ref.watch(proposalDecisionsProvider))) {
       return const SizedBox.shrink();
     }
@@ -73,7 +73,7 @@ class ProteinMealLine extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!LearnedDietPlanFlag.enabled) return const SizedBox.shrink();
+    if (!DietPlanFlags.curatedEnabled) return const SizedBox.shrink();
     final slot = proteinMealOn(ref.watch(proposalDecisionsProvider));
     if (slot == null) return const SizedBox.shrink();
     return _PlanMemoryRow(

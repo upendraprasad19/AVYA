@@ -12,12 +12,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/constants/fitness_goals.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/train/services/volume_step_accepts.dart';
 import 'package:icanbefitter/features/train/services/volume_step_reader.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/models.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 
@@ -37,8 +35,6 @@ void main() {
           .whereType<Map>())
         r['id'] as String: Map<String, dynamic>.from(r),
     });
-    await ProposalsFlag.debugSet(true);
-    await PlanEngineFlags.debugSetLearnedVolumeStep(true);
   });
 
   tearDownAll(() async {

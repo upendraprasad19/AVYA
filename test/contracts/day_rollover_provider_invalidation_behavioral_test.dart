@@ -853,7 +853,6 @@ void main() {
         (tester) async {
       await tester.runAsync(() async {
         await HiveUserSession.openForUser(testUser);
-        await HiveService.instance.configBox.put('enable_proposals', true);
       });
       setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30)); // noon IST
       addTearDown(resetTestClock);
@@ -861,7 +860,16 @@ void main() {
           Completer<({WidgetRef ref, ProviderContainer container})>();
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [authUserIdTokenProvider.overrideWithValue(testUser)],
+          overrides: [
+            authUserIdTokenProvider.overrideWithValue(testUser),
+            proposalCandidatesProvider.overrideWith((_) => const [
+                  Proposal(
+                      code: ProposalCode.fixture,
+                      key: 'fixture',
+                      reason: 'r',
+                      fullChange: 'f'),
+                ]),
+          ],
           child: _RefCaptureWidget(onCapture: refCompleter.complete),
         ),
       );

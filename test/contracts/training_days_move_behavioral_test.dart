@@ -28,7 +28,6 @@ import 'package:icanbefitter/features/profile/providers/proposals_provider.dart'
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
@@ -116,7 +115,6 @@ void main() {
       setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30)); // Monday noon IST
       planPushes = 0;
       SyncService.debugPlanPushOverride = () async => planPushes++;
-      await ProposalsFlag.debugSet(true);
       await MigratedKey.write('isPro', true);
       await ProposalDecisionStore.mergeCloudRows(
         const [],
@@ -714,7 +712,6 @@ void main() {
       expect(log().single.payload['value'], [1, 3, 5]);
       expect(chosenTrainingDays(3), [0, 2, 4]);
       expect(_Week.builds, greaterThan(weekBuilds));
-      // The debug fixture takes the free place.
       expect(find.byKey(const ValueKey('proposal_t1')), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
     });

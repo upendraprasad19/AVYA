@@ -23,7 +23,6 @@ paths:
   - "services/diet_plan_totals.dart"
   - "services/diet_strategy_actions.dart"
   - "services/diet_strategy_flags.dart"
-  - "services/learned_diet_plan_flag.dart"
   - "services/protein_meal.dart"
   - "services/usual_foods.dart"
   - "services/usual_foods_for_plan.dart"

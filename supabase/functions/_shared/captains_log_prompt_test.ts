@@ -97,6 +97,9 @@ Deno.test("the log without a suggestion: the coach is told that this is not 'the
   assertEquals(openSuggestionAddendumFor({ ...log, open_suggestion: { about: "Calories" } }, off), text);
   assertStringIncludes(text, "never say that the app has no suggestion");
   assertStringIncludes(text, "never tell of one from an earlier message as if it were still there");
+  // Home shows none after an answer of today; the log always lists them.
+  assertStringIncludes(text, "Home shows one a day");
+  assertStringIncludes(text, "send them to their Captain's Log");
   assertEquals(openSuggestionAddendumFor(log, (n) => n === "DISABLE_COACH_OPEN_SUGGESTION_RULE" ? "true" : undefined), "");
   // Neither key, or a log that says nothing: every prompt of today.
   assertEquals(openSuggestionAddendumFor({ captains_log: {} }, off), "");

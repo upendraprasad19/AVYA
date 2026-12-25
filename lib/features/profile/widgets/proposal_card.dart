@@ -15,8 +15,8 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_engine.dart';
 
-/// True when the decision was recorded; false (signed out, another owner,
-/// the flag off) lets the user tap again. A Future only where the accept first
+/// True when the decision was recorded; false (signed out, another owner)
+/// lets the user tap again. A Future only where the accept first
 /// changes something (T1 the plan, T2 the profile): the card waits for it.
 typedef ProposalDecide = FutureOr<bool> Function(
     ProposalCode code, String key, ProposalDecisionKind kind,

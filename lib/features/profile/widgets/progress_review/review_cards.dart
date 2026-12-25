@@ -1,6 +1,5 @@
 // AS6e-3a (OI-300): what the user can change now, under a review that stays.
-// Plan docs/plans/athlete-state-as6e3-review-opens.md, D6. Mounted only behind
-// `ProposalsFlag.enabled`.
+// Plan docs/plans/athlete-state-as6e3-review-opens.md, D6.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -35,7 +35,6 @@ import 'package:icanbefitter/features/profile/services/progress_review_view.dart
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/progress_review/review_cards.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
@@ -127,7 +126,6 @@ void main() {
       setTestClockTo(DateTime.utc(2026, 12, 24, 6, 30));
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
-      await ProposalsFlag.debugSet(true);
       await ProgressReviewFlag.debugSet(true);
       await MigratedKey.write('isPro', false);
       await ProposalDecisionStore.mergeCloudRows(const [],

@@ -48,7 +48,6 @@ import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 import 'package:icanbefitter/features/profile/widgets/health_sync_sheet.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
@@ -586,12 +585,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         const SizedBox(height: 10),
         _buildQuickActions(context),
         const SizedBox(height: 10),
-        // AS3a: the first open proposal (dark; below the day's workout).
-        if (ProposalsFlag.enabled)
-          const ProposalCards(
-              limit: 1,
-              variant: WardCardVariant.hero,
-              padding: EdgeInsets.symmetric(horizontal: AppSpacing.gutter)),
+        // AS3a: the first open proposal, below the day's workout; one a day.
+        const ProposalCards(
+            limit: 1,
+            oneADay: true,
+            variant: WardCardVariant.hero,
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.gutter)),
         const ProfileNudgeCard(),  // V4: profile completeness nudge
         const SizedBox(height: 10),
         const AiCoachEyebrow(),

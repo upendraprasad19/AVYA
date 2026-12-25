@@ -31,9 +31,10 @@ import 'package:icanbefitter/features/nutrition/repositories/nutrition_repositor
 import 'package:icanbefitter/features/nutrition/screens/diet_plan_route.dart';
 import 'package:icanbefitter/features/nutrition/screens/diet_plan_screen.dart';
 import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_generator.dart';
+import 'package:icanbefitter/features/nutrition/services/diet_plan_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_generator.dart';
-import 'package:icanbefitter/features/nutrition/services/learned_diet_plan_flag.dart';
 import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart';
+import 'package:icanbefitter/features/nutrition/widgets/usual_foods_line.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
@@ -42,7 +43,6 @@ import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -171,8 +171,6 @@ void main() {
       debugDietPlanSeedOverride = 11;
       debugDietPlanGenerations = 0;
       await HiveService.instance.foodBox.putAll(foods);
-      await ProposalsFlag.debugSet(true);
-      await LearnedDietPlanFlag.debugSet(true);
       await MigratedKey.write('isPro', true);
       await MigratedKey.write('expiresAt', '2099-01-01T00:00:00.000');
       await ProposalDecisionStore.mergeCloudRows(
@@ -452,20 +450,16 @@ void main() {
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
       expect(card(), isNull);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      const flags = [LearnedDietPlanFlag.debugSet, ProposalsFlag.debugSet];
-      for (final flag in flags) {
-        await flag(false);
-        expect(card(), isNull);
-        await flag(true);
-        expect(card(), isNotNull);
-      }
+      // The legacy generator knows no short meal.
+      final config = HiveService.instance.configBox;
+      await config.put(DietPlanFlags.disableCuratedKey, true);
+      expect(card(), isNull);
+      await config.delete(DietPlanFlags.disableCuratedKey);
+      expect(card(), isNotNull);
       await answer('dinner', ProposalDecisionKind.accepted);
-      for (final flag in flags) {
-        await flag(false);
-        expect(proteinMealForPlan(), isNull);
-        await flag(true);
-        expect(proteinMealForPlan(), 'dinner');
-      }
+      expect(proteinMealForPlan(), 'dinner');
+      await config.put(DietPlanFlags.disableCuratedKey, true);
+      expect(proteinMealForPlan(), isNull);
     });
 
     test('a throw hides this card only, and is reported', () async {
@@ -478,10 +472,14 @@ void main() {
       await HiveService.instance.nutritionBox.close();
       expect(card(), isNull);
       expect(reported, contains('protein_meal_candidate'));
-      expect(
-        [for (final p in c.read(proposalCandidatesProvider)) p.code],
-        [ProposalCode.fixture],
-      );
+      final withOther = ProviderContainer(overrides: [
+        authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+        usualFoodsCandidateProvider.overrideWithValue(const Proposal(
+            code: ProposalCode.n4, key: 'n4', reason: 'r', fullChange: 'f')),
+      ]);
+      addTearDown(withOther.dispose);
+      expect([for (final p in withOther.read(proposalCandidatesProvider)) p.code],
+          [ProposalCode.n4], reason: 'the others still come');
     });
 
     // ── The tap, the screen and the way back ──
@@ -596,6 +594,34 @@ void main() {
     final line = find.byKey(const ValueKey('protein_meal_line'));
     final turnOff = find.byKey(const ValueKey('protein_meal_turn_off'));
 
+    testWidgets('both lines after an accept, neither with the legacy '
+        'generator: it plans with none of the two', (tester) async {
+      final config = HiveService.instance.configBox;
+      await tester.runAsync(() async {
+        onDay(7);
+        c.read(proposalDecisionsProvider.notifier).decide(
+            ProposalCode.n4, kUsualFoodsKey, ProposalDecisionKind.accepted);
+        await answer('dinner', ProposalDecisionKind.accepted);
+      });
+      for (final legacy in [false, true]) {
+        await tester.runAsync(
+            () => config.put(DietPlanFlags.disableCuratedKey, legacy));
+        await tester.pumpWidget(UncontrolledProviderScope(
+          key: ValueKey(legacy),
+          container: c,
+          child: const MaterialApp(
+            home: Material(
+              child: Column(children: [UsualFoodsLine(), ProteinMealLine()]),
+            ),
+          ),
+        ));
+        final shown = legacy ? findsNothing : findsOneWidget;
+        expect(find.byKey(const ValueKey('usual_foods_line')), shown);
+        expect(line, shown);
+      }
+      await settle(tester);
+    });
+
     testWidgets('one tap: recorded, a new plan for the meal opens, the saved '
         'one stays; the refresh arrow keeps it until TURN OFF', (tester) async {
       await ready(tester);
@@ -673,19 +699,6 @@ void main() {
       onDay(40);
       await tester.runAsync(() => eatFor(7, shortDinner, from: 30));
       expect(card(), isNull, reason: 'stopped stays stopped');
-    });
-
-    testWidgets('accepted, and the switch off: no line, the plan as before', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        await answer('breakfast', ProposalDecisionKind.accepted);
-        await LearnedDietPlanFlag.debugSet(false);
-      });
-      await pumpApp(tester, at: '/nutrition/diet-plan');
-      expect(line, findsNothing);
-      expectPlan(planned());
-      await settle(tester);
     });
 
     testWidgets('both suggestions on: two lines, one plan with both', (

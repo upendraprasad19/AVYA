@@ -2,8 +2,7 @@
 //
 // AS6a (plan docs/plans/athlete-state-as6a-coach-reads-log.md, D3): how the
 // coach uses `snapshot.captains_log`, the entries of the app's Captain's Log in
-// the words the user reads there. The app sends the key only behind its own
-// switch, so without it no prompt changes. Not in CAPTAIN_MANUAL: weekly-report
+// the words the user reads there. Without the key no prompt changes. Not in CAPTAIN_MANUAL: weekly-report
 // imports that one. Imported by ai-proxy only.
 //
 // Kill switch DISABLE_COACH_CAPTAINS_LOG_RULE (exactly "true" disables).
@@ -50,7 +49,7 @@ export function captainsLogAddendumFor(
 
 // AS6b-1 (plan docs/plans/athlete-state-as6b1-open-suggestion.md, D2): how the
 // coach uses `snapshot.open_suggestion`, the suggestion the app shows on Home, in
-// the words of its card. The app sends the key only behind its own switches.
+// the words of its card.
 //
 // Kill switch DISABLE_COACH_OPEN_SUGGESTION_RULE (exactly "true" disables).
 
@@ -87,11 +86,12 @@ snapshot.open_suggestion is one change this app has worked out from the user's o
 - An earlier message may name another one: that one is gone. Do not say when a reminder comes.`;
 
 /**
- * A turn with the log and no suggestion. The app also leaves it out for room, and
+ * A turn with the log and no suggestion. The app also leaves it out for room and
+ * on a day the user has answered one already (Home then shows none), and
  * never tells the coach one of them, so its absence is not "there is none".
  */
 export const NO_OPEN_SUGGESTION_ADDENDUM = `OPEN SUGGESTION:
-The app's own suggestions, when there are any, stand on the user's Home screen. You were given none for this message, which does not mean that there is none: never say that the app has no suggestion, and never tell of one from an earlier message as if it were still there. If they ask for it, send them to their Home screen.`;
+The app's own suggestions, when there are any, stand under Profile, Reports, Captain's Log; Home shows one a day. You were given none for this message, which does not mean that there is none: never say that the app has no suggestion, and never tell of one from an earlier message as if it were still there. If they ask for it, send them to their Captain's Log.`;
 
 /**
  * The ONE call ai-proxy makes per request, after the log's text: "" with the

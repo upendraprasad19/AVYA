@@ -3,8 +3,6 @@
 
 import 'package:icanbefitter/core/services/hive_service.dart';
 
-import 'proposals_flag.dart';
-
 /// `configBox['enable_reminder_time']`, default OFF, also on a read error. It
 /// goes on only once the server sends the early workout reminder (AS7): before
 /// that no reminder reads the time. The debug-only dev panel is the only
@@ -14,16 +12,13 @@ class ReminderTimeFlag {
 
   static const String _key = 'enable_reminder_time';
 
-  /// The stored switch alone, for the dev panel.
-  static bool get stored {
+  static bool get enabled {
     try {
       return HiveService.instance.configBox.get(_key) == true;
     } catch (_) {
       return false;
     }
   }
-
-  static bool get enabled => stored && ProposalsFlag.enabled;
 
   static Future<void> debugSet(bool on) => on
       ? HiveService.instance.configBox.put(_key, true)

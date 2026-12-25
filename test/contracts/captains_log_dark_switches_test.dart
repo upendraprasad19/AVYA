@@ -1,8 +1,7 @@
 // The switches that still keep a part of the Captain's Log dark are ON only for
 // a stored bool `true`. Since the log itself is on, the stored value is the only
-// thing in front of each of them. `enable_proposals` has the same case in
-// proposals_flag_off_identity_test.dart. A switch that is turned on for
-// everybody leaves this list with its file.
+// thing in front of each of them. A switch that is turned on for everybody
+// leaves this list with its file.
 library;
 
 import 'dart:io';

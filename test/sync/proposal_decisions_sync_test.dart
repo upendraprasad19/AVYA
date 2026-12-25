@@ -8,6 +8,8 @@ library;
 // test/sql/user_proposal_decisions_local.sh.
 //
 // Run: TZ=Asia/Kolkata flutter test test/sync/proposal_decisions_sync_test.dart
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -16,7 +18,6 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
-import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 
 import '../helpers/hive_test_setup.dart';
 import '../helpers/sync_stub_server.dart';
@@ -37,7 +38,6 @@ void main() {
   setUp(() async {
     await h.setUp();
     ProposalDecisionStore.resetForTests();
-    await ProposalsFlag.debugSet(true);
     cloud = h.server.pagedTables[_table] = [];
     minute = 0;
     // INSERT ... ON CONFLICT (user_id, id) DO NOTHING, stamped on receipt. An
@@ -389,12 +389,6 @@ void main() {
       expect(reads(), hasLength(2));
       expect(ProposalDecisionStore.pulled, isTrue);
     });
-    test('the flag OFF: no request and no write', () async {
-      await ProposalsFlag.debugSet(false);
-      expect(await restore(), isTrue);
-      expect(touching(), isEmpty);
-      expect(raw(), isNull);
-    });
     test('cancelled: no pass', () async {
       final run = SyncService.instance.restoreFromCloudForUser();
       SyncService.instance.cancelInflightRestore();
@@ -441,8 +435,50 @@ void main() {
     });
   });
 
-  group('the flag OFF, the Captain\'s Log OFF, the simulation: no request and '
-      'no write', () {
+  group('the first read, for a plan built right after a restore', () {
+    Future<void> first() =>
+        SyncService.instance.firstReadOfProposalDecisions(kTestUserId);
+    test('not read yet: waits for it; read before: no request', () async {
+      await first();
+      expect(ProposalDecisionStore.pulled, isTrue);
+      expect(reads(), hasLength(1));
+      h.server.clear();
+      await tap(_n1, ProposalDecisionKind.stop);
+      await first();
+      expect(touching(), isEmpty, reason: 'an answer owed can go later');
+    });
+    test('the restore\'s own read is on its way: waits for that one, asks for '
+        'no second', () async {
+      final restore = pass();
+      expect(ProposalDecisionStore.pulled, isFalse);
+      await first();
+      expect(ProposalDecisionStore.pulled, isTrue);
+      await restore;
+      expect(reads(), hasLength(1));
+    });
+    test('another user\'s read is on its way: this user\'s is asked for',
+        () async {
+      final theirs = SyncService.instance.syncProposalDecisions('user-2');
+      await first();
+      await theirs;
+      expect(ProposalDecisionStore.pulled, isTrue);
+    });
+    test('no answer from the cloud: it goes on after the limit', () async {
+      final limit = ProposalsSync.firstReadLimit;
+      final hangs = Completer<void>();
+      ProposalsSync.firstReadLimit = const Duration(milliseconds: 50);
+      ProposalsSync.debugFirstRead = (_) => hangs.future;
+      addTearDown(() {
+        ProposalsSync.firstReadLimit = limit;
+        ProposalsSync.debugFirstRead = null;
+        hangs.complete();
+      });
+      await first().timeout(const Duration(seconds: 5));
+      expect(ProposalDecisionStore.pulled, isFalse);
+    });
+  });
+
+  group('the simulation: no request and no write', () {
     Future<void> everyLeg() async {
       await pass();
       await SyncService.instance.syncProposalDecisionsAtLaunch(kTestUserId);
@@ -456,18 +492,13 @@ void main() {
       expect(raw().toString(), before);
     }
 
-    test('enable_proposals', () async {
-      await tap(_n1, ProposalDecisionKind.stop);
-      await ProposalsFlag.debugSet(false);
-      await expectSilent();
-      await ProposalsFlag.debugSet(true);
-      await SyncService.instance.weeklyFullSync();
-      expect(cloud, hasLength(1), reason: 'the control: the sweep sends it');
-    });
     test('the simulation', () async {
       await tap(_n1, ProposalDecisionKind.stop);
       SyncService.pausedForSimulation = true;
       await expectSilent();
+      SyncService.pausedForSimulation = false;
+      await SyncService.instance.weeklyFullSync();
+      expect(cloud, hasLength(1), reason: 'the control: the sweep sends it');
     });
   });
 }

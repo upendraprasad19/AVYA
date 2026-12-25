@@ -79,6 +79,9 @@ void main() {
         // AS3b-1: the decision log, both ways, and its launch condition.
         'syncProposalDecisions',
         'syncProposalDecisionsAtLaunch',
+        // The flip of the suggestions: a phase built right after a restore
+        // waits for it (docs/plans/flip-suggestions.md, P7).
+        'firstReadOfProposalDecisions',
         // Target history cloud backup (docs/plans/target-history-cloud.md):
         // called by _syncUserProfile and the sign-out teardown.
         'pushTargetHistory',
