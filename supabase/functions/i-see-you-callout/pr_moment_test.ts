@@ -101,19 +101,23 @@ Deno.test("OI-727: the night is read from the user's own row of that date and st
   for (const none of ["2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"]) {
     assertEquals(await read(none), null, none);
   }
+  assertEquals(await sleepHoursReader(db, "u2")("2026-12-02"), 3, "the user asked for, not always the same one");
 });
 
-Deno.test("OI-727: a failed read is no night, and its code is written to the log", async () => {
+Deno.test("OI-727: a failed read is no night, and its code, or 'error' without one, is written to the log", async () => {
   const said: string[] = [];
   const warn = console.warn;
   console.warn = (m: string) => { said.push(m); };
   try {
     const twice = nights([{ user_id: "u1", date: "2026-12-02", duration_hrs: 5 }, { user_id: "u1", date: "2026-12-02", duration_hrs: 5 }]);
     assertEquals(await sleepHoursReader(twice, "u1")("2026-12-02"), null);
+    // deno-lint-ignore no-explicit-any
+    const b: any = { select: () => b, eq: () => b, maybeSingle: () => Promise.resolve({ data: null, error: { message: "secret" } }) };
+    assertEquals(await sleepHoursReader({ from: () => b }, "u1")("2026-12-02"), null);
   } finally {
     console.warn = warn;
   }
-  assertEquals(said, ["[i-see-you] sleep read failed: PGRST116"]);
+  assertEquals(said, ["[i-see-you] sleep read failed: PGRST116", "[i-see-you] sleep read failed: error"]);
 });
 
 Deno.test("OI-727: a night stored as 0 hours gives no message, 5 hours give it", async () => {

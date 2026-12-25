@@ -28,8 +28,7 @@ Deno.test("PR-after-bad-sleep takes the whole moment from prAfterBadSleep, never
   // B-pass C3, OI-727 (behaviour in pr_moment_test.ts): the hours come from the tested reader, and index.ts has no
   // read of the table and no rule of its own.
   assert(pr.includes("    sleepHoursReader(supabase, userId),\n  );"));
-  assertEquals(src.includes('"sleep_logs"'), false, "the night is read in pr_moment.ts only");
-  assertEquals(/sleepHoursOf|duration_hrs/.test(src), false, "no second copy of the row rule");
+  assertEquals(/sleep_logs|sleepHoursOf|duration_hrs/.test(src), false, "the night is read in pr_moment.ts only, by one rule");
   assertEquals(pr.includes("prs[0]"), false, "no row is picked outside pr_moment.ts");
   assertEquals(pr.includes("pr.weight_kg"), false);
   assertEquals(pr.includes("total reps"), false);

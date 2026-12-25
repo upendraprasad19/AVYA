@@ -59,3 +59,4 @@ See the front matter.
 
 **Breaks, each applied alone in a copy, checked to have applied, and put back.** Server, 15, all caught by the 30 tests of the port and the function: 0 allowed (3 red), 24 itself refused (1), no upper bound (3), the two fields the other way round (1), a text accepted (1), 0 in place of no night (4), the smaller of the two fields (1), the reader with a rule of its own (2), another column asked for (3), the read without the user (1) and without the date (1), the log line gone (1), another table (3), `index.ts` with a read of its own (1) and with another user (1).
 App, 4, all caught by the parity test: 0 allowed, 24 itself refused, no upper bound, the two fields the other way round.
+The code review broke eight more things; four went unnoticed (a failed read without a code, limits a hair beside 0 and 24, a reader that always asks for the same user, a pin that saw double quotes only) and have their case now, each seen to redden one test.

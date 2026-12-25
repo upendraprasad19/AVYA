@@ -7,7 +7,7 @@ const fixture = JSON.parse(await Deno.readTextFile(new URL("./testdata/sleep_row
 };
 
 Deno.test("sleepHoursOfRow states the fixture's hours, row by row", () => {
-  assert(fixture.rows.length >= 24);
+  assert(fixture.rows.length >= 25);
   assert(fixture.rows.some((c) => c.hours === null) && fixture.rows.some((c) => c.hours !== null));
   for (const c of fixture.rows) assertEquals(sleepHoursOfRow(c.row), c.hours, c.note);
 });

@@ -19,7 +19,7 @@ void main() {
   final rows = (fixture['rows'] as List).cast<Map<String, dynamic>>();
 
   test('the fixture holds nights and rows that are none', () {
-    expect(rows.length, greaterThanOrEqualTo(24));
+    expect(rows.length, greaterThanOrEqualTo(25));
     expect(rows.where((c) => c['hours'] != null), isNotEmpty);
     expect(rows.where((c) => c['hours'] == null), isNotEmpty);
   });
