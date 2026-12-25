@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/services/coach_call_budget.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/services/coach_client_capabilities.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
@@ -255,12 +256,12 @@ class AiService {
     if (size() > _maxSnapshotBytes) {
       final notes = working['coaching_notes'];
       if (notes is String && notes.length > 1000) {
-        working['coaching_notes'] = '${notes.substring(0, 1000)}…';
+        working['coaching_notes'] = '${cutText(notes, 1000)}…';
       } else if (notes is Map) {
         // Drop everything except the most recent text field if present.
         final text = notes['text'] ?? notes['notes'];
         working['coaching_notes'] = text is String && text.length > 1000
-            ? '${text.substring(0, 1000)}…'
+            ? '${cutText(text, 1000)}…'
             : text;
       }
     }

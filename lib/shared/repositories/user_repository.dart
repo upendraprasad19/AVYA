@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/services/streak_settle.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -1303,7 +1304,7 @@ class UserRepository {
 
     await supabase.from('users').upsert({
       'id': userId,
-      ..._sanitize(userData),
+      ...sanitizeForCloud(userData),
     });
 
     // CRITICAL — both `user_profile` and `user_progress` have `id uuid` as
@@ -1321,19 +1322,19 @@ class UserRepository {
     // profileData map that can contain empty-string values for strict-typed
     // Postgres columns (date_of_birth = "", wake_up_time = "", etc.).
     // PostgREST responds 400 "invalid input syntax for type date" and the
-    // entire row is rejected. `_sanitize` drops those entries so the upsert
+    // entire row is rejected. `sanitizeForCloud` drops those entries so the upsert
     // succeeds with whatever the user did provide.
     // a2b-2 (single-owner batch, 2026-09-27): coach_extraction_locked_fields
     // (migration 148) MUST be written ONLY via lockCoachExtractionFields'
     // additive-union RPC — never via this blind spread, which would
-    // overwrite it wholesale. `_sanitize` is a denylist (empty
+    // overwrite it wholesale. `sanitizeForCloud` is a denylist (empty
     // strings/non-finite numbers), not a column allowlist, so it would pass
     // this key through unchanged if a future caller ever added it to
     // profileData. Stripped explicitly here as defense-in-depth; today's
     // real onboarding_provider.dart profileData map never includes this key
     // (confirmed by reading it), so this line is currently a no-op guard,
     // not a live fix.
-    final sanitizedProfileData = _sanitize(profileData)
+    final sanitizedProfileData = sanitizeForCloud(profileData)
       ..remove('coach_extraction_locked_fields')
       // Written only by merge_target_history (never assigned wholesale).
       ..remove('target_history');
@@ -1362,11 +1363,11 @@ class UserRepository {
     // (migration 115's update_user_progress_snapshot) instead of a raw
     // version-blind upsert — see SyncService.pushOnboardingProgressSnapshot's
     // doc comment for why a raw upsert here was a real, live cross-device
-    // race. _sanitize still runs first (drops empty-string values that would
+    // race. sanitizeForCloud still runs first (drops empty-string values that would
     // 400 a strict-typed column, e.g. a blank date).
     await SyncService.instance.pushOnboardingProgressSnapshot(
       userId: userId,
-      progressData: _sanitize(progressData),
+      progressData: sanitizeForCloud(progressData),
     );
   }
 
@@ -1523,9 +1524,12 @@ class UserRepository {
     'tdee',
   };
 
-  static Map<String, dynamic> _sanitize(Map<String, dynamic> input) {
+  /// Asked of texts the database takes ([pgSafeRow], OI-751): the name typed at
+  /// sign-up is sent from memory, not from the profile the phone stored.
+  @visibleForTesting
+  static Map<String, dynamic> sanitizeForCloud(Map<String, dynamic> input) {
     final out = <String, dynamic>{};
-    input.forEach((key, value) {
+    pgSafeRow(input).forEach((key, value) {
       if (value is String && value.trim().isEmpty) {
         // Drop empty string — column is either nullable (fine to omit) or
         // strict-typed and would reject the whole row.

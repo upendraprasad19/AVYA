@@ -97,7 +97,7 @@ extension SyncServiceProfile on SyncService {
     // hard `as int?` — matches `_buildUserProgressRpcParams`'s identical
     // fields (the shared helper `_syncUserProgress` uses). A hard cast
     // throws on any non-int numeric shape (e.g. a value that round-tripped
-    // through JSON as a double); `_sanitize` upstream does NOT guard these
+    // through JSON as a double); `sanitizeForCloud` upstream does NOT guard these
     // fields (its `_integerOnlyColumns` allowlist contains zero progress
     // columns), so this cast was the only guard in the path. Kept as a
     // separate literal (not routed through the shared helper) because this
@@ -221,7 +221,7 @@ extension SyncServiceProfile on SyncService {
       // ⑦ OI-89 — the ADD half of the same preference. Column
       // `user_profile.equipment_owned text[]` (migration 124, applied
       // 2026-08-28 BEFORE this line shipped: user_repository.dart:719 upserts a
-      // SPREAD and _sanitize does not whitelist columns, so a client carrying a
+      // SPREAD and sanitizeForCloud does not whitelist columns, so a client carrying a
       // key the DB lacks gets a PostgREST 400 that rejects the ENTIRE row).
       //
       // Conditional-entry, not an unconditional key: a profile that never
@@ -406,7 +406,7 @@ extension SyncServiceProfile on SyncService {
   /// Defensive `(x as num?)?.toInt()` casts, not hard `as int?` — a hard
   /// cast throws on any non-int numeric shape (e.g. a value that round-
   /// tripped through JSON as a double somewhere upstream), and this is the
-  /// only guard in the path (`_sanitize`'s `_integerOnlyColumns` allowlist
+  /// only guard in the path (`sanitizeForCloud`'s `_integerOnlyColumns` allowlist
   /// contains zero progress columns).
   Map<String, dynamic> _buildUserProgressRpcParams(Map<String, dynamic> p) {
     // current_week PROJECTION (diagnose 2026-07-21). The Hive field is a dead

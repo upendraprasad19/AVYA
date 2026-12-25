@@ -2592,6 +2592,13 @@ added, false of the flip being performed.
 - **Test:** a line between device and server that loses the ANSWER after the server stored the write (`LossyLine` in `test/sync/nutrition_slot_harness.dart`), also one that delivers late and twice; two devices that make the same edit; random schedules that lose answers and requests, compared for equal ends. `test/sync/nutrition_slot_lost_answer_test.dart`, `nutrition_slot_convergence_random_test.dart`.
 - **Prior incidents:** the class "sync brings back what the user removed" (`a6c4e2`, `e1c8b4`, `f4a8c2`); this one is the lost answer.
 
+### 2.211 A typed text the database can never take is stored as it came, and its row is refused at every push, for ever, unseen (NEW 2026-12-26, OI-751, diagnose `e7a4d1`, plan `docs/plans/names-safe-to-send.md`; third time after OI-559 for the error reports and `c741e3` for the meals)
+
+- **Telltale:** one row of a user never reaches the cloud while its neighbours do; PostgREST answers PGRST102 ("Empty or invalid json") or Postgres 22P05; the text holds U+0000 or half a surrogate pair, from a paste or from our own `substring(0, n)` through an emoji.
+- **Root-cause shape:** the phone's store takes any string, the database does not, and nothing stands between the two. Each time only the sender that failed was mended.
+- **Fix pattern:** clean at the DOOR where the text is stored (`pgSafeText`, `pgSafeRow`), before a key, an id, a lock or a "taken?" check sees it. Not at the push: where a key is made of the name, a cloud name that differs from the phone's comes back as a second row. Trim AFTER the cleaning. Clean inside the key rules too, so a reader that asks with the typed text finds the stored row. Cut with `cutText`.
+- **Test:** for each door a text with both kinds of character: the stored row, its key, a second save under the clean name; a clean name in another script stays the same object. `test/contracts/names_safe_to_send_behavioral_test.dart`.
+
 ### 2.210 A database check run as the OWNER passes what the service's own role may not do (NEW 2026-12-25, OI-752, diagnose `c752d4`, plan `docs/plans/delete-account-with-meals.md`)
 
 - **Telltale:** an action that a platform service carries out for the app (the sign-in service deletes a user, a cron worker, the storage service) fails with 42501 for some users only: those with a row in one table. The same statement in the SQL editor works.

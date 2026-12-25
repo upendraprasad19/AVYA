@@ -29,6 +29,7 @@ import 'package:icanbefitter/core/utils/equipment_vocab.dart';
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/core/utils/gap_policy.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:icanbefitter/core/utils/schedule_day_eligibility.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -1347,7 +1348,7 @@ class WorkoutRepository {
     int? defaultDurationSeconds,
     bool submittedToLibrary = false,
   }) async {
-    final trimmed = name.trim();
+    final trimmed = pgSafeText(name).trim();
     // OI-604: the one name rule (the sheet and the coach tool run it too).
     final nameError = customNameError(name, what: 'Exercise');
     if (nameError != null) {
@@ -1695,7 +1696,8 @@ class WorkoutRepository {
     required List<Map<String, dynamic>> days,
     List<int>? assignedDays,
   }) async {
-    final trimmed = name.trim();
+    final trimmed = pgSafeText(name).trim();
+    days = [for (final day in days) pgSafeRow(day)];
     // OI-604: the one name rule, on the stem (the builder and the coach tool
     // run it too).
     final nameError = customNameError(name, what: 'Template');

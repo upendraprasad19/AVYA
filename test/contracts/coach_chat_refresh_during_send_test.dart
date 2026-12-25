@@ -43,6 +43,7 @@ const _userA = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 /// while the reply is pending.
 class _FakeAi implements AiService {
   final calls = <Completer<AiChatResponse>>[];
+  final messages = <String>[];
 
   @override
   Future<AiChatResponse> chat(String message, Map<String, dynamic> context,
@@ -52,6 +53,7 @@ class _FakeAi implements AiService {
       CoachCallBudget? budget}) {
     final c = Completer<AiChatResponse>();
     calls.add(c);
+    messages.add(message);
     return c.future;
   }
 
@@ -61,6 +63,7 @@ class _FakeAi implements AiService {
       {String? clientKey, CoachCallBudget? budget}) {
     final c = Completer<AiChatResponse>();
     calls.add(c);
+    messages.add(message);
     return c.future;
   }
 
@@ -310,6 +313,35 @@ void main() {
 
     AiChatResponse reply(String t) =>
         AiChatResponse(reply: t, modelUsed: 'test', tokensUsed: 0);
+
+    test('OI-751: a zero character or half an emoji in the message is gone '
+        'before it is kept, sent and shown', () async {
+      final nul = String.fromCharCode(0), half = String.fromCharCode(0xD83E);
+      final c = sendContainer();
+      final n = c.read(sendMessageProvider.notifier);
+      await n.send('$nul $half');
+      expect(ai.calls, isEmpty, reason: 'nothing is left of it');
+
+      Future<void> done(Future<void> f, int calls) async {
+        await untilCalls(calls);
+        ai.calls.last.complete(reply('ok'));
+        await f;
+      }
+
+      await done(n.send('How much da$nul?$half'), 1);
+      await done(
+          n.sendWithMedia('My lun$nul?$half', mediaUrl: 'https://x/y.jpg'), 2);
+      expect(ai.messages, ['How much da?', 'My lun?']);
+      final kept = [
+        for (final r in HiveService.instance.coachBox.values)
+          if (r is Map && r['user_message'] is String) r['user_message'],
+      ];
+      expect(kept, unorderedEquals(['How much da?', '[Photo] My lun?']));
+      expect(
+          c.read(chatHistoryProvider).where((m) => m.isUser).map((m) => m.text),
+          everyElement(isNot(anyOf(contains(nul), contains(half)))));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
 
     test('retry: a refresh while the reply is pending shows the dots, not '
         '"didn\'t finish", and no error is left once it lands', () async {

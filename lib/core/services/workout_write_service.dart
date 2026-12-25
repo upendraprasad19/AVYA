@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:icanbefitter/features/train/services/session_changes.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 
@@ -167,6 +168,10 @@ class WorkoutWriteService {
     /// `cardio` or `distance`, so a custom cardio exercise stays cardio.
     String? loggingTypeHint,
   }) async {
+    // OI-751: every door of this service stores text the database takes, and
+    // cleans it before a key, a lock or a check sees it.
+    exerciseName = pgSafeText(exerciseName);
+    notes = notes == null ? null : pgSafeText(notes);
     // 1. Validate
     if (exerciseName.trim().isEmpty) {
       return WriteResult.fail('exerciseName must be non-empty');
@@ -184,7 +189,7 @@ class WorkoutWriteService {
     }
 
     final dateStr = istDateStr(date);
-    final lockKey = '$dateStr::${exerciseName.toLowerCase().trim()}';
+    final lockKey = '$dateStr::${exerciseNameKey(exerciseName)}';
     final c = await _acquireLock(lockKey);
 
     try {
@@ -401,7 +406,10 @@ class WorkoutWriteService {
     } catch (_) {
       // No user session / box closed: no custom names.
     }
-    return canonicalExerciseSpelling(exerciseName, names) ?? exerciseName;
+    // An own exercise from before OI-751 may hold a character the database
+    // refuses; the log row takes its clean spelling.
+    return pgSafeText(
+        canonicalExerciseSpelling(exerciseName, names) ?? exerciseName);
   }
 
   /// The bundled library's logging type for [exerciseName], or null when the
@@ -414,12 +422,12 @@ class WorkoutWriteService {
     // Tolerate a missing / uninitialized exerciseBox: unknown, never a throw.
     try {
       final exb = HiveService.instance.exerciseBox;
-      final trimmed = exerciseName.trim();
+      final asked = exerciseNameKey(exerciseName);
       for (final v in exb.values) {
         if (v is! Map) continue;
         final name = v['name'] as String?;
         if (name == null) continue;
-        if (name.trim().toLowerCase() == trimmed.toLowerCase()) {
+        if (exerciseNameKey(name) == asked) {
           final lt = v['logging_type'] as String?;
           if (lt != null && lt.isNotEmpty) return lt;
           break;
@@ -662,6 +670,7 @@ class WorkoutWriteService {
     String completedVia = 'app',
     WidgetRef? ref,
   }) async {
+    workoutName = pgSafeText(workoutName);
     if (workoutName.trim().isEmpty) {
       return WriteResult.fail('workoutName must be non-empty');
     }
@@ -933,6 +942,7 @@ class WorkoutWriteService {
       }
 
       final nowMs = DateTime.now().millisecondsSinceEpoch;
+      entry = pgSafeRow(entry);
       final stamped = <String, dynamic>{
         ...entry,
         'date': dateStr,
@@ -1478,7 +1488,7 @@ class WorkoutWriteService {
 
       for (var i = 0; i < workouts.length; i++) {
         final d = fromDate.add(Duration(days: i));
-        final m = Map<String, dynamic>.from(workouts[i]);
+        final m = pgSafeRow(Map<String, dynamic>.from(workouts[i]));
         await box.put(scheduleKey(d), {
           ...m,
           'date': istDateStr(d),
@@ -1532,7 +1542,7 @@ class WorkoutWriteService {
       return WriteResult.fail('log missing exercise_name or date');
     }
 
-    final lockKey = '$dateStr::${exerciseName.toLowerCase().trim()}';
+    final lockKey = '$dateStr::${exerciseNameKey(exerciseName)}';
     final c = await _acquireLock(lockKey);
     try {
       // APK Test #12.1 — legacy field-name normalization for callers
@@ -1546,7 +1556,7 @@ class WorkoutWriteService {
       // Promote legacy fields to canonical names BEFORE merging so
       // the receipt and Train view see consistent data. Founder
       // observation 2026-05-06: "0 sets · 26 reps · 85 kg".
-      final normalizedUpdates = Map<String, dynamic>.from(updates);
+      final normalizedUpdates = pgSafeRow(Map<String, dynamic>.from(updates));
       if (normalizedUpdates.containsKey('sets_completed') &&
           !normalizedUpdates.containsKey('set_number')) {
         normalizedUpdates['set_number'] = normalizedUpdates['sets_completed'];
@@ -1686,7 +1696,7 @@ class WorkoutWriteService {
       return WriteResult.fail('log missing exercise_name or date');
     }
 
-    final lockKey = '$dateStr::${exerciseName.toLowerCase().trim()}';
+    final lockKey = '$dateStr::${exerciseNameKey(exerciseName)}';
     final c = await _acquireLock(lockKey);
     try {
       // Stash for undo (1-hour TTL)
@@ -1786,7 +1796,7 @@ class WorkoutWriteService {
 
       final box = HiveService.instance.workoutBox;
       final stamped = <String, dynamic>{
-        ...template,
+        ...pgSafeRow(template),
         'id': templateId,
         'type': 'template',
         'source': source.code,
@@ -1914,7 +1924,7 @@ class WorkoutWriteService {
         PendingCustomExerciseDeletes.drained.remove(writtenId);
       }
       final stamped = <String, dynamic>{
-        ...exercise,
+        ...pgSafeRow(exercise),
         'source': source.code,
         'updated_at': DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30)).toIso8601String(),
       };
@@ -2197,10 +2207,13 @@ class WorkoutWriteService {
   /// suffix → duplicate logical entries in Hive. Switched to UUID
   /// v5 (stable cross-platform); take the first 8 hex chars to
   /// match the previous shape.
+  ///
+  /// The key of the stored text ([pgSafeText], OI-751): for a name with nothing
+  /// to take out, the key it always had.
   static String exlogKey(DateTime date, String exerciseName) {
     final d = istDateStr(date);
     final h = _exlogUuidGen
-        .v5(_exlogNamespace, exerciseName.toLowerCase().trim())
+        .v5(_exlogNamespace, pgSafeText(exerciseName).toLowerCase().trim())
         .replaceAll('-', '')
         .substring(0, 8);
     return 'exlog_${d}_$h';

@@ -8002,16 +8002,28 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: `configBox['disable_nutrition_sent_note']` (`kDisableNutritionSentNoteKey`, `lib/core/services/sync/nutrition_slot_engine.dart`; read once in `nutrition_slot_section.dart`) turns off the note a phone makes of what it sends (CLAUDE.md 4.6). Delete the key, `notesSent`, its branch in `readLedger` and in `_noteSent`, its test, and the sentences in `docs/architecture/sync.md` and `docs/naming_conventions.md`.
 - **Tier**: M
 
-## OI-751 — A broken character in a name or a note keeps a workout, an exercise, a template or a weigh-in from being backed up
+## OI-751 — A broken character in a name or a note keeps a workout, an exercise or a template from being backed up
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the merge of branch `names-safe-to-send` (the app), then the deploys of `ai-proxy` and `ai-media-proxy`, each with the founder's go
 - **Verified**: 2026-12-25, on a throwaway PostgREST 12.2 and Postgres 17 of this machine: `\ud83d` alone is refused with PGRST102 ("Empty or invalid json"), `\u0000` with 22P05, in a `text` and in a `jsonb` column; one such row in a list refuses the whole list. Live: 0 of the 10,021 error reports since 2026-11-25 are of this kind, so it has not happened to anybody yet
 - **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `meal-sync-lost-answer`
 - **Found**: the second plan review of `docs/plans/meal-sync-lost-answer.md` (P3-6)
-- **What happens**: a text goes to the cloud as it is. When it holds half an emoji (a cut text) or U+0000, the database refuses the row at every push, and with it every good row sent in the same list (the sets of a workout go as one list). That data is never backed up and the user is not told.
-- **Where** (read 2026-12-25; read again before the change): `sync_community.dart` `_projectCustomExercise` (`name`, `notes`); `sync_workout.dart` the `workout_name` of a workout log and of a planned day, the `exercise_name` of a logged exercise and of its sets, the name of a template at its push and at its delete, the `exercise_name` of a template's exercises; `sync_health.dart` (`notes` of a weigh-in and of a night); `measurement_push_rules.dart` (`notes`). To be read too: the profile snapshot, the notification inbox, the coach's chat. The old meal sync behind `disable_nutrition_slot_sync` has it as well (`sync_nutrition.dart`, `food_name`): it stays word for word while it is the way back.
-- **Fix, two parts that belong together**: (1) one place instead of some twelve: every request to Supabase passes the client that `SupabaseService` gives the library (`httpClient:`, today `RequestGate`). A small client around it that looks for `\u0000` and lone `\ud…` in a JSON body and, only when there is one, sends `pgSafeJson` of it (`lib/core/utils/pg_text.dart`); every other body stays byte for byte. (2) The names that are a row's identity: `WorkoutWriteService.exlogKey(date, name)` is a hash of the name, so a cleaned name in the cloud comes back under another key and the exercise stands on the phone twice. The key must be made from the cleaned name, and a row already stored under the old key moved (`exlog_key_migrator.dart` does that kind of move). Without (2), (1) must not ship.
+- **What happens**: a text goes to the cloud as it is. When it holds half an emoji (a cut text) or U+0000, the database refuses the row at every push: a workout, an exercise with its sets, a whole template, a planned week, the profile. That data is never backed up and the user is not told. The other rows of the pass go on.
+- **Read again 2026-12-26**: nothing in the app writes a note to a weigh-in, a night or a measurement, so there is nothing to clean there. The old meal sync behind `disable_nutrition_slot_sync` stays word for word while it is the way back.
+- **Cause and fix**: `docs/diagnoses/2026-12-26-a-broken-character-keeps-a-workout-from-the-cloud-e7a4d1.md`, plan `docs/plans/names-safe-to-send.md`: the text is cleaned where it is stored on the phone, before its key is made. One place that cleans every request, proposed here before, is not taken: the cloud's name would differ from the phone's, and the exercise would come back a second time.
+- **Tier**: L (sync)
+
+## OI-755 — A chat message over 500 characters is never found again by its text, and an unkeyed turn gets a second cloud row
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code of `main` (not seen live)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
+- **Found**: the first plan review of `docs/plans/names-safe-to-send.md` (P2-1)
+- **What happens**: `ai-proxy/index.ts` stores a chat message whole (up to 5,000 characters). The phone looks its turn up in the cloud by the first 500 characters of the text and an exact comparison (`sync_coach.dart`, `_syncCoachInteractions` and `_lookupCoachTurnWindowRow`), so a longer message is never found that way, and the push that follows writes a second row for it (channel `in_app_orphan`).
+- **Who is hit**: only a turn whose cloud row carries no `client_key` (sent before OI-503, or with a key of another form). A turn with a key is found by the key, before the text is asked.
+- **Fix**: the 500 belongs to the text of a food entry, which the phone never looks up. Not simply the whole text in the comparison: it travels in the address of the request, and 5,000 Hindi characters make it some 45,000 long, which the server may refuse; then the turn would not go up at all. For a longer message, read the turns of the time window with their texts and compare on the phone. With a test of a 501-character message on both look-ups.
 - **Tier**: L (sync)
 
 ## OI-754 — The weekly report judges the week before, or leaves it out, when the model is only asked not to
@@ -8024,6 +8036,17 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: a PRO user reads a trend made of two weeks, which our rule forbids, and may take an old average for a target. No wrong number. And the headline, whose date the model was asked to copy, came without its weekday or with another day or month.
 - **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
 - **Tier**: L (Edge Function)
+
+## OI-756 — The name field stops at 60 characters as a person counts them, the name rule counts 60 units: a shorter Hindi or emoji name is refused as too long
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code (Flutter counts `maxLength` in characters as a person sees them)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
+- **Found**: the second plan review of `docs/plans/names-safe-to-send.md` (T3)
+- **What happens**: the sheet for an own exercise and the template builder let 60 characters in, as a person counts them (`maxLength: kCustomNameMax`). The rule behind them, `customNameError`, counts UTF-16 units, as the server's port does. A Hindi letter with its vowel sign is two units or more, an emoji with a skin tone four. So a name of some 40 Hindi letters is refused with "must be 60 characters or less", although it has 40.
+- **Fix**: one count for the field and the rule, on both sides (`custom_exercise_rules.dart`, `_shared/custom_name_rules.ts`, their fixture): the characters a person sees, with a bound on the units far above it. Check the cloud columns first: they are `text`.
+- **Tier**: M
 
 ## OI-752 — An account with logged meals cannot be deleted: the database refuses it since migration 181
 

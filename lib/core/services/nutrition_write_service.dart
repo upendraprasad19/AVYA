@@ -898,7 +898,7 @@ class NutritionWriteService {
     }
     final src = Map<String, dynamic>.from(raw as Map);
     final rawItems = ((src['items'] as List?) ?? const [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
+        .map((e) => pgSafeRow(Map<String, dynamic>.from(e as Map)))
         .toList();
     if (rawItems.isEmpty) {
       return WriteResult.fail('cannot template a meal with no items');
@@ -914,10 +914,13 @@ class NutritionWriteService {
         .padLeft(8, '0');
     final templateKey = 'meal_$hash';
 
-    final name = customName ??
-        (rawItems.first['name']?.toString() ?? 'Saved Meal')
-            .replaceAll(RegExp(r'\s+'), ' ')
-            .trim();
+    final typed = pgSafeText(customName ?? '');
+    final food = (rawItems.first['name']?.toString() ?? '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final name = typed.trim().isNotEmpty
+        ? typed
+        : (food.isEmpty ? 'Saved Meal' : food);
 
     final payload = <String, dynamic>{
       'template_key': templateKey,
@@ -980,7 +983,8 @@ class NutritionWriteService {
     int totalFiber = 0,
     required List<Map<String, dynamic>> items,
   }) async {
-    if (pgSafeText(name).trim().isEmpty) {
+    name = pgSafeText(name).trim();
+    if (name.isEmpty) {
       return WriteResult.fail('name must be non-empty');
     }
     final box = HiveService.instance.nutritionBox;
@@ -999,13 +1003,13 @@ class NutritionWriteService {
     final payload = <String, dynamic>{
       'id': id,
       'is_saved_meal': true,
-      'name': name.trim(),
+      'name': name,
       'total_calories': totalCalories,
       'total_protein': totalProtein,
       'total_carbs': totalCarbs,
       'total_fat': totalFat,
       if (totalFiber > 0) 'total_fiber': totalFiber,
-      'items': items,
+      'items': [for (final item in items) pgSafeRow(item)],
       'times_used': priorTimesUsed,
       // OI-652: a stored instant is UTC with a `Z`, never the phone's local time.
       'created_at': utcInstantStamp(now),
@@ -1230,7 +1234,7 @@ class NutritionWriteService {
     required String? servingUnit,
   }) async {
     final box = HiveService.instance.customBox;
-    final trimmed = name.trim();
+    final trimmed = pgSafeText(name).trim();
     if (trimmed.isEmpty) {
       return WriteResult.invalid('name_required', 'A food needs a name.');
     }
@@ -1280,7 +1284,7 @@ class NutritionWriteService {
       'carbs_per_100g': carbsPer100g,
       'fat_per_100g': fatPer100g,
       'fiber_per_100g': fiberPer100g,
-      'standard_serving_desc': servingDesc ?? '100g',
+      'standard_serving_desc': pgSafeText(servingDesc ?? '100g'),
       'standard_serving_g': servingG ?? 100,
       ...std,
     };
