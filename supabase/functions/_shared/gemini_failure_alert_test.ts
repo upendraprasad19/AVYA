@@ -2,6 +2,9 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 import { alertClass, reportGeminiExhaustion } from "./gemini_failure_alert.ts";
 
+// Another test file of the same run may have switched the alert off for itself (rolling-context/archive_user_test.ts).
+Deno.env.delete("DISABLE_GEMINI_FAILURE_ALERT");
+
 function fakeClient(overrides: {
   selectResult?: { data: unknown[] | null; error: unknown };
   insertError?: unknown;

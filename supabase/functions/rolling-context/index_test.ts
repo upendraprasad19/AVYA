@@ -62,7 +62,7 @@ Deno.test("the call site passes supabaseClient into summarizeMessages", () => {
 });
 
 Deno.test("summarizeMessages destructures lastError from its geminiChat call (OI-238)", () => {
-  const callIdx = source.indexOf("await geminiChatFn({");
+  const callIdx = source.indexOf("await geminiChatFn(buildSummaryRequest(messages, carry));");
   assert(callIdx >= 0, "geminiChat call not found");
   const destructureLine = source.slice(Math.max(0, callIdx - 200), callIdx);
   assert(
