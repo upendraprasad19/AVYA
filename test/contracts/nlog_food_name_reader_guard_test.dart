@@ -38,9 +38,9 @@ const Map<String, (int, String)> _allowed = {
         'fallback read, and the audit entry key (its reader passes it on)',
   ),
   'lib/core/services/sync/nutrition_slot_engine.dart': (
-    2,
-    'OI-348 1a-ii: the slot payload item column food_name, and the item '
-        'name read from a row that only carries food_name (a cloud copy)',
+    1,
+    'OI-348 1a-ii: the slot payload item column food_name (its value comes '
+        'from nslotFoodName)',
   ),
   'lib/core/services/sync/nutrition_slot_merge.dart': (
     1,

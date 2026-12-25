@@ -282,6 +282,7 @@ class FakeNslotServer implements NslotRemote {
     }
 
     text(entries);
+    text(items);
     final ids = entries.map((e) => e['id']).toSet();
     if (ids.length != entries.length) bad('duplicate entry id');
     final sums = <String, num>{

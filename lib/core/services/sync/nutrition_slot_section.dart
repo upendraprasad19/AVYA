@@ -124,6 +124,7 @@ class NslotSection {
         logLow: _engineLow,
         invalidate: invalidate,
         clearUndoStash: clearUndoStash,
+        notesSent: configBox().get(kDisableNutritionSentNoteKey) != true,
       );
 
   /// §4.7 holder's finally: release, then read and clear this user's owed

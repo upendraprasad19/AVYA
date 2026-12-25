@@ -27,6 +27,10 @@ const String kNslotMetaKey = 'nslot_meta';
 /// §4.6 the ONLY way into legacy mode.
 const String kDisableNutritionSlotSyncKey = 'disable_nutrition_slot_sync';
 
+/// OI-740 kill switch (`configBox`, a stored `true`): the engine neither writes
+/// nor reads the note of what it sent.
+const String kDisableNutritionSentNoteKey = 'disable_nutrition_sent_note';
+
 /// §4.8 / §4.9 budgets and timeouts.
 const Duration kNslotRpcTimeout = Duration(seconds: 10);
 const Duration kNslotPageTimeout = Duration(seconds: 20);
@@ -120,16 +124,44 @@ class NslotLocalRow {
 
 /// A ledger slot (§4.4): the 3-way base.
 class NslotLedgerSlot {
-  NslotLedgerSlot({required this.rev, required this.ua, required this.e});
+  NslotLedgerSlot({
+    required this.rev,
+    required this.ua,
+    required this.e,
+    this.sent = const {},
+  });
   final int rev;
   final String ua;
   final Map<String, String> e;
+
+  /// OI-740, what this device sent ON TOP OF [rev] and has no answer to: entry
+  /// id to the states ([NslotEntryView.sentState]) it gave it, `''` where it
+  /// left the entry out. Written before the request goes out, gone with the
+  /// first answer that moves [rev] (a request still on its way is then refused
+  /// by the server). Stored as `o`, only when there is something.
+  final Map<String, List<String>> sent;
+
+  /// This slot with one more write noted: [states] is all it sent. The same slot
+  /// when that is noted already.
+  NslotLedgerSlot noting(Map<String, String> states) {
+    final next = {for (final x in sent.entries) x.key: [...x.value]};
+    var added = false;
+    for (final id in {...e.keys, ...states.keys}) {
+      final noted = next[id] ??= [];
+      final s = states[id] ?? '';
+      if (noted.contains(s)) continue;
+      noted.add(s);
+      added = true;
+    }
+    return added ? NslotLedgerSlot(rev: rev, ua: ua, e: e, sent: next) : this;
+  }
 
   static NslotLedgerSlot? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final rev = raw['rev'];
     if (rev is! num) return null;
     final e = raw['e'];
+    final o = raw['o'];
     return NslotLedgerSlot(
       rev: rev.toInt(),
       ua: (raw['ua'] ?? '').toString(),
@@ -137,10 +169,17 @@ class NslotLedgerSlot {
         if (e is Map)
           for (final x in e.entries) x.key.toString(): x.value.toString(),
       },
+      sent: {
+        if (o is Map)
+          for (final x in o.entries)
+            if (x.value is List)
+              x.key.toString(): [for (final s in x.value as List) s.toString()],
+      },
     );
   }
 
-  Map<String, dynamic> toJson() => {'rev': rev, 'ua': ua, 'e': e};
+  Map<String, dynamic> toJson() =>
+      {'rev': rev, 'ua': ua, 'e': e, if (sent.isNotEmpty) 'o': sent};
 }
 
 /// What a push pass did (the section decides owed flags and follow-ups).
@@ -183,6 +222,7 @@ class NslotEngine {
     required this.logLow,
     required this.invalidate,
     required this.clearUndoStash,
+    this.notesSent = true,
     String Function()? newEntryId,
     DateTime Function()? clock,
   })  : _newId = newEntryId ?? (() => _uuid.v4()),
@@ -197,6 +237,9 @@ class NslotEngine {
   final void Function(String event, String message) logLow;
   final void Function() invalidate;
   final void Function() clearUndoStash;
+
+  /// OI-740: false only under [kDisableNutritionSentNoteKey].
+  final bool notesSent;
   final String Function() _newId;
   final DateTime Function() _clock;
 
@@ -221,7 +264,10 @@ class NslotEngine {
     if (raw is Map) {
       for (final e in raw.entries) {
         final s = NslotLedgerSlot.fromJson(e.value);
-        if (s != null) out[e.key.toString()] = s;
+        if (s == null) continue;
+        out[e.key.toString()] = notesSent || s.sent.isEmpty
+            ? s
+            : NslotLedgerSlot(rev: s.rev, ua: s.ua, e: s.e);
       }
     }
     return out;
@@ -404,11 +450,9 @@ class NslotEngine {
       final ownAmounts = <String?>[];
       for (final raw in rawItems) {
         if (raw is! Map) continue;
-        final name = (raw['name'] ?? raw['food_name'] ?? '').toString().trim();
-        if (tooLong(name)) return null;
         final it = <String, dynamic>{
           'entry_key': r.id,
-          'food_name': name,
+          'food_name': nslotFoodName(raw),
           'quantity_g': nslotProjectNum(raw['quantity_g']),
         };
         for (final f in const ['calories', 'protein', 'carbs', 'fat', 'fiber']) {
@@ -493,13 +537,13 @@ class NslotEngine {
   // --------------------------------------------------------- applyLocked
 
   /// §4.10: merges [winners] (per meal of [date]) into the local rows with
-  /// [bases] as the 3-way base, runs the day pass over the whole date, and
+  /// the slots of [ledger] as the 3-way base, runs the day pass over the whole date, and
   /// writes once. Returns (wrote, dirtyMeals): a meal whose local result
   /// differs from its winner is dirty (the next push sends it).
   Future<({bool wrote, Set<String> dirty})> applyLocked(
     String date,
     Map<String, NslotWinner> winners,
-    Map<String, Map<String, String>> bases,
+    Map<String, NslotLedgerSlot> ledger,
   ) async {
     if (stale()) return (wrote: false, dirty: <String>{});
     // ---- synchronous from here to the start of both writes ----
@@ -552,7 +596,11 @@ class NslotEngine {
         for (final e in cloudViews.entries) e.key: e.value.signature,
       };
       final choices = nslotMergeSlot(
-        base: bases[meal] ?? const {},
+        base: nslotBaseAfterSent(
+          base: ledger[meal]?.e ?? const {},
+          sent: ledger[meal]?.sent ?? const {},
+          cloud: cloudViews,
+        ),
         local: {for (final e in local.entries) e.key: e.value.view},
         cloud: cloudViews,
       );
@@ -672,7 +720,8 @@ class NslotEngine {
       for (final m in {...slots.keys, ...ledger.keys}.toList()..sort()) {
         if ((slots[m] ?? const {}).isNotEmpty) {
           putSlots.add((d, m));
-        } else if ((ledger[m]?.e ?? const {}).isNotEmpty) {
+        } else if ((ledger[m]?.e ?? const {}).isNotEmpty ||
+            (ledger[m]?.sent ?? const {}).isNotEmpty) {
           deleteSlots.add((d, m));
         }
       }
@@ -697,7 +746,11 @@ class NslotEngine {
               .toList()
             ..sort())
           .join(',');
-      final fp = '${ledger?.rev ?? 0}|${ledger?.ua ?? ''}|$sortedPairs';
+      // An unanswered write is a state of its own (OI-740): with the app closed
+      // before the index forgot the slot, one the user put back as it was
+      // would be skipped as already sent.
+      final fp = '${ledger?.rev ?? 0}|${ledger?.ua ?? ''}|$sortedPairs'
+          '${(ledger?.sent ?? const {}).isEmpty ? '' : '|unanswered'}';
       final isDelete = local.isEmpty;
       var rpcIssued = false;
       await index.pushIfChanged(
@@ -733,7 +786,8 @@ class NslotEngine {
       final localSigs = {
         for (final e in local.entries) e.key: e.value.signature,
       };
-      if (localSigs.length == base.length &&
+      if ((ledger?.sent ?? const {}).isEmpty &&
+          localSigs.length == base.length &&
           localSigs.entries.every((e) => base[e.key] == e.value)) {
         return (confirmed: true, issued: issued);
       }
@@ -747,7 +801,9 @@ class NslotEngine {
       try {
         if (local.isEmpty) {
           sent = const {};
-          if (stale()) return (confirmed: false, issued: issued);
+          if (!await _noteSent(date, meal, const {})) {
+            return (confirmed: false, issued: issued);
+          }
           issued = true;
           res = await remote
               .delete(date: date, mealType: meal, baseRev: baseRev)
@@ -759,7 +815,11 @@ class NslotEngine {
             return (confirmed: false, issued: issued);
           }
           sent = p.sigs;
-          if (stale()) return (confirmed: false, issued: issued);
+          if (!await _noteSent(date, meal, {
+            for (final e in local.entries) e.key: e.value.view.sentState,
+          })) {
+            return (confirmed: false, issued: issued);
+          }
           issued = true;
           res = await remote
               .put(
@@ -780,8 +840,14 @@ class NslotEngine {
       if (res.ok) {
         out.confirmedRpcs++;
         final shard = readLedger(date);
-        shard[meal] =
-            NslotLedgerSlot(rev: res.rev, ua: res.stamp ?? '', e: sent);
+        shard[meal] = NslotLedgerSlot(
+          rev: res.rev,
+          ua: res.stamp ?? '',
+          e: sent,
+          // A delete of nothing moves no revision: a put still on its way can
+          // land after it, so the note stays (the skip index sends nothing more).
+          sent: res.rev > baseRev ? const {} : shard[meal]?.sent ?? const {},
+        );
         await _writeLedgerShards({date: shard});
         return (confirmed: true, issued: issued);
       }
@@ -801,8 +867,9 @@ class NslotEngine {
         // Nothing at all on the server (rev 0): local entries are all new.
         shard[meal] = NslotLedgerSlot(rev: res.rev, ua: '', e: const {});
       } else {
-        final applied = await applyLocked(
-            date, {meal: w}, {meal: ledger?.e ?? const {}});
+        // With the note of THIS request too: it can have arrived twice, and then
+        // the refusal is the answer to the second time.
+        final applied = await applyLocked(date, {meal: w}, {meal: ?shard[meal]});
         if (applied.wrote) out.wroteLocal = true;
         shard[meal] = NslotLedgerSlot(
           rev: w.rev,
@@ -818,6 +885,20 @@ class NslotEngine {
       }
     }
     return (confirmed: false, issued: issued);
+  }
+
+  /// Notes on the disk what the next request of this slot sends, BEFORE it goes
+  /// out (OI-740). False when the owner or the generation changed.
+  Future<bool> _noteSent(
+      String date, String meal, Map<String, String> states) async {
+    if (stale()) return false;
+    if (!notesSent) return true;
+    final shard = readLedger(date);
+    final slot = shard[meal] ?? NslotLedgerSlot(rev: 0, ua: '', e: const {});
+    final noted = slot.noting(states);
+    if (identical(noted, slot)) return true;
+    shard[meal] = noted;
+    return await _writeLedgerShards({date: shard}) && !stale();
   }
 
   // ---------------------------------------------------------------- pull
@@ -976,9 +1057,7 @@ class NslotEngine {
       if (stale()) return null;
       final ws = byDate[d]!;
       final shard = ledgers[d] ??= readLedger(d);
-      final res = await applyLocked(d, ws, {
-        for (final m in ws.keys) m: shard[m]?.e ?? const <String, String>{},
-      });
+      final res = await applyLocked(d, ws, shard);
       if (res.wrote) {
         out?.wroteLocal = true;
         restoreOut?.wroteLocal = true;

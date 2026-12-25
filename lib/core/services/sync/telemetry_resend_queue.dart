@@ -15,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:uuid/uuid.dart';
 
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 
 /// What was true when a failure happened, captured before anything is awaited.
 class TelemetryFailureOrigin {
@@ -125,36 +126,8 @@ class TelemetryResendQueue {
 
   /// Redacts row values, then removes U+0000 and unpaired surrogates, which the
   /// database refuses.
-  static String cleanText(String raw) {
-    final text = ErrorTelemetry.redactRowValues(raw);
-    final out = StringBuffer();
-    var i = 0;
-    while (i < text.length) {
-      final unit = text.codeUnitAt(i);
-      if (unit == 0 || _isLowSurrogate(unit)) {
-        i++;
-      } else if (_isHighSurrogate(unit)) {
-        final paired =
-            i + 1 < text.length && _isLowSurrogate(text.codeUnitAt(i + 1));
-        if (paired) out.write(text.substring(i, i + 2));
-        i += paired ? 2 : 1;
-      } else {
-        out.writeCharCode(unit);
-        i++;
-      }
-    }
-    return out.toString();
-  }
-
-  static bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
-  static bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
-
-  /// At most [max] code units, never cutting a surrogate pair in half.
-  static String _cut(String text, int max) {
-    if (text.length <= max) return text;
-    final end = _isHighSurrogate(text.codeUnitAt(max - 1)) ? max - 1 : max;
-    return text.substring(0, end);
-  }
+  static String cleanText(String raw) =>
+      pgSafeText(ErrorTelemetry.redactRowValues(raw));
 
   /// Stores a report whose live post failed. Never throws.
   Future<void> enqueue(
@@ -170,7 +143,7 @@ class TelemetryResendQueue {
         'id': _uuid.v4(),
         'op_type': opType,
         // `error` is the key the pre-fix drain reads (kill switch).
-        'error': _cut(cleanText(text), _messageCap),
+        'error': cutText(cleanText(text), _messageCap),
         'queued_at': origin.queuedAt,
         'error_code': error.runtimeType.toString(),
         'uid': origin.uid,

@@ -530,12 +530,13 @@ const _alwaysOk = <String>{
   // OI-348 Landing 1a-ii (a6c4e2, 2026-11-23) — nutrition slot sync. These are
   // fields of the engine's OWN bookkeeping maps in nutritionBox, never of an
   // nlog_* row: the slot ledger shard (`nslot_ledger_<date>`: `rev`, `ts`, `e`,
-  // `ua`), the pull cursor (`rows`, `tombs`, `_k`) and the meta map
+  // `ua`, `o` = the note of sent signatures, OI-740), the pull cursor (`rows`,
+  // `tombs`, `_k`) and the meta map
   // (`rebaselined`, `full`, `inflight_sigs`, `inflight_since`).
   // nutrition_slot_engine.dart and sync_service.dart also walk nlog_*/exlog_*/
   // wlog_* keys, so the prefix heuristic mis-attributes them. Their writer and
   // reader are the same engine and are pinned by test/sync/nutrition_slot_*.
-  'rev', 'ts', 'e', 'ua', 'rows', 'tombs', '_k',
+  'rev', 'ts', 'e', 'ua', 'o', 'rows', 'tombs', '_k',
   'rebaselined', 'full', 'inflight_sigs', 'inflight_since',
   // Same batch: user_data_export.dart walks nlog_* keys (only meal rows are
   // exported), and these are keys of the EXPORT JSON it builds

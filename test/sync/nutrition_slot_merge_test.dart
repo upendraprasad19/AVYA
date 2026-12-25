@@ -373,6 +373,37 @@ void main() {
     });
   });
 
+  test('OI-740: the base after writes without an answer', () {
+    const t1 = '2026-11-23T04:00:00.000', t2 = '2026-11-23T05:00:00.000';
+    String s(String sig, String at) => _v('a', sig, at).sentState;
+    Map<String, String> after(Map<String, String> base,
+            Map<String, List<String>> sent, NslotEntryView? cloud) =>
+        nslotBaseAfterSent(
+            base: base, sent: sent, cloud: {'a': ?cloud, 'z': _v('z', 'z1', t1)});
+
+    const old = {'a': 's0', 'z': 'z0'};
+    expect(after(old, const {}, _v('a', 's1', t1)), same(old),
+        reason: 'nothing noted');
+    expect(after(old, {'a': [s('s1', t1)]}, _v('a', 's1', t1)),
+        {'a': 's1', 'z': 'z0'}, reason: 'ours; the entry without a note stays');
+    expect(after(const {}, {'a': [s('s1', t1)]}, _v('a', 's1', t1)), {'a': 's1'},
+        reason: 'ours, new to the base');
+    expect(after(old, {'a': [s('s1', t1), s('s2', t2)]}, _v('a', 's1', t1)),
+        {'a': 's1', 'z': 'z0'}, reason: 'the first of two sent states');
+    expect(after(old, {'a': ['', s('s2', t2)]}, null), {'z': 'z0'},
+        reason: 'our delete');
+    // Not ours: the base stays.
+    expect(after(old, {'a': [s('s1', t1)]}, _v('a', 's1', t2)), old,
+        reason: 'the same content at another time is another phone');
+    expect(after(old, {'a': [s('s1', t1)]}, _v('a', 's3', t1)), old,
+        reason: 'other content');
+    expect(after(old, {'a': [s('s1', t1)]}, null), old,
+        reason: 'gone, and we did not send that');
+    expect(after(old, {'a': ['']}, _v('a', 's1', t1)), old,
+        reason: 'there, and we sent it away');
+    expect(old, {'a': 's0', 'z': 'z0'}, reason: 'the base given is not changed');
+  });
+
   group('§4.5 day pass', () {
     const t1 = '2026-11-23T04:00:00.000';
     const t2 = '2026-11-23T05:00:00.000';

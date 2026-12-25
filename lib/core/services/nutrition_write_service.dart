@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../constants/app_constants.dart';
 import '../utils/ist_date.dart';
 import '../utils/meal_card_slot.dart';
+import '../utils/pg_text.dart';
 import '../../features/home/providers/home_provider.dart'
     show aiInsightProvider, nutritionSummaryProvider, recentFoodLogsProvider;
 import '../../features/nutrition/providers/nutrition_provider.dart'
@@ -979,7 +980,7 @@ class NutritionWriteService {
     int totalFiber = 0,
     required List<Map<String, dynamic>> items,
   }) async {
-    if (name.trim().isEmpty) {
+    if (pgSafeText(name).trim().isEmpty) {
       return WriteResult.fail('name must be non-empty');
     }
     final box = HiveService.instance.nutritionBox;
@@ -1936,7 +1937,7 @@ class NutritionWriteService {
   /// upgrades and collision-free, so neither failure mode applies (f7e3a1 B-pass
   /// Findings F3 + F6).
   static String savedMealKey(String name) =>
-      'saved_meal_${_itemsHashUuidGen.v5(_itemsHashNamespace, 'saved_meal|${name.toLowerCase().trim()}')}';
+      'saved_meal_${_itemsHashUuidGen.v5(_itemsHashNamespace, 'saved_meal|${pgSafeText(name).toLowerCase().trim()}')}';
 
   /// UUID namespace for the stable items hash. NEVER change without
   /// a migration bump in `NlogKeyMigrator`.
