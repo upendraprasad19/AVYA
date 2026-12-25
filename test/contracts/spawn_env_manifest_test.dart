@@ -66,6 +66,8 @@ const _stripped = <String>{
   'RECORD_DAY_FLOOR_HASHES',
   // OI-599: the food-type parity fixture's writer (server_diet_filter_parity_test.dart)
   'RECORD_DIET_FILTER_FIXTURE',
+  // coach_captains_log_behavioral_test.dart: writes the requests of the exit test to the named file.
+  'RECORD_COACH_EXIT_REQUESTS',
   // OI-702: the target-derivation characterisation fixture's recorder (target_inputs_characterisation_test.dart)
   'RECORD_TARGET_INPUTS_FIXTURE',
   // AS5c-2: every profile instead of the sample, and the shares in build/.

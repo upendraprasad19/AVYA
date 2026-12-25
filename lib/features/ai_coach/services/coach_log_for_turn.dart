@@ -12,7 +12,6 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
-import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
 import 'package:icanbefitter/features/profile/services/coach_block.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart'
     show Proposal;
@@ -36,12 +35,11 @@ Map<String, List<String>>? coachLogForTurn(Ref ref) =>
 Proposal? coachSuggestionForTurn(Ref ref) => _forTurn(
     ref, 'coach_open_suggestion', () => ref.read(homeProposalProvider));
 
-/// [read], or null: the switch is off, no user's boxes are open, or the user's
-/// own logs are not back from a restore yet. Call it in one stretch with
+/// [read], or null: no user's boxes are open, or the user's own logs are not back
+/// from a restore yet. Call it in one stretch with
 /// `buildAiContext`, so that both speak of one user. A failure costs what it
 /// reads, never the message.
 T? _forTurn<T>(Ref ref, String name, T? Function() read) {
-  if (!CoachAthleteStateFlag.enabled) return null;
   try {
     final owner = HiveUserSession.currentOwnerFullId;
     if (owner == null || ref.read(authUserIdTokenProvider) != owner) return null;

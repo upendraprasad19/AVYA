@@ -16920,7 +16920,7 @@ concepts:
       enforced at merge.
     writers:
       - file: docs/blast_radius.yaml
-        line_range: 39-730
+        line_range: 39-729
         method: paths list (declaration order, first match wins)
         notes: |
           THE canonical writer. Exact-path rules must be declared ABOVE the
@@ -25763,8 +25763,8 @@ concepts:
     behavioral_test_path: test/contracts/coach_captains_log_behavioral_test.dart
     description: |
       AS6a, what the coach reads of the Captain's Log (plan
-      docs/plans/athlete-state-as6a-coach-reads-log.md; dark behind
-      enable_coach_athlete_state). The chat
+      docs/plans/athlete-state-as6a-coach-reads-log.md; on for everyone since
+      docs/plans/flip-coach-reads-log.md). The chat
       request's snapshot carries `captains_log`: entry title to its sentences,
       the ones of the screen, for training days, daily burn, lift progress and
       usual foods, known entries only. Nothing is stored and nothing is computed
@@ -25805,8 +25805,8 @@ concepts:
     behavioral_test_path: test/contracts/coach_captains_log_behavioral_test.dart
     description: |
       AS6b-1, what the coach knows of the open suggestion (plan
-      docs/plans/athlete-state-as6b1-open-suggestion.md; dark behind
-      enable_coach_athlete_state). The chat
+      docs/plans/athlete-state-as6b1-open-suggestion.md; on for everyone since
+      docs/plans/flip-coach-reads-log.md). The chat
       request's snapshot carries `open_suggestion`: the one Home shows
       (homeProposalProvider: the first open one, none after an answer of today),
       in the lines of its card. Nothing is stored, nothing is

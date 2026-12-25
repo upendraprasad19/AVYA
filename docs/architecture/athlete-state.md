@@ -110,7 +110,7 @@ Plan: `docs/plans/athlete-state-as1b4.md` (two review rounds and a confirmation 
 
 All bars above are proposals under the design's OQ-AS2 and go to the founder with AS2's screen.
 
-**Rule 25.** No server code computes any of the three facts, so there is no port. Since AS6a (dark) the coach is sent four entries of the Captain's Log as the finished sentences of its screen (`coachBlockOf`), the training days among them: one `test:` row in `docs/architecture/coach-one-rule.md`. The server's "days logged" (`getProgressSummary`, the weekly report) counts logged days, a different number. If the coach ever states good logging days from the server's own day builder, that needs a port.
+**Rule 25.** No server code computes any of the three facts, so there is no port. Since AS6a the coach is sent four entries of the Captain's Log as the finished sentences of its screen (`coachBlockOf`), the training days among them: one `test:` row in `docs/architecture/coach-one-rule.md`. The server's "days logged" (`getProgressSummary`, the weekly report) counts logged days, a different number. If the coach ever states good logging days from the server's own day builder, that needs a port.
 
 ## Training hour: the rule, its limits
 

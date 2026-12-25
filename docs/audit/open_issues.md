@@ -4892,15 +4892,15 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 ## OI-299 — No computed athlete-state digest: the coach has no deterministic multi-month view (weight trend, e1RM, sets per muscle, adherence, coverage, safety flags) to reason over
 
 - **Status**: OPEN
-- **Blocked on**: the switch-on of AS6a (coach half; the device half, the Captain's Log, is on for everyone since `docs/plans/flip-captains-log.md`) of `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, each with its own §4.12 ×2 plan review before code
+- **Blocked on**: the checks on a phone with the next app version, after the switch-on of the coach's half (`docs/plans/flip-coach-reads-log.md`; the device half, the Captain's Log, is on for everyone since `docs/plans/flip-captains-log.md`): a question about training days, one about the suggestion, the card under the answer at the largest text size, NOT NOW there and Home afterwards
 - **Verified**: 2026-10-03: the coach assembles history from 5 raw-row read tools in ≤ 3 rounds (`tool-loop.ts:70`) on a thinking-off model; weight is reported only as a first→last delta (`getProgressSummary.ts:149-157`); no tool reads sleep, steps, water, readiness or measurements.
 - **Identified**: 2026-10-03 · filed via mint_oi.sh from branch `coach-progress-review`
 - **Why**: an LLM eyeballing hundreds of rows is the wrong tool. The industry pattern (e.g. Google's Personal Health Agent: a data-science agent computes, a coach agent explains) is to compute trends deterministically and have the model explain them.
 - **Fix**: pure-TS `_shared/athlete_state/` (weight trend, e1RM and stall detection, logged sets per muscle (warm-ups are not recorded), adherence, nutrition, recovery, measurements, deterministic `safety_flags`), per-section coverage + confidence, golden persona fixtures; plus a read-only `getAthleteState` coach tool behind the code constant `ATHLETE_STATE_TOOL_ENABLED = false` (env `DISABLE_*` is a kill switch only). Landmark constants via a TS twin with a Dart↔TS parity test. Known data-quality caveat until OI-281 closes: cloud nutrition can hold deleted meals.
 - **Note (2026-10-11, L2b Landing A, ledger row L3-BOUNDS)**: the app now hides measurement values outside `kBodyMeasurementSpecs` at read time (`HealthReadService.measurementHistory`), but this function reads raw `body_measurements` cloud rows. L3's `measurements` section must apply the same table (a TS twin plus a Dart-to-TS parity test, as for the site list), or a value pushed from an older build would reach the athlete state that the app itself hides.
 - **Re-scope (2026-12-19, founder decision 11 of the design named in "Blocked on")**: the "Fix" above (a pure-TS `_shared/athlete_state/` over an RPC, and a `getAthleteState` tool) is WITHDRAWN. The athlete state is a pure Dart module on the device (design §3), shown on the Captain's Log screen (AS2), and reaches the coach as a compact snapshot block (AS6a) in place of the tool. The L3-BOUNDS note is met by reading measurements through `HealthReadService`, which already applies the bounds.
-- **AS6a** (the coach reads the Captain's Log): built dark behind `enable_coach_athlete_state` (2026-12-24, `docs/plans/athlete-state-as6a-coach-reads-log.md`); open: the deploy of `ai-proxy` (its own founder go), then the flip
-- **AS6b-1** (the coach knows the open suggestion; AS6b-1b: its card under the reply): built dark behind `enable_coach_athlete_state` (2026-12-24, `docs/plans/athlete-state-as6b1-open-suggestion.md`; the suggestions themselves are on, `docs/plans/flip-suggestions.md`); open: the deploy of `ai-proxy` (one founder go with AS6a's), then the flip
+- **AS6a** (the coach reads the Captain's Log): built 2026-12-24 (`docs/plans/athlete-state-as6a-coach-reads-log.md`), on for everyone since `docs/plans/flip-coach-reads-log.md`
+- **AS6b-1** (the coach knows the open suggestion; AS6b-1b: its card under the reply): built 2026-12-24 (`docs/plans/athlete-state-as6b1-open-suggestion.md`), on for everyone since `docs/plans/flip-coach-reads-log.md`
 
 ## OI-300 — Progress Review: a grounded, coach-generated multi-month review (new progress-review EF + progress_reviews table + Reports entry) replacing the Predictions row
 
@@ -7937,13 +7937,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: no ref line on stdin means nothing is pushed: leave with 0 before any check. A test with an empty stdin.
 - **Tier**: S (one hook).
 
-## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (built; three deploys and the app's half wait)
+## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (built; deploys wait)
 
 - **Status**: OPEN
-- **Blocked on**: the founder's go for the three deploys of `docs/plans/flip-coach-server.md` (`weekly-report`, `rolling-context`, `ai-proxy`) and its checks with the real model; then the app's half
+- **Blocked on**: the founder's go for the three deploys of `docs/plans/flip-coach-server.md` (`weekly-report`, `rolling-context`, `ai-proxy`) and its checks with the real model
 - **Verified**: 2026-12-24, by building it; the server's switches are deleted, nothing of it runs live before the deploys
 - **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
-- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a (what the night deletes) is live since 2026-12-24 (OI-398). AS6b-2b (the summary that carries on) and AS6b-3 (the weekly report beside the 7 days before) have no switch any more and go live with their deploys. AS6b-1 and AS6b-1b (the coach knows the open suggestion, its card under the reply) are on `main`, dark in the app until `docs/plans/flip-coach-reads-log.md`
+- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a (what the night deletes) is live since 2026-12-24 (OI-398). AS6b-2b (the summary that carries on) and AS6b-3 (the weekly report beside the 7 days before) have no switch any more and go live with their deploys. AS6b-1 (the coach knows the open suggestion) and AS6b-1b (its card under the reply): on for everyone since `docs/plans/flip-coach-reads-log.md`
 - **Tier**: L (Edge Functions, prompts)
 
 ## OI-740 — A meal deleted or taken back comes to life again when the answer to its push was lost
