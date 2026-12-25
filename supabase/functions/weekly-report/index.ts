@@ -23,6 +23,7 @@ import {
   adherencePctForTone, NOT_SET_TEXT, progressLines, storedNumberText, storedWordText, weekAdherenceText,
   weekWorkoutLines, workoutSummaryOf,
 } from "./week_facts.ts";
+import { briefHeadline, weekBeforeLine, withOwnLines } from "./own_lines.ts";
 import { proteinBeforeText, sessionsBeforeText, weekReads } from "./week_before.ts";
 import {
   asAuthoredPrompt, sanitizeIdentifier
@@ -67,6 +68,11 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+/** The model gave no report: the app asks to try again, and the callers store and count nothing. */
+function emptyAnswer(): Response {
+  return jsonResponse({ error: "Empty response from AI. Please try again." }, 502);
 }
 
 serve(async (req: Request) => {
@@ -338,7 +344,7 @@ serve(async (req: Request) => {
     const nutritionReads =
       weeklyNutritionReadsOf({ data: nutritionLogs, error: nutritionError }, { data: userProfile, error: profileError });
     const proteinBefore = proteinBeforeText(nutritionReads, now);
-    const nutrition = weeklyNutritionBlock(nutritionReads, weekDates, todayStr, proteinBefore);
+    const nutrition = weeklyNutritionBlock(nutritionReads, weekDates, todayStr);
 
     // ── Aggregate workout data ─────────────────────────────────
     const workouts = workoutLogs ?? [];
@@ -421,18 +427,6 @@ serve(async (req: Request) => {
       },
     });
 
-    // Compute today's date in IST for the brief header
-    const istDate = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-    const briefDate = istDate.toLocaleDateString("en-IN", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    });
-
-    // AS6b-3: only when one of the two lines below holds a number of the 7 days before.
-    const weekBeforeRule = sessionsBefore === "" && proteinBefore === "" ? "" : `
-- "The 7 days before" are the 7 days BEFORE the 7 days this report covers. Call them that; "last week" in this report is the report's own 7 days. Give the number in the brackets beside the report's own and do not judge the difference; neither it nor a session missed in those days is a risk factor. Volume and top lift have no number for the 7 days before.`;
-
     const systemPrompt = `${captainManual()}
 
 You are delivering the SUNDAY STRATEGIC BRIEF — the user's weekly briefing.
@@ -440,17 +434,18 @@ This is a mission debrief and forward order, not a cheerleading session.
 
 RESPONSE FORMAT (plain text, no markdown headings, no bullet symbols — use em-dash where lists are needed):
 
-1. HEADER LINE: "Sunday brief — ${briefDate}. Stand to."
-2. LAST WEEK VERDICT (3-4 lines):
+No header line: a headline with the date is added above your text. Begin with the verdict.
+
+1. LAST WEEK VERDICT (3-4 lines):
    — Sessions: the Planned sessions completed line, as written. [One-word verdict: Solid / Acceptable / Below standard / Absent; when none were planned or it is unavailable, give no verdict and say so]
    — Volume: the Total sets completed line, as written (the user data holds no earlier week of sets to compare with)
    — Top lift: best exercise result this week (exercise name, weight, reps)
    — Nutrition: protein average vs target. Mention fiber if relevant.
-3. THIS WEEK MISSION (3-4 lines):
+2. THIS WEEK MISSION (3-4 lines):
    — Sessions scheduled: the Plan days per week line, as written (when it says not set, say so)
    — Risk factors: only a pattern the user data below shows (planned sessions missed, a nutrition gap, a weight trend against the goal); none shown, say none
    — One specific focus point for the coming week
-4. CLOSING: one of — "Carry on." / "Stand to." / "Eyes on the numbers." — match to tone
+3. CLOSING: one of — "Carry on." / "Eyes on the numbers." — match to tone
 
 ${toneInstruction}
 
@@ -458,7 +453,7 @@ HARD RULES:
 - No exclamation marks. Period.
 - No cheap praise ("great job", "amazing", "you crushed it").
 - No performative empathy ("I know it's been tough").
-- Every number you cite must come from the user data injected below. If a data point is missing, say "no data" — do not invent.${weekBeforeRule}
+- Every number you cite must come from the user data injected below. If a data point is missing, say "no data" — do not invent.
 - Total output: 8-12 lines. Tight. The user reads this in 30 seconds, not 3 minutes.
 - DO NOT wrap in JSON. DO NOT use markdown. Plain briefing text only.`;
 
@@ -514,7 +509,7 @@ ${nutrition.weekSection}
 
 **THIS WEEK'S WORKOUTS:**
 ${weekWorkoutLines(weekFacts).join("\n")}
-- Planned sessions completed: ${weekAdherenceText(adherence)}${sessionsBefore}
+- Planned sessions completed: ${weekAdherenceText(adherence)}
 - Plan days per week: ${storedNumberText(userProfile?.days_per_week, "", profileFailed)}
 
 **WEIGHT TREND:**
@@ -563,10 +558,7 @@ ${progressLines(userProgress, progressFailed, weekLine).join("\n")}`;
         undefined,
         attemptStatuses,
       );
-      return jsonResponse(
-        { error: "Empty response from AI. Please try again." },
-        502,
-      );
+      return emptyAnswer();
     }
 
     // ── Parse AI response as JSON ──────────────────────────────
@@ -611,6 +603,14 @@ ${progressLines(userProgress, progressFailed, weekLine).join("\n")}`;
 
     // ── Override compliance_percent with computed value if AI hallucinated ──
     report.compliance_percent = nutrition.compliancePercent;
+
+    // The headline and the 7 days before are the code's own words (own_lines.ts says why).
+    report.summary = withOwnLines(report.summary, briefHeadline(now), weekBeforeLine(sessionsBefore, proteinBefore, now));
+    // An answer with no report in it is an empty one: not stored, and the free report is not used up.
+    if (report.summary === "") {
+      console.error("[weekly-report] the answer held no report: nothing stored");
+      return emptyAnswer();
+    }
 
     // ── Log interaction ────────────────────────────────────────
     const { data: snapshotData } = await supabase

@@ -1,9 +1,9 @@
-// weekly-report/week_before.ts: AS6b-3 (plan docs/plans/athlete-state-as6b3-week-before.md).
+// weekly-report/week_before.ts: AS6b-3 (plans docs/plans/athlete-state-as6b3-week-before.md, weekly-report-line-by-code.md).
 //
 // Two numbers of the 7 IST dates before the report's window, by the rules the window itself is counted by: planned
-// sessions completed (`workoutAdherence`) and average protein over complete days (`nutritionWindow`). Each goes into
-// the line that already holds this window's number. Pure: the handler widens its two reads (`weekReads`) and passes
-// what they returned.
+// sessions completed (`workoutAdherence`) and average protein over complete days (`nutritionWindow`). The model never
+// sees them: own_lines.ts puts them into its finished text (OI-754). Pure: the handler widens its two reads
+// (`weekReads`) and passes what they returned.
 
 import { type Adherence, type CloudDay, workoutAdherence } from "../_shared/adherence.ts";
 import { istDatesEnding } from "../_shared/exercise_day.ts";
@@ -32,7 +32,7 @@ function orNothing(what: string, text: () => string): string {
 }
 
 /**
- * " (the 7 days before: 3 of 4)" or "". The earlier window is the 14 dates less this window's 7, both counted by the
+ * "3 of 4 planned sessions completed" or "". The earlier window is the 14 dates less this window's 7, both counted by the
  * app's rule up to TODAY: that rule leaves out an unfinished last day, so asking it for the earlier window directly
  * would drop a session missed on that window's last day.
  */
@@ -58,10 +58,10 @@ function sessionsText(
   const completed = both.completed - thisWeek.completed;
   // A break or an illness is not "up from 0".
   if (completed < 1) return "";
-  return ` (the 7 days before: ${completed} of ${both.planned - thisWeek.planned})`;
+  return `${completed} of ${both.planned - thisWeek.planned} planned sessions completed`;
 }
 
-/** " (the 7 days before: 96g over 5 complete days)" or "". */
+/** "96g protein a day on average over 5 full days" or "": "full" is the app's word for a complete day. */
 export function proteinBeforeText(
   reads: { nutritionRows: ReadonlyArray<unknown> | null; targetHistory: unknown; profileFailed: boolean },
   now: Date,
@@ -83,5 +83,5 @@ function proteinText(
     before === null || before.protein === null || before.days < PROTEIN_MIN_DAYS ||
     (averages(dates[7], dates[13])?.days ?? 0) < PROTEIN_MIN_DAYS
   ) return "";
-  return ` (the 7 days before: ${Math.round(before.protein)}g over ${before.days} complete days)`;
+  return `${Math.round(before.protein)}g protein a day on average over ${before.days} full days`;
 }

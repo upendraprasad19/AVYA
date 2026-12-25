@@ -8013,3 +8013,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Where** (read 2026-12-25; read again before the change): `sync_community.dart` `_projectCustomExercise` (`name`, `notes`); `sync_workout.dart` the `workout_name` of a workout log and of a planned day, the `exercise_name` of a logged exercise and of its sets, the name of a template at its push and at its delete, the `exercise_name` of a template's exercises; `sync_health.dart` (`notes` of a weigh-in and of a night); `measurement_push_rules.dart` (`notes`). To be read too: the profile snapshot, the notification inbox, the coach's chat. The old meal sync behind `disable_nutrition_slot_sync` has it as well (`sync_nutrition.dart`, `food_name`): it stays word for word while it is the way back.
 - **Fix, two parts that belong together**: (1) one place instead of some twelve: every request to Supabase passes the client that `SupabaseService` gives the library (`httpClient:`, today `RequestGate`). A small client around it that looks for `\u0000` and lone `\ud…` in a JSON body and, only when there is one, sends `pgSafeJson` of it (`lib/core/utils/pg_text.dart`); every other body stays byte for byte. (2) The names that are a row's identity: `WorkoutWriteService.exlogKey(date, name)` is a hash of the name, so a cleaned name in the cloud comes back under another key and the exercise stands on the phone twice. The key must be made from the cleaned name, and a row already stored under the old key moved (`exlog_key_migrator.dart` does that kind of move). Without (2), (1) must not ship.
 - **Tier**: L (sync)
+
+## OI-754 — The weekly report judges the week before, or leaves it out, when the model is only asked not to
+
+- **Status**: OPEN
+- **Blocked on**: the deploy of `weekly-report`, which needs the founder's go (branch `weekly-report-line-by-code`)
+- **Verified**: 2026-12-25, live (`weekly-report` v66), four reports of test accounts: three as planned; the fourth, after a worse week, wrote "Protein intake trending down" and "Stabilize protein intake at 100g" (100 g was the earlier week's average, no target), and left out the sessions of the 7 days before. Every number it did give was right
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `weekly-report-line-by-code`
+- **Found**: the check after the deploy of 2026-12-25 23:31 IST
+- **What happens**: a PRO user reads a trend made of two weeks, which our rule forbids, and may take an old average for a target. No wrong number. And the headline, whose date the model was asked to copy, came without its weekday or with another day or month.
+- **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
+- **Tier**: L (Edge Function)

@@ -292,8 +292,8 @@ resolved:
     flip_review_record: docs/plan-reviews/flip-coach-server.md
     note: >
       The constant, its kill switch and the 7-date arm of weekReads are deleted: the weekly report puts planned
-      sessions and average protein beside the 7 days before. Live with the deploy of weekly-report (own founder go)
-      and four reports read.
+      sessions and average protein beside the 7 days before. Live since 2026-12-25 (v66), four reports read; since
+      OI-754 the code writes them as one line of its own, after a deploy of its own.
   # ── Captain's Log, the Progress Review's server half, FLIPPED by deletion (plan docs/plans/flip-progress-review-server.md) ──
   - flag: PROGRESS_REVIEW_BUILT
     branch: as6c-progress-review-server

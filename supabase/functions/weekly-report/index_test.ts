@@ -21,7 +21,7 @@
 // Run:
 //   deno test --no-check --allow-all --node-modules-dir=none supabase/functions/weekly-report/
 
-import { assert } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 
 const source = Deno.readTextFileSync(
   new URL("./index.ts", import.meta.url),
@@ -78,10 +78,15 @@ Deno.test(
     );
 
     const reportIdx = block.indexOf("reportGeminiExhaustion(");
-    const jsonResponseIdx = block.indexOf("jsonResponse(");
+    const answerIdx = block.indexOf("return emptyAnswer();");
     assert(
-      reportIdx >= 0 && jsonResponseIdx >= 0 && reportIdx < jsonResponseIdx,
-      "the alert must fire BEFORE the 502 jsonResponse is returned",
+      reportIdx >= 0 && answerIdx >= 0 && reportIdx < answerIdx,
+      "the alert must fire BEFORE the 502 is returned",
+    );
+    assertEquals(
+      source.split('return jsonResponse({ error: "Empty response from AI. Please try again." }, 502);').length,
+      2,
+      "emptyAnswer() is the 502",
     );
   },
 );
