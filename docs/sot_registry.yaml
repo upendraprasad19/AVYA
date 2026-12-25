@@ -8192,6 +8192,8 @@ concepts:
   - concept: sleep_logs
     domain: health
     behavioral_test_path: test/contracts/sleep_logs_behavioral_test.dart
+    additional_tests:
+      - test/contracts/sleep_row_hours_parity_test.dart  # OI-727: the row rule, app and server over one fixture
     description: |
       Sleep entries stored per-day as sleep_log_<YYYY-MM-DD> in healthBox.
       A legacy list key 'sleep_logs' also exists (chat-logged path via
@@ -8260,6 +8262,25 @@ concepts:
           One night by the row of its IST day, by the same row rule
           (`sleepHoursOfRow`). Read by Profile's biometricProvider and the
           readiness sheet. Test: sleep_logs_behavioral_test.dart.
+      - file: supabase/functions/_shared/sleep_row.ts
+        line_range: 6-13
+        method: sleepHoursOfRow
+        semantic: latest
+        fields_read: [sleep_hours, duration_hrs]
+        notes: |
+          The server's port of the same row rule (rule 25, OI-727), for the
+          cloud row i-see-you-callout reads. Pinned with the app's function by
+          _shared/testdata/sleep_row_fixture.json (sleep_row_test.ts and
+          sleep_row_hours_parity_test.dart).
+      - file: supabase/functions/i-see-you-callout/pr_moment.ts
+        line_range: 1-9999
+        method: sleepHoursReader
+        semantic: latest
+        fields_read: [user_id, date, duration_hrs]
+        notes: |
+          The one server reader that states a night's hours (the evening
+          message about a record after a night under 6 hours). Test:
+          pr_moment_test.ts.
       - file: lib/features/nutrition/repositories/nutrition_repository.dart
         line_range: 312-361
         method: getSleepStats
@@ -22460,10 +22481,10 @@ concepts:
         notes: Called from pr-detection/index.ts before the preference and dedup gates; an unvalued row is counted by cause, never pushed.
       - file: supabase/functions/i-see-you-callout/pr_moment.ts
         line_range: 1-9999
-        method: prAfterBadSleep / sleepRowDateOf / sleepHoursOf
+        method: prAfterBadSleep / sleepRowDateOf / sleepHoursReader
         semantic: derived
-        fields_read: [via loadExerciseValues; logs.day, logs.nameKey, logs.text; sleep_logs.duration_hrs via the caller's SleepHoursOn]
-        notes: B-pass seat B (2, 3, 6) and C (1, 3) — the sleep check first, then the value; the night is the one before the row's RESOLVED workout day (the sleep_logs row dated that day, OI-595), and the name and value come from the same row; a null sleep duration is no log.
+        fields_read: [via loadExerciseValues; logs.day, logs.nameKey, logs.text; sleep_logs.duration_hrs via sleepHoursReader]
+        notes: B-pass seat B (2, 3, 6) and C (1, 3) — the sleep check first, then the value; the night is the one before the row's RESOLVED workout day (the sleep_logs row dated that day, OI-595), and the name and value come from the same row; the hours by the app's row rule (_shared/sleep_row.ts, OI-727): a blank, a 0 or more than 24 is no night.
     cloud:
       table: workout_log_exercises
       columns: [id, workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, logging_type, duration_seconds, distance_km, is_pr]
@@ -22582,8 +22603,8 @@ concepts:
       - supabase/functions/_shared/review_safety_test.ts
     description: |
       AS6c (OI-300; plan docs/plans/athlete-state-as6c-progress-review-server.md). The stored Progress Reviews: one for
-      life for a free user, one per IST month for a PRO user (UNIQUE user_id, period_key). BUILT SWITCHED OFF:
-      progress-review/index.ts PROGRESS_REVIEW_BUILT = false. The app sends typed findings (contract.ts); the server
+      life for a free user, one per IST month for a PRO user (UNIQUE user_id, period_key). Switched on in the code by
+      docs/plans/flip-progress-review-server.md, live with its deploy; off switch DISABLE_PROGRESS_REVIEW (env). The app sends typed findings (contract.ts); the server
       orders them and writes our own sentences; no AI model. Safety is judged before the stored review is read: by the
       flags the app sends and by serverSafety (AS6d-1), which asks reviewSafetyFlags, the app's rule
       (lib/features/profile/services/review_safety.dart, port _shared/review_safety.ts, one fixture), about the server's
@@ -22614,7 +22635,7 @@ concepts:
     cloud:
       table: progress_reviews
       columns: [id, user_id, period_key, review, created_at]
-      also_reads: "user_profile (date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal) and weight_logs (date, weight_kg), in serverSafety"
+      also_reads: "user_profile (date_of_birth, height_cm, current_weight_kg, target_weight_kg, primary_goal, goal_changed_at) and weight_logs (date, weight_kg), in serverSafety"
     sync_methods: []
     restore_methods: []
     class_constraints: |

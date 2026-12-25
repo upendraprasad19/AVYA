@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 import { addDaysToKey } from "../_shared/schedule_rows.ts";
-import { type Deps, handle, periodKeyOf, PROGRESS_REVIEW_BUILT, serverSafety } from "./index.ts";
+import { type Deps, handle, periodKeyOf, serverSafety } from "./index.ts";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 
@@ -47,7 +47,7 @@ function world(w: World = {}) {
         gte: (k: string, v: string) => (assertEquals(k, "date"), from = v, q),
         lte: (k: string, v: string) => (assertEquals(k, "date"), to = v, q),
         order: (k: string, o: unknown) => (assertEquals([k, o], ["created_at", { ascending: false }]), newest = true, q),
-        limit: () => {
+        limit: (most: number) => {
           calls.push(`read ${table}`);
           if (table === "user_profile" || table === "weight_logs") {
             if (table === "weight_logs") range.push(from, to);
@@ -59,6 +59,7 @@ function world(w: World = {}) {
             return Promise.resolve({
               data: all
                 .filter((r) => r.user_id === filters.user_id && (r.date === undefined || (r.date >= from && r.date <= to)))
+                .slice(0, most)
                 .map((r) => Object.fromEntries(columns.map((c) => [c, r[c]]))),
               error: null,
             });
@@ -115,7 +116,6 @@ async function call(w: ReturnType<typeof world>, send: unknown, over: Partial<De
     }),
     {
       client: w.client,
-      built: true,
       safety: () => Promise.resolve("clear" as const),
       now: () => new Date("2026-12-24T10:00:00Z"),
       log: (l) => log.push(l),
@@ -129,13 +129,15 @@ async function call(w: ReturnType<typeof world>, send: unknown, over: Partial<De
 }
 const wrote = (w: ReturnType<typeof world>) => w.calls.includes("write progress_reviews");
 
-Deno.test("as shipped: off for everybody", async () => {
-  assertEquals(PROGRESS_REVIEW_BUILT, false);
-  const w = world();
-  const r = await call(w, body(), { built: undefined });
-  assertEquals([r.status, r.json], [200, { status: "disabled" }]);
-  assertEquals(w.calls, ["getUser tok"], "the token first, then nothing");
-});
+/** With the off switch of the environment set to `value`. */
+async function withSwitch<T>(value: string, run: () => Promise<T>): Promise<T> {
+  Deno.env.set("DISABLE_PROGRESS_REVIEW", value);
+  try {
+    return await run();
+  } finally {
+    Deno.env.delete("DISABLE_PROGRESS_REVIEW");
+  }
+}
 
 const TODAY = "2026-12-24";
 const on = (date: string, weight_kg: unknown, user_id = USER) => ({ user_id, date, weight_kg });
@@ -157,6 +159,11 @@ Deno.test("the real safety check: the user's own profile and weigh-ins of 28 day
   assertEquals(await thin(TODAY, "somebody else"), "clear");
   assertEquals(await says({ profile: { ...PROFILE, user_id: "somebody else" } }), "unknown");
   assertEquals(await says({ weights: [on("2026-12-10", 84), on("2026-12-20", 80)] }), "flagged", "lost 4 kg in ten days");
+  // One a day fills the window: the last of all 28 counts too.
+  const daily = Array.from({ length: 28 }, (_, i) => on(addDaysToKey("2026-11-27", i), i === 27 ? 80 : 84));
+  assertEquals([await says({ weights: daily.slice(0, 27) }), await says({ weights: daily })], ["clear", "flagged"]);
+  // A target weight says nothing about somebody who wants to gain.
+  assertEquals(await says({ profile: { ...PROFILE, target_weight_kg: 50, primary_goal: "build_muscle" } }), "clear");
   const w = world();
   await serverSafety(USER, w.client, TODAY);
   assertEquals(w.range, ["2026-11-27", TODAY]);
@@ -212,13 +219,15 @@ Deno.test("a safety read that fails is no review at all, not a thin one", async 
 });
 
 Deno.test("the off switch of the environment", async () => {
-  Deno.env.set("DISABLE_PROGRESS_REVIEW", "true");
-  try {
-    assertEquals((await call(world(), body())).json, { status: "disabled" });
-    Deno.env.set("DISABLE_PROGRESS_REVIEW", "1");
-    assertEquals((await call(world(), body())).json.status, "ready");
-  } finally {
-    Deno.env.delete("DISABLE_PROGRESS_REVIEW");
+  for (const send of [body(), ask("status")]) {
+    const w = world();
+    const r = await withSwitch("true", () => call(w, send));
+    assertEquals([r.status, r.json], [200, { status: "disabled" }]);
+    assertEquals(w.calls, ["getUser tok"], "the token first, then nothing");
+  }
+  assertEquals((await withSwitch("true", () => call(world({ user: null }), body()))).status, 401);
+  for (const other of ["1", "True", "", "true "]) {
+    assertEquals((await withSwitch(other, () => call(world(), body()))).json.status, "ready", other);
   }
 });
 
@@ -338,11 +347,15 @@ Deno.test("the size of the body: 10,000 characters, and a huge one is not read",
   let read = false;
   const req = new Request("http://x", { method: "POST", headers: { Authorization: "Bearer t", "Content-Length": "40001" }, body: json });
   req.text = () => (read = true, Promise.resolve(json));
-  const res = await handle(req, { client: world().client, built: true, log: () => {} });
+  const res = await handle(req, { client: world().client, log: () => {} });
   assertEquals([res.status, read], [400, false]);
-  // Switched off, no body is read.
-  assertEquals((await handle(req, { client: world().client, log: () => {} })).status, 200);
+  // Switched off, a body of any size is not read; switched on, this one is.
+  const small = new Request("http://x", { method: "POST", headers: { Authorization: "Bearer t" }, body: json });
+  small.text = () => (read = true, Promise.resolve(json));
+  assertEquals((await withSwitch("true", () => handle(small, { client: world().client, log: () => {} }))).status, 200);
   assertEquals(read, false);
+  await handle(small, { client: world().client, log: () => {} });
+  assertEquals(read, true);
 });
 
 Deno.test("notes alone are not a review, and use nothing up", async () => {
@@ -368,7 +381,7 @@ Deno.test("a failed read, a failed write, or no row after it: 500, never a revie
   assertEquals(wrote(w), false, "nothing is stored when the look at the stored one failed");
 });
 
-Deno.test("the log holds codes and counts, never a user, a name or a value", async () => {
+Deno.test("the log holds outcomes and counts, never a user, a name, a value or what a finding says", async () => {
   const lines = [
     (await call(world(), body())).log,
     (await call(world(), body({ safety_flags: ["underweight_now"] }))).log,
@@ -377,9 +390,9 @@ Deno.test("the log holds codes and counts, never a user, a name or a value", asy
   ];
   for (const line of lines) {
     assertEquals(line.split("\n").length, 1);
-    for (const secret of [USER, "Secret", "61.7", "66.7", "2027-03-01", "underweight", "tok"]) assert(!line.includes(secret), line);
+    for (const secret of [USER, "Secret", "61.7", "66.7", "2027-03-01", "underweight", "tok", "lift_up", "goal_"]) assert(!line.includes(secret), line);
   }
-  assert(lines[0].includes('"codes":["lift_up","goal_on_track"]') && lines[0].includes('"outcome":"stored"'), lines[0]);
+  assert(lines[0].includes('"findings":2') && lines[0].includes('"outcome":"stored"'), lines[0]);
   assert(lines[0].includes('"dropped":{"bad_value":0') && lines[0].includes('"period":"free"'), lines[0]);
   assert(lines[0].includes('"reduced":false,"flags":0') && lines[1].includes('"reduced":true,"flags":1'), lines[1]);
   assert(/"request_id":"[0-9a-f]{8}"/.test(lines[0]), lines[0]);
@@ -462,8 +475,8 @@ Deno.test("the answers the app's test reads are the ones given here", async () =
     await call(w, ask("free_review", { findings: [LIFT, { code: "training_days", values: { days: [1, 4] } }, { code: "weight_steady", values: {} }] }));
     return w.rows.map((row) => ({ ...row, created_at: free }));
   };
-  const cases: [string, World, unknown, (Partial<Deps> & { method?: string })?][] = [
-    ["switched off", {}, ask("status"), { built: false }],
+  const cases: [string, World, unknown, { method?: string; off?: true }?][] = [
+    ["switched off", {}, ask("status"), { off: true }],
     ["stands: free, nothing written", {}, ask("status")],
     ["stands: free, written", { rows: await stored(false) }, ask("status")],
     ["stands: PRO, nothing written", { pro: true }, ask("status")],
@@ -489,8 +502,9 @@ Deno.test("the answers the app's test reads are the ones given here", async () =
     ["the store fails", { readError: { code: "57014" } }, ask("status")],
   ];
   const given = [];
-  for (const [name, w, send, deps] of cases) {
-    const r = await call(world(w), send, deps);
+  for (const [name, w, send, { off, ...over } = {}] of cases) {
+    const once = () => call(world(w), send, over);
+    const r = await (off ? withSwitch("true", once) : once());
     if (r.json.request_id) r.json.request_id = "00000000";
     given.push({ name, status: r.status, body: r.json });
   }

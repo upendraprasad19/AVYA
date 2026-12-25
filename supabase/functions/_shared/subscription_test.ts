@@ -322,7 +322,7 @@ interface ProRec {
   maybeSingleCalled: boolean;
 }
 
-type ProFail = "error" | "error_no_message" | "error_empty" | "throw" | "null_data" | "object_data";
+type ProFail = "error" | "error_no_message" | "error_empty" | "error_on_the_way" | "throw" | "throw_text" | "null_data" | "object_data";
 
 function makeProClient(rows: ProRow[], rec: ProRec, failWith?: ProFail) {
   return {
@@ -379,10 +379,16 @@ function makeProClient(rows: ProRow[], rec: ProRec, failWith?: ProFail) {
           return Promise.resolve({ data: m[0] ?? null, error: null });
         },
         then(res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) {
-          if (failWith === "throw") return Promise.reject(new Error("transport reset")).then(res, rej);
+          if (failWith === "throw") return Promise.reject(new TypeError(`fetch failed: https://x/subscriptions?user_id=eq.${U}`)).then(res, rej);
           if (failWith === "error") return Promise.resolve({ data: null, error: { code: "57014", message: "boom" } }).then(res, rej);
           if (failWith === "error_no_message") return Promise.resolve({ data: null, error: { code: "57014" } }).then(res, rej);
           if (failWith === "error_empty") return Promise.resolve({ data: null, error: {} }).then(res, rej);
+          // What the client makes of a request that never arrived.
+          if (failWith === "error_on_the_way") {
+            const message = `TypeError: error sending request for url (https://x/rest/v1/subscriptions?user_id=eq.${U})`;
+            return Promise.resolve({ data: null, error: { message, code: "" } }).then(res, rej);
+          }
+          if (failWith === "throw_text") return Promise.reject(`no way to user_id=eq.${U}`).then(res, rej);
           if (failWith === "null_data") return Promise.resolve({ data: null, error: null }).then(res, rej);
           if (failWith === "object_data") return Promise.resolve({ data: { user_id: "x" }, error: null }).then(res, rej);
           return Promise.resolve({ data: evaluate().map((r) => ({ user_id: r.user_id })), error: null }).then(res, rej);
@@ -485,21 +491,25 @@ Deno.test("readProState: zero matching rows -> free (only when the read SUCCEEDE
 });
 
 Deno.test("readProState: a populated error is unknown, with or without a message, and logs a code (no user id)", async () => {
-  for (const mode of ["error", "error_no_message", "error_empty"] as const) {
+  const said = { error: "57014", error_no_message: "57014", error_empty: "no_code", error_on_the_way: "TypeError" };
+  for (const mode of ["error", "error_no_message", "error_empty", "error_on_the_way"] as const) {
     const { result, logs } = await quiet(() =>
       readProState(makeProClient([row("2026-11-01T00:00:00.000Z")], newProRec(), mode), U, NOW)
     );
     assertEquals(result, "unknown", mode);
     assertEquals(logs.length, 1, mode);
-    assertEquals(logs[0].includes(U), false, "the log line must not carry the user id");
+    assertEquals(logs[0], `[subscription] readProState failed: ${said[mode]}`, "the code or the kind, and no user id");
   }
 });
 
-Deno.test("readProState: a thrown rejection is unknown", async () => {
-  const { result } = await quiet(() =>
+Deno.test("readProState: a thrown rejection is unknown, and its message, which holds the user id, is not printed", async () => {
+  const { result, logs } = await quiet(() =>
     readProState(makeProClient([row("2026-11-01T00:00:00.000Z")], newProRec(), "throw"), U, NOW)
   );
   assertEquals(result, "unknown");
+  assertEquals(logs, ["[subscription] readProState threw: TypeError"]);
+  const text = await quiet(() => readProState(makeProClient([], newProRec(), "throw_text"), U, NOW));
+  assertEquals([text.result, text.logs], ["unknown", ["[subscription] readProState threw: unknown"]]);
 });
 
 Deno.test("readProState: data that is not an array is unknown, never free", async () => {
