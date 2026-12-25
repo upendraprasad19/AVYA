@@ -579,7 +579,7 @@ extension SyncServiceCommunity on SyncService {
     return <String, dynamic>{
       'id': src['id'],
       'user_id': userId,
-      if (src['name'] != null) 'name': src['name'],
+      if (src['name'] != null) 'name': pgSafeJson(src['name']),
       // Programme step 6a (switch `disable_custom_food_unknown_values`, removal
       // OI-586): the five per-100 g values and the four serving values go
       // whenever the row HAS the key, a null included, so a blank saved over a
@@ -591,7 +591,7 @@ extension SyncServiceCommunity on SyncService {
             (src[k] != null || SyncFlags.customFoodUnknownValuesEnabled))
           k: src[k],
       if (src['standard_serving_desc'] != null)
-        'standard_serving_desc': src['standard_serving_desc'],
+        'standard_serving_desc': pgSafeJson(src['standard_serving_desc']),
       if (src['standard_serving_g'] != null)
         'standard_serving_g': src['standard_serving_g'],
       // Programme step 6b (switch `disable_custom_food_unit`): the serving's

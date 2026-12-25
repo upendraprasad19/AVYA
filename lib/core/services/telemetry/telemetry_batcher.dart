@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:uuid/uuid.dart';
 
 import '../../utils/ist_date.dart';
+import '../../utils/pg_text.dart';
 import 'telemetry_event_kinds.dart';
 
 /// Holds telemetry rows in Hive and sends them as ONE insert per batch.
@@ -116,11 +117,11 @@ class TelemetryBatcher {
       state.entries.add(_entry(
         uid: owner,
         kind: kind,
-        opType: _cut(clean(opType), 64),
-        errorCode: _cut(clean(errorCode), 64),
-        message: message == null ? null : _cut(clean(message), 2000),
+        opType: cutText(clean(opType), 64),
+        errorCode: cutText(clean(errorCode), 64),
+        message: message == null ? null : cutText(clean(message), 2000),
         retryCount: retryCount.clamp(0, 1000),
-        clientVersion: _cut(clientVersion, 32),
+        clientVersion: cutText(clientVersion, 32),
         platform: platform,
         at: now,
       ));
@@ -398,13 +399,6 @@ class TelemetryBatcher {
           k: e[k],
         'user_id': e['uid'],
       };
-
-  /// At most [max] code units, never half a surrogate pair.
-  static String _cut(String text, int max) {
-    if (text.length <= max) return text;
-    final last = text.codeUnitAt(max - 1);
-    return text.substring(0, last >= 0xD800 && last <= 0xDBFF ? max - 1 : max);
-  }
 
   _State _read() => _State.from(box().get(storageKey));
 

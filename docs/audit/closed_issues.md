@@ -9034,3 +9034,28 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Fix**: add `cache-dependency-path` to that step, listing the present Gradle patterns plus `pubspec.lock`, so a plugin bump makes a new cache. Proof: the first run on `main` saves a new cache, and a later run's log downloads nothing from `io/ktor`. It lowers the number of requests to Maven Central; it cannot rule out a 429 on the run that fills a new cache.
 - **Tier**: S (one CI step; no app code).
 - **Closed by**: not the fix above: with it a new key starts from nothing and fetches 3 GB from the server that refuses. Two steps of `actions/cache` take setup-java's place: `pubspec.lock` is in the key, a new key starts from the newest copy, `main` alone saves (plan `docs/plans/oi722-gradle-cache.md`, test `test/contracts/ci_gradle_cache_test.dart`). A trial on GitHub: from the old copy a build fetches 130 files, from the new one none.
+
+## OI-740 — A meal deleted or taken back comes to life again when the answer to its push was lost
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-24, by running it on the two-device harness of `test/sync/` with a remote that stores the put and then throws: 400 kcal are back on BOTH devices, for LOG AGAIN with UNDO and for an ordinary log followed by a delete alike. Not seen live
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `meal-history-by-day`
+- **Found**: the code review of PR 637 (`docs/reviews/dc7c2aa9f-review.md`, finding 4)
+- **Symptom**: a meal the user deleted (or took back with UNDO) is there again after the next sync, on every device. It needs the server to have stored the push while its answer never arrived (`kNslotRpcTimeout`, 10 s, or the connection dropped), and the delete before the next successful pass. LOG AGAIN with UNDO makes "log, push, remove" more common.
+- **Cause**: `NslotEngine._pushSlot` (`lib/core/services/sync/nutrition_slot_engine.dart`) writes the ledger only from an answer. After a lost one the ledger does not know the entry; the next put or pull finds it in the cloud row, not on the device and not in the base, which the merge reads as "new from another device".
+- **Fix** (the plan chooses): remember the entry ids and signatures about to be sent BEFORE the RPC, durably, and let the merge treat a cloud entry that is in that set and gone locally as deleted here. The tests: the lost answer, then a delete; the delete while the put is out; a real other device adding a meal at the same time (it must stay).
+- **Tier**: L (sync).
+- **Closed**: 2026-12-25, branch `meal-sync-lost-answer` (diagnose `c740e2`, plan `docs/plans/meal-sync-lost-answer.md`). What is sent is noted on the ledger slot before the request; where the cloud holds exactly that, it is the merge base. The mirror was worse and is fixed with it: a meal taken back with UNDO after a delete whose answer was lost went again on every phone.
+
+## OI-741 — A broken character in a food's name keeps that meal from being backed up
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-24, from the code only (`NslotEngine.buildPayload` sends `food_name` trimmed but not cleaned); what Postgres refuses was not run. Not seen live
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `food-amount-text`
+- **Found**: the code review of PR 641 (`docs/reviews/c950e1841-review.md`, finding 6)
+- **Symptom**: a food whose name holds a NUL or half a surrogate pair (a broken emoji): Postgres refuses such text, so the push of that meal slot fails every time and the slot is never backed up.
+- **Fix**: clean the name where it is WRITTEN (`FoodItem`), not in the push: the signature reads the name, so a name cleaned only in the push would differ from the stored one and be sent again and again. Old rows need the same cleaning once.
+- **Tier**: M (sync).
+- **Closed**: 2026-12-25, branch `meal-sync-lost-answer` (diagnose `c741e3`, same plan). Not cleaned where it is written: the signature and the payload read the name through one function, so nothing stored changes and no old row needs a pass. The same for a name over 200 characters, for saved meals and for custom foods.

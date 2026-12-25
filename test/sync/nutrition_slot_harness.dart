@@ -18,6 +18,60 @@ import 'nutrition_slot_fake_server.dart';
 
 const String kUser = 'u1';
 
+/// The connection of one phone: writes reach [inner] unless [dropRequests] is
+/// set, and their answers get lost while [loseAnswers] is.
+class LossyLine implements NslotRemote {
+  LossyLine(this.inner);
+  final FakeNslotServer inner;
+  bool loseAnswers = false;
+  bool dropRequests = false;
+
+  Future<NslotWriteResult> _send(Future<NslotWriteResult> Function() call) async {
+    if (dropRequests) throw FakeNetworkError();
+    final r = await call();
+    if (loseAnswers) throw FakeNetworkError();
+    return r;
+  }
+
+  @override
+  Future<String> serverNow() => inner.serverNow();
+
+  @override
+  Future<NslotWriteResult> put({
+    required String date,
+    required String mealType,
+    required int baseRev,
+    required Map<String, dynamic> totals,
+    required List<Map<String, dynamic>> entries,
+    required List<Map<String, dynamic>> items,
+  }) =>
+      _send(() => inner.put(
+          date: date,
+          mealType: mealType,
+          baseRev: baseRev,
+          totals: totals,
+          entries: entries,
+          items: items));
+
+  @override
+  Future<NslotWriteResult> delete({
+    required String date,
+    required String mealType,
+    required int baseRev,
+  }) =>
+      _send(() => inner.delete(date: date, mealType: mealType, baseRev: baseRev));
+
+  @override
+  Future<List<Map<String, dynamic>>> rowsPage(
+          {String? since, NslotRowKey? after, int limit = kNslotPageSize}) =>
+      inner.rowsPage(since: since, after: after, limit: limit);
+
+  @override
+  Future<List<Map<String, dynamic>>> tombsPage(
+          {String? since, NslotTombKey? after, int limit = kNslotPageSize}) =>
+      inner.tombsPage(since: since, after: after, limit: limit);
+}
+
 class Dev {
   Dev._(this.name, this.server, this.nut, this.cfg, int clockOffsetMs)
       : _clock = DateTime.utc(2026, 11, 23, 4).millisecondsSinceEpoch +

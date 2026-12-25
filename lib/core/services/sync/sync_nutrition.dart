@@ -607,7 +607,10 @@ extension SyncServiceNutrition on SyncService {
       // Null/empty name guard — (user_id, name) is the arbiter, so a blank name
       // would be an invalid key AND would merge distinct nameless meals. Skip +
       // telemetry, mirroring the nutrition_logs null-natural-key guard above.
-      final savedName = (meal['name'] as String?)?.trim();
+      final savedName = switch (meal['name']) {
+        final String n => pgSafeText(n).trim(),
+        _ => null,
+      };
       if (savedName == null || savedName.isEmpty) {
         unawaited(ErrorTelemetry.logEvent(
           'sync_skipped_null_natural_key',
@@ -630,7 +633,7 @@ extension SyncServiceNutrition on SyncService {
         // `id` deliberately OMITTED — never rewrite the PK on conflict.
         'user_id': userId,
         'name': savedName,
-        'items': meal['items'],
+        'items': pgSafeJson(meal['items']),
         'total_calories': meal['total_calories'],
         'total_protein': meal['total_protein'],
         'times_used': meal['times_used'] ?? 0,

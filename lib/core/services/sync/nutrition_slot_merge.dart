@@ -7,6 +7,7 @@
 // timestamps, no locale-dependent lowercasing.
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:uuid/uuid.dart';
 
 /// The four meal slots the server accepts (`nutrition_slot_put` raises on any
@@ -53,6 +54,15 @@ String nslotAsciiLower(String s) {
   return b.toString();
 }
 
+/// The name of one item as it is SENT and SIGNED (engine `buildPayload` uses it
+/// too, so a round trip never moves a signature): `food_name` stands in for a
+/// missing `name`; trimmed; without what the database refuses, and no longer
+/// than it takes (OI-741: either kept the whole slot from being backed up).
+String nslotFoodName(Map<dynamic, dynamic> item) => cutText(
+        pgSafeText((item['name'] ?? item['food_name'] ?? '').toString()).trim(),
+        kNslotMaxStringLength)
+    .trimRight();
+
 /// §4.2: the canonical text of one entry (a local `nlog_` row, or an entry
 /// rebuilt from the cloud): its five totals, then each item in order as
 /// name|quantity|calories|protein|carbs|fat|fiber. Fields joined by `|`,
@@ -79,11 +89,7 @@ String nslotCanonicalText(Map<dynamic, dynamic> entry) {
       if (raw is! Map) continue;
       b
         ..write(';')
-        // `food_name` is the fallback the push payload uses too (engine
-        // `buildPayload`); reading only `name` signed such an item with an
-        // empty name, unlike its cloud copy (B-pass seat B P3).
-        ..write(nslotAsciiLower(
-            ((raw['name'] ?? raw['food_name'] ?? '') as Object).toString().trim()))
+        ..write(nslotAsciiLower(nslotFoodName(raw)))
         ..write('|')
         ..write(nslotNumText(raw['quantity_g']))
         ..write('|')
@@ -212,6 +218,30 @@ Map<String, NslotChoice> nslotMergeSlot({
     } else {
       // Rule 5: both changed, one removed → keep the edited one (S9).
       out[id] = l != null ? NslotChoice.keepLocal : NslotChoice.takeCloud;
+    }
+  }
+  return out;
+}
+
+/// OI-740: the merge base after writes whose answer never came. [sent] maps an
+/// entry id to every signature those writes gave it (`''` = left out). Where the
+/// cloud holds an entry in exactly such a state, that state is this device's own
+/// write and not another's: it becomes the base, so rule 3 keeps what the user
+/// did since (a delete, an edit, or a meal taken back).
+Map<String, String> nslotBaseAfterSent({
+  required Map<String, String> base,
+  required Map<String, List<String>> sent,
+  required Map<String, NslotEntryView> cloud,
+}) {
+  if (sent.isEmpty) return base;
+  final out = Map<String, String>.of(base);
+  for (final e in sent.entries) {
+    final now = cloud[e.key]?.signature ?? '';
+    if (!e.value.contains(now)) continue;
+    if (now.isEmpty) {
+      out.remove(e.key);
+    } else {
+      out[e.key] = now;
     }
   }
   return out;

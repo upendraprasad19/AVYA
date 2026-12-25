@@ -164,6 +164,7 @@ const _engine = <String>[
   'lib/features/train/services/exercise_pr_flags.dart',
   'lib/features/train/services/exercise_pr_series.dart',
   // OI-731: which rows carry no PR value (exercise_pr_series.dart asks it).
+  'lib/core/utils/pg_text.dart',
   'lib/core/utils/assisted_lift.dart',
   // OI-718: the pushed row and the restore merge of the session changes store.
   'lib/features/train/services/session_changes.dart',

@@ -7918,7 +7918,8 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-735 — A deleted saved meal is never deleted in the cloud, so a full restore brings it back
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: a way to delete a saved meal in the app (none exists)
+- **Reachable**: no. 2026-12-25, by grep: `NutritionWriteService.deleteSavedMeal` and `SavedMealsNotifier.deleteSavedMeal` have no caller, so no user can delete a saved meal. The fix belongs to the change that adds a way to do it
 - **Verified**: 2026-12-23, from the code at `6e36ab22d`, not run on a device. `NutritionWriteService` deletes the Hive row and starts the ordinary push; `_syncSavedMeals` only upserts the rows that exist, and nothing sends a delete to `user_saved_meals`; `_restoreSavedMeals` adds every cloud row the phone does not have
 - **Identified**: 2026-12-23 · filed via mint_oi.sh from branch `scale2b-delayed-push`
 - **Found**: the plan review of scale phase 2b
@@ -7945,29 +7946,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
 - **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a (what the night deletes) is live since 2026-12-24 (OI-398). AS6b-2b (the summary that carries on) and AS6b-3 (the weekly report beside the 7 days before) have no switch any more and go live with their deploys. AS6b-1 and AS6b-1b (the coach knows the open suggestion, its card under the reply) are on `main`, dark in the app until `docs/plans/flip-coach-reads-log.md`
 - **Tier**: L (Edge Functions, prompts)
-
-## OI-740 — A meal deleted or taken back comes to life again when the answer to its push was lost
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-24, by running it on the two-device harness of `test/sync/` with a remote that stores the put and then throws: 400 kcal are back on BOTH devices, for LOG AGAIN with UNDO and for an ordinary log followed by a delete alike. Not seen live
-- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `meal-history-by-day`
-- **Found**: the code review of PR 637 (`docs/reviews/dc7c2aa9f-review.md`, finding 4)
-- **Symptom**: a meal the user deleted (or took back with UNDO) is there again after the next sync, on every device. It needs the server to have stored the push while its answer never arrived (`kNslotRpcTimeout`, 10 s, or the connection dropped), and the delete before the next successful pass. LOG AGAIN with UNDO makes "log, push, remove" more common.
-- **Cause**: `NslotEngine._pushSlot` (`lib/core/services/sync/nutrition_slot_engine.dart`) writes the ledger only from an answer. After a lost one the ledger does not know the entry; the next put or pull finds it in the cloud row, not on the device and not in the base, which the merge reads as "new from another device".
-- **Fix** (the plan chooses): remember the entry ids and signatures about to be sent BEFORE the RPC, durably, and let the merge treat a cloud entry that is in that set and gone locally as deleted here. The tests: the lost answer, then a delete; the delete while the put is out; a real other device adding a meal at the same time (it must stay).
-- **Tier**: L (sync).
-
-## OI-741 — A broken character in a food's name keeps that meal from being backed up
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-24, from the code only (`NslotEngine.buildPayload` sends `food_name` trimmed but not cleaned); what Postgres refuses was not run. Not seen live
-- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `food-amount-text`
-- **Found**: the code review of PR 641 (`docs/reviews/c950e1841-review.md`, finding 6)
-- **Symptom**: a food whose name holds a NUL or half a surrogate pair (a broken emoji): Postgres refuses such text, so the push of that meal slot fails every time and the slot is never backed up.
-- **Fix**: clean the name where it is WRITTEN (`FoodItem`), not in the push: the signature reads the name, so a name cleaned only in the push would differ from the stored one and be sent again and again. Old rows need the same cleaning once.
-- **Tier**: M (sync).
 
 ## OI-742 — The per-feature rule files are up to three times the root rule file: shorten them like the root one
 
@@ -8060,4 +8038,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-calorie-cards`
 - **What**: `kBurnProposalMaxPct` (`lib/features/profile/services/burn_proposal.dart`) from 10 to `kBurnCorrectionMaxPct` (20). Readers and the database accept 20 today, so it is this one number, the tests that name it, and the sentences that say 10 percent (`docs/architecture/athlete-state.md`, `functionality-flow.md` PROF-25, `business-rules.md`, `naming_conventions.md`).
 - **Ask with it**: whether somebody who has reached the limit gets a word about it, and the numbers of the simulation (section 3 of `docs/plans/flip-calorie-cards.md`): with 20 percent, who logs less and less ends further from what they need.
+- **Tier**: M
+
+## OI-750 — Remove the switch disable_nutrition_sent_note once the note of sent meals has run on phones
+
+- **Status**: OPEN
+- **Blocked on**: an app version with the note of OI-740 having run on phones for two weeks without a report about meals that come back or go
+- **Verified**: never
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `meal-sync-lost-answer`
+- **What**: `configBox['disable_nutrition_sent_note']` (`kDisableNutritionSentNoteKey`, `lib/core/services/sync/nutrition_slot_engine.dart`; read once in `nutrition_slot_section.dart`) turns off the note a phone makes of what it sends (CLAUDE.md 4.6). Delete the key, `notesSent`, its branch in `readLedger` and in `_noteSent`, its test, and the sentences in `docs/architecture/sync.md` and `docs/naming_conventions.md`.
 - **Tier**: M

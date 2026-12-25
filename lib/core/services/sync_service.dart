@@ -101,6 +101,7 @@ import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dar
 import 'package:icanbefitter/features/nutrition/services/diet_supplements_flags.dart';
 import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 import 'package:icanbefitter/core/utils/diet_supplements_rule.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:icanbefitter/core/services/unit_pref_flags.dart';
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
 import 'package:icanbefitter/features/ai_coach/models/coach_memory.dart';
