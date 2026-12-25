@@ -44,7 +44,7 @@
     "recorded_at": "2026-12-05T01:43:07.655699Z"
   },
   "lib/features/profile/CLAUDE.md": {
-    "bytes": 6551,
+    "bytes": 6601,
     "recorded_at": "2026-12-25T18:30:25.000Z"
   },
   "lib/features/train/CLAUDE.md": {
@@ -52,11 +52,11 @@
     "recorded_at": "2026-12-25T18:30:25.000Z"
   },
   "lib/shared/repositories/plan_engine/CLAUDE.md": {
-    "bytes": 7440,
+    "bytes": 7574,
     "recorded_at": "2026-12-25T18:30:25.000Z"
   },
   "supabase/functions/CLAUDE.md": {
-    "bytes": 18751,
+    "bytes": 18799,
     "recorded_at": "2026-12-25T18:30:25.000Z"
   },
   "supabase/migrations/CLAUDE.md": {

@@ -14,7 +14,7 @@ status: active
 ## What lives here
 
 `lib/features/profile/` owns the 👤 Profile tab and the suite of settings
-screens hanging off it. Screens:
+screens hanging off it. Two of its screens (the others stand in the topics below):
 
 - `screens/profile/screen.dart` — top-of-tab rank pill + bio stats + goal card + targets + ladder + edit / photos (one row, opens the hub) / reports / settings / AVYA / share & grow (referrals, submissions, rate) / subscription / logout.
 - `settings_screen.dart` — notifications toggle, health-sync toggle, theme (locked dark), DPDP delete account, sign out, build info.

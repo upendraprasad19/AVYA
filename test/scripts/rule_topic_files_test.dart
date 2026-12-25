@@ -253,6 +253,10 @@ Set<String> declaredNames(String source) {
 
 final _separator = RegExp(r'^\|[-:| ]+\|$');
 
+/// [text] with one word for each block of code: what looks like a list, a table or a heading in there is none.
+String _withoutFences(String text) =>
+    text.replaceAll(RegExp(r'^```.*?^```$', multiLine: true, dotAll: true), 'code');
+
 /// The first cell of every table row. The row over a `|---|` line is the head of its table.
 List<String> _rowsOf(String text) {
   final lines = text.split('\n');
@@ -263,21 +267,24 @@ List<String> _rowsOf(String text) {
   ];
 }
 
-/// What a moved rule leaves behind when only half of it went: a table without a row, a heading without a word.
+/// What a moved rule leaves behind when only half of it went: a table without a row or without its head, a heading
+/// without a word.
 List<String> _hollowPlaces(String name, String text) {
   final out = <String>[];
-  final lines = text.split('\n').where((l) => l.trim().isNotEmpty).toList();
+  final all = _withoutFences(text).split('\n');
+  final lines = all.where((l) => l.trim().isNotEmpty).toList();
   int level(String l) => RegExp(r'^#+(?= )').firstMatch(l)?.group(0)!.length ?? 0;
-  var fenced = false;
   for (var i = 0; i < lines.length; i++) {
-    if (lines[i].startsWith('```')) fenced = !fenced;
-    if (fenced) continue;
     final next = i + 1 < lines.length ? lines[i + 1] : '';
     final head = i + 2 < lines.length && _separator.hasMatch(lines[i + 2]);
     if (_separator.hasMatch(lines[i]) && (!next.startsWith('|') || head)) out.add('$name has a table without a row: ${lines[i - 1]}');
     if (level(lines[i]) > 1 && (next.isEmpty || (level(next) > 0 && level(next) <= level(lines[i])))) {
       out.add('$name has a heading without a word: ${lines[i]}');
     }
+  }
+  for (var i = 0; i < all.length; i++) {
+    if (!all[i].startsWith('|') || (i > 0 && all[i - 1].startsWith('|'))) continue;
+    if (i + 1 == all.length || !_separator.hasMatch(all[i + 1])) out.add('$name has rows without a head: ${all[i]}');
   }
   return out;
 }
@@ -318,7 +325,7 @@ List<String> problemsOf(RuleFolder f,
     for (final m in RegExp(r'[\w/.-]+\.(?:dart|ts)\b').allMatches(body)) {
       final name = m.group(0)!;
       for (final c in f.code.keys) {
-        if (c == name || name == '${f.path}/$c' || (!name.contains('/') && !_entryFiles.contains(name) && c.endsWith('/$name'))) {
+        if (c == name || name == '${f.path}/$c' || (!_entryFiles.contains(name) && c.endsWith('/$name'))) {
           needed[c] = name;
         }
       }
@@ -344,22 +351,30 @@ List<String> problemsOf(RuleFolder f,
         .split('\n')
         .firstWhere((l) => l.startsWith('| `.claude/rules/$topic` |'), orElse: () => '');
     if (own.isEmpty) out.add('CLAUDE.md does not list $topic');
-    for (final cell in _rowsOf(body)) {
+    bool indexed(String name) => RegExp('(?<!\\w)${RegExp.escape(name)}(?!\\w)').hasMatch(own);
+    final prose = _withoutFences(body);
+    for (final cell in _rowsOf(prose)) {
       final names = RegExp(r'`([a-z]+(?:_[a-z]+)+)`').allMatches(cell).map((m) => m.group(1)!).toList();
       for (final n in names.isEmpty ? [cell] : names) {
-        if (!own.contains(n)) out.add('the index does not name "$n" of $topic');
+        if (!indexed(n)) out.add('the index does not name "$n" of $topic');
       }
+    }
+    for (final m in RegExp(r'`([a-z]+(?:_[a-z]+)+)`').allMatches(own)) {
+      if (!RegExp('(?<!\\w)${m.group(1)!}(?!\\w)').hasMatch(body)) out.add('the index names "${m.group(1)!}", which $topic does not have');
     }
     out.addAll(_hollowPlaces(topic, body));
     var inTests = false;
-    for (final line in body.split('\n')) {
-      if (line.startsWith('## ')) inTests = line.contains('Tests');
-      if (inTests || !RegExp(r'^(?:- |\*\*)').hasMatch(line)) continue;
-      // A moved bullet or paragraph is found by its bold start, its first code name, or its first words.
-      final name = RegExp(r'^(?:- )?\*\*(.+?)(?: \(.*?)?:?\*\*').firstMatch(line)?.group(1) ??
-          RegExp(r'^- [^`]*`([^`]+)`').firstMatch(line)?.group(1) ??
-          RegExp(r'^- ([^:(]+)').firstMatch(line)?.group(1)?.trim();
-      if (name != null && !own.contains(name)) out.add('the index does not name "$name" of $topic');
+    for (final line in prose.split('\n')) {
+      if (line.startsWith('#')) inTests = line == '## Tests pinning the rules here';
+      final rest = line.replaceFirst(RegExp(r'^\s*(?:- |\d+\. )?(?:\(D\) )?'), '');
+      // A moved item or paragraph is found by its bold start, its first code name, or its first words. A line under
+      // another item belongs to that item, unless it has a bold start of its own.
+      final bold = RegExp(r'^\*\*(.+?)(?: \(.*?)?[:.]?\*\*').firstMatch(rest)?.group(1);
+      if (inTests || (bold == null && !RegExp(r'^(?:- |\d+\. )').hasMatch(line))) continue;
+      final name = bold ??
+          RegExp(r'^[^`]*`([^`]+)`').firstMatch(rest)?.group(1) ??
+          RegExp(r'^([^:(]+)').firstMatch(rest)?.group(1)?.trim();
+      if (name != null && !indexed(name)) out.add('the index does not name "$name" of $topic');
     }
     if (text.length > _maxTopicChars) out.add('$topic has ${text.length} characters');
   });
@@ -404,11 +419,14 @@ Map<String, RuleFolder> readRuleFolders() {
   return out;
 }
 
+const _indexHead = '| File | Rules |\n|---|---|\n';
+const _rowHead = '| Concept | Writer | Reader |\n|---|---|---|\n';
+
 RuleFolder _fixture({
   String paths = '  - "a.dart"\n  - "sub/**"\n',
   String body = 'Use `alphaWriter` in `a.dart`.',
   Map<String, String> extraCode = const {},
-  String index = '| `.claude/rules/one.md` | alpha |\n',
+  String index = '$_indexHead| `.claude/rules/one.md` | alpha |\n',
 }) =>
     RuleFolder(
       'lib/x',
@@ -466,6 +484,8 @@ void main() {
       expect(of('See `$file`.'), ['one.md names "$file" of $file, which does not load it']);
       expect(of('See `lib/x/$file:12`.'), ['one.md names "lib/x/$file" of $file, which does not load it']);
       expect(of('See `lib/y/$file` and `fn/index.ts`.'), isEmpty);
+      final deep = problemsOf(_fixture(body: 'See `tools/c.dart`.', extraCode: {'deep/tools/c.dart': ''}), generalOnly: {'deep/tools/c.dart': 'why'});
+      expect(deep, ['one.md names "tools/c.dart" of deep/tools/c.dart, which does not load it']);
     });
     test('a rule names a function, not the file', () {
       final f = _fixture(body: 'Call `Gamma.gammaWriter()` first.', extraCode: {
@@ -487,13 +507,13 @@ void main() {
     });
     test('the index and the files disagree', () {
       expect(problemsOf(_fixture(index: '')), ['CLAUDE.md does not list one.md']);
-      expect(problemsOf(_fixture(index: '| `.claude/rules/one.md` | a |\n| `.claude/rules/two.md` | b |\n')),
+      expect(problemsOf(_fixture(index: '$_indexHead| `.claude/rules/one.md` | a |\n| `.claude/rules/two.md` | b |\n')),
           ['CLAUDE.md lists two.md, which does not exist']);
     });
     test('a row that the index does not name', () {
-      expect(problemsOf(_fixture(body: '| `some_concept` | writer | reader |')),
+      expect(problemsOf(_fixture(body: '$_rowHead| `some_concept` | writer | reader |')),
           ['the index does not name "some_concept" of one.md']);
-      expect(problemsOf(_fixture(body: '| A pitfall | avoid | source |')), hasLength(1));
+      expect(problemsOf(_fixture(body: '$_rowHead| A pitfall | avoid | source |')), hasLength(1));
     });
     test('the head of a table is no row, whatever it says', () {
       const table = '| Function | Model |\n|---|---|\n| `other_concept` | x |\n';
@@ -501,7 +521,7 @@ void main() {
     });
     test('the last row counts too, without a line end after it', () {
       final f = _fixture();
-      f.topics['one.md'] = '${f.topics['one.md']!}| `last_concept` | x |';
+      f.topics['one.md'] = '${f.topics['one.md']!}\n$_rowHead| `last_concept` | x |';
       expect(problemsOf(f), ['the index does not name "last_concept" of one.md']);
     });
     test('half of a moved table or section', () {
@@ -510,13 +530,13 @@ void main() {
       expect(problemsOf(_fixture(body: '$head\nText.')), ['one.md has a table without a row: | Function | Model |']);
       expect(problemsOf(_fixture(body: '## Gone\n\n## Here\n\nText.')), ['one.md has a heading without a word: ## Gone']);
       expect(problemsOf(_fixture(body: '## Here\n\n### Deeper\n\nText.')), isEmpty);
-      expect(problemsOf(_fixture(body: '```bash\n## a comment\n## another\n```')), isEmpty);
-      expect(problemsOf(_fixture(index: '| `.claude/rules/one.md` | alpha |\n\n## Gone\n')),
+      expect(problemsOf(_fixture(body: '## Here\n\n```bash\n## a comment\n## another\n```')), isEmpty);
+      expect(problemsOf(_fixture(index: '$_indexHead| `.claude/rules/one.md` | alpha |\n\n## Gone\n')),
           ['CLAUDE.md has a heading without a word: ## Gone']);
     });
     test('a name that stands elsewhere in CLAUDE.md, not in the row of its topic', () {
-      const index = '| `.claude/rules/one.md` | alpha |\n\n- `some_concept_test.dart`\n';
-      expect(problemsOf(_fixture(body: '| `some_concept` | writer | reader |', index: index)),
+      const index = '$_indexHead| `.claude/rules/one.md` | alpha |\n\n- `some_concept_test.dart`\n';
+      expect(problemsOf(_fixture(body: '$_rowHead| `some_concept` | writer | reader |', index: index)),
           ['the index does not name "some_concept" of one.md']);
       expect(problemsOf(_fixture(body: '- `some_concept` draws it.', index: index)),
           ['the index does not name "some_concept" of one.md']);
@@ -527,7 +547,32 @@ void main() {
     test('a paragraph that the index does not name', () {
       expect(problemsOf(_fixture(body: '- `lost_widget` draws it.')), ['the index does not name "lost_widget" of one.md']);
       expect(problemsOf(_fixture(body: '**Lost rule (OI-1).** Text.')), ['the index does not name "Lost rule" of one.md']);
-      expect(problemsOf(_fixture(body: '## Tests pinning\n\n- `some_test.dart`')), isEmpty);
+      expect(problemsOf(_fixture(body: '## Tests pinning the rules here\n\n- `some_test.dart`')), isEmpty);
+      expect(problemsOf(_fixture(body: '## Tests pinning the rules here\n\n- `some_test.dart`\n\n### More\n\n- `lost_widget` draws it.')),
+          ['the index does not name "lost_widget" of one.md']);
+      expect(problemsOf(_fixture(body: '## What the Tests miss\n\n- `lost_widget` draws it.')), hasLength(1));
+    });
+    test('a numbered item, and one under another item', () {
+      expect(problemsOf(_fixture(body: '9. **Lost stage** does it.')), ['the index does not name "Lost stage" of one.md']);
+      expect(problemsOf(_fixture(body: '9. `lost_stage` does it.')), ['the index does not name "lost_stage" of one.md']);
+      expect(problemsOf(_fixture(body: '   - (D) **Lost rule (OI-1).** Text.')), ['the index does not name "Lost rule" of one.md']);
+      expect(problemsOf(_fixture(body: '- alpha:\n   - a part of it')), isEmpty);
+      expect(problemsOf(_fixture(body: '```yaml\n- first: 1\n```')), isEmpty);
+    });
+    test('a name that is only a piece of an indexed one', () {
+      const index = '$_indexHead| `.claude/rules/one.md` | alpha; `some_concept_log` |\n';
+      const row = '$_rowHead| `some_concept_log` | w | r |';
+      expect(problemsOf(_fixture(index: index, body: row)), isEmpty);
+      expect(problemsOf(_fixture(index: index, body: '$row\n\n- `some_concept` draws it.')),
+          ['the index does not name "some_concept" of one.md']);
+    });
+    test('a rule that is gone, while the index still names it', () {
+      const index = '$_indexHead| `.claude/rules/one.md` | alpha; `gone_concept` (OI-1) |\n';
+      expect(problemsOf(_fixture(index: index)), ['the index names "gone_concept", which one.md does not have']);
+    });
+    test('rows whose head is gone', () {
+      expect(problemsOf(_fixture(body: '| alpha | x |\n| alpha | y |')), ['one.md has rows without a head: | alpha | x |']);
+      expect(problemsOf(_fixture(body: '```\n| a |\n```')), isEmpty);
     });
     test('the ways a name is declared', () {
       expect(
@@ -538,7 +583,7 @@ void main() {
     });
     test('a file past the size at which it is cut', () {
       expect(problemsOf(_fixture(body: 'x' * 25000)), hasLength(1));
-      expect(problemsOf(_fixture(index: '| `.claude/rules/one.md` | a |\n${'x' * 40000}')), hasLength(1));
+      expect(problemsOf(_fixture(index: '$_indexHead| `.claude/rules/one.md` | a |\n${'x' * 40000}')), hasLength(1));
     });
   });
 }

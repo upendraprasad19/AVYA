@@ -54,7 +54,7 @@ It walks every `.claude/rules` folder under `lib/` and `supabase/`, so the later
 2. every code file that a topic's text NAMES, by file name or by a type, function, getter or constant declared only in that file, matches the topic's `paths`. Exceptions (a helper every topic calls, a passing mention)
    are listed with a reason, and an exception nobody needs fails;
 3. every path is a literal path or `dir/**` and matches something (a rename fails); every topic has at least one;
-4. the index in the folder's `CLAUDE.md` and the topic files agree, both ways, and the row of each topic names every row, bullet and bold paragraph of that topic. It also says to read the topic BEFORE writing a new file, which belongs to no topic yet;
+4. the index in the folder's `CLAUDE.md` and the topic files agree, both ways, and the row of each topic names every row, listed item and bold paragraph of that topic (as a whole word, not as a piece of another name), and nothing that the topic does not have. It also says to read the topic BEFORE writing a new file, which belongs to no topic yet;
 5. size: a topic at most 25,000 characters (then split it by code files), `CLAUDE.md` at most 40,000. A band per topic like the budget gate's would block one new row in a 1 KB file; `CLAUDE.md` itself stays in that gate.
 
 What it cannot see: a caller that a rule governs without naming it. For that, review 1 listed the callers of every named function; the `paths` lists include them.
@@ -84,26 +84,29 @@ Split the same way, together in one pull request (branch `nutrition-rules-by-top
 | `ai_coach` | 67,177 | 15,293 | 9 | 28 KB | 74 KB (`ai_coach_provider.dart`) |
 | `home` | 42,688 | 9,840 | 6 | 14 KB | 48 KB (`home_provider.dart`) |
 
-The last four, together in one pull request (branch `last-rules-by-topic`, 2026-12-25), once 635, 643 and 648 were merged:
+The last four, together in one pull request (branch `last-rules-by-topic`, 2026-12-26), once 635, 643 and 648 were merged:
 
 | Folder | Before | `CLAUDE.md` now | Topics | Median load per code file | Largest load |
 |---|---|---|---|---|---|
-| `supabase/functions` | 107,635 | 18,751 | 16 | 30 KB | 66 KB (`weekly-report/index.ts`), 66 KB (`ai-proxy/index.ts`) |
-| `profile` | 86,576 | 6,551 | 13 | 12 KB | 49 KB (`profile_provider.dart`) |
-| `train` | 56,787 | 7,072 | 10 | 14 KB | 66 KB (`train_provider.dart`, every topic) |
-| `plan_engine` | 50,774 | 7,440 | 6 | 23 KB | 56 KB (`plan_generator.dart`, `plan_engine_flags.dart`: every topic) |
+| `supabase/functions` | 107,635 | 18,799 | 16 | 30 KB | 66 KB (`weekly-report/index.ts`), 66 KB (`ai-proxy/index.ts`) |
+| `profile` | 86,576 | 6,601 | 13 | 12 KB | 49 KB (`profile_provider.dart`) |
+| `train` | 56,787 | 7,072 | 10 | 14 KB | 66 KB (`train_provider.dart`, every topic but `receipt-and-edit`) |
+| `plan_engine` | 50,774 | 7,574 | 6 | 23 KB | 56 KB (`plan_generator.dart`, `plan_engine_flags.dart`: every topic) |
 
 Four agents proposed the split, one per file, each checked by the script of "Nothing lost"; the coordinator read them, checked every claimed wrong name in the code and wrote the files.
 Three changes to the test: `index.ts` and `logic.ts` name a file only with their folder (every function has one); a Deno test beside its code needs no topic; the head of a table is known by the line under it.
 After its first review: a name with a hyphen (every function has one) or written from the root of the repository counts; the last row counts without a line end; a table without a row and a heading without a word are faults.
 "Every old line in exactly one new file" had not seen that a table head stood twice and that one sentence had lost its middle line to the general file. The split script now refuses a table head as a line of a topic, a paragraph that goes to
 two files, and leaves no empty table or heading behind.
-The index names the functions of each topic beside its concepts.
+After its second review: an item that is indented or numbered counts, also after the section about tests; a name in the index must stand there whole; a concept in the index that its topic no longer has is a fault, as are rows without
+their head; a path written in part (`tools/index.ts`) counts; what stands in a block of code is no list. This found eight rules of `plan_engine` and `coach-tools` that no index named.
+The index names the functions of each topic beside its concepts. It names no switches: a switch is declared in a code file, and opening that file loads its topic; to find one from outside, `grep` the folder's `.claude/rules`.
+No product code changes: the one Edge Function file in the diff (`_shared/cart_reply_legacy.ts`) has a pointer in a comment repointed. No deploy is owed for it; the next one of `ai-proxy` takes it along.
 
-The same pull request closes three issues whose work is switched on, read again on 2026-12-25: OI-705 (the suggestion cards), OI-706 (the calorie and water loop), OI-707 (the training loop); OI-709 says what it still waits for.
+The same pull request closes three issues whose work is switched on, read again on 2026-12-26: OI-705 (the suggestion cards), OI-706 (the calorie and water loop), OI-707 (the training loop); OI-709 says what it still waits for.
 
 The `paths` are the files a topic's text names (by the test's own rule) plus the files that use two or more of the names it explains, each looked at once.
-`nutrition` and `home` join the size check (`kTrackedArtifacts`, the pinned list of its test, a baseline).
+`nutrition` and `home` join the size check (`kTrackedArtifacts`, the pinned list of its test, a baseline), and with the last four also `profile`.
 
 Measured and left whole: `supabase/migrations` (33 KB; its rules bind every migration, no code file separates them), `auth` (28 KB, 16 code files, one sign-in flow), `onboarding` (25 KB, 13 code files, one flow).
 All three are below the 40,000 characters at which an on-demand file is cut. Unchanged: `wardroom`, `admin`, `lib` (30 KB).
@@ -136,7 +139,7 @@ a break on the real tree), and names that were false before the move, the only w
 - `home`: the widget list and `homeNutritionProvider` (`nutritionSummaryProvider`); the count of invalidated providers left out.
 - `nutrition`: five ways to log food, not two; `TodayMacrosCard`, `_buildNutritionTargets`, `_buildProjectionSubtitle` have their real names; the scan and cart limits per feature beside the shared ceiling.
 
-The last four files, the only words changed besides "above" and "below" that crossed files, each a name that was false before the move:
+The last four files: words changed where a sentence crossed files ("above", "below", which stages of the pipeline stand where, a line over a list that lost its heading), and names that were false before the move:
 
 - `supabase/functions`: `validate-referral` is `redeem-referral`; `evening-alert` is no function; the routing table stands in lines 13-21 of `ai-proxy/index.ts`.
 - `profile`: `profile_screen.dart` is `screens/profile/screen.dart`; `_ownLogsAreBack` is `ownLogsAreBack`; the write service calls `syncProfileNow`; the equipment lines of `sync_profile.dart`; `SubmissionsRepository`;
@@ -149,3 +152,5 @@ The last four files, the only words changed besides "above" and "below" that cro
 The last four, round 1 (2026-12-26, on 2d0b9af49, CI green): 3 P2, 8 P3. Fixed: the torn table and sentence of `ai-proxy`; the test's blindness for a hyphen; `plan_engine_flags.dart` loads every topic whose switches it declares, `plan_generator.dart`
 and `models.dart` the topics whose fields they hold, `ai-proxy/index.ts` the chat archive; fourteen pointers in other files; a test named in `functionality-flow.md` that does not exist. Not taken: splitting `progress-ports` and `photo-timeline` further
 (both under the limit; each port is used by several of the others), moving four short pitfalls out of the general file (each binds more than one function: the cron key, the bot token, the client's error on a 409, the tier).
+The last four, round 2 (2026-12-26, on a3da12859, CI green): 1 P2, 9 P3; no rule lost or torn, by a script of the reviewer's own. Fixed: the guard's check of the index (above), eight index names, four guiding lines for a reader who sees only the topic,
+the sentences of this plan that said more than was done. Not taken: switches in the index (reason above); a check that a section keeps its heading (a topic has its title, and the index does not hang on sections).

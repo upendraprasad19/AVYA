@@ -58,12 +58,12 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 
 | Topic file | Concepts and pitfalls in it |
 |---|---|
-| `.claude/rules/selection.md` | "Plan generator picks wrong-target exercise"; "Pike Push Up assigned to rear delt slot"; Repeat-content; Injury-substitute preference; Upper-day variety; Cross-phase variety; Custom exercises; Slot capacity rule; Core-list depth |
+| `.claude/rules/selection.md` | "Plan generator picks wrong-target exercise"; "Pike Push Up assigned to rear delt slot"; Core-list pool; B soft-avoids A; Generator step 1A; Thin-day top-up; Repeat-content; Injury-substitute preference; Upper-day variety; Cross-phase variety; Custom exercises; Slot capacity rule; Core-list depth |
 | `.claude/rules/allocator.md` | "Plan generator returns wrong number of exercises"; Session set budget; Lead-first allocator; 3-exercise day floor; Weekly minimum and the under-60 allowance; Repeat at more minutes; Arm swap under 60 minutes; Exercise count per day |
 | `.claude/rules/splits-goal.md` | Quads floor in the 6-day build_muscle split; Quad compound on the B leg day; Balanced week; Training follows the goal; A/B variants |
-| `.claude/rules/progression.md` | Triggered deload; Deload "why"; One history loop; Volume titration; ID-keyed history; Plateau escalation |
+| `.claude/rules/progression.md` | Progression; Periodization Engine; Triggered deload; Deload "why"; One history loop; Volume titration; ID-keyed history; Plateau escalation |
 | `.claude/rules/equipment-injury.md` | "**A bodyweight user is prescribed something needing equipment**"; "**A capability filter empties a slot instead of substituting**"; "**A pattern satisfies the floor invariant and STILL leaves slots empty**"; Safe omission; Injury vocabulary; Equipment exclusion filter |
-| `.claude/rules/finishers.md` | Cardio finisher and warmup / cooldown |
+| `.claude/rules/finishers.md` | Cardio Finisher; Warmup/Cooldown |
 
 ## V4 Pipeline (MuscleSlot Architecture)
 
@@ -71,7 +71,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 
 Items marked (D) have full narrative in `docs/architecture/plan-engine-detail.md`.
 
-Pipeline stages (0 and 5 stand in `.claude/rules/progression.md`, 7 and 8 in `finishers.md`):
+Pipeline stages (0 and 5 stand in `.claude/rules/progression.md`, what is under 3 in `selection.md`, 7 and 8 in `finishers.md`):
 1. **Split Resolver** → `MuscleSlotDay[]` with granular muscle slots per day (8-10 P1-P5 slots per day, ordered by priority)
 2. **Volume Filter** → keeps every split slot (the fixed-count `targetCount` table was deleted by the B2 flip, 2026-11-02); only the deload rule remains (priority-1 slots). The session set budget decides how many slots a day has time for
 3. **Exercise Selector** → the core-list pool, then the thin-day top-up (the pool never crosses movement patterns; the top-up does)
