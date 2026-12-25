@@ -8060,3 +8060,25 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Where** (read 2026-12-25; read again before the change): `sync_community.dart` `_projectCustomExercise` (`name`, `notes`); `sync_workout.dart` the `workout_name` of a workout log and of a planned day, the `exercise_name` of a logged exercise and of its sets, the name of a template at its push and at its delete, the `exercise_name` of a template's exercises; `sync_health.dart` (`notes` of a weigh-in and of a night); `measurement_push_rules.dart` (`notes`). To be read too: the profile snapshot, the notification inbox, the coach's chat. The old meal sync behind `disable_nutrition_slot_sync` has it as well (`sync_nutrition.dart`, `food_name`): it stays word for word while it is the way back.
 - **Fix, two parts that belong together**: (1) one place instead of some twelve: every request to Supabase passes the client that `SupabaseService` gives the library (`httpClient:`, today `RequestGate`). A small client around it that looks for `\u0000` and lone `\ud…` in a JSON body and, only when there is one, sends `pgSafeJson` of it (`lib/core/utils/pg_text.dart`); every other body stays byte for byte. (2) The names that are a row's identity: `WorkoutWriteService.exlogKey(date, name)` is a hash of the name, so a cleaned name in the cloud comes back under another key and the exercise stands on the phone twice. The key must be made from the cleaned name, and a row already stored under the old key moved (`exlog_key_migrator.dart` does that kind of move). Without (2), (1) must not ship.
 - **Tier**: L (sync)
+
+## OI-752 — An account with logged meals cannot be deleted: the database refuses it since migration 181
+
+- **Status**: OPEN
+- **Blocked on**: the founder's go for the live apply of the small database change (branch `delete-account-with-meals`)
+- **Verified**: 2026-12-25, live, with four test accounts deleting themselves through the app's own function: the one without a meal is gone, the three with meals got 500 `auth_delete_failed`; the database log says `42501 permission denied for table users`, raised in `nutrition_logs_tombstone_trg()`. Rebuilt on a throwaway database with the real sign-in service. 27 of 67 live accounts have a meal
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `delete-account-with-meals`
+- **Found**: the clean-up after the live check of `weekly-report` v66
+- **What happens**: "Delete account" answers with a general error, every time, for whoever ever logged a meal. Nothing of the database's data goes, and the account stays. What the function did before that step is done: OI-753.
+- **Cause and fix**: `docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md`, plan `docs/plans/delete-account-with-meals.md`
+- **Tier**: L (schema)
+
+## OI-753 — A refused account deletion has already erased the user's files, and nobody hears of it
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-25, by reading `supabase/functions/delete-account/index.ts` and `delete_account_screen.dart`; live, three test accounts were refused (OI-752) and no table shows it
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `delete-account-with-meals`
+- **Found**: OI-752
+- **What happens**: the function cancels the subscriptions, unsubscribes the push and erases every file of the user (progress photos, avatar, banner, chat media, food photos) BEFORE it asks the sign-in service to delete the account. When that last step is refused, the account stays without its photos. And the refusal is silent: the server writes a log line only (`auth delete failed`), the app shows "Couldn't delete account" without an error report, and `account_deletion_log` is written after a success alone. Between 23 November and 25 December nobody could have noticed OI-752.
+- **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
+- **Tier**: L (Edge Function)
