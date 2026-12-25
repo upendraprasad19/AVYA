@@ -14,7 +14,7 @@ import { istDateStr } from "../_shared/ist_date.ts";
 import {
   asAuthoredPrompt, fenceAsData, sanitizeBlock
 } from "../_shared/sanitize_for_prompt.ts";
-import { mergeSnapshotJson } from "../_shared/snapshot_merge.ts";
+import { mergePush } from "../_shared/snapshot_merge.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -720,18 +720,23 @@ async function handler(req: Request): Promise<Response> {
 
       if (existingRowError) {
         // Finding 3: a genuine query failure (not "no row exists yet") must
-        // not silently degrade to the pre-fix blind-replace with zero
-        // trace. The merge still proceeds against an empty base below —
-        // the same safe fallback a real absent row takes — but this makes
-        // the degradation OBSERVABLE instead of indistinguishable from the
-        // legitimate case.
+        // not be taken for "no row": the push would replace the day's row and
+        // with it the night's summary, whose messages are deleted by then
+        // (OI-748). Nothing is written; the app's next push brings the same.
         console.error(
-          "[daily-snapshot] existing-row read failed, merging against empty base:",
+          "[daily-snapshot] existing-row read failed, nothing written:",
           existingRowError,
+        );
+        return new Response(
+          JSON.stringify({ error: "Failed to save daily snapshot" }),
+          {
+            status: 500,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
         );
       }
 
-      mergedSnapshotJson = mergeSnapshotJson(
+      mergedSnapshotJson = mergePush(
         existingRow?.snapshot_json as Record<string, unknown> | null,
         snapshot_json,
       );

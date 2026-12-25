@@ -62,6 +62,7 @@ export type ArchiveState =
   | "read_failed"
   | "earlier_read_failed"
   | "no_answer"
+  | "answer_blocked"
   | "summary_refused"
   | "store_failed"
   | "threw";
@@ -187,15 +188,20 @@ export function buildSummaryRequest(
   };
 }
 
-/** Asks the model for one summary; null, and an alert, when no attempt answered. */
+/** What came back: a text; "blocked", every model refused to read it, which is the same tomorrow; or nothing. */
+type Answer = { text: string } | "blocked" | "none";
+
+/** Asks the model for one summary. No answer at all raises an alert; a refusal of the content is no outage. */
 async function summarizeMessages(
   messages: { user_message: string; ai_response: string; created_at: string }[],
   supabase: SupabaseClient,
   geminiChatFn: typeof geminiChat,
   carry: { earlier: EarlierSummary | null; today: string },
-): Promise<string | null> {
-  const { content, lastError, attemptStatuses } = await geminiChatFn(buildSummaryRequest(messages, carry));
+): Promise<Answer> {
+  const reply = await geminiChatFn(buildSummaryRequest(messages, carry));
+  const { content, lastError, attemptStatuses, refusedByAll } = reply;
 
+  if (!content && refusedByAll) return "blocked";
   if (!content) {
     // OI-238 (sibling of A5/OI-226): DELIBERATELY a DIFFERENT dedup source
     // from ai-proxy/tool-loop.ts's "ai_proxy_gemini_exhausted" — this is the
@@ -216,9 +222,10 @@ async function summarizeMessages(
       undefined,
       attemptStatuses,
     );
+    return "none";
   }
 
-  return content;
+  return { text: content };
 }
 
 /** The conversation memories a batch may already be in: by turn id and by text. */
@@ -398,14 +405,17 @@ export async function archiveUser(
   };
 
   const answer = await summarizeMessages(forMemory, supabaseClient, deps.chat, { earlier, today: snapshotDate });
-  if (!answer) return end("no_answer");
-  const summary = cutAtSentence(answer);
-  if (summary.length < MIN_SUMMARY_CHARS || refusesToSummarise(summary) || lostTheEarlier(summary, earlier)) {
+  if (answer === "none") return end("no_answer");
+  const summary = answer === "blocked" ? null : cutAtSentence(answer.text);
+  if (
+    summary === null || summary.length < MIN_SUMMARY_CHARS || refusesToSummarise(summary) ||
+    lostTheEarlier(summary, earlier)
+  ) {
     // The stored summary stays. Tomorrow's batch has the new turns too, unless
     // this one was full: then it would be the same one every night, so its turns
     // go. They are in memory_embeddings.
     if (toSummarize.length < toArchive.length) await deleteKept();
-    return end("summary_refused");
+    return end(summary === null ? "answer_blocked" : "summary_refused");
   }
 
   // The day's row holds everything else of that day: a read that failed is not
@@ -447,6 +457,32 @@ export async function archiveUser(
     `User ${userId}: summarized ${toSummarize.length} messages, deleted ${idsToDelete.length}`,
   );
   return end("archived");
+}
+
+/**
+ * The users of a night, one after another; what one of them throws keeps nobody else from theirs. The longest chat
+ * first: what a stopped run leaves out are the short ones, whose oldest turns are the least urgent to fold in.
+ */
+export async function archiveAll(
+  users: { user_id: string; msg_count: number }[],
+  archive: (userId: string) => Promise<ArchiveResult>,
+): Promise<ArchiveResult[]> {
+  const results: ArchiveResult[] = [];
+  for (const { user_id: userId } of [...users].sort((a, b) => b.msg_count - a.msg_count)) {
+    try {
+      results.push(await archive(userId));
+    } catch (userErr) {
+      console.error(`Error processing user ${userId}:`, userErr);
+      results.push({ state: "threw", embedFailed: 0, deleteFailed: 0 });
+    }
+  }
+  return results;
+}
+
+/** The database refused something for every user of the night. What the model says or does not say is no fault of it. */
+export function isFailedNight(results: ArchiveResult[]): boolean {
+  const faults: ArchiveState[] = ["read_failed", "earlier_read_failed", "store_failed", "threw"];
+  return results.length > 0 && results.every((r) => faults.includes(r.state) || r.deleteFailed > 0);
 }
 
 /**
@@ -662,19 +698,11 @@ async function handler(req: Request): Promise<Response> {
     }
 
     const snapshotDate = getTodayIST();
-    const results: ArchiveResult[] = [];
-    for (const { user_id: userId } of usersToProcess) {
-      try {
-        results.push(await archiveUser(supabaseClient, userId, snapshotDate));
-      } catch (userErr) {
-        console.error(`Error processing user ${userId}:`, userErr);
-        results.push({ state: "threw", embedFailed: 0, deleteFailed: 0 });
-      }
-    }
-
+    const results = await archiveAll(usersToProcess, (id) => archiveUser(supabaseClient, id, snapshotDate));
     const processed = results.filter((r) => r.state === "archived").length;
     const skipped = results.filter((r) => r.state === "skipped").length;
-    await logCronEnd(logId, "success", {
+    // As in the other jobs with a list of users: some failed is a success with a summary, all of them is an alert.
+    await logCronEnd(logId, isFailedNight(results) ? "failed" : "success", {
       httpStatus: 200,
       errorSummary: troubleOf(results),
     });
