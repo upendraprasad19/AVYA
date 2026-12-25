@@ -40,10 +40,17 @@ String _said(ReviewAnswer a) => switch (a) {
         'reduced${review == null ? '' : ' review'}',
       ReviewStanding(:final period, :final done, :final review) =>
         '$period${done ? ' done' : ''}'
-            '${review == null ? '' : ' review ${review.periodKey}'}',
+            '${review == null ? '' : ' review ${review.periodKey}'}'
+            '${a.several ? ' of several' : ''}',
+      ReviewList(:final reviews) => [
+          'list',
+          for (final r in reviews)
+            '${r.at.toIso8601String().substring(0, 10)} ${r.doc?.periodKey}',
+        ].join(' '),
       ReviewWritten(:final stored, :final doc) =>
         'written ${stored ? doc.periodKey : 'for now'}'
-            '${doc.reduced ? ' reduced' : ''}',
+            '${doc.reduced ? ' reduced' : ''}'
+            '${a.several ? ' of several' : ''}',
       ReviewNeedsYes() => 'needs yes',
       ReviewReducedToNothing() => 'reduced to nothing',
       ReviewNone(:final problem, :final code) =>
@@ -119,10 +126,16 @@ void main() {
       'stands: PRO, the free one is there': 'pro_2026-12 review free_lifetime',
       'stands: PRO ended, the free one is not used':
           'free_lifetime review pro_2026-12',
+      'stands: PRO, with several':
+          'pro_2026-12 done review pro_2026-12 of several',
       'stands: flagged, with a stored one': 'reduced',
       'asked without the yes': 'needs yes',
       'asked with the yes: written': 'written free_lifetime',
       'asked: written before': 'written free_lifetime',
+      'asked: compared with an earlier one': 'written pro_2027-01 of several',
+      'the list': 'list 2026-11-02 pro_2026-12 2026-10-02 free_lifetime',
+      'the list: none': 'list',
+      'the list: flagged': 'reduced',
       'asked: a finding was left out': 'written for now',
       'asked: flagged': 'written for now reduced',
       'asked: flagged, nothing left': 'reduced to nothing',
@@ -144,6 +157,62 @@ void main() {
     expect([for (final l in written.notes) l.code], ['weight_steady']);
     expect(written.next, isNotEmpty);
     expect(written.createdAt, DateTime.utc(2026, 10, 2, 8));
+    expect(written.since, isNull);
+    final compared = ReviewDoc.of((answers.cast<Map<String, dynamic>>()
+        .firstWhere((a) => a['name'] == 'asked: compared with an earlier one')[
+            'body'] as Map)['review'])!;
+    final (:day, :lines) = compared.since!;
+    expect((day, lines.single.code), ('2026-10-02', 'since_lift'));
+    expect(lines.single.values, {
+      'lift': 'Secret Curl',
+      'before': {'kg': 66.7, 'reps': 8},
+      'now': {'kg': 70, 'reps': 8},
+    });
+  });
+
+  test('a comparison nobody can read takes away its card alone', () {
+    const line = {'code': 'a', 'text': 'b', 'values': <String, Object>{}};
+    ReviewSince? of(Object? since) {
+      final doc = ReviewDoc.of(_review(more: {'since': since}));
+      expect(doc, isNotNull, reason: '$since');
+      return doc!.since;
+    }
+
+    expect(of({'day': '2026-10-02', 'lines': [line]})?.lines, hasLength(1));
+    for (final since in [
+      null, 'x', <Object>[], {}, {'day': '2026-10-02'}, //
+      {'day': '2026-10-02', 'lines': <Object>[]},
+      {'day': '2026-10-02', 'lines': 'x'},
+      {'day': '2026-13-02', 'lines': [line]},
+      {'day': 5, 'lines': [line]},
+      {'lines': [line]},
+      {'day': '2026-10-02', 'lines': ['x', {'code': 'a', 'text': 'b'}]},
+    ]) {
+      expect(of(since), isNull, reason: '$since');
+    }
+    // One of two: the other one is said.
+    expect(of({'day': '2026-10-02', 'lines': [{...line, 'text': 3}, line]})!.lines,
+        hasLength(1));
+  });
+
+  test('the list: a review this app cannot read keeps its day', () {
+    final a = reviewAnswerOf({
+      'status': 'list',
+      'reviews': [
+        _review(more: {'contract_version': 2}),
+        _review(more: {'created_at': 'x'}),
+        _review(more: {'created_at': null}),
+        'x',
+        _review(),
+      ],
+    }) as ReviewList;
+    expect([for (final r in a.reviews) (r.at, r.doc?.periodKey)], [
+      (DateTime.utc(2026, 12, 24, 6), null),
+      (DateTime.utc(2026, 12, 24, 6), 'free_lifetime'),
+    ]);
+    expect(ok({'status': 'list'}), 'unreachable');
+    expect(ok({'status': 'list', 'reviews': 'x'}), 'unreachable');
+    expect(ok({'status': 'list', 'reviews': [{'created_at': 'x'}, 1]}), 'unreachable');
   });
 
   test('an answer nobody can read is no answer', () {

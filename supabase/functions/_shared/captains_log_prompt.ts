@@ -32,6 +32,7 @@ snapshot.captains_log is what this app has learned from the user's own logs, in 
 - TRAINING DAYS says on which days they usually train. What is planned comes from the plan.
 - LIFT PROGRESS is how their main lifts moved. A record or a single session comes from personal_records and exercise_history.
 - DAILY BURN is what holds their weight, in calories as they log them. profile.tdee is the burn their targets are built on: the formula's estimate, with the change they accepted, if any. Say which of the two you quote. Neither is their target; that is daily_targets.
+- USUAL FOODS is what they often eat at each meal, over the days it names. What they ate today is in snapshot.meals_today.
 - An entry that is not there is not known to you now (too few logs, not shown to this user, or left out for room). Do not guess it, and do not say when it will come.`;
 
 /**

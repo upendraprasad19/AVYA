@@ -61,10 +61,13 @@ Deno.test("without a win the first watch-out is the headline; notes alone are no
   assertEquals(composeReview([], full), null);
 });
 
-Deno.test("the sentence without a date when the app sent none", () => {
-  const text = (values: Record<string, unknown>) => composeReview([f("goal_behind", values)], full)!.headline.text;
-  assertEquals(text({ date: "2027-06-01" }), CATALOGUE.goal_behind.text);
-  assertEquals(text({}), CATALOGUE.goal_behind.text_without);
+Deno.test("the sentence without a date when the app sent none, in both wordings", () => {
+  for (const [wording, words] of [[undefined, CATALOGUE.goal_behind], ["other", CATALOGUE.goal_behind.other]] as const) {
+    const review = (values: Record<string, unknown>) => composeReview([f("goal_behind", values)], { reduced: false, wording })!;
+    assertEquals(review({ date: "2027-06-01" }).headline.text, words.text);
+    assertEquals(review({}).headline.text, words.text_without);
+    assertEquals([review({}).wording, review({}).next_four_weeks[0].text], [wording, words.next]);
+  }
 });
 
 Deno.test("reduced: nothing about goal, weight, food or logging is left anywhere", () => {

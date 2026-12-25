@@ -285,15 +285,19 @@ List<String> reviewFlags({
   ];
 }
 
-/// What the app asks the server for: where the user stands, a review, or a review
-/// with the user's yes to spending the one a free user has.
+/// What the app asks the server for: where the user stands, a review, a review
+/// with the user's yes to spending the one a free user has, or the stored ones.
 enum ReviewAsk {
   status('status'),
   review('review'),
-  freeReview('free_review');
+  freeReview('free_review'),
+  list('list');
 
   const ReviewAsk(this.wire);
   final String wire;
+
+  /// It can leave a review behind; the others only look.
+  bool get writes => this == review || this == freeReview;
 }
 
 /// The findings a review that is reduced for safety is written from.
