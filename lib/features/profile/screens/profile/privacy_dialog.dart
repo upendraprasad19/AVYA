@@ -22,7 +22,7 @@ extension _PrivacyDialog on _ProfileScreenState {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Your data is stored locally on your device. Supabase is used only for backups, AI, and community features.',
+              'Your data is stored locally on your device. Supabase is used only for backups, AI, and community features. A Progress Review you ask for is kept in your account on our server.',
               style: AppTypography.body
                   .copyWith(color: AppColors.textDim, height: 1.5),
             ),

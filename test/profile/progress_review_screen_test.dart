@@ -263,6 +263,13 @@ void _screen() {
             of: find.byType(SingleChildScrollView), matching: find.byType(Text))))
           t.data!,
       ];
+
+  /// What a screen reader says by itself when it changes.
+  Finder spoken(Finder text) => find.ancestor(
+      of: text,
+      matching: find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.liveRegion == true));
+
   Finder button(String key) => find.byKey(Key('review_$key'));
   Future<void> tap(WidgetTester tester, Finder f) async {
     await tester.tap(f);
@@ -324,6 +331,8 @@ void _screen() {
       'WHAT A REVIEW READS', 'Goal', 'READY', 'Lifts', 'READY', //
       'Training days', 'READY',
     ]);
+    expect(spoken(find.text('WRITE MY REVIEW')), findsNothing,
+        reason: 'an idle button is not announced');
     await tap(tester, button('ask'));
     expect(
         find.text('This is your one free review. 3 of 5 parts are ready today; '
@@ -336,6 +345,7 @@ void _screen() {
     await tester.tap(find.byKey(const Key('free_review_yes')));
     await tester.pumpAndSettle();
     expect(find.text('WRITING'), findsOneWidget);
+    expect(spoken(find.text('WRITING')), findsOneWidget);
     expect(tester.widget<WardButton>(find.byType(WardButton).first).onPressed,
         isNull);
     await tester.tap(button('ask'));
@@ -347,6 +357,7 @@ void _screen() {
       'This was your one free review. It stays here.',
       standing,
     ]);
+    expect(spoken(find.text(review.first)), findsOneWidget);
   });
 
   testWidgets('the sheet says what the review opens, '
@@ -711,6 +722,7 @@ void _screen() {
     await pump(tester, _facts(), server);
     expect(find.byKey(const Key('review_checking')), findsOneWidget);
     expect(find.bySemanticsLabel('Looking up your review'), findsOneWidget);
+    expect(spoken(find.byKey(const Key('review_checking'))), findsOneWidget);
     expect(texts(tester), isEmpty);
     server.hold!.complete();
     await tester.pumpAndSettle();
@@ -756,6 +768,7 @@ void _screen() {
       await pump(tester, _facts(), server);
       final again = problem == ReviewProblem.unreachable;
       expect(texts(tester), [line, if (again) 'TRY AGAIN'], reason: line);
+      expect(spoken(find.text(line)), findsOneWidget, reason: line);
       if (again) {
         await tap(tester, button('open'));
         expect(server.asked, ['status', 'status']);

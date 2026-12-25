@@ -348,7 +348,7 @@ void main() {
         File('lib/features/home/screens/home_screen.dart').readAsStringSync();
     expect(
         RegExp(r'const GoalReachedSlot\(\),\s*(?://[^\n]*\n\s*)*'
-                r'if \(ProgressReviewFlag\.enabled\) const ProgressReviewNewsSlot\(\),'
+                r'const ProgressReviewNewsSlot\(\),'
                 r'\s*(?://[^\n]*\n\s*)*'
                 r'const CaptainsLogNewsSlot\(\),'
                 r'\s*(?://[^\n]*\n\s*)*const PwaInstallBanner\(\),')

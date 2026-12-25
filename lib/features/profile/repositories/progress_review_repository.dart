@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../services/progress_review_answer.dart';
 import '../services/progress_review_findings.dart' show ReviewAsk;
@@ -34,7 +35,11 @@ class ProgressReviewRepository {
     } catch (e, st) {
       debugPrint('[ProgressReviewRepository] ${e.runtimeType}');
       answer = reviewAnswerOfError(e, signedOut: _signedOut);
-      if (answer case ReviewNone(problem: ReviewProblem.unreachable)) {
+      // Home asks by itself at a start: a phone without a network is no error.
+      final nobodyAnswered =
+          e is TimeoutException || (e is FunctionException && e.status == 0);
+      if (answer case ReviewNone(problem: ReviewProblem.unreachable)
+          when request['ask'] != ReviewAsk.status.wire || !nobodyAnswered) {
         // A body that is no JSON: the error holds a piece of it.
         final told = e is FormatException
             ? StateError('progress-review: unreadable answer')

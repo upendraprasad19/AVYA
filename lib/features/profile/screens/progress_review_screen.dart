@@ -1,5 +1,5 @@
-// AS6e-1d (OI-300): the Progress Review. Opened from REPORTS on Profile, behind
-// `enable_progress_review`. Plan docs/plans/athlete-state-as6e1b-review-app.md.
+// AS6e-1d (OI-300): the Progress Review. Opened from REPORTS on Profile. Plan
+// docs/plans/athlete-state-as6e1b-review-app.md.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

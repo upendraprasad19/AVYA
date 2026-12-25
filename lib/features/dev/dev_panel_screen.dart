@@ -13,8 +13,6 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/measurement_flags.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
-import 'package:icanbefitter/features/profile/providers/card_rights_provider.dart';
-import 'package:icanbefitter/features/profile/providers/progress_review_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
@@ -22,7 +20,6 @@ import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.d
 import 'package:icanbefitter/features/train/services/log_exercise_flags.dart';
 import 'package:icanbefitter/features/dev/simulation_service.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
-import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/dev/plan_xls.dart';
 
@@ -298,17 +295,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('enable_coach_athlete_state = ${next ? 'ON' : 'OFF'}');
   }
 
-  /// AS6e-1d: the only door to `enable_progress_review` (default OFF).
-  Future<void> _toggleProgressReview() async {
-    final next = !ProgressReviewFlag.enabled;
-    await ProgressReviewFlag.debugSet(next);
-    if (!mounted) return;
-    ref.invalidate(progressReviewProvider);
-    ref.invalidate(freeReviewOnProvider);
-    setState(() {});
-    _toast('enable_progress_review = ${next ? 'ON' : 'OFF'}');
-  }
-
   /// L2b Landing B: the flag of the body-measurements surfaces (default ON since
   /// 2026-10-16; this toggle stores `false` as the debug-build kill switch).
   ///
@@ -535,12 +521,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? "Turn the coach's log OFF"
                         : "Turn the coach's log ON",
                     () => _toggleCoachAthleteState(),
-                  ),
-                  _btn(
-                    ProgressReviewFlag.enabled
-                        ? 'Turn progress review OFF'
-                        : 'Turn progress review ON',
-                    () => _toggleProgressReview(),
                   ),
                   // The sheet has no door on demand while the flag is OFF or the
                   // prompt is `none`; this debug-only button reaches it for the

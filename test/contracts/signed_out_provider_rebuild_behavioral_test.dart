@@ -30,7 +30,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
-import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -575,10 +574,7 @@ List<_Case> _cases() => <_Case>[
     'freeReviewOnProvider (AS6e-3a)',
     freeReviewOnProvider,
     isEmpty: (v) => v == null,
-    seed: () async {
-      await ProgressReviewFlag.debugSet(true);
-      await HiveService.instance.userBox.put('free_review_on', '2026-12-20');
-    },
+    seed: () => HiveService.instance.userBox.put('free_review_on', '2026-12-20'),
     isSeeded: (v) => v == '2026-12-20',
     listen: (c, onError) => c.listen<String?>(
         freeReviewOnProvider, (_, _) {},

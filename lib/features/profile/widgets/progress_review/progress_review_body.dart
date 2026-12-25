@@ -53,7 +53,9 @@ class ProgressReviewBody extends StatelessWidget {
           ReviewStage.waiting => [_say(ProgressReviewCopy.waiting)],
           ReviewStage.failed => _logFailed(),
           ReviewStage.problem => [
-              _say(_problemLine(view.problem!)),
+              // Spoken: after "writing" it stands where the button was.
+              Semantics(
+                  liveRegion: true, child: _say(_problemLine(view.problem!))),
               if (view.problem == ReviewProblem.unreachable)
                 _button('open', ProgressReviewCopy.tryAgain, onOpen),
             ],
@@ -103,11 +105,18 @@ class ProgressReviewBody extends StatelessWidget {
       ? _logFailed()
       : [
           if (view.canAsk)
-            _button(
-                'ask',
-                view.busy ? ProgressReviewCopy.writing : ProgressReviewCopy.write,
-                onAsk,
-                variant: WardButtonVariant.primary),
+            // A screen reader says it when the button turns to "writing".
+            Semantics(
+              container: true,
+              liveRegion: view.busy,
+              child: _button(
+                  'ask',
+                  view.busy
+                      ? ProgressReviewCopy.writing
+                      : ProgressReviewCopy.write,
+                  onAsk,
+                  variant: WardButtonVariant.primary),
+            ),
         ];
 
   List<Widget> _parts() => [

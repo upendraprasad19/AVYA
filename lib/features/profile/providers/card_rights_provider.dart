@@ -13,7 +13,6 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart'
 import '../services/burn_correction_accepts.dart';
 import '../services/free_review_window.dart';
 import '../services/progress_review_answer.dart';
-import '../services/progress_review_flag.dart';
 import '../services/proposal_catalogue.dart';
 import 'profile_provider.dart' show subscriptionInfoProvider;
 import 'proposal_decisions_provider.dart';
@@ -23,10 +22,7 @@ class FreeReviewOnNotifier extends Notifier<String?> {
   @override
   String? build() {
     final token = ref.watch(authUserIdTokenProvider);
-    if (!ProgressReviewFlag.enabled ||
-        HiveUserSession.currentOwnerFullId != token) {
-      return null;
-    }
+    if (HiveUserSession.currentOwnerFullId != token) return null;
     return FreeReviewDay.read();
   }
 

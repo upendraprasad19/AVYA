@@ -237,7 +237,7 @@ Flag: none of its own for the memory and the report since `docs/plans/flip-coach
 ### AS6c, AS6d, AS6e — The written Progress Review (October L3, re-scoped per §9)
 AS6c: the `progress_reviews` table, the `progress-review` Edge Function and the findings contract. AS6d: the safety ports and the sync half of OI-306. AS6e: the client screen and card, and the free unlock of §4.
 The plans must settle: the trust model of §9; the reservation's reserve, complete or release steps (an outage never burns the free review, as designed in October); what "unlocked once" covers (proposal: the free proposals open at that review, actionable for 14 days); the server reads tier, goal, target and weigh-in count from the database, never from the request.
-Flag: `enable_progress_review` + server constants (October L3.9). Requires: AS6d needs AS4a's approved thresholds; AS6e needs AS6c, AS6d and AS3a (on for everyone).
+Flag: server constants (October L3.9); the app's `enable_progress_review` went with `docs/plans/flip-progress-review.md`. Requires: AS6d needs AS4a's approved thresholds; AS6e needs AS6c, AS6d and AS3a (on for everyone).
 
 ### AS6f — Predictions retirement
 October L4-flip and L4-server, unchanged; OI-430 closes with it. Requires: `enable_progress_review` flipped (the client flip rides with it, as in October).
