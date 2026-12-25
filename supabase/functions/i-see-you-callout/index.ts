@@ -23,7 +23,7 @@ import { buildDayMap } from "../_shared/exercise_day.ts";
 import { recentLivePrs } from "../_shared/recent_prs.ts";
 import { checkFirstInStreakSaturday } from "./saturday.ts";
 import { loadExerciseValues } from "../_shared/pr_value.ts";
-import { prAfterBadSleep, sleepHoursOf } from "./pr_moment.ts";
+import { prAfterBadSleep, sleepHoursReader } from "./pr_moment.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -257,18 +257,7 @@ async function checkPRAfterBadSleep(
     prs,
     dayMap,
     (u, name) => loadExerciseValues(supabase, u, name),
-    async (date) => {
-      const { data: sleep, error } = await supabase
-        .from("sleep_logs")
-        .select("duration_hrs") // ← actual column name (not 'hours')
-        .eq("user_id", userId)
-        .eq("date", date)
-        .maybeSingle();
-      // A failed read is no moment, as before, but no longer silent (B-pass seat C finding 4): the code only.
-      if (error) console.warn(`[i-see-you] sleep read failed: ${typeof error.code === "string" ? error.code : "error"}`);
-      // No row, a failed read or a blank value is no sleep log, never "0.0h" (sleepHoursOf, tested).
-      return sleepHoursOf(sleep);
-    },
+    sleepHoursReader(supabase, userId),
   );
   if (moment === null) return null;
 

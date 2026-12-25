@@ -36,8 +36,11 @@ void main() {
     ts = _code(_read('supabase/functions/progress-review/index.ts'), ['//', '*', '/*']);
   });
 
-  test('switched off, and the server looks at its own data before a review is full (AS6d-1)', () {
-    expect(ts, contains('export const PROGRESS_REVIEW_BUILT = false;'));
+  test('one off switch, and the server looks at its own data before a review is full (AS6d-1)', () {
+    expect(ts, contains('if (Deno.env.get("DISABLE_PROGRESS_REVIEW") === "true") return answer(200, { status: "disabled" }, "disabled");'));
+    // It and the two of the client: no other setting decides anything.
+    expect('Deno.env.get('.allMatches(ts).length, 3);
+    expect(ts, isNot(contains('PROGRESS_REVIEW_BUILT')));
     expect(ts, contains('await (deps.safety ?? serverSafety)(userId, deps.client, today)'));
     expect(ts, contains('safe = facts.server_safety === "clear";'));
   });

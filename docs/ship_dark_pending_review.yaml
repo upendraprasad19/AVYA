@@ -64,21 +64,6 @@ pending:
   #     biases toward LIFTING)"
   # So enable_readiness flips FIRST or those two are inert-to-wrong.
 
-  - flag: PROGRESS_REVIEW_BUILT
-    branch: as6c-progress-review-server
-    build_commit: null
-    build_date: 2026-12-24
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      AS6c (OI-300), plan docs/plans/athlete-state-as6c-progress-review-server.md: a server constant in
-      progress-review/index.ts, not an app flag (kill switch DISABLE_PROGRESS_REVIEW). The build had two plan
-      reviews. Before the flip: (1) serverSafety asks the app's rule since AS6d-1; the deploy of it (from the host shell: its
-      files hold _shared/tools/iso_date.ts, a nested path), one real read of both tables through it (progress-review was never tried with a signed-in user), and AS6d-2 (OI-306: the server knows
-      the day the goal changed) are open, and so is the founder's word on 1.5% a week and 3% (OQ-L3b);
-      (2) AS6e has the screen, and the founder has read our sentences (contract.ts) and said who writes the words;
-      (3) the founder's go for the deploy; (4) the flip has its own two reviews.
-
   - flag: enable_body_measurements
     branch: coach-measurement-sheet-ui
     build_commit: dcde6ac6
@@ -258,7 +243,7 @@ pending:
       before the merge). The screen is AS6e-1d (branch as6e1d-review-screen). OFF (default):
       no fact is worked out and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart), no row under
       REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after
-      the deploy of progress-review with PROGRESS_REVIEW_BUILT on
+      the deploy of progress-review from docs/plans/flip-progress-review-server.md
       (its own founder go), after AS6e-3c's lines for PRO (they go in with the flip). AS6e-3b (plan
       docs/plans/athlete-state-as6e3b-review-news.md) hangs on the same switch: OFF, Home has the children it had, and
       nothing is read, stored or asked (test/contracts/progress_review_news_behavioral_test.dart). AS6e-3a (same branch, plan
@@ -353,7 +338,17 @@ resolved:
     note: >
       The getter, its key, its debug setter, volumeStepEnabled and the dev-panel button are deleted. The step counts only
       after an accept, for 84 days.
-
+  # ── Captain's Log, the Progress Review's server half, FLIPPED by deletion (plan docs/plans/flip-progress-review-server.md) ──
+  - flag: PROGRESS_REVIEW_BUILT
+    branch: as6c-progress-review-server
+    build_commit: 2f0fdabff
+    build_date: 2026-12-24
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-progress-review-server.md
+    note: >
+      The constant and its test seam are deleted; the env switch DISABLE_PROGRESS_REVIEW stays, because the app knows the
+      answer `disabled`. Live only with its own deploy and the founder's go for it.
   - flag: WORKOUT_REMINDER_TIMING_BUILT
     branch: as7-server-reminder
     build_commit: b7d99c944
