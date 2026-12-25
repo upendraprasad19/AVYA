@@ -716,28 +716,7 @@ class RazorpayService {
     _invalidateSubscriptionProviders();
 
     // Show success snackbar
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.workspace_premium, color: Colors.amber, size: 18),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'PRO activated! Welcome to AVYA PRO',
-                style: AppTypography.bodySm.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFF1a2a1a),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 4),
-      ),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(proActivatedSnackBar());
   }
 
   /// Invalidates the 3 subscription-related Riverpod providers.
@@ -1070,3 +1049,26 @@ class RazorpayService {
     );
   }
 }
+
+/// What the app says when a purchase went through. Its words take a second line
+/// with large text.
+SnackBar proActivatedSnackBar() => SnackBar(
+      content: Row(
+        children: [
+          const Icon(Icons.workspace_premium, color: Colors.amber, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'PRO activated! Welcome to AVYA PRO',
+              style: AppTypography.bodySm.copyWith(
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+      backgroundColor: const Color(0xFF1a2a1a),
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 4),
+    );

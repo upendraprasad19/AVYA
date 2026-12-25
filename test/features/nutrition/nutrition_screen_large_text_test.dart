@@ -43,6 +43,11 @@ void main() {
         expect(r.right, lessThanOrEqualTo(320), reason: w);
       }
     }
+    // the streak stands under the title of the tab, which has the whole line
+    final title = tester.getRect(find.text('Fueling the plan'));
+    final streak = tester.getRect(find.byType(WardStatusStrip));
+    expect(streak.top, greaterThanOrEqualTo(title.bottom));
+    expect(streak.left, closeTo(22, 0.5));
     // the ring keeps its size; its figures stay inside it
     final consumed = tester.getRect(find.text('CONSUMED'));
     expect(consumed.left, greaterThanOrEqualTo(0));

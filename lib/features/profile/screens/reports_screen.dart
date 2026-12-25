@@ -283,9 +283,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   child: Row(
                     children: [
                       // The seal stands in the middle between two halves of
-                      // the same width; BACK shrinks when its half is narrow
-                      // (OI-715). The right half is empty since F41 took the
-                      // dead gold "SHARE" label away.
+                      // the same width; BACK stays on one line and shrinks when
+                      // its half is too narrow (OI-715).
                       Expanded(
                         child: Align(
                           alignment: Alignment.centerLeft,

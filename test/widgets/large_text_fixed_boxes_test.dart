@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/diff_preview/diff_day_header.dart';
 import 'package:icanbefitter/features/home/widgets/day_detail_sheet.dart';
 import 'package:icanbefitter/features/home/widgets/quick_action_button.dart';
+import 'package:icanbefitter/features/profile/widgets/profile_row.dart';
 import 'package:icanbefitter/features/train/widgets/hold_chip_group.dart';
 import 'package:icanbefitter/shared/providers/sync_state_provider.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet_phase_variant.dart';
@@ -36,15 +37,21 @@ Future<void> _pump(WidgetTester tester, Widget child) =>
       ),
     ));
 
-/// How many lines [text] is drawn on.
+RenderParagraph _paragraph(WidgetTester tester, String text) =>
+    tester.renderObject<RenderParagraph>(find.descendant(
+        of: find.text(text), matching: find.byType(RichText)));
+
+/// How many lines [text] is drawn on. Laid out again at the width it was given:
+/// a box of fixed height cuts the paragraph's own height.
 int _lines(WidgetTester tester, String text) {
-  final p = tester.renderObject<RenderBox>(find.text(text));
-  final one = TextPainter(
-    text: TextSpan(text: 'X', style: tester.widget<Text>(find.text(text)).style),
+  final p = _paragraph(tester, text);
+  final again = TextPainter(
+    text: p.text,
     textDirection: TextDirection.ltr,
-    textScaler: MediaQuery.textScalerOf(tester.element(find.text(text))),
-  )..layout();
-  return (p.size.height / one.height).round();
+    textScaler: p.textScaler,
+    maxLines: p.maxLines,
+  )..layout(maxWidth: p.constraints.maxWidth);
+  return again.computeLineMetrics().length;
 }
 
 void main() {
@@ -168,6 +175,63 @@ void main() {
     expect(number.right, lessThanOrEqualTo(circle.right));
   });
 
+  testWidgets('a seal keeps its words inside its ring (scale 2.0)', (tester) async {
+    useLargeTextPhone(tester, textScale: 2.0);
+    await _pump(tester, const SealGlyph(label: 'SEAL', date: '14.12'));
+    final ring = tester.getRect(find.byType(SealGlyph));
+    expect(ring.size, const Size(64, 64));
+    for (final words in ['SEAL', '14.12']) {
+      final r = tester.getRect(find.text(words));
+      expect(r.left, greaterThanOrEqualTo(ring.left), reason: words);
+      expect(r.right, lessThanOrEqualTo(ring.right), reason: words);
+      expect(r.top, greaterThanOrEqualTo(ring.top), reason: words);
+      expect(r.bottom, lessThanOrEqualTo(ring.bottom), reason: words);
+    }
+  });
+
+  testWidgets('a row of Profile: with large text its title takes a second line '
+      'and is not cut', (tester) async {
+    const title = 'Download my data';
+    Future<void> at(double scale) async {
+      useLargeTextPhone(tester, textScale: scale);
+      await _pump(tester, const ProfileRow(icon: Icons.download, title: title));
+    }
+
+    await at(1.0);
+    expect(_lines(tester, title), 1);
+    await at(2.0);
+    expect(_lines(tester, title), 2);
+    expect(_paragraph(tester, title).didExceedMaxLines, isFalse);
+  });
+
+  testWidgets('a row of Profile: a mark after the title (5D LEFT) goes under it '
+      'with large text; a title too long for its line takes a second one at the '
+      'normal size too', (tester) async {
+    const title = 'Referral Code';
+    const mark = '5D LEFT';
+    Future<void> at(double scale) => _pump(
+        tester,
+        const ProfileRow(
+          icon: Icons.card_giftcard,
+          title: title,
+          titleSuffix: Text(mark, style: TextStyle(fontSize: 9)),
+        ));
+
+    useLargeTextPhone(tester, textScale: 2.0);
+    expect(await collectOverflows(() => at(2.0)), isEmpty);
+    expectWhole(tester, find.text(title));
+    expectWhole(tester, find.text(mark));
+    expect(tester.getRect(find.text(mark)).top,
+        greaterThanOrEqualTo(tester.getRect(find.text(title)).bottom));
+
+    useLargeTextPhone(tester, textScale: 1.0);
+    expect(await collectOverflows(() => at(1.0)), isEmpty);
+    expect(_lines(tester, title), 2);
+    expectWhole(tester, find.text(title));
+    expect(tester.getRect(find.text(mark)).left,
+        greaterThanOrEqualTo(tester.getRect(find.text(title)).right));
+  });
+
   testWidgets('the sync banner is 32 high, and higher where its sentence takes '
       'a second line', (tester) async {
     addTearDown(() => RequestGate.current = null);
@@ -225,6 +289,13 @@ void main() {
     final words = tester.renderObject<RenderParagraph>(
         find.descendant(of: find.text(name), matching: find.byType(RichText)));
     expect(words.didExceedMaxLines, isFalse);
+    expect(tester.getRect(find.text('SKIP (DONE)')).top,
+        greaterThanOrEqualTo(tester.getRect(find.text(name)).bottom));
+
+    // The previews stand in the coach's bubble, 50 to 70 points narrower than
+    // the screen: they ask earlier than a row as wide as the screen does.
+    useLargeTextPhone(tester, textScale: 1.25, width: 360);
+    await header();
     expect(tester.getRect(find.text('SKIP (DONE)')).top,
         greaterThanOrEqualTo(tester.getRect(find.text(name)).bottom));
 

@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/screens/reports_screen.dart';
 import 'package:icanbefitter/features/profile/services/weekly_report_refresh_policy.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../helpers/large_text.dart';
 import '../helpers/one_forecast_fixture.dart';
@@ -89,6 +90,7 @@ void main() {
           jsonEncode({
             'summary': 'A steady week.',
             'top_wins': ['Four sessions'],
+            'areas_to_improve': ['One more rest day'],
             'period_start': '2026-06-15',
             'period_end': '2026-06-21',
             'workout_summary': {
@@ -117,5 +119,39 @@ void main() {
     final mine = reportsIn(reports, ['reports_screen.dart', 'ward_glyphs.dart']);
     expect(mine, isEmpty, reason: mine.join('\n'));
     expect(past, isEmpty, reason: 'past the screen: ${past.join(', ')}');
+
+    // The largest size: BACK (wider than its half in this wide font) shrinks
+    // and ends before the seal, a section's title takes a second line, and the
+    // sentence of the card "Nutrition on target" stands under its number.
+    useLargeTextPhone(tester, textScale: 2.0);
+    final largest = await collectOverflows(() async {
+      await tester.pump();
+      await tester.scrollUntilVisible(find.text('Areas to Improve'), 300,
+          scrollable: find.byType(Scrollable).last);
+      await tester.pump();
+    });
+    expectWhole(tester, find.text('Areas to Improve'));
+    final back = tester.getRect(find.text('\u2190 BACK'));
+    expect(back.left, greaterThanOrEqualTo(17.9));
+    expect(back.right,
+        lessThanOrEqualTo(tester.getRect(find.byType(WardSealBadge)).left + 0.1));
+    // (the app's own card, and the one of the report below it)
+    final number =
+        find.byKey(const ValueKey('nutrition_on_target_headline')).first;
+    largest.addAll(await collectOverflows(() async {
+      await tester.scrollUntilVisible(number, -300,
+          scrollable: find.byType(Scrollable).last);
+      await tester.pump();
+    }));
+    // (The four bars of Workout Frequency overflow here in this font only.)
+    expect(reportsIn(largest, ['nutrition_on_target_card.dart']), isEmpty,
+        reason: largest.join('\n'));
+    final headline = find.descendant(
+        of: find.ancestor(of: number, matching: find.byType(Column)).first,
+        matching: find.byType(Text));
+    expect(headline, findsNWidgets(2), reason: 'the number and its sentence');
+    expectWhole(tester, headline);
+    expect(tester.getRect(headline.at(1)).top,
+        greaterThanOrEqualTo(tester.getRect(number).bottom));
   });
 }

@@ -21,7 +21,8 @@ class DiffDayHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tight = textRoomIsTight(context);
+    // The previews stand in the coach's bubble, narrower than the screen.
+    final tight = textRoomIsTight(context, needs: 300);
     final line = Row(
       children: [
         day,

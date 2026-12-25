@@ -61,6 +61,7 @@ class PrSnapshot extends ConsumerWidget {
             Flexible(
               child: Text(
                 'Log workouts to see your PRs here',
+                textAlign: TextAlign.center,
                 style: AppTypography.bodySm.copyWith(
                   color: AppColors.textDim,
                 ),

@@ -36,7 +36,8 @@ void main() {
     final title = find.text('YOUR JOURNEY');
     expect(title, findsOneWidget);
     expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320));
-    // the title and its week do not fit on one line: the week is below
+    // In the wide font of the tests the title and its week do not fit on one
+    // line: the week is below. (In the app's font they do, at this size.)
     final week = find.textContaining(RegExp(r'^(WEEK \d+ OF \d+|H\d+)'));
     expect(week, findsWidgets);
     expect(tester.getTopLeft(week.first).dy,

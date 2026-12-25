@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -72,3 +73,21 @@ List<String> reportsIn(List<String> reports, List<String> files) => [
       for (final r in reports)
         if (files.any(r.contains)) r,
     ];
+
+/// Fails unless every `Text` that [finder] finds is drawn whole: no line is cut
+/// off, no word is broken inside, and it ends inside [width] points.
+void expectWhole(WidgetTester tester, Finder finder, {double width = 320}) {
+  final found = finder.evaluate().toList();
+  expect(found, isNotEmpty, reason: 'nothing found for $finder');
+  for (final e in found) {
+    final words = (e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText();
+    final paragraph = tester.renderObject<RenderParagraph>(find.descendant(
+        of: find.byElementPredicate((x) => x == e), matching: find.byType(RichText)));
+    expect(paragraph.didExceedMaxLines, isFalse, reason: '$words is cut off');
+    expect(paragraph.getMinIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(paragraph.size.width + 0.5),
+        reason: '$words: a word is broken inside');
+    final right = paragraph.localToGlobal(Offset(paragraph.size.width, 0)).dx;
+    expect(right, lessThanOrEqualTo(width + 0.5), reason: '$words ends at $right');
+  }
+}

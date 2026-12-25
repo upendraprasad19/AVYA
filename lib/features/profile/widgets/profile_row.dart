@@ -46,7 +46,7 @@ class ProfileRow extends StatelessWidget {
         fontSize: 14,
         color: AppColors.textPrimary,
       ),
-      maxLines: tight ? 2 : 1,
+      maxLines: 2,
       overflow: TextOverflow.ellipsis,
     );
     return GestureDetector(

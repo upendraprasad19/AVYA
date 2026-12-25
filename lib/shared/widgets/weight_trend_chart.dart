@@ -246,6 +246,7 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
             const SizedBox(width: 8),
             Flexible(
               child: Text('Log your weight to see trends here',
+                  textAlign: TextAlign.center,
                   style:
                       AppTypography.bodySm.copyWith(color: AppColors.textDim)),
             ),

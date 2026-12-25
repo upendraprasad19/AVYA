@@ -582,7 +582,7 @@ void main() {
 
     for (final scale in [1.3, 2.0]) {
       testWidgets(
-          'large text on a 320-wide phone: every line of the sheet stays inside, RESTORE under MAYBE LATER (scale $scale)',
+          'large text on a 320-wide phone: every line of the sheet stays inside; two links that do not fit beside each other stand under each other (scale $scale)',
           (tester) async {
         final reports = await collectOverflows(() async {
           await _open(tester);
@@ -597,6 +597,8 @@ void main() {
         expect(later, findsOneWidget);
         expect(restore, findsOneWidget);
         expect(tester.getBottomRight(restore).dx, lessThanOrEqualTo(320));
+        // In the wide font of the tests they do not fit beside each other. (In
+        // the app's font they do, at both sizes.)
         expect(tester.getTopLeft(restore).dy,
             greaterThanOrEqualTo(tester.getBottomLeft(later).dy - 0.5));
       });

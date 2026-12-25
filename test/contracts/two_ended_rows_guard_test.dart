@@ -6,9 +6,10 @@
 // `WardTwoEnds`, or an `Expanded`
 // around the part that may wrap.
 //
-// It reads the source, so it sees the shape of a row and not its width. What it
-// cannot see is said in the diagnosis: a row of fixed parts without a Spacer,
-// and children that are built elsewhere.
+// It reads the source, so it sees the shape of a row and not its width. It does
+// not see: a row of fixed parts without a gap that pushes; children that come
+// from a call or a variable (`children: parts()`, `..._left()`); an alignment
+// held in a constant; and a `Flex(` with a direction (lib/ has none).
 
 import 'dart:io';
 
@@ -26,6 +27,8 @@ const _known = <String, String>{
       '_macroField is itself an Expanded',
   'lib/features/onboarding/screens/plan_screen.dart: Text SizedBox Expanded SizedBox Text':
       "'05 \u00B7 05', a line and 'READY': 200 wide at text size 2.0",
+  'lib/features/onboarding/screens/welcome_screen.dart: AnchorGlyph SizedBox Text SizedBox Expanded SizedBox Text':
+      "'AVYA', a line and 'EST \u00B7 2026': 240 of the 276 at text size 2.0",
 };
 
 /// Parts that hold no text of their own, unless a `Text(` stands in them.
@@ -40,7 +43,24 @@ const _flexible = {'Expanded', 'Flexible'};
 final _aText = RegExp(r'\bText(\.rich)?\(');
 
 /// `Expanded(child: SizedBox())` and its kin: room, and nothing in it.
-final _emptyFlex = RegExp(r'\bchild:\s*(const\s+)?(SizedBox(\.\w+)?|Container)\([^()]*\)[,\s]*\)$');
+bool _emptyFlex(String part) {
+  final child = _argument(part, 'child');
+  return child != null &&
+      RegExp(r'^(SizedBox(\.\w+)?|Container)\(').hasMatch(child) &&
+      _argument(child, 'child') == null;
+}
+
+/// The named argument [name] of the constructor call [call], without `const`.
+String? _argument(String call, String name) {
+  final open = call.indexOf('(');
+  if (open < 0) return null;
+  for (final a in _parts(call.substring(open + 1, _close(call, open)))) {
+    if (a.startsWith('$name:')) {
+      return a.substring(name.length + 1).trim().replaceFirst(RegExp(r'^const\s+'), '');
+    }
+  }
+  return null;
+}
 
 void main() {
   test('no row in lib/ holds two texts apart with nothing that gives way', () {
@@ -77,6 +97,8 @@ void main() {
       expect(stiff("Text('A'), Spacer(), SizedBox(width: 40, child: Center(child: Text('B')))"), hasLength(1));
       expect(stiff("Text('A'), const Expanded(child: SizedBox()), Text('B')"), hasLength(1));
       expect(stiff("Text('A'), Expanded(child: const SizedBox.shrink()), Text('B')"), hasLength(1));
+      expect(stiff("Text('A'), Expanded(child: SizedBox(height: sp(4))), Text('B')"), hasLength(1));
+      expect(stiff("Text('A'), Expanded(flex: 2, child: Container(margin: EdgeInsets.all(4))), Text('B')"), hasLength(1));
     });
 
     test('a row whose part gives way, a row without a gap, and one text beside an icon are fine', () {
@@ -86,6 +108,7 @@ void main() {
       expect(stiff("Text('A'), Spacer(), Icon(Icons.close)"), isEmpty);
       expect(stiff("Text('A'), Spacer(), Container(width: 8, height: 8)"), isEmpty);
       expect(stiff("Text('A'), Expanded(child: Container(height: 1, child: Text('B')))"), isEmpty);
+      expect(stiff("Text('A'), Expanded(child: SizedBox(height: sp(4), child: Text('B'))), Spacer(), Text('C')"), isEmpty);
       expect(stiff("Row(children: [Text('A')]), Text('B')"), isEmpty);
       expect(twoEndedRows("// Row(children: [Text('A'), Spacer(), Text('B')])").rows, 0);
     });
@@ -110,7 +133,7 @@ void main() {
     final parts = _children(children!.substring(open.end, _close(children, open.end - 1)));
     bool flexible(String x) => _flexible.contains(_name(x));
     // An Expanded around nothing pushes like a Spacer and gives no text room.
-    bool pushes(String x) => _name(x) == 'Spacer' || (flexible(x) && _emptyFlex.hasMatch(x));
+    bool pushes(String x) => _name(x) == 'Spacer' || (flexible(x) && _emptyFlex(x));
     final apart = parts.any(pushes) ||
         args.any((a) => a.startsWith('mainAxisAlignment:') && _apartAlignments.any(a.contains));
     final givesWay = parts.any((x) => flexible(x) && !pushes(x));

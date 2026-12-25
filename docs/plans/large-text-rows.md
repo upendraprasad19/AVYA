@@ -1,6 +1,6 @@
 # Rows that run past the edge with large system text (OI-363, OI-455, OI-687, OI-715, OI-716)
 
-Status: v4 (both reviews answered, sections 6 and 7). Tier M (over 2 files; a recurrence class; `ai_coach` and the sign-in screen are account tier by path). App only: no server file, no stored value, no text changed. Execution: inline, one worktree (`large-text-rows`), one pull request; the per-screen tests are written by a helper in its own copies.
+Status: v5 (both plan reviews and the code review answered, sections 6 to 8). Tier M (over 2 files; a recurrence class; `ai_coach` and the sign-in screen are account tier by path). App only: no server file, no stored value, no text changed. Execution: inline, one worktree (`large-text-rows`), one pull request; the per-screen tests are written by a helper in its own copies.
 
 **In one sentence.** A row that cannot fit on a narrow phone with large text now puts its second part under the first, wraps its sentence or shrinks one fixed word; at the normal text size nothing moves but the six places of section 5.
 
@@ -26,6 +26,10 @@ A release build cuts what runs over, without a word. So the price, a meal's name
 5. **A row of more than two fixed parts** (a day of the week list, a food with its five numbers, a closed exercise card): one question, `textRoomIsTight` (`lib/core/utils/text_room.dart`: width under 270 points for each unit of text size), and then the numbers or buttons go under the name. No phone from 320 points up reaches it at the normal text size. A row with more fixed parts says how many points it needs: today's IN PROGRESS row of the week list 360, because on a narrower phone its chip left the workout's name little or no room at the normal size either.
 6. **A button, a banner or a header of fixed height whose words may take two lines:** at least that height, not exactly it. A test names the seven buttons that stay in a box of fixed height, with their words: measured, they fit one line at 320 wide and x2.0.
 
+7. **The title of a tab with the streak at its right:** `WardTitleWithBadge` (Home, Nutrition, Train). The title shrinks to its room and the streak grows with the text, so at x2.0 "Upendra" had 56 points beside a streak of 190. In the tight case of point 5 the streak stands under the title.
+
+Point 5 reads the width of the screen, and a wide browser window as the 430 points the app's body has there (`kAppBodyMaxWidth`). A row in a narrower box than the screen says so with `needs` (the coach's previews: 300).
+
 Why a `Wrap` and not Flutter's `OverflowBar` in 1: inside an `IntrinsicHeight` (the workout cards) an `OverflowBar` reports the height of one line and draws two.
 
 Why the text size is asked for a SMALL size (`scale(10) / 10`): since Android 14 large text grows less than small text, so scaling a width of 270 would give a wrong answer.
@@ -38,7 +42,7 @@ Why the text size is asked for a SMALL size (`scale(10) / 10`): since Android 14
 | shrinks | the preview of the next DELOAD hold, the words of Home's four quick actions, the meal pills of the barcode sheet ('Breakfast' broke in two at the NORMAL size on a 320-wide phone), FREE / PRO in Settings, the letter in the tab header, a two-digit set number, a phase's Roman number on the roadmap and in onboarding, the two words of a seal, an achievement's emoji, UPDATE PASSWORD, BACK on Reports, sign-in buttons, LOG FOOD, the price on the PRO sheet, `WardChip`, week chips and badges (`WardShrinkToBox`), REST DAY, the figures in the calorie ring and the cart score, the macro numbers, titles of the quick water sheet and the food sheet, the failed-photo tile |
 | `Wrap` | MAYBE LATER and RESTORE on both PRO sheets, search filters, notification filters, the consent chips under a photo, headers of the warm-up and the collapsible sections, `LoggingToLine` (OI-687: one part for the coach-less AI card, the scan and the search) |
 | grows by a line | the three buttons that lead to the PRO sheet (the roadmap, a workout preview, the phase sheet), both red and gold buttons of Delete Account, the three banners under the app's head (changes waiting, sync paused, slow connection), the head of Reports |
-| tight layout | the first line of a day in the coach's three plan previews (one shared `DiffDayHeader`: at x2.0 the name it asks the user to confirm had 10 points), a day of the week list, a food of the AI card, the closed exercise card (OI-455), a saved meal (its calories and RE-LOG go below it), Profile's rows (a title may take two lines; LBS/IN and KG/CM stand under 'Units'), Profile's badges row (the badges get a line of their own) |
+| tight layout | the first line of a day in the coach's three plan previews (one shared `DiffDayHeader`: at x2.0 the name it asks the user to confirm had 10 points), a day of the week list, a food of the AI card, the closed exercise card (OI-455), a saved meal (its calories and RE-LOG go below it), Profile's rows (a title may take two lines; LBS/IN and KG/CM stand under 'Units'), Profile's badges row (the badges get a line of their own), the card "Nutrition on target" on Reports (its sentence goes under the number), the headers of Home, Nutrition and Train (the streak goes under the title); the words of the bottom bar stand closer ("Nutrition" was 4 points wider than its fifth of a 320-wide phone from x1.3 on) |
 | rows no test drew | wrap: VIEW WORKOUT CARD, AI COACH · INSIGHTS, SCROLL TO SELECT, UPLOAD SCREENSHOT, the two sources of the photo scan, MANAGE SUBSCRIPTION, the two links of the privacy dialog, the support address, the Phase 2 card, "n more to unlock", titles on Reports, the snack bar after a web payment; `Wrap`: the two chips when the plan is ready, PRO with CONFIRMING, source and BASELINE of a comparison, the three tiles of a promotion, the numbers of Reports; shrinks: the numbers of a scanned product, a tile of the weekly report, a badge and its date; tight layout: the Phase 2 preview, the labels under the four bars of Reports, the dose of a warm-up or finisher line |
 | height grows | the strip of YOUR FOODS and YOUR EXERCISES (`ownItemsStripHeight`: 68 at the normal size) |
 
@@ -49,9 +53,9 @@ Why the text size is asked for a SMALL size (`scale(10) / 10`): since Android 14
 ## 4. How it is proved
 1. **Before and after, with the real fonts:** the same runs on the new code. At 320 and x2.0 one report is left, the framework's own snack bar button in the test's fallback font.
 2. **Nothing moves at the normal text size:** the position and size of every text drawn by those tests at 360 wide, old against new.
-3. **Rows no test draws:** listed from the source (every `Row` with a text that cannot give way), read one by one and worked out from the fonts' widths; the ones too wide are fixed and have a test now, the rest are named in the diagnosis with the reason.
+3. **Rows no test draws:** listed from the source (every `Row` with a text that cannot give way), read one by one and worked out from the fonts' widths; the ones too wide are fixed and have a test now (eight of them only since the code review, section 8), the rest are named in the diagnosis with the reason.
 4. **Regression tests:** one case per row, red on the old code; unit tests for the new helpers.
-5. **A guard for the class:** a test that reads `lib/` and fails for a new `Row` that pushes two texts apart (a `Spacer`, an empty `Expanded`, `spaceBetween` and its two siblings) and lets neither give way, also when a text stands inside a box. The five rows that stay are named in it by file and parts, each with its reason. It cannot see children that come from a variable or a helper; it says so.
+5. **A guard for the class:** a test that reads `lib/` and fails for a new `Row` that pushes two texts apart (a `Spacer`, an empty `Expanded`, `spaceBetween` and its two siblings) and lets neither give way, also when a text stands inside a box. The six rows that stay are named in it by file and parts, each with its reason. It cannot see children that come from a variable or a helper; it says so.
 6. Breaks on a copy: each kind of answer of section 2 taken back once.
 
 ## 5. Risks and the way back
@@ -92,3 +96,18 @@ Why the text size is asked for a SMALL size (`scale(10) / 10`): since Android 14
 | P3 a long name in the day sheet moves at 412; two sentences too strong | section 5; corrected |
 
 **Found by the per-screen tests, after review 2** (`profile_screen_subscription_large_text_test.dart` and `reports_screen_large_text_test.dart` draw two screens that no test had drawn whole): Profile's units control, its badges row and the seal of the plan card, the head of Reports, and a saved meal's row. All five are in section 3.
+
+## 8. Code review of `223f35c77` (one P2, ten P3, no false alarm), answered in v5
+| Finding | Answer |
+|---|---|
+| P2 the card "Nutrition on target" on Reports still ran 41 px over at 320 and x2.0 | tight layout: the sentence under the number |
+| P3 four tests say "does not fit on one line", which is so in the tests' wide font only | their comments say it |
+| P3 eight fixes no test held | a case for each; two rows became small parts of their own so that a test can draw them (`AiCoachEyebrow`, `proActivatedSnackBar`) |
+| P3 ways past the row guard | it reads an empty `Expanded` whose box holds a call (that found the brand line of Welcome: 240 of 276 points at x2.0, named in the guard); its head names the rest |
+| P3 ways past the button guard | it reads `SizedBox.square`, tight `BoxConstraints` and `FilledButton.tonal` too; its head names the rest |
+| P3 `textRoomIsTight` read the whole width of a browser window; a row in a sheet asked late | it counts at most 430; the coach's previews say 300 |
+| P3 with TalkBack the badges row reads count, share, badges with large text | accepted: that is the order on the screen from top to bottom, and the total comes before its parts |
+| P3 the PR card's line was not centred on its second line | centred, the weight chart's line too |
+| P3 the streak left a tab's title a quarter of its size | `WardTitleWithBadge` |
+| P3 "Nutrition" broke in the bottom bar at 320 from x1.3 on | the letters stand 0.7 closer |
+| P3 a Profile row between the normal size and the tight one cut its title | a title may always take two lines |

@@ -71,6 +71,7 @@ import '../../widgets/rank_service_record_sheet.dart';
 import '../invite_friends_sheet.dart';
 import '../credits_licenses_screen.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 
 
 part 'profile_content.dart';

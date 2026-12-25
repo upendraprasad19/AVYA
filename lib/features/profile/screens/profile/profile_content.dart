@@ -94,7 +94,7 @@ extension _ProfileContent on _ProfileScreenState {
           Expanded(
             child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
+          constraints: const BoxConstraints(maxWidth: kAppBodyMaxWidth),
           child: ListView(
             padding: EdgeInsets.zero,
             children: [

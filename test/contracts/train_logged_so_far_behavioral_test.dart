@@ -586,6 +586,17 @@ void main() {
     await _done(tester);
   });
 
+  testWidgets('large text on a 320-wide phone: no day of the Train week list is '
+      'broken inside its three letters (scale 2.0)', (tester) async {
+    await open(tester, todayLogs: ['Squat']);
+    useLargeTextPhone(tester, textScale: 2.0);
+    await collectOverflows(() => _pumpTrain(tester, width: 320));
+    for (final day in _dayLabels) {
+      expectWhole(tester, find.text(day));
+    }
+    await _done(tester);
+  });
+
   for (final width in [320.0, 340.0]) testWidgets(
       'on a ${width.round()}-wide phone at the normal text size the IN PROGRESS row still shows the name of the workout',
       (tester) async {

@@ -78,9 +78,9 @@ Radius:    pill 100 / card-L 22 / card-M 16 / card-S 14 / row 12
 - **Streak badge:** `accentSoft` bg, `accent` w900 text, `accent`-20% border
 - **Progress bar:** `input` track, `accent` fill, height 6, radius 3
 
-## Wardroom primitives (38 exports)
+## Wardroom primitives (39 exports)
 
-Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 38 export lines (recounted 2026-12-25 with `grep -c '^export'`). Counts ≥ primitives when a file ships a primitive + a variant or helper (e.g. `ward_ring.dart` exports both `WardRing` and `WardMultiRing`). Grouped by role:
+Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 39 export lines (recounted 2026-12-25 with `grep -c '^export'`). Counts ≥ primitives when a file ships a primitive + a variant or helper (e.g. `ward_ring.dart` exports both `WardRing` and `WardMultiRing`). Grouped by role:
 
 | Primitive | File | Purpose |
 |-----------|------|---------|
@@ -122,6 +122,7 @@ Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 38 export lines (recount
 | WardCategorySidebar | ward_category_sidebar.dart | Vertical 46px `bgDeep` with rotated -90° mono category label (Coach Suggested-Actions, Notifications) |
 | WardSetChips | ward_set_chips.dart | Per-set bracketed chip `Wrap` — SoT for "what was logged" rendering. Used by `WorkoutReceiptCard`. The Train expanded view does NOT use it: its rows are `ExpandedExerciseLogRow` (name line + detail line, OI-371). APK Test #12 / Theme E primitive (docs/diagnoses/INDEX.md entry "Train expanded view + Receipt rendered exercises in different formats"). |
 | WardShrinkToBox | ward_shrink_to_box.dart | A few short words or a number in a box of fixed size (a week chip, a badge tile): laid out at the box's own width, and only what is then taller than the box shrinks to it. A sentence never shrinks: give its box height (OI-715, `7b2e5d`) |
+| WardTitleWithBadge | ward_title_with_badge.dart | The title line of a tab with the streak badge at its right; with large text on a narrow phone the badge stands below the title |
 | WardTwoEnds | ward_two_ends.dart | One line with a part at each end (label and number, title and action); the second goes UNDER the first when the two do not fit (large system text on a narrow phone). Never a `Row` with a `Spacer` or `spaceBetween` between two texts: guard `test/contracts/two_ended_rows_guard_test.dart` (OI-715, `7b2e5d`). A sentence takes an `Expanded`, one word in a fixed box a `FittedBox(scaleDown)`. |
 | WardStatusStrip | ward_status_strip.dart | Composes streak / freeze / optional rank chips into one horizontal `Wrap`. Used as `WardLetterhead.trailing` slot on Daily / Train / Profile. |
 | **Badge** | | |

@@ -210,5 +210,7 @@ void main() {
     final line = find.text('Log your weight to see trends here');
     expect(line, findsOneWidget);
     expect(tester.getBottomRight(line).dx, lessThanOrEqualTo(320));
+    expect(tester.widget<Text>(line).textAlign, TextAlign.center,
+        reason: 'its second line stands under the first, centred as the line is');
   });
 }

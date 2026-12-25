@@ -63,6 +63,7 @@ import 'package:icanbefitter/core/utils/done_day_numbers.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/features/train/widgets/swap_picker_sheet.dart';
 import '../widgets/restore_issue_banner.dart';
 import '../widgets/water_quick_sheet.dart';
@@ -312,7 +313,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               Expanded(
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 430),
+                    constraints: const BoxConstraints(maxWidth: kAppBodyMaxWidth),
                     child: _buildBody(),
                   ),
                 ),
@@ -437,85 +438,87 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               // ROW 2 — avatar + (greeting/name stack) + streak pill inline
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    WardAvatar(
-                      initial: initial,
-                      size: 44,
-                      image: (avatarUrl != null && avatarUrl.isNotEmpty)
-                          ? NetworkImage(avatarUrl)
-                          : null,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: SizedBox(
-                        height: 44,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '$timeOfDay,',
-                              style: AppTypography.mono.copyWith(
-                                fontSize: 10,
-                                color: AppColors.accent,
-                                letterSpacing: 1.6,
-                                fontWeight: FontWeight.w700,
-                                height: 1.2,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            // Obs 2 sweep (2026-06-02) — a long first name + the
-                            // streak pill on the right could clip the greeting
-                            // ("Upendra 👋" fits, longer names didn't). Shrink-
-                            // to-fit instead of truncating, same as the Train /
-                            // Nutrition titles.
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(text: firstName),
-                                    const TextSpan(
-                                      text: ' \u{1F44B}',
-                                      style: TextStyle(
-                                        fontFamily: 'DM Sans',
-                                        fontSize: 18,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                style: AppTypography.h1.copyWith(
-                                  fontSize: 22,
-                                  height: 1.1,
-                                  letterSpacing: -0.4,
+                child: WardTitleWithBadge(
+                  title: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      WardAvatar(
+                        initial: initial,
+                        size: 44,
+                        image: (avatarUrl != null && avatarUrl.isNotEmpty)
+                            ? NetworkImage(avatarUrl)
+                            : null,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        // 44 high; higher where large text needs it.
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '$timeOfDay,',
+                                style: AppTypography.mono.copyWith(
+                                  fontSize: 10,
+                                  color: AppColors.accent,
+                                  letterSpacing: 1.6,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
                                 ),
                                 maxLines: 1,
-                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 2),
+                              // Obs 2 sweep (2026-06-02) — a long first name + the
+                              // streak pill on the right could clip the greeting
+                              // ("Upendra 👋" fits, longer names didn't). Shrink-
+                              // to-fit instead of truncating, same as the Train /
+                              // Nutrition titles.
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(text: firstName),
+                                      const TextSpan(
+                                        text: ' \u{1F44B}',
+                                        style: TextStyle(
+                                          fontFamily: 'DM Sans',
+                                          fontSize: 18,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  style: AppTypography.h1.copyWith(
+                                    fontSize: 22,
+                                    height: 1.1,
+                                    letterSpacing: -0.4,
+                                  ),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
+                    ],
+                  ),
+                  badge: GestureDetector(
+                    onTap: () => StreakExplainerSheet.show(
+                      context,
+                      freezesAvailable: freezes,
+                      isPro: SubscriptionService.instance.isPro(),
                     ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: () => StreakExplainerSheet.show(
-                        context,
-                        freezesAvailable: freezes,
-                        isPro: SubscriptionService.instance.isPro(),
-                      ),
-                      child: WardStatusStrip(
-                        streakDays: streak,
-                        freezesAvailable: freezes,
-                        freezesMax: ref.watch(streakFreezeMaxProvider),
-                      ),
+                    child: WardStatusStrip(
+                      streakDays: streak,
+                      freezesAvailable: freezes,
+                      freezesMax: ref.watch(streakFreezeMaxProvider),
                     ),
-                  ],
+                  ),
                 ),
               ),
               // Single gold rule closes the header
@@ -592,7 +595,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               padding: EdgeInsets.symmetric(horizontal: AppSpacing.gutter)),
         const ProfileNudgeCard(),  // V4: profile completeness nudge
         const SizedBox(height: 10),
-        _buildAiCoachEyebrow(),
+        const AiCoachEyebrow(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
           child: _buildAiInsight(ref),
@@ -764,42 +767,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               backgroundColor: Colors.transparent,
               isScrollControlled: true,
               builder: (_) => const WeightLogSheet(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // -- AI Coach Eyebrow (green dot + "AI COACH · INSIGHTS") -----------
-
-  Widget _buildAiCoachEyebrow() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.gutter,
-        12,
-        AppSpacing.gutter,
-        8,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              color: AppColors.ok,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'AI COACH \u00B7 INSIGHTS',
-              style: AppTypography.monoXs.copyWith(
-                color: AppColors.textMute,
-                letterSpacing: 2,
-                fontWeight: FontWeight.w600,
-              ),
             ),
           ),
         ],

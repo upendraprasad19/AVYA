@@ -326,5 +326,9 @@ void main() {
     }
     expect(find.byKey(const ValueKey('roadmap_you_are_here')), findsOneWidget);
     expect(textsPastTheEdge(tester), isEmpty);
+    // at the largest size the line takes a second one and is not cut
+    useLargeTextPhone(tester, textScale: 2.0);
+    await collectOverflows(() => tester.pump());
+    expectWhole(tester, find.textContaining('· COMPLETE'));
   });
 }

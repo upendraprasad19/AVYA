@@ -1105,8 +1105,9 @@ void main() {
         expect(tester.getBottomRight(kcal.at(i)).dx, lessThanOrEqualTo(320),
             reason: 'meal $i: the kcal line ends inside the screen');
       }
-      // The meal title and its numbers do not fit on one line: the numbers go
-      // BELOW the title, at the same left edge.
+      // In the wide font of the tests the meal title and its numbers do not fit
+      // on one line: the numbers go BELOW the title, at the same left edge. (In
+      // the app's font a short title and its numbers do, at this size.)
       final titles = find.byWidgetPredicate(
           (w) => w is Text && w.style == AppTypography.titleS);
       final k = tester.getTopLeft(kcal.first);

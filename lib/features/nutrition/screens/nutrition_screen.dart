@@ -18,6 +18,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/mixins/hive_tab_scaffold.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
@@ -81,7 +82,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
+            constraints: const BoxConstraints(maxWidth: kAppBodyMaxWidth),
             child: Column(
               children: [
                 // Test #10 obs 3 — Nutrition header compacted to 2 rows.
@@ -130,41 +131,35 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
                       // ROW 2 — title + streak pill inline-right
                       Padding(
                         padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              // Obs 2 (2026-06-02) — "Fueling the plan" (h1
-                              // Fraunces) clipped to "Fueling the pl…" once the
-                              // streak pill claimed its width on narrower
-                              // phones. Shrink-to-fit instead of truncating so
-                              // the full title always shows.
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  'Fueling the plan',
-                                  style:
-                                      AppTypography.h1.copyWith(height: 1.05),
-                                  maxLines: 1,
-                                  softWrap: false,
-                                ),
-                              ),
+                        child: WardTitleWithBadge(
+                          gap: 10,
+                          // Obs 2 (2026-06-02) — "Fueling the plan" (h1
+                          // Fraunces) clipped to "Fueling the pl…" once the
+                          // streak pill claimed its width on narrower
+                          // phones. Shrink-to-fit instead of truncating so
+                          // the full title always shows.
+                          title: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Fueling the plan',
+                              style: AppTypography.h1.copyWith(height: 1.05),
+                              maxLines: 1,
+                              softWrap: false,
                             ),
-                            const SizedBox(width: 10),
-                            GestureDetector(
-                              onTap: () => StreakExplainerSheet.show(
-                                context,
-                                freezesAvailable: ref.read(streakFreezeProvider),
-                                isPro: SubscriptionService.instance.isPro(),
-                              ),
-                              child: WardStatusStrip(
-                                streakDays: ref.watch(streakProvider),
-                                freezesAvailable: ref.watch(streakFreezeProvider),
-                                freezesMax: ref.watch(streakFreezeMaxProvider),
-                              ),
+                          ),
+                          badge: GestureDetector(
+                            onTap: () => StreakExplainerSheet.show(
+                              context,
+                              freezesAvailable: ref.read(streakFreezeProvider),
+                              isPro: SubscriptionService.instance.isPro(),
                             ),
-                          ],
+                            child: WardStatusStrip(
+                              streakDays: ref.watch(streakProvider),
+                              freezesAvailable: ref.watch(streakFreezeProvider),
+                              freezesMax: ref.watch(streakFreezeMaxProvider),
+                            ),
+                          ),
                         ),
                       ),
                       // Single gold rule closes the header

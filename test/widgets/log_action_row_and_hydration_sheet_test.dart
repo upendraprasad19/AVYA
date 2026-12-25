@@ -218,7 +218,8 @@ void main() {
     final litres = find.textContaining(' L');
     expect(title, findsOneWidget);
     expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320));
-    // title and litres do not fit on one line: the litres go under the title
+    // in the wide font of the tests the title and the litres do not fit on one
+    // line: the litres go under the title (in the app's font they do)
     final l = litres.evaluate().isEmpty ? null : litres.first;
     expect(l, isNotNull);
     expect(tester.getTopLeft(l!).dy,
