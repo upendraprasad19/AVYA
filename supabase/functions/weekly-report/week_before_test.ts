@@ -211,18 +211,18 @@ Deno.test("index.ts: the model is told nothing about the 7 days before; the code
   // After the fold's catch: a fault in it cannot make this window's number "unavailable".
   assert(code.indexOf("adherence fold failed") < code.indexOf("const sessionsBefore ="));
   has("- Planned sessions completed: ${weekAdherenceText(adherence)}\n");
-  has("No header line: the app puts the date above your text. Begin with the verdict.\n\n1. LAST WEEK VERDICT (3-4 lines):\n");
+  has("No header line: a headline with the date is added above your text. Begin with the verdict.\n\n1. LAST WEEK VERDICT (3-4 lines):\n");
   has("(the user data holds no earlier week of sets to compare with)"); // the finished report does name an earlier week
   assertEquals(code.split("briefHeadline(").length, 2); // the model is not given the date's words either
   // Both texts are used once, and that is after the model has answered and before the report is stored.
   assertEquals([...code.matchAll(/\bsessionsBefore\b/g)].length, 2);
   assertEquals([...code.matchAll(/\bproteinBefore\b/g)].length, 2);
-  const own = "report.summary = withOwnLines(report.summary, briefHeadline(now), weekBeforeLine(sessionsBefore, proteinBefore, now)) as string;";
+  const own = "report.summary = withOwnLines(report.summary, briefHeadline(now), weekBeforeLine(sessionsBefore, proteinBefore, now));";
   has(own);
   assert(code.indexOf("await geminiChat({") < code.indexOf(own));
   assert(code.indexOf(own) < code.indexOf("ai_response: JSON.stringify(report)"));
   // No report in the answer, or nothing left of it: the 502 comes before the row is stored and before it is counted.
-  has("if (!aiContent?.trim()) {");
+  has("if (!aiContent) {");
   const none = code.indexOf('if (report.summary === "") {', code.indexOf(own));
   assert(none > 0 && code.slice(none, code.indexOf("}", none)).includes("return emptyAnswer();"));
   assert(none < code.indexOf(".insert({", none) && code.split(".insert({").length === 2);

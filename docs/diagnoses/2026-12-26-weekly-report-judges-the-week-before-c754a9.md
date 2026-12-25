@@ -32,7 +32,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   The model is told nothing about the 7 days before. withOwnLines (own_lines.ts) puts the code's headline above the finished text and the line about the 7 days before under it. Rejected: a sharper sentence, a search for the right place or date inside the model's text, and a search for forbidden words with a second call.
 regression_test_planned: >
-  own_lines_test.ts: the headline, the line and its dates, the model's text unchanged between them; week_before_test.ts: the prompt holds nothing about the earlier week. 48 breaks in a copy, all caught.
+  own_lines_test.ts: the headline, the line and its dates, the model's text unchanged between them; week_before_test.ts: the prompt holds nothing about the earlier week. 52 breaks in a copy, all caught.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "reports_screen.dart (743) draws the text as it is; no app code is changed." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "the cached report keeps its shape." }

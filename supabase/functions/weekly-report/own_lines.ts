@@ -43,8 +43,9 @@ const HEADLINE_NAME =
 /** What may stand beside it: "of", "26th", "2026". On its own ("3 of 4") it says something. */
 const HEADLINE_FILLER = /^(?:to|the|of|for|\d+(?:st|nd|rd|th)?)$/;
 
-/** Whether a first line is only a headline the model wrote all the same, or holds no word at all. */
+/** Whether a first line is only a headline the model wrote all the same, or holds no word at all. A count is never one. */
 function isHeadline(line: string): boolean {
+  if (/\d\s+of\s+\d/i.test(line)) return false; // "Sunday: 3 of 4"
   const words = line.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   return words.length === 0 ||
     (words.some((word) => HEADLINE_NAME.test(word)) &&
@@ -53,10 +54,10 @@ function isHeadline(line: string): boolean {
 
 /**
  * The model's finished text between the code's headline and the line about the 7 days before. "" when there is no report
- * in it (nothing, or nothing but a headline): the handler then sends no report.
+ * in it (no text, nothing, or nothing but a headline): the handler then sends no report.
  */
-export function withOwnLines(text: unknown, headline: string, before: string): unknown {
-  if (typeof text !== "string") return text;
+export function withOwnLines(text: unknown, headline: string, before: string): string {
+  if (typeof text !== "string") return "";
   const lines = text.trim().split(/\r\n|[\n\r\u0085\u2028\u2029]/);
   while (lines.length > 0 && isHeadline(lines[0])) lines.shift();
   if (lines.length === 0) return "";

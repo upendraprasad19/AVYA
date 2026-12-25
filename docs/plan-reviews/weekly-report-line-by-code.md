@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/fbf68c77c-review.md
 ---
 
 # Plan-review record: the code writes the weekly report's line about the week before
@@ -49,3 +51,7 @@ Verdict needs-changes: P0 0, P1 0, P2 1, P3 9; "no third round is needed" once t
 | F10 | "Full days" in the line, "complete days" in the model's data | Accepted: "full days" is the word the app shows, and the model's own words are not the app's |
 
 From its result lines: a test now ties the printed dates to the days that are counted. The breaks were made again on the new code: 48, all caught, one of them only after a new test (a word that ends like a month).
+
+## Code review (2026-12-26, at fbf68c77c)
+
+P0 0, P1 0, P2 0, P3 7; every point with its answer in `docs/reviews/fbf68c77c-review.md`.

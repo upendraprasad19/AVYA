@@ -434,7 +434,7 @@ This is a mission debrief and forward order, not a cheerleading session.
 
 RESPONSE FORMAT (plain text, no markdown headings, no bullet symbols — use em-dash where lists are needed):
 
-No header line: the app puts the date above your text. Begin with the verdict.
+No header line: a headline with the date is added above your text. Begin with the verdict.
 
 1. LAST WEEK VERDICT (3-4 lines):
    — Sessions: the Planned sessions completed line, as written. [One-word verdict: Solid / Acceptable / Below standard / Absent; when none were planned or it is unavailable, give no verdict and say so]
@@ -445,7 +445,7 @@ No header line: the app puts the date above your text. Begin with the verdict.
    — Sessions scheduled: the Plan days per week line, as written (when it says not set, say so)
    — Risk factors: only a pattern the user data below shows (planned sessions missed, a nutrition gap, a weight trend against the goal); none shown, say none
    — One specific focus point for the coming week
-3. CLOSING: one of — "Carry on." / "Stand to." / "Eyes on the numbers." — match to tone
+3. CLOSING: one of — "Carry on." / "Eyes on the numbers." — match to tone
 
 ${toneInstruction}
 
@@ -542,7 +542,7 @@ ${progressLines(userProgress, progressFailed, weekLine).join("\n")}`;
       retries: 2,
     });
 
-    if (!aiContent?.trim()) {
+    if (!aiContent) {
       // OI-238 (sibling of A5/OI-226 — the same gap, on the 5 Gemini-calling
       // functions that fix didn't cover): reuse the SAME dedup source as
       // ai-proxy/tool-loop.ts ("ai_proxy_gemini_exhausted") since this is a
@@ -605,7 +605,7 @@ ${progressLines(userProgress, progressFailed, weekLine).join("\n")}`;
     report.compliance_percent = nutrition.compliancePercent;
 
     // The headline and the 7 days before are the code's own words (own_lines.ts says why).
-    report.summary = withOwnLines(report.summary, briefHeadline(now), weekBeforeLine(sessionsBefore, proteinBefore, now)) as string;
+    report.summary = withOwnLines(report.summary, briefHeadline(now), weekBeforeLine(sessionsBefore, proteinBefore, now));
     // An answer with no report in it is an empty one: not stored, and the free report is not used up.
     if (report.summary === "") {
       console.error("[weekly-report] the answer held no report: nothing stored");

@@ -69,14 +69,20 @@ Deno.test("a headline the model wrote all the same goes, whatever date it names"
 Deno.test("a first line that says anything more stays whole", () => {
   for (const first of [
     "Sunday brief — 26 December, and a promotion to Petty Officer earned. Stand to.", "Sunday brief — 26 December. Sessions: 3 of 4.",
-    "Stand to. 3 sessions done.", "Sunday was the best day.", "रविवार 26 December", "Mayday: 0 of 4.", "Into the brief.", "3 of 4 to go", "3 of 4", "4",
-    "To the 4th", "Kumar:",
+    "Stand to. 3 sessions done.", "Sunday was the best day.", "रविवार 26 December", "Mayday: 4.", "Into the brief.", "3 of 4 to go", "3 of 4", "4",
+    "To the 4th", "Kumar:", "Sunday: 3 of 4", "May 3  OF 4.", "Mon 2 of 3\nTue 1 of 1",
   ]) assertEquals(withOwnLines(`${first}\nCarry on.`, HEAD, ""), `${HEAD}\n\n${first}\nCarry on.`, first);
 });
 
-Deno.test("no report in it: nothing, and what is no text is left alone", () => {
-  for (const none of ["", "  \n ", "———", "```\n```", "Sunday brief — 26 December.\nStand to."]) {
-    assertEquals(withOwnLines(none, HEAD, LINE), "", none);
+Deno.test("no report in it: nothing, nothing but a headline, or no text at all", () => {
+  for (const none of ["", "  \n ", "———", "```\n```", "Sunday brief — 26 December.\nStand to.", undefined, null, 12, ["a"], { a: 1 }]) {
+    assertEquals(withOwnLines(none, HEAD, LINE), "", `${none}`);
   }
-  for (const other of [undefined, null, 12, ["a"], { a: 1 }]) assertEquals(withOwnLines(other, HEAD, LINE), other);
+});
+
+Deno.test("no part of a date is read in the machine's own zone (source)", async () => {
+  // Supabase runs in UTC and GitHub's tests in IST: neither would show it.
+  const source = await Deno.readTextFile(new URL("./own_lines.ts", import.meta.url));
+  assertEquals(source.match(/\.get(?!UTC)(?:Day|Date|Month|FullYear|Hours)\(/g), null);
+  assertEquals(source.match(/\.getUTC(?:Day|Date|Month)\(/g)?.length, 3);
 });
