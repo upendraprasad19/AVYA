@@ -8980,3 +8980,16 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Why**: a `Row` never wraps and an unflexed `Text` in it never shrinks. Same class as OI-714 (diagnose `4d9a2f`) and the diagnoses `c9e0a4`, `7e3c91`, `e5c1a2`; this one is a plain sentence with no action inside it
 - **Fix**: make the sentence wrap (`Flexible` around the `Text`, centred, no `maxLines`: a sentence wraps, it is not cut; the rule is in the bug-class entry OI-714 adds). Regression test: pump `PrSnapshot` with no PRs at 320 px wide and text size x1.3 and expect no overflow and the whole sentence drawn; mutate the `Flexible` away and see it redden. While there, grep for other one-line sentences that are an unflexed `Text` in a `Row` (this one was found by pumping a real screen narrow, not by a grep). Tier S by path if it stays in `lib/features/home/**`, but a recurrence class, so the full diagnose template. Next step: its own fix, taken before or with OI-715's sweep (both are the layout class of OI-714)
 - **Closed**: 2026-12-25 (diagnose `7b2e5d`). The sentence wraps on Home and on Train.
+
+## OI-744 — A restore whose food, water or weigh-ins failed still counts as 'your logs are back' for the Captain's Log, Home's news and the suggestions
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-25, by reading the code
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-captains-log`
+- **Found**: the code review of the Captain's Log switch-on (`docs/reviews/2da7e9250-review.md`, finding 4)
+- **Symptom**: on a new phone the restore brings the plan and the workouts back, but the food, the water, the weigh-ins or the exercise logs fail. The page then says "Your log opens here" to someone who has logged for months, a line such as "No good days in the 28 days before today" rests on half the rows, and Home later announces entries as new that are old. Words only; right again after the next restore.
+- **Cause**: the marker `restoreSettledForCurrentUser` (`sync_service.dart`) was made for the streak: it closes only for the op types in `kStreakCriticalRestoreOpTypes` (`sync/sync_restore_failure_collector.dart`). `restore_nutrition_logs`, `restore_nutrition_slots`, `restore_water_logs`, `restore_weight_logs` and `restore_exercise_logs` are not among them. Four readers take it for "the user's own logs are here": `own_logs_back.dart`, `captains_log_news_provider.dart`, `progress_review_news_provider.dart`, `coach_log_for_turn.dart`.
+- **Fix**: the collector also notes these op types, in a second set that does not touch the streak, and SyncService answers a second question (the own logs came back) that the four readers ask. The streak's marker stays as it is.
+- **Tier**: L (sync engine).
+- **Closed**: 2026-12-25, branch `own-logs-back` (diagnose `a34ce6`, plan `docs/plans/own-logs-back.md`). Not a second set for one run, as the fix above says: each of 17 parts of the history keeps the day it last came back, in the box of its rows, and `SyncService.ownLogsBackForCurrentUser` is yes when the restore of this start is over and every mark is at most 7 days old. The four readers ask it; a restore that broke off tells them (`restoreGaveUpTick`). Test `test/sync/restore_honest_result_test.dart`. Not run on a device.

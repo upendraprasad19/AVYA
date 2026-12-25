@@ -121,6 +121,11 @@ void main() {
           export.contains(
               "data['workout_logs'] = exportedWorkoutRows(hive.workoutBox.values)"),
           isTrue);
+      // The counts are of the rows exported: a box also holds bookkeeping keys
+      // (OI-744).
+      expect(export.contains("'workout_logs_count': workouts.length"), isTrue);
+      expect(export.contains("'health_logs_count': health.length"), isTrue);
+      expect(export.contains('Box.length'), isFalse);
     });
   });
 

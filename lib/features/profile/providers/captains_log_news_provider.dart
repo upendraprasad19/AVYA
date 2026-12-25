@@ -45,7 +45,7 @@ class CaptainsLogNewsNotifier extends Notifier<CaptainsLogNews> {
     return _nothing;
   }
 
-  /// The one guard. The restore marker is part of it for every call: a log
+  /// The one guard. "The own logs are back" is part of it for every call: a log
   /// opened before the user's rows are back must not leave a half-filled map.
   bool get _mayTouch {
     if (!CaptainsLogFlag.enabled || !ref.mounted) return false;
@@ -55,7 +55,7 @@ class CaptainsLogNewsNotifier extends Notifier<CaptainsLogNews> {
     }
     if (owner == null || owner != _owner) return false;
     try {
-      return SyncService.instance.restoreSettledForCurrentUser;
+      return SyncService.instance.ownLogsBackForCurrentUser;
     } catch (_) {
       return false; // no sync service
     }
@@ -80,8 +80,8 @@ class CaptainsLogNewsNotifier extends Notifier<CaptainsLogNews> {
       ]));
 
   /// The log is open and shows [known], maybe nothing: who has seen it needs no
-  /// introduction. False when nothing could be stored now (the restore has not
-  /// settled, say): the screen then says it again later.
+  /// introduction. False when nothing could be stored now (the own logs are not
+  /// back, say): the screen then says it again later.
   bool opened(Set<CaptainsLogKind> known) => _guarded((map, _) =>
       _read(map, [for (final k in known) k.name, kCaptainsLogIntro]));
 

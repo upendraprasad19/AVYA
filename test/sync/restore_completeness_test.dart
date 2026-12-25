@@ -92,8 +92,8 @@ void main() {
               'unawaited(syncProposalDecisionsAtLaunch(userId));'));
       expect(
           src,
-          contains('_settleRestoreMarker(uid, result, failures); '
-              'if (result.succeeded && uid != null) { '
+          contains('_settleRestoreMarker(uid, result, failures, ownLogFailures, session); '
+              'if (result.reachedEnd && uid != null) { '
               'unawaited(syncProposalDecisions(uid)); }'));
       expect(
           src,

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
-    show restoreCompletedTickProvider;
+    show restoreCompletedTickProvider, restoreGaveUpTickProvider;
 import 'package:icanbefitter/features/profile/providers/progress_review_news_provider.dart';
 
 import 'home_notice_card.dart';
@@ -44,6 +44,7 @@ class _ProgressReviewNewsSlotState
   @override
   Widget build(BuildContext context) {
     ref.listen(restoreCompletedTickProvider, (_, _) => _check());
+    ref.listen(restoreGaveUpTickProvider, (_, _) => _check());
     if (!ref.watch(progressReviewNewsProvider)) return const SizedBox.shrink();
     final notifier = ref.read(progressReviewNewsProvider.notifier);
     return HomeNoticeCard(

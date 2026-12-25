@@ -7,8 +7,11 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/restore_health.dart';
+import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/sync/own_logs_back_marks.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/screens/restoring_screen.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -101,6 +104,251 @@ void main() {
     expect(issue(), isNull);
   });
 
+  // OI-744: what judges the user's own logs asks whether every part of them came back to THIS phone in the last days.
+  // The streak's answer, the result and the log line stay what they are.
+  group('the user\'s own logs', () {
+    tearDown(resetTestClock);
+
+    // The next start of the app: nothing in memory, the marks in the boxes.
+    void nextStart() => SingletonLifecycleRegistry.notifyUserChanged();
+    Map<String, List<String>> marks() {
+      final hive = HiveService.instance;
+      List<String> of(Iterable<Object?> keys) => [
+            for (final k in keys)
+              if ('$k'.startsWith('own_logs_back_')) '$k'.substring('own_logs_back_'.length),
+          ]..sort();
+      return {
+        'user': of(hive.userBox.keys),
+        'workout': of(hive.workoutBox.keys),
+        'nutrition': of(hive.nutritionBox.keys),
+        'health': of(hive.healthBox.keys),
+      };
+    }
+
+    test('all steps fine: they are back; each part has its mark in the box that holds its rows', () async {
+      expect(sync.ownLogsBackForCurrentUser, isFalse, reason: 'before a restore');
+      await sync.restoreFromCloudForUser();
+      expect(sync.restoreSettledForCurrentUser, isTrue);
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+      // Written out on purpose: a box that is deleted after damage must take the marks of ITS rows with it.
+      expect(marks(), {
+        'user': ['restore_saved_diet_plan', 'restore_user_preferences', 'restore_user_profile', 'restore_user_progress'],
+        'workout': [
+          'restore_deleted_template_ids',
+          'restore_exercise_log_sets_fetch',
+          'restore_exercise_logs',
+          'restore_schedule_completions',
+          'restore_scheduled_workouts',
+          'restore_workout_logs',
+          'restore_workout_plan',
+        ],
+        'nutrition': ['restore_nutrition_logs', 'restore_nutrition_slots'],
+        'health': ['restore_sleep_logs', 'restore_steps_logs', 'restore_water_logs', 'restore_weight_logs'],
+      });
+    });
+
+    test('the next start: closed until its restore is over, then open, whatever it brought', () async {
+      await sync.restoreFromCloudForUser();
+      nextStart();
+      expect(sync.ownLogsBackForCurrentUser, isFalse, reason: 'what another phone logged may be on its way');
+      var over = false;
+      final run = sync.restoreFromCloudForUser().whenComplete(() => over = true);
+      var looks = 0;
+      while (!over) {
+        // the last look may fall between the end of the run and `whenComplete`
+        if (sync.ownLogsBackForCurrentUser) break;
+        looks++;
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      await run;
+      expect(looks, greaterThan(3));
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+
+      // without a network: nothing comes, and nothing newer is on its way
+      nextStart();
+      for (final t in ['workout_logs', 'nutrition_logs', 'weight_logs', 'user_profile']) {
+        h.server.readReplies[t] = _down;
+      }
+      await sync.restoreFromCloudForUser();
+      expect(sync.restoreSettledForCurrentUser, isFalse);
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+    });
+
+    test('a restore that broke off opens what the phone already has, and says so', () async {
+      await sync.restoreFromCloudForUser();
+      nextStart();
+      final quiet = sync.restoreGaveUpTick.value;
+      final run = sync.restoreFromCloudForUser();
+      sync.cancelInflightRestore();
+      final heard = <bool>[];
+      void listen() => heard.add(sync.ownLogsBackForCurrentUser);
+      sync.restoreGaveUpTick.addListener(listen);
+      addTearDown(() => sync.restoreGaveUpTick.removeListener(listen));
+      expect((await run).reachedEnd, isFalse);
+      expect(heard, [true], reason: 'the answer is there when the readers are called');
+      expect(sync.restoreGaveUpTick.value, quiet + 1);
+      await sync.restoreFromCloudForUser();
+      expect(sync.restoreGaveUpTick.value, quiet + 1, reason: 'a restore that reached its end has the other tick');
+    });
+
+    test('a cold start: the restore opens the boxes itself, and what it brings counts', () async {
+      await HiveUserSession.closeAll();
+      expect(HiveUserSession.currentOwnerFullId, isNull);
+      await sync.restoreFromCloudForUser();
+      expect(sync.restoreSettledForCurrentUser, isTrue);
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+    });
+
+    test('signed out and in again as the same user while a restore runs: it says nothing', () async {
+      h.server.pagedTables['weight_logs'] = [];
+      final held = h.server.hold('weight_logs', method: 'GET');
+      final run = sync.restoreFromCloudForUser();
+      await held.arrived;
+      await HiveUserSession.deleteAllFilesForCurrentUser();
+      await HiveUserSession.openForUser(kTestUserId);
+      held.release();
+      await run;
+      expect(marks().values.expand((m) => m), isEmpty, reason: 'its first parts went with the old boxes');
+      expect(sync.restoreSettledForCurrentUser, isFalse, reason: 'nor may a day be judged from the emptied boxes');
+      expect(sync.ownLogsBackForCurrentUser, isFalse);
+    });
+
+    test('a restore that ends late, after another account signed in, changes nothing for that one', () async {
+      const other = 'bbbbbbbb-1111-4222-8333-444444444444';
+      h.server.pagedTables['weight_logs'] = [];
+      final held = h.server.hold('weight_logs', method: 'GET');
+      final run = sync.restoreFromCloudForUser();
+      await held.arrived;
+      await HiveUserSession.closeAll();
+      HiveUserSession.debugCurrentUidResolverForTests = () => other;
+      await HiveUserSession.openForUser(other);
+      sync.debugSetRestoreEndedUserIdForTest(other);
+      OwnLogsBackMarks.record(failed: const {});
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+      final quiet = sync.restoreGaveUpTick.value;
+      held.release();
+      await run;
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+      expect(sync.restoreGaveUpTick.value, quiet);
+    });
+
+    test('whether the open boxes are the ones a restore wrote into: each clause', () {
+      bool says({String? uid = 'a', String? live = 'a', String? owner = 'a', int now = 4}) =>
+          SyncService.restoreWroteIntoOpenBoxes(uid: uid, liveUid: live, ownerUid: owner, session: 4, sessionNow: now);
+      expect(says(), isTrue);
+      expect(says(uid: null, live: null, owner: null), isFalse);
+      expect(says(live: 'b'), isFalse);
+      expect(says(live: null), isFalse);
+      expect(says(owner: 'b'), isFalse);
+      expect(says(owner: null), isFalse);
+      expect(says(now: 5), isFalse);
+    });
+
+    for (final table in [
+      'user_preferences',
+      'nutrition_logs',
+      'water_logs',
+      'weight_logs',
+      'workout_log_exercises',
+      'workout_log_sets',
+      'sleep_logs',
+      'daily_steps',
+      'saved_diet_plans',
+    ]) {
+      test('$table fails on a new phone: settled for the streak, not back for the log', () async {
+        h.server.readReplies[table] = _down;
+        final r = await sync.restoreFromCloudForUser();
+        expect(r.succeeded, isTrue);
+        expect(completed.single, contains('status=success'));
+        expect(completed.single, isNot(contains('failed=')));
+        expect(issue(), isNull);
+        expect(sync.restoreSettledForCurrentUser, isTrue);
+        expect(sync.ownLogsBackForCurrentUser, isFalse);
+      });
+    }
+
+    for (final table in ['workout_logs', 'workout_schedule_completions', 'scheduled_workouts', 'user_progress', 'user_profile']) {
+      test('$table fails on a new phone: neither', () async {
+        h.server.readReplies[table] = _down;
+        final r = await sync.restoreFromCloudForUser();
+        expect(r.outcome, RestoreOutcome.partial);
+        expect(sync.restoreSettledForCurrentUser, isFalse);
+        expect(sync.ownLogsBackForCurrentUser, isFalse);
+        h.server.readReplies.clear();
+        await sync.restoreFromCloudForUser();
+        expect(sync.ownLogsBackForCurrentUser, isTrue);
+      });
+    }
+
+    test('another part fails (measurements, saved meals): they are back', () async {
+      h.server.readReplies['body_measurements'] = _down;
+      h.server.readReplies['saved_meals'] = _down;
+      await sync.restoreFromCloudForUser();
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+    });
+
+    test('two starts that lost different parts make a whole one', () async {
+      h.server.readReplies['weight_logs'] = _down;
+      await sync.restoreFromCloudForUser();
+      expect(sync.ownLogsBackForCurrentUser, isFalse);
+      h.server.readReplies.clear();
+      h.server.readReplies['nutrition_logs'] = _down;
+      await sync.restoreFromCloudForUser();
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+    });
+
+    test('a later failure takes nothing back for a week, then the part counts as missing', () async {
+      expect(kOwnLogsBackMaxAgeDays, 7);
+      final first = DateTime.utc(2031, 3, 5, 6);
+      setTestClockTo(first);
+      await sync.restoreFromCloudForUser();
+      h.server.readReplies['weight_logs'] = _down;
+      h.server.readReplies['scheduled_workouts'] = _down;
+      nextStart();
+      setTestClockTo(first.add(const Duration(days: 7)));
+      await sync.restoreFromCloudForUser();
+      expect(sync.restoreSettledForCurrentUser, isFalse);
+      expect(sync.ownLogsBackForCurrentUser, isTrue, reason: 'the rows are on the phone');
+      setTestClockTo(first.add(const Duration(days: 8)));
+      expect(sync.ownLogsBackForCurrentUser, isFalse);
+      h.server.readReplies.clear();
+      await sync.restoreFromCloudForUser();
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+    });
+
+    test('a mark written under a clock that ran ahead says nothing', () async {
+      setTestClockTo(DateTime.utc(2032, 3, 5, 6));
+      await sync.restoreFromCloudForUser();
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+      setTestClockTo(DateTime.utc(2031, 3, 5, 6));
+      expect(sync.ownLogsBackForCurrentUser, isFalse);
+      await sync.restoreFromCloudForUser();
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+    });
+
+    test('a restore that was stopped notes nothing', () async {
+      final run = sync.restoreFromCloudForUser();
+      sync.cancelInflightRestore();
+      await run;
+      expect(sync.ownLogsBackForCurrentUser, isFalse);
+    });
+
+    test('a box that was opened anew after damage has lost its part', () async {
+      await sync.restoreFromCloudForUser();
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+      await HiveService.instance.nutritionBox.clear();
+      expect(sync.ownLogsBackForCurrentUser, isFalse);
+    });
+
+    test('nobody signed in, or somebody else than the owner of the boxes: no', () async {
+      await sync.restoreFromCloudForUser();
+      HiveUserSession.debugCurrentUidResolverForTests = () => null;
+      expect(sync.ownLogsBackForCurrentUser, isFalse);
+      HiveUserSession.debugCurrentUidResolverForTests = () => 'someone-else';
+      expect(sync.ownLogsBackForCurrentUser, isFalse);
+    });
+  });
+
   test('a good restore after a partial one clears the issue', () async {
     h.server.readReplies['scheduled_workouts'] = _down;
     await sync.restoreFromCloudForUser();
@@ -168,6 +416,19 @@ void main() {
       final r = await sync.restoreFromCloudForUser();
       expect(completed.single, contains('path=singlecall'));
       expect(r.succeeded, isTrue);
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+    });
+    test('the weigh-ins fail while they are applied: settled, not back (OI-744)', () async {
+      singleCall({
+        'weight_logs': [
+          {'id': 1, 'date': 7}
+        ]
+      });
+      final r = await sync.restoreFromCloudForUser();
+      expect(completed.single, contains('path=singlecall'));
+      expect(r.succeeded, isTrue);
+      expect(sync.restoreSettledForCurrentUser, isTrue);
+      expect(sync.ownLogsBackForCurrentUser, isFalse);
     });
     test('a critical step fails while it applies its rows: partial', () async {
       singleCall({

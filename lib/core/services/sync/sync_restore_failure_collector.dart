@@ -45,21 +45,32 @@ bool restoreSettlesStreak(Set<String> failures) => failures.isEmpty;
 
 abstract final class RestoreFailureCollector {
   static final Object _zoneKey = Object();
+  static final Object _ownLogsKey = Object();
 
-  /// Runs [body], a full restore, in a zone carrying [sink]; [note] records into
-  /// it. A restore is background work for the [RequestGate].
-  static Future<T> run<T>(Set<String> sink, Future<T> Function() body) =>
-      RequestGate.background(() =>
-          runZoned(body, zoneValues: <Object?, Object?>{_zoneKey: sink}));
+  /// Runs [body], a full restore, in a zone carrying [sink] and [ownLogs];
+  /// [note] records into them. A restore is background work for the
+  /// [RequestGate].
+  static Future<T> run<T>(Set<String> sink, Future<T> Function() body,
+          {Set<String>? ownLogs}) =>
+      RequestGate.background(() => runZoned(body, zoneValues: <Object?, Object?>{
+            _zoneKey: sink,
+            _ownLogsKey: ownLogs,
+          }));
 
   /// Records [opType] iff a collector zone is active AND it is on the
-  /// streak-critical allowlist. TOTAL: `_reportSyncFailure` is the app-wide
-  /// failure funnel and must never throw because of this addition.
+  /// streak-critical allowlist or a part of the user's own logs
+  /// ([kOwnLogsParts]), each into its own sink.
+  /// TOTAL: `_reportSyncFailure` is the app-wide failure funnel and must never
+  /// throw because of this addition.
   static void note(String opType) {
     try {
       final sink = Zone.current[_zoneKey];
       if (sink is Set<String> && kStreakCriticalRestoreOpTypes.contains(opType)) {
         sink.add(opType);
+      }
+      final ownLogs = Zone.current[_ownLogsKey];
+      if (ownLogs is Set<String> && kOwnLogsParts.containsKey(opType)) {
+        ownLogs.add(opType);
       }
     } catch (_) {}
   }
@@ -74,7 +85,7 @@ abstract final class RestoreFailureCollector {
     }
   }
 
-  /// Empties the ACTIVE zone's sink (a no-op outside a collector zone). Called
+  /// Empties the ACTIVE zone's sinks (a no-op outside a collector zone). Called
   /// when the single-call attempt FAULTED and the caller runs the verbatim
   /// legacy fan-out: that fan-out re-runs every op and reports its own failures,
   /// so a failure the aborted attempt recorded for an op the legacy path then
@@ -83,8 +94,10 @@ abstract final class RestoreFailureCollector {
   /// like [note].
   static void clear() {
     try {
-      final sink = Zone.current[_zoneKey];
-      if (sink is Set<String>) sink.clear();
+      for (final key in [_zoneKey, _ownLogsKey]) {
+        final sink = Zone.current[key];
+        if (sink is Set<String>) sink.clear();
+      }
     } catch (_) {}
   }
 }

@@ -9,13 +9,12 @@ extension _ExportData on _ProfileScreenState {
     final data = <String, dynamic>{
       'exported_at': DateTime.now().toIso8601String(),
       'profile': Map<String, dynamic>.from(hive.userBox.get('profile') as Map? ?? {}),
-      'workout_logs_count': hive.workoutBox.length,
-      'health_logs_count': hive.healthBox.length,
     };
 
     // Collect workout logs
     // Every Map value, the stored session changes included (OI-717).
-    data['workout_logs'] = exportedWorkoutRows(hive.workoutBox.values);
+    final workouts =
+        data['workout_logs'] = exportedWorkoutRows(hive.workoutBox.values);
 
     // Collect nutrition logs. OI-348 Landing 1a-ii (§5): only meal rows
     // (`nlog_` keys); the box also holds sync bookkeeping maps (the skip
@@ -27,8 +26,6 @@ extension _ExportData on _ProfileScreenState {
       if (raw is Map) nutrition.add(Map<String, dynamic>.from(raw));
     }
     data['nutrition_logs'] = nutrition;
-    // The count of the rows exported, not the box length: the box also holds
-    // non-row keys (the `recent_deletes` audit list, OI-493).
     data['nutrition_logs_count'] = nutrition.length;
 
     // Collect health logs
@@ -37,6 +34,12 @@ extension _ExportData on _ProfileScreenState {
       if (raw is Map) health.add(Map<String, dynamic>.from(raw));
     }
     data['health_logs'] = health;
+    // Each count is of the rows exported, not of the box: a box also holds
+    // bookkeeping keys (OI-493, OI-744).
+    data.addAll({
+      'workout_logs_count': workouts.length,
+      'health_logs_count': health.length,
+    });
 
     final jsonStr = const JsonEncoder.withIndent('  ').convert(data);
     // Write to a temp file to avoid OOM on large exports
