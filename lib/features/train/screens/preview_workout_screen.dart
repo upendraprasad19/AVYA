@@ -219,9 +219,10 @@ class _WorkoutPreviewBody extends StatelessWidget {
 
           // ── Upgrade CTA (free users only) ─────────────────────────
           if (!isPro) ...[
-            SizedBox(
-              width: double.infinity,
-              height: 52,
+            ConstrainedBox(
+              // 52 high, higher when large text takes a second line.
+              constraints: const BoxConstraints(
+                  minWidth: double.infinity, minHeight: 52),
               child: ElevatedButton(
                 onPressed: () => showPaywallSheetPhaseVariant(context),
                 style: ElevatedButton.styleFrom(
@@ -234,6 +235,7 @@ class _WorkoutPreviewBody extends StatelessWidget {
                   showsUpgradeAffordance()
                       ? 'UPGRADE TO PRO  →'
                       : PurchaseCopy.seeWhatProIncludesCta,
+                  textAlign: TextAlign.center,
                   style: AppTypography.mono.copyWith(
                     fontSize: 12,
                     letterSpacing: 1.8,

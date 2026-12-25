@@ -928,11 +928,13 @@ class WorkoutReceiptCard extends StatelessWidget {
             children: [
               const Icon(Icons.military_tech, color: AppColors.accent, size: 14),
               const SizedBox(width: 6),
-              Text(
-                'PERSONAL RECORDS',
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.accent,
-                  letterSpacing: 2.4,
+              Expanded(
+                child: Text(
+                  'PERSONAL RECORDS',
+                  style: AppTypography.mono.copyWith(
+                    color: AppColors.accent,
+                    letterSpacing: 2.4,
+                  ),
                 ),
               ),
             ],

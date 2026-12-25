@@ -16,6 +16,7 @@ import 'package:icanbefitter/features/train/screens/template_builder_screen.dart
 import 'package:icanbefitter/features/train/widgets/create_custom_exercise_sheet.dart';
 
 import 'log_exercise/card_harness.dart';
+import '../../helpers/large_text.dart';
 
 const _bench = 'Barbell Bench Press';
 const _row = 'Seated Cable Row';
@@ -392,5 +393,24 @@ void main() {
       expect(find.text(_row), findsOneWidget);
       expect(find.textContaining('2 sets x 15'), findsOneWidget);
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the template builder ADD EXERCISE title and + CREATE CUSTOM stay inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await _pump(tester, const []);
+      await _openSearch(tester);
+    });
+    final ours = reportsIn(reports, ['template_builder_screen.dart']);
+    expect(ours, isEmpty, reason: ours.join('\n'));
+    final title = find.text('ADD EXERCISE');
+    final create = find.text('+ CREATE CUSTOM');
+    expect(title, findsWidgets);
+    expect(create, findsOneWidget);
+    expect(tester.getBottomRight(create).dx, lessThanOrEqualTo(320));
+    expect(tester.getTopLeft(create).dy,
+        greaterThanOrEqualTo(tester.getBottomRight(title.last).dy - 0.5));
   });
 }

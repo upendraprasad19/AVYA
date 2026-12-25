@@ -238,16 +238,13 @@ class _ReadinessSheetState extends State<_ReadinessSheet> {
             ),
             const SizedBox(height: 18),
             if (_measuredSleepHours != null) ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('SLEEP',
-                      style: AppTypography.monoXs.copyWith(
-                          color: AppColors.textDim, letterSpacing: 1.9)),
-                  Text('\u25C6 SYNCED',
-                      style: AppTypography.monoXs.copyWith(
-                          color: AppColors.ok, letterSpacing: 0.9)),
-                ],
+              WardTwoEnds(
+                start: Text('SLEEP',
+                    style: AppTypography.monoXs.copyWith(
+                        color: AppColors.textDim, letterSpacing: 1.9)),
+                end: Text('\u25C6 SYNCED',
+                    style: AppTypography.monoXs.copyWith(
+                        color: AppColors.ok, letterSpacing: 0.9)),
               ),
               const SizedBox(height: 5),
               Container(
@@ -259,25 +256,22 @@ class _ReadinessSheetState extends State<_ReadinessSheet> {
                   border:
                       Border.all(color: AppColors.ok.withValues(alpha: 0.45)),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_sleepHoursLabel,
-                            style: AppTypography.h3
-                                .copyWith(fontSize: 15, color: AppColors.ok)),
-                        Text(_sleepBandLabel,
-                            style: AppTypography.bodyS
-                                .copyWith(color: AppColors.textDim)),
-                      ],
-                    ),
-                    Text('Already synced\n\u2014 nothing to tap',
-                        textAlign: TextAlign.right,
-                        style: AppTypography.monoXs.copyWith(
-                            color: AppColors.textDim, height: 1.35)),
-                  ],
+                child: WardTwoEnds(
+                  start: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_sleepHoursLabel,
+                          style: AppTypography.h3
+                              .copyWith(fontSize: 15, color: AppColors.ok)),
+                      Text(_sleepBandLabel,
+                          style: AppTypography.bodyS
+                              .copyWith(color: AppColors.textDim)),
+                    ],
+                  ),
+                  end: Text('Already synced\n\u2014 nothing to tap',
+                      textAlign: TextAlign.right,
+                      style: AppTypography.monoXs.copyWith(
+                          color: AppColors.textDim, height: 1.35)),
                 ),
               ),
             ] else ...[

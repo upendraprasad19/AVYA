@@ -386,8 +386,11 @@ class _PaywallPlayBodyState extends ConsumerState<PaywallPlayBody> {
                 _manageButton(),
               ],
               const SizedBox(height: AppSpacing.stackS),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              // A Wrap: with large system text on a narrow phone RESTORE goes
+              // to a second line instead of past the edge (OI-715).
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   TextButton(
                     onPressed: widget.onClose,

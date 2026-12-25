@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/nutrition/widgets/custom_food_sheet.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart' show mealTypeProvider;
 
 /// Opens the barcode scanner as a full-screen bottom sheet.
@@ -62,14 +63,15 @@ class _BarcodeScanSheetState extends ConsumerState<_BarcodeScanSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               child: Row(
                 children: [
-                  Text(
-                    'Scan Barcode',
-                    style: AppTypography.body.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary),
+                  Expanded(
+                    child: Text(
+                      'Scan Barcode',
+                      style: AppTypography.body.copyWith(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary),
+                    ),
                   ),
-                  const Spacer(),
                   GestureDetector(
                     onTap: () => Navigator.of(context).pop(),
                     child: Container(
@@ -526,20 +528,17 @@ class _BarcodeBodyState extends ConsumerState<BarcodeBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('Serving size',
-                style: AppTypography.body.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary)),
-            Text('${_servingG.round()}g',
-                style: AppTypography.body.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.accent)),
-          ],
+        WardTwoEnds(
+          start: Text('Serving size',
+              style: AppTypography.body.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary)),
+          end: Text('${_servingG.round()}g',
+              style: AppTypography.body.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.accent)),
         ),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
@@ -596,12 +595,15 @@ class _BarcodeBodyState extends ConsumerState<BarcodeBody> {
                 ),
               ),
               alignment: Alignment.center,
-              child: Text(
-                labels[i],
-                style: AppTypography.monoXs.copyWith(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: isActive ? AppColors.accent : AppColors.textDim),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  labels[i],
+                  style: AppTypography.monoXs.copyWith(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: isActive ? AppColors.accent : AppColors.textDim),
+                ),
               ),
             ),
           ),
@@ -614,12 +616,18 @@ class _BarcodeBodyState extends ConsumerState<BarcodeBody> {
     return Expanded(
       child: Column(
         children: [
-          Text(value,
-              style: AppTypography.body.copyWith(
-                  fontSize: 15, fontWeight: FontWeight.w900, color: color)),
-          Text(label,
-              style: AppTypography.monoXs
-                  .copyWith(color: AppColors.textDim)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value,
+                style: AppTypography.body.copyWith(
+                    fontSize: 15, fontWeight: FontWeight.w900, color: color)),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label,
+                style: AppTypography.monoXs
+                    .copyWith(color: AppColors.textDim)),
+          ),
         ],
       ),
     );

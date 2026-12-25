@@ -31,6 +31,7 @@ import 'package:icanbefitter/features/nutrition/widgets/custom_food_sheet.dart';
 import 'package:icanbefitter/features/nutrition/widgets/your_foods_section.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import '../helpers/large_text.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -370,5 +371,58 @@ void main() {
         reason: 'M: a fixed-width label row overflows a 320 px column at 1.3x');
     // The upload and the summary wait for the writes to stop (scale 2b).
     SyncService.instance.cancelDelayedPushes();
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the YOUR FOODS chips keep their two lines inside the strip (scale 1.3)',
+      (tester) async {
+    PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
+    await tester.runAsync(() async {
+      Hive.init(tempDir.path);
+      GuardedBox.testBypassOwnership = true;
+      await HiveService.instance.init();
+      await HiveUserSession.openForUser(_uid);
+      final box = HiveService.instance.customBox;
+      await box.clear();
+      await box.put('custom_food_$_gFood', _food(_gFood, 'Plain Dal'));
+    });
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+      final closing = HiveUserSession.closeAll();
+      var done = false;
+      unawaited(closing.whenComplete(() => done = true));
+      for (var i = 0; i < 40 && !done; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      }
+      await closing;
+    });
+    useLargeTextPhone(tester, textScale: 1.3);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(child: YourFoodsSection()),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+    expect(reports, isEmpty, reason: reports.join('\n'));
+    expect(find.text('Plain Dal'), findsOneWidget);
+    expect(find.text('DRAFT'), findsOneWidget);
+    // the status line is inside the chip: its bottom is not past the chip's
+    final chip = tester.getRect(find.ancestor(
+        of: find.text('DRAFT'), matching: find.byType(Container)).first);
+    expect(tester.getBottomRight(find.text('DRAFT')).dy,
+        lessThanOrEqualTo(chip.bottom + 0.5));
+    expect(textsPastTheEdge(tester), isEmpty);
   });
 }

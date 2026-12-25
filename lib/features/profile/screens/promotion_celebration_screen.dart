@@ -151,23 +151,28 @@ class _PromotionCelebrationScreenState extends State<PromotionCelebrationScreen>
     final w0 = widget.baseline?.weightKg;
     final w1 = widget.now?.weightKg;
     final wDelta = (w0 != null && w1 != null) ? w1 - w0 : null;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        _statTile(
-          'WEIGHT',
-          '${w0?.toStringAsFixed(1) ?? "—"} → ${w1?.toStringAsFixed(1) ?? "—"} kg',
-          wDelta != null
-              ? '${wDelta >= 0 ? "+" : ""}${wDelta.toStringAsFixed(1)} kg'
-              : null,
-        ),
-        _statTile(
-          'PROTEIN',
-          '${widget.baseline?.avgProtein7d ?? "—"} → ${widget.now?.avgProtein7d ?? "—"} g',
-          null,
-        ),
-        _statTile('STREAK', 'PEAK', null),
-      ],
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceEvenly,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 12,
+        children: [
+          _statTile(
+            'WEIGHT',
+            '${w0?.toStringAsFixed(1) ?? "—"} → ${w1?.toStringAsFixed(1) ?? "—"} kg',
+            wDelta != null
+                ? '${wDelta >= 0 ? "+" : ""}${wDelta.toStringAsFixed(1)} kg'
+                : null,
+          ),
+          _statTile(
+            'PROTEIN',
+            '${widget.baseline?.avgProtein7d ?? "—"} → ${widget.now?.avgProtein7d ?? "—"} g',
+            null,
+          ),
+          _statTile('STREAK', 'PEAK', null),
+        ],
+      ),
     );
   }
 

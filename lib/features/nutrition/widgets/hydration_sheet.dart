@@ -58,15 +58,16 @@ class HydrationSheet extends StatelessWidget {
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      'LOG HYDRATION',
-                      style: AppTypography.mono.copyWith(
-                        color: AppColors.textPrimary,
-                        letterSpacing: 2,
+                    Expanded(
+                      child: Text(
+                        'LOG HYDRATION',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.mono.copyWith(
+                          color: AppColors.textPrimary,
+                          letterSpacing: 2,
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     IconButton(
                       key: const ValueKey('hydration_sheet_close'),
                       icon: Icon(Icons.close, color: AppColors.textDim),

@@ -58,10 +58,13 @@ class PrSnapshot extends ConsumerWidget {
               color: AppColors.textDim,
             ),
             const SizedBox(width: 10),
-            Text(
-              'Log workouts to see your PRs here',
-              style: AppTypography.bodySm.copyWith(
-                color: AppColors.textDim,
+            Flexible(
+              child: Text(
+                'Log workouts to see your PRs here',
+                textAlign: TextAlign.center,
+                style: AppTypography.bodySm.copyWith(
+                  color: AppColors.textDim,
+                ),
               ),
             ),
           ],

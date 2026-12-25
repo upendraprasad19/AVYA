@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Compact 3-phase roadmap card shown on Train while the user is holding —
 /// "you are still on Phase I; II and III are what PRO buys" in one glance
@@ -45,26 +46,23 @@ class HoldRoadmapStrip extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                'YOUR ROADMAP',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 1.6,
-                  fontWeight: FontWeight.w700,
-                ),
+          WardTwoEnds(
+            start: Text(
+              'YOUR ROADMAP',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.textMute,
+                letterSpacing: 1.6,
+                fontWeight: FontWeight.w700,
               ),
-              const Spacer(),
-              Text(
-                'PHASE ${_roman(currentPhase)} · HOLDING',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.accent,
-                  letterSpacing: 1,
-                  fontWeight: FontWeight.w800,
-                ),
+            ),
+            end: Text(
+              'PHASE ${_roman(currentPhase)} · HOLDING',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.accent,
+                letterSpacing: 1,
+                fontWeight: FontWeight.w800,
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -143,16 +141,21 @@ class _PhaseBox extends StatelessWidget {
                 Icon(Icons.lock, size: 9, color: AppColors.textMute),
                 const SizedBox(width: 3),
               ],
-              Text(
-                isActive
-                    ? 'Active'
-                    : isLocked
-                        ? 'PRO'
-                        : 'Next',
-                style: AppTypography.monoXs.copyWith(
-                  fontSize: 9,
-                  letterSpacing: 0.5,
-                  color: isActive ? AppColors.textDim : AppColors.textMute,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    isActive
+                        ? 'Active'
+                        : isLocked
+                            ? 'PRO'
+                            : 'Next',
+                    style: AppTypography.monoXs.copyWith(
+                      fontSize: 9,
+                      letterSpacing: 0.5,
+                      color: isActive ? AppColors.textDim : AppColors.textMute,
+                    ),
+                  ),
                 ),
               ),
             ],

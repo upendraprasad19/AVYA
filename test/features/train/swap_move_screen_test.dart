@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/features/train/services/swap_move_hint.dart';
 
 import 'log_exercise/card_harness.dart';
+import '../../helpers/large_text.dart';
 
 List<String> names(ScreenHarness h) =>
     [for (final e in h.state.exercises) e.name];
@@ -209,6 +210,29 @@ void main() {
     await tapWithRealIo(tester, find.text('LOG 3 SETS ✓'));
     await tester.pump();
     expect(swapMoveHintSeen(), isFalse);
+    await unmountScreen(tester);
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the exercise card header keeps its move and swap buttons inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await pumpScreen(tester, exercises: [
+        exercise(name: 'Incline Dumbbell Bench Press'),
+        exercise(name: 'Seated Cable Row'),
+      ]);
+    });
+    final ours = reportsIn(reports, ['exercise_card.dart']);
+    expect(ours, isEmpty, reason: ours.join('\n'));
+    final name = find.text('Incline Dumbbell Bench Press');
+    expect(name, findsOneWidget);
+    final swap = find.byIcon(Icons.swap_vert).first;
+    expect(swap, findsOneWidget);
+    expect(tester.getBottomRight(swap).dx, lessThanOrEqualTo(320));
+    // the buttons sit UNDER the name, not beside it
+    expect(tester.getTopLeft(swap).dy,
+        greaterThanOrEqualTo(tester.getBottomRight(name).dy - 0.5));
     await unmountScreen(tester);
   });
 }

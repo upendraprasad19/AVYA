@@ -21,6 +21,7 @@ import 'package:icanbefitter/features/train/screens/preview_workout_screen.dart'
 import 'package:icanbefitter/features/train/screens/train/screen.dart';
 
 import 'log_exercise/card_harness.dart';
+import '../../helpers/large_text.dart';
 
 const _hiitRows = [
   ExerciseData(
@@ -110,6 +111,42 @@ void main() {
       expect(find.byKey(const ValueKey('cooldown_section')), findsOneWidget);
       await unmountScreen(tester);
     });
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets(
+          'large text on a 320-wide phone: the finisher header and its rows stay inside the screen (scale $scale)',
+          (tester) async {
+        useLargeTextPhone(tester, textScale: scale);
+        final reports = await collectOverflows(() async {
+          await pumpScreen(tester, exercises: [exercise(name: 'Bench Press')], seed: (base) {
+            return ActiveWorkoutData(
+              workoutDay: WorkoutDayData(
+                dayNumber: 1,
+                name: 'Flip Day',
+                exercises: base.exercises,
+                finisher: _hiitRows,
+                finisherSeconds: 540,
+                cooldown: const [_walk],
+              ),
+              exercises: base.exercises,
+            );
+          });
+          useLargeTextPhone(tester, textScale: scale);
+          await tester.pump();
+          await scrollToFinish(tester);
+        });
+        final ours = reportsIn(reports, ['warmup_cooldown_section.dart']);
+        expect(ours, isEmpty, reason: ours.join('\n'));
+        final name = find.text('Mountain Climbers');
+        final dose = find.text('3 rounds · 30s');
+        expect(name, findsOneWidget);
+        expect(dose, findsOneWidget);
+        expect(tester.getBottomRight(dose).dx, lessThanOrEqualTo(320));
+        // Too large for one line: the dose goes under the name.
+        expect(tester.getTopLeft(dose).dy, greaterThanOrEqualTo(tester.getBottomLeft(name).dy - 0.5));
+        await unmountScreen(tester);
+      });
+    }
   });
 
   group('Train planned expansion', () {
@@ -263,5 +300,61 @@ void main() {
       });
       expect(find.text('1 finisher exercise included'), findsOneWidget, reason: 'one exercise in all: singular');
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the Train FINISHER section header, its count and minutes stay inside the screen (scale 1.3)',
+      (tester) async {
+    await ensureHive(tester);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day, 12);
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    await tester.runAsync(() async {
+      final wb = HiveService.instance.workoutBox;
+      await wb.clear();
+      await HiveService.instance.userBox.put('plan_start_date', istDateStr(monday));
+      await HiveService.instance.userBox.put('profile', {'primary_goal': 'lose_fat', 'injuries': ['none']});
+      await wb.put('current_plan', {'focus': 'Test focus', 'name': 'Foundation'});
+      for (var i = 0; i < 7; i++) {
+        final d = monday.add(Duration(days: i));
+        final isToday = istDateStr(d) == istDateStr(today);
+        await wb.put('schedule_${istDateStr(d)}', {
+          'date': istDateStr(d),
+          'week': 1,
+          'day_of_week': i,
+          'type': isToday ? 'workout' : 'rest',
+          'workout_name': isToday ? 'Upper' : 'Rest Day',
+          'workout_focus': 'Push',
+          'status': 'planned',
+          'exercises': isToday
+              ? [
+                  {'exercise_name': 'Bench Press', 'sets': 3, 'reps': '8'},
+                ]
+              : <Map<String, dynamic>>[],
+          if (isToday) 'finisher': _storedHiit,
+        });
+      }
+    });
+    useLargeTextPhone(tester, textScale: 1.3);
+    final c = ProviderContainer(overrides: [authUserIdTokenProvider.overrideWithValue('u')]);
+    addTearDown(c.dispose);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(UncontrolledProviderScope(container: c, child: const MaterialApp(home: TrainScreen())));
+      await tester.pump();
+      await tester.pump();
+      c.read(expandedDayProvider.notifier).toggle(today.weekday - 1);
+      await tester.pump();
+    });
+    final ours = reportsIn(reports, ['collapsible_section.dart']);
+    expect(ours, isEmpty, reason: ours.join('\n'));
+    final section = find.byKey(const ValueKey('finisher_section'));
+    await tester.ensureVisible(section);
+    final title = find.descendant(of: section, matching: find.text('FINISHER'));
+    final minutes = find.descendant(of: section, matching: find.text('9 MIN'));
+    expect(title, findsOneWidget);
+    expect(minutes, findsOneWidget);
+    expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320));
+    expect(tester.getBottomRight(minutes).dx, lessThanOrEqualTo(320));
+    await tester.pumpWidget(const SizedBox());
   });
 }

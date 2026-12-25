@@ -14,6 +14,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dar
 import 'package:icanbefitter/features/nutrition/widgets/hydration_card.dart';
 import 'package:icanbefitter/features/nutrition/widgets/hydration_sheet.dart';
 import 'package:icanbefitter/features/nutrition/widgets/log_action_row.dart';
+import '../helpers/large_text.dart';
 
 class _FakeWater extends WaterIntakeNotifier {
   @override
@@ -163,5 +164,113 @@ void main() {
       final sheet = tester.getSize(find.byKey(const ValueKey('hydration_sheet')));
       expect(sheet.height, lessThanOrEqualTo(640 * 0.85 + 0.5));
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: LOG FOOD and LOG HYDRATION stay inside their buttons (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: LogActionRow(onLogFood: () {}, onLogHydration: () {}),
+          ),
+        ),
+      ));
+    });
+    expect(reports, isEmpty);
+    for (final label in ['LOG FOOD', 'LOG HYDRATION']) {
+      expect(find.text(label), findsOneWidget);
+      expect(tester.getBottomRight(find.text(label)).dx, lessThanOrEqualTo(320));
+    }
+    final food = tester.getRect(find.byKey(const ValueKey('log_food_cta')));
+    final foodText = tester.getRect(find.text('LOG FOOD'));
+    expect(foodText.right, lessThanOrEqualTo(food.right + 0.5));
+    expect(foodText.left, greaterThanOrEqualTo(food.left - 0.5));
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the hydration card title and urine row stay inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          waterIntakeProvider.overrideWith(_FakeWater.new),
+          urineColorProvider.overrideWith(_FakeUrine.new),
+          waterTargetProvider.overrideWithValue(3000),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: HydrationCard(),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+    });
+    expect(reports, isEmpty);
+    final title = find.text('HYDRATION & STATUS');
+    final litres = find.textContaining(' L');
+    expect(title, findsOneWidget);
+    expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320));
+    // in the wide font of the tests the title and the litres do not fit on one
+    // line: the litres go under the title (in the app's font they do)
+    final l = litres.evaluate().isEmpty ? null : litres.first;
+    expect(l, isNotNull);
+    expect(tester.getTopLeft(l!).dy,
+        greaterThanOrEqualTo(tester.getBottomRight(title).dy - 0.5));
+    expect(tester.getBottomRight(l).dx, lessThanOrEqualTo(320));
+    final pill = find.textContaining('URINE STATUS');
+    final change = find.text('change');
+    expect(pill, findsOneWidget);
+    expect(change, findsOneWidget);
+    expect(tester.getBottomRight(pill).dx, lessThanOrEqualTo(320));
+    expect(tester.getBottomRight(change).dx, lessThanOrEqualTo(320));
+    // 'change' goes under the status pill
+    expect(tester.getTopLeft(change).dy,
+        greaterThanOrEqualTo(tester.getBottomRight(pill).dy - 0.5));
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the LOG HYDRATION sheet title stays inside the screen (scale 1.6)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.6);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          waterIntakeProvider.overrideWith(_FakeWater.new),
+          urineColorProvider.overrideWith(_FakeUrine.new),
+          waterTargetProvider.overrideWithValue(3000),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                key: const ValueKey('open'),
+                onPressed: () => showHydrationSheet(context),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pumpAndSettle();
+    });
+    final mine = reportsIn(reports, ['hydration_sheet.dart']);
+    expect(mine, isEmpty, reason: mine.join('\n'));
+    final title = find.text('LOG HYDRATION');
+    expect(title, findsOneWidget, reason: 'the title is still there');
+    expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320));
+    final close = find.byKey(const ValueKey('hydration_sheet_close'));
+    expect(tester.getBottomRight(close).dx, lessThanOrEqualTo(320));
+    expect(tester.getBottomRight(title).dx,
+        lessThanOrEqualTo(tester.getTopLeft(close).dx + 0.5),
+        reason: 'the title ends before the close button starts');
   });
 }
