@@ -231,26 +231,31 @@ class _SparkTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                hasData ? latest.toStringAsFixed(decimals) : '—',
-                style: AppTypography.h3.copyWith(
-                  color: AppColors.textPrimary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+          // A number and its unit: one line that shrinks to the tile.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  hasData ? latest.toStringAsFixed(decimals) : '—',
+                  style: AppTypography.h3.copyWith(
+                    color: AppColors.textPrimary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 3),
-              Text(
-                unit,
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 1.5,
+                const SizedBox(width: 3),
+                Text(
+                  unit,
+                  style: AppTypography.monoXs.copyWith(
+                    color: AppColors.textMute,
+                    letterSpacing: 1.5,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 6),
           SizedBox(

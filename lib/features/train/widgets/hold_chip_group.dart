@@ -6,7 +6,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_dashed_border.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// The "PHASE _n_ · HOLDING" chip group — the free-tier hold weeks rendered to
 /// the RIGHT of the current phase's W1-W4 group in the Train week strip.
@@ -134,33 +134,36 @@ class _HoldChip extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'H${hold.ordinal}',
-                  style: AppTypography.monoXs.copyWith(
-                    fontSize: 10,
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                    height: 1.1,
-                  ),
-                ),
-                if (sub != null) ...[
-                  const SizedBox(height: 2),
+            // The chip keeps its size; with large text its words shrink to it.
+            WardShrinkToBox(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    sub.toUpperCase(),
+                    'H${hold.ordinal}',
                     style: AppTypography.monoXs.copyWith(
-                      color: fg.withValues(alpha: 0.85),
-                      fontSize: 7,
-                      letterSpacing: 1,
+                      fontSize: 10,
+                      color: fg,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
                       height: 1.1,
                     ),
-                    textAlign: TextAlign.center,
                   ),
+                  if (sub != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      sub.toUpperCase(),
+                      style: AppTypography.monoXs.copyWith(
+                        color: fg.withValues(alpha: 0.85),
+                        fontSize: 7,
+                        letterSpacing: 1,
+                        height: 1.1,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
             // Same ✓ affordance and rule as the W chips (≥1 completed day).
             if (hold.isCompleted)
@@ -197,30 +200,34 @@ class _DeloadPreviewChip extends StatelessWidget {
       child: SizedBox(
         width: 48,
         height: 48,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              holdIdentityLabel(ordinal),
-              style: AppTypography.monoXs.copyWith(
-                fontSize: 10,
-                color: AppColors.accent,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.5,
-                height: 1.1,
+        // The chip keeps its size; with large text its words shrink to it.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                holdIdentityLabel(ordinal),
+                style: AppTypography.monoXs.copyWith(
+                  fontSize: 10,
+                  color: AppColors.accent,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.5,
+                  height: 1.1,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'DELOAD',
-              style: AppTypography.monoXs.copyWith(
-                fontSize: 6.5,
-                color: AppColors.accent.withValues(alpha: 0.85),
-                letterSpacing: 0.5,
-                height: 1.1,
+              const SizedBox(height: 2),
+              Text(
+                'DELOAD',
+                style: AppTypography.monoXs.copyWith(
+                  fontSize: 6.5,
+                  color: AppColors.accent.withValues(alpha: 0.85),
+                  letterSpacing: 0.5,
+                  height: 1.1,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -251,38 +258,39 @@ class HoldWeekSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Text(
-                  'HOLD ${hold.ordinal}',
-                  style: AppTypography.monoXs.copyWith(
-                    fontSize: 11,
-                    letterSpacing: 1.4,
-                    color: AppColors.accent,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (hold.isDeload) ...[
-                  const SizedBox(width: 8),
+            WardTwoEnds(
+              start: Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
                   Text(
-                    '· DELOAD',
+                    'HOLD ${hold.ordinal}',
                     style: AppTypography.monoXs.copyWith(
                       fontSize: 11,
                       letterSpacing: 1.4,
-                      color: AppColors.accent.withValues(alpha: 0.8),
+                      color: AppColors.accent,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
+                  if (hold.isDeload)
+                    Text(
+                      '· DELOAD',
+                      style: AppTypography.monoXs.copyWith(
+                        fontSize: 11,
+                        letterSpacing: 1.4,
+                        color: AppColors.accent.withValues(alpha: 0.8),
+                      ),
+                    ),
                 ],
-                const Spacer(),
-                Text(
-                  formatHoldWeekRange(hold.weekStart).toUpperCase(),
-                  style: AppTypography.monoXs.copyWith(
-                    fontSize: 10,
-                    letterSpacing: 1,
-                    color: AppColors.textMute,
-                  ),
+              ),
+              end: Text(
+                formatHoldWeekRange(hold.weekStart).toUpperCase(),
+                style: AppTypography.monoXs.copyWith(
+                  fontSize: 10,
+                  letterSpacing: 1,
+                  color: AppColors.textMute,
                 ),
-              ],
+              ),
             ),
             const SizedBox(height: 14),
             for (final day in days) _HoldDayRow(

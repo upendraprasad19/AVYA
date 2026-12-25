@@ -31,10 +31,12 @@ import 'package:icanbefitter/features/train/screens/train/screen.dart';
 import 'package:icanbefitter/features/train/widgets/day_swap_allowance_line.dart';
 import 'package:icanbefitter/features/train/widgets/week_selector.dart';
 import 'package:icanbefitter/features/train/widgets/hold_chip_group.dart';
+import 'package:icanbefitter/features/train/widgets/hold_roadmap_strip.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/large_text.dart';
 
 Directory? _dir;
 
@@ -720,6 +722,66 @@ void main() {
         reason: 'the label line is a live region');
     expect(sem.getSemanticsData().hasAction(SemanticsAction.tap), isTrue,
         reason: 'a screen-reader user can press the chip (excludeSemantics drops the child tap)');
+    await _done(tester);
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the week chips, the H chip and the roadmap strip of a HOLDING user stay inside their boxes (scale 1.6)',
+      (tester) async {
+    _dir ??= await tester.runAsync(setUpHiveForTests);
+    await tester.runAsync(() async {
+      await _seed();
+      final wb = HiveService.instance.workoutBox;
+      final thisMonday = _lastMonday.add(const Duration(days: 7));
+      await MigratedKey.write('plan_start_date', istDateStr(_lastMonday));
+      await MigratedKey.write(
+          'plan_end_date', istDateStr(thisMonday.add(const Duration(days: 13))));
+      for (var i = 0; i < 14; i++) {
+        final d = thisMonday.add(Duration(days: i));
+        await wb.put(
+            'schedule_${istDateStr(d)}',
+            {
+              ..._row(d, 5,
+                  type: 'workout', status: 'planned', name: 'Hold Workout', exercises: [
+                {'exercise_name': 'Squat', 'sets': 3, 'reps': '5'},
+              ]),
+              'is_hold': true,
+              'hold_ordinal': i ~/ 7 + 1,
+            });
+      }
+    });
+    useLargeTextPhone(tester, textScale: 1.6);
+    final reports = await collectOverflows(() async {
+      await _pump(tester);
+      // _pump fixes its own window: ours again, then lay out once more
+      useLargeTextPhone(tester, textScale: 1.6);
+      await tester.pump();
+      await tester.pump();
+    });
+    final ours = reportsIn(reports, [
+      'hold_chip_group.dart',
+      'hold_roadmap_strip.dart',
+      'week_selector.dart',
+      'ward_shrink_to_box.dart',
+    ]);
+    expect(ours, isEmpty, reason: ours.join('\n'));
+    expect(find.byType(HoldChipGroup), findsOneWidget);
+    final strip = find.text('YOUR ROADMAP');
+    if (strip.evaluate().isNotEmpty) {
+      await tester.ensureVisible(strip);
+      expect(tester.getBottomRight(strip).dx, lessThanOrEqualTo(320));
+      final holding = find.descendant(
+          of: find.byType(HoldRoadmapStrip),
+          matching: find.byWidgetPredicate((w) =>
+              w is Text &&
+              (w.data ?? '').startsWith('PHASE ') &&
+              w.data!.endsWith('HOLDING')));
+      expect(holding, findsOneWidget);
+      expect(tester.getBottomRight(holding).dx, lessThanOrEqualTo(320));
+      // the title and the phase do not fit on one line: the phase is below
+      expect(tester.getTopLeft(holding).dy,
+          greaterThanOrEqualTo(tester.getBottomRight(strip).dy - 0.5));
+    }
     await _done(tester);
   });
 }

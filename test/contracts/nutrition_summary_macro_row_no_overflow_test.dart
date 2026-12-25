@@ -13,6 +13,11 @@
 // value keeps its full width + right alignment (the data stays visible). The
 // Row can then never overflow.
 //
+// 2026-12-25 (diagnose 7b2e5d): with large text the value then left the label no
+// width at all. The two stand in a `WardTwoEnds` now: the value goes under the
+// label where both do not fit, and shrinks to the column when it is wider alone.
+// The behaviour is in test/features/nutrition/nutrition_screen_large_text_test.dart.
+//
 // This is a SOURCE-GREP contract scoped to the `_macroRow` method body. Comments
 // are stripped FIRST (per feedback_source_grep_strip_comments_first.md) because
 // the fix's own comment quotes "RenderFlex" / "OVERFLOWED" / "Flexible" /
@@ -52,26 +57,25 @@ void main() {
     final start = code.indexOf('Widget _macroRow(');
     expect(start, greaterThanOrEqualTo(0),
         reason: 'the _macroRow builder must exist');
-    // The method ends at the next top-level `  Widget ` / `  Future` / `  void`
-    // declaration; bound generously by the next `\n  Widget ` after start.
-    final nextDecl = code.indexOf('\n  Widget ', start + 10);
-    final end = nextDecl > start ? nextDecl : code.length;
+    // The method ends at its own closing brace.
+    final end = code.indexOf('\n  }\n', start);
+    expect(end, greaterThan(start));
     macroRowBody = code.substring(start, end);
   });
 
   group('Nutrition TODAY\'S SUMMARY macro row never overflows (Diagnose 7e3c91)',
       () {
-    test('the macro-row label is wrapped in Flexible (absorbs overflow)', () {
-      expect(macroRowBody.contains('Flexible('), isTrue,
-          reason:
-              'the macro-row label MUST be Flexible so it ellipsizes instead of '
-              'overflowing the narrow right column — a wide value (e.g. '
-              '"2103 / 3125ml") otherwise trips a RenderFlex RIGHT OVERFLOW.');
+    test('label and value stand in a WardTwoEnds, the value shrinks to the column', () {
+      expect(macroRowBody.contains('WardTwoEnds('), isTrue,
+          reason: 'a wide value ("2103 / 3125ml") beside a label that cannot give '
+              'way trips a RenderFlex RIGHT OVERFLOW in the narrow right column');
+      expect(RegExp(r'\bRow\(').hasMatch(macroRowBody), isFalse);
+      expect(macroRowBody.contains('FittedBox('), isTrue);
     });
 
-    test('the flexible label ellipsizes on one line', () {
+    test('the label stays on one line', () {
       expect(macroRowBody.contains('TextOverflow.ellipsis'), isTrue,
-          reason: 'the flexible label must ellipsize (overflow: ellipsis).');
+          reason: 'a label wider than the column alone must ellipsize.');
       expect(macroRowBody.contains('maxLines: 1'), isTrue,
           reason: 'the label must stay on one line.');
     });

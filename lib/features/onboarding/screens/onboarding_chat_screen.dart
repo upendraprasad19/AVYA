@@ -127,24 +127,21 @@ class _OnboardingChatScreenState extends ConsumerState<OnboardingChatScreen>
         // Step counter text
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'STEP ${state.currentStep + 1} / ${state.totalSteps}',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.accent,
-                  letterSpacing: 2,
-                ),
+          child: WardTwoEnds(
+            start: Text(
+              'STEP ${state.currentStep + 1} / ${state.totalSteps}',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.accent,
+                letterSpacing: 2,
               ),
-              Text(
-                '${(state.progress * 100).round()}% COMPLETE',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                ),
+            ),
+            end: Text(
+              '${(state.progress * 100).round()}% COMPLETE',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.textMute,
+                letterSpacing: 2,
               ),
-            ],
+            ),
           ),
         ),
         // Progress bar
@@ -485,11 +482,14 @@ class _OnboardingChatScreenState extends ConsumerState<OnboardingChatScreen>
             children: [
               const Icon(Icons.info_outline, size: 12, color: AppColors.textMute),
               const SizedBox(width: 4),
-              Text(
-                'SCROLL TO SELECT  ·  DD / MM / YYYY',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
+              Flexible(
+                child: Text(
+                  'SCROLL TO SELECT  ·  DD / MM / YYYY',
+                  style: AppTypography.monoXs.copyWith(
+                    color: AppColors.textMute,
+                    letterSpacing: 2,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
               ),
             ],

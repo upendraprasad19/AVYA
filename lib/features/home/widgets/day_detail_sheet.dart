@@ -126,50 +126,43 @@ class DayDetailSheet extends StatelessWidget {
     // preserving the previous `week > 0` suppression.
     final weekLabel = dayDetailWeekLabel(schedule);
 
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _formatDate(date).toUpperCase(),
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _formatDateDisplay(date),
-                style: AppTypography.h2.copyWith(
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              if (weekLabel != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  weekLabel,
-                  style: AppTypography.monoXs.copyWith(
-                    color: AppColors.textMute,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-              ],
-            ],
+    final chip = isWorkout && workoutName.isNotEmpty
+        ? WardChip(label: workoutName, tone: WardChipTone.gold, wraps: true)
+        : isWorkout
+            ? const SizedBox.shrink()
+            : const WardChip(label: 'REST DAY', tone: WardChipTone.neutral);
+
+    return WardTwoEnds(
+      start: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _formatDate(date).toUpperCase(),
+            style: AppTypography.mono.copyWith(
+              color: AppColors.textMute,
+              letterSpacing: 2,
+            ),
           ),
-        ),
-        if (isWorkout && workoutName.isNotEmpty)
-          WardChip(
-            label: workoutName,
-            tone: WardChipTone.gold,
-          )
-        else if (!isWorkout)
-          const WardChip(
-            label: 'REST DAY',
-            tone: WardChipTone.neutral,
+          const SizedBox(height: 4),
+          Text(
+            _formatDateDisplay(date),
+            style: AppTypography.h2.copyWith(
+              color: AppColors.textPrimary,
+            ),
           ),
-      ],
+          if (weekLabel != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              weekLabel,
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.textMute,
+                letterSpacing: 1.5,
+              ),
+            ),
+          ],
+        ],
+      ),
+      end: chip,
     );
   }
 
@@ -434,11 +427,13 @@ class DayDetailSheet extends StatelessWidget {
                         const Icon(Icons.receipt_long,
                             size: 14, color: AppColors.accent),
                         const SizedBox(width: 8),
-                        Text(
-                          'VIEW WORKOUT CARD',
-                          style: AppTypography.mono.copyWith(
-                            color: AppColors.accent,
-                            letterSpacing: 2,
+                        Flexible(
+                          child: Text(
+                            'VIEW WORKOUT CARD',
+                            style: AppTypography.mono.copyWith(
+                              color: AppColors.accent,
+                              letterSpacing: 2,
+                            ),
                           ),
                         ),
                       ],

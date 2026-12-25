@@ -59,7 +59,7 @@ void main() {
     }
   }
 
-  setUp(() {
+  void build() {
     tmp = Directory.systemTemp.createTempSync('mig_reserved_');
     remote = '${tmp.path}/remote.git';
     work = '${tmp.path}/work';
@@ -89,7 +89,11 @@ void main() {
     must(git(['commit', '-q', '-m', 'seed']), 'seed commit');
     must(git(['push', '-q', '-u', 'origin', 'main']), 'seed push');
     must(git(['checkout', '-q', '-b', 'feature']), 'branch');
-  });
+  }
+
+  // Built a second time, in a new folder, when a child's exit status was lost
+  // while it was built: a repeated `git clone` finds its folder filled (OI-528).
+  setUp(() => rebuildOnLostStatus(build, what: 'check_migration_number_reserved setUp'));
   tearDown(() {
     try {
       tmp.deleteSync(recursive: true);

@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/features/train/widgets/keep_training_phase1_action.dart';
 import 'package:icanbefitter/features/train/widgets/phase2_preview_card.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
@@ -39,7 +40,7 @@ class GraduationScreen extends ConsumerWidget {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
+            constraints: const BoxConstraints(maxWidth: kAppBodyMaxWidth),
             child: ListView(
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.screenPadding),

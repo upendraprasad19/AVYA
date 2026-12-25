@@ -48,9 +48,9 @@ class _QueuedBanner extends ConsumerWidget {
       child: InkWell(
         onTap: () => ref.read(syncStateProvider.notifier).retryNow(),
         child: Container(
-          height: 32,
+          // Higher where large system text takes a second line (OI-715).
+          constraints: const BoxConstraints(minHeight: 32),
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          alignment: Alignment.centerLeft,
           decoration: const BoxDecoration(
             border: Border(
               bottom: BorderSide(color: AppColors.border, width: 1),
@@ -105,9 +105,9 @@ class _SlowBanner extends StatelessWidget {
       builder: (context, slow, _) => !slow
           ? const SizedBox.shrink()
           : Container(
-              height: 32,
+              // Higher where large system text takes a second line (OI-715).
+              constraints: const BoxConstraints(minHeight: 32),
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.centerLeft,
               decoration: const BoxDecoration(
                 color: AppColors.accentTint,
                 border: Border(
@@ -124,8 +124,6 @@ class _SlowBanner extends StatelessWidget {
                       liveRegion: true,
                       child: const Text(
                         'Slow connection. Your data is safe.',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -151,9 +149,9 @@ class _PausedBanner extends ConsumerWidget {
       child: InkWell(
         onTap: () => ref.read(syncStateProvider.notifier).retryPausedSync(),
         child: Container(
-          height: 32,
+          // Higher where large system text takes a second line (OI-715).
+          constraints: const BoxConstraints(minHeight: 32),
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          alignment: Alignment.centerLeft,
           decoration: const BoxDecoration(
             border: Border(
               bottom: BorderSide(color: AppColors.border, width: 1),
@@ -166,8 +164,6 @@ class _PausedBanner extends ConsumerWidget {
               Expanded(
                 child: Text(
                   'Sync paused — your data is safe',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

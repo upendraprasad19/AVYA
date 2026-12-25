@@ -5,6 +5,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
 
@@ -54,6 +55,35 @@ class SavedMealsSection extends ConsumerWidget {
             final carbs = (meal['total_carbs'] as num?)?.toInt() ?? 0;
             final fat = (meal['total_fat'] as num?)?.toInt() ?? 0;
             final timesUsed = (meal['times_used'] as num?)?.toInt() ?? 0;
+            // With large system text on a narrow phone the calories and the
+            // button leave no room for the meal: they stand below it.
+            final tight = textRoomIsTight(context);
+            final calories = Text(
+              '$cals KCAL',
+              style: AppTypography.mono.copyWith(
+                color: AppColors.accent,
+                letterSpacing: 1.5,
+              ),
+            );
+            // Quick re-log button
+            final relog = GestureDetector(
+              onTap: () => _showMealTypeSelector(context, ref, meal),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(AppRadius.sharp),
+                ),
+                child: Text(
+                  'RE-LOG',
+                  style: AppTypography.monoXs.copyWith(
+                    color: AppColors.bgDeep,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+              ),
+            );
 
             return Container(
               padding:
@@ -94,10 +124,12 @@ class SavedMealsSection extends ConsumerWidget {
                         const SizedBox(height: 2),
                         Row(
                           children: [
-                            Text(
-                              'P:${protein}g \u00B7 C:${carbs}g \u00B7 F:${fat}g',
-                              style: AppTypography.bodySm.copyWith(
-                                color: AppColors.textDim,
+                            Flexible(
+                              child: Text(
+                                'P:${protein}g \u00B7 C:${carbs}g \u00B7 F:${fat}g',
+                                style: AppTypography.bodySm.copyWith(
+                                  color: AppColors.textDim,
+                                ),
                               ),
                             ),
                             if (timesUsed > 0) ...[
@@ -112,40 +144,18 @@ class SavedMealsSection extends ConsumerWidget {
                             ],
                           ],
                         ),
+                        if (tight) ...[
+                          const SizedBox(height: 6),
+                          WardTwoEnds(start: calories, end: relog),
+                        ],
                       ],
                     ),
                   ),
-
-                  // Calories
-                  Text(
-                    '$cals KCAL',
-                    style: AppTypography.mono.copyWith(
-                      color: AppColors.accent,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-
-                  // Quick re-log button
-                  GestureDetector(
-                    onTap: () => _showMealTypeSelector(context, ref, meal),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent,
-                        borderRadius:
-                            BorderRadius.circular(AppRadius.sharp),
-                      ),
-                      child: Text(
-                        'RE-LOG',
-                        style: AppTypography.monoXs.copyWith(
-                          color: AppColors.bgDeep,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
+                  if (!tight) ...[
+                    calories,
+                    const SizedBox(width: 10),
+                    relog,
+                  ],
                 ],
               ),
             );

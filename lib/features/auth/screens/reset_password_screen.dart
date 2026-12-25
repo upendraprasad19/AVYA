@@ -507,13 +507,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           color: Colors.black,
                         ),
                       )
-                    : Text(
-                        'UPDATE PASSWORD',
-                        style: AppTypography.h3.copyWith(
-                          fontSize: 12,
-                          color: AppColors.bgDeep,
-                          letterSpacing: 2.5,
-                          height: 1,
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'UPDATE PASSWORD',
+                          style: AppTypography.h3.copyWith(
+                            fontSize: 12,
+                            color: AppColors.bgDeep,
+                            letterSpacing: 2.5,
+                            height: 1,
+                          ),
                         ),
                       ),
               ),

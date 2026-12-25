@@ -85,24 +85,21 @@ class _HydrationCardState extends ConsumerState<HydrationCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              'HYDRATION & STATUS',
-              style: AppTypography.mono.copyWith(
-                color: AppColors.textMute,
-                letterSpacing: 2,
-              ),
+        WardTwoEnds(
+          start: Text(
+            'HYDRATION & STATUS',
+            style: AppTypography.mono.copyWith(
+              color: AppColors.textMute,
+              letterSpacing: 2,
             ),
-            const Spacer(),
-            Text(
-              '$litres / $targetLitres L',
-              style: AppTypography.bodySm.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w600,
-              ),
+          ),
+          end: Text(
+            '$litres / $targetLitres L',
+            style: AppTypography.bodySm.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
             ),
-          ],
+          ),
         ),
         const SizedBox(height: 10),
         Builder(builder: (_) {
@@ -181,33 +178,30 @@ class _HydrationCardState extends ConsumerState<HydrationCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            WardChip(label: pillLabel, tone: pillTone),
-            const Spacer(),
-            GestureDetector(
-              onTap: () => setState(
-                  () => _showColorPicker = !_showColorPicker),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'change',
-                    style: AppTypography.bodySm.copyWith(
-                      color: AppColors.accent,
-                    ),
-                  ),
-                  Icon(
-                    _showColorPicker
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
+        WardTwoEnds(
+          start: WardChip(label: pillLabel, tone: pillTone),
+          end: GestureDetector(
+            onTap: () => setState(
+                () => _showColorPicker = !_showColorPicker),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'change',
+                  style: AppTypography.bodySm.copyWith(
                     color: AppColors.accent,
-                    size: 16,
                   ),
-                ],
-              ),
+                ),
+                Icon(
+                  _showColorPicker
+                      ? Icons.keyboard_arrow_up
+                      : Icons.keyboard_arrow_down,
+                  color: AppColors.accent,
+                  size: 16,
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         const SizedBox(height: 6),
         Text(

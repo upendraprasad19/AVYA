@@ -44,11 +44,13 @@ extension _PhaseUnlockCard on _TrainScreenState {
                   color: AppColors.proGold,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  canGraduate ? 'PHASE 1 COMPLETE!' : 'PHASE 2 AVAILABLE',
-                  style: AppTypography.mono.copyWith(
-                    color: AppColors.proGold,
-                    letterSpacing: 2.5,
+                Expanded(
+                  child: Text(
+                    canGraduate ? 'PHASE 1 COMPLETE!' : 'PHASE 2 AVAILABLE',
+                    style: AppTypography.mono.copyWith(
+                      color: AppColors.proGold,
+                      letterSpacing: 2.5,
+                    ),
                   ),
                 ),
               ],
