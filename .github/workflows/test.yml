@@ -754,7 +754,7 @@ jobs:
       # then. Here pubspec.lock and the versions of Flutter and Java are part
       # of the key, a new key starts from the newest copy there is, and main
       # alone saves (the last two steps).
-      # The absolute path is part of what GitHub matches: write it the same
+      # The path is part of what GitHub matches: leave it as it is, the same
       # when restoring and saving. The last restore key of each is the copy
       # setup-java saved.
       - name: Restore the Gradle downloads

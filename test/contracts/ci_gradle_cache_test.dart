@@ -56,6 +56,7 @@ void main() {
     expect(File('pubspec.lock').existsSync(), isTrue);
   });
 
+  // The second of each pair goes once setup-java's copy is no longer in GitHub's store: change it here then.
   test('a new key starts from the newest copy, never from nothing', () {
     expect(older('Restore the Gradle downloads'),
         ['gradle-caches-', 'setup-java-Linux-x64-gradle-cf40b4dc']);
@@ -71,6 +72,8 @@ void main() {
   test('a copy that is missing or refused never fails the job', () {
     for (final n in pairs.keys) {
       expect(input(n).containsKey('fail-on-cache-miss'), isFalse, reason: n);
+      // It would only look whether there is a copy.
+      expect(input(n).containsKey('lookup-only'), isFalse, reason: n);
     }
     for (final s in steps) {
       expect(s.containsKey('continue-on-error'), isFalse,

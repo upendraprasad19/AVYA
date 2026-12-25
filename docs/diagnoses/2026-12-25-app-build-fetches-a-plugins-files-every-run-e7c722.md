@@ -44,7 +44,7 @@ touched_layers_checked:
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no bucket." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "no secret is added or read." }
-  - { tier: 11, name: external_services, status: fixed_in_this_batch, evidence: "GitHub Actions: 95 stored copies, 9.5 GB; the Gradle one is 3,014 MB, saved 2026-11-21T04:50:15Z, read on every build since. Maven Central: 429 on the same file in all four red builds (job logs 159987860853, 159923355937, 159742563234, 159717747666). Trial on this pull request (run 51757860809): from that copy a build makes 197 requests and gets 130 files that are not in it, ktor-bom 3.2.2 among them; from the copy saved with this change it makes none." }
+  - { tier: 11, name: external_services, status: fixed_in_this_batch, evidence: "GitHub Actions: 95 stored copies, 9.5 GB when first read, 50 and 5.9 GB later that day; the Gradle one is 3,014 MB, saved 2026-11-21T04:50:15Z, read on every build since. Maven Central: 429 on the same file in all four red builds (job logs 159987860853, 159923355937, 159742563234, 159717747666). Trial on this pull request (run 51757860809): from that copy a build fetches 130 files that are not in it, ktor-bom 3.2.2 among them; from the copy saved with this change it fetches none." }
   - { tier: 12, name: client_to_server_contract, status: not_applicable, evidence: "no request of the app." }
 impact_analysis: >
   A red build costs about 8 minutes, a rerun and somebody's attention, and holds up a merge. Users see nothing.
