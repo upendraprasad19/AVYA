@@ -2290,7 +2290,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 495-508
+        line_range: 493-506
         method: "prompt line 'Diet preference:' via dietPreferenceLine (presence pin: the handler builds the prompt inline under serve(); DISABLE_FOOD_TYPE_MANUAL_RULES restores the raw line)"
         semantic: pass-through
         fields_read: [diet_preference]
@@ -21761,7 +21761,7 @@ concepts:
         fields_read: [date, rev, meal_type, entries, total_calories, total_protein, total_carbs, total_fat, total_fiber, target_history]
         notes: The port; nutrition_history.dart buildNutritionDays 140, dayStatusOf 254; target_history_service.dart targetFor 195. B-pass seat B F1 - one copy per entry id (inside a row the last wins; across rows of a date the newer la wins; a tie keeps the larger totals, a stated divergence).
       - file: supabase/functions/weekly-report/nutrition_block.ts
-        line_range: 39-212
+        line_range: 39-208
         method: weeklyNutritionReadsOf / weeklyNutritionBlock
         semantic: aggregated
         fields_read: [via nutritionWindow]
