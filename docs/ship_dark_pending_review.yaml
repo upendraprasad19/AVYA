@@ -344,8 +344,7 @@ pending:
     note: >
       AS4a-4, N2 and N5, the calorie card, plan docs/plans/athlete-state-as4a4-burn-cards.md (three plan reviews;
       B-pass before the merge), and AS4a-5, N6, the ask to log, plan docs/plans/athlete-state-as4a5-ask-to-log.md
-      (two plan reviews; the same B-pass). N6 reads the forecast's kind, so this flag goes on after
-      enable_one_forecast: before that Home does not say what the card says. The founder also confirms that a user
+      (two plan reviews; the same B-pass). N6 reads the forecast's kind. The founder also confirms that a user
       without PRO gets N6 while their first correction is free. OFF (default), or with enable_proposals OFF: no card and
       no reading for one (test/contracts/calorie_card_behavioral_test.dart). NOT behind the flag: a stored correction
       counts, and its line with USE THE FORMULA shows in the Captain's Log, so whoever has one can undo it. The
@@ -448,73 +447,6 @@ pending:
       DELETION LIST: the getter, its key _learnedVolumeStep and
       debugSetLearnedVolumeStep (plan_engine_flags.dart), the dev-panel button,
       volumeStepEnabled in volume_step_accepts.dart, the OFF half of the test.
-
-  - flag: enable_one_forecast
-    branch: as1b3-one-forecast-sentence
-    build_commit: e28c25f81
-    build_date: 2026-12-20
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      Captain's Log AS1b3 (OI-711), plan docs/plans/athlete-state-as1b3.md v4,
-      record docs/plan-reviews/as1b3-one-forecast-sentence.md. This build took
-      the FULL plan review (three rounds, six seats, plus a confirmation seat)
-      and a B-pass, NOT the one-round ship_dark_build tier this file's header
-      describes. The flag (configBox, default OFF: only a stored bool `true`
-      is ON) decides which forecast six places print: OFF, each keeps its own
-      projection (the Nutrition calorie card, MY TARGETS and its pace sheet,
-      the Reports line, the Journey card, the photo viewer) and the Home
-      chart's "reached" row keeps its own rule; ON, all read the ONE sentence
-      of goalForecastProvider. User-visible, which is why it ships dark
-      (design principle 6). OFF identity is proved by
-      test/contracts/one_forecast_flag_off_identity_test.dart (every legacy
-      body textually equal to main, the provider never created) and the OFF
-      halves of one_forecast_sites_test.dart,
-      one_forecast_profile_screen_test.dart and
-      one_forecast_nutrition_screen_test.dart. The only writer of the flag is
-      the debug-only dev panel; sign-out clears configBox.
-      build_commit was null in the commit that added this entry (a commit
-      cannot name itself) and was filled by the next commit on the branch.
-      FLIP: its own commit with the full x2 review and bpass: accepted, and
-      the founder's go. The goal-change day it needs is on. PREREQUISITES (OI-711,
-      "Built, dark"): the founder confirms the sentence of every state, the
-      two flagged sentences, the pace sheet's "Current:" note, the numbers of
-      docs/architecture/athlete-state.md, and chooses which Profile card
-      keeps the sentence (it is printed twice with the switch on).
-      DELETION LIST of the flip (the plan's Design 6):
-      the flag file one_forecast_flag.dart and `oneForecastOr` (each call
-      becomes its forecast closure), the dev-panel row and toggle;
-      `_projectionLine` (Nutrition); the legacy arms of
-      nutrition_targets.dart and of the `_nutritionTargetsOnTap` gate; the
-      pace sheet's `forecast == null` arms and its `projectGoalDate` call;
-      `WeightProjectionCallout`, `projectionCalloutKind` and
-      `ProjectionCalloutKind` when nothing else reads them
-      (`WeightProjectionLine` becomes `OneForecastLine` or keeps its
-      arguments: the flip's plan decides against the exact-args pin);
-      `journeyTrajectory`'s `etaText` half and `journeyEtaAllowed`;
-      `reachedOverride`'s legacy closure (the override itself stays
-      tri-state: Maintain on target and a user with no forecast keep the
-      chart's rule); the chart footer's literal becomes
-      `kGoalReachedSentence`; `photoTimelineGraphHeight` re-measured for a
-      wrapped sentence (the photo keeps 155 px on a 360 x 520 body with the
-      longest sentence, 194 px with the switch off); the whole of
-      one_forecast_flag_off_identity_test.dart and the OFF halves of the
-      three site tests; `useOneForecast`, the `setUp` guards on
-      `debugOverride` and every ON set-up line of the site tests
-      (`debugSet(true)`, `useOneForecast(true)`: they do not compile once
-      the flag file is gone), the fixture's legacy strings and
-      test/fixtures/one_forecast_legacy_slices.json (real_screen_boot.dart
-      and the states stay); the callout file's `export` of
-      maintain_as_of.dart, and maintain_weight_callout_behavioral_test.dart
-      re-pointed or deleted with the class it tests; the test in
-      forecast_sentence_test.dart that pins the two printed "reached"
-      literals; the docs/blast_radius.yaml rule for one_forecast_flag.dart
-      and the glossary names of the flag; the "off until the flip"
-      sentences in the docs (athlete-state.md, the three nested CLAUDE.md
-      files, the SoT concept goal_target_weight_agreement); this entry
-      moves to `resolved:`. Tracked on OI-711.
-
-
 # ── HARD PRECONDITIONS for flipping enable_log_exercise_button ────────────
 # Founder 2-+-1 split, 2026-10-19. The flip-on commit needs all of these shown
 # closed in its own plan-review record:
@@ -543,6 +475,19 @@ pending:
 # one (FOB-4's deploy is blocked_on_user; it does not block the flip).
 
 resolved:
+  # ── Captain's Log, wave 1: one goal sentence, FLIPPED by deletion (plan docs/plans/flip-one-forecast.md) ──
+  - flag: enable_one_forecast
+    branch: flip-one-forecast
+    build_commit: e28c25f81
+    build_date: 2026-12-20
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-one-forecast.md
+    note: >
+      The flag, its file, its dev-panel row and the six older projections are deleted (projectionCalloutKind, the Reports
+      callout, journeyTrajectory's date half, Nutrition's and MY TARGETS' own lines, the pace sheet's own arithmetic). Every
+      place prints goalForecastProvider's one sentence, on Profile once (MY TARGETS); on Reports it is the same for every
+      range (OI-711).
   # ── Captain's Log, wave 1: the day the goal last changed, FLIPPED by deletion (plan docs/plans/flip-goal-change-stamp.md) ──
   - flag: enable_goal_change_stamp
     branch: flip-goal-change-stamp

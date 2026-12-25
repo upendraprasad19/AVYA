@@ -8,13 +8,11 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
-import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_axis.dart';
 
 import '../providers/goal_forecast_provider.dart';
 import '../providers/photo_timeline_provider.dart';
 import '../providers/profile_provider.dart';
-import '../services/one_forecast_flag.dart';
 import '../services/photo_timeline_graph.dart';
 import '../services/photo_timeline_stats.dart';
 import '../services/photo_timeline_view.dart';
@@ -86,9 +84,28 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
   /// The photo last drawn, kept on screen while the next one loads.
   ({String id, String label, Uint8List bytes})? _kept;
 
-  /// The body height from which the graph is drawn (a landscape phone keeps
-  /// the plain viewer instead of squeezing the photo).
-  static const double graphMinBodyHeight = 520;
+  /// The side padding of the lines above the graph.
+  static const double _linesPadding = 16;
+
+  static TextStyle get _predictionStyle => AppTypography.monoXs
+      .copyWith(color: AppColors.textMute, letterSpacing: 1);
+
+  /// How high a centred [Text] of [text] in [style] is [width] px wide: with the
+  /// style around it (the line height comes from there) and the phone's text
+  /// size.
+  static double _heightOf(BuildContext context, String text, TextStyle style,
+      {required double width}) {
+    final painter = TextPainter(
+      text: TextSpan(
+          text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+      textDirection: Directionality.of(context),
+      textAlign: TextAlign.center,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width);
+    final height = painter.height;
+    painter.dispose();
+    return height;
+  }
 
   /// How long the finger rests on a photo point before its photo is shown.
   static const Duration scrubSettle = Duration(milliseconds: 120);
@@ -266,19 +283,8 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     final target = rawTarget is num ? rawTarget.toDouble() : 0.0;
     final statsLine = photoTimelineStatsLine(
         goal: goal, target: target, ins: ins, day: statsDay);
-    // The Journey card's own sentence about TODAY's trend (the whole history's
-    // first and last weigh-in); it does not follow the cursor.
-    final ends = journeyEndsOf(weighIns);
-    // AS1b3 (OI-711), dark: with the switch on the line is the ONE forecast
-    // sentence.
-    final prediction = oneForecastOr<String?>(
-      legacy: () => ends == null
-          ? null
-          : journeyTrajectory(
-                  goal: goal, target: target, first: ends.first, last: ends.last)
-              .etaText,
-      forecast: () => ref.watch(goalForecastProvider)?.sentence,
-    );
+    // The ONE forecast sentence (null: nothing is drawn).
+    final prediction = ref.watch(goalForecastProvider)?.sentence;
     final readout = statsDay == photo.day
         ? null
         : ProgressPhotoCopy.viewerCursorReadout(
@@ -301,9 +307,14 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
       backgroundColor: AppColors.bg,
       body: SafeArea(
         child: LayoutBuilder(builder: (context, body) {
-          final showGraph = !photoOnly &&
-              graph.points.length >= 2 &&
-              body.maxHeight >= graphMinBodyHeight;
+          final hasGraph = !photoOnly && graph.points.length >= 2;
+          final sentenceHeight = hasGraph && prediction != null
+              ? _heightOf(context, prediction, _predictionStyle,
+                  width: body.maxWidth - 2 * _linesPadding)
+              : 0.0;
+          final showGraph = hasGraph &&
+              photoTimelineShowsGraph(body.maxHeight,
+                  sentenceHeight: sentenceHeight);
           return Column(
           children: [
             SizedBox(
@@ -397,7 +408,8 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
             if (showGraph &&
                 (readout != null || statsLine != null || prediction != null))
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                padding: const EdgeInsets.fromLTRB(
+                    _linesPadding, 0, _linesPadding, 10),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -421,8 +433,7 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                       Text(prediction,
                           key: const Key('photo_viewer_prediction'),
                           textAlign: TextAlign.center,
-                          style: AppTypography.monoXs.copyWith(
-                              color: AppColors.textMute, letterSpacing: 1)),
+                          style: _predictionStyle),
                     ],
                   ],
                 ),
@@ -437,7 +448,8 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
                   onRelease: _commitScrub,
                   // A chip of the photo lane: that day's latest photo.
                   onPhotoMarkerTap: (m) => _step(m.photoIds.last),
-                  boxHeight: photoTimelineGraphHeight(body.maxHeight),
+                  boxHeight: photoTimelineGraphHeight(body.maxHeight,
+                      sentenceHeight: sentenceHeight),
                   target: target > 0 ? target : 0,
                   progress: goalDrawing == null
                       ? null

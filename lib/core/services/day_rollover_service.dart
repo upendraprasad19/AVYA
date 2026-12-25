@@ -484,7 +484,7 @@ class DayRolloverObserver with WidgetsBindingObserver {
     ref.invalidate(goalReachedProvider);
     // The ONE goal forecast (AS1b3) reads "today" in its build: the printed
     // date and the week count move with the day. A no-op while nobody reads it
-    // (`enable_one_forecast` and `enable_captains_log` are off).
+    // (signed out, or no screen that prints it is open).
     ref.invalidate(goalForecastProvider);
 
     debugPrint('[DayRollover] All daily providers invalidated.');

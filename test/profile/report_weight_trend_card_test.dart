@@ -1,8 +1,7 @@
 // OI-645 part A2 (plan docs/plans/web-obs-reports-weight-graph.md): the
 // Reports screen's weight card is the SAME card as Home (one host), drawn
-// taller, with the projection sentence as its footer. The sentence gets the
-// weigh-in days INSIDE the chosen range (founder decisions W8 and W9 of
-// 2026-12-07), a photo-only day is a green dot (W7) and a tap on a green dot
+// taller, with the ONE goal sentence as its footer, the same for every range
+// (OI-711), a photo-only day is a green dot (W7) and a tap on a green dot
 // opens the photo.
 library;
 
@@ -21,11 +20,12 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import 'package:icanbefitter/features/home/widgets/home_weight_trend_card.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
 import 'package:icanbefitter/features/profile/screens/photo_timeline_viewer.dart';
+import 'package:icanbefitter/features/profile/widgets/one_forecast_line.dart';
 import 'package:icanbefitter/features/profile/widgets/report_weight_trend_card.dart';
-import 'package:icanbefitter/features/profile/widgets/weight_projection_callout.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
 
+import '../helpers/dart_source_scan.dart';
 import '../helpers/hive_test_setup.dart';
 
 // Wednesday 9 Dec 2026, 10:00 IST.
@@ -92,8 +92,10 @@ void main() {
     // Real disk writes must run outside the fake-async zone of a widget test
     // (root CLAUDE.md 4.9), so every seed goes through `tester.runAsync`.
     Future<void> seed(WidgetTester tester, Map<String, double> weighIns,
-            {List<Map<String, dynamic>>? photos}) =>
+            {List<Map<String, dynamic>>? photos,
+            Map<String, dynamic> profile = _cut}) =>
         tester.runAsync(() async {
+          await HiveService.instance.userBox.put('profile', profile);
           for (final e in weighIns.entries) {
             await HiveService.instance.healthBox.put('weight_${e.key}',
                 {'type': 'weight_log', 'date': e.key, 'weight_kg': e.value});
@@ -135,20 +137,12 @@ void main() {
       await tester.pump();
     }
 
-    /// The dates the projection sentence was given.
-    List<String> sentenceDates(WidgetTester tester) => [
-          for (final e in tester
-              .widget<WeightProjectionLine>(find.byType(WeightProjectionLine))
-              .entries)
-            e['date'] as String,
-        ];
-
-    /// Whether the sentence draws any words.
-    bool sentenceShown(WidgetTester tester) => find
-        .descendant(
-            of: find.byType(WeightProjectionLine), matching: find.byType(Text))
-        .evaluate()
-        .isNotEmpty;
+    /// The sentence under the graph, or null.
+    String? sentence(WidgetTester tester) {
+      final text = find.descendant(
+          of: find.byType(OneForecastLine), matching: find.byType(Text));
+      return text.evaluate().isEmpty ? null : tester.widget<Text>(text).data;
+    }
 
     testWidgets('it is the Home host: the profile target, a 200 px plot, no '
         '"View full history" link, a tap handler for the photo dots',
@@ -188,51 +182,23 @@ void main() {
       expect(find.byKey(const Key('weight_trend_lane_chip_0')), findsOneWidget);
     });
 
-    testWidgets('a Cut with a falling series: the sentence is drawn under the '
-        'graph from the weigh-ins of the range, and follows the chip',
-        (tester) async {
-      await seed(tester, {'2026-06-01': 86, '2026-11-10': 82, '2026-11-24': 81, '2026-12-08': 80});
-      await pump(tester);
-      // 3M counts back from 8 Dec: 9 Sep on. The June weigh-in is joined to
-      // the line and is NOT part of the sentence.
-      expect(sentenceDates(tester), ['2026-11-10', '2026-11-24', '2026-12-08']);
-      expect(sentenceShown(tester), isTrue);
-      expect(
-          tester.widget<WeightTrendGraph>(find.byType(WeightTrendGraph)).days,
-          hasLength(4));
-
-      await chip(tester, 'All');
-      expect(sentenceDates(tester),
-          ['2026-06-01', '2026-11-10', '2026-11-24', '2026-12-08']);
-      expect(sentenceShown(tester), isTrue);
-    });
-
-    testWidgets('W8: the range counts back from the LATEST weigh-in: a last '
-        'weigh-in 40 days ago still has its week and its sentence on 1W',
-        (tester) async {
-      await seed(tester, {'2026-10-20': 84, '2026-10-24': 83.5, '2026-10-27': 83, '2026-10-30': 82.6});
-      await pump(tester);
-      await chip(tester, '1W');
-      expect(sentenceDates(tester), ['2026-10-24', '2026-10-27', '2026-10-30']);
-      expect(sentenceShown(tester), isTrue);
-      expect(find.byType(WeightTrendGraph), findsOneWidget);
-    });
-
-    testWidgets('W9, the founder\'s example: 82.0 eight months ago and 81.0 '
-        'now, chip 1W: the graph joins the two, the sentence does not count '
-        'the old one; on All it does', (tester) async {
+    testWidgets('the goal sentence stands under the graph, the same for every '
+        'range, whatever weigh-ins the range holds', (tester) async {
+      // One weigh-in eight months ago and one now: 1W holds only the second,
+      // and the graph joins the two.
       await seed(tester, {'2026-04-01': 82, '2026-12-08': 81});
       await pump(tester);
-      await chip(tester, '1W');
-      expect(
-          tester.widget<WeightTrendGraph>(find.byType(WeightTrendGraph)).days,
-          hasLength(2));
-      expect(sentenceDates(tester), ['2026-12-08']);
-      expect(sentenceShown(tester), isFalse);
-
-      await chip(tester, 'All');
-      expect(sentenceDates(tester), ['2026-04-01', '2026-12-08']);
-      expect(sentenceShown(tester), isTrue);
+      final says = sentence(tester);
+      // 81 to 75 kg: the plan's date, never a rate over eight months.
+      expect(says, startsWith("At your chosen pace you'll reach 75 kg around "));
+      for (final range in ['1W', '1M', '6M', '1Y', 'All', '3M']) {
+        await chip(tester, range);
+        expect(sentence(tester), says, reason: range);
+        expect(
+            tester.widget<WeightTrendGraph>(find.byType(WeightTrendGraph)).days,
+            hasLength(2),
+            reason: range);
+      }
     });
 
     testWidgets('W7: a photo on a day with no weigh-in is a green dot of its '
@@ -268,21 +234,23 @@ void main() {
     });
 
     testWidgets('no weigh-in: the shared empty card and no sentence; one '
-        'weigh-in: its weight, the "log again" line and no sentence',
+        'weigh-in: its weight, the "log again" line and the plan\'s date',
         (tester) async {
+      await seed(tester, const {});
       await pump(tester);
       expect(find.text('Log your weight to see trends here'), findsOneWidget);
-      expect(find.byType(WeightProjectionLine), findsNothing);
+      expect(find.byType(OneForecastLine), findsNothing);
 
       await seed(tester, {'2026-12-08': 80});
       await pump(tester);
       expect(find.text('Log again to see your trend line'), findsOneWidget);
-      expect(sentenceShown(tester), isFalse);
+      expect(sentence(tester), startsWith('At your chosen pace'));
     });
 
     testWidgets('weigh-ins and no target: the graph, no sentence',
         (tester) async {
-      await seed(tester, {'2026-12-01': 80, '2026-12-08': 78});
+      await seed(tester, {'2026-12-01': 80, '2026-12-08': 78},
+          profile: const {});
       await pump(tester, profile: const {});
       expect(find.byType(WeightTrendGraph), findsOneWidget);
       expect(
@@ -290,7 +258,18 @@ void main() {
               .widget<WeightTrendChart>(find.byType(WeightTrendChart))
               .targetWeight,
           0);
-      expect(sentenceShown(tester), isFalse);
+      expect(sentence(tester), isNull);
     });
+  });
+
+  test('the Reports screen mounts the card once and builds no chart and no goal '
+      'sentence of its own (presence only)', () {
+    final src = stripDartComments(
+        File('lib/features/profile/screens/reports_screen.dart')
+            .readAsStringSync());
+    expect('ReportWeightTrendCard('.allMatches(src).length, 1);
+    for (final own in ['LineChart(', 'WeightTrendChart(', 'OneForecastLine(', 'goalForecastProvider']) {
+      expect(src.contains(own), isFalse, reason: own);
+    }
   });
 }

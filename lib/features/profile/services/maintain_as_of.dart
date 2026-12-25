@@ -1,10 +1,7 @@
 // lib/features/profile/services/maintain_as_of.dart
 //
 // The Maintain lines' "as of <date>" suffix and its two helpers. Pure: no widget
-// import. Moved unchanged out of `widgets/weight_projection_callout.dart` (AS1b3,
-// OI-711) so the goal forecast view can build the suffix without importing a
-// widget file; the callout imports and re-exports this file, so its importers
-// keep working.
+// import. Its one caller is the goal forecast view.
 import 'package:icanbefitter/core/copy/weight_callout_copy.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 

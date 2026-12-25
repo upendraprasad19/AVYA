@@ -24,7 +24,6 @@ import 'package:icanbefitter/features/profile/providers/own_logs_back.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
-import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/train/providers/workout_surface_invalidation.dart';
 
 import '../helpers/captains_log_fixture.dart';
@@ -304,8 +303,7 @@ void main() {
     List<String> lines(CaptainsLog? log) =>
         captainsLogTextOf(entry(log, CaptainsLogKind.weightDirection)).lines;
 
-    test('the rate from the box, with the forecast switch off', () async {
-      expect(OneForecastFlag.enabled, isFalse);
+    test('the rate from the box', () async {
       await weighIns();
       await profile();
       final log = container().read(captainsLogProvider);

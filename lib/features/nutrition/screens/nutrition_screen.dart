@@ -17,11 +17,9 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/mixins/hive_tab_scaffold.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
-import 'package:icanbefitter/core/utils/bmr_calculator.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
-import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/error_state.dart';
@@ -39,7 +37,6 @@ import '../widgets/meals_by_day_section.dart';
 import '../providers/meals_by_day_provider.dart';
 import '../widgets/insights_section.dart';
 import '../widgets/hydration_sheet.dart';
-import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import '../widgets/log_action_row.dart';
 import '../widgets/your_foods_section.dart';
 import '../widgets/log_food_sheet.dart';
@@ -346,12 +343,8 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     final waterMl = ref.watch(waterIntakeProvider);
     final waterTarget = ref.watch(waterTargetProvider);
 
-    // AS1b3 (OI-711), dark: with the switch on the line is the ONE forecast
-    // sentence.
-    final projectionLine = oneForecastOr<String?>(
-      legacy: () => _projectionLine(profile),
-      forecast: () => ref.watch(goalForecastProvider)?.sentence,
-    );
+    // The line is the ONE forecast sentence (null: nothing is drawn).
+    final projectionLine = ref.watch(goalForecastProvider)?.sentence;
 
     return WardCard(
       variant: WardCardVariant.hero,
@@ -503,46 +496,6 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
       ),
     );
   }
-
-  /// Returns a short projection sentence (e.g. "On track to hit 65kg by
-  /// May 31 — ~8 wks") or null when the user has no goal / target set.
-  /// Factored out of the old `_buildProjectionSubtitle` so the calorie
-  /// card can inline it instead of rendering as a standalone line under
-  /// the card.
-  String? _projectionLine(Map<String, dynamic> profile) {
-    final currentKg = (profile['current_weight_kg'] as num?)?.toDouble();
-    final targetKg = (profile['target_weight_kg'] as num?)?.toDouble();
-    final goal = (profile['primary_goal'] as String?) ?? 'general_fitness';
-    final pace = profile['pace_preference'] is String
-        ? profile['pace_preference'] as String
-        : 'balanced';
-
-    // OI-191: the ONE date-projection gate (goal, both weights, gap, direction).
-    if (currentKg == null ||
-        targetKg == null ||
-        !canProjectGoalDate(goal: goal, current: currentKg, target: targetKg)) {
-      return null;
-    }
-
-    final p = BmrCalculator.projectGoalDate(
-      currentKg: currentKg,
-      targetKg: targetKg,
-      pacePreference: pace,
-    );
-
-    if (p.weeks <= 0) return null;
-    if (p.weeks > 104) {
-      return 'On track to reach ${targetKg.toStringAsFixed(0)}kg in > 2 years';
-    }
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    final dateStr = '${months[p.date.month - 1]} ${p.date.day}';
-    return 'On track to hit ${targetKg.toStringAsFixed(0)}kg by $dateStr'
-        ' (~${p.weeks.round()} wks)';
-  }
-
 
   Widget _macroRow({
     required String label,

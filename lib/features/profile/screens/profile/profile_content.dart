@@ -258,7 +258,6 @@ extension _ProfileContent on _ProfileScreenState {
                   stats,
                   currentWeightKg: weightKg,
                   targetWeightKg: targetKg,
-                  goal: stats.primaryGoal,
                 ),
                 pos: _FlushPos.middle,
               ),
@@ -270,22 +269,12 @@ extension _ProfileContent on _ProfileScreenState {
               ),
               if (nutritionTargets != null)
                 _buildFlushCard(
-                  _buildNutritionTargetsInner(
-                    nutritionTargets,
-                    currentKg: weightKg,
-                    targetKg: targetKg,
-                    goal: stats.primaryGoal,
-                    pacePreference: profile['pace_preference'] is String
-                        ? profile['pace_preference'] as String
-                        : 'balanced',
-                  ),
+                  _buildNutritionTargetsInner(nutritionTargets),
                   pos: _FlushPos.last,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   onTap: _nutritionTargetsOnTap(
-                    currentKg: weightKg,
                     targetKg: targetKg,
-                    goal: stats.primaryGoal,
                     pacePreference: profile['pace_preference'] is String
                         ? profile['pace_preference'] as String
                         : 'balanced',

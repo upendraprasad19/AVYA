@@ -6,23 +6,13 @@ extension _PaceDetailSheet on _ProfileScreenState {
     required double currentKg,
     required double targetKg,
     required String pacePreference,
-    required String goal,
-    // AS1b3 (OI-711): the ONE forecast, handed over by the tap gate when the
-    // switch is on. Null (the legacy call): the sheet's own pace arithmetic.
-    GoalForecastView? forecast,
+    // The ONE forecast, handed over by the tap gate.
+    required GoalForecastView forecast,
   }) async {
-    final p = BmrCalculator.projectGoalDate(
-      currentKg: currentKg,
-      targetKg: targetKg,
-      pacePreference: pacePreference,
-    );
     if (!mounted) return;
-    final String? goalLine = forecast == null
-        ? 'At this pace, projected ~${p.weeks.round()} weeks to goal.'
-        : forecast.sentence;
+    final String? goalLine = forecast.sentence;
     // "Based on 0.5% ... per week" is true only of a date from the pace alone.
-    final showBasis =
-        forecast == null || forecastShowsPaceBasis(forecast.forecast.kind);
+    final showBasis = forecastShowsPaceBasis(forecast.forecast.kind);
     unawaited(showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.card,

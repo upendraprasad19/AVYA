@@ -459,7 +459,6 @@ paths:
   - { glob: "lib/core/services/nutrition_write_service.dart", tier: account }
   - { glob: "lib/core/services/workout_write_service.dart", tier: account }
   - { glob: "lib/features/profile/services/goal_change_stamp.dart", tier: platform }   # AS1b2: the rule that decides what profile_write_service.dart stamps on every profile write; AS6d-2: which instant the profile push sends and which of two a merge keeps
-  - { glob: "lib/features/profile/services/one_forecast_flag.dart", tier: account }   # AS1b3: enable_one_forecast (default OFF) decides which forecast six screens print; deleted with the flag at the flip
   - { glob: "lib/features/profile/providers/goal_forecast_provider.dart", tier: account }   # AS1b3: the one provider every forecast site reads (sign-out, owner and restore guards)
   - { glob: "lib/features/profile/services/goal_forecast_view.dart", tier: account }   # AS1b3: the ONE reader of the forecast rules (profile map + weigh-ins to the sentence)
   - { glob: "lib/features/profile/services/coach_block.dart", tier: account }   # AS6a: what the coach reads of the Captain's Log

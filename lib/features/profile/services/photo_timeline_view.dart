@@ -58,17 +58,34 @@ int photoTimelineIndexOf(
   return best;
 }
 
+/// What the photo's 200 px and the rows around photo and graph take of a body,
+/// the lines of the goal sentence not counted: the nav row, the date row, the
+/// stats line, the cursor read-out and the paddings are 184 px.
+const double _photoAndRows = 384;
+
 /// The height of the viewer's graph box, its photo lane included, for a body
 /// [bodyHeight] high (OI-659, founder: half and half): 40% of the body, but
-/// never so much that the photo keeps under 200 px (396 = the 196 px of rows
-/// around the photo and the graph, plus those 200), and never under today's
-/// 120 px plot plus the lane.
-double photoTimelineGraphHeight(double bodyHeight) {
+/// never so much that the photo keeps under 200 px, and never under the 120 px
+/// plot plus the lane. That floor comes first: at the normal text size the photo
+/// is under 200 px on a body below 530 px plus [sentenceHeight]; with larger
+/// text the other rows grow and take more of it, as they always did.
+/// [sentenceHeight]: the goal sentence as it is laid out on this phone, 0 with
+/// none.
+double photoTimelineGraphHeight(double bodyHeight,
+    {required double sentenceHeight}) {
   final byShare = bodyHeight * 0.40;
-  final byPhoto = bodyHeight - 396;
+  final byPhoto = bodyHeight - _photoAndRows - sentenceHeight;
   final h = byShare < byPhoto ? byShare : byPhoto;
   return h.clamp(146.0, 340.0).floorToDouble();
 }
+
+/// Whether the graph and the lines above it are drawn on a body [bodyHeight]
+/// high. A landscape phone keeps the plain viewer instead of squeezing the
+/// photo: 520 px, which counts one line (13 px) of the goal sentence; every
+/// further line, also of a larger text size, asks for as much more.
+bool photoTimelineShowsGraph(double bodyHeight,
+        {required double sentenceHeight}) =>
+    bodyHeight >= 520 && bodyHeight >= 507 + sentenceHeight;
 
 /// What a screen reader says for the photo's tap area: the photo alone, or
 /// back to the photo with its details and graph.
