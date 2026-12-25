@@ -52,7 +52,6 @@ import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
 import 'package:icanbefitter/features/profile/services/coach_block.dart'
     show kCaptainsLogSnapshotKey, kOpenSuggestionSnapshotKey;
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/train/services/active_workout_persistence.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
@@ -2014,19 +2013,12 @@ class AiSnapshotBuilder {
     return [for (final r in records.take(20)) r.rec];
   }
 
-  /// The coach snapshot's `goal_changed_at`. AS1b2 (OI-306): with
-  /// `enable_goal_change_stamp` on it is the IST DAY the goal last changed
-  /// (`goalChangeDayKey`, the app's one reader), never the raw instant: a
-  /// model handed a UTC time reads the wrong day between 00:00 and 05:30 IST.
-  /// With it off: the body as it always was.
-  String? _getGoalChangedAt() {
-    final profile = _hive.userBox.get('profile') as Map?;
-    if (!GoalChangeStampFlag.enabled) {
-      return profile?['goal_changed_at'] as String? ??
-          profile?['primary_goal_updated_at'] as String?;
-    }
-    return goalChangeDayKey(profile);
-  }
+  /// The coach snapshot's `goal_changed_at` (OI-306): the IST DAY the goal last
+  /// changed (`goalRestartDayKey`), never the raw instant:
+  /// a model handed a UTC time reads the wrong day between 00:00 and 05:30 IST.
+  String? _getGoalChangedAt() => goalRestartDayKey(
+      _hive.userBox.get('profile') as Map?,
+      todayKey: istTodayStr());
 
   /// `body_measurements`: the newest valid centimetre value per site, in
   /// registry order. Routed through `HealthReadService.latestBySite()` (L2b

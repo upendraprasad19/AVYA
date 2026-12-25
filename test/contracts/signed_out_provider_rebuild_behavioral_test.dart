@@ -33,7 +33,6 @@ import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
@@ -438,7 +437,6 @@ Future<void> _burnUnderTheFormula() async {
   _restoreSettled();
   await CaptainsLogFlag.debugSet(true);
   await ProposalsFlag.debugSet(true);
-  await GoalChangeStampFlag.debugSet(true);
   await BurnCorrectionFlag.debugSet(true);
   const p = <String, dynamic>{
     'current_weight_kg': 80.0,

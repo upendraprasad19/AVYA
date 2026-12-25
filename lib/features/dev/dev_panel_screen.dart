@@ -18,8 +18,6 @@ import 'package:icanbefitter/features/profile/providers/card_rights_provider.dar
 import 'package:icanbefitter/features/profile/providers/progress_review_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
@@ -286,18 +284,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     if (!mounted) return;
     setState(() {});
     _toast('${LogExerciseFlags.key} = ${next ? 'ON' : 'KILLED'}');
-  }
-
-  /// AS1b2 (OI-306): the only writer of `enable_goal_change_stamp` (default
-  /// OFF; this panel is debug-only, so a release build cannot turn it on).
-  /// The stored value is `GoalChangeStampFlag.debugSet`'s, beside the flag's
-  /// read. Sign-out clears `configBox`, so the flag falls back to OFF there.
-  Future<void> _toggleGoalChangeStamp() async {
-    final next = !GoalChangeStampFlag.enabled;
-    await GoalChangeStampFlag.debugSet(next);
-    if (!mounted) return;
-    setState(() {});
-    _toast('$kGoalChangeStampFlag = ${next ? 'ON' : 'OFF'}');
   }
 
   /// AS1b3 (OI-711): the only writer of `enable_one_forecast` (default OFF;
@@ -588,9 +574,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
               // DEFAULT ON since 2026-10-16: a stored `false` means killed.
               _kv('enable_body_measurements',
                   MeasurementFlags.bodyMeasurementsEnabled ? 'ON' : 'KILLED'),
-              // DEFAULT OFF (AS1b2, OI-306): dark until its flip commit.
-              _kv(kGoalChangeStampFlag,
-                  GoalChangeStampFlag.enabled ? 'ON' : 'OFF'),
               // DEFAULT OFF (AS1b3, OI-711): dark until its flip commit.
               _kv(kOneForecastFlag, OneForecastFlag.enabled ? 'ON' : 'OFF'),
               // DEFAULT OFF (AS2b1, OI-299): dark until its flip commit.
@@ -625,12 +608,6 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                         ? 'Turn body measurements OFF'
                         : 'Turn body measurements ON',
                     () => _toggleBodyMeasurements(),
-                  ),
-                  _btn(
-                    GoalChangeStampFlag.enabled
-                        ? 'Turn goal-change stamp OFF'
-                        : 'Turn goal-change stamp ON',
-                    () => _toggleGoalChangeStamp(),
                   ),
                   _btn(
                     OneForecastFlag.enabled
