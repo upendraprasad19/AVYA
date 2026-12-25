@@ -51,7 +51,7 @@ export function composeReview(findings: Finding[], opts: { reduced: boolean; wor
   if (wins.length + watchouts.length === 0) return null;
 
   const id = (f: Finding) => `f${shown.indexOf(f) + 1}`;
-  const words = (f: Finding) => opts.wording === "other" ? CATALOGUE[f.code].other : CATALOGUE[f.code];
+  const words = (f: Finding) => opts.wording ? CATALOGUE[f.code].other : CATALOGUE[f.code];
   const line = (f: Finding): ReviewText => {
     const complete = Object.keys(CATALOGUE[f.code].values).every((name) => name in f.values);
     return { finding_id: id(f), text: complete ? words(f).text : words(f).text_without! };
@@ -72,6 +72,6 @@ export function composeReview(findings: Finding[], opts: { reduced: boolean; wor
     findings: shown.map((f) => ({ id: id(f), code: f.code, kind: CATALOGUE[f.code].kind, values: f.values })),
     numbers_from: "device",
     doctor_line: true,
-    ...(opts.wording ? { wording: opts.wording } : {}),
+    wording: opts.wording,
   };
 }

@@ -544,6 +544,16 @@ void main() {
       expect(view().stage, ReviewStage.done);
     });
 
+    test('the review of a PRO user is sent once too', () async {
+      answers.add(_state('pro'));
+      await open();
+      answers[0] = (502, {'message': 'bad gateway'});
+      asked.clear();
+      expect(await ask(), isTrue);
+      expect(asks(), ['review']);
+      expect(reports.single, startsWith('progress_review_send '));
+    });
+
     test('the question where the user stands is sent again, but not when the '
         'function itself said later', () async {
       answers

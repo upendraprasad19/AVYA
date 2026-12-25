@@ -90,9 +90,10 @@ ReviewInputsRead _facts({
   List<String> flags = const [],
   bool gap = false,
   bool failed = false,
+  String owner = kTestUserId,
 }) =>
     ReviewInputsRead(
-        owner: kTestUserId,
+        owner: owner,
         material: (findings: const [], parts: parts, strong: false),
         flags: flags,
         profileGap: gap,
@@ -930,6 +931,19 @@ void _screen() {
       expect(server.asked.last, 'list');
     });
 
+    testWidgets('the button stands above the parts of the next one too',
+        (tester) async {
+      await pump(
+          tester,
+          _facts(),
+          _Server([
+            ReviewStanding(
+                period: 'pro_2027-01', review: dec.doc, several: true),
+          ]));
+      expect(tester.getTopLeft(button('all')).dy,
+          lessThan(tester.getTopLeft(button('ask')).dy));
+    });
+
     testWidgets('a flag takes them away on the next frame, and they do not come '
         'back from the old answer when it goes', (tester) async {
       final server = await page(tester, [list]);
@@ -955,17 +969,26 @@ void _screen() {
 
     testWidgets('another account: nothing of the first one', (tester) async {
       final server = await page(tester, [list]);
-      expect(row(jan), findsOneWidget);
-      c.read(token.notifier).set('<anon>');
-      await tester.pump();
-      expect(texts(tester), [ProgressReviewCopy.waiting]);
-      server.hold = Completer();
-      c.read(token.notifier).set(kTestUserId);
-      await tester.pump();
-      expect(row(jan), findsNothing);
-      server.hold!.complete();
-      await tester.pumpAndSettle();
-      expect(row(jan), findsOneWidget);
+      await tap(tester, row(jan));
+      // Their facts are there the moment the first ones are gone, or later.
+      for (final gap in [false, true]) {
+        if (gap) {
+          c.read(facts.notifier).set(const ReviewInputsWaiting());
+          await tester.pump();
+          expect(texts(tester), [ProgressReviewCopy.waiting]);
+        }
+        final before = server.asked.length;
+        server.hold = Completer();
+        c.read(facts.notifier).set(_facts(owner: 'other $gap'));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump();
+          expect(row(jan), findsNothing);
+          expect(button('since'), findsNothing);
+        }
+        server.hold!.complete();
+        await tester.pumpAndSettle();
+        expect(server.asked.length, before + 1);
+      }
     });
 
     testWidgets('opened by its address: flagged, without the logs, with a log '
@@ -1015,7 +1038,13 @@ void _screen() {
         }
         if (again) {
           server.answers[0] = list;
-          await tap(tester, find.byKey(const Key('review_list_try_again')));
+          server.hold = Completer();
+          await tester.tap(find.byKey(const Key('review_list_try_again')));
+          await tester.pump();
+          expect(find.text(line), findsNothing, reason: 'it is asked again');
+          expect(find.byKey(const Key('review_checking')), findsOneWidget);
+          server.hold!.complete();
+          await tester.pumpAndSettle();
           expect(row(jan), findsOneWidget);
         }
         await tester.pumpWidget(const SizedBox());

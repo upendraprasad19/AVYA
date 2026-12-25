@@ -178,12 +178,11 @@ typedef ReviewListView = ({
   List<StoredReview> reviews,
 });
 
-/// What the page with all stored reviews shows (AS6e-2a). [account]: who is signed
-/// in; [answer]: null while the server is asked. The first row that fits decides.
-/// They were written before a flag and can talk of goal, weight and food, so none
-/// is shown with one, nor before the phone has looked for one.
-ReviewListView reviewListViewOf(ReviewInputs inputs,
-    {required String? account, required ReviewAnswer? answer}) {
+/// What the page with all stored reviews shows (AS6e-2a); [answer]: null while the
+/// server is asked. The first row that fits decides. They were written before a
+/// flag and can talk of goal, weight and food, so none is shown with one, nor
+/// before the phone has looked for one.
+ReviewListView reviewListViewOf(ReviewInputs inputs, ReviewAnswer? answer) {
   ReviewListView view(ReviewListStage stage,
           {ReviewProblem? problem, List<StoredReview> reviews = const []}) =>
       (stage: stage, problem: problem, reviews: reviews);
@@ -192,8 +191,6 @@ ReviewListView reviewListViewOf(ReviewInputs inputs,
       return view(ReviewListStage.waiting);
     case ReviewInputsFailed():
       return view(ReviewListStage.failed);
-    case ReviewInputsRead(:final owner) when owner != account:
-      return view(ReviewListStage.waiting);
     case ReviewInputsRead(:final flags) when flags.isNotEmpty:
       return view(ReviewListStage.reduced);
     case ReviewInputsRead():

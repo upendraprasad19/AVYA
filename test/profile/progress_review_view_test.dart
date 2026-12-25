@@ -256,11 +256,11 @@ void main() {
         isFalse);
   });
 
-  test('the page of all reviews: nothing of them with a flag, before the phone '
-      'has looked for one, or for another account', () {
+  test('the page of all reviews: nothing of them with a flag, or before the '
+      'phone has looked for one', () {
     final list = ReviewList([(at: DateTime.utc(2026, 12, 1), doc: stored)]);
-    String of(ReviewInputs i, ReviewAnswer? a, {String? account = 'u'}) {
-      final v = reviewListViewOf(i, account: account, answer: a);
+    String of(ReviewInputs i, ReviewAnswer? a) {
+      final v = reviewListViewOf(i, a);
       expect(v.reviews.isNotEmpty, v.stage == ReviewListStage.list);
       expect(v.problem != null, v.stage == ReviewListStage.problem);
       return '${v.stage.name}${v.problem == null ? '' : ' ${v.problem!.name}'}';
@@ -270,9 +270,6 @@ void main() {
     for (final answer in [list, null]) {
       expect(of(const ReviewInputsWaiting(), answer), 'waiting');
       expect(of(const ReviewInputsFailed(), answer), 'failed');
-      expect(of(_facts(), answer, account: 'w'), 'waiting');
-      expect(of(_facts(), answer, account: null), 'waiting');
-      expect(of(_facts(owner: 'w', flags: ['minor']), answer), 'waiting');
       for (final flag in ['very_low_intake', 'minor']) {
         expect(of(_facts(flags: [flag]), answer), 'reduced');
       }

@@ -50,8 +50,8 @@ Sets stay in kilograms, as everywhere in a review.
 **App**
 - A1 `ReviewDoc.since` (`day`, `lines`), `ReviewStanding.several`, `ReviewWritten.several`, `ReviewList`. A comparison that cannot be read takes away its card alone; a stored review that cannot be read keeps its row, with the day and the word that the app has to be updated.
 - A2 `ReviewAsk.list`, `ReviewAsk.writes`: only an ask that writes is sent once and reported without a network.
-- A3 `reviewViewOf` says whether the button is there (`several`: under a review that stays or an older one). `reviewListViewOf` says what the page shows; a flag, logs that are not there and another account come before every answer.
-- A4 `progressReviewListProvider` asks each time the page opens, again for another account and after a flag that went, and never with a flag. It keeps nothing.
+- A3 `reviewViewOf` says whether the button is there (`several`: under a review that stays or an older one). `reviewListViewOf` says what the page shows; a flag, and logs that are not there, come before every answer.
+- A4 `progressReviewListProvider` asks each time the page opens, again for another account and after a flag that went, and never with a flag. It keeps nothing. Whose facts they are needs no second look: `ownLogsAreBack` gives them only when the open boxes are of whoever is signed in.
 - A5 The page `/profile/progress-review/all` (`progress_review_list_screen.dart`): one row a review with its day, one open at a time, drawn by `ReviewDocView`, which was taken out of the review's own screen unchanged. It shows all stored ones, the newest too: nobody has to work out on two sides which one is left out.
 
 **Not changed:** when a review can be written, what it reads, the free one, the safety rule, the paywall, the first review.

@@ -497,6 +497,15 @@ Deno.test("the second review is in the other words, the third in the first ones 
   assertEquals((await call(w, ask("review"), at("2027-03-20T10:00:00Z"))).json.review.since, third.since);
 });
 
+Deno.test("a lift that found no place in the review is not compared either", async () => {
+  const lift = (name: string, to: number) => ({ ...squat(95, to), values: { ...squat(95, to).values, lift: name } });
+  const rows = [{ user_id: USER, period_key: "pro_2026-08", id: "a", created_at: "2026-08-05T10:00:00Z", review: { findings: ["A", "B", "C"].map((n) => lift(n, 60)) } }];
+  // Three wins at most, and the goal comes before the lifts.
+  const r = await call(world({ rows }), ask("free_review", { findings: [GOAL, ...["A", "B", "C"].map((n) => lift(n, 100))] }));
+  assertEquals(r.json.review.wins.length, 3);
+  assertEquals(r.json.review.since.lines.map((l: { values: { lift: string } }) => l.values.lift), ["A", "B"]);
+});
+
 Deno.test("only this user's reviews, and none beside a review that is not kept", async () => {
   const old = { user_id: USER, period_key: "pro_2026-08", id: "a", created_at: "2026-08-05T10:00:00Z", review: { findings: [squat(1, 60)] } };
   const get = async (rows: Record<string, unknown>[], over: Record<string, unknown> = {}, deps: Partial<Deps> = {}) =>

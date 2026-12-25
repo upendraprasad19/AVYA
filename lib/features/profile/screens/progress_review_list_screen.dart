@@ -11,7 +11,6 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
-import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -50,9 +49,8 @@ class _ProgressReviewListScreenState
     ref.watch(userProfileProvider.select((p) => p[kUnitsSystemKey]));
     final view = reviewListViewOf(
       ref.watch(progressReviewInputsProvider),
-      account: ref.watch(authUserIdTokenProvider),
       // While it is asked again, the last answer is not shown.
-      answer: asked.isLoading ? null : asked.value,
+      asked.isLoading ? null : asked.value,
     );
     return Scaffold(
       backgroundColor: AppColors.bg,

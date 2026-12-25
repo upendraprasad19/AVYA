@@ -174,13 +174,13 @@ final progressReviewProvider =
 
 /// All stored reviews (AS6e-2a), asked for each time their page opens, and again
 /// for another account or after a flag that went; kept nowhere. Null without
-/// somebody to ask for: the facts of the phone say first that nothing is flagged.
+/// somebody to ask for: the facts of the phone, which are there only for whoever
+/// is signed in, say first that nothing is flagged.
 final progressReviewListProvider =
     FutureProvider.autoDispose<ReviewAnswer?>((ref) async {
-  final account = ref.watch(authUserIdTokenProvider);
   final owner = ref.watch(progressReviewInputsProvider.select((i) =>
       i is ReviewInputsRead && i.flags.isEmpty ? i.owner : null));
-  if (owner == null || owner != account) return null;
+  if (owner == null) return null;
   return ref
       .read(progressReviewRepositoryProvider)
       .send(reviewRequest(ReviewAsk.list, owner, const [], const []));
