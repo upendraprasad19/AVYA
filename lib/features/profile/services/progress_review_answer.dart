@@ -221,12 +221,14 @@ ReviewAnswer reviewAnswerOf(Object? data) {
     case 'list':
       final list = data['reviews'];
       if (list is! List) return _unreachable;
-      return ReviewList([
+      final read = [
         for (final r in list)
           if (r case {'created_at': final String at})
             if (DateTime.tryParse(at) case final at?)
               (at: at, doc: ReviewDoc.of(r)),
-      ]);
+      ];
+      // None that can be read is not "none is stored".
+      return read.isEmpty && list.isNotEmpty ? _unreachable : ReviewList(read);
     case 'state':
       if (data['reduced'] == true) return const ReviewStanding(reduced: true);
       final raw = data['review'], period = data['period'];

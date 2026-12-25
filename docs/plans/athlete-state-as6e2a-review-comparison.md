@@ -1,6 +1,6 @@
 # AS6e-2a: the second Progress Review (what changed since an earlier one, other words, all reviews in one place)
 
-Programme: Captain's Log, step 6e (`docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6e; OI-300). After `flip-progress-review.md`. Status: v3, 2026-12-25 (both reviews answered, sections 8 and 9). Tier platform (`supabase/functions/progress-review`), no migration, one deploy of `progress-review` with its own go. Execution: inline, one worktree, one pull request.
+Programme: Captain's Log, step 6e (`docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6e; OI-300). After `flip-progress-review.md`. Status: v4, 2026-12-25 (both reviews and the code review answered, sections 8 to 10). Tier platform (`supabase/functions/progress-review`), no migration, one deploy of `progress-review` with its own go. Execution: inline, one worktree, one pull request.
 
 **In one sentence.** A PRO user's later reviews say how far they have come since an earlier one, do not read like the one before, and all of them can be opened again.
 
@@ -45,7 +45,7 @@ Sets stay in kilograms, as everywhere in a review.
 - S2 `contract.ts`: every code gets `other`, the same in other words, with the same places. The ask `list`; `onlyLooks(ask)` says which asks carry no finding.
 - S3 `compose.ts`: `wording: "other"` takes those words and stands in the review; a review without the field is in the first ones, so the first review of everybody is byte for byte what it is today.
 - S4 `index.ts`: before a review is written, one read of the user's stored ones (newest first, 24 at most). The new one takes the other words than the newest, and gets `since` when there is one. A review that is not stored has neither. `several: true` stands beside where the user stands (one read of two ids) and beside every stored review it answers with, when there are more. `list` is answered after the safety check, like `status`: the stored reviews, newest first, or `{status: "state", reduced: true}`.
-- S5 The switch `DISABLE_REVIEW_COMPARISON=true` turns off this alone: every other answer is then as today's, a comparison that is stored already is not sent, and `list` says `disabled`. A review written meanwhile is in the first words, so two in a row can be.
+- S5 The switch `DISABLE_REVIEW_COMPARISON=true` turns off this alone: every other answer is then as today's, a comparison that is stored already is not sent, and `list` says `disabled`; a stored review keeps the words it was written in. A review written meanwhile is in the first words, so two in a row can be.
 
 **App**
 - A1 `ReviewDoc.since` (`day`, `lines`), `ReviewStanding.several`, `ReviewWritten.several`, `ReviewList`. A comparison that cannot be read takes away its card alone; a stored review that cannot be read keeps its row, with the day and the word that the app has to be updated.
@@ -113,3 +113,13 @@ Mutants of every condition: in a copy of my own (Deno has no runner on GitHub), 
 | P3-9 documents | corrected; the closure list is `docs/audit/as6e2a-review-comparison.closure.yaml` |
 | P3-10 a month with the switch on | said in S5, tested |
 | P3-11 24 reviews | said in A5 |
+
+## 10. Code review (a third seat, at fabcd3300): 0 P0, 0 P1, 0 P2, 6 P3
+| Point | Answer |
+|---|---|
+| 1 another phone's review of this month counted as an earlier one | rows of this period are left out of "earlier"; a test with a quicker phone |
+| 2 a failed read of the earlier reviews is an error | the read of two ids for the button is none any more: without an answer there is no button this time. The read before a review is written stays one: nothing is spent, and what is stored without its comparison stays so for good |
+| 3 a title of the closure list said the opposite | corrected |
+| 4 three sentences not exact | corrected (S5, `athlete-state.md`, PROF-28) |
+| 5 the coach's sentence is tested by its title only | it says `snapshot.meals_today` now, and `server_text_snapshot_paths_test.dart` checks that the app sends that |
+| 6 a list of which no row can be read said that none is stored | it says that the reviews could not be reached |

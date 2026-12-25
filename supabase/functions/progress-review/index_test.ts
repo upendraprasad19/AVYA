@@ -14,6 +14,10 @@ interface World {
   readError?: { code: string };
   /** What another request stores between our look and our write. */
   winner?: Record<string, unknown>;
+  /** What another request stores between our look at this period and our look at the earlier ones. */
+  quicker?: Record<string, unknown>;
+  /** The read of two ids fails: with an error, or by throwing. */
+  severalFails?: "error" | "throw";
   loseWrite?: boolean;
   /** What the safety check reads: null = no profile, "error" = a read that fails, "throw" = one that throws. */
   profile?: Record<string, unknown> | null | "error" | "throw";
@@ -72,6 +76,9 @@ function world(w: World = {}) {
             );
           }
           if (w.readError) return Promise.resolve({ data: null, error: w.readError });
+          if (most === 24 && w.quicker) rows.push(w.quicker);
+          if (columns.length === 1 && w.severalFails === "throw") return Promise.reject(new TypeError("fetch failed"));
+          if (columns.length === 1 && w.severalFails) return Promise.resolve({ data: null, error: { code: "57014", message: "x" } });
           let own = rows.filter((r) => Object.entries(filters).every(([k, v]) => r[k] === v));
           if (newest) own = own.toSorted((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
           return Promise.resolve({ data: own.slice(0, most).map((r) => Object.fromEntries(columns.map((c) => [c, r[c]]))), error: null });
@@ -534,6 +541,27 @@ Deno.test("the list: every stored review of the user, the newest first, two year
   assertEquals(w.calls, ["getUser tok", "read progress_reviews"], "it asks nothing else and writes nothing");
   assert(r.log.includes('"reviews":24') && !r.log.includes("pro_2027"), r.log);
   assertEquals((await call(world(), ask("list"))).json, { status: "list", reviews: [] });
+});
+
+Deno.test("another phone was quicker with this month's review: it is the answer, and one review is not several", async () => {
+  const quicker = { id: "q", user_id: USER, period_key: "pro_2026-12", review: { contract_version: 1 }, created_at: "2026-12-24T09:59:59+00:00" };
+  const w = world({ pro: true, quicker });
+  const { json } = await call(w, body({ ask: "review" }));
+  assertEquals([json.stored, json.review.id, json.several, w.rows.length], [true, "q", undefined, 1]);
+});
+
+Deno.test("the question whether there are several cannot be answered: no button, and everything else as always", async () => {
+  for (const severalFails of ["error", "throw"] as const) {
+    const rows = [
+      { id: "1", user_id: USER, period_key: "pro_2026-11", review: { contract_version: 1 }, created_at: "2026-11-02T10:00:00+00:00" },
+      { id: "2", user_id: USER, period_key: "pro_2026-12", review: { contract_version: 1 }, created_at: "2026-12-02T10:00:00+00:00" },
+    ];
+    for (const what of ["status", "review"]) {
+      const { status, json, log } = await call(world({ pro: true, rows, severalFails }), ask(what));
+      assertEquals([status, json.review.id, "several" in json], [200, "2", false], what);
+      assert(log.includes('"several":"failed"'));
+    }
+  }
 });
 
 Deno.test("where the user stands says `several` from the second stored review on", async () => {

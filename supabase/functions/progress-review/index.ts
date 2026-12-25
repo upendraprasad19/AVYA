@@ -170,7 +170,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (parsed.ask === "status") {
       const [own, several] = await Promise.all([
         readStored(deps.client, userId, periodKey),
-        besideEarlierOn() && hasSeveral(deps.client, userId),
+        besideEarlierOn() && hasSeveral(deps.client, userId, facts),
       ]);
       facts.done = own !== null;
       const review = own ?? await readStored(deps.client, userId);
@@ -181,7 +181,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
     const stored = await readStored(deps.client, userId, periodKey);
     if (stored) {
-      const more = besideEarlierOn() && await hasSeveral(deps.client, userId);
+      const more = besideEarlierOn() && await hasSeveral(deps.client, userId, facts);
       return answer(200, { status: "ready", stored: true, review: stored, ...(more ? { several: true } : {}) }, "already_stored");
     }
 
@@ -193,7 +193,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
     let several = false;
     if (besideEarlierOn()) {
-      const earlier = await readNewest(deps.client, userId);
+      // A failed read is an error here and not a review without its comparison: nothing is spent yet, and what is
+      // stored stays so for good. A row of this period is another request's that was quicker: ours is not stored then.
+      const earlier = (await readNewest(deps.client, userId)).filter((r) => r.period_key !== periodKey);
       const wording = earlier.length > 0 && earlier[0].review?.wording !== "other" ? "other" : undefined;
       review = composeReview(parsed.findings, { reduced: false, wording })!;
       const since = sinceOf(review.findings, earlier, today);
@@ -250,10 +252,16 @@ async function readNewest(client: Client, userId: string): Promise<Row[]> {
   return data ?? [];
 }
 
-async function hasSeveral(client: Client, userId: string): Promise<boolean> {
-  const { data, error } = await client.from("progress_reviews").select("id").eq("user_id", userId).limit(2);
-  if (error) throw new StoreError(`read ${error.code ?? "failed"}`);
-  return (data?.length ?? 0) > 1;
+/** Whether there is a list to open. Not worth an error: without an answer there is no button this time. */
+async function hasSeveral(client: Client, userId: string, facts: Record<string, unknown>): Promise<boolean> {
+  try {
+    const { data, error } = await client.from("progress_reviews").select("id").eq("user_id", userId).limit(2);
+    if (error) throw error;
+    return (data?.length ?? 0) > 1;
+  } catch {
+    facts.several = "failed";
+    return false;
+  }
 }
 
 /** The stored review of a period; without one, the newest of the user. */

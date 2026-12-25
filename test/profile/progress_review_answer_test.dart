@@ -212,6 +212,7 @@ void main() {
     ]);
     expect(ok({'status': 'list'}), 'unreachable');
     expect(ok({'status': 'list', 'reviews': 'x'}), 'unreachable');
+    expect(ok({'status': 'list', 'reviews': [{'created_at': 'x'}, 1]}), 'unreachable');
   });
 
   test('an answer nobody can read is no answer', () {

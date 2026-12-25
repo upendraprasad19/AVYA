@@ -23,7 +23,7 @@ findings:
     commit: ccc29ae41
     verification: "test/profile/progress_review_answer_test.dart, progress_review_text_test.dart, progress_review_view_test.dart, progress_review_screen_test.dart, test/contracts/progress_review_app_behavioral_test.dart"
   - id: SENT-AGAIN
-    title: "OI-300: a 503 the function wrote is sent again"
+    title: "OI-300: a 503 the function wrote is not sent again"
     terminal_state: verified_clean
     evidence: "isHandlerAnswered in lib/core/services/supabase_service.dart; test 'sent again, but not when the function itself said later'"
   - id: FOUNDER-READS-THE-SENTENCES
