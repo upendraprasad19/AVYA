@@ -307,6 +307,7 @@ void main() {
       expect(coachTurnText('[Video] cap'), 'cap');
       expect(coachTurnText('  hello  '), 'hello');
       expect(coachTurnText(null), '');
+      expect(coachTurnText('[Photo] ${String.fromCharCode(0)} cap${String.fromCharCode(0xD83E)}'), 'cap');
       expect(coachTurnText('see [Photo] cap'), 'see [Photo] cap');
       expect(coachTurnText('[Photos] cap'), '[Photos] cap');
     });
@@ -352,6 +353,13 @@ void main() {
       expect(row(_k)['pending'], isTrue);
       final k = 'coach_${_serverAt.millisecondsSinceEpoch}';
       expect(row(k)['user_message'], 'what is my workout today');
+    });
+
+    test('k23 (OI-751): a turn kept with a broken character is the turn whose clean text went up: one row', () async {
+      await box().put(_k, _local(user: 'what is my ${String.fromCharCode(0)}workout today${String.fromCharCode(0xD83E)}'));
+      await restore([_cloud(n: 1)]);
+      expect(chatKeys(), [_k]);
+      expect(row(_k)['id'], _uuid(1));
     });
 
     test('k16: a keyed row plus its unkeyed same-instant echo give ONE row, in both input orders',

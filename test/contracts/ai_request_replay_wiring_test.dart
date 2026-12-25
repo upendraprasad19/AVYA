@@ -19,7 +19,7 @@ void main() {
   final db =
       File('supabase/functions/_shared/request_replay_db.ts').readAsStringSync();
 
-  final foodStart = src.indexOf('const truncatedText = text.substring(0, 500);');
+  final foodStart = src.indexOf('const truncatedText = cutText(text, 500);');
   final predictionStart = src.indexOf('// ── Prediction handler');
   final visionStart = src.indexOf('Vision abuse cap');
   if (foodStart < 0 || visionStart < foodStart || predictionStart < visionStart) {

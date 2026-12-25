@@ -187,9 +187,13 @@ Map<String, dynamic>? nearestRowToInstant(
 final RegExp _coachMediaTag = RegExp(r'^\[(?:Photo(?::[^\]]*)?|Video)\]\s*');
 
 /// The turn's text with the media tag removed, so the phone's `[Photo] cap`
-/// and the server's `[Photo: image] cap` / `[Video] cap` compare equal.
-String coachTurnText(String? userMessage) =>
-    (userMessage ?? '').trim().replaceFirst(_coachMediaTag, '').trim();
+/// and the server's `[Photo: image] cap` / `[Video] cap` compare equal. Cleaned
+/// ([pgSafeText]): a turn an older app kept with a character the database
+/// refuses is the turn whose clean text went up (OI-751).
+String coachTurnText(String? userMessage) => pgSafeText(userMessage ?? '')
+    .trim()
+    .replaceFirst(_coachMediaTag, '')
+    .trim();
 
 /// A cloud row that carries a real reply: non-empty, not the `pending`
 /// reservation, not a hard failure (an apology text or the loop-threw marker).
@@ -462,7 +466,11 @@ extension SyncServiceCoach on SyncService {
           }
         }
 
-        final userMsg = (entry['user_message'] as String? ?? '').trim();
+        // Cleaned here as well as at the send below: a turn kept by an app
+        // from before OI-751 may hold a character the database refuses, in the
+        // look-up too. No key is made of this text.
+        final userMsg =
+            pgSafeText(entry['user_message'] as String? ?? '').trim();
         if (userMsg.isNotEmpty) {
           // OI-505 step 1: a server row of this turn anchored to the turn's
           // own instant (see the header above [kDisableCoachTurnTimeWindow]).
@@ -548,7 +556,7 @@ extension SyncServiceCoach on SyncService {
         };
         await _supabase.client
             .from('ai_coach_interactions')
-            .upsert(payload, onConflict: 'id');
+            .upsert(pgSafeRow(payload), onConflict: 'id');
         // OI-204 write-amplification fix (day-swapper + sync-load Task 19):
         // stamp the cloud id back into the Hive row, exactly like the
         // dedup-hit branch above (:186-191). Without this, `entry['id']`

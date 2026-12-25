@@ -6,6 +6,8 @@
 /// `custom_food_rules.dart` (one uuid rule for both kinds of custom item).
 library;
 
+import 'package:icanbefitter/core/utils/pg_text.dart';
+
 /// Prefix of a custom exercise's `customBox` key (`custom_exercise_<ms>` for an
 /// exercise made on this device, `custom_exercise_<cloud id>` for one restored).
 const String kCustomExerciseKeyPrefix = 'custom_exercise_';
@@ -32,13 +34,14 @@ const int kCustomNameMax = 60;
 
 /// OI-604: the one name rule of a NEW custom exercise or template, or null
 /// when the name is fine: not blank after `trim()`, at most [kCustomNameMax]
-/// units after it. [what] is `Exercise` or `Template`. Coach and app use one
+/// units after it, both asked of the text that is stored ([pgSafeText],
+/// OI-751). [what] is `Exercise` or `Template`. Coach and app use one
 /// rule (rule 25): the server port is
 /// `supabase/functions/_shared/custom_name_rules.ts` `customNameError`, and
 /// both read `_shared/testdata/custom_name_fixture.json`
 /// (`test/contracts/custom_name_parity_test.dart`).
 String? customNameError(String raw, {required String what}) {
-  final t = raw.trim();
+  final t = pgSafeText(raw).trim();
   if (t.isEmpty) return '$what name cannot be empty.';
   if (t.length > kCustomNameMax) {
     return '$what name must be $kCustomNameMax characters or less.';
