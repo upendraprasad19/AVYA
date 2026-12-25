@@ -424,6 +424,10 @@ void main() {
     final news = c.read(captainsLogNewsProvider.notifier);
     SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
     expect(news.opened({_training}), isFalse);
+    SyncService.instance
+        .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false);
+    expect(news.opened({_training}), isFalse,
+        reason: 'food or weigh-ins did not come back (OI-744)');
     settled(kTestUserId);
     expect(news.opened({_training}), isTrue);
     expect(news.opened({_training}), isTrue, reason: 'nothing to add');

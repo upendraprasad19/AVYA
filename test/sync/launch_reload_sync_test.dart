@@ -257,7 +257,7 @@ void main() {
       gate.complete();
       await expectLater(first, throwsStateError);
       expect((await second.timeout(const Duration(seconds: 5))).succeeded, isFalse);
-      expect(sync.launchReload.running(kTestUserId), isNull);
+      expect(sync.launchReload.running(kTestUserId, session: HiveUserSession.sessionOpenGeneration), isNull);
     });
 
     test('switched off: two beside each other, as before', () async {

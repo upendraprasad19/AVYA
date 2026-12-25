@@ -192,12 +192,15 @@ void main() {
           '2026-04-22T19:00:00.000Z',
           '2026-04-22T23:45:00.000', // no zone: the old coach writer's
           '2026-04-22',
+          '2099-01-01T00:00:00.000Z', // a day after today
           'garbage',
           5,
           null,
         ]) {
           final profile = <String, dynamic>{'goal_changed_at': stamp};
-          expect(await snapshotFor(profile), goalChangeDayKey(profile), reason: '$stamp');
+          expect(await snapshotFor(profile),
+              goalRestartDayKey(profile, todayKey: istTodayStr()),
+              reason: '$stamp');
         }
       });
 

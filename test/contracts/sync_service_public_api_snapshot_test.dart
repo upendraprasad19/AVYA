@@ -195,6 +195,7 @@ void main() {
         'restoreUserProfileForTest',
         'restoreFreezesForTest',
         'debugSetRestoreSettledUserIdForTest',
+        'debugSetRestoreEndedUserIdForTest',
         // PRO phase ensure (2026-10-16) - @visibleForTesting seam: its
         // deferred:restore_pending event keys on the withheld reason.
         'debugSetLastRestoreWithheldReasonForTest',

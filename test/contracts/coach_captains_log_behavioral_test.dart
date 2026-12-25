@@ -523,6 +523,9 @@ void main() {
       await CoachAthleteStateFlag.debugSet(true);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
       await none('the restore has not settled', log: false);
+      SyncService.instance
+          .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false);
+      await none('food or weigh-ins did not come back (OI-744)', log: false);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
       await none('another user\'s boxes are open',
           log: false, token: '7a1b2c3d-1111-2222-3333-444444444444');
@@ -590,6 +593,9 @@ void main() {
       await CaptainsLogFlag.debugSet(true);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
       await bare('the restore has not settled');
+      SyncService.instance
+          .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false);
+      await bare('food or weigh-ins did not come back (OI-744)');
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
       await bare('another user\'s boxes are open',
           token: '7a1b2c3d-1111-2222-3333-444444444444');
