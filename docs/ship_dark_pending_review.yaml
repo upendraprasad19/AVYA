@@ -179,50 +179,6 @@ pending:
       tiles, no LOG, blank appended rows) plus the existing source pins, which
       pass unchanged.
       See the HARD PRECONDITIONS block below.
-  - flag: enable_captains_log
-    branch: as2b-captains-log-screen
-    build_commit: 3f624bbef
-    build_date: 2026-12-21
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      Captain's Log AS2b1 (OI-299), plan
-      docs/plans/athlete-state-as2b-captains-log-screen.md. This build took the
-      full plan review (two rounds and a confirming pass) and a B-pass, NOT the
-      one-round ship_dark_build tier. OFF (default): the Reports card has its
-      three rows, /profile/captains-log answers /profile and captainsLogProvider
-      is never created (test/profile/captains_log_profile_row_test.dart). The
-      only writer is the debug-only dev panel; sign-out clears configBox.
-      FLIP: its own commit with the full x2 review, bpass: accepted and the
-      founder's go on the words and the bars (OQ-AS2), the two lines for a
-      weight that moves faster than 1.5% a week among them, and on whether
-      the quality chip may stand beside "Going down" for an underweight or
-      under-18 profile. The weight entry
-      (AS2b2, plan docs/plans/athlete-state-as2b2-weight-direction.md) creates
-      goalForecastProvider while this flag is on. The Home card (AS2c, plan
-      docs/plans/athlete-state-as2c-home-news.md) hangs on this flag too: OFF,
-      Home's list has the children it had and captainsLogNewsProvider is never
-      created (test/home/captains_log_news_slot_test.dart). Its title and its
-      sentence are on the founder's list of words. Usual sleep and usual steps
-      (AS2d4, plan docs/plans/athlete-state-as2d4-bonus-entries.md) are two more
-      entries behind it; their words and bars are on the same list. So is lift
-      progress (AS5a-2, plan docs/plans/athlete-state-as5a2-lift-progress.md):
-      its lines, the 4% and 6% bars, two days a half as GOOD READING, and
-      whether "down" needs a line of context (a Cut, after a break, a deload
-      week); its shared history loop is live, not dark. So is the daily burn
-      (AS4a-1, plan docs/plans/athlete-state-as4a1-daily-burn.md): its words, its
-      bars, ROUGH READING, and who does not get it (under 18, underweight
-      without a goal to gain; OQ-L3b). So is WHAT'S COMING (AS4a-2, plan
-      docs/plans/athlete-state-as4a2-whats-coming.md): its lines, its counts,
-      Home's introduction, and whether a line may name what PRO does with an
-      entry. ORDER: after
-      AS2d is merged. DELETION LIST:
-      captains_log_flag.dart, the route's redirect, the condition and Photos'
-      conditional border in profile_content.dart, the dev-panel row and toggle,
-      the condition of the slot's one line in home_screen.dart, the flag's
-      clause in captains_log_news_provider.dart and captains_log_screen.dart,
-      the OFF half of the tests above.
-
   - flag: enable_proposals
     branch: as3a-proposals
     build_commit: null
@@ -231,8 +187,8 @@ pending:
     flip_commit: null
     note: >
       AS3a, plan docs/plans/athlete-state-as3a-proposals.md (full x2 plan review
-      and a confirming pass; B-pass before the merge). OFF (default) or with
-      enable_captains_log OFF: neither proposals provider is created, Home and
+      and a confirming pass; B-pass before the merge). OFF (default):
+      neither proposals provider is created, Home and
       the Captain's Log draw no card (test/contracts/proposals_flag_off_identity_test.dart).
       The only writer is the debug-only dev panel; sign-out clears configBox.
       ORDER: AS3b-2 (docs/plans/athlete-state-as3b2-pro-key.md: the PRO key, the
@@ -331,7 +287,7 @@ pending:
       (test/contracts/protein_meal_in_diet_plan_writer_to_reader_test.dart). Its words (n3Reason, n3Change, n3Ask,
       n3Done, proteinMealLine, proteinMealOff, nameN3) and limits (7 full days in 28, half of them, 60% of the share,
       90% in the saved plan) join the founder's go. The Captain's Log's protein entry now speaks of 28 days instead of
-      the whole history (behind enable_captains_log, not this flag).
+      the whole history (live, not behind this flag).
       DELETION LIST: learned_diet_plan_flag.dart (the legacy generator's clause goes with the generator), the
       dev-panel button, the OFF half of the test.
 
@@ -384,10 +340,10 @@ pending:
     flip_commit: null
     note: >
       AS6e-1c, asking for a Progress Review, plan docs/plans/athlete-state-as6e1b-review-app.md (two plan reviews; B-pass
-      before the merge). The screen is AS6e-1d (branch as6e1d-review-screen). OFF (default), or with enable_captains_log
-      OFF: no fact is worked out and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart), no row under
-      REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after enable_captains_log
-      and enable_proposals, after the deploy of progress-review with PROGRESS_REVIEW_BUILT on
+      before the merge). The screen is AS6e-1d (branch as6e1d-review-screen). OFF (default):
+      no fact is worked out and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart), no row under
+      REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after
+      enable_proposals, after the deploy of progress-review with PROGRESS_REVIEW_BUILT on
       (its own founder go), after AS6e-3c's lines for PRO (they go in with the flip). AS6e-3b (plan
       docs/plans/athlete-state-as6e3b-review-news.md) hangs on the same switch: OFF, Home has the children it had, and
       nothing is read, stored or asked (test/contracts/progress_review_news_behavioral_test.dart). AS6e-3a (same branch, plan
@@ -411,9 +367,8 @@ pending:
     flip_commit: null
     note: >
       AS6a, the coach reads four entries of the Captain's Log, plan docs/plans/athlete-state-as6a-coach-reads-log.md
-      (three plan reviews; B-pass before the merge). OFF (default), or with enable_captains_log OFF: the chat request
-      is byte for byte the one of before (test/contracts/coach_captains_log_behavioral_test.dart). ORDER: after
-      enable_captains_log and after the deploy of ai-proxy with _shared/captains_log_prompt.ts (its own founder go; the
+      (three plan reviews; B-pass before the merge). OFF (default): the chat request
+      is byte for byte the one of before (test/contracts/coach_captains_log_behavioral_test.dart). ORDER: after the deploy of ai-proxy with _shared/captains_log_prompt.ts (its own founder go; the
       deploy alone changes no prompt). FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go
       and a live chat with a tester's account.
       DELETION LIST: coach_athlete_state_flag.dart, the dev-panel toggle, the clause in coach_log_for_turn.dart, the OFF
@@ -475,6 +430,19 @@ pending:
 # one (FOB-4's deploy is blocked_on_user; it does not block the flip).
 
 resolved:
+  # ── Captain's Log, wave 1: the page, its row and Home's notice, FLIPPED by deletion (plan docs/plans/flip-captains-log.md) ──
+  - flag: enable_captains_log
+    branch: flip-captains-log
+    build_commit: 3f624bbef
+    build_date: 2026-12-21
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-captains-log.md
+    note: >
+      The flag, its file, its dev-panel row and button, the route's redirect and every OFF branch are deleted: the row
+      stands last in REPORTS for everyone, Home's notice has no condition, and the switches of the suggestions, the
+      Progress Review and the coach are their own stored value alone. One line is new, for a lift that says "down".
+      The phone checks (the row, the page at the largest text, Home's notice) are rows for the next app version.
   # ── Captain's Log, wave 1: one goal sentence, FLIPPED by deletion (plan docs/plans/flip-one-forecast.md) ──
   - flag: enable_one_forecast
     branch: flip-one-forecast

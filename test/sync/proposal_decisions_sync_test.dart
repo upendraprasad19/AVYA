@@ -13,7 +13,6 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
@@ -38,7 +37,6 @@ void main() {
   setUp(() async {
     await h.setUp();
     ProposalDecisionStore.resetForTests();
-    await CaptainsLogFlag.debugSet(true);
     await ProposalsFlag.debugSet(true);
     cloud = h.server.pagedTables[_table] = [];
     minute = 0;
@@ -465,11 +463,6 @@ void main() {
       await ProposalsFlag.debugSet(true);
       await SyncService.instance.weeklyFullSync();
       expect(cloud, hasLength(1), reason: 'the control: the sweep sends it');
-    });
-    test('enable_captains_log', () async {
-      await tap(_n1, ProposalDecisionKind.stop);
-      await CaptainsLogFlag.debugSet(false);
-      await expectSilent();
     });
     test('the simulation', () async {
       await tap(_n1, ProposalDecisionKind.stop);

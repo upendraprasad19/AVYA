@@ -853,7 +853,6 @@ void main() {
         (tester) async {
       await tester.runAsync(() async {
         await HiveUserSession.openForUser(testUser);
-        await HiveService.instance.configBox.put('enable_captains_log', true);
         await HiveService.instance.configBox.put('enable_proposals', true);
       });
       setTestClockTo(DateTime.utc(2026, 12, 21, 6, 30)); // noon IST

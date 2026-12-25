@@ -184,6 +184,19 @@ void main() {
       expect(weight(rated(-0.4)).chip, 'GOOD READING');
     });
 
+    test('nobody who may not be asked to eat less gets a mark beside "down"',
+        () {
+      for (final (rate, line, chip) in [
+        (-0.4, 'Going down about 0.4 kg a week', null),
+        (0.15, 'Going up about 0.2 kg a week', 'GOOD READING'),
+        (0.0, 'Holding steady', 'GOOD READING'),
+      ]) {
+        final t = captainsLogTextOf(
+            weightDirectionEntry(rated(rate), metric: true, mayLose: false));
+        expect((t.lines.single, t.chip), (line, chip));
+      }
+    });
+
     test('faster than 1.5% a week: said without a number to trust or a chip',
         () {
       final down = weightDirectionEntry(rated(-1.3, c: high), metric: true);

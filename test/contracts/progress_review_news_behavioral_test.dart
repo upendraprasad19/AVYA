@@ -25,7 +25,6 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/progress_review_inputs_provider.dart';
 import 'package:icanbefitter/features/profile/providers/progress_review_news_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_review_repository.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/free_review_window.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart';
@@ -143,7 +142,6 @@ void main() {
       HiveUserSession.debugCurrentUidResolverForTests =
           () => HiveUserSession.currentOwnerFullId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      await CaptainsLogFlag.debugSet(true);
       await ProgressReviewFlag.debugSet(true);
       server = _Server();
       c = ProviderContainer(overrides: [
@@ -399,14 +397,12 @@ void main() {
         c.read(token.notifier).set(kTestUserId);
         await HiveUserSession.openForUser(kTestUserId);
         // A change of account clears the switches and the restore marker.
-        await CaptainsLogFlag.debugSet(true);
         await ProgressReviewFlag.debugSet(true);
         SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
         c.invalidate(progressReviewNewsProvider);
         final look = c.read(progressReviewNewsProvider.notifier).check();
         if (next == _other) {
           await HiveUserSession.openForUser(_other);
-          await CaptainsLogFlag.debugSet(true);
           await ProgressReviewFlag.debugSet(true);
           SyncService.instance.debugSetRestoreSettledUserIdForTest(_other);
         }
@@ -459,7 +455,6 @@ void main() {
       c.read(token.notifier).set(kTestUserId);
       expect(c.read(progressReviewNewsProvider), isFalse);
       await HiveUserSession.openForUser(_other);
-      await CaptainsLogFlag.debugSet(true);
       await ProgressReviewFlag.debugSet(true);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(_other);
       const told = {'for': 'free_lifetime', 'on': '2026-12-24'};

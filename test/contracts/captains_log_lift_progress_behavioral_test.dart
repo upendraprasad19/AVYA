@@ -118,8 +118,28 @@ void main() {
     expect(
         t.detail,
         'Up to three lifts. Your best set, weight and reps together, of the '
-        'last four weeks beside the four weeks before.');
+        'last four weeks beside the four weeks before. An easy week, a break '
+        'or eating less can do this.');
     expect(t.chip, 'GOOD READING');
+  });
+
+  test('the reasons stand there for a down lift in any place', () async {
+    await _moved('Barbell Row', (50, 10), (50, 10));
+    await _moved('Bench Press', (60, 10), (62.5, 10));
+    await _moved('Cable Fly', (20, 12), (17.5, 10));
+    final t = captainsLogTextOf(_entry()!);
+    expect(t.lines.last, startsWith('Cable Fly: down'));
+    expect(t.detail, endsWith('eating less can do this.'));
+  });
+
+  test('without a lift that went down the small print gives no reasons',
+      () async {
+    await _moved('Bench Press', (60, 10), (62.5, 10));
+    await _moved('Barbell Row', (50, 10), (50, 10));
+    expect(
+        captainsLogTextOf(_entry()!).detail,
+        'Up to three lifts. Your best set, weight and reps together, of the '
+        'last four weeks beside the four weeks before.');
   });
 
   test('steady with two different sets names both; a quarter kilo stays; no '

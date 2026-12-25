@@ -37,7 +37,6 @@ import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.da
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
@@ -174,7 +173,6 @@ void main() {
       debugDietPlanSeedOverride = 11;
       debugDietPlanGenerations = 0;
       await HiveService.instance.foodBox.putAll(foods);
-      await CaptainsLogFlag.debugSet(true);
       await ProposalsFlag.debugSet(true);
       await LearnedDietPlanFlag.debugSet(true);
       await MigratedKey.write('isPro', true);
@@ -387,7 +385,6 @@ void main() {
       for (final (off, on) in [
         (LearnedDietPlanFlag.debugSet(false), LearnedDietPlanFlag.debugSet),
         (ProposalsFlag.debugSet(false), ProposalsFlag.debugSet),
-        (CaptainsLogFlag.debugSet(false), CaptainsLogFlag.debugSet),
       ]) {
         await off;
         expect(LearnedDietPlanFlag.enabled, isFalse);

@@ -17,7 +17,6 @@ import 'package:icanbefitter/features/profile/providers/card_rights_provider.dar
 import 'package:icanbefitter/features/profile/providers/progress_review_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/coach_athlete_state_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
@@ -284,29 +283,15 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
     _toast('${LogExerciseFlags.key} = ${next ? 'ON' : 'KILLED'}');
   }
 
-  /// AS2b1 (OI-299): the only writer of `enable_captains_log` (default OFF).
-  /// The invalidate redraws an open Profile tab, which reads the flag in build.
-  Future<void> _toggleCaptainsLog() async {
-    final next = !CaptainsLogFlag.enabled;
-    await CaptainsLogFlag.debugSet(next);
-    if (!mounted) return;
-    ref.invalidate(userProfileProvider);
-    setState(() {});
-    _toast('$kCaptainsLogFlag = ${next ? 'ON' : 'OFF'}');
-  }
-
-  /// AS3a: the only writer of `enable_proposals` (default OFF; it reads ON only
-  /// with the Captain's Log ON too). The invalidate redraws an open Profile.
+  /// AS3a: the only writer of `enable_proposals` (default OFF). The invalidate
+  /// redraws an open Profile.
   Future<void> _toggleProposals() async {
-    // The stored switch, not the effective one: with the Captain's Log OFF
-    // the effective flag is always OFF and could never be cleared.
-    final next = !ProposalsFlag.stored;
+    final next = !ProposalsFlag.enabled;
     await ProposalsFlag.debugSet(next);
     if (!mounted) return;
     ref.invalidate(userProfileProvider);
     setState(() {});
-    _toast('$kProposalsFlag stored ${next ? 'ON' : 'OFF'}, in effect '
-        '${ProposalsFlag.enabled ? 'ON' : 'OFF'}');
+    _toast('$kProposalsFlag = ${next ? 'ON' : 'OFF'}');
   }
 
   /// AS5c-2: the only door to `enable_learned_volume_step` (default OFF).
@@ -352,7 +337,7 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
 
   /// AS6a: the only door to `enable_coach_athlete_state` (default OFF).
   Future<void> _toggleCoachAthleteState() async {
-    final next = !CoachAthleteStateFlag.stored;
+    final next = !CoachAthleteStateFlag.enabled;
     await CoachAthleteStateFlag.debugSet(next);
     if (!mounted) return;
     setState(() {});
@@ -361,7 +346,7 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
 
   /// AS6e-1d: the only door to `enable_progress_review` (default OFF).
   Future<void> _toggleProgressReview() async {
-    final next = !ProgressReviewFlag.stored;
+    final next = !ProgressReviewFlag.enabled;
     await ProgressReviewFlag.debugSet(next);
     if (!mounted) return;
     ref.invalidate(progressReviewProvider);
@@ -556,10 +541,7 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
               // DEFAULT ON since 2026-10-16: a stored `false` means killed.
               _kv('enable_body_measurements',
                   MeasurementFlags.bodyMeasurementsEnabled ? 'ON' : 'KILLED'),
-              // DEFAULT OFF (AS2b1, OI-299): dark until its flip commit.
-              _kv(kCaptainsLogFlag, CaptainsLogFlag.enabled ? 'ON' : 'OFF'),
-              _kv(kProposalsFlag,
-                  '${ProposalsFlag.stored ? 'stored ON' : 'OFF'}, in effect ${ProposalsFlag.enabled ? 'ON' : 'OFF'}'),
+              _kv(kProposalsFlag, ProposalsFlag.enabled ? 'ON' : 'OFF'),
               // DEFAULT ON since 2026-08-05 (e2d6b8) — the kill-switch key is
               // `disable_equipment_exclusions`, so "off" here means killed.
               _kv('equipment exclusions (+ WU-2 gym cardio)',
@@ -590,15 +572,9 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                     () => _toggleBodyMeasurements(),
                   ),
                   _btn(
-                    CaptainsLogFlag.enabled
-                        ? "Turn Captain's Log OFF"
-                        : "Turn Captain's Log ON",
-                    () => _toggleCaptainsLog(),
-                  ),
-                  _btn(
-                    ProposalsFlag.stored
+                    ProposalsFlag.enabled
                         ? 'Turn suggestions OFF'
-                        : 'Turn suggestions ON (needs the Captain\'s Log)',
+                        : 'Turn suggestions ON',
                     () => _toggleProposals(),
                   ),
                   _btn(
@@ -626,15 +602,15 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                     () => _toggleReminderTime(),
                   ),
                   _btn(
-                    CoachAthleteStateFlag.stored
+                    CoachAthleteStateFlag.enabled
                         ? "Turn the coach's log OFF"
-                        : "Turn the coach's log ON (needs the Captain's Log)",
+                        : "Turn the coach's log ON",
                     () => _toggleCoachAthleteState(),
                   ),
                   _btn(
-                    ProgressReviewFlag.stored
+                    ProgressReviewFlag.enabled
                         ? 'Turn progress review OFF'
-                        : "Turn progress review ON (needs the Captain's Log)",
+                        : 'Turn progress review ON',
                     () => _toggleProgressReview(),
                   ),
                   // The sheet has no door on demand while the flag is OFF or the

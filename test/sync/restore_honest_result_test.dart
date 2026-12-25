@@ -13,7 +13,6 @@ import 'package:icanbefitter/core/services/sync/own_logs_back_marks.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/screens/restoring_screen.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 
@@ -402,7 +401,6 @@ void main() {
       Iterable<StubRequest> asked() => h.server.requests.where((r) => r.table == 'user_proposal_decisions');
       setUp(() async {
         ProposalDecisionStore.resetForTests();
-        await CaptainsLogFlag.debugSet(true);
         await ProposalsFlag.debugSet(true);
         h.server.pagedTables['user_proposal_decisions'] = [];
       });
@@ -478,7 +476,6 @@ void main() {
 
       test('the answers of another phone wait for a restore without a lost part', () async {
         ProposalDecisionStore.resetForTests();
-        await CaptainsLogFlag.debugSet(true);
         await ProposalsFlag.debugSet(true);
         h.server.pagedTables['user_proposal_decisions'] = [];
         addTearDown(() => h.server.pagedTables.remove('user_proposal_decisions'));

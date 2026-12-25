@@ -20,7 +20,6 @@ import 'package:icanbefitter/features/profile/providers/captains_log_provider.da
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_announced.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 
 import '../helpers/captains_log_fixture.dart';
 import '../helpers/hive_test_setup.dart';
@@ -232,7 +231,6 @@ void main() {
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      await CaptainsLogFlag.debugSet(true);
       await HiveService.instance.userBox
           .put(CaptainsLogAnnounced.key, <String, String>{});
     });
@@ -273,8 +271,8 @@ void main() {
     // The stand-in, not the real notifier: a Hive write begun inside a widget
     // test never ends, and the box then cannot close. What `opened` stores is
     // in captains_log_announced_behavioral_test.dart.
-    testWidgets('the log tells Home what is on it, once an opening, and not '
-        'with the switch off', (tester) async {
+    testWidgets('the log tells Home what is on it, once an opening',
+        (tester) async {
       final news = _News(const []);
       CaptainsLog? log;
       final c = ProviderContainer(overrides: [
@@ -340,15 +338,11 @@ void main() {
           {CaptainsLogKind.proteinMeal, CaptainsLogKind.loggingDays});
 
       await close();
-      await tester.runAsync(() => CaptainsLogFlag.debugSet(false));
-      await open();
-      expect(news.opens, hasLength(6), reason: 'switched off');
-      await close();
       await tester.pump(const Duration(milliseconds: 20));
     });
   });
 
-  test('Home mounts it behind the switch, last of the notices about the user, '
+  test('Home mounts it last of the notices about the user, '
       'and nothing else does', () {
     final home =
         File('lib/features/home/screens/home_screen.dart').readAsStringSync();
@@ -356,7 +350,7 @@ void main() {
         RegExp(r'const GoalReachedSlot\(\),\s*(?://[^\n]*\n\s*)*'
                 r'if \(ProgressReviewFlag\.enabled\) const ProgressReviewNewsSlot\(\),'
                 r'\s*(?://[^\n]*\n\s*)*'
-                r'if \(CaptainsLogFlag\.enabled\) const CaptainsLogNewsSlot\(\),'
+                r'const CaptainsLogNewsSlot\(\),'
                 r'\s*(?://[^\n]*\n\s*)*const PwaInstallBanner\(\),')
             .allMatches(home)
             .length,

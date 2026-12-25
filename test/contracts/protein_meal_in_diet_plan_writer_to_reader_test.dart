@@ -39,7 +39,6 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
@@ -172,7 +171,6 @@ void main() {
       debugDietPlanSeedOverride = 11;
       debugDietPlanGenerations = 0;
       await HiveService.instance.foodBox.putAll(foods);
-      await CaptainsLogFlag.debugSet(true);
       await ProposalsFlag.debugSet(true);
       await LearnedDietPlanFlag.debugSet(true);
       await MigratedKey.write('isPro', true);

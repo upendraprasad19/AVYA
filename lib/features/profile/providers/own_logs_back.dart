@@ -26,3 +26,6 @@ bool ownLogsAreBack(Ref ref) {
     return false; // no sync service
   }
 }
+
+/// [ownLogsAreBack] for a widget.
+final ownLogsBackProvider = Provider.autoDispose<bool>(ownLogsAreBack);

@@ -14,7 +14,6 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 
 import '../services/captains_log.dart';
 import '../services/captains_log_announced.dart';
-import '../services/captains_log_flag.dart';
 import 'captains_log_provider.dart';
 
 /// What Home's one card says: the entries announced today, in the log's order,
@@ -48,7 +47,7 @@ class CaptainsLogNewsNotifier extends Notifier<CaptainsLogNews> {
   /// The one guard. "The own logs are back" is part of it for every call: a log
   /// opened before the user's rows are back must not leave a half-filled map.
   bool get _mayTouch {
-    if (!CaptainsLogFlag.enabled || !ref.mounted) return false;
+    if (!ref.mounted) return false;
     final owner = HiveUserSession.currentOwnerFullId;
     if (_token == '<anon>' || _token != ref.read(authUserIdTokenProvider)) {
       return false;

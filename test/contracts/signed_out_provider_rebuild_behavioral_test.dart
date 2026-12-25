@@ -32,7 +32,6 @@ import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.d
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_flag.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
@@ -234,7 +233,6 @@ Future<void> _lastSetsNotDone() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await CaptainsLogFlag.debugSet(true);
   await ProposalsFlag.debugSet(true);
   await MigratedKey.write('isPro', true); // PRO cards
   await _profile({'session_duration_minutes': 60});
@@ -276,7 +274,6 @@ Future<void> _chestSetsNotDone() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await CaptainsLogFlag.debugSet(true);
   await ProposalsFlag.debugSet(true);
   await PlanEngineFlags.debugSetLearnedVolumeStep(true);
   await MigratedKey.write('isPro', true); // PRO cards
@@ -343,7 +340,6 @@ Future<void> _fiveEvenings() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await CaptainsLogFlag.debugSet(true);
   await ProposalsFlag.debugSet(true);
   await ReminderTimeFlag.debugSet(true);
   await _profile({});
@@ -370,7 +366,6 @@ Future<void> _usualFoods() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await CaptainsLogFlag.debugSet(true);
   await ProposalsFlag.debugSet(true);
   await LearnedDietPlanFlag.debugSet(true);
   await MigratedKey.write('isPro', true); // PRO cards
@@ -435,7 +430,6 @@ Future<void> _burnUnderTheFormula() async {
   HiveUserSession.debugCurrentUidResolverForTests =
       () => HiveUserSession.currentOwnerFullId;
   _restoreSettled();
-  await CaptainsLogFlag.debugSet(true);
   await ProposalsFlag.debugSet(true);
   await BurnCorrectionFlag.debugSet(true);
   const p = <String, dynamic>{
@@ -587,7 +581,6 @@ List<_Case> _cases() => <_Case>[
     freeReviewOnProvider,
     isEmpty: (v) => v == null,
     seed: () async {
-      await CaptainsLogFlag.debugSet(true);
       await ProgressReviewFlag.debugSet(true);
       await HiveService.instance.userBox.put('free_review_on', '2026-12-20');
     },

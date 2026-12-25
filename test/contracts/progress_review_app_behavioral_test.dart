@@ -25,7 +25,6 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/progress_review_inputs_provider.dart';
 import 'package:icanbefitter/features/profile/providers/progress_review_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart';
@@ -204,7 +203,6 @@ void main() {
     SyncService.pausedForSimulation = true;
     HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
     SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-    await CaptainsLogFlag.debugSet(true);
     await ProgressReviewFlag.debugSet(true);
     setTestClockTo(DateTime.utc(2027, 1, 4, 6, 30)); // a Monday, noon IST
     await HiveService.instance.userBox.put('target_history', kTargets);
@@ -289,9 +287,6 @@ void main() {
       expect(inputs(), isA<ReviewInputsWaiting>());
       restored = true;
       await ProgressReviewFlag.debugSet(false);
-      expect(inputs(), isA<ReviewInputsWaiting>());
-      await ProgressReviewFlag.debugSet(true);
-      await CaptainsLogFlag.debugSet(false);
       expect(inputs(), isA<ReviewInputsWaiting>());
       expect(c.exists(captainsLogProvider), isFalse);
       answers.add(_state('free'));
@@ -640,7 +635,6 @@ void main() {
       await HiveUserSession.openForUser(_other);
       HiveUserSession.debugCurrentUidResolverForTests = () => _other;
       await signIn(_other);
-      await CaptainsLogFlag.debugSet(true);
       await ProgressReviewFlag.debugSet(true);
       c.read(token.notifier).set(_other);
     }

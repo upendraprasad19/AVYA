@@ -16,8 +16,7 @@ import 'home_notice_card.dart';
 /// value is printed. A tap opens the log, the X puts it
 /// away; either way it does not come back. Not a modal, no push, free.
 ///
-/// Home mounts it only with `enable_captains_log` on. It owns its triggers: its
-/// first frame, an app resume, and the restore tick.
+/// It owns its triggers: its first frame, an app resume, and the restore tick.
 class CaptainsLogNewsSlot extends ConsumerStatefulWidget {
   const CaptainsLogNewsSlot({super.key});
 
