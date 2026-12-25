@@ -396,12 +396,11 @@ export async function readProState(
       .limit(1);
 
     if (error) {
+      // The code, or for a request that broke on the way (the client answers it with an empty code) the kind of error
+      // before the first colon. Never the message: it can hold the address of the request, with the user id in it.
       const e = error as { code?: unknown; message?: unknown };
-      console.error(
-        "[subscription] readProState failed:",
-        typeof e.code === "string" ? e.code : "no_code",
-        typeof e.message === "string" ? e.message : "no_message",
-      );
+      const kind = /^(\w{1,40}):/.exec(typeof e.message === "string" ? e.message : "")?.[1];
+      console.error("[subscription] readProState failed:", typeof e.code === "string" && e.code !== "" ? e.code : kind ?? "no_code");
       return "unknown";
     }
     if (!Array.isArray(data)) {
@@ -411,7 +410,8 @@ export async function readProState(
     return data.length > 0 ? "pro" : "free";
   } catch (err) {
     // Transport-level rejection, or an invalid `now` (toISOString throws).
-    console.error("[subscription] readProState threw:", err);
+    // The name alone: a network error's message holds the address of the request, with the user id in it.
+    console.error("[subscription] readProState threw:", err instanceof Error ? err.name : "unknown");
     return "unknown";
   }
 }

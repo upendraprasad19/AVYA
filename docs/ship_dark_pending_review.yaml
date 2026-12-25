@@ -37,47 +37,6 @@
 # exist. `flip_review_record:` exists so the claim carries its evidence.
 
 pending:
-  # ── The 13 workout-generator-overhaul flags (OI-53) ─────────────────────
-  #
-  # BACKFILLED 2026-07-27, gate-input-family batch. OI-53 asserted these were
-  # "logged in docs/ship_dark_pending_review.yaml"; they were not — this file
-  # held only enable_hold_weeks. Thirteen flags had shipped ship-dark with no
-  # ledger entry at all, which is precisely what §4.12.4's ledger clause exists
-  # to prevent ("the guardrail against a flag quietly going live, or sitting
-  # forgotten"). The claim is now true.
-  #
-  # Recovered from source, not from memory: each `build_commit` is the first
-  # commit introducing that flag's string into plan_engine_flags.dart
-  # (`git log -S"'<flag>'" --reverse`), and each `branch` comes from the subject
-  # of the first merge containing it (`git log --merges --ancestry-path`).
-  #
-  # All 13 remain default OFF. Every flip-on commit needs its own full ×2 +
-  # `bpass: accepted` per §4.12.4 — there is no batch discount, and flipping
-  # thirteen flags in one commit would be one review pretending to be thirteen.
-  #
-  # FLIP ORDER IS CONSTRAINED BY CODE, not preference. Verified in
-  # plan_engine_flags.dart, not assumed:
-  #   - enable_plateau_escalation "Presupposes `enable_readiness` ON (the fatigue
-  #     gate needs data; `plateauedGroups` self-gates on `readinessEnabled`)"
-  #   - enable_triggered_deload's consumer "additionally requires readiness ON
-  #     (`&& readinessEnabled` at the eval site … running the eval without it
-  #     biases toward LIFTING)"
-  # So enable_readiness flips FIRST or those two are inert-to-wrong.
-
-  - flag: PROGRESS_REVIEW_BUILT
-    branch: as6c-progress-review-server
-    build_commit: null
-    build_date: 2026-12-24
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      AS6c (OI-300), plan docs/plans/athlete-state-as6c-progress-review-server.md: a server constant in
-      progress-review/index.ts, not an app flag (kill switch DISABLE_PROGRESS_REVIEW). The build had two plan
-      reviews. Before the flip: (1) serverSafety asks the app's rule since AS6d-1; the deploy of it (from the host shell: its
-      files hold _shared/tools/iso_date.ts, a nested path), one real read of both tables through it (progress-review was never tried with a signed-in user), and AS6d-2 (OI-306: the server knows
-      the day the goal changed) are open, and so is the founder's word on 1.5% a week and 3% (OQ-L3b);
-      (2) AS6e has the screen, and the founder has read our sentences (contract.ts) and said who writes the words;
-      (3) the founder's go for the deploy; (4) the flip has its own two reviews.
 
   - flag: enable_body_measurements
     branch: coach-measurement-sheet-ui
@@ -330,7 +289,7 @@ pending:
       before the merge). The screen is AS6e-1d (branch as6e1d-review-screen). OFF (default):
       no fact is worked out and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart), no row under
       REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after
-      enable_proposals, after the deploy of progress-review with PROGRESS_REVIEW_BUILT on
+      enable_proposals, after the deploy of progress-review from docs/plans/flip-progress-review-server.md
       (its own founder go), after AS6e-3c's lines for PRO (they go in with the flip). AS6e-3b (plan
       docs/plans/athlete-state-as6e3b-review-news.md) hangs on the same switch: OFF, Home has the children it had, and
       nothing is read, stored or asked (test/contracts/progress_review_news_behavioral_test.dart). AS6e-3a (same branch, plan
@@ -417,6 +376,17 @@ pending:
 # one (FOB-4's deploy is blocked_on_user; it does not block the flip).
 
 resolved:
+  # ── Captain's Log, the Progress Review's server half, FLIPPED by deletion (plan docs/plans/flip-progress-review-server.md) ──
+  - flag: PROGRESS_REVIEW_BUILT
+    branch: as6c-progress-review-server
+    build_commit: 2f0fdabff
+    build_date: 2026-12-24
+    flip_reviewed: false
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-progress-review-server.md
+    note: >
+      The constant and its test seam are deleted; the env switch DISABLE_PROGRESS_REVIEW stays, because the app knows the
+      answer `disabled`. Live only with its own deploy and the founder's go for it.
   - flag: WORKOUT_REMINDER_TIMING_BUILT
     branch: as7-server-reminder
     build_commit: b7d99c944

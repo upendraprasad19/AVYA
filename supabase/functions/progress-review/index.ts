@@ -1,9 +1,8 @@
 /**
  * progress-review: the written Progress Review of the Captain's Log programme (AS6c, OI-300).
  *
- * BUILT SWITCHED OFF: `PROGRESS_REVIEW_BUILT` is false, so every signed-in call answers `{status: "disabled"}`.
- *
- * Triggers: the app, when the user asks for a review (none yet: AS6e).
+ * Triggers: the app, when the user opens the review's screen or asks for a review, or when Home asks whether one can
+ * be written (at most once for each start of the app and day, and only when the phone finds enough parts; AS6e).
  * Input:  { contract_version, ask, for_user, findings: [{code, values}], safety_flags: [] }   (contract.ts)
  * Output: { status: "ready", stored, review } | { status: "insufficient_data", reduced? } | { status: "disabled" }
  *     or, asked for the `status`: { status: "state", reduced: true } |
@@ -20,7 +19,8 @@
  * a check that cannot be made is `try_later`.
  *
  * Requires JWT auth (`verify_jwt = true`), checked again with getUser (contract e8a1c3).
- * Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; `DISABLE_PROGRESS_REVIEW=true` turns it off after the switch-on.
+ * Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; `DISABLE_PROGRESS_REVIEW=true` turns it off:
+ * every signed-in call then answers `{status: "disabled"}`, and nothing is read or written.
  * Plans: docs/plans/athlete-state-as6c-progress-review-server.md, athlete-state-as6d-review-safety.md
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
@@ -32,8 +32,6 @@ import { weighIns } from "../_shared/weight_change.ts";
 import { TREND_WINDOW_DAYS } from "../_shared/weight_trend.ts";
 import { composeReview } from "./compose.ts";
 import { type Finding, parseRequest } from "./contract.ts";
-
-export const PROGRESS_REVIEW_BUILT = false;
 
 const MAX_BODY_CHARS = 10_000;
 
@@ -71,7 +69,6 @@ export const serverSafety: ServerSafety = async (userId, client, today) => {
 
 export interface Deps {
   client: Client;
-  built?: boolean;
   safety?: ServerSafety;
   now?: () => Date;
   log?: (line: string) => void;
@@ -90,7 +87,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const log = deps.log ?? ((line: string) => console.log(line));
   const facts: Record<string, unknown> = {};
   const answer = (status: number, body: Record<string, unknown>, outcome: string): Response => {
-    // Codes and counts only: no user id, no value, no name.
+    // Counts and outcomes only: no user id, no value, no name, and not what the findings say (one can be about weight).
     log(`[progress-review] ${JSON.stringify({ request_id: requestId, status, outcome, ...facts, ms: Date.now() - started })}`);
     return new Response(JSON.stringify(status === 200 ? body : { ...body, request_id: requestId }), {
       status,
@@ -107,8 +104,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (authError || !auth?.user) return answer(401, { error: "unauthorized" }, "unauthorized");
     const userId: string = auth.user.id;
 
-    const on = (deps.built ?? PROGRESS_REVIEW_BUILT) && Deno.env.get("DISABLE_PROGRESS_REVIEW") !== "true";
-    if (!on) return answer(200, { status: "disabled" }, "disabled");
+    if (Deno.env.get("DISABLE_PROGRESS_REVIEW") === "true") return answer(200, { status: "disabled" }, "disabled");
 
     // A body that says it is far too large is not read at all (4 bytes a character at most).
     const announced = Number(req.headers.get("Content-Length") ?? 0);
@@ -126,7 +122,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // The app's token is the one of the moment it sends: after a change of account the logs are somebody else's.
     if (parsed.forUser !== userId) return answer(409, { error: "other_user" }, "other_user");
     facts.ask = parsed.ask;
-    facts.codes = parsed.findings.map((f) => f.code);
+    facts.findings = parsed.findings.length;
     facts.dropped = parsed.dropped;
 
     // Safety comes before the stored review: a stored one can talk about goal, weight and food.
