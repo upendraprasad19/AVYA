@@ -745,11 +745,36 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          # Caches ~/.gradle keyed on **/*.gradle* + gradle-wrapper.properties
-          # (all present under android/). Content-keyed, so a stale or missing
-          # cache degrades to the previous uncached behaviour rather than
-          # breaking the build.
-          cache: 'gradle'
+
+      # The Gradle downloads, kept by hand and not by setup-java's `cache:`
+      # (OI-722). That one makes its key from the Gradle files of this repo
+      # only and never starts from an older copy: a plugin bump in
+      # pubspec.lock left the key as it was, so the plugin's own files were
+      # fetched again on every run, and Maven Central answers 429 now and
+      # then. Here pubspec.lock is part of the key, a new key starts from the
+      # newest copy there is, and main alone saves (last step).
+      # The absolute path is part of what GitHub matches: write it the same
+      # in both steps. The third restore key is the copy setup-java saved.
+      - name: Restore the Gradle downloads
+        id: gradle
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            /home/runner/.gradle/caches
+          key: gradle-caches-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle*.properties', 'pubspec.lock') }}
+          restore-keys: |
+            gradle-caches-
+            setup-java-Linux-x64-gradle-cf40b4dc
+
+      - name: Restore Gradle itself
+        id: gradle-wrapper
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            /home/runner/.gradle/wrapper
+          key: gradle-wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            setup-java-Linux-x64-gradle-wrapper-
 
       - uses: subosito/flutter-action@v2
         with:
@@ -771,3 +796,22 @@ jobs:
           echo "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" >> .env
           echo "RAZORPAY_KEY_ID=$RAZORPAY_KEY_ID" >> .env
           flutter build apk --dart-define-from-file=.env --flavor dev --debug
+
+      # Only a green build on main saves: a pull request with another
+      # pubspec.lock would leave 3 GB that nobody else can read, and GitHub
+      # holds 10 GB in all.
+      - name: Save the Gradle downloads
+        if: github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            /home/runner/.gradle/caches
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
+
+      - name: Save Gradle itself
+        if: github.ref == 'refs/heads/main' && steps.gradle-wrapper.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            /home/runner/.gradle/wrapper
+          key: ${{ steps.gradle-wrapper.outputs.cache-primary-key }}
