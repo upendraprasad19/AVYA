@@ -761,9 +761,9 @@ jobs:
         with:
           path: |
             /home/runner/.gradle/caches
-          key: gradle-caches-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle*.properties', 'pubspec.lock') }}
+          key: gradle-try-caches-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle*.properties', 'pubspec.lock') }}
           restore-keys: |
-            gradle-caches-
+            gradle-try-caches-
             setup-java-Linux-x64-gradle-cf40b4dc
 
       - name: Restore Gradle itself
@@ -772,7 +772,7 @@ jobs:
         with:
           path: |
             /home/runner/.gradle/wrapper
-          key: gradle-wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-try-wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             setup-java-Linux-x64-gradle-wrapper-
 
@@ -784,6 +784,16 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Trial, what the restored copy holds
+        env:
+          MATCHED: ${{ steps.gradle.outputs.cache-matched-key }}
+          HIT: ${{ steps.gradle.outputs.cache-hit }}
+          WMATCHED: ${{ steps.gradle-wrapper.outputs.cache-matched-key }}
+        run: |
+          echo "TRIAL matched=$MATCHED hit=$HIT wrapper=$WMATCHED"
+          echo "TRIAL ktor before: $(ls /home/runner/.gradle/caches/modules-2/files-2.1/io.ktor 2>/dev/null | wc -l)"
+          du -sh /home/runner/.gradle/caches | sed 's/^/TRIAL size /'
 
       - name: Build debug APK (validates compilation)
         env:
@@ -801,7 +811,7 @@ jobs:
       # pubspec.lock would leave 3 GB that nobody else can read, and GitHub
       # holds 10 GB in all.
       - name: Save the Gradle downloads
-        if: github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
+        if: steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -809,7 +819,7 @@ jobs:
           key: ${{ steps.gradle.outputs.cache-primary-key }}
 
       - name: Save Gradle itself
-        if: github.ref == 'refs/heads/main' && steps.gradle-wrapper.outputs.cache-hit != 'true'
+        if: steps.gradle-wrapper.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
