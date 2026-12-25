@@ -10,11 +10,11 @@ symptom: |
 concept: nutrition_slot_sync
 sot_registry_entry: nutrition_slot_sync
 writers:
-  - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "NslotEngine.buildPayload (sent the name trimmed, refused the slot over 200 characters)", line: 416 }
+  - { file: lib/core/services/sync/nutrition_slot_engine.dart, method_or_widget: "NslotEngine.buildPayload (sent the name trimmed, refused the slot over 200 characters)", line: 427 }
   - { file: lib/core/services/sync/sync_nutrition.dart, method_or_widget: "_syncSavedMeals (name and items of a saved meal)", line: 572 }
   - { file: lib/core/services/sync/sync_community.dart, method_or_widget: "_projectCustomFood (name and serving text)", line: 574 }
 readers:
-  - { file: lib/core/services/sync/nutrition_slot_merge.dart, method_or_widget: "nslotCanonicalText (signs the same name) through nslotFoodName", line: 61 }
+  - { file: lib/core/services/sync/nutrition_slot_merge.dart, method_or_widget: "nslotCanonicalText (signs the same name) through nslotFoodName (line 61)", line: 71 }
   - { file: supabase/migrations/181_nutrition_slot_sync.sql, method_or_widget: "nutrition_slot_put (refuses length(food_name) > 200)", line: 221 }
 hive_key_prefix: "nlog_, saved_meal_, custom_food_ (unchanged)"
 hive_key_formula: "saved_meal_<v5 of the cleaned, lowercased, trimmed name>: the same key for every name that has nothing to clean"

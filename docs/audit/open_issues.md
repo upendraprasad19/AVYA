@@ -8048,3 +8048,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `meal-sync-lost-answer`
 - **What**: `configBox['disable_nutrition_sent_note']` (`kDisableNutritionSentNoteKey`, `lib/core/services/sync/nutrition_slot_engine.dart`; read once in `nutrition_slot_section.dart`) turns off the note a phone makes of what it sends (CLAUDE.md 4.6). Delete the key, `notesSent`, its branch in `readLedger` and in `_noteSent`, its test, and the sentences in `docs/architecture/sync.md` and `docs/naming_conventions.md`.
 - **Tier**: M
+
+## OI-751 — A broken character in a name or a note keeps a workout, an exercise, a template or a weigh-in from being backed up
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-25, from the code only; what Postgres refuses is known from OI-741 (U+0000 and half a surrogate pair in `text` and `jsonb`). Not seen live
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `meal-sync-lost-answer`
+- **Found**: the second plan review of `docs/plans/meal-sync-lost-answer.md` (P3-6)
+- **What happens**: a text typed by the user goes to the cloud as it is. When it holds half an emoji (a cut text) or U+0000, the database refuses the row at every push, and that row is never backed up. The user is not told.
+- **Where** (read 2026-12-25; read again before the change): `sync_community.dart` `_projectCustomExercise` (`name`, `notes`); `sync_workout.dart` the `workout_name` of a workout log and of a planned day, the `exercise_name` of a logged exercise and of its sets, the name of a template at its push and at its delete, the `exercise_name` of a template's exercises; `sync_health.dart` (`notes` of a weigh-in and of a night); `measurement_push_rules.dart` (`notes`). To be read too: the profile snapshot, the notification inbox, the coach's chat. The old meal sync behind `disable_nutrition_slot_sync` has it as well (`sync_nutrition.dart`, `food_name`): it stays word for word while it is the way back.
+- **Fix**: `pgSafeJson` (`lib/core/utils/pg_text.dart`) on the payload where it is built, as OI-741 did for food, so that the fingerprint of the skip index reads the same payload. Names that are part of a natural key (`workout_name`, `exercise_name`) are cleaned in the key's reader too, or a reload finds two rows. Nothing stored on the phone changes. A test for each push.
+- **Tier**: L (sync)

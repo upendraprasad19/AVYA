@@ -135,22 +135,22 @@ class NslotLedgerSlot {
   final Map<String, String> e;
 
   /// OI-740, what this device sent ON TOP OF [rev] and has no answer to: entry
-  /// id to the signatures it gave it, `''` where it left the entry out. Written
-  /// before the request goes out, gone with the first answer that moves [rev]
-  /// (a request still on its way is then refused by the server). Stored as `o`,
-  /// only when there is something.
+  /// id to the states ([NslotEntryView.sentState]) it gave it, `''` where it
+  /// left the entry out. Written before the request goes out, gone with the
+  /// first answer that moves [rev] (a request still on its way is then refused
+  /// by the server). Stored as `o`, only when there is something.
   final Map<String, List<String>> sent;
 
-  /// This slot with one more write noted: [sigs] is all it sent. The same slot
+  /// This slot with one more write noted: [states] is all it sent. The same slot
   /// when that is noted already.
-  NslotLedgerSlot noting(Map<String, String> sigs) {
+  NslotLedgerSlot noting(Map<String, String> states) {
     final next = {for (final x in sent.entries) x.key: [...x.value]};
     var added = false;
-    for (final id in {...e.keys, ...sigs.keys}) {
-      final states = next[id] ??= [];
-      final s = sigs[id] ?? '';
-      if (states.contains(s)) continue;
-      states.add(s);
+    for (final id in {...e.keys, ...states.keys}) {
+      final noted = next[id] ??= [];
+      final s = states[id] ?? '';
+      if (noted.contains(s)) continue;
+      noted.add(s);
       added = true;
     }
     return added ? NslotLedgerSlot(rev: rev, ua: ua, e: e, sent: next) : this;
@@ -801,7 +801,7 @@ class NslotEngine {
       try {
         if (local.isEmpty) {
           sent = const {};
-          if (!await _noteSent(date, meal, sent)) {
+          if (!await _noteSent(date, meal, const {})) {
             return (confirmed: false, issued: issued);
           }
           issued = true;
@@ -815,7 +815,9 @@ class NslotEngine {
             return (confirmed: false, issued: issued);
           }
           sent = p.sigs;
-          if (!await _noteSent(date, meal, sent)) {
+          if (!await _noteSent(date, meal, {
+            for (final e in local.entries) e.key: e.value.view.sentState,
+          })) {
             return (confirmed: false, issued: issued);
           }
           issued = true;
@@ -888,12 +890,12 @@ class NslotEngine {
   /// Notes on the disk what the next request of this slot sends, BEFORE it goes
   /// out (OI-740). False when the owner or the generation changed.
   Future<bool> _noteSent(
-      String date, String meal, Map<String, String> sigs) async {
+      String date, String meal, Map<String, String> states) async {
     if (stale()) return false;
     if (!notesSent) return true;
     final shard = readLedger(date);
     final slot = shard[meal] ?? NslotLedgerSlot(rev: 0, ua: '', e: const {});
-    final noted = slot.noting(sigs);
+    final noted = slot.noting(states);
     if (identical(noted, slot)) return true;
     shard[meal] = noted;
     return await _writeLedgerShards({date: shard}) && !stale();

@@ -271,6 +271,28 @@ void main() {
     }
   });
 
+  test('another phone made the same edit: it is not this phone\'s own, and the '
+      'delete does not take it away (S9)', () async {
+    final k = await a.log(_day, 'lunch', [('Dal', 100, 400)]);
+    await a.sync();
+    await b.sync();
+    line.dropRequests = true;
+    await a.editQty(k, 250);
+    await a.push();
+    await a.settle();
+    line.dropRequests = false;
+    await a.delete(k);
+    final onB = b.nut.keys.firstWhere((x) => nslotIsMealRow(x, b.nut.get(x)));
+    await b.editQty(onB as String, 250);
+    await b.push();
+    await b.settle();
+    await settleAll();
+    for (final d in [a, b]) {
+      expect(((d.meals.single['items'] as List).single as Map)['quantity_g'],
+          250.0);
+    }
+  });
+
   test('the app was closed in between: the note is on the disk', () async {
     final k = await a.log(_day, 'lunch', [('Dal', 100, 400)]);
     await pushLost(a);

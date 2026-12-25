@@ -498,9 +498,9 @@ Cross-device meal sync per slot (`date` + `meal_type`). Spec: `docs/plans/nutrit
 - **Device store** (nutritionBox, never read by a meal reader): `nslot_ledger_<date>` (per slot the
   last `rev` and entry signatures this device agreed with the server), `nslot_cursor`, `nslot_meta`.
   **A lost answer (OI-740, `docs/plans/meal-sync-lost-answer.md`):** before a put or a delete goes out
-  its content is noted on the slot (`o`: entry id to the signatures sent, `''` = left out). Where the
+  its content is noted on the slot (`o`: entry id to the states sent, each signature and time, `''` = left out). Where the
   cloud later holds exactly such a state, that state is the base of the merge, so a delete, an edit or
-  an UNDO made since then holds. The first answer that moves `rev` drops the note. Its limit: another
+  an UNDO made since then holds. The first answer that moves `rev` drops the note, and so do a pull, a restore and a re-baseline that take the slot from the cloud. Its limit: another
   phone's delete looks like this phone's own unanswered one, so a meal deleted and taken back here is kept. Off:
   `configBox['disable_nutrition_sent_note']` (OI-750).
 - **Push.** Only slots whose rows differ from the ledger: put (or delete, when emptied), new slot

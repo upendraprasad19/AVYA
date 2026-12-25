@@ -161,6 +161,11 @@ class NslotEntryView {
 
   /// Normalised with [nslotNormLoggedAt].
   final String loggedAt;
+
+  /// OI-740: this state of the entry in a note of what was sent. With the time,
+  /// because another phone can give an entry the same content (an edit moves
+  /// `logged_at`), and that edit is not this device's.
+  String get sentState => '$signature@$loggedAt';
 }
 
 /// §4.5 order: positive when [a] is the NEWER copy (wins), negative when [b]
@@ -224,10 +229,10 @@ Map<String, NslotChoice> nslotMergeSlot({
 }
 
 /// OI-740: the merge base after writes whose answer never came. [sent] maps an
-/// entry id to every signature those writes gave it (`''` = left out). Where the
-/// cloud holds an entry in exactly such a state, that state is this device's own
-/// write and not another's: it becomes the base, so rule 3 keeps what the user
-/// did since (a delete, an edit, or a meal taken back).
+/// entry id to every [NslotEntryView.sentState] those writes gave it (`''` =
+/// left out). Where the cloud holds an entry in exactly such a state, that state
+/// is this device's own write and not another's: it becomes the base, so rule 3
+/// keeps what the user did since (a delete, an edit, or a meal taken back).
 Map<String, String> nslotBaseAfterSent({
   required Map<String, String> base,
   required Map<String, List<String>> sent,
@@ -236,12 +241,12 @@ Map<String, String> nslotBaseAfterSent({
   if (sent.isEmpty) return base;
   final out = Map<String, String>.of(base);
   for (final e in sent.entries) {
-    final now = cloud[e.key]?.signature ?? '';
-    if (!e.value.contains(now)) continue;
-    if (now.isEmpty) {
+    final now = cloud[e.key];
+    if (!e.value.contains(now?.sentState ?? '')) continue;
+    if (now == null) {
       out.remove(e.key);
     } else {
-      out[e.key] = now;
+      out[e.key] = now.signature;
     }
   }
   return out;
