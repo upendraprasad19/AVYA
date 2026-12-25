@@ -21,6 +21,7 @@ import 'package:icanbefitter/shared/repositories/food_repository.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
 import '../providers/diet_plan_provider.dart';
 import '../providers/diet_serving_view_provider.dart';
@@ -719,15 +720,12 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(meal.name, style: AppTypography.titleS),
-              Text(
-                '$totalCals kcal \u00B7 P ${totalProtein}g',
-                style: AppTypography.bodySm.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.accent),
-              ),
-            ],
+          WardTwoEnds(
+            start: Text(meal.name, style: AppTypography.titleS),
+            end: Text(
+              '$totalCals kcal \u00B7 P ${totalProtein}g',
+              style: AppTypography.bodySm.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.accent),
+            ),
           ),
           const SizedBox(height: 10),
           if (meal.items.isEmpty)

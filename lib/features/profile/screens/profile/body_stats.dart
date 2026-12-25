@@ -17,28 +17,25 @@ extension _BodyStats on _ProfileScreenState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              'BODY STATS',
-              style: AppTypography.mono.copyWith(
-                color: AppColors.textMute,
-                letterSpacing: 2,
+        WardTwoEnds(
+          start: Text(
+            'BODY STATS',
+            style: AppTypography.mono.copyWith(
+              color: AppColors.textMute,
+              letterSpacing: 2,
+            ),
+          ),
+          end: GestureDetector(
+            onTap: () => context.go('/profile/edit'),
+            child: Text(
+              'EDIT',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.accent,
+                letterSpacing: 2.5,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            const Spacer(),
-            GestureDetector(
-              onTap: () => context.go('/profile/edit'),
-              child: Text(
-                'EDIT',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.accent,
-                  letterSpacing: 2.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 12),
         Row(

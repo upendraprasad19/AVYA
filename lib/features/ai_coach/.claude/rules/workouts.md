@@ -18,6 +18,7 @@ paths:
   - "services/tool_dispatcher.dart"
   - "widgets/completion_prompt_card.dart"
   - "widgets/diff_preview/custom_template_diff.dart"
+  - "widgets/diff_preview/diff_day_header.dart"
   - "widgets/diff_preview/hotel_workout_diff.dart"
   - "widgets/diff_preview/injury_modify_diff.dart"
   - "widgets/diff_preview/reschedule_week_diff.dart"

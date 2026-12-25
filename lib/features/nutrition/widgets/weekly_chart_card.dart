@@ -103,23 +103,20 @@ class WeeklyChartCard extends StatelessWidget {
           const SizedBox(height: 10),
 
           // Bottom row: avg and target
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                avgLabel,
-                style: AppTypography.bodySm.copyWith(
-                  color: AppColors.textDim,
-                ),
+          WardTwoEnds(
+            start: Text(
+              avgLabel,
+              style: AppTypography.bodySm.copyWith(
+                color: AppColors.textDim,
               ),
-              Text(
-                targetLabel,
-                style: AppTypography.bodySm.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: targetColor,
-                ),
+            ),
+            end: Text(
+              targetLabel,
+              style: AppTypography.bodySm.copyWith(
+                fontWeight: FontWeight.w700,
+                color: targetColor,
               ),
-            ],
+            ),
           ),
         ],
       ),

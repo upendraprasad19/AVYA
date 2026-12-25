@@ -39,5 +39,7 @@ void main() {
 
   test('WardStatusStrip placed inside title Row trailing (not standalone)', () {
     expect(src.contains('WardStatusStrip('), isTrue);
+    // with large text it goes under the phase's name (OI-715)
+    expect(src.contains('WardTitleWithBadge('), isTrue);
   });
 }

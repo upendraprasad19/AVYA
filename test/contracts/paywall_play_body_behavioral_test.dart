@@ -27,6 +27,8 @@ import 'package:icanbefitter/shared/widgets/paywall_play_body.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_button.dart';
 
+import '../helpers/large_text.dart';
+
 const _uid = '11111111-2222-3333-4444-555555555555';
 
 class _Store implements PlayStore {
@@ -577,6 +579,30 @@ void main() {
       expect(_buy, findsNothing);
       expect(_store.calls, isEmpty);
     });
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets(
+          'large text on a 320-wide phone: every line of the sheet stays inside; two links that do not fit beside each other stand under each other (scale $scale)',
+          (tester) async {
+        final reports = await collectOverflows(() async {
+          await _open(tester);
+          useLargeTextPhone(tester, textScale: scale);
+          await tester.pumpAndSettle();
+        });
+        final ours =
+            reportsIn(reports, ['paywall_play_body.dart', 'paywall_sheet.dart']);
+        expect(ours, isEmpty, reason: ours.join('\n'));
+        final later = find.text('MAYBE LATER');
+        final restore = find.text('RESTORE');
+        expect(later, findsOneWidget);
+        expect(restore, findsOneWidget);
+        expect(tester.getBottomRight(restore).dx, lessThanOrEqualTo(320));
+        // In the wide font of the tests they do not fit beside each other. (In
+        // the app's font they do, at both sizes.)
+        expect(tester.getTopLeft(restore).dy,
+            greaterThanOrEqualTo(tester.getBottomLeft(later).dy - 0.5));
+      });
+    }
   });
 
   group('pure helpers', () {

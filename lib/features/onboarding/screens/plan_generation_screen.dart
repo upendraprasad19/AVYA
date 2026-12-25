@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/repositories/plan_generator.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -97,7 +98,7 @@ class _PlanGenerationScreenState extends State<PlanGenerationScreen>
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
+            constraints: const BoxConstraints(maxWidth: kAppBodyMaxWidth),
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
@@ -226,11 +227,12 @@ class _PlanGenerationScreenState extends State<PlanGenerationScreen>
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 16,
+                runSpacing: 8,
                 children: [
                   _statChip('\u{1F525}', '${widget.dailyCalories} kcal'),
-                  const SizedBox(width: 16),
                   _statChip('\u{1F4AA}', '${widget.proteinGrams}g protein'),
                 ],
               ),

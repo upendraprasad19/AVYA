@@ -6,6 +6,7 @@ paths:
   - "services/regenerate_plan_planner.dart"
   - "services/tool_dispatcher.dart"
   - "widgets/compass_form_sheet.dart"
+  - "widgets/diff_preview/diff_day_header.dart"
   - "widgets/diff_preview/goal_targets_preview.dart"
   - "widgets/diff_preview/phase_note.dart"
   - "widgets/diff_preview/regenerate_plan_diff.dart"

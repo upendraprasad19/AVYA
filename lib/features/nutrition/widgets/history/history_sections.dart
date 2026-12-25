@@ -145,16 +145,13 @@ class HistoryMacroSplit extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              Text('w/c ${historyDayLabel(weeks.first.monday)}',
-                  style: AppTypography.monoXs
-                      .copyWith(color: AppColors.textMute)),
-              const Spacer(),
-              Text('w/c ${historyDayLabel(last.monday)}',
-                  style: AppTypography.monoXs
-                      .copyWith(color: AppColors.textMute)),
-            ],
+          WardTwoEnds(
+            start: Text('w/c ${historyDayLabel(weeks.first.monday)}',
+            style: AppTypography.monoXs
+                .copyWith(color: AppColors.textMute)),
+            end: Text('w/c ${historyDayLabel(last.monday)}',
+            style: AppTypography.monoXs
+                .copyWith(color: AppColors.textMute)),
           ),
           const SizedBox(height: 10),
           HistoryLegend([

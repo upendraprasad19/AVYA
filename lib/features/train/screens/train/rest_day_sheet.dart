@@ -65,9 +65,11 @@ extension _RestDaySheet on _TrainScreenState {
                     children: [
                       Text(tip.$1, style: const TextStyle(fontSize: 18)),
                       const SizedBox(width: 12),
-                      Text(
-                        tip.$2,
-                        style: AppTypography.body,
+                      Expanded(
+                        child: Text(
+                          tip.$2,
+                          style: AppTypography.body,
+                        ),
                       ),
                     ],
                   ),

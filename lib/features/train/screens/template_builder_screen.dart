@@ -233,18 +233,15 @@ class _TemplateBuilderScreenState
             const SizedBox(height: AppSpacing.sectionGap),
 
             // Exercises header
-            Row(
-              children: [
-                Text('Exercises', style: AppTypography.h3),
-                const Spacer(),
-                Text(
-                  '${_exercises.length} ADDED',
-                  style: AppTypography.monoXs.copyWith(
-                    color: AppColors.textDim,
-                    letterSpacing: 1.5,
-                  ),
+            WardTwoEnds(
+              start: Text('Exercises', style: AppTypography.h3),
+              end: Text(
+                '${_exercises.length} ADDED',
+                style: AppTypography.monoXs.copyWith(
+                  color: AppColors.textDim,
+                  letterSpacing: 1.5,
                 ),
-              ],
+              ),
             ),
             const SizedBox(height: AppSpacing.gridGap),
 
@@ -687,25 +684,22 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(
                 AppSpacing.screenPadding, 0, AppSpacing.screenPadding, 10),
-            child: Row(
-              children: [
-                Text(
-                  'ADD EXERCISE',
-                  style: AppTypography.mono.copyWith(
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                    letterSpacing: 2.5,
-                  ),
+            child: WardTwoEnds(
+              start: Text(
+                'ADD EXERCISE',
+                style: AppTypography.mono.copyWith(
+                  fontSize: 12,
+                  color: AppColors.textPrimary,
+                  letterSpacing: 2.5,
                 ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: _openCreateCustom,
-                  child: const WardChip(
-                    label: '+ CREATE CUSTOM',
-                    tone: WardChipTone.gold,
-                  ),
+              ),
+              end: GestureDetector(
+                onTap: _openCreateCustom,
+                child: const WardChip(
+                  label: '+ CREATE CUSTOM',
+                  tone: WardChipTone.gold,
                 ),
-              ],
+              ),
             ),
           ),
 

@@ -185,92 +185,89 @@ class PredictionCard extends StatelessWidget {
           // Action buttons
           if (hasPrediction) ...[
             const SizedBox(height: 14),
-            Row(
-              children: [
-                // Share button — sharp 2-px accent outline slab
-                GestureDetector(
-                  onTap: () => _showShareSheet(context),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentSoft,
-                      borderRadius: BorderRadius.circular(AppRadius.sharp),
-                      border: Border.all(color: AppColors.accent, width: 2),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.share,
-                            size: 12, color: AppColors.accent),
-                        const SizedBox(width: 6),
-                        Text(
-                          'DISPATCH',
-                          style: AppTypography.mono.copyWith(
-                            color: AppColors.accent,
-                            letterSpacing: 1.6,
-                          ),
+            WardTwoEnds(
+              // Share button — sharp 2-px accent outline slab
+              start: GestureDetector(
+                onTap: () => _showShareSheet(context),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.sharp),
+                    border: Border.all(color: AppColors.accent, width: 2),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.share,
+                          size: 12, color: AppColors.accent),
+                      const SizedBox(width: 6),
+                      Text(
+                        'DISPATCH',
+                        style: AppTypography.mono.copyWith(
+                          color: AppColors.accent,
+                          letterSpacing: 1.6,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-                const Spacer(),
-                // Refresh button — PRO: functional, Free: gold PRO indicator
-                GestureDetector(
-                  onTap: isPro
-                      ? (canRefresh ? onRefreshTap : null)
-                      : onRefreshTap, // Free users tap → SnackBar in parent
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 9),
-                    decoration: BoxDecoration(
+              ),
+              // Refresh button — PRO: functional, Free: gold PRO indicator
+              end: GestureDetector(
+                onTap: isPro
+                    ? (canRefresh ? onRefreshTap : null)
+                    : onRefreshTap, // Free users tap → SnackBar in parent
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: isPro
+                        ? (canRefresh
+                            ? AppColors.accent
+                            : AppColors.textDisabled.withValues(alpha: 0.3))
+                        : AppColors.proGoldTint,
+                    borderRadius: BorderRadius.circular(AppRadius.sharp),
+                    border: Border.all(
                       color: isPro
                           ? (canRefresh
                               ? AppColors.accent
-                              : AppColors.textDisabled.withValues(alpha: 0.3))
-                          : AppColors.proGoldTint,
-                      borderRadius: BorderRadius.circular(AppRadius.sharp),
-                      border: Border.all(
+                              : AppColors.line2)
+                          : AppColors.proGold,
+                      width: 2,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.refresh,
+                        size: 12,
                         color: isPro
                             ? (canRefresh
-                                ? AppColors.accent
-                                : AppColors.line2)
+                                ? AppColors.bgDeep
+                                : AppColors.textDim)
                             : AppColors.proGold,
-                        width: 2,
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.refresh,
-                          size: 12,
+                      const SizedBox(width: 6),
+                      Text(
+                        isPro
+                            ? (canRefresh ? 'UPDATE' : 'UPDATED')
+                            : 'PRO',
+                        style: AppTypography.mono.copyWith(
                           color: isPro
                               ? (canRefresh
                                   ? AppColors.bgDeep
                                   : AppColors.textDim)
                               : AppColors.proGold,
+                          letterSpacing: 1.6,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isPro
-                              ? (canRefresh ? 'UPDATE' : 'UPDATED')
-                              : 'PRO',
-                          style: AppTypography.mono.copyWith(
-                            color: isPro
-                                ? (canRefresh
-                                    ? AppColors.bgDeep
-                                    : AppColors.textDim)
-                                : AppColors.proGold,
-                            letterSpacing: 1.6,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ],
         ],

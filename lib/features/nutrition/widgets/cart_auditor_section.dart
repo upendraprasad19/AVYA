@@ -87,6 +87,7 @@ class CartAuditorSection extends ConsumerWidget {
             WardChip(
               label: '$used OF $limit AUDITS USED TODAY',
               tone: WardChipTone.warn,
+              wraps: true,
             ),
           ],
 
@@ -132,11 +133,13 @@ class CartAuditorSection extends ConsumerWidget {
             children: [
               const Icon(Icons.upload_file, color: AppColors.ok, size: 18),
               const SizedBox(width: 8),
-              Text(
-                'UPLOAD SCREENSHOT',
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.ok,
-                  letterSpacing: 2,
+              Flexible(
+                child: Text(
+                  'UPLOAD SCREENSHOT',
+                  style: AppTypography.mono.copyWith(
+                    color: AppColors.ok,
+                    letterSpacing: 2,
+                  ),
                 ),
               ),
             ],
@@ -229,22 +232,25 @@ class CartAuditorSection extends ConsumerWidget {
                 pct: (score / 100).clamp(0.0, 1.0),
                 size: 56,
                 stroke: 4,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$score',
-                      style: AppTypography.h3.copyWith(
-                        color: AppColors.accent,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$score',
+                        style: AppTypography.h3.copyWith(
+                          color: AppColors.accent,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '/100',
-                      style: AppTypography.monoXs.copyWith(
-                        color: AppColors.textMute,
+                      Text(
+                        '/100',
+                        style: AppTypography.monoXs.copyWith(
+                          color: AppColors.textMute,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
