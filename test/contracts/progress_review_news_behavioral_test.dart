@@ -325,6 +325,8 @@ void main() {
         () => ProgressReviewFlag.debugSet(false),
         () async =>
             SyncService.instance.debugSetRestoreSettledUserIdForTest(null),
+        () async => SyncService.instance
+            .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false),
       ]) {
         await ProgressReviewFlag.debugSet(true);
         SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
@@ -337,7 +339,7 @@ void main() {
         expect(stored(), isNull);
         expect(c.read(progressReviewNewsProvider), isFalse);
       }
-      expect(server.asked, hasLength(2));
+      expect(server.asked, hasLength(3));
     });
 
     test('not enough, a part that failed, a flag of the phone: nobody is asked; '
@@ -575,6 +577,10 @@ void main() {
       home.read(tick.notifier).back();
       await tester.pump();
       expect(looks.count, 3);
+      // a start without a network: the restore gave up, no other tick follows
+      SyncService.instance.restoreGaveUpTick.value++;
+      await tester.pump(const Duration(milliseconds: 1)); // riverpod's zero timer
+      expect(looks.count, 4);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   });

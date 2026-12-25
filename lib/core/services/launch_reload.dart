@@ -24,10 +24,13 @@ enum LaunchReloadEnd {
 
 /// One full reload of one account.
 class LaunchReloadRun<R extends Object> {
-  LaunchReloadRun._(this.uid, this.startedAt);
+  LaunchReloadRun._(this.uid, this.startedAt, this.session);
 
   final String uid;
   final DateTime startedAt;
+
+  /// The number of the Hive session it writes into; null: nobody asks.
+  final int? session;
   final Completer<R> _done = Completer<R>();
   RestoreOutcome? _outcome;
   DateTime? _endedAt;
@@ -88,8 +91,8 @@ class LaunchReload<R extends Object> {
   }
 
   /// A full reload of [uid] begins. Hand the run to [end].
-  LaunchReloadRun<R> started(String uid) {
-    final run = LaunchReloadRun<R>._(uid, _clock());
+  LaunchReloadRun<R> started(String uid, {int? session}) {
+    final run = LaunchReloadRun<R>._(uid, _clock(), session);
     _runs[uid] = run;
     return run;
   }
@@ -104,10 +107,13 @@ class LaunchReload<R extends Object> {
   }
 
   /// The run a second caller may share. Not one that hangs: whoever joined it
-  /// would hang too.
-  LaunchReloadRun<R>? running(String uid) {
+  /// would hang too. Nor one of another [session]: a sign-out in between emptied
+  /// the boxes, and what that run had brought by then went with them (OI-744).
+  LaunchReloadRun<R>? running(String uid, {int? session}) {
     final run = _runs[uid];
-    if (run == null || run._outcome != null) return null;
+    if (run == null || run._outcome != null || run.session != session) {
+      return null;
+    }
     return _clock().difference(run.startedAt) < RestoreHealth.staleRun ? run : null;
   }
 

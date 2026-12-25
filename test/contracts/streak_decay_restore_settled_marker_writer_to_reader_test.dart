@@ -120,28 +120,47 @@ void main() {
         // weekly credit never lands before last week's rows (a ninth deciding
         // reader, on purpose; `StreakSettle.historyReady`).
         'lib/core/services/streak_settle.dart',
-        // Home's Captain's Log news (AS2c, 2026-12-21): no look, and no note of
-        // what was announced, before the restore for THIS account settled, so
-        // entries that came with the user's data are never called new (a tenth
-        // deciding reader, on purpose).
-        'lib/features/profile/providers/captains_log_news_provider.dart',
-        // The suggestion cards (AS5b-2, 2026-12-23) and the Progress Review
-        // (AS6e-1c, 2026-12-24): what counts the user's logs says nothing before
-        // the restore for THIS account settled, so half a history is never
-        // judged (an eleventh deciding reader, on purpose).
-        'lib/features/profile/providers/own_logs_back.dart',
-        // The coach's copy of the Captain's Log (AS6a, 2026-12-24): nothing of
-        // it goes with a message before the restore for THIS account settled
-        // (a twelfth deciding reader, on purpose).
-        'lib/features/ai_coach/services/coach_log_for_turn.dart',
-        // Home's word that a Progress Review can be written (AS6e-3b,
-        // 2026-12-24): no look before the restore for THIS account settled, or
-        // half a history would be judged and an old notice told again (a
-        // thirteenth deciding reader, on purpose).
-        'lib/features/profile/providers/progress_review_news_provider.dart',
       },
           reason: 'a new file deciding on the marker must be added here on '
               'purpose (the dev simulator only MENTIONS it, in a comment)');
+    });
+
+    test('whoever judges the user\'s own logs asks the other question: every '
+        'part of them came back to this phone (OI-744)', () {
+      final readers = <String>{
+        for (final f in _dartFilesUnder('lib'))
+          if (_stripComments(f.readAsStringSync())
+              .contains('ownLogsBackForCurrentUser'))
+            _norm(f.path),
+      };
+      expect(readers, {
+        syncService,
+        // Home's Captain's Log news (AS2c): no look, and no note of what was
+        // announced, before the rows are back, so entries that came with the
+        // user's data are never called new.
+        'lib/features/profile/providers/captains_log_news_provider.dart',
+        // The log's page, the suggestion cards (AS5b-2) and the Progress Review
+        // (AS6e-1c): half a history is never judged.
+        'lib/features/profile/providers/own_logs_back.dart',
+        // The coach's copy of the log (AS6a): nothing of it goes with a message
+        // before.
+        'lib/features/ai_coach/services/coach_log_for_turn.dart',
+        // Home's word that a Progress Review can be written (AS6e-3b).
+        'lib/features/profile/providers/progress_review_news_provider.dart',
+      }, reason: 'a new reader is added here on purpose');
+      // one writer, behind the end of the restore and the account it was for
+      final writers = {
+        for (final f in _dartFilesUnder('lib'))
+          if (_stripComments(f.readAsStringSync()).contains('OwnLogsBackMarks.record('))
+            _norm(f.path),
+      };
+      expect(writers, {syncService});
+      final src = _stripComments(File(syncService).readAsStringSync());
+      expect('OwnLogsBackMarks.record('.allMatches(src).length, 1);
+      final settle = src.indexOf('void _settleRestoreMarker(');
+      final write = src.indexOf('OwnLogsBackMarks.record(', settle);
+      expect(src.indexOf('result.reachedEnd', settle), inExclusiveRange(settle, write));
+      expect(write, lessThan(src.indexOf('\n  }\n', settle)));
     });
 
     test('the gate (reckonStreakDecayAndPersist) reads the marker, not the tick, '

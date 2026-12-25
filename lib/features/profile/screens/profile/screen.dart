@@ -28,6 +28,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/features/profile/services/notification_prefs_repository.dart';
+import 'package:icanbefitter/features/profile/services/user_data_export.dart';
 import 'package:icanbefitter/features/profile/services/workout_box_walks.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
