@@ -1,0 +1,66 @@
+# TRIAL for OI-722, taken out before the merge: what the app build fetches when it starts from each stored copy.
+name: Gradle trial
+on:
+  pull_request:
+    paths: ['.github/workflows/gradle-trial.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    name: Gradle trial ${{ matrix.copy }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { copy: old, prefix: 'setup-java-Linux-x64-gradle-cf40b4dc' }
+          - { copy: new, prefix: 'gradle-try-caches-' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - id: gradle
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            /home/runner/.gradle/caches
+          key: no-such-copy-${{ matrix.copy }}
+          restore-keys: |
+            ${{ matrix.prefix }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            /home/runner/.gradle/wrapper
+          key: no-such-wrapper
+          restore-keys: |
+            setup-java-Linux-x64-gradle-wrapper-
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Before
+        env:
+          MATCHED: ${{ steps.gradle.outputs.cache-matched-key }}
+        run: |
+          echo "TRIAL matched=$MATCHED"
+          cd /home/runner/.gradle/caches
+          find modules-2/files-2.1/io.ktor/ktor-bom modules-2/files-2.1/io.ktor/ktor-client-core* -type f 2>/dev/null | sed 's/^/TRIAL has /' | head -20
+          ls -la modules-2 | sed 's/^/TRIAL dir /'
+          touch /tmp/stamp
+      - name: Build
+        run: |
+          printf 'SUPABASE_URL=https://placeholder.supabase.co\nSUPABASE_ANON_KEY=placeholder_key\nRAZORPAY_KEY_ID=rzp_test_placeholder\n' > .env
+          r=0; flutter build apk -v --dart-define-from-file=.env --flavor dev --debug > /tmp/build.log 2>&1 || r=$?
+          echo "TRIAL build exit $r"
+          grep -aoE "(Downloading|Download|Resource missing\. \[HTTP [A-Z]+:|Cached resource) ?https?://[^] ]+|status code [0-9]+" /tmp/build.log | sort | uniq -c | sort -rn > /tmp/net.txt || true
+          echo "TRIAL net lines $(wc -l < /tmp/net.txt)"; head -120 /tmp/net.txt | sed 's/^/TRIAL net /'
+          grep -aiE "expired|will perform fresh resolve|missing module" /tmp/build.log | sort | uniq -c | sort -rn | head -30 | cut -c1-250 | sed 's/^/TRIAL why /'
+          cd /home/runner/.gradle/caches
+          echo "TRIAL new files $(find modules-2/files-2.1 -newer /tmp/stamp -type f | wc -l)"
+          find modules-2/files-2.1 -newer /tmp/stamp -type f | cut -d/ -f3-5 | sort | uniq -c | head -80 | sed 's/^/TRIAL new /'
+          exit $r

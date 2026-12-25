@@ -751,19 +751,21 @@ jobs:
       # only and never starts from an older copy: a plugin bump in
       # pubspec.lock left the key as it was, so the plugin's own files were
       # fetched again on every run, and Maven Central answers 429 now and
-      # then. Here pubspec.lock is part of the key, a new key starts from the
-      # newest copy there is, and main alone saves (last step).
+      # then. Here pubspec.lock and the versions of Flutter and Java are part
+      # of the key, a new key starts from the newest copy there is, and main
+      # alone saves (the last two steps).
       # The absolute path is part of what GitHub matches: write it the same
-      # in both steps. The third restore key is the copy setup-java saved.
+      # when restoring and saving. The last restore key of each is the copy
+      # setup-java saved.
       - name: Restore the Gradle downloads
         id: gradle
         uses: actions/cache/restore@v6
         with:
           path: |
             /home/runner/.gradle/caches
-          key: gradle-try-caches-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle*.properties', 'pubspec.lock') }}
+          key: gradle-caches-flutter3.41.4-java17-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle*.properties', 'pubspec.lock') }}
           restore-keys: |
-            gradle-try-caches-
+            gradle-caches-
             setup-java-Linux-x64-gradle-cf40b4dc
 
       - name: Restore Gradle itself
@@ -772,8 +774,9 @@ jobs:
         with:
           path: |
             /home/runner/.gradle/wrapper
-          key: gradle-try-wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
+            gradle-wrapper-
             setup-java-Linux-x64-gradle-wrapper-
 
       - uses: subosito/flutter-action@v2
@@ -784,16 +787,6 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
-
-      - name: Trial, what the restored copy holds
-        env:
-          MATCHED: ${{ steps.gradle.outputs.cache-matched-key }}
-          HIT: ${{ steps.gradle.outputs.cache-hit }}
-          WMATCHED: ${{ steps.gradle-wrapper.outputs.cache-matched-key }}
-        run: |
-          echo "TRIAL matched=$MATCHED hit=$HIT wrapper=$WMATCHED"
-          echo "TRIAL ktor before: $(ls /home/runner/.gradle/caches/modules-2/files-2.1/io.ktor 2>/dev/null | wc -l)"
-          du -sh /home/runner/.gradle/caches | sed 's/^/TRIAL size /'
 
       - name: Build debug APK (validates compilation)
         env:
@@ -811,7 +804,7 @@ jobs:
       # pubspec.lock would leave 3 GB that nobody else can read, and GitHub
       # holds 10 GB in all.
       - name: Save the Gradle downloads
-        if: steps.gradle.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -819,7 +812,7 @@ jobs:
           key: ${{ steps.gradle.outputs.cache-primary-key }}
 
       - name: Save Gradle itself
-        if: steps.gradle-wrapper.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.gradle-wrapper.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |

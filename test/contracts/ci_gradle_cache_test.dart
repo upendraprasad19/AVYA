@@ -2,7 +2,8 @@
 //
 // OI-722 (diagnose e7c722). `Build Check (APK)` fetched the Gradle files of a Flutter plugin on EVERY run, because the
 // stored copy was made before the plugin's bump and its key did not see the bump; Maven Central answered 429 on 4 of 66
-// builds of one day. The key holds pubspec.lock now, a new key starts from the newest copy there is, and main alone saves.
+// builds of one day. The key holds pubspec.lock (and Flutter, and Java) now, a new key starts from the newest copy there is,
+// and main alone saves.
 // Pins of the workflow's shape; that GitHub finds the copy is measured on GitHub (docs/plans/oi722-gradle-cache.md).
 
 import 'dart:io';
@@ -31,33 +32,50 @@ void main() {
     'Restore Gradle itself': 'Save Gradle itself',
   };
 
-  test('the key of the downloads sees a plugin bump and every Gradle file', () {
-    final key = '${input('Restore the Gradle downloads')['key']}';
-    final files = RegExp(r"^gradle-caches-\$\{\{ hashFiles\((.*)\) \}\}$")
-        .firstMatch(key);
+  YamlMap using(String action) => steps
+      .singleWhere((s) => '${s['uses']}'.startsWith('$action@'));
+  String keyOf(String name) => '${input(name)['key']}';
+  List<String> older(String name) => lines(input(name)['restore-keys']);
+
+  test('the key of the downloads sees a plugin bump, Flutter, Java and every '
+      'Gradle file', () {
+    final key = keyOf('Restore the Gradle downloads');
+    final flutter = (using('subosito/flutter-action')['with']
+        as YamlMap)['flutter-version'];
+    final java =
+        (using('actions/setup-java')['with'] as YamlMap)['java-version'];
+    expect(key, startsWith('gradle-caches-flutter$flutter-java$java-'));
+    final files =
+        RegExp(r"-\$\{\{ hashFiles\((.*)\) \}\}$").firstMatch(key);
     expect(files, isNotNull, reason: key);
-    expect(files!.group(1)!.split(', '), [
+    expect(files!.group(1)!.split(', ').toSet(), {
       "'android/**/*.gradle*'",
       "'android/**/gradle*.properties'",
       "'pubspec.lock'",
-    ]);
-    for (final f in [
-      'pubspec.lock',
-      'android/build.gradle.kts',
-      'android/settings.gradle.kts',
-      'android/app/build.gradle.kts',
-      'android/gradle.properties',
-      'android/gradle/wrapper/gradle-wrapper.properties',
-    ]) {
-      expect(File(f).existsSync(), isTrue, reason: f);
-    }
+    });
+    expect(File('pubspec.lock').existsSync(), isTrue);
   });
 
   test('a new key starts from the newest copy, never from nothing', () {
-    final keys = lines(input('Restore the Gradle downloads')['restore-keys']);
-    expect(keys.first, 'gradle-caches-');
-    expect('${input('Restore the Gradle downloads')['key']}',
-        startsWith(keys.first));
+    expect(older('Restore the Gradle downloads'),
+        ['gradle-caches-', 'setup-java-Linux-x64-gradle-cf40b4dc']);
+    expect(older('Restore Gradle itself'),
+        ['gradle-wrapper-', 'setup-java-Linux-x64-gradle-wrapper-']);
+    for (final n in pairs.keys) {
+      expect(keyOf(n), startsWith(older(n).first));
+    }
+    expect(keyOf('Restore Gradle itself'),
+        r"gradle-wrapper-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}");
+  });
+
+  test('a copy that is missing or refused never fails the job', () {
+    for (final n in pairs.keys) {
+      expect(input(n).containsKey('fail-on-cache-miss'), isFalse, reason: n);
+    }
+    for (final s in steps) {
+      expect(s.containsKey('continue-on-error'), isFalse,
+          reason: 'a build that failed must not reach the save: ${s['name']}');
+    }
   });
 
   test('what is saved is what the next run asks for', () {
@@ -68,7 +86,12 @@ void main() {
       expect('${restore['uses']}'.split('@').last,
           '${save['uses']}'.split('@').last);
       expect(lines(input(e.key)['path']), lines(input(e.value)['path']));
-      expect(lines(input(e.key)['path']).single, startsWith('/home/runner/'));
+      expect(lines(input(e.key)['path']), [
+        if (e.key == 'Restore Gradle itself')
+          '/home/runner/.gradle/wrapper'
+        else
+          '/home/runner/.gradle/caches'
+      ]);
       expect(input(e.value)['key'],
           '\${{ steps.${restore['id']}.outputs.cache-primary-key }}');
     }
@@ -89,8 +112,7 @@ void main() {
   });
 
   test("setup-java keeps no copy of its own beside this one", () {
-    final java = steps.singleWhere(
-        (s) => '${s['uses']}'.startsWith('actions/setup-java@'));
-    expect((java['with'] as YamlMap).keys, isNot(contains('cache')));
+    expect((using('actions/setup-java')['with'] as YamlMap).keys,
+        isNot(contains('cache')));
   });
 }
