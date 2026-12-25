@@ -22,6 +22,7 @@ import 'package:icanbefitter/features/nutrition/widgets/history/history_more.dar
 import 'package:icanbefitter/features/nutrition/widgets/history/history_trend_chart.dart';
 import 'package:icanbefitter/features/nutrition/widgets/insights_section.dart';
 import 'package:icanbefitter/features/nutrition/widgets/weekly_chart_card.dart';
+import '../../helpers/large_text.dart';
 
 const _today = '2026-11-25';
 
@@ -435,6 +436,66 @@ void main() {
     expect(find.byType(NutritionHistoryScreen), findsNothing);
     expect(find.text('SEE FULL HISTORY'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the weekly chart card average and target stay inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          weeklyNutritionProvider.overrideWith(_FakeWeekly.new),
+          nutritionHistoryProvider.overrideWithValue(_data(10)),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+              body: SingleChildScrollView(child: NutritionInsightsSection())),
+        ),
+      ));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('insights_header')));
+      await tester.pump();
+    });
+    expect(reports, isEmpty, reason: reports.join('\n'));
+    expect(find.byType(WeeklyChartCard), findsNWidgets(2));
+    expect(find.textContaining('THIS WEEK \u2014 CALORIES'), findsOneWidget);
+    expect(textsPastTheEdge(tester), isEmpty);
+    // the average and the target do not fit side by side: the target is below
+    final avg = find.text('Avg: 0 kcal/day');
+    final target = find.textContaining('Target: ').first;
+    expect(avg, findsOneWidget);
+    expect(tester.getTopLeft(target).dy,
+        greaterThanOrEqualTo(tester.getBottomRight(avg).dy - 0.5));
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the MACRO SPLIT week labels stay inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [nutritionHistoryProvider.overrideWithValue(_data(60))],
+        child: const MaterialApp(home: NutritionHistoryScreen()),
+      ));
+      await tester.pump();
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('history_macro_split')), 300,
+          scrollable: find.descendant(
+              of: find.byKey(const Key('history_list')),
+              matching: find.byType(Scrollable)).first);
+      await tester.pump();
+    });
+    final mine = reportsIn(reports, ['history_sections.dart']);
+    expect(mine, isEmpty, reason: mine.join('\n'));
+    final card = find.byKey(const Key('history_macro_split'));
+    expect(card, findsOneWidget);
+    final labels = find.descendant(of: card, matching: find.textContaining('w/c '));
+    expect(labels, findsNWidgets(2), reason: 'both week labels are still there');
+    for (var i = 0; i < 2; i++) {
+      expect(tester.getBottomRight(labels.at(i)).dx, lessThanOrEqualTo(320));
+    }
+    expect(tester.getBottomRight(card).dx, lessThanOrEqualTo(320));
   });
 }
 

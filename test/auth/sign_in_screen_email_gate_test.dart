@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/auth/screens/sign_in_screen.dart';
+import '../helpers/large_text.dart';
 
 /// Fake notifier that answers the email-registration check directly, with
 /// no real Supabase call, so the runtime email-entry → signIn/signUp
@@ -229,4 +230,25 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+      'large text on a 320-wide phone: the Google sign-in button stays inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authNotifierProvider.overrideWith(() => _FakeAuthNotifier(true)),
+          ],
+          child: const MaterialApp(home: SignInScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+    expect(reports, isEmpty);
+    final label = find.text('Sign in with Google');
+    expect(label, findsOneWidget);
+    expect(tester.getBottomRight(label).dx, lessThanOrEqualTo(320));
+  });
 }

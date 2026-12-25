@@ -39,6 +39,7 @@ import 'package:icanbefitter/shared/widgets/wardroom/ward_button.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/large_text.dart';
 
 class _Sub extends SubscriptionInfoNotifier {
   _Sub(this.pro);
@@ -266,5 +267,31 @@ void main() {
         expect(paywall, findsNothing);
       });
     }
+
+
+    testWidgets(
+        'large text on a 320-wide phone: the paywall price cards keep each price on one line inside the card (scale 1.3)',
+        (tester) async {
+      PurchaseMode.debugOverrideForTests = PurchaseMode.razorpay;
+      useLargeTextPhone(tester, textScale: 1.3);
+      await makeFree(tester);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      slotIsUsed();
+      await tester.tap(find.text('Add photo'));
+      await tester.pumpAndSettle();
+      final reports = await collectOverflows(() async {
+        await tester.tap(goPro);
+        await tester.pumpAndSettle();
+      });
+      final ours = reportsIn(reports, ['paywall_sheet.dart']);
+      expect(ours, isEmpty, reason: ours.join('\n'));
+      expect(paywall, findsOneWidget);
+      expect(find.text('\u20B9'), findsWidgets);
+      for (final e in find.text('\u20B9').evaluate()) {
+        final r = tester.getRect(find.byElementPredicate((x) => x == e));
+        expect(r.right, lessThanOrEqualTo(320));
+      }
+    });
   });
 }

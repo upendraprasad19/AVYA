@@ -301,13 +301,16 @@ class _SubscriptionStatus extends StatelessWidget {
               color: AppColors.accentSoft,
             ),
             alignment: Alignment.center,
-            child: Text(
-              isPro ? 'PRO' : 'FREE',
-              style: AppTypography.mono.copyWith(
-                fontSize: 9,
-                color: AppColors.accent,
-                letterSpacing: 1.5,
-                fontWeight: FontWeight.w700,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                isPro ? 'PRO' : 'FREE',
+                style: AppTypography.mono.copyWith(
+                  fontSize: 9,
+                  color: AppColors.accent,
+                  letterSpacing: 1.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

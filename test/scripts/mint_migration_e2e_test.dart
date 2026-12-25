@@ -64,7 +64,12 @@ class _Fixture {
 
   static final _src = Directory.current.path;
 
-  static _Fixture create(String tag, {int clones = 2}) {
+  /// Built a second time, in a new folder, when a child's exit status was lost
+  /// while it was built: a repeated `git clone` finds its folder filled (OI-528).
+  static _Fixture create(String tag, {int clones = 2}) =>
+      rebuildOnLostStatus(() => _build(tag, clones), what: '_Fixture.create');
+
+  static _Fixture _build(String tag, int clones) {
     final tmp = Directory.systemTemp.createTempSync('mint_mig_${tag}_');
     final remote = '${tmp.path}/remote.git';
     Directory(remote).createSync(recursive: true);

@@ -20,11 +20,16 @@ class WardChip extends StatelessWidget {
     required this.label,
     this.tone = WardChipTone.neutral,
     this.leading,
+    this.wraps = false,
   });
 
   final String label;
   final WardChipTone tone;
   final Widget? leading;
+
+  /// Whether the label takes a second line where it does not fit. For a chip
+  /// that holds a sentence or a name; a status word shrinks instead.
+  final bool wraps;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +69,15 @@ class WardChip extends StatelessWidget {
         break;
     }
 
+    final words = Text(
+      label.toUpperCase(),
+      style: AppTypography.monoXs.copyWith(
+        color: fg,
+        letterSpacing: 1.5,
+        height: 1.1,
+      ),
+    );
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -78,13 +92,13 @@ class WardChip extends StatelessWidget {
             leading!,
             const SizedBox(width: 6),
           ],
-          Text(
-            label.toUpperCase(),
-            style: AppTypography.monoXs.copyWith(
-              color: fg,
-              letterSpacing: 1.5,
-              height: 1.1,
-            ),
+          // A status word stays on one line, as in [WardButton]: with large
+          // text on a narrow phone it shrinks to the room it has instead of
+          // being cut at the edge.
+          Flexible(
+            child: wraps
+                ? words
+                : FittedBox(fit: BoxFit.scaleDown, child: words),
           ),
         ],
       ),

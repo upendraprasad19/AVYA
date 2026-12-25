@@ -6,6 +6,7 @@ import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
 import '../../services/hotel_workout_planner.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'diff_day_header.dart';
 
 /// Diff preview for a `generate_hotel_workout` intent.
 ///
@@ -121,26 +122,18 @@ class _HotelWorkoutDiffState extends State<HotelWorkoutDiff> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                _dayLabel(day.date),
-                style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  day.workoutName,
-                  style: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (day.willSkip)
-                _badge('SKIP (DONE)', AppColors.textSecondary)
-              else if (day.replacing)
-                _badge('REPLACES', AppColors.proGold),
-            ],
+          DiffDayHeader(
+            day: Text(
+              _dayLabel(day.date),
+              style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
+            ),
+            name: day.workoutName,
+            nameStyle: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+            badge: day.willSkip
+                ? _badge('SKIP (DONE)', AppColors.textSecondary)
+                : day.replacing
+                    ? _badge('REPLACES', AppColors.proGold)
+                    : null,
           ),
           const SizedBox(height: 6),
           if (day.willSkip)

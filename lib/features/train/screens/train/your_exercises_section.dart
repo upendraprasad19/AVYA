@@ -40,7 +40,7 @@ extension _YourExercisesSection on _TrainScreenState {
                 );
               }
               return SizedBox(
-                height: 68,
+                height: ownItemsStripHeight(context),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: exercises.length,

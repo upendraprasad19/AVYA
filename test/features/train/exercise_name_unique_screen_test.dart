@@ -16,6 +16,7 @@ import 'package:icanbefitter/features/train/widgets/create_custom_exercise_sheet
 import 'package:icanbefitter/features/train/widgets/picker_chip_hint.dart';
 
 import 'log_exercise/card_harness.dart';
+import '../../helpers/large_text.dart';
 
 const _bench = 'Barbell Bench Press';
 const _row = 'Seated Cable Row';
@@ -494,5 +495,26 @@ void main() {
       expect(find.text(_takenMessage(_row)), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the ADD EXERCISE picker title and + CREATE CUSTOM stay inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await _pumpWithPose(tester);
+      await _openAddPicker(tester);
+    });
+    final ours = reportsIn(reports, ['exercise_picker_sheet.dart']);
+    expect(ours, isEmpty, reason: ours.join('\n'));
+    final title = find.text('ADD EXERCISE');
+    final create = find.text('+ CREATE CUSTOM');
+    expect(title, findsOneWidget);
+    expect(create, findsOneWidget);
+    expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320));
+    expect(tester.getBottomRight(create).dx, lessThanOrEqualTo(320));
+    // the title and the button do not fit on one line: the button is below
+    expect(tester.getTopLeft(create).dy,
+        greaterThanOrEqualTo(tester.getBottomRight(title).dy - 0.5));
   });
 }

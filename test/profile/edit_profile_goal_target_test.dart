@@ -33,6 +33,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthClientOptions, SupabaseClient;
+import '../helpers/large_text.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -512,5 +513,20 @@ void main() {
     await tester.pump();
     expect(textOf(tester, label), '22.33333',
         reason: 'judged by the old value\'s own digits');
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the Edit Profile dropdowns and option rows stay inside the screen (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final reports = await collectOverflows(() async {
+      await boot(tester, _profile());
+      useLargeTextPhone(tester, textScale: 1.3);
+      await tester.pumpAndSettle();
+    });
+    expect(reports, isEmpty, reason: reports.join('\n'));
+    expect(find.widgetWithText(DropdownButtonFormField<String>, 'Goal'),
+        findsOneWidget);
+    expect(textsPastTheEdge(tester), isEmpty);
   });
 }

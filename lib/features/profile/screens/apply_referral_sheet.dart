@@ -100,11 +100,12 @@ class _ApplyReferralSheetState extends ConsumerState<ApplyReferralSheet> {
           children: [
             Row(
               children: [
-                Text(
-                  'Apply Referral Code',
-                  style: AppTypography.titleL.copyWith(fontSize: 20),
+                Expanded(
+                  child: Text(
+                    'Apply Referral Code',
+                    style: AppTypography.titleL.copyWith(fontSize: 20),
+                  ),
                 ),
-                const Spacer(),
                 IconButton(
                   icon: const Icon(Icons.close, color: AppColors.textDim),
                   onPressed: () => Navigator.of(context).pop(false),

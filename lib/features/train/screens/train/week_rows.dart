@@ -197,6 +197,92 @@ extension _WeekRows on _TrainScreenState {
       status = _RowStatus.planned;
     }
 
+    // With large text on a narrow phone the count and the status go under the
+    // name (OI-715): beside it they left it no width and ran past the edge.
+    // Today's IN PROGRESS chip is the longest: on a 320-wide phone it left the
+    // name no width at the normal text size too.
+    final tight = textRoomIsTight(context, needs: inProgress ? 360 : 270);
+    final dayAndName = <Widget>[
+      // Day name
+      ConstrainedBox(
+        constraints: BoxConstraints(
+            minWidth: 36, maxWidth: tight ? double.infinity : 36),
+        child: Text(
+          dayLabel.toUpperCase(),
+          style: AppTypography.monoXs.copyWith(
+            color: restNotDone
+                ? AppColors.textDim.withValues(alpha: 0.5)
+                : AppColors.textDim,
+            letterSpacing: 1.5,
+          ),
+        ),
+      ),
+
+      // Workout name + the ⇄ moved mark (same mark as Home's calendar).
+      // The mark never shrinks; the name takes what is left.
+      Expanded(
+        child: DaySwapNameCell(
+          name: restNotDone ? 'Rest' : day.name,
+          style: (restNotDone
+                  ? AppTypography.bodySm
+                  : AppTypography.h3.copyWith(fontSize: 14))
+              .copyWith(
+            color: restNotDone
+                ? AppColors.textDim.withValues(alpha: 0.5)
+                : AppColors.textPrimary,
+          ),
+          date: day.date != null ? istDateStr(day.date!) : null,
+        ),
+      ),
+
+      // Day-swap trailing control: the ⇅ affordance (Task 24/25), a
+      // fixed 32 dp slot. Skipped for a day with no real calendar
+      // date and when the kill switch is set — see
+      // daySwapRowTrailingSlot's doc comment.
+      ...daySwapRowTrailingSlot(
+          day.date != null ? istDateStr(day.date!) : null),
+    ];
+    final countAndStatus = <Widget>[
+      // Exercise count: at least 30 dp (an empty box for a rest row) so
+      // the ⇅ column and the status column line up; it grows for "12 EX"
+      // and for a large text scale, never shrinks below the text.
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 30),
+        child: restNotDone
+            ? null
+            : Align(
+                alignment: Alignment.centerRight,
+                widthFactor: 1,
+                child: Text(
+                  '${day.exerciseCount} EX',
+                  style: AppTypography.monoXs.copyWith(
+                    color: AppColors.textDim,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+      ),
+      const SizedBox(width: 12),
+
+      // Status indicator
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 78),
+        child: Align(
+          alignment: Alignment.centerRight,
+          widthFactor: 1,
+          child: _buildStatusIndicator(
+            status,
+            isExpanded: (status == _RowStatus.done ||
+                    status == _RowStatus.today ||
+                    restLogged) &&
+                ref.watch(expandedDayProvider) == dayIndex,
+            inProgress: inProgress,
+            restLogged: restLogged,
+          ),
+        ),
+      ),
+    ];
+
     // Today's incomplete workout navigates to active workout;
     // completed days expand inline (W5); future/past show preview; rest days show recovery sheet
     final content = GestureDetector(
@@ -223,8 +309,10 @@ extension _WeekRows on _TrainScreenState {
       child: Opacity(
         opacity: status == _RowStatus.missed ? 0.6 : 1.0,
         child: Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          height: tight ? null : 48,
+          constraints: tight ? const BoxConstraints(minHeight: 48) : null,
+          padding:
+              EdgeInsets.symmetric(horizontal: 14, vertical: tight ? 6 : 0),
           decoration: isToday
               ? const BoxDecoration(
                   border: Border(
@@ -235,86 +323,22 @@ extension _WeekRows on _TrainScreenState {
                   ),
                 )
               : null,
-          child: Row(
-            children: [
-              // Day name
-              SizedBox(
-                width: 36,
-                child: Text(
-                  dayLabel.toUpperCase(),
-                  style: AppTypography.monoXs.copyWith(
-                    color: restNotDone
-                        ? AppColors.textDim.withValues(alpha: 0.5)
-                        : AppColors.textDim,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-              ),
-
-              // Workout name + the ⇄ moved mark (same mark as Home's calendar).
-              // The mark never shrinks; the name takes what is left.
-              Expanded(
-                child: DaySwapNameCell(
-                  name: restNotDone ? 'Rest' : day.name,
-                  style: (restNotDone
-                          ? AppTypography.bodySm
-                          : AppTypography.h3.copyWith(fontSize: 14))
-                      .copyWith(
-                    color: restNotDone
-                        ? AppColors.textDim.withValues(alpha: 0.5)
-                        : AppColors.textPrimary,
-                  ),
-                  date: day.date != null ? istDateStr(day.date!) : null,
-                ),
-              ),
-
-              // Day-swap trailing control: the ⇅ affordance (Task 24/25), a
-              // fixed 32 dp slot. Skipped for a day with no real calendar
-              // date and when the kill switch is set — see
-              // daySwapRowTrailingSlot's doc comment.
-              ...daySwapRowTrailingSlot(
-                  day.date != null ? istDateStr(day.date!) : null),
-
-              // Exercise count: at least 30 dp (an empty box for a rest row) so
-              // the ⇅ column and the status column line up; it grows for "12 EX"
-              // and for a large text scale, never shrinks below the text.
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 30),
-                child: restNotDone
-                    ? null
-                    : Align(
-                        alignment: Alignment.centerRight,
-                        widthFactor: 1,
-                        child: Text(
-                          '${day.exerciseCount} EX',
-                          style: AppTypography.monoXs.copyWith(
-                            color: AppColors.textDim,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
+          child: tight
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Row(children: dayAndName),
+                    if (!restNotDone || restLogged)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: countAndStatus),
                       ),
-              ),
-              const SizedBox(width: 12),
-
-              // Status indicator
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 78),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  widthFactor: 1,
-                  child: _buildStatusIndicator(
-                    status,
-                    isExpanded: (status == _RowStatus.done ||
-                            status == _RowStatus.today ||
-                            restLogged) &&
-                        ref.watch(expandedDayProvider) == dayIndex,
-                    inProgress: inProgress,
-                    restLogged: restLogged,
-                  ),
-                ),
-              ),
-            ],
-          ),
+                  ],
+                )
+              : Row(children: [...dayAndName, ...countAndStatus]),
         ),
       ),
     );

@@ -168,40 +168,40 @@ class _PopulatedSlotCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Top row: eyebrow · time · kcal
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                label,
-                style: AppTypography.mono.copyWith(
-                  fontSize: 10,
-                  color: AppColors.accent,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (earliest != null) ...[
-                const SizedBox(width: 10),
+          WardTwoEnds(
+            gap: 4,
+            start: Wrap(
+              spacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
                 Text(
-                  '\u00B7 ${_formatTime(earliest)}',
-                  style: AppTypography.monoXs.copyWith(
-                    fontSize: 9,
-                    color: AppColors.textGhost,
+                  label,
+                  style: AppTypography.mono.copyWith(
+                    fontSize: 10,
+                    color: AppColors.accent,
+                    letterSpacing: 2,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (earliest != null)
+                  Text(
+                    '\u00B7 ${_formatTime(earliest)}',
+                    style: AppTypography.monoXs.copyWith(
+                      fontSize: 9,
+                      color: AppColors.textGhost,
+                    ),
+                  ),
               ],
-              const Spacer(),
-              Text(
-                '$totalKcal kcal',
-                style: AppTypography.mono.copyWith(
-                  fontSize: 12,
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+            ),
+            end: Text(
+              '$totalKcal kcal',
+              style: AppTypography.mono.copyWith(
+                fontSize: 12,
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 8),
           // Items joined by ` · ` — tap any item for edit, swipe for delete.
@@ -416,41 +416,41 @@ class _EmptySlotCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               // Top row: eyebrow (+ planned kcal) · + LOG
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    label,
-                    style: AppTypography.mono.copyWith(
-                      fontSize: 10,
-                      color: AppColors.textMute,
-                      letterSpacing: 2,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (hasPlan) ...[
-                    const SizedBox(width: 10),
+              WardTwoEnds(
+                gap: 4,
+                start: Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
                     Text(
-                      '\u00B7 ~${planned!.calories.round()} kcal',
-                      style: AppTypography.monoXs.copyWith(
-                        fontSize: 9,
-                        color: AppColors.textGhost,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                      label,
+                      style: AppTypography.mono.copyWith(
+                        fontSize: 10,
+                        color: AppColors.textMute,
+                        letterSpacing: 2,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (hasPlan)
+                      Text(
+                        '\u00B7 ~${planned!.calories.round()} kcal',
+                        style: AppTypography.monoXs.copyWith(
+                          fontSize: 9,
+                          color: AppColors.textGhost,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                   ],
-                  const Spacer(),
-                  Text(
-                    '+ LOG',
-                    style: AppTypography.mono.copyWith(
-                      fontSize: 10,
-                      color: AppColors.accent,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2,
-                    ),
+                ),
+                end: Text(
+                  '+ LOG',
+                  style: AppTypography.mono.copyWith(
+                    fontSize: 10,
+                    color: AppColors.accent,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2,
                   ),
-                ],
+                ),
               ),
               if (hasPlan) ...[
                 const SizedBox(height: 8),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/repositories/plan_generator.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -152,41 +153,8 @@ class Phase2PreviewCard extends StatelessWidget {
           // closure boundaries).
           if (previewDays != null && previewDays.isNotEmpty) ...[
             for (final entry in previewDays.asMap().entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: AppColors.accent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Day ${entry.key + 1}: ${entry.value.title}',
-                      style: AppTypography.h3.copyWith(fontSize: 13),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ImageFiltered(
-                        imageFilter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                        child: Text(
-                          entry.value.exercises.isNotEmpty
-                              ? entry.value.exercises
-                              : 'Exercises personalised to you...',
-                          style: AppTypography.bodySm.copyWith(
-                            color: AppColors.textDim,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _previewDay(context, entry.key + 1, entry.value.title,
+                  entry.value.exercises),
           ]
           else
             // Defensive fallback when generateV4 throws — single
@@ -198,6 +166,57 @@ class Phase2PreviewCard extends StatelessWidget {
                 fontStyle: FontStyle.italic,
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  /// "Day 1: Push" and, blurred beside it, the first exercises. With large
+  /// system text on a narrow phone they go under the name, which then wraps
+  /// (OI-715).
+  Widget _previewDay(
+      BuildContext context, int number, String title, String exercises) {
+    final name = Text(
+      'Day $number: $title',
+      style: AppTypography.h3.copyWith(fontSize: 13),
+    );
+    final teaser = ImageFiltered(
+      imageFilter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+      child: Text(
+        exercises.isNotEmpty
+            ? exercises
+            : 'Exercises personalised to you...',
+        style: AppTypography.bodySm.copyWith(
+          color: AppColors.textDim,
+        ),
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: AppColors.accent,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (textRoomIsTight(context))
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [name, teaser],
+              ),
+            )
+          else ...[
+            name,
+            const SizedBox(width: 8),
+            Expanded(child: teaser),
+          ],
         ],
       ),
     );

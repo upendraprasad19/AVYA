@@ -110,14 +110,18 @@ class QuickActionButton extends StatelessWidget {
                       color: iconColor,
                     ),
                     const SizedBox(height: 5),
-                    Text(
-                      (isRest ? 'REST' : label).toUpperCase(),
-                      style: AppTypography.monoXs.copyWith(
-                        color: labelColor,
-                        letterSpacing: 1.8,
-                        height: 1.0,
+                    // One word: with large text it shrinks to the button.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        (isRest ? 'REST' : label).toUpperCase(),
+                        style: AppTypography.monoXs.copyWith(
+                          color: labelColor,
+                          letterSpacing: 1.8,
+                          height: 1.0,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),

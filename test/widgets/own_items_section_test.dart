@@ -647,4 +647,22 @@ void main() {
       }
     }
   });
+
+  testWidgets('ownItemsStripHeight is 68 at the normal text size and 114 at double',
+      (tester) async {
+    Future<double> heightAt(double scale) async {
+      late double h;
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+        child: Builder(builder: (context) {
+          h = ownItemsStripHeight(context);
+          return const SizedBox();
+        }),
+      ));
+      return h;
+    }
+
+    expect(await heightAt(1.0), 68);
+    expect(await heightAt(2.0), 114);
+  });
 }

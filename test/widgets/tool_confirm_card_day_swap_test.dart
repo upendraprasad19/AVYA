@@ -28,6 +28,7 @@ import 'package:icanbefitter/features/ai_coach/widgets/tool_confirm_card.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/large_text.dart';
 
 /// Renders every AppTypography style ToolConfirmCard uses, so GoogleFonts
 /// caches them (DM Sans w400 via `body`/`bodyM`, w600 via `titleS`) before
@@ -169,5 +170,34 @@ void main() {
         find.textContaining('Heads-up: this leaves Wed, Thu and Fri as rest days in a row.'),
         findsOneWidget);
     await tester.runAsync(tearDownHive);
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the coach card title stays inside the card (scale 1.3)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.3);
+    final intent = ToolIntent(
+      id: 'i2',
+      type: 'schedule_template',
+      payload: const {},
+      confirmationClass: ConfirmationClass.reviewable,
+      previewSummary: 'Put Upper A on Monday',
+      createdAt: DateTime.now(),
+    );
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(body: ToolConfirmCard(intent: intent)),
+        ),
+      ));
+      await tester.pump();
+    });
+    final mine = reportsIn(reports, ['tool_confirm_card.dart']);
+    expect(mine, isEmpty, reason: mine.join('\n'));
+    final title = find.text('SCHEDULE TEMPLATE');
+    expect(title, findsOneWidget, reason: 'the title is still there');
+    expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320 - 16));
+    expect(find.text('APPLY'), findsOneWidget);
+    expect(tester.getBottomRight(find.text('APPLY')).dx, lessThanOrEqualTo(320));
   });
 }

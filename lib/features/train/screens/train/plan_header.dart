@@ -60,51 +60,45 @@ extension _PlanHeader on _TrainScreenState {
           ),
           const SizedBox(height: 6),
           // ROW 2 — title (32sp standardized) + streak right
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                // Obs 2 (2026-06-02) — phase names vary in length
-                // ("Foundation" → "Intensification" → "Deployment 13"); a
-                // fixed 32sp + maxLines:1 + ellipsis clipped the longer ones
-                // ("Intensificati…"). FittedBox(scaleDown) shrinks the title to
-                // fit the available width instead of truncating, so the full
-                // name is always readable. left-aligned to keep the eyebrow
-                // baseline.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    plan.phaseName,
-                    style: AppTypography.h1.copyWith(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                      letterSpacing: -0.3,
-                      height: 1.05,
-                    ),
-                    maxLines: 1,
-                    softWrap: false,
-                  ),
+          WardTitleWithBadge(
+            // Obs 2 (2026-06-02) — phase names vary in length
+            // ("Foundation" → "Intensification" → "Deployment 13"); a
+            // fixed 32sp + maxLines:1 + ellipsis clipped the longer ones
+            // ("Intensificati…"). FittedBox(scaleDown) shrinks the title to
+            // fit the available width instead of truncating, so the full
+            // name is always readable. left-aligned to keep the eyebrow
+            // baseline.
+            title: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                plan.phaseName,
+                style: AppTypography.h1.copyWith(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                  letterSpacing: -0.3,
+                  height: 1.05,
                 ),
+                maxLines: 1,
+                softWrap: false,
               ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                // H-2 sibling (audit-2026-05-11) — read the reactive
-                // subscription provider rather than the cached snapshot.
-                // Same stale-pro class as `onSelect` above.
-                onTap: () => StreakExplainerSheet.show(
-                  context,
-                  freezesAvailable: ref.read(streakFreezeProvider),
-                  isPro: ref.read(subscriptionInfoProvider).isPro,
-                ),
-                child: WardStatusStrip(
-                  streakDays: ref.watch(streakProvider),
-                  freezesAvailable: ref.watch(streakFreezeProvider),
-                  freezesMax: ref.watch(streakFreezeMaxProvider),
-                ),
+            ),
+            badge: GestureDetector(
+              // H-2 sibling (audit-2026-05-11) — read the reactive
+              // subscription provider rather than the cached snapshot.
+              // Same stale-pro class as `onSelect` above.
+              onTap: () => StreakExplainerSheet.show(
+                context,
+                freezesAvailable: ref.read(streakFreezeProvider),
+                isPro: ref.read(subscriptionInfoProvider).isPro,
               ),
-            ],
+              child: WardStatusStrip(
+                streakDays: ref.watch(streakProvider),
+                freezesAvailable: ref.watch(streakFreezeProvider),
+                freezesMax: ref.watch(streakFreezeMaxProvider),
+              ),
+            ),
           ),
           // HOLDING · Hn pill — the hold week's identity, replacing the week
           // counter the eyebrow drops while holding.

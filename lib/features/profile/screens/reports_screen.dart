@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
@@ -265,7 +267,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       // 568-608): back / Seal badge / share + dispatch range + Fraunces
       // title. Double gold rule bottom.
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(140),
+        // Two lines of text stand in it: it grows with the system text.
+        preferredSize: Size.fromHeight(
+            140 + 40 * math.max(0.0, smallTextScale(context) - 1)),
         child: Container(
           decoration: const BoxDecoration(color: AppColors.bg),
           child: SafeArea(
@@ -278,45 +282,36 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       const EdgeInsets.fromLTRB(18, 14, 18, 8),
                   child: Row(
                     children: [
-                      GestureDetector(
-                        onTap: () => context.go('/profile'),
-                        behavior: HitTestBehavior.opaque,
-                        child: Text(
-                          '\u2190 BACK',
-                          style: AppTypography.mono.copyWith(
-                            fontSize: 11,
-                            color: AppColors.textDim,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 2,
+                      // The seal stands in the middle between two halves of
+                      // the same width; BACK stays on one line and shrinks when
+                      // its half is too narrow (OI-715).
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: GestureDetector(
+                            onTap: () => context.go('/profile'),
+                            behavior: HitTestBehavior.opaque,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '\u2190 BACK',
+                                style: AppTypography.mono.copyWith(
+                                  fontSize: 11,
+                                  color: AppColors.textDim,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 2,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                      const Spacer(),
                       const WardSealBadge(
                         label: 'REPORT',
                         subline: 'W\u00B72026',
                         variant: WardSealVariant.report,
                       ),
                       const Spacer(),
-                      // F41 \u2014 the gold "SHARE" header label was a dead
-                      // affordance (styled like a button but had no onTap).
-                      // Removed the tappable-looking text. An invisible mirror of the
-                      // BACK label keeps the seal optically centred between
-                      // the two Spacers.
-                      Visibility(
-                        visible: false,
-                        maintainSize: true,
-                        maintainAnimation: true,
-                        maintainState: true,
-                        child: Text(
-                          '\u2190 BACK',
-                          style: AppTypography.mono.copyWith(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -473,23 +468,28 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         children: [
           Text('This Week', style: AppTypography.titleS),
           const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _summaryItem(
-                  'Workouts', '$thisWeekWorkouts', AppColors.accent),
-              _summaryItem(
-                  // currentStreak is the live DAY walk-back (same as Home's
-                  // "N DAYS"); was mislabeled 'w' (weeks). APK +34 obs 5.2.
-                  'Streak', '${stats.currentStreak}d', AppColors.orange),
-              _summaryItem(
-                'Weight',
-                stats.currentWeight > 0
-                    ? stats.currentWeight.toStringAsFixed(1)
-                    : '--',
-                AppColors.green,
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceAround,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 10,
+              children: [
+                _summaryItem(
+                    'Workouts', '$thisWeekWorkouts', AppColors.accent),
+                _summaryItem(
+                    // currentStreak is the live DAY walk-back (same as Home's
+                    // "N DAYS"); was mislabeled 'w' (weeks). APK +34 obs 5.2.
+                    'Streak', '${stats.currentStreak}d', AppColors.orange),
+                _summaryItem(
+                  'Weight',
+                  stats.currentWeight > 0
+                      ? stats.currentWeight.toStringAsFixed(1)
+                      : '--',
+                  AppColors.green,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -541,7 +541,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       // i weeks back (OI-644: it read '3w ago' for 2).
                       : '${i}w ago';
               return _barColumn(
-                label: label,
+                // With large text on a narrow phone every label takes two
+                // lines, so the four fit and the bars stay on one line.
+                label: textRoomIsTight(context)
+                    ? label.replaceFirst(' ', '\n')
+                    : label,
                 value: weekCounts[i],
                 maxValue: maxBar,
               );
@@ -620,7 +624,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               const Icon(Icons.auto_awesome,
                   color: AppColors.proGold, size: 18),
               const SizedBox(width: 8),
-              Text(WardroomCopy.reportCardTitle, style: AppTypography.titleS),
+              Flexible(
+                child: Text(WardroomCopy.reportCardTitle,
+                    style: AppTypography.titleS),
+              ),
               const SizedBox(width: 8),
               const ProBadge(scale: 0.8),
             ],
@@ -833,30 +840,35 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               children: [
                 Text('Workout Summary', style: AppTypography.titleS),
                 const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _summaryItem(
-                      'Days',
-                      '${workoutSummary['days_trained']}',
-                      AppColors.accent,
-                    ),
-                    _summaryItem(
-                      'Sets',
-                      '${workoutSummary['total_sets']}',
-                      AppColors.blue,
-                    ),
-                    _summaryItem(
-                      'PRs',
-                      '${workoutSummary['prs_hit']}',
-                      AppColors.proGold,
-                    ),
-                    _summaryItem(
-                      'RPE',
-                      '${workoutSummary['avg_rpe']}',
-                      AppColors.orange,
-                    ),
-                  ],
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceAround,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: 10,
+                    children: [
+                      _summaryItem(
+                        'Days',
+                        '${workoutSummary['days_trained']}',
+                        AppColors.accent,
+                      ),
+                      _summaryItem(
+                        'Sets',
+                        '${workoutSummary['total_sets']}',
+                        AppColors.blue,
+                      ),
+                      _summaryItem(
+                        'PRs',
+                        '${workoutSummary['prs_hit']}',
+                        AppColors.proGold,
+                      ),
+                      _summaryItem(
+                        'RPE',
+                        '${workoutSummary['avg_rpe']}',
+                        AppColors.orange,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -949,7 +961,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             children: [
               Icon(icon, color: iconColor, size: 16),
               const SizedBox(width: 8),
-              Text(title, style: AppTypography.titleS),
+              Expanded(child: Text(title, style: AppTypography.titleS)),
             ],
           ),
           const SizedBox(height: 10),

@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// The parts of an "own items" section that every tab draws the same way:
@@ -22,6 +23,12 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 /// action are joined with it so that a line breaks BEFORE the action, never
 /// inside it.
 final String _noBreakSpace = String.fromCharCode(0xA0);
+
+/// The height of the strip of item chips: 68 at the normal text size, of which
+/// 46 is the chip's two lines of text, so it grows with the system text size
+/// and the second line is never cut.
+double ownItemsStripHeight(BuildContext context) =>
+    22 + 46 * smallTextScale(context);
 
 /// The header of an own-items section: a mono title on the left and one gold
 /// pill on the right. When the two do not fit (a narrow phone with very large

@@ -288,7 +288,9 @@ class _SnapshotTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
                       children: [
                         Text(
                           src,
@@ -297,8 +299,7 @@ class _SnapshotTile extends StatelessWidget {
                             letterSpacing: 1.6,
                           ),
                         ),
-                        if (isBaseline) ...[
-                          const SizedBox(width: 8),
+                        if (isBaseline)
                           Text(
                             'BASELINE',
                             style: AppTypography.monoXs.copyWith(
@@ -306,7 +307,6 @@ class _SnapshotTile extends StatelessWidget {
                               letterSpacing: 1.6,
                             ),
                           ),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 4),

@@ -41,9 +41,18 @@ String _fileUri(String path) => 'file:///${path.replaceAll('\\', '/')}';
 /// Builds a throwaway bare remote + a primary clone with safe_push.sh copied
 /// in, and returns their paths. Aborts loudly if GIT_* scrubbing failed and the
 /// "throwaway" repo actually resolved to the real one -- see the header.
-({String remote, String primary}) _setupRepo(Directory tmp, String srcRoot) {
+///
+/// Built a second time when a child's exit status was lost while it was built: a
+/// repeated `git clone` finds its folder filled (OI-528).
+({String remote, String primary}) _setupRepo(Directory tmp, String srcRoot) =>
+    rebuildOnLostStatus(() => _buildRepo(tmp, srcRoot), what: '_setupRepo');
+
+({String remote, String primary}) _buildRepo(Directory tmp, String srcRoot) {
   final remote = '${tmp.path}/remote.git';
   final primary = '${tmp.path}/primary';
+  for (final d in [Directory(remote), Directory(primary)]) {
+    if (d.existsSync()) d.deleteSync(recursive: true);
+  }
 
   Directory(remote).createSync(recursive: true);
   expect(_run('git', ['init', '-q', '--bare', '-b', 'main', '.'], remote).exitCode, 0);

@@ -50,7 +50,7 @@ void main() {
     }
   }
 
-  setUpAll(() {
+  void build() {
     tmp = Directory.systemTemp.createTempSync('safe_merge_e2e_');
     remote = '${tmp.path}/remote.git';
     primary = '${tmp.path}/primary';
@@ -84,7 +84,11 @@ void main() {
     expect(_run('git', ['push', '-q', '-u', 'origin', 'main'], primary)
         .exitCode, 0,
         reason: 'setup: seeding the bare remote must succeed');
-  });
+  }
+
+  // Built a second time, in a new folder, when a child's exit status was lost
+  // while it was built: a repeated `git clone` finds its folder filled (OI-528).
+  setUpAll(() => rebuildOnLostStatus(build, what: 'safe_merge setUpAll'));
 
   tearDownAll(() {
     try {

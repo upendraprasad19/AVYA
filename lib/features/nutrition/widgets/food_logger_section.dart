@@ -512,22 +512,23 @@ class _ListeningLine extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          ValueListenableBuilder<Duration>(
-            valueListenable: controller.elapsed,
-            builder: (context, elapsed, _) {
-              final secs = elapsed.inSeconds;
-              final clock =
-                  '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';
-              return Text(
-                '${SpeechInputCopy.listening} $clock',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.textDim,
-                  letterSpacing: 1.2,
-                ),
-              );
-            },
+          Expanded(
+            child: ValueListenableBuilder<Duration>(
+              valueListenable: controller.elapsed,
+              builder: (context, elapsed, _) {
+                final secs = elapsed.inSeconds;
+                final clock =
+                    '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';
+                return Text(
+                  '${SpeechInputCopy.listening} $clock',
+                  style: AppTypography.monoXs.copyWith(
+                    color: AppColors.textDim,
+                    letterSpacing: 1.2,
+                  ),
+                );
+              },
+            ),
           ),
-          const Spacer(),
           Semantics(
             button: true,
             label: SpeechInputCopy.semanticsCancel,

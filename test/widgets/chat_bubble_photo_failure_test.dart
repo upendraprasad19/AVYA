@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/chat_bubble.dart';
+import '../helpers/large_text.dart';
 
 /// Bug 913261 (2026-05-16) — chat bubble must render an explicit
 /// "PHOTO FAILED — Tap to retry" tile in any of three scenarios:
@@ -177,5 +178,32 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the PHOTO FAILED tile stays inside its box (scale 1.5)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.5);
+    final reports = await collectOverflows(() async {
+      await tester.pumpWidget(wrap(
+        const ChatBubble(
+          text: 'Analyse this photo',
+          isUser: true,
+          mediaUrl: 'https://example.com/x.jpg',
+          mediaType: 'image',
+          mediaFailed: true,
+        ),
+      ));
+      await tester.pump();
+    });
+    expect(reports, isEmpty);
+    expect(find.text('PHOTO FAILED'), findsOneWidget);
+    expect(find.text('Tap to retry'), findsOneWidget);
+    expect(tester.getBottomRight(find.text('Tap to retry')).dx, lessThanOrEqualTo(320));
+    // the words stay inside the 120 x 120 tile
+    final tile = tester.getRect(find.ancestor(
+        of: find.text('PHOTO FAILED'), matching: find.byType(Container)).first);
+    expect(tester.getBottomRight(find.text('Tap to retry')).dy,
+        lessThanOrEqualTo(tile.bottom));
   });
 }

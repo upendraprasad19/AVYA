@@ -51,5 +51,9 @@ void main() {
 
   test('Home header renders streak via WardStatusStrip in a Padding row', () {
     expect(src.contains('WardStatusStrip('), isTrue);
+    // With large text it goes under the greeting (OI-715). No test can draw the
+    // whole of Home; the line itself is held by
+    // test/widgets/large_text_shared_lines_test.dart.
+    expect(src.contains('child: WardTitleWithBadge('), isTrue);
   });
 }

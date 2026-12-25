@@ -19,6 +19,7 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dar
 import 'package:icanbefitter/features/nutrition/widgets/food_logger_section.dart';
 
 import '../helpers/fake_speech_engine.dart';
+import '../helpers/large_text.dart';
 
 class _RecordingBreakdown extends AiBreakdownNotifier {
   final List<String> calls = <String>[];
@@ -605,5 +606,31 @@ void main() {
       expect(out.clearField, isFalse);
       expect(out.count, isFalse);
     });
+  });
+
+  testWidgets(
+      'large text on a 320-wide phone: the LISTENING line and CANCEL stay inside the screen (scale 1.6)',
+      (tester) async {
+    useLargeTextPhone(tester, textScale: 1.6);
+    final rig = _Rig();
+    final reports = await collectOverflows(() async {
+      await rig.pump(tester);
+      await _startListening(tester);
+      await tester.pump(const Duration(seconds: 1));
+    });
+    final mine = reportsIn(reports, ['food_logger_section.dart']);
+    expect(mine, isEmpty, reason: mine.join('\n'));
+    final line = find.textContaining('LISTENING');
+    expect(line, findsOneWidget, reason: 'the words are still there');
+    expect(tester.getBottomRight(line).dx, lessThanOrEqualTo(320));
+    final cancel = find.text('CANCEL');
+    expect(cancel, findsOneWidget);
+    expect(tester.getBottomRight(cancel).dx, lessThanOrEqualTo(320));
+    expect(tester.getBottomRight(line).dx,
+        lessThanOrEqualTo(tester.getTopLeft(cancel).dx + 0.5),
+        reason: 'the line ends before CANCEL starts');
+    await tester.tap(find.byIcon(Icons.stop));
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.pumpWidget(const SizedBox());
   });
 }
