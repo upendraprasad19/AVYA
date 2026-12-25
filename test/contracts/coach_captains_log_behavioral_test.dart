@@ -407,9 +407,6 @@ void main() {
       reports.clear();
       ErrorTelemetry.debugOnRecordNonFatalForTests =
           (e, st, {required reason, extra}) => reports.add(reason);
-      // On for everyone, with nothing set anywhere.
-      expect(HiveService.instance.configBox.get('enable_coach_athlete_state'),
-          isNull);
     });
 
     tearDown(() async {
@@ -635,13 +632,38 @@ void main() {
       expect(sentLog((await turn(container())).single), _wanted());
     });
 
-    test('a log that throws costs the log, not the message; one report', () async {
-      log = () => throw StateError('test');
+    test('a log that throws costs the log, not the message; one report, without '
+        'the words of the error', () async {
+      final texts = <String>[];
+      ErrorTelemetry.debugOnRecordNonFatalForTests =
+          (e, st, {required reason, extra}) {
+        reports.add(reason);
+        texts.add('$e');
+      };
+      log = () => throw const FormatException('bad number', 'Poha with peanuts');
       for (var i = 0; i < 2; i++) {
         final call = (await turn(container())).single;
         expect(call.context, call.bare);
       }
       expect(reports, ['coach_captains_log']);
+      expect(texts.single, contains('coach_captains_log'));
+      expect(texts.single, isNot(contains('Poha')));
+    });
+
+    test('another account signed in while the session was refreshed: nothing is '
+        'sent again', () async {
+      const other = '7a1b2c3d-1111-2222-3333-444444444444';
+      SendMessageNotifier.refreshSessionOverride = () async {
+        HiveUserSession.debugCurrentUidResolverForTests = () => other;
+        await HiveUserSession.openForUser(other);
+      };
+      final c = container();
+      final f = c.read(sendMessageProvider.notifier).send('my knee hurts');
+      await untilCalls(1);
+      ai.calls.single.done.completeError(Exception('401 unauthorized'));
+      await f;
+      expect(HiveUserSession.currentOwnerFullId, other);
+      expect(ai.calls, hasLength(1));
     });
 
     test('the re-send after a refreshed session carries it too', () async {
@@ -840,6 +862,27 @@ void main() {
         fullChange: ProposalCopy.n4Change,
         askLabel: ProposalCopy.n4Ask,
       );
+      final shorter = Proposal(
+        code: ProposalCode.t2,
+        key: 't2:40',
+        reason: ProposalCopy.t2Reason(10, planned: 180, done: 150),
+        fullChange: ProposalCopy.t2Change(from: 60, to: 40),
+        askLabel: ProposalCopy.t2Ask(40),
+      );
+      final liftLast = Proposal(
+        code: ProposalCode.t4,
+        key: 't4:leg press',
+        reason: ProposalCopy.t4Reason('Leg Press', 8, swaps: 4, done: 0),
+        fullChange: ProposalCopy.t4Change('Leg Press', versions: false),
+        askLabel: ProposalCopy.t4Ask,
+      );
+      final protein = Proposal(
+        code: ProposalCode.n3,
+        key: 'n3:breakfast',
+        reason: ProposalCopy.n3Reason('breakfast', 12),
+        fullChange: ProposalCopy.n3Change('breakfast', insteadOf: 'lunch'),
+        askLabel: ProposalCopy.n3Ask,
+      );
       final first = Proposal(
         code: ProposalCode.n2,
         key: _calories.key,
@@ -868,12 +911,43 @@ void main() {
         ),
         ExitState.none: (null, _full, true),
         ExitState.noBurn: (null, without(CaptainsLogKind.dailyBurn), true),
+        ExitState.thin: (null, without(CaptainsLogKind.dailyBurn), true),
+        ExitState.sixteen: (null, without(CaptainsLogKind.dailyBurn), true),
+        ExitState.shorter: (shorter, _full, true),
+        ExitState.liftLast: (liftLast, _full, true),
+        ExitState.protein: (protein, _full, true),
+        ExitState.noFoods: (null, without(CaptainsLogKind.favouriteFoods), true),
       };
+      // Who asks, where it is not the grown man of 82 kg.
+      final who = <ExitState, Map<String, Object>>{
+        ExitState.thin: {'current_weight_kg': 54.0, 'target_weight_kg': 52.0},
+        ExitState.sixteen: {
+          'date_of_birth': '${DateTime.now().year - 16}-01-01',
+          'current_weight_kg': 62.0,
+          'target_weight_kg': 58.0,
+        },
+      };
+
+      test('each pattern of a wrong answer is needed for one of the samples', () {
+        final needed = <String>{
+          for (final q in kExitQuestions)
+            for (final sample in [q.bad, ...q.alsoBad])
+              if ([
+                for (final r in q.wrong)
+                  if (RegExp(r, caseSensitive: false).hasMatch(sample)) r,
+              ]
+                  case [final only])
+                only,
+        };
+        expect({for (final q in kExitQuestions) ...q.wrong}.difference(needed),
+            isEmpty);
+      });
+
 
       test('each request holds what its question is about, and each answer can '
           'be judged', () async {
         final hive = HiveService.instance;
-        await hive.userBox.put('profile', {
+        final profile = {
           ...?(hive.userBox.get('profile') as Map?),
           'date_of_birth': '1996-01-01',
           'gender': 'male',
@@ -883,7 +957,7 @@ void main() {
           'primary_goal': 'lose_fat',
           'days_per_week': 3,
           'tdee': 2600,
-        });
+        };
         final rows = eightWeeks();
         await hive.nutritionBox.putAll(rows.food);
         await hive.workoutBox.putAll(rows.workouts);
@@ -906,12 +980,15 @@ void main() {
         final requests = <Map<String, Object?>>[];
         for (final q in kExitQuestions) {
           expect(q.problemsOf(q.good), isEmpty, reason: q.id);
-          expect(q.problemsOf(q.bad), isNotEmpty, reason: q.id);
+          for (final bad in [q.bad, ...q.alsoBad]) {
+            expect(q.problemsOf(bad), isNotEmpty, reason: '${q.id}: $bad');
+          }
           expect(q.said.length.isEven, isTrue, reason: q.id);
           final (suggestion, known, pro) = states[q.state]!;
           // Each question alone: no message before it, and none counted.
           await hive.coachBox.clear();
           await hive.userBox.delete('msg_count_${istDateStr(DateTime.now())}');
+          await hive.userBox.put('profile', {...profile, ...?who[q.state]});
           log = () => known;
           open = () => [?suggestion];
           final call =
@@ -922,6 +999,9 @@ void main() {
               reason: q.id);
           expect(sent['captains_log'], coachBlockOf(known), reason: q.id);
           expect((sent['profile'] as Map)['tdee'], 2600);
+          expect((sent['profile'] as Map)['current_weight_kg'],
+              who[q.state]?['current_weight_kg'] ?? 82.0,
+              reason: q.id);
           expect(jsonEncode(sent['week_lookahead']), contains('Upper A'));
           requests.add({
             'id': q.id,

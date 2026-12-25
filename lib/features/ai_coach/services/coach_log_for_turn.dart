@@ -46,9 +46,13 @@ T? _forTurn<T>(Ref ref, String name, T? Function() read) {
     if (!SyncService.instance.ownLogsBackForCurrentUser) return null;
     return read();
   } catch (e, st) {
-    debugPrint('[$name] $e');
+    // An error raised over food and lift names can hold them: its kind goes out,
+    // not its text.
+    if (kDebugMode) debugPrint('[$name] $e');
     if (_reported.add(name)) {
-      unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: name));
+      unawaited(ErrorTelemetry.recordNonFatal(
+          StateError('$name: ${e.runtimeType}'), st,
+          reason: name));
     }
     return null;
   }
