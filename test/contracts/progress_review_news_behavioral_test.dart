@@ -25,7 +25,6 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/progress_review_inputs_provider.dart';
 import 'package:icanbefitter/features/profile/providers/progress_review_news_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_review_repository.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/free_review_window.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_answer.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_findings.dart';
@@ -143,7 +142,6 @@ void main() {
       HiveUserSession.debugCurrentUidResolverForTests =
           () => HiveUserSession.currentOwnerFullId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      await CaptainsLogFlag.debugSet(true);
       await ProgressReviewFlag.debugSet(true);
       server = _Server();
       c = ProviderContainer(overrides: [
@@ -325,6 +323,8 @@ void main() {
         () => ProgressReviewFlag.debugSet(false),
         () async =>
             SyncService.instance.debugSetRestoreSettledUserIdForTest(null),
+        () async => SyncService.instance
+            .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false),
       ]) {
         await ProgressReviewFlag.debugSet(true);
         SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
@@ -337,7 +337,7 @@ void main() {
         expect(stored(), isNull);
         expect(c.read(progressReviewNewsProvider), isFalse);
       }
-      expect(server.asked, hasLength(2));
+      expect(server.asked, hasLength(3));
     });
 
     test('not enough, a part that failed, a flag of the phone: nobody is asked; '
@@ -397,14 +397,12 @@ void main() {
         c.read(token.notifier).set(kTestUserId);
         await HiveUserSession.openForUser(kTestUserId);
         // A change of account clears the switches and the restore marker.
-        await CaptainsLogFlag.debugSet(true);
         await ProgressReviewFlag.debugSet(true);
         SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
         c.invalidate(progressReviewNewsProvider);
         final look = c.read(progressReviewNewsProvider.notifier).check();
         if (next == _other) {
           await HiveUserSession.openForUser(_other);
-          await CaptainsLogFlag.debugSet(true);
           await ProgressReviewFlag.debugSet(true);
           SyncService.instance.debugSetRestoreSettledUserIdForTest(_other);
         }
@@ -457,7 +455,6 @@ void main() {
       c.read(token.notifier).set(kTestUserId);
       expect(c.read(progressReviewNewsProvider), isFalse);
       await HiveUserSession.openForUser(_other);
-      await CaptainsLogFlag.debugSet(true);
       await ProgressReviewFlag.debugSet(true);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(_other);
       const told = {'for': 'free_lifetime', 'on': '2026-12-24'};
@@ -575,6 +572,10 @@ void main() {
       home.read(tick.notifier).back();
       await tester.pump();
       expect(looks.count, 3);
+      // a start without a network: the restore gave up, no other tick follows
+      SyncService.instance.restoreGaveUpTick.value++;
+      await tester.pump(const Duration(milliseconds: 1)); // riverpod's zero timer
+      expect(looks.count, 4);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   });

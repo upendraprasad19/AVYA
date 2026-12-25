@@ -23,7 +23,6 @@ Map<String, dynamic> _merge(
   Map<String, dynamic> cloud, {
   bool recomputeDisabled = false,
   bool bodyFatOff = false,
-  bool goalStampOn = false,
 }) =>
     mergeCloudProfileWithTargets(
       existing: existing,
@@ -31,7 +30,6 @@ Map<String, dynamic> _merge(
       now: _now,
       bodyFatCalcDisabled: bodyFatOff,
       recomputeDisabled: recomputeDisabled,
-      goalStampOn: goalStampOn,
     );
 
 void main() {
@@ -87,24 +85,20 @@ void main() {
   });
 
   // AS6d-2 (OI-306).
-  test('the day the goal last changed: the later one with the flag, the local one without', () {
+  test('the day the goal last changed: the later one of the two', () {
     const mine = '2026-11-01T06:00:00.000Z';
     const later = '2026-11-02T06:00:00+00:00';
-    String? merged(String? local_, String? cloud_, {required bool on, bool same = true}) => _merge(
+    String? merged(String? local_, String? cloud_, {bool same = true}) => _merge(
           {...local, if (local_ != null) 'goal_changed_at': local_},
           {...(same ? local : cloud), 'goal_changed_at': cloud_},
-          goalStampOn: on,
         )['goal_changed_at'] as String?;
     for (final same in [true, false]) {
-      expect(merged(mine, later, on: true, same: same), '2026-11-02T06:00:00.000Z');
-      expect(merged(null, later, on: true, same: same), '2026-11-02T06:00:00.000Z');
-      expect(merged(mine, '2026-10-01T00:00:00+00:00', on: true, same: same), mine);
-      expect(merged(mine, null, on: true, same: same), mine);
-      expect(merged(mine, later, on: false, same: same), mine);
-      expect(merged(null, later, on: false, same: same), isNull);
+      expect(merged(mine, later, same: same), '2026-11-02T06:00:00.000Z');
+      expect(merged(null, later, same: same), '2026-11-02T06:00:00.000Z');
+      expect(merged(mine, '2026-10-01T00:00:00+00:00', same: same), mine);
+      expect(merged(mine, null, same: same), mine);
     }
-    expect(_merge(null, {...cloud, 'goal_changed_at': later}, goalStampOn: true)['goal_changed_at'], '2026-11-02T06:00:00.000Z');
-    expect(_merge(null, {...cloud, 'goal_changed_at': later}).containsKey('goal_changed_at'), isFalse);
+    expect(_merge(null, {...cloud, 'goal_changed_at': later})['goal_changed_at'], '2026-11-02T06:00:00.000Z');
   });
 
   test('cloud nulls never erase a local value', () {

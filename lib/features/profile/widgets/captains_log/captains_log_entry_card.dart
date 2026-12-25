@@ -11,18 +11,25 @@ import '../../services/captains_log_text.dart';
 /// what it will tell, a bar while it counts days, and how far it is. One
 /// semantics node wherever it is drawn.
 class CaptainsLogEntryCard extends StatelessWidget {
-  const CaptainsLogEntryCard({super.key, required this.entry});
+  const CaptainsLogEntryCard(
+      {super.key, required this.entry, this.logsBack = true});
 
   final CaptainsLogEntry entry;
+
+  /// False while the account's rows may not be on this phone yet: an entry with
+  /// nothing counted then says only what it will tell, never "0 of 14".
+  final bool logsBack;
 
   @override
   Widget build(BuildContext context) {
     final text = captainsLogTextOf(entry);
     final known = entry.state == CaptainsLogState.known;
-    final detail = text.detail;
-    final chip = text.chip;
-    final tells = text.tells;
     final progress = entry.progress;
+    final tells = text.tells;
+    final unsure = !logsBack && tells != null && (progress?.have ?? 0) == 0;
+    final lines = unsure ? const <String>[] : text.lines;
+    final detail = unsure ? null : text.detail;
+    final chip = text.chip;
     return MergeSemantics(
       child: WardCard(
         child: Column(
@@ -44,13 +51,13 @@ class CaptainsLogEntryCard extends StatelessWidget {
                   height: 1.4,
                 ),
               ),
-              const SizedBox(height: 8),
+              if (!unsure) const SizedBox(height: 8),
             ],
             if (progress != null && progress.have > 0) ...[
               WardBar(pct: progress.have / progress.need),
               const SizedBox(height: 8),
             ],
-            for (final line in text.lines)
+            for (final line in lines)
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
                 child: Text(

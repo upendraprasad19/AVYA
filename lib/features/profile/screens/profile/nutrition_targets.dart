@@ -2,44 +2,14 @@ part of 'screen.dart';
 
 extension _NutritionTargets on _ProfileScreenState {
 
-  Widget _buildNutritionTargetsInner(
-    Map<String, double> targets, {
-    double? currentKg,
-    double? targetKg,
-    required String goal,
-    required String pacePreference,
-  }) {
-    // Bug #24 — compute projection only when we have a real target delta
-    // and a non-maintenance goal. Otherwise hide the subtitle entirely.
-    String? projectionLine;
-    // The chevron says "a tap opens the pace sheet".
-    var showChevron = true;
-    // AS1b3 (OI-711), dark: with the switch on the line is the ONE forecast
-    // sentence, and the chevron shows only for a forecast the sheet explains.
-    if (OneForecastFlag.enabled) {
-      final view = ref.watch(goalForecastProvider);
-      projectionLine = view?.sentence;
-      showChevron = view != null && forecastOpensPaceSheet(view.forecast.kind);
-    } else
-    // OI-191: the ONE date-projection gate (goal, both weights, gap, direction).
-    if (currentKg != null &&
-        targetKg != null &&
-        canProjectGoalDate(goal: goal, current: currentKg, target: targetKg)) {
-      final p = BmrCalculator.projectGoalDate(
-        currentKg: currentKg,
-        targetKg: targetKg,
-        pacePreference: pacePreference,
-      );
-      if (p.weeks > 104) {
-        projectionLine =
-            "At this pace, you'll reach ${targetKg.toStringAsFixed(0)} kg in >2 years";
-      } else if (p.weeks > 0) {
-        final dateStr = '${_monthAbbr(p.date.month)} ${p.date.day}';
-        projectionLine =
-            "At this pace, you'll reach ${targetKg.toStringAsFixed(0)} kg on $dateStr (~${p.weeks.round()} weeks)";
-      }
-    }
-
+  Widget _buildNutritionTargetsInner(Map<String, double> targets) {
+    // The line is the ONE forecast sentence (null: no subtitle). The chevron
+    // says "a tap opens the pace sheet", so it shows only for a forecast the
+    // sheet explains.
+    final view = ref.watch(goalForecastProvider);
+    final projectionLine = view?.sentence;
+    final showChevron =
+        view != null && forecastOpensPaceSheet(view.forecast.kind);
     // Theme C · Test #8 — inner-only: caller wraps with `_buildFlushCard`
     // and threads the projection-tap onTap via `_nutritionTargetsOnTap`.
     return Column(
@@ -85,11 +55,5 @@ extension _NutritionTargets on _ProfileScreenState {
         ],
       ],
     );
-  }
-
-  static String _monthAbbr(int m) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return months[(m - 1).clamp(0, 11)];
   }
 }

@@ -31,9 +31,7 @@ import 'package:icanbefitter/features/profile/providers/proposals_provider.dart'
 import 'package:icanbefitter/features/profile/services/burn_correction.dart';
 import 'package:icanbefitter/features/profile/services/burn_correction_flag.dart';
 import 'package:icanbefitter/features/profile/services/burn_proposal.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/daily_burn.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
@@ -152,9 +150,7 @@ void main() {
       SyncService.pausedForSimulation = true;
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      await CaptainsLogFlag.debugSet(true);
       await ProposalsFlag.debugSet(true);
-      await GoalChangeStampFlag.debugSet(true);
       await BurnCorrectionFlag.debugSet(true);
       await ProposalDecisionStore.mergeCloudRows(const [],
           expectedOwner: kTestUserId);
@@ -360,6 +356,9 @@ void main() {
       expect(open(), isNotNull);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
       expect(raised(), isNull);
+      SyncService.instance
+          .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false);
+      expect(raised(), isNull, reason: 'food or weigh-ins did not come back (OI-744)');
       for (final t in ['<anon>', _other]) {
         c.read(token.notifier).set(t);
         c.read(authUserIdTokenProvider);
@@ -380,7 +379,6 @@ void main() {
       expect(open(), isNotNull);
       for (final set in [
         BurnCorrectionFlag.debugSet,
-        GoalChangeStampFlag.debugSet,
         ProposalsFlag.debugSet,
       ]) {
         await set(false);

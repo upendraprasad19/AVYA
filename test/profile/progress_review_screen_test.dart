@@ -19,7 +19,6 @@ import 'package:icanbefitter/features/profile/providers/progress_review_news_pro
 import 'package:icanbefitter/features/profile/providers/progress_review_provider.dart';
 import 'package:icanbefitter/features/profile/providers/card_rights_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_review_repository.dart';
@@ -356,7 +355,6 @@ void _screen() {
         'food log supports one.';
     final cards = find.byKey(const ValueKey('proposal_n4'));
     await tester.runAsync(() async {
-      await CaptainsLogFlag.debugSet(true);
       await ProposalsFlag.debugSet(true);
     });
     await pump(

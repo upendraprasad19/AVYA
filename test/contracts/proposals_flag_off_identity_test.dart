@@ -17,7 +17,6 @@ import 'package:icanbefitter/features/profile/providers/proposal_decisions_provi
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
 import 'package:icanbefitter/features/profile/screens/captains_log_screen.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
@@ -75,7 +74,6 @@ void main() {
     late Directory tmp;
     setUp(() async {
       tmp = await setUpHiveForTests();
-      await CaptainsLogFlag.debugSet(true);
     });
     tearDown(() => tearDownHiveForTests(tmp));
 
@@ -112,8 +110,7 @@ void main() {
       expect(find.text('SUGGESTION'), findsOneWidget);
     });
 
-    test('ON only for a stored true, and only with the Captain\'s Log ON',
-        () async {
+    test('ON only for a stored true', () async {
       final box = HiveService.instance.configBox;
       expect(ProposalsFlag.enabled, isFalse, reason: 'absent');
       for (final v in [false, 'true', 1, null]) {
@@ -123,37 +120,14 @@ void main() {
       await ProposalsFlag.debugSet(true);
       expect(box.get(kProposalsFlag), true);
       expect(ProposalsFlag.enabled, isTrue);
-      await CaptainsLogFlag.debugSet(false);
-      expect(ProposalsFlag.enabled, isFalse, reason: 'needs the log');
-      await CaptainsLogFlag.debugSet(true);
       await ProposalsFlag.debugSet(false);
       expect(box.containsKey(kProposalsFlag), isFalse);
       expect(ProposalsFlag.enabled, isFalse);
-    });
-
-    test('stored: the switch alone, whatever the Captain\'s Log says (the dev '
-        'panel clears it by this)', () async {
-      final box = HiveService.instance.configBox;
-      expect(ProposalsFlag.stored, isFalse, reason: 'absent');
-      for (final v in [false, 'true', 1, null]) {
-        await box.put(kProposalsFlag, v);
-        expect(ProposalsFlag.stored, isFalse, reason: '$v');
-      }
-      await CaptainsLogFlag.debugSet(false);
-      await ProposalsFlag.debugSet(true);
-      expect(ProposalsFlag.stored, isTrue, reason: 'log OFF, key stored');
-      expect(ProposalsFlag.enabled, isFalse);
-      await CaptainsLogFlag.debugSet(true);
-      expect(ProposalsFlag.stored, isTrue);
-      expect(ProposalsFlag.enabled, isTrue);
-      await ProposalsFlag.debugSet(false);
-      expect(ProposalsFlag.stored, isFalse);
     });
   });
 
   test('without Hive it reads OFF', () {
     expect(ProposalsFlag.enabled, isFalse);
-    expect(ProposalsFlag.stored, isFalse);
   });
 
   test('the key is named by one lib file; the dev panel is the only writer',

@@ -1,7 +1,7 @@
 // AS2b1 (OI-299): the Captain's Log: what the user's own logs say about them,
 // each entry with how much data stands behind it. Built only from Hive (the
 // reads are synchronous, so there is no loading state). Free for every user.
-// Opened from REPORTS on Profile, behind `enable_captains_log`.
+// Opened from REPORTS on Profile.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,8 +13,8 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/captains_log_news_provider.dart';
 import '../providers/captains_log_provider.dart';
+import '../providers/own_logs_back.dart';
 import '../services/captains_log.dart';
-import '../services/captains_log_flag.dart';
 import '../services/proposals_flag.dart';
 import '../widgets/burn_correction_line.dart';
 import '../widgets/captains_log/captains_log_entry_card.dart';
@@ -35,12 +35,10 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
 
   /// After a frame that shows an entry Home has not been told of: it is not
   /// news there any more (AS2c). Also one that becomes known while the log is
-  /// open (a retry, a meal logged from another screen). Refused while the restore
-  /// has not settled: the log is built again on its tick, and Home hears it then.
-  /// The switch is asked first, so the notifier is not even created while it is
-  /// off.
+  /// open (a retry, a meal logged from another screen). Refused while the own
+  /// logs are not back: the log is built again on a restore's tick, and Home
+  /// hears it then.
   void _tellHome(CaptainsLog log) {
-    if (!CaptainsLogFlag.enabled) return;
     final known = knownKindsOf(log);
     if (_told?.containsAll(known) ?? false) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -51,11 +49,12 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
     });
   }
 
-  Widget _card(CaptainsLogEntry entry) => Padding(
+  Widget _card(CaptainsLogEntry entry, {bool logsBack = true}) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: CaptainsLogEntryCard(
           key: ValueKey('captains_log_${entry.kind.name}'),
           entry: entry,
+          logsBack: logsBack,
         ),
       );
 
@@ -64,6 +63,7 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
     final read = ref.watch(captainsLogProvider);
     if (read != null) _tellHome(read);
     final log = read ?? const CaptainsLog([]);
+    final logsBack = ref.watch(ownLogsBackProvider);
     final coming = [
       for (final e in log.entries)
         if (e.state == CaptainsLogState.needsMore) e,
@@ -95,7 +95,9 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
             Text(
               log.hasKnown
                   ? CaptainsLogCopy.introKnown
-                  : CaptainsLogCopy.introEmpty,
+                  : logsBack
+                      ? CaptainsLogCopy.introEmpty
+                      : CaptainsLogCopy.introWaiting,
               style: AppTypography.bodyM
                   .copyWith(color: AppColors.textDim, height: 1.4),
             ),
@@ -128,7 +130,7 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
                   ),
                 ),
               ),
-              for (final entry in coming) _card(entry),
+              for (final entry in coming) _card(entry, logsBack: logsBack),
             ],
             // AS3b-2: the suggestions turned off (dark).
             if (ProposalsFlag.enabled) const StoppedProposals(),

@@ -34,7 +34,6 @@ import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart' show formatDateKey;
 import 'package:icanbefitter/core/utils/ist_date.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
@@ -298,7 +297,6 @@ void main() {
           {if (profile is Map) ...profile, 'days_per_week': 3});
       if (days != null) {
         ProposalDecisionStore.resetForTests();
-        await CaptainsLogFlag.debugSet(true);
         await ProposalsFlag.debugSet(true);
         await ProposalDecisionStore.append(
             ProposalDecisionStore.add(

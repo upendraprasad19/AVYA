@@ -17,7 +17,6 @@ import 'package:icanbefitter/features/profile/providers/captains_log_news_provid
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_announced.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -49,7 +48,6 @@ void main() {
     broken = false;
     day(0);
     settled(kTestUserId);
-    await CaptainsLogFlag.debugSet(true);
   });
 
   tearDown(() async {
@@ -386,12 +384,9 @@ void main() {
     await sub.cancel();
   });
 
-  test('the switch off, and signed out: no look at all', () async {
+  test('signed out: no look at all', () async {
     known = {_training};
     final c = container();
-    await CaptainsLogFlag.debugSet(false);
-    expect(look(c), isEmpty);
-    await CaptainsLogFlag.debugSet(true);
     c.read(token.notifier).set('<anon>');
     expect(look(c), isEmpty);
     await disk();
@@ -424,6 +419,10 @@ void main() {
     final news = c.read(captainsLogNewsProvider.notifier);
     SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
     expect(news.opened({_training}), isFalse);
+    SyncService.instance
+        .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false);
+    expect(news.opened({_training}), isFalse,
+        reason: 'food or weigh-ins did not come back (OI-744)');
     settled(kTestUserId);
     expect(news.opened({_training}), isTrue);
     expect(news.opened({_training}), isTrue, reason: 'nothing to add');

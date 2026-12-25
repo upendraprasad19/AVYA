@@ -1,18 +1,14 @@
-// AS1b3 (OI-711), T6a: the forecast sites that are pumped as widgets.
+// OI-711: the places that draw the ONE goal forecast and are pumped as widgets.
 //
-//  - The Reports line (`WeightProjectionLine` -> `OneForecastLine`) and the
-//    Home / Reports weight card run on REAL Hive with the REAL
-//    `goalForecastProvider` (the session is open here), so the chain stored
-//    data -> provider -> widget is whole.
+//  - The Reports line (`OneForecastLine`) and the Home / Reports weight card
+//    run on REAL Hive with the REAL `goalForecastProvider` (the session is open
+//    here), so the chain stored data -> provider -> widget is whole.
 //  - The photo viewer runs in its own harness, which opens no Hive session
 //    (the real provider would answer null there): the provider is overridden
 //    with the fixture state's view, so the case proves "the viewer draws what
 //    the provider gives". That the provider gives that view from stored data
 //    is test/contracts/goal_forecast_provider_behavioral_test.dart.
-//
-// Every case runs with the switch OFF as well: the legacy text, and the
-// provider never created.
-// Plan docs/plans/athlete-state-as1b3.md.
+// Plan docs/plans/flip-one-forecast.md.
 @Timeout(Duration(minutes: 5))
 library;
 
@@ -29,14 +25,12 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/widgets/home_weight_trend_card.dart';
-import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/repositories/progress_photo_repository.dart';
 import 'package:icanbefitter/features/profile/services/goal_forecast_view.dart';
-import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/profile/widgets/one_forecast_line.dart';
+import 'package:icanbefitter/features/profile/widgets/photo_timeline_graph_view.dart';
 import 'package:icanbefitter/features/profile/widgets/report_weight_trend_card.dart';
-import 'package:icanbefitter/features/profile/widgets/weight_projection_callout.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -46,11 +40,6 @@ import '../helpers/photo_timeline_harness.dart';
 const _reachedFooter = "You've reached your goal weight!";
 
 void main() {
-  setUp(() {
-    // A leak from an earlier test would silently turn a later one ON.
-    expect(OneForecastFlag.debugOverride, isNull);
-  });
-
   // GoogleFonts must cache every family the cards draw BEFORE the Hive setup
   // mocks path_provider (root CLAUDE.md 4.9).
   testWidgets('typography warmup - GoogleFonts caches before any Hive mock',
@@ -138,15 +127,8 @@ void main() {
         of: find.byType(OneForecastLine), matching: find.byType(Icon)));
 
     // ── S4: the Reports line ────────────────────────────────────────────
-    group('WeightProjectionLine', () {
-      // Two windows of the same history, and a clock of its own: the legacy
-      // callout reads all three; the forecast line reads none of them.
-      List<Map<String, dynamic>> window(List<(String, double)> ins) =>
-          [for (final (d, kg) in ins) {'date': d, 'weight_kg': kg}];
-
-      testWidgets('ON: every kind draws its sentence in its look, and the '
-          'line ignores the window and the clock it is handed', (tester) async {
-        useOneForecast(true);
+    group('OneForecastLine', () {
+      testWidgets('every kind draws its sentence in its look', (tester) async {
         final looks = <ForecastKind, (IconData, Color, Color)>{
           ForecastKind.planOnly:
               (Icons.trending_down, AppColors.green, AppColors.ok),
@@ -166,115 +148,83 @@ void main() {
         final seen = <ForecastKind>{};
         for (final s in kOneForecastStates) {
           await seed(tester, s);
-          for (final entries in [
-            window(s.ins),
-            window(s.ins.take(1).toList()),
-            const <Map<String, dynamic>>[],
-          ]) {
-            final c = await pump(
-              tester,
-              WeightProjectionLine(
-                profile: s.profile,
-                entries: entries,
-                now: DateTime.utc(2031, 1, 1),
-              ),
-            );
-            expect(find.text(s.sentence), findsOneWidget,
-                reason: '${s.name} ${entries.length}');
-            expect(lineText(), findsOneWidget);
-            final (icon, iconColor, textColor) = looks[s.kind]!;
-            expect(lineIcon(tester).icon, icon, reason: s.name);
-            expect(lineIcon(tester).color, iconColor, reason: s.name);
-            expect(tester.widget<Text>(lineText()).style?.color, textColor,
-                reason: s.name);
-            // The whole look of the one new line (code review, delta note
-            // n3): the body-small style, bold only for "reached", and a
-            // sentence that wraps (no line cap, no centring).
-            final line = tester.widget<Text>(lineText());
-            expect(
-                line.style,
-                AppTypography.bodySm.copyWith(
-                    fontWeight: s.kind == ForecastKind.reached
-                        ? FontWeight.w600
-                        : FontWeight.w500,
-                    color: textColor),
-                reason: s.name);
-            expect(line.maxLines, isNull);
-            expect(line.textAlign, isNull);
-            expect(line.overflow, isNull);
-            expect(line.softWrap, isNull);
-            // No legacy callout under it.
-            expect(find.byType(WeightProjectionCallout), findsNothing);
-            expect(find.textContaining('At current rate'), findsNothing);
-            expect(find.textContaining('Adjust your'), findsNothing);
-            expect(c.exists(goalForecastProvider), isTrue);
-            expect(tester.takeException(), isNull);
-          }
+          final c = await pump(tester, const OneForecastLine());
+          expect(find.text(s.sentence), findsOneWidget,
+              reason: s.name);
+          expect(lineText(), findsOneWidget);
+          final (icon, iconColor, textColor) = looks[s.kind]!;
+          expect(lineIcon(tester).icon, icon, reason: s.name);
+          expect(lineIcon(tester).color, iconColor, reason: s.name);
+          expect(tester.widget<Text>(lineText()).style?.color, textColor,
+              reason: s.name);
+          // The whole look of the one new line (code review, delta note
+          // n3): the body-small style, bold only for "reached", and a
+          // sentence that wraps (no line cap, no centring).
+          final line = tester.widget<Text>(lineText());
+          expect(
+              line.style,
+              AppTypography.bodySm.copyWith(
+                  fontWeight: s.kind == ForecastKind.reached
+                      ? FontWeight.w600
+                      : FontWeight.w500,
+                  color: textColor),
+              reason: s.name);
+          expect(line.maxLines, isNull);
+          expect(line.textAlign, isNull);
+          expect(line.overflow, isNull);
+          expect(line.softWrap, isNull);
+          expect(c.exists(goalForecastProvider), isTrue);
+          expect(tester.takeException(), isNull);
           seen.add(s.kind);
         }
         // Every kind with a sentence was drawn at least once.
         expect(seen, {...ForecastKind.values}..remove(ForecastKind.none));
       });
 
-      testWidgets('ON: no sentence (an empty profile) draws nothing',
+      testWidgets('no sentence (an empty profile) draws nothing',
           (tester) async {
-        useOneForecast(true);
         await tester.runAsync(() async {
           await HiveService.instance.healthBox.clear();
           await HiveService.instance.userBox.put('profile', <String, dynamic>{});
         });
-        await pump(
-            tester,
-            WeightProjectionLine(
-                profile: kOnTrackState.profile,
-                entries: window(kOnTrackState.ins)));
+        await pump(tester, const OneForecastLine());
         expect(find.byType(OneForecastLine), findsOneWidget);
         expect(lineText(), findsNothing);
         expect(find.byType(Icon), findsNothing);
-        // Nothing to draw takes no room: the legacy line is a zero-height box
-        // there too, so the card's spacing is the same with the switch on.
+        // Nothing to draw takes no room.
         expect(tester.getSize(find.byType(OneForecastLine)).height, 0);
       });
 
-      testWidgets('ON: no view (signed out of the forecast) draws nothing and '
-          'takes no room, whatever the arguments say', (tester) async {
-        useOneForecast(true);
+      testWidgets('no view (signed out of the forecast) draws nothing and '
+          'takes no room', (tester) async {
         await seed(tester, kOnTrackState);
-        await pump(
-            tester,
-            WeightProjectionLine(
-                profile: kOnTrackState.profile,
-                entries: window(kOnTrackState.ins)),
+        await pump(tester, const OneForecastLine(),
             overrides: [goalForecastProvider.overrideWithValue(null)]);
         expect(find.byType(OneForecastLine), findsOneWidget);
         expect(lineText(), findsNothing);
         expect(find.byType(Icon), findsNothing);
-        expect(find.byType(WeightProjectionCallout), findsNothing);
         expect(tester.getSize(find.byType(OneForecastLine)).height, 0);
       });
 
-      testWidgets('OFF: the legacy callout, from the window it is handed, and '
-          'the provider is never created', (tester) async {
-        final s = kOnTrackState;
-        await seed(tester, s);
-        final c = await pump(
-          tester,
-          WeightProjectionLine(
-            profile: s.profile,
-            entries: window(s.ins),
-            now: kOneForecastNow,
-          ),
-        );
-        expect(find.byType(OneForecastLine), findsNothing);
-        expect(find.byType(WeightProjectionCallout), findsOneWidget);
-        // 84.0 on 26 May to 81.2 on 21 June: 2.8 kg in 26 days (0.754 a
-        // week); 11.2 kg to go = 14.9 -> 15 weeks, 105 days after 21 June.
-        expect(
-            find.text("At current rate, you'll reach 70kg in ~15 weeks "
-                '(around Oct 2026)'),
+      testWidgets('the longest Maintain line wraps on a 320 px card',
+          (tester) async {
+        // 41.9 kg above a target with a decimal, on a weigh-in of last year.
+        await tester.runAsync(() async {
+          final hive = HiveService.instance;
+          await hive.healthBox.clear();
+          await hive.userBox.put('profile', {
+            ...kMaintainOffState.profile,
+            'current_weight_kg': 120.0,
+            'target_weight_kg': 78.1,
+          });
+        });
+        await pump(tester, const SizedBox(width: 288, child: OneForecastLine()));
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('41.9 kg above your 78.1 kg target'),
             findsOneWidget);
-        expect(find.text(s.sentence), findsNothing);
-        expect(c.exists(goalForecastProvider), isFalse);
+        expect(tester.getSize(lineText()).width, lessThanOrEqualTo(268));
+        expect(tester.getSize(lineText()).height, greaterThan(26),
+            reason: 'more than one line');
       });
     });
 
@@ -288,9 +238,8 @@ void main() {
         await tester.pump();
       }
 
-      testWidgets('ON: the same sentence under every range chip',
+      testWidgets('the same sentence under every range chip',
           (tester) async {
-        useOneForecast(true);
         final s = kOnTrackState;
         await seed(tester, s);
         await pump(tester, ReportWeightTrendCard(profile: s.profile));
@@ -303,9 +252,8 @@ void main() {
         }
       });
 
-      testWidgets('ON, reached: the sentence once, and no second "reached" '
+      testWidgets('reached: the sentence once, and no second "reached" '
           'row from the chart (a footer replaces it)', (tester) async {
-        useOneForecast(true);
         await seed(tester, kReachedState);
         await pump(tester, ReportWeightTrendCard(profile: kReachedState.profile));
         expect(find.text(_reachedFooter), findsOneWidget);
@@ -316,20 +264,6 @@ void main() {
             findsOneWidget);
       });
 
-      testWidgets('OFF: the legacy sentence follows the chip, and the '
-          'provider is never created', (tester) async {
-        final s = kOnTrackState;
-        await seed(tester, s);
-        final c =
-            await pump(tester, ReportWeightTrendCard(profile: s.profile));
-        expect(find.textContaining('At current rate'), findsOneWidget);
-        expect(find.text(s.sentence), findsNothing);
-        await chip(tester, '1W');
-        // One week back from 21 June: 17 and 21 June only (81.9 -> 81.2).
-        expect(find.textContaining('At current rate'), findsOneWidget);
-        expect(find.byType(OneForecastLine), findsNothing);
-        expect(c.exists(goalForecastProvider), isFalse);
-      });
     });
 
     // ── N1: the Home chart footer ───────────────────────────────────────
@@ -339,29 +273,7 @@ void main() {
           pump(tester, HomeWeightTrendCard(targetWeight: s.targetKg),
               overrides: overrides);
 
-      testWidgets('OFF: the chart\'s own rule (the latest weigh-in of any '
-          'age), and the provider is never created', (tester) async {
-        // Each of these has a latest weigh-in within 0.5 kg of the target.
-        for (final s in [
-          kReachedState,
-          kStaleWeighInState,
-          kMaintainOnState,
-          kMaintainStaleState,
-        ]) {
-          await seed(tester, s);
-          final c = await home(tester, s);
-          expect(find.text(_reachedFooter), findsOneWidget, reason: s.name);
-          expect(c.exists(goalForecastProvider), isFalse, reason: s.name);
-        }
-        for (final s in [kPlanOnlyState, kMaintainOffState]) {
-          await seed(tester, s);
-          await home(tester, s);
-          expect(find.text(_reachedFooter), findsNothing, reason: s.name);
-        }
-      });
-
-      testWidgets('ON, a Cut: the row follows the forecast', (tester) async {
-        useOneForecast(true);
+      testWidgets('a Cut: the row follows the forecast', (tester) async {
         await seed(tester, kReachedState);
         final c = await home(tester, kReachedState);
         expect(find.text(_reachedFooter), findsOneWidget);
@@ -378,7 +290,7 @@ void main() {
         expect(find.text(_reachedFooter), findsNothing);
       });
 
-      testWidgets('ON, a Cut: the forecast says reached where the chart\'s '
+      testWidgets('a Cut: the forecast says reached where the chart\'s '
           'own rule does not (a weigh-in dated after today)', (tester) async {
         // 70.3 yesterday, 80.0 dated tomorrow. The chart reads the last row
         // (80: not reached); the forecast skips the future one (70.3).
@@ -392,16 +304,11 @@ void main() {
         };
         await seed(tester, kReachedState, rows: rows);
         await home(tester, kReachedState);
-        expect(find.text(_reachedFooter), findsNothing, reason: 'OFF');
-
-        useOneForecast(true);
-        await home(tester, kReachedState);
-        expect(find.text(_reachedFooter), findsOneWidget, reason: 'ON');
+        expect(find.text(_reachedFooter), findsOneWidget);
       });
 
-      testWidgets('ON, Maintain on target: the chart\'s own rule decides, as '
+      testWidgets('Maintain on target: the chart\'s own rule decides, as '
           'before', (tester) async {
-        useOneForecast(true);
         // 0.4 kg from the target: inside the chart's 0.5 kg rule.
         await seed(tester, kMaintainOnState);
         await home(tester, kMaintainOnState);
@@ -421,9 +328,8 @@ void main() {
         expect(find.text(_reachedFooter), findsNothing);
       });
 
-      testWidgets('ON, Maintain off target from a stale weigh-in: no row',
+      testWidgets('Maintain off target from a stale weigh-in: no row',
           (tester) async {
-        useOneForecast(true);
         await seed(tester, kMaintainStaleState);
         final c = await home(tester, kMaintainStaleState);
         expect(c.read(goalForecastProvider)!.forecast.kind,
@@ -431,32 +337,14 @@ void main() {
         expect(find.text(_reachedFooter), findsNothing);
       });
 
-      testWidgets('ON, no view (signed out of the forecast): the chart\'s own '
+      testWidgets('no view (signed out of the forecast): the chart\'s own '
           'rule', (tester) async {
-        useOneForecast(true);
         await seed(tester, kStaleWeighInState);
         await home(tester, kStaleWeighInState,
             overrides: [goalForecastProvider.overrideWithValue(null)]);
         expect(find.text(_reachedFooter), findsOneWidget);
       });
 
-      testWidgets('the dev toggle\'s weigh-in invalidate makes the open card '
-          're-read the switch', (tester) async {
-        await seed(tester, kStaleWeighInState);
-        final c = await home(tester, kStaleWeighInState);
-        expect(find.text(_reachedFooter), findsOneWidget, reason: 'OFF');
-        // The toggle's steps, the weigh-in half: the flag, then the invalidate.
-        useOneForecast(true);
-        await tester.pump();
-        expect(find.text(_reachedFooter), findsOneWidget,
-            reason: 'nothing has rebuilt the card yet');
-        c.invalidate(weightHistoryProvider);
-        // Riverpod flushes an invalidate on a zero-duration timer: the fake
-        // clock has to move for it to run.
-        await tester.pump(const Duration(milliseconds: 50));
-        await tester.pump();
-        expect(find.text(_reachedFooter), findsNothing, reason: 'ON');
-      });
     });
   });
 
@@ -472,11 +360,13 @@ void main() {
     final all = [ptP1, ptP2, ptP3, ptP4];
     const prediction = Key('photo_viewer_prediction');
     final tapArea = find.byKey(const Key('photo_viewer_image_tap'));
+    final graph = find.byType(PhotoTimelineGraphView);
 
     Future<PtHarness> open(WidgetTester tester,
         {OneForecastState? state,
         bool noView = false,
         Size size = const Size(360, 800),
+        double scale = 1,
         List<WeightEntryData> w = weighIns}) async {
       // A second open in one test starts from an empty tree (the first
       // viewer's route would otherwise still be on the navigator).
@@ -489,6 +379,7 @@ void main() {
             profile: cut,
             answer: ptPng,
             size: size,
+            textScale: scale,
             extraOverrides: [
             if (noView)
               goalForecastProvider.overrideWithValue(null)
@@ -497,43 +388,19 @@ void main() {
           ]);
     }
 
-    testWidgets('OFF: the Journey rule\'s line, and the provider is never '
-        'created', (tester) async {
-      final h = await open(tester, state: kOnTrackState);
-      // 80.0 to 78.0 in 7 days: 2 kg a week; 8 kg to go.
-      expect(ptText(tester, 'photo_viewer_prediction'),
-          'At this rate: ~4 weeks to goal');
-      expect(h.container.exists(goalForecastProvider), isFalse);
-    });
-
-    testWidgets('ON: the line is the forecast sentence', (tester) async {
-      useOneForecast(true);
+    testWidgets('the line is the forecast sentence', (tester) async {
       for (final s in [kOnTrackState, kNotMovingState, kMaintainOffState]) {
         final h = await open(tester, state: s);
         expect(ptText(tester, 'photo_viewer_prediction'), s.sentence);
-        expect(find.textContaining('At this rate'), findsNothing);
         expect(h.container.exists(goalForecastProvider), isTrue);
         expect(tester.takeException(), isNull);
       }
     });
 
-    testWidgets('ON: a forecast with no sentence draws no line, and the '
-        'Journey rule does not come back as a second forecast', (tester) async {
-      // The premise: for these weigh-ins the legacy rule HAS a line (the OFF
-      // case above prints it).
-      expect(
-          journeyTrajectory(
-            goal: 'lose_fat',
-            target: 70.0,
-            first: (DateTime.utc(2026, 12, 1), 80.0),
-            last: (DateTime.utc(2026, 12, 8), 78.0),
-          ).etaText,
-          'At this rate: ~4 weeks to goal');
-      useOneForecast(true);
+    testWidgets('a forecast with no sentence draws no line', (tester) async {
       // No view at all (the provider's signed-out answer).
       final h = await open(tester, noView: true);
       expect(find.byKey(prediction), findsNothing);
-      expect(find.textContaining('At this rate'), findsNothing);
       expect(h.container.exists(goalForecastProvider), isTrue);
       // A view of kind `none` (a profile with no goal and no target).
       final none = goalForecastViewOf(
@@ -552,13 +419,11 @@ void main() {
           size: const Size(360, 800),
           extraOverrides: [goalForecastProvider.overrideWithValue(none)]);
       expect(find.byKey(prediction), findsNothing);
-      expect(find.textContaining('At this rate'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('ON: no line with the photo alone, on a short screen, or with '
+    testWidgets('no line with the photo alone, on a short screen, or with '
         'a single weigh-in (no graph is drawn)', (tester) async {
-      useOneForecast(true);
       await open(tester, state: kOnTrackState);
       expect(find.byKey(prediction), findsOneWidget);
       await tester.tap(tapArea);
@@ -575,36 +440,50 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('ON: the longest sentence on the smallest screen that draws '
-        'the graph (360 x 520): no overflow, and the photo keeps a floor',
-        (tester) async {
-      // OFF first: the height the photo has today.
-      await open(tester, state: kLongestState, size: const Size(360, 520));
-      final before = tester.getSize(tapArea).height;
-      expect(before, greaterThanOrEqualTo(170));
-      expect(before, _kPhotoOff,
-          reason: 'the height the flip re-measures against (OI-711)');
+    // The test font is wider than the app's: the longest sentence takes 4 lines
+    // at 360 px here, 2 on a phone.
+    testWidgets('the graph gives the sentence its room, as it is laid out on '
+        'this phone: the photo keeps its 200 px', (tester) async {
+      for (final size in const [Size(360, 640), Size(320, 640), Size(430, 640)]) {
+        for (final s in [null, kReachedState, kLongestState]) {
+          await open(tester, state: s, noView: s == null, size: size);
+          final h = s == null ? 0.0 : tester.getSize(find.byKey(prediction)).height;
+          expect(tester.widget<PhotoTimelineGraphView>(graph).boxHeight, (size.height - 384 - h).floorToDouble(),
+              reason: '$size ${s?.name}');
+          expect(tester.getSize(tapArea).height, greaterThanOrEqualTo(200),
+              reason: '$size ${s?.name}');
+          expect(tester.takeException(), isNull);
+        }
+      }
+    });
 
-      useOneForecast(true);
-      await open(tester, state: kLongestState, size: const Size(360, 520));
-      expect(ptText(tester, 'photo_viewer_prediction'), kLongestState.sentence);
-      expect(tester.takeException(), isNull);
-      final after = tester.getSize(tapArea).height;
-      // The sentence wraps (4 lines in the test font, where a glyph is as
-      // wide as the font size; 2 or 3 on a phone), and the photo gives up
-      // that height and no more.
-      expect(after, lessThan(before));
-      expect(after, greaterThanOrEqualTo(_kPhotoFloor));
+    testWidgets('the graph and its sentence are drawn only where they fit; at '
+        'twice the text size too nothing overflows', (tester) async {
+      var drawn = 0, hidden = 0;
+      for (final scale in [1.0, 2.0]) {
+        for (final width in [320.0, 360.0, 430.0]) {
+          for (var height = 500.0; height <= 800; height += 20) {
+            await open(tester,
+                state: kLongestState, size: Size(width, height), scale: scale);
+            final why = '$width x $height, text x $scale';
+            expect(tester.takeException(), isNull, reason: why);
+            if (find.byKey(prediction).evaluate().isEmpty) {
+              expect(graph, findsNothing,
+                  reason: why);
+              hidden++;
+              continue;
+            }
+            drawn++;
+            final h = tester.getSize(find.byKey(prediction)).height;
+            expect(height, greaterThanOrEqualTo(520), reason: why);
+            expect(height, greaterThanOrEqualTo(507 + h), reason: why);
+            expect(graph, findsOneWidget,
+                reason: why);
+          }
+        }
+      }
+      expect(drawn, greaterThan(10));
+      expect(hidden, greaterThan(10));
     });
   });
 }
-
-/// The photo's height at 360 x 520 with the longest sentence, in the test
-/// font (the widest case: one glyph is one font size wide, so the sentence
-/// takes four lines). Measured on the first run: 194 px with the switch off,
-/// 155 px with it on. Recorded in OI-711 for the flip, which re-measures the
-/// viewer's height rule for a wrapped sentence.
-const double _kPhotoFloor = 155;
-
-/// The photo's height on the same screen with the switch off.
-const double _kPhotoOff = 194;

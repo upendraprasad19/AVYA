@@ -8,7 +8,6 @@ extension _JourneyTimeline on _ProfileScreenState {
     UserStatsData stats, {
     required double? currentWeightKg,
     required double? targetWeightKg,
-    required String goal,
   }) {
     // Phase name: cycles past the 12 names (OI-348 Landing 3a).
     final phaseName = journeyPhaseName(stats.currentPhase);
@@ -17,24 +16,13 @@ extension _JourneyTimeline on _ProfileScreenState {
     final currentWeight = currentWeightKg ?? 0;
     final targetWeight = targetWeightKg ?? 0;
 
-    // Weight trajectory: the shared weigh-in list and the ONE rule
-    // (`journeyTrajectory`, lib/features/onboarding/target_weight_check.dart),
-    // which the photo viewer reuses.
+    // What has changed so far. What is to come is the one forecast sentence,
+    // on MY TARGETS.
     final ends = journeyEndsOf(ref.watch(weightHistoryProvider));
-    final journey = ends == null
-        ? (trajectoryText: null, etaText: null)
-        : journeyTrajectory(
-            goal: goal,
-            target: targetWeight,
-            first: ends.first,
-            last: ends.last);
-    final trajectoryText = journey.trajectoryText;
-    // AS1b3 (OI-711), dark: with the switch on the timer row is the ONE
-    // forecast sentence.
-    final etaText = oneForecastOr<String?>(
-      legacy: () => journey.etaText,
-      forecast: () => ref.watch(goalForecastProvider)?.sentence,
-    );
+    final changeText = ends == null
+        ? null
+        : journeyChangeSoFar(
+            target: targetWeight, first: ends.first, last: ends.last);
 
     // (Workout consistency data could be added here in future phases)
 
@@ -102,22 +90,16 @@ extension _JourneyTimeline on _ProfileScreenState {
               color: AppColors.accent,
             ),
           ],
-          if (trajectoryText != null)
+          if (changeText != null)
             _journeyInsight(
               icon: Icons.trending_down,
-              text: trajectoryText,
+              text: changeText,
               color: AppColors.ok,
             ),
-          if (etaText != null)
-            _journeyInsight(
-              icon: Icons.timer_outlined,
-              text: etaText,
-              color: AppColors.accent,
-            ),
-          if (trajectoryText == null && targetWeight > 0)
+          if (ends == null && targetWeight > 0)
             _journeyInsight(
               icon: Icons.scale_outlined,
-              text: 'Log your weight daily to see your trajectory',
+              text: 'Log your weight to see your change',
               color: AppColors.textDim,
             ),
 

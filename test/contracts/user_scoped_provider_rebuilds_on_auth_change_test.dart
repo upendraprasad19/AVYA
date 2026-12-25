@@ -174,7 +174,6 @@ void main() {
 
   test('proposalDecisionsProvider (AS3a) empties when the token changes',
       () async {
-    await HiveService.instance.configBox.put('enable_captains_log', true);
     await HiveService.instance.configBox.put('enable_proposals', true);
     final container = ProviderContainer(overrides: [
       authUserIdTokenProvider.overrideWithValue(_userA),

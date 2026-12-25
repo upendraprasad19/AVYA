@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/constants/fitness_goals.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
-import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
 import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 import 'package:icanbefitter/features/train/services/volume_step_accepts.dart';
 import 'package:icanbefitter/features/train/services/volume_step_reader.dart';
@@ -38,7 +37,6 @@ void main() {
           .whereType<Map>())
         r['id'] as String: Map<String, dynamic>.from(r),
     });
-    await CaptainsLogFlag.debugSet(true);
     await ProposalsFlag.debugSet(true);
     await PlanEngineFlags.debugSetLearnedVolumeStep(true);
   });

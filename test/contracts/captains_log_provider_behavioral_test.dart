@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/sync/own_logs_back_marks.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart' show resetTestClock, setTestClock;
@@ -19,11 +20,11 @@ import 'package:icanbefitter/features/nutrition/providers/nutrition_history_prov
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
+import 'package:icanbefitter/features/profile/providers/own_logs_back.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/services/calorie_safety.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
-import 'package:icanbefitter/features/profile/services/goal_change_stamp_flag.dart';
-import 'package:icanbefitter/features/profile/services/one_forecast_flag.dart';
 import 'package:icanbefitter/features/train/providers/workout_surface_invalidation.dart';
 
 import '../helpers/captains_log_fixture.dart';
@@ -57,6 +58,8 @@ void main() {
 
   final tick = NotifierProvider<_Tick, int>(_Tick.new);
   final token = NotifierProvider<_Token, String>(_Token.new);
+
+  final back = Provider<bool>(ownLogsAreBack);
 
   ProviderContainer container() {
     final c = ProviderContainer(overrides: [
@@ -116,6 +119,47 @@ void main() {
               CaptainsLogKind.usualSleep,
               CaptainsLogKind.usualSteps,
             }.contains(k)));
+  });
+
+  test('the logs are back once the restore has settled for this account, and '
+      'an open page hears it on the tick', () {
+    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+    addTearDown(() {
+      HiveUserSession.debugCurrentUidResolverForTests = null;
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+    });
+    final c = container();
+    final sub = c.listen(back, (_, _) {});
+    expect(sub.read(), isFalse);
+    SyncService.instance
+        .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false);
+    c.read(tick.notifier).bump();
+    expect(sub.read(), isFalse,
+        reason: 'food or weigh-ins did not come back (OI-744)');
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+    c.read(tick.notifier).bump();
+    expect(sub.read(), isTrue);
+    c.read(token.notifier).set(_otherUser);
+    expect(sub.read(), isFalse, reason: 'the boxes are of the first account');
+    c.read(token.notifier).set('<anon>');
+    expect(sub.read(), isFalse);
+  });
+
+  test('a start without a network: the marks of an earlier restore open the '
+      'page once this one has given up, and the page hears it (OI-744)', () {
+    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+    final sync = SyncService.instance;
+    addTearDown(() {
+      HiveUserSession.debugCurrentUidResolverForTests = null;
+      sync.debugSetRestoreSettledUserIdForTest(null);
+    });
+    OwnLogsBackMarks.record(failed: const {});
+    final sub = container().listen(back, (_, _) {});
+    expect(sub.read(), isFalse, reason: 'the restore of this start still runs');
+    sync.debugSetRestoreEndedUserIdForTest(kTestUserId);
+    sync.restoreGaveUpTick.value++;
+    expect(sub.read(), isTrue);
+    expect(sync.restoreSettledForCurrentUser, isFalse);
   });
 
   test('signed out, and a token with no open session: null, and no source is '
@@ -237,13 +281,14 @@ void main() {
 
   // AS2b2: the weight entry. Weigh-ins on 28 days, falling 0.4 kg a week.
   group('weight direction', () {
-    Future<void> weighIns({double perWeek = -0.4, int skipLast = 0}) async {
+    Future<void> weighIns(
+        {double perWeek = -0.4, int skipLast = 0, double from = 80}) async {
       for (var n = 27; n >= skipLast; n--) {
         final day = daysAgo(n);
         await hive().healthBox.put('weight_$day', {
           'type': 'weight_log',
           'date': day,
-          'weight_kg': 80 + perWeek * (27 - n) / 7,
+          'weight_kg': from + perWeek * (27 - n) / 7,
         });
       }
     }
@@ -260,14 +305,63 @@ void main() {
     List<String> lines(CaptainsLog? log) =>
         captainsLogTextOf(entry(log, CaptainsLogKind.weightDirection)).lines;
 
-    test('the rate from the box, with the forecast switch off', () async {
-      expect(OneForecastFlag.enabled, isFalse);
+    test('the rate from the box', () async {
       await weighIns();
       await profile();
       final log = container().read(captainsLogProvider);
       expect(lines(log), ['Going down about 0.4 kg a week']);
       expect(entry(log, CaptainsLogKind.weightDirection).confidence,
           FactConfidence.high);
+    });
+
+    test('the mark beside "down": an adult of a healthy weight only', () async {
+      await weighIns(); // from 80 kg down
+      const adult = {'date_of_birth': '1996-05-01', 'height_cm': 175.0};
+      for (final (who, chip) in [
+        (adult, 'STRONG READING'),
+        ({...adult, 'date_of_birth': '${DateTime.now().year - 17}-01-01'}, null),
+        // Thin at 78.5 kg, with a target that is not.
+        ({...adult, 'height_cm': 210.0, 'target_weight_kg': 82.0}, null),
+        ({...adult, 'target_weight_kg': 50.0}, null), // on the way to thin
+        (const {'height_cm': 175.0}, null), // no date of birth
+      ]) {
+        await profile(who);
+        final e = entry(container().read(captainsLogProvider),
+            CaptainsLogKind.weightDirection);
+        expect(captainsLogTextOf(e).lines, ['Going down about 0.4 kg a week']);
+        expect(captainsLogTextOf(e).chip, chip, reason: '$who');
+      }
+    });
+
+    test('the mark stays at the thin weight itself, and for a goal to gain: it '
+        'says how sure the reading is', () async {
+      const adult = {'date_of_birth': '1996-05-01'};
+      Future<String?> chip(Map<String, dynamic> who) async {
+        await profile(who);
+        return captainsLogTextOf(entry(container().read(captainsLogProvider),
+                CaptainsLogKind.weightDirection))
+            .chip;
+      }
+
+      final thin = thinUnderKgAt(200); // 74 kg
+      await weighIns(from: thin + 1.5);
+      Future<void> today(double kg) => hive().healthBox.put(
+          'weight_${daysAgo(0)}',
+          {'type': 'weight_log', 'date': daysAgo(0), 'weight_kg': kg});
+      const tall = {...adult, 'height_cm': 200, 'target_weight_kg': 74.0};
+      await today(thin);
+      expect(await chip(tall), 'STRONG READING');
+      await today(thin - 0.1);
+      expect(await chip(tall), isNull);
+      await weighIns();
+      expect(
+          await chip({
+            ...adult,
+            'height_cm': 175.0,
+            'primary_goal': 'build_muscle',
+            'target_weight_kg': 85.0,
+          }),
+          'STRONG READING');
     });
 
     test('a weigh-in, a restore and a day rollover reach a watched log', () async {
@@ -316,9 +410,8 @@ void main() {
       expect(lines(sub.read()), ['Going down about 0.9 lbs a week']);
     });
 
-    test('a goal day stored while its own switch is off still cuts the window, '
-        'and the words do not say the goal changed', () async {
-      expect(GoalChangeStampFlag.enabled, isFalse);
+    test('a stored goal day cuts the window, and the words do not say the '
+        'goal changed', () async {
       await weighIns();
       await profile({'goal_changed_at': '${daysAgo(10)}T12:00:00.000'});
       expect(lines(container().read(captainsLogProvider)), [

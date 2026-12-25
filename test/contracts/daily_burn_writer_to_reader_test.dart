@@ -242,6 +242,22 @@ void main() {
     says('By your logs, your weight holds at about 2,000 to 2,500 kcal a day',
         detail(55, 56));
 
+    // A day after today, from a wrong clock, cuts nothing off.
+    await profile({'goal_changed_at': '2099-01-01T06:30:00.000Z'});
+    c.invalidate(userProfileProvider);
+    await c.pump();
+    says('By your logs, your weight holds at about 2,000 to 2,500 kcal a day',
+        detail(55, 56));
+
+    // A goal set today counts from today: only a later day is a wrong clock's.
+    await profile({'goal_changed_at': '${daysAgo(0)}T06:30:00.000Z'});
+    c.invalidate(userProfileProvider);
+    await c.pump();
+    says(
+        '0 of 14 food days and 1 of 8 weigh-ins.',
+        'A food day has food at two or more different meals. Counts from the '
+            'day your goal was last set.');
+
     // A goal set yesterday: nothing before it counts. Its day is in the window
     // from today's reading on.
     await profile({'goal_changed_at': '${daysAgo(1)}T06:30:00.000Z'});

@@ -825,6 +825,20 @@ class SyncFlags {
     }
   }
 
+  /// `configBox['disable_own_logs_back_marks'] = true`: whether a user's own
+  /// logs are on the phone is the streak's question again, a restore writes no
+  /// marks and asks for no boxes of its own, and a sign-in shares a restore that
+  /// began before a sign-out (OI-744).
+  static bool get ownLogsBackMarksEnabled {
+    try {
+      return HiveService.instance.configBox
+              .get('disable_own_logs_back_marks') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Test-only setter. Production callers MUST NOT toggle flags in
   /// code — they flip via `configBox.put` from a one-shot migration
   /// or remote-config write only.

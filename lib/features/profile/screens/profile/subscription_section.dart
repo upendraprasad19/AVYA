@@ -269,42 +269,25 @@ extension _SubscriptionSection on _ProfileScreenState {
   /// a projection sheet exists and returns the matching tap callback (or
   /// null) for `_buildFlushCard` to wrap. Keeps the inner method pure.
   VoidCallback? _nutritionTargetsOnTap({
-    double? currentKg,
     double? targetKg,
-    required String goal,
     required String pacePreference,
   }) {
-    // AS1b3 (OI-711), dark: with the switch on the row is tappable exactly
-    // when the ONE forecast is a Cut or Build not yet reached, and the sheet
-    // is handed the forecast and the weight it was judged on.
-    if (OneForecastFlag.enabled) {
-      final view = ref.watch(goalForecastProvider);
-      final weightKg = view?.weightKg;
-      if (view == null ||
-          weightKg == null ||
-          targetKg == null ||
-          !forecastOpensPaceSheet(view.forecast.kind)) {
-        return null;
-      }
-      return () => _showPaceDetailSheet(
-            currentKg: weightKg,
-            targetKg: targetKg,
-            pacePreference: pacePreference,
-            goal: goal,
-            forecast: view,
-          );
-    }
-    // OI-191: the same single gate as the projection line itself.
-    if (currentKg == null ||
+    // The row is tappable exactly when the ONE forecast is a Cut or Build not
+    // yet reached, and the sheet is handed the forecast and the weight it was
+    // judged on.
+    final view = ref.watch(goalForecastProvider);
+    final weightKg = view?.weightKg;
+    if (view == null ||
+        weightKg == null ||
         targetKg == null ||
-        !canProjectGoalDate(goal: goal, current: currentKg, target: targetKg)) {
+        !forecastOpensPaceSheet(view.forecast.kind)) {
       return null;
     }
     return () => _showPaceDetailSheet(
-          currentKg: currentKg,
+          currentKg: weightKg,
           targetKg: targetKg,
           pacePreference: pacePreference,
-          goal: goal,
+          forecast: view,
         );
   }
 }

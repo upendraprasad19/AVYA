@@ -244,6 +244,21 @@ final restoreCompletedTickProvider = Provider<int>((ref) {
   return tick.value;
 });
 
+/// The same bridge for `SyncService.restoreGaveUpTick`: a full restore broke
+/// off (no network, say), so no [restoreCompletedTickProvider] follows (OI-744).
+final restoreGaveUpTickProvider = Provider<int>((ref) {
+  final ValueNotifier<int> tick;
+  try {
+    tick = SyncService.instance.restoreGaveUpTick;
+  } catch (_) {
+    return 0;
+  }
+  void onTick() => ref.invalidateSelf();
+  tick.addListener(onTick);
+  ref.onDispose(() => tick.removeListener(onTick));
+  return tick.value;
+});
+
 /// OI-674: bumped when the cached freeze keys were replaced by a server answer
 /// (`StreakSettle`) or a server-mode restore. The streak count and the freeze
 /// chip follow it.

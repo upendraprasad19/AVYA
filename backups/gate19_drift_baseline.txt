@@ -276,7 +276,6 @@ lib/features/ai_coach/services/ai_snapshot_builder.dart :: exlog_* :: muscle_gro
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: exlog_* :: nutrition_trend
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: exlog_* :: phase_history
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: exlog_* :: primary_goal
-lib/features/ai_coach/services/ai_snapshot_builder.dart :: exlog_* :: primary_goal_updated_at
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: exlog_* :: primary_muscles
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: exlog_* :: protein_g
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: exlog_* :: recent_prs
@@ -344,7 +343,6 @@ lib/features/ai_coach/services/ai_snapshot_builder.dart :: nlog_* :: muscle_grou
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: nlog_* :: nutrition_trend
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: nlog_* :: phase_history
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: nlog_* :: primary_goal
-lib/features/ai_coach/services/ai_snapshot_builder.dart :: nlog_* :: primary_goal_updated_at
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: nlog_* :: primary_muscles
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: nlog_* :: recent_prs
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: nlog_* :: remaining
@@ -419,7 +417,6 @@ lib/features/ai_coach/services/ai_snapshot_builder.dart :: wlog_* :: notes
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: wlog_* :: nutrition_trend
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: wlog_* :: phase_history
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: wlog_* :: primary_goal
-lib/features/ai_coach/services/ai_snapshot_builder.dart :: wlog_* :: primary_goal_updated_at
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: wlog_* :: primary_muscles
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: wlog_* :: protein_g
 lib/features/ai_coach/services/ai_snapshot_builder.dart :: wlog_* :: recent_prs

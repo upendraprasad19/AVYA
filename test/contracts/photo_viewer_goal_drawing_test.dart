@@ -25,25 +25,56 @@ bool _inside(List<Offset> outline, Offset p) =>
 
 void main() {
   group('photoTimelineGraphHeight', () {
-    test('the table: 40% of the body, the photo keeps 200 px, never under '
-        'today\'s plot plus the lane, never over 340', () {
-      expect(photoTimelineGraphHeight(520), 146);
-      expect(photoTimelineGraphHeight(542), 146);
-      expect(photoTimelineGraphHeight(600), 204);
-      expect(photoTimelineGraphHeight(660), 264);
-      expect(photoTimelineGraphHeight(696), 278);
-      expect(photoTimelineGraphHeight(800), 320);
-      expect(photoTimelineGraphHeight(2000), 340);
-    });
-
-    test('it never shrinks as the body grows', () {
-      var last = 0.0;
-      for (var h = 520.0; h <= 2000; h += 1) {
-        final g = photoTimelineGraphHeight(h);
-        expect(g, greaterThanOrEqualTo(last));
-        last = g;
+    test('the table: 40% of the body, the photo keeps 200 px, never under the '
+        'plot plus the lane, never over 340; the sentence takes its height from '
+        'the graph', () {
+      // No sentence, then one, two and three lines of it (13 px each).
+      for (final (body, heights) in [
+        (520.0, [146, 146, 146, 146]),
+        (543.0, [159, 146, 146, 146]),
+        (600.0, [216, 203, 190, 177]),
+        (660.0, [264, 263, 250, 237]),
+        (696.0, [278, 278, 278, 273]),
+        (800.0, [320, 320, 320, 320]),
+        (2000.0, [340, 340, 340, 340]),
+      ]) {
+        for (var lines = 0; lines < 4; lines++) {
+          expect(photoTimelineGraphHeight(body, sentenceHeight: lines * 13.0),
+              heights[lines],
+              reason: '$body px, $lines lines');
+        }
       }
     });
+
+    test('it never shrinks as the body grows, nor grows with the sentence', () {
+      for (final lines in [0.0, 13.0, 39.0, 129.0]) {
+        var last = 0.0;
+        for (var h = 520.0; h <= 2000; h += 1) {
+          final g = photoTimelineGraphHeight(h, sentenceHeight: lines);
+          expect(g, greaterThanOrEqualTo(last));
+          expect(g,
+              lessThanOrEqualTo(photoTimelineGraphHeight(h, sentenceHeight: 0)));
+          last = g;
+        }
+      }
+    });
+  });
+
+  test('the graph is drawn from 520 px on, and later the more lines the '
+      'sentence has', () {
+    for (final (sentence, from) in [
+      (0.0, 520.0),
+      (13.0, 520.0),
+      (26.0, 533.0),
+      (39.0, 546.0),
+      (129.0, 636.0),
+    ]) {
+      expect(photoTimelineShowsGraph(from, sentenceHeight: sentence), isTrue,
+          reason: '$sentence');
+      expect(
+          photoTimelineShowsGraph(from - 0.5, sentenceHeight: sentence), isFalse,
+          reason: '$sentence');
+    }
   });
 
   group('photoTimelineProgress', () {

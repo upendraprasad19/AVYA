@@ -13,6 +13,11 @@ class CaptainsLogCopy {
   static const String introEmpty =
       'Your log opens here. Each entry fills in as you log.';
 
+  /// Nothing known while the account's rows may not be on this phone yet.
+  static const String introWaiting =
+      'Each entry fills in as you log. If you logged on another phone, that '
+      'may not be here yet.';
+
   static const String chipGood = 'GOOD READING';
   static const String chipStrong = 'STRONG READING';
   static const String chipRough = 'ROUGH READING';
@@ -114,6 +119,10 @@ class CaptainsLogCopy {
   static const String liftsDetail =
       'Up to three lifts. Your best set, weight and reps together, of the last '
       'four weeks beside the four weeks before.';
+
+  /// After [liftsDetail], only while a line says "down".
+  static const String liftsDownDetail =
+      'An easy week, a break or eating less can do this.';
   static String liftUp(String name, String from, String to) =>
       '$name: up, from $from to $to';
   static String liftDown(String name, String from, String to) =>

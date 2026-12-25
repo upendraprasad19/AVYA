@@ -9,7 +9,6 @@ import '../../../core/services/sync_service.dart';
 import '../../../core/services/target_history_service.dart';
 import '../../../core/utils/ist_date.dart';
 import 'goal_change_stamp.dart';
-import 'goal_change_stamp_flag.dart';
 
 /// Single canonical writer for the `userBox['profile']` map.
 ///
@@ -55,9 +54,9 @@ class ProfileWriteService {
   /// Full-shape replace. Use when the caller already constructed the
   /// canonical profile map (post-sign-in cloud merge, brand-new user
   /// stub creation). [profile] is written verbatim except for the
-  /// `updated_at` stamp this service applies and, while
-  /// `enable_goal_change_stamp` is on, the goal-change stamp ([_stamped]): a
-  /// stored `goal_changed_at` survives this replace, and a changed goal sets it.
+  /// `updated_at` stamp this service applies and the goal-change stamp
+  /// ([_stamped]): a stored `goal_changed_at` survives this replace, and a
+  /// changed goal sets it.
   ///
   /// [skipSync] = true is reserved for restore-class callers (cloud
   /// → Hive hydration) that must NOT re-push to cloud — otherwise we
@@ -195,11 +194,7 @@ class ProfileWriteService {
   /// The goal-change stamp (AS1b2, OI-306; rule `goal_change_stamp.dart`),
   /// applied to the map about to be written, under the lock.
   ///
-  /// OFF (`enable_goal_change_stamp`, the default until the flip): returns
-  /// [next] itself and never calls [readStored], so the write is the one this
-  /// service made before the stamp existed.
-  ///
-  /// ON: the stored profile is read OUTSIDE the belt (where that read throws,
+  /// The stored profile is read OUTSIDE the belt (where that read throws,
   /// the put would throw too, and the caller's own catch reports once and
   /// rethrows, as before); the rule then decides the one key. The rule is
   /// total; the belt only makes sure a failure in it can never fail a profile
@@ -208,7 +203,6 @@ class ProfileWriteService {
     Map<String, dynamic> next,
     Object? Function() readStored,
   ) {
-    if (!GoalChangeStampFlag.enabled) return next;
     final stored = readStored();
     try {
       final injected = debugFailNextGoalStamp;

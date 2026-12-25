@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/core/copy/weight_callout_copy.dart' show kGoalReachedSentence;
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -415,7 +416,7 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
                 // Flexible: at a large system font the line overflowed the
                 // card (found 2026-12-14 by the fitted-axis tests).
                 Flexible(
-                  child: Text("You've reached your goal weight!",
+                  child: Text(kGoalReachedSentence,
                       textAlign: TextAlign.center,
                       style:
                           AppTypography.bodySm.copyWith(color: AppColors.ok)),

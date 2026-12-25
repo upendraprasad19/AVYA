@@ -126,6 +126,7 @@ Future<PtHarness> ptOpen(
   List<WeightEntryData> weighIns = const [],
   Uint8List? Function(String path)? answer,
   Size size = const Size(360, 800),
+  double textScale = 1,
   Map<String, dynamic> profile = const {},
   // Further overrides of the caller's own (AS1b3: the goal forecast, which
   // would be null here because the harness opens no Hive session).
@@ -149,6 +150,11 @@ Future<PtHarness> ptOpen(
     container: container,
     child: MaterialApp(
       navigatorObservers: [pops],
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Builder(
         builder: (context) => Scaffold(
           body: Center(

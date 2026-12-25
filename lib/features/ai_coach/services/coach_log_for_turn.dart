@@ -39,9 +39,8 @@ Proposal? coachSuggestionForTurn(Ref ref) => ProposalsFlag.enabled
         () => ref.read(proposalsProvider).firstOrNull)
     : null;
 
-/// [read], or null: the switch is off, no user's boxes are open, or the plan,
-/// workouts and profile of a restore are not back yet (food and weight may still
-/// be coming: the log's own screen has the same gap). Call it in one stretch with
+/// [read], or null: the switch is off, no user's boxes are open, or the user's
+/// own logs are not back from a restore yet. Call it in one stretch with
 /// `buildAiContext`, so that both speak of one user. A failure costs what it
 /// reads, never the message.
 T? _forTurn<T>(Ref ref, String name, T? Function() read) {
@@ -49,7 +48,7 @@ T? _forTurn<T>(Ref ref, String name, T? Function() read) {
   try {
     final owner = HiveUserSession.currentOwnerFullId;
     if (owner == null || ref.read(authUserIdTokenProvider) != owner) return null;
-    if (!SyncService.instance.restoreSettledForCurrentUser) return null;
+    if (!SyncService.instance.ownLogsBackForCurrentUser) return null;
     return read();
   } catch (e, st) {
     debugPrint('[$name] $e');

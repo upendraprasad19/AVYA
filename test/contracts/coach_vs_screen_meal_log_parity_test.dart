@@ -797,10 +797,11 @@ void main() {
     });
 
     test('A5 the data export counts the exported rows, not the box length', () {
-      final src = File('lib/features/profile/screens/profile/export_data.dart')
+      // Behaviour: test/profile/user_data_export_test.dart.
+      final src = File('lib/features/profile/services/user_data_export.dart')
           .readAsStringSync();
-      expect(src, isNot(contains('nutritionBox.length')));
-      expect(src, contains("data['nutrition_logs_count'] = nutrition.length;"));
+      expect(src, isNot(contains('Box.length')));
+      expect(src, contains("'nutrition_logs_count': nutrition.length,"));
     });
   });
 }

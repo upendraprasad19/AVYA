@@ -166,87 +166,6 @@ pending:
       tiles, no LOG, blank appended rows) plus the existing source pins, which
       pass unchanged.
       See the HARD PRECONDITIONS block below.
-  - flag: enable_goal_change_stamp
-    branch: as1b2-goal-change-stamp
-    build_commit: ef3fff329
-    build_date: 2026-12-19
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      Captain's Log AS1b2 (OI-306, device half; diagnose 6d2f9b), plan
-      docs/plans/athlete-state-as1b2.md v2.2, record
-      docs/plan-reviews/as1b2-goal-change-stamp.md. This build took the FULL
-      x2 plan review (two rounds, four seats, plus a confirmation seat) and a
-      B-pass, NOT the one-round ship_dark_build tier this file's header
-      describes. The flag (configBox, default OFF: only a stored `true` is ON)
-      gates the goal-change stamp: ProfileWriteService stamping
-      `goal_changed_at` on every profile write, the coach goal switch no
-      longer stamping it, and the coach snapshot handing the model the IST day
-      (prompt-visible, which is why it ships dark: design principle 6). OFF
-      identity is proved by
-      test/contracts/goal_change_stamp_flag_off_identity_test.dart and the
-      flag-OFF groups of goal_target_weight_two_doors_behavioral_test.dart and
-      closeout_snapshot_keys_test.dart. The only writer of the flag is the
-      debug-only dev panel; sign-out clears configBox.
-      build_commit is null in the commit that adds this entry (a commit cannot
-      name itself); it is filled by the next commit on the branch.
-      FLIP: its own commit with the full x2 review and bpass: accepted, after
-      a debug-build device check with the toggle ON. It DELETES the flag (the
-      deletion list is the plan's Design 6) and with it the last reader of the
-      zero-writer key `primary_goal_updated_at`. ORDER: this flag flips BEFORE
-      `enable_one_forecast` (AS1b3, OI-711), whose trend restarts on the day
-      this stamp records. Tracked on OI-306.
-      SYNC HALF (AS6d-2, plan docs/plans/athlete-state-as6d2-goal-stamp-sync.md):
-      the same flag gates the push of user_profile.goal_changed_at (migration
-      223) and both merges of the cloud row; the flip deletes its reads in
-      sync_profile.dart, auth_session_bootstrapper.dart and the argument
-      goalStampOn of profile_cloud_merge.dart too. The device check covers two
-      phones: a goal changed on one, the day on the other after its next start.
-
-  - flag: enable_captains_log
-    branch: as2b-captains-log-screen
-    build_commit: 3f624bbef
-    build_date: 2026-12-21
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      Captain's Log AS2b1 (OI-299), plan
-      docs/plans/athlete-state-as2b-captains-log-screen.md. This build took the
-      full plan review (two rounds and a confirming pass) and a B-pass, NOT the
-      one-round ship_dark_build tier. OFF (default): the Reports card has its
-      three rows, /profile/captains-log answers /profile and captainsLogProvider
-      is never created (test/profile/captains_log_profile_row_test.dart). The
-      only writer is the debug-only dev panel; sign-out clears configBox.
-      FLIP: its own commit with the full x2 review, bpass: accepted and the
-      founder's go on the words and the bars (OQ-AS2), the two lines for a
-      weight that moves faster than 1.5% a week among them, and on whether
-      the quality chip may stand beside "Going down" for an underweight or
-      under-18 profile. The weight entry
-      (AS2b2, plan docs/plans/athlete-state-as2b2-weight-direction.md) creates
-      goalForecastProvider while this flag is on. The Home card (AS2c, plan
-      docs/plans/athlete-state-as2c-home-news.md) hangs on this flag too: OFF,
-      Home's list has the children it had and captainsLogNewsProvider is never
-      created (test/home/captains_log_news_slot_test.dart). Its title and its
-      sentence are on the founder's list of words. Usual sleep and usual steps
-      (AS2d4, plan docs/plans/athlete-state-as2d4-bonus-entries.md) are two more
-      entries behind it; their words and bars are on the same list. So is lift
-      progress (AS5a-2, plan docs/plans/athlete-state-as5a2-lift-progress.md):
-      its lines, the 4% and 6% bars, two days a half as GOOD READING, and
-      whether "down" needs a line of context (a Cut, after a break, a deload
-      week); its shared history loop is live, not dark. So is the daily burn
-      (AS4a-1, plan docs/plans/athlete-state-as4a1-daily-burn.md): its words, its
-      bars, ROUGH READING, and who does not get it (under 18, underweight
-      without a goal to gain; OQ-L3b). So is WHAT'S COMING (AS4a-2, plan
-      docs/plans/athlete-state-as4a2-whats-coming.md): its lines, its counts,
-      Home's introduction, and whether a line may name what PRO does with an
-      entry. ORDER: after
-      AS2d is merged, and after `enable_goal_change_stamp` is on. DELETION LIST:
-      captains_log_flag.dart, the route's redirect, the condition and Photos'
-      conditional border in profile_content.dart, the dev-panel row and toggle,
-      the condition of the slot's one line in home_screen.dart, the flag's
-      clause in captains_log_news_provider.dart and captains_log_screen.dart,
-      the OFF half of the tests above.
-
   - flag: enable_proposals
     branch: as3a-proposals
     build_commit: null
@@ -255,8 +174,8 @@ pending:
     flip_commit: null
     note: >
       AS3a, plan docs/plans/athlete-state-as3a-proposals.md (full x2 plan review
-      and a confirming pass; B-pass before the merge). OFF (default) or with
-      enable_captains_log OFF: neither proposals provider is created, Home and
+      and a confirming pass; B-pass before the merge). OFF (default):
+      neither proposals provider is created, Home and
       the Captain's Log draw no card (test/contracts/proposals_flag_off_identity_test.dart).
       The only writer is the debug-only dev panel; sign-out clears configBox.
       ORDER: AS3b-2 (docs/plans/athlete-state-as3b2-pro-key.md: the PRO key, the
@@ -355,7 +274,7 @@ pending:
       (test/contracts/protein_meal_in_diet_plan_writer_to_reader_test.dart). Its words (n3Reason, n3Change, n3Ask,
       n3Done, proteinMealLine, proteinMealOff, nameN3) and limits (7 full days in 28, half of them, 60% of the share,
       90% in the saved plan) join the founder's go. The Captain's Log's protein entry now speaks of 28 days instead of
-      the whole history (behind enable_captains_log, not this flag).
+      the whole history (live, not behind this flag).
       DELETION LIST: learned_diet_plan_flag.dart (the legacy generator's clause goes with the generator), the
       dev-panel button, the OFF half of the test.
 
@@ -368,9 +287,8 @@ pending:
     note: >
       AS4a-4, N2 and N5, the calorie card, plan docs/plans/athlete-state-as4a4-burn-cards.md (three plan reviews;
       B-pass before the merge), and AS4a-5, N6, the ask to log, plan docs/plans/athlete-state-as4a5-ask-to-log.md
-      (two plan reviews; the same B-pass). N6 reads the forecast's kind, so this flag goes on after
-      enable_one_forecast: before that Home does not say what the card says. The founder also confirms that a user
-      without PRO gets N6 while their first correction is free. OFF (default), or with enable_proposals or enable_goal_change_stamp OFF: no card and
+      (two plan reviews; the same B-pass). N6 reads the forecast's kind. The founder also confirms that a user
+      without PRO gets N6 while their first correction is free. OFF (default), or with enable_proposals OFF: no card and
       no reading for one (test/contracts/calorie_card_behavioral_test.dart). NOT behind the flag: a stored correction
       counts, and its line with USE THE FORMULA shows in the Captain's Log, so whoever has one can undo it. The
       accepts sync and the switch is per device, which principle 6 allows only because the debug dev panel is its
@@ -409,10 +327,10 @@ pending:
     flip_commit: null
     note: >
       AS6e-1c, asking for a Progress Review, plan docs/plans/athlete-state-as6e1b-review-app.md (two plan reviews; B-pass
-      before the merge). The screen is AS6e-1d (branch as6e1d-review-screen). OFF (default), or with enable_captains_log
-      OFF: no fact is worked out and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart), no row under
-      REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after enable_captains_log,
-      enable_goal_change_stamp and enable_proposals, after the deploy of progress-review with PROGRESS_REVIEW_BUILT on
+      before the merge). The screen is AS6e-1d (branch as6e1d-review-screen). OFF (default):
+      no fact is worked out and nothing is sent (test/contracts/progress_review_app_behavioral_test.dart), no row under
+      REPORTS and /profile/progress-review answers /profile (test/profile/captains_log_profile_row_test.dart). ORDER: after
+      enable_proposals, after the deploy of progress-review with PROGRESS_REVIEW_BUILT on
       (its own founder go), after AS6e-3c's lines for PRO (they go in with the flip). AS6e-3b (plan
       docs/plans/athlete-state-as6e3b-review-news.md) hangs on the same switch: OFF, Home has the children it had, and
       nothing is read, stored or asked (test/contracts/progress_review_news_behavioral_test.dart). AS6e-3a (same branch, plan
@@ -436,9 +354,8 @@ pending:
     flip_commit: null
     note: >
       AS6a, the coach reads four entries of the Captain's Log, plan docs/plans/athlete-state-as6a-coach-reads-log.md
-      (three plan reviews; B-pass before the merge). OFF (default), or with enable_captains_log OFF: the chat request
-      is byte for byte the one of before (test/contracts/coach_captains_log_behavioral_test.dart). ORDER: after
-      enable_captains_log and after the deploy of ai-proxy with _shared/captains_log_prompt.ts (its own founder go; the
+      (three plan reviews; B-pass before the merge). OFF (default): the chat request
+      is byte for byte the one of before (test/contracts/coach_captains_log_behavioral_test.dart). ORDER: after the deploy of ai-proxy with _shared/captains_log_prompt.ts (its own founder go; the
       deploy alone changes no prompt). FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go
       and a live chat with a tester's account.
       DELETION LIST: coach_athlete_state_flag.dart, the dev-panel toggle, the clause in coach_log_for_turn.dart, the OFF
@@ -472,74 +389,6 @@ pending:
       DELETION LIST: the getter, its key _learnedVolumeStep and
       debugSetLearnedVolumeStep (plan_engine_flags.dart), the dev-panel button,
       volumeStepEnabled in volume_step_accepts.dart, the OFF half of the test.
-
-  - flag: enable_one_forecast
-    branch: as1b3-one-forecast-sentence
-    build_commit: e28c25f81
-    build_date: 2026-12-20
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      Captain's Log AS1b3 (OI-711), plan docs/plans/athlete-state-as1b3.md v4,
-      record docs/plan-reviews/as1b3-one-forecast-sentence.md. This build took
-      the FULL plan review (three rounds, six seats, plus a confirmation seat)
-      and a B-pass, NOT the one-round ship_dark_build tier this file's header
-      describes. The flag (configBox, default OFF: only a stored bool `true`
-      is ON) decides which forecast six places print: OFF, each keeps its own
-      projection (the Nutrition calorie card, MY TARGETS and its pace sheet,
-      the Reports line, the Journey card, the photo viewer) and the Home
-      chart's "reached" row keeps its own rule; ON, all read the ONE sentence
-      of goalForecastProvider. User-visible, which is why it ships dark
-      (design principle 6). OFF identity is proved by
-      test/contracts/one_forecast_flag_off_identity_test.dart (every legacy
-      body textually equal to main, the provider never created) and the OFF
-      halves of one_forecast_sites_test.dart,
-      one_forecast_profile_screen_test.dart and
-      one_forecast_nutrition_screen_test.dart. The only writer of the flag is
-      the debug-only dev panel; sign-out clears configBox.
-      build_commit was null in the commit that added this entry (a commit
-      cannot name itself) and was filled by the next commit on the branch.
-      FLIP: its own commit with the full x2 review and bpass: accepted, and
-      the founder's go. ORDER: `enable_goal_change_stamp` flips FIRST (the
-      trend restarts on the day that stamp records). PREREQUISITES (OI-711,
-      "Built, dark"): the founder confirms the sentence of every state, the
-      two flagged sentences, the pace sheet's "Current:" note, the numbers of
-      docs/architecture/athlete-state.md, and chooses which Profile card
-      keeps the sentence (it is printed twice with the switch on).
-      DELETION LIST of the flip (the plan's Design 6):
-      the flag file one_forecast_flag.dart and `oneForecastOr` (each call
-      becomes its forecast closure), the dev-panel row and toggle;
-      `_projectionLine` (Nutrition); the legacy arms of
-      nutrition_targets.dart and of the `_nutritionTargetsOnTap` gate; the
-      pace sheet's `forecast == null` arms and its `projectGoalDate` call;
-      `WeightProjectionCallout`, `projectionCalloutKind` and
-      `ProjectionCalloutKind` when nothing else reads them
-      (`WeightProjectionLine` becomes `OneForecastLine` or keeps its
-      arguments: the flip's plan decides against the exact-args pin);
-      `journeyTrajectory`'s `etaText` half and `journeyEtaAllowed`;
-      `reachedOverride`'s legacy closure (the override itself stays
-      tri-state: Maintain on target and a user with no forecast keep the
-      chart's rule); the chart footer's literal becomes
-      `kGoalReachedSentence`; `photoTimelineGraphHeight` re-measured for a
-      wrapped sentence (the photo keeps 155 px on a 360 x 520 body with the
-      longest sentence, 194 px with the switch off); the whole of
-      one_forecast_flag_off_identity_test.dart and the OFF halves of the
-      three site tests; `useOneForecast`, the `setUp` guards on
-      `debugOverride` and every ON set-up line of the site tests
-      (`debugSet(true)`, `useOneForecast(true)`: they do not compile once
-      the flag file is gone), the fixture's legacy strings and
-      test/fixtures/one_forecast_legacy_slices.json (real_screen_boot.dart
-      and the states stay); the callout file's `export` of
-      maintain_as_of.dart, and maintain_weight_callout_behavioral_test.dart
-      re-pointed or deleted with the class it tests; the test in
-      forecast_sentence_test.dart that pins the two printed "reached"
-      literals; the docs/blast_radius.yaml rule for one_forecast_flag.dart
-      and the glossary names of the flag; the "off until the flip"
-      sentences in the docs (athlete-state.md, the three nested CLAUDE.md
-      files, the SoT concept goal_target_weight_agreement); this entry
-      moves to `resolved:`. Tracked on OI-711.
-
-
 # ── HARD PRECONDITIONS for flipping enable_log_exercise_button ────────────
 # Founder 2-+-1 split, 2026-10-19. The flip-on commit needs all of these shown
 # closed in its own plan-review record:
@@ -581,6 +430,46 @@ resolved:
       cron job workout_reminder_early (migration 224, live since 2026-12-25) and the deploy, which waits for its own
       go of the founder.
 
+  # ── Captain's Log, wave 1: the page, its row and Home's notice, FLIPPED by deletion (plan docs/plans/flip-captains-log.md) ──
+  - flag: enable_captains_log
+    branch: flip-captains-log
+    build_commit: 3f624bbef
+    build_date: 2026-12-21
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-captains-log.md
+    note: >
+      The flag, its file, its dev-panel row and button, the route's redirect and every OFF branch are deleted: the row
+      stands last in REPORTS for everyone, Home's notice has no condition, and the switches of the suggestions, the
+      Progress Review and the coach are their own stored value alone. One line is new, for a lift that says "down".
+      The phone checks (the row, the page at the largest text, Home's notice) are rows for the next app version.
+  # ── Captain's Log, wave 1: one goal sentence, FLIPPED by deletion (plan docs/plans/flip-one-forecast.md) ──
+  - flag: enable_one_forecast
+    branch: flip-one-forecast
+    build_commit: e28c25f81
+    build_date: 2026-12-20
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-one-forecast.md
+    note: >
+      The flag, its file, its dev-panel row and the six older projections are deleted (projectionCalloutKind, the Reports
+      callout, journeyTrajectory's date half, Nutrition's and MY TARGETS' own lines, the pace sheet's own arithmetic). Every
+      place prints goalForecastProvider's one sentence, on Profile once (MY TARGETS); on Reports it is the same for every
+      range (OI-711).
+  # ── Captain's Log, wave 1: the day the goal last changed, FLIPPED by deletion (plan docs/plans/flip-goal-change-stamp.md) ──
+  - flag: enable_goal_change_stamp
+    branch: flip-goal-change-stamp
+    build_commit: ef3fff329
+    build_date: 2026-12-19
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-goal-change-stamp.md
+    note: >
+      The flag, its file, its dev-panel row and every OFF branch are deleted: ProfileWriteService stamps
+      goal_changed_at on every profile write, the push sends it (user_profile.goal_changed_at, migration 223, live
+      before the merge), both merges of the cloud row take the later one, the coach snapshot hands over the IST day,
+      and the last reader of the zero-writer key primary_goal_updated_at is gone (OI-306). The look at two phones is a
+      row of the phone checks for the next app version.
   # ── Captain's Log, wave 2: TRY follows what was lifted, FLIPPED by deletion (plan docs/plans/flip-learned-try.md) ──
   - flag: enable_learned_next_load
     branch: flip-learned-try

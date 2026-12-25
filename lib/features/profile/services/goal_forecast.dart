@@ -7,8 +7,8 @@
 // (target_weight_check.dart), `BmrCalculator.projectGoalDate` (the plan
 // arithmetic) and the Maintain words of `WeightCalloutCopy`.
 //
-// `goalForecastViewOf` is its one reader; the screens that print the sentence
-// are behind `enable_one_forecast` (AS1b3).
+// `goalForecastViewOf` is its one reader; every screen that prints the sentence
+// reads it through `goalForecastProvider` (AS1b3).
 
 import 'package:icanbefitter/core/copy/weight_callout_copy.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
@@ -55,10 +55,6 @@ const int kPlanHorizonDays = 728;
 
 /// Past this many days a trend date is printed as "more than a year".
 const int kTrendHorizonDays = 364;
-
-/// The sentence of [ForecastKind.reached] (today's string on the Reports
-/// callout and the Home chart footer).
-const String kGoalReachedSentence = "You've reached your goal weight!";
 
 /// The weight the forecast starts from, and the weigh-in day it came from
 /// (null when it is the profile's weight, which has no day).

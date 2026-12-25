@@ -106,9 +106,14 @@ class WeightDirectionReading extends CaptainsLogReading {
     required this.perWeek,
     required this.metric,
     required this.windowDays,
+    this.mayLose = true,
   });
 
   final WeightMovement movement;
+
+  /// False for somebody no card may ask to eat less (`lessCaloriesFromKg`): a
+  /// weight that goes down is stated to them without a mark of quality.
+  final bool mayLose;
 
   /// The rate without its sign, one decimal, in the user's unit; null when the
   /// trend has no rate.
@@ -348,7 +353,7 @@ CaptainsLogEntry? liftProgressEntry(Map<String, LiftProgress> lifts) {
 /// The window of [trend] is under 28 days only when the profile holds the day the
 /// goal was set. Throws when the trend has no window (today's key unreadable).
 CaptainsLogEntry weightDirectionEntry(WeightTrend trend,
-    {required bool metric}) {
+    {required bool metric, bool mayLose = true}) {
   final from = parseDayKey(trend.fromKey ?? '');
   final to = parseDayKey(trend.toKey ?? '');
   if (from == null || to == null) throw StateError('weight trend: no window');
@@ -374,6 +379,7 @@ CaptainsLogEntry weightDirectionEntry(WeightTrend trend,
           : roundChange(rate.abs() * (metric ? 1 : kLbsPerKg)),
       metric: metric,
       windowDays: to.difference(from).inDays + 1,
+      mayLose: mayLose,
     ),
   );
 }

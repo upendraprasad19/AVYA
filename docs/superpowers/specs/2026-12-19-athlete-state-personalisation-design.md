@@ -160,7 +160,7 @@ Flag: none. Requires: nothing.
 ### AS1b — One weight trend, one forecast, logging-day and food facts
 Scope: the shared confidence type (`not_enough_data` / `low` / `medium` / `high`, moved here from AS1a with its first reader); `weightTrend`; `goalForecast` and its one sentence; the good-day function; the per-slot parameter of `topFoods`; the device half of OI-306 (one goal-change timestamp written from every goal-change path), which the trend window uses as its restart boundary because `target_history` loses same-day changes (G13).
 The plan must: (1) keep every pinned rule of G4 bit for bit and name each test that pins it; (2) define the kinds (`none`, `plan_only`, `on_track`, `behind`, `not_moving`, `reached`, `maintain_on_target`, `maintain_off_target`; lose and gain mirrored) and map every existing kind and wording of G4 (a) to (c) onto them, including the "Lost / Gained" trajectory text, which is not an ETA and stays; (3) list every replaced site; (4) state the interim honestly: until AS6f retires Predictions, the model-written Predictions text remains a second forecast for PRO users, and the pace picker's per-option dates remain as plan arithmetic for a pace not yet chosen, labelled as such; (5) not add a second weight-change number to the coach's view (G3); (6) route `recentWeighInKgs` and `bodyweightTrendSignal` through `deviceWeighIns` only where a characterisation test shows identical output; (7) decide how the per-slot favourites treat a row with no meal type, so they agree with the day builder (G5).
-Flag: `enable_one_forecast` (OFF = the six current wordings). Requires: nothing.
+Flag: `enable_one_forecast` (retired with its flip, `docs/plans/flip-one-forecast.md`). Requires: nothing.
 
 **Split in four (2026-12-19, AS1b plan review #1, CLAUDE.md §4.12.1).** The first review found 20 problems in three unrelated places, so this block is now four landings, in this order. **AS1b** (OI-703): the pure rules only, `FactConfidence`, `weightTrend`, `forecastWeightKg`, `goalForecast`, `forecastSentence`, with their tests; no screen, no switch, no write. **AS1b2** (OI-306, device half): the goal-change timestamp written from every goal-change path, in `ProfileWriteService`. **AS1b3** (OI-711): the forecast provider, `enable_one_forecast` and the surfaces (six, not four: G4 names three rules on six screens), shipped dark; acceptance criteria 1 and 3 and items (3), (4), (5) are its. **AS1b4** (OI-712): the good-day function and the per-slot parameter of `topFoods`, with item (7). Item (6) was decided in AS1b: `recentWeighInKgs` is not re-routed (its admission rule differs, `test/contracts/weigh_in_admission_rules_test.dart`). Item (4)'s pace-picker clause has no object (G4 corrected). The table of every item's owner is in `docs/plans/athlete-state-as1b.md`; the rule's numbers and limits are in `docs/architecture/athlete-state.md`.
 
@@ -179,11 +179,11 @@ Flag: none for the write (no surface reads it yet) or the IST fix (identical on 
 Built in five landings (2026-12-21): **AS2a** the deletion of the two dead widgets (OI-304), **AS2b1** the provider and the screen with its Reports row and the training and food entries, **AS2b2** the weight trend entry (with AS2b1 the device half of OI-299), **AS2c** the Home card, **AS2d** the bonus signals of §3. No stored cache: the provider is the cache (AS2b1's plan, D4). The coach's links of decision 13 belong to AS6a.
 Scope: the service, cache and provider; the screen (a fourth row in the Reports list card of `profile_content.dart`, a route, loading / error / empty states); a Home card in the mounted slot stack that appears when a fact first reaches its bar ("something new learned", decision 13); free for all. OI-304 (decision 28): delete the two dead widgets (never `CoachDeepAnalysisCard`), and repoint or remove every citation of G14 (the two tests, both `sot_registry.yaml` rows including the `bodyweight_trend_nudge` reader, the repository comment, `lib/features/ai_coach/CLAUDE.md:43`).
 The plan must: take the copy through `psychology-pass-fitness` and the Wardroom soul; name the provider the Home card and screen read.
-Flag: `enable_captains_log` (OFF = no new UI). Requires: nothing.
+Flag: `enable_captains_log` (retired with its flip, `docs/plans/flip-captains-log.md`). Requires: nothing.
 
 ### AS3a — Proposal engine and card
 Scope: the pure engine, the catalogue type, the card widget in its three places, timers; one no-op fixture proposal; the provider the Home card reads.
-Flag: `enable_proposals` (OFF = no card); it cannot flip before AS3b has merged. Requires: `enable_captains_log`.
+Flag: `enable_proposals` (OFF = no card); it cannot flip before AS3b has merged. Requires: AS2 (on for everyone).
 
 ### AS3b — Decision log, outbox, table, PRO key
 Two landings (plan `docs/plans/athlete-state-as3b1-decision-log.md`, 2026-12-22): 3b-1 the store, the table and the sync; 3b-2 the PRO key and the list of stopped proposals. That plan settles the nine points below and amends two: the sequence is one counter per user's device, not per key, and no catalogue version is stored (nothing defines one).
@@ -225,7 +225,7 @@ Flag: a server code constant `false` plus an env kill switch (OFF = the single 2
 ### AS6a — The coach sees the athlete state
 Scope: a compact `athlete_state` block in the snapshot and a Captain Manual passage behind its own `DISABLE_*` switch.
 The plan must settle: a hard size; membership of `trimKeepKeys` and of the client trim order; a golden snapshot at the kept limit proving the block survives; which existing keys it replaces if there is no room, each with its manual text and parity tests named; absence when the flag is off or no fact has its bar (byte-identical prompts); injuries read from the profile, not `coach_memory` (OI-667); the October weekly-report prompt pin, because the manual is shared.
-Flag: `enable_coach_athlete_state` + the server switch. Requires: `enable_captains_log`.
+Flag: `enable_coach_athlete_state` + the server switch. Requires: AS2 (on for everyone).
 **Built 2026-12-24 (dark), plan `docs/plans/athlete-state-as6a-coach-reads-log.md`.** The key is `captains_log`, not `athlete_state`: the entries' own titles and sentences. Four kinds, added after every trim and only as far as there is room, so it is not a kept key, no existing key gives way and the second half of criterion 10 does not apply; the first half holds by construction, because the sentences are the screen's.
 
 ### AS6b — The coach shows the card; memory; weekly comparison
@@ -256,7 +256,7 @@ New catalogue entries, each with its own evidence bar, once the loops have outco
 **Programme-level acceptance criteria** (each landing plan adds its own):
 1. **Given** a landing's flag OFF, **when** any surface it touches is built, **then** the output is byte-identical to `main` before that landing.
 2. **Given** AS1a's characterisation matrix, **when** the refactor lands, **then** every cell is unchanged and `grep` in `lib/` finds one caller of `calculateTargets`.
-3. **Given** `enable_one_forecast` ON, **then** every site listed in AS1b3's plan renders the sentence of the one function for the same inputs (a test that builds each).
+3. Every site listed in AS1b3's plan renders the sentence of the one function for the same inputs (a test that builds each).
 4. **Given** a fact below its bar, **then** the screen shows "not enough data yet" and no proposal cites it.
 5. **Given** `burn_correction_pct = p`, **then** the stored targets equal the derivation with the scaled `tdee`, are never below the floor, `|p|` never exceeds its cap, and after "back to the formula" the targets equal the formula's and stay so across a push and a restore.
 6. **Given** the same proposal accepted on two devices, **then** the applied value is the accepted value once, not twice.

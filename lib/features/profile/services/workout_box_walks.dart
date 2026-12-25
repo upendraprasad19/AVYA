@@ -1,4 +1,4 @@
-// The two whole-box walks of the user's `workoutBox` on the Profile screen,
+// The two whole-box walks of the user's `workoutBox` for the Profile screen,
 // extracted unchanged so a test can run them over a real stored row
 // (AS1c session changes, OI-717, plan
 // docs/plans/athlete-state-as1c-session-changes.md T4). Every other reader of
@@ -12,8 +12,8 @@ bool isCompletedWorkoutRowFor(Object? raw, String todayStr) {
   return raw['date'] == todayStr && raw['status'] == 'completed';
 }
 
-/// The data export's `workout_logs` (`export_data.dart`): every Map value of
-/// the box, copied.
+/// The data export's `workout_logs` (`user_data_export.dart`): every Map value
+/// of the box, copied.
 List<Map<String, dynamic>> exportedWorkoutRows(Iterable<Object?> values) => [
       for (final raw in values)
         if (raw is Map) Map<String, dynamic>.from(raw),

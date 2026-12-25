@@ -28,6 +28,7 @@ import 'package:icanbefitter/features/train/services/training_pattern.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress_reader.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
+import '../services/calorie_safety.dart';
 import '../services/captains_log.dart';
 import '../services/health_habits.dart';
 import 'daily_burn_provider.dart';
@@ -92,8 +93,11 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
         ref.watch(userProfileProvider.select((p) => p[kUnitsSystemKey]));
         final view = ref.watch(goalForecastProvider);
         if (view == null) throw StateError('weight trend: no forecast view');
+        final fromKg = ref.watch(userProfileProvider
+            .select((p) => lessCaloriesFromKg(p, nowWall())));
         return weightDirectionEntry(view.trend,
-            metric: UserRepository.instance.getUnitsMetric());
+            metric: UserRepository.instance.getUnitsMetric(),
+            mayLose: fromKg != null && (view.weightKg ?? 0) >= fromKg);
       case CaptainsLogKind.dailyBurn:
         final burn = ref.watch(dailyBurnProvider);
         return burn == null
