@@ -170,7 +170,7 @@ Coach-one-rule: a new row `fn:workout-window-closing`, "reminder 30 minutes befo
 
 ## 12. Known limits
 
-- **Early mornings:** decided by the founder, 2026-12-23: no early reminder at or before the wake-up time, or together with the morning message (section 3). The rule goes by when the message is due, not by whether it arrived; `morning-alert` sends only for wake-up times from 03:30 to 12:29, so a user who wakes outside those hours (13:00 and trains at 13:30, or 03:00 and trains at 03:15) can have neither and keeps the 21:00 push. Seconds of the wake-up time are ignored.
+- **Early mornings:** decided by the founder, 2026-12-23: no early reminder at or before the wake-up time, or together with the morning message (section 3; with the morning message switched off the rule allows it at the wake-up time itself). The rule goes by when the message is due, not by whether it arrived; `morning-alert` sends only for wake-up times from 03:30 to 12:29, so a user who wakes outside those hours (13:00 and trains at 13:30, or 03:00 and trains at 03:15) can have neither and keeps the 21:00 push. Seconds of the wake-up time are ignored.
 - **Mondays:** the weigh-in sentence is sent at the wake-up time also when the morning message is off. Such a user, training within half an hour of waking up, gets that sentence and the reminder together, on Mondays only. No live user has the message off.
 - When the preferences cannot be read at both ticks, the early reminder is lost that day; the 21:00 run reads them again.
 - The push service answers 200 also for a user without a registered device. That counts as sent, as today.

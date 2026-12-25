@@ -27,6 +27,21 @@ String _sqlFile() {
   return _read(migrations.isEmpty ? draft.path : migrations.single.path);
 }
 
+/// The scheduled job: the numbered migration once it is applied, else its draft. Never both. A later migration that
+/// takes the job away names it too and is not meant.
+String _jobFile() {
+  final schedules = RegExp(r"cron\.schedule\(\s*'workout_reminder_early'");
+  final migrations = Directory('supabase/migrations')
+      .listSync()
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.sql') && schedules.hasMatch(_code(_read(f.path), '--')))
+      .toList();
+  final draft = File('test/sql/workout_reminder_early_job_draft.sql');
+  expect(migrations.length + (draft.existsSync() ? 1 : 0), 1,
+      reason: 'the draft goes in the commit that adds the migration');
+  return _read(migrations.isEmpty ? draft.path : migrations.single.path);
+}
+
 void main() {
   late String whole, sql;
   setUpAll(() {
@@ -79,12 +94,30 @@ void main() {
     expect(RegExp(r'security\s+definer', caseSensitive: false).hasMatch(whole), isFalse);
   });
 
-  test('built switched off, and no migration schedules the early run yet', () {
-    expect(ts, contains('export const WORKOUT_REMINDER_TIMING_BUILT = false;'));
-    final scheduled = Directory('supabase/migrations')
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.sql') && _code(_read(f.path), '--').contains('workout_reminder_early'));
-    expect(scheduled, isEmpty, reason: 'the cron job comes with the flip (plan section 9)');
+  test('switched on, but for one kill switch', () {
+    expect(ts, contains('Deno.env.get("DISABLE_WORKOUT_REMINDER_TIMING")'));
+    expect(ts, contains('return killSwitch !== "true";'));
+  });
+
+  test('one job, every quarter of an hour: only when somebody is due, as the early run, with the secret from the vault',
+      () {
+    final job = _jobFile();
+    // The whole text: the database stores it unread, so a slip would show at the first tick only. A wrong address
+    // answers 404 every quarter while the job itself counts as succeeded.
+    expect(_code(job, '--').replaceAll(RegExp(r'\s+'), ' ').trim(),
+        "SELECT cron.schedule( 'workout_reminder_early', '*/15 * * * *', "
+        r'$job$ '
+        "SELECT net.http_post( "
+        "url := 'https://dedsavbjuwgarrhphgnl.supabase.co/functions/v1/workout-window-closing', "
+        "headers := jsonb_build_object( 'Content-Type', 'application/json', "
+        "'Authorization', 'Bearer ' || private.cron_get_secret() ), "
+        "body := '{\"mode\": \"early\"}'::jsonb, "
+        "timeout_milliseconds := 120000 ) "
+        "WHERE EXISTS (SELECT 1 FROM public.workout_reminder_due(0, 1)); "
+        r'$job$ );');
+    // The mode is one the function takes.
+    expect(_read('supabase/functions/workout-window-closing/index.ts'), contains('modes: ["evening", "early"]'));
+    // Gate 31 reads a quoted name in it as "the job is gone", in a comment too.
+    expect(RegExp(r"unschedule\s*\(\s*'").hasMatch(job), isFalse);
   });
 }

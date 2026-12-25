@@ -64,19 +64,6 @@ pending:
   #     biases toward LIFTING)"
   # So enable_readiness flips FIRST or those two are inert-to-wrong.
 
-  - flag: WORKOUT_REMINDER_TIMING_BUILT
-    branch: as7-server-reminder
-    build_commit: b7d99c944
-    build_date: 2026-12-23
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      AS7 (OI-708), plan docs/plans/athlete-state-as7-server-reminder.md: a server constant in
-      workout-window-closing/reminder_timing.ts, not an app flag (kill switch DISABLE_WORKOUT_REMINDER_TIMING).
-      The build had three plan reviews. Before the flip: (1) OI-737, the dead time picker: resolved (diagnose a3e7d5), the row has no picker and a line that holds after the flip too;
-      (2) the founder wants it on now rather than with R1's card; (3) the cron job goes live first, then the deploy
-      without the constant, each with its own founder go; (4) the flip has its own two reviews.
-
   - flag: PROGRESS_REVIEW_BUILT
     branch: as6c-progress-review-server
     build_commit: null
@@ -326,8 +313,8 @@ pending:
       R1, the usual training time from when the workouts begin, plan docs/plans/athlete-state-r1-usual-start.md
       (three plan reviews; B-pass before the merge). OFF (default), or with enable_proposals OFF: no card and no read
       of the stored sessions (test/contracts/usual_time_card_behavioral_test.dart). ORDER: after enable_proposals and
-      after the flip of WORKOUT_REMINDER_TIMING_BUILT, because before that no reminder reads the time and the card
-      says one does. FLIP: its own commit with the full x2 review, bpass: accepted and the founder's go on the words
+      after the switch-on of AS7 (docs/plans/athlete-state-as7-switch-on.md: its job and its deploy are live), because
+      before that no reminder reads the time and the card says one does. FLIP: its own commit with the full x2 review, bpass: accepted and the founder's go on the words
       (r1* in proposal_copy.dart).
       DELETION LIST: reminder_time_flag.dart, the dev-panel toggle, the clause in reminderTimeCandidateProvider, the
       OFF half of the test.
@@ -430,6 +417,19 @@ pending:
 # one (FOB-4's deploy is blocked_on_user; it does not block the flip).
 
 resolved:
+  - flag: WORKOUT_REMINDER_TIMING_BUILT
+    branch: as7-server-reminder
+    build_commit: b7d99c944
+    build_date: 2026-12-23
+    flip_reviewed: true
+    flip_commit: branch as7-switch-on
+    flip_review_record: docs/plan-reviews/as7-switch-on.md
+    note: >
+      AS7 (OI-708): the server constant that kept the reminder at the usual training time off is gone; the kill switch
+      DISABLE_WORKOUT_REMINDER_TIMING stays until OI-739 deletes it with the path it goes back to. Live only with the
+      cron job workout_reminder_early (migration 224, live since 2026-12-25) and the deploy, which waits for its own
+      go of the founder.
+
   # ── Captain's Log, wave 1: the page, its row and Home's notice, FLIPPED by deletion (plan docs/plans/flip-captains-log.md) ──
   - flag: enable_captains_log
     branch: flip-captains-log

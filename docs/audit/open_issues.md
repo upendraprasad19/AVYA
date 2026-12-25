@@ -7813,7 +7813,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-708 — Captain's Log AS7: the workout reminder ignores preferred_workout_time (fixed 21:00 IST)
 
 - **Status**: OPEN
-- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. The switched-off function is deployed since 2026-12-24 (version 31; a dry run and the early mode answered as planned). Open: the flip, which needs OI-737 (the time picker that does nothing) resolved in the app, its own two reviews, and a go each for the cron job and the deploy. R1's card is built dark behind `enable_reminder_time` (2026-12-24, `docs/plans/athlete-state-r1-usual-start.md`); it goes on after the flip
+- **Blocked on**: the server part is built and switched off (2026-12-23, branch `as7-server-reminder`, plan `docs/plans/athlete-state-as7-server-reminder.md`). Migration 220 (the table and its four functions) is live since 2026-12-23. The switched-off function is deployed since 2026-12-24 (version 31; a dry run and the early mode answered as planned). OI-737 is resolved. The switch-on is written and reviewed (2026-12-24, branch `as7-switch-on`, plan `docs/plans/athlete-state-as7-switch-on.md`). The cron job `workout_reminder_early` is live since 2026-12-25 (migration 224); the function still answers it with `disabled`. Open: the founder's go for the deploy; a real phone; before the store launch the due query measured again, with the time one user costs in a run (one after the other: a claim, a push, a few reads) against the time limit of a function, and a time limit for the push itself (`_shared/send_notification.ts` has none, so one call that hangs stops the run); the way back goes with OI-739. R1's card is built dark behind `enable_reminder_time` (2026-12-24, `docs/plans/athlete-state-r1-usual-start.md`); it goes on after the flip
 - **Verified**: 2026-12-19 (design row G10): `workout-window-closing` runs once at `30 15 * * *` UTC (migration 031, command rewritten by 107); `user_profile.preferred_workout_time` is user-set and synced (22 of 50 live profiles) and no push reads it
 - **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `athlete-state-design` (umbrella design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`)
 - **Why**: founder decision 21: the 21:00 reminder moves to the user's usual training time, with no additional push.
@@ -8013,3 +8013,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: delete `SyncFlags.ownLogsBackMarksEnabled` (`configBox['disable_own_logs_back_marks']`) and what it keeps of the old way in `sync_service.dart`: `ownLogsBackForCurrentUser` answering with the streak's mark, `session == null` in `_settleRestoreMarker` and `_noteRestoreEnded`, the answers of another phone read only after a restore without a lost part; and the group "switched off (disable_own_logs_back_marks): as before" of `test/sync/restore_honest_result_test.dart` (CLAUDE.md 4.6: the old path goes once the new one is verified). Plan `docs/plans/own-logs-back.md`.
 - **Do when**: a phone build with the Captain's Log switched on has been checked by the founder, the streak included (a start with a network, one without, a sign-out and a sign-in).
 - **Tier**: L (sync engine).
+
+## OI-739 — Delete the way back of the workout reminder (DISABLE_WORKOUT_REMINDER_TIMING and the 21:00 run without claims), four weeks after AS7 is switched on
+
+- **Status**: OPEN
+- **Blocked on**: the deploy of the switch-on (OI-708) plus four weeks: 2027-01-21 at the earliest
+- **Verified**: 2026-12-24, in the code: `workoutReminderTimingOn` (`workout-window-closing/reminder_timing.ts`), `claims` and the two senders in `index.ts`, the four `AS7 killed` tests
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as7-switch-on`
+- **Why**: CLAUDE.md §4.6 step 4: the old path goes once the new one has proven itself. Until then it is what the switch goes back to.
+- **Fix**: the switch, the boolean sender in this function and the evening branch without claims go; the 21:00 run always claims. The row in `SECRET_INVENTORY.md` goes with it. A deploy, with its own go.
+- **Tier**: L (an Edge Function)

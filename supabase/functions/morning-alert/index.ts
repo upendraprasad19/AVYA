@@ -1,5 +1,5 @@
 /**
- * morning-alert — daily personalised morning push notification for PRO users.
+ * morning-alert — daily personalised morning push for every active user (PRO only picks the words).
  *
  * Trigger: pg_cron job (jobid varies by deploy; see `cron.job` table). Fires
  *          per timezone bucket — currently single-bucket IST 06:30 with

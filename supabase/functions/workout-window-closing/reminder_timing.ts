@@ -3,15 +3,14 @@
  * claim and the release are database functions (migration 220, `workout_reminder_sends`);
  * this file only calls them. Plan: docs/plans/athlete-state-as7-server-reminder.md.
  */
-/** Built, switched off. `true` is the flip, with its own two reviews and the founder's go (plan section 9). */
-export const WORKOUT_REMINDER_TIMING_BUILT = false;
-
-/** The switch: built, and the kill switch `DISABLE_WORKOUT_REMINDER_TIMING` is not exactly lowercase `"true"`. */
+/**
+ * On, unless the kill switch `DISABLE_WORKOUT_REMINDER_TIMING` is exactly lowercase `"true"`: then the 21:00 run is
+ * again the one of before AS7 (docs/plans/athlete-state-as7-switch-on.md, section 4).
+ */
 export function workoutReminderTimingOn(
-  built: boolean = WORKOUT_REMINDER_TIMING_BUILT,
   killSwitch: string | undefined = Deno.env.get("DISABLE_WORKOUT_REMINDER_TIMING"),
 ): boolean {
-  return built && killSwitch !== "true";
+  return killSwitch !== "true";
 }
 
 export type ReminderMode = "early" | "evening";
