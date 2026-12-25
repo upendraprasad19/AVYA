@@ -158,6 +158,22 @@ void main() {
         expect(r.running(a), isNull);
       }));
 
+  test('sharing: only a run that writes into the same boxes (OI-744)', () => timed((async, r) {
+        final run = r.started(a, session: 4);
+        expect(r.running(a, session: 4), same(run));
+        expect(r.running(a, session: 5), isNull, reason: 'a sign-out in between emptied the boxes');
+        final next = r.started(a, session: 5);
+        expect(r.running(a, session: 5), same(next));
+        LaunchReloadEnd? end;
+        waitFor(async, r, (e) => end = e);
+        r.end(run, RestoreOutcome.success);
+        async.flushMicrotasks();
+        expect(end, isNull, reason: 'whoever waits, waits for the new one');
+        r.end(next, RestoreOutcome.success);
+        async.flushMicrotasks();
+        expect(end, LaunchReloadEnd.success);
+      }));
+
   test('its own clock runs on, whatever the clock of the phone does', () async {
     final src = File('lib/core/services/launch_reload.dart').readAsStringSync();
     expect('DateTime.now'.allMatches(src).length, 1, reason: 'only where the steady clock begins');

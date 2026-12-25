@@ -8028,3 +8028,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **To decide with the result**: (1) the server size to launch with; (2) the single trip, PR 626 (a full reload in one database call instead of about 60): measure both ways under the same load. Clearly better with many users: switch it on (time limit for `restore_bundle()`, one deploy of `restore-user-snapshot`, each with the founder's go). No real difference: close PR 626 and remove the unused function. Founder, 2026-12-24: decide it here, not right after the Android build.
 - **Done when**: the numbers for the three steps are written down (time of a reload and of a write, error rate, memory, connections), the two decisions are made, and row 5.10 of the go-live checklist names them.
 - **Tier**: M (scripts and a copy; nothing on production).
+
+## OI-745 — Remove the switch disable_own_logs_back_marks once the marks have run on phones
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `own-logs-back`
+- **What**: delete `SyncFlags.ownLogsBackMarksEnabled` (`configBox['disable_own_logs_back_marks']`) and what it keeps of the old way in `sync_service.dart`: `ownLogsBackForCurrentUser` answering with the streak's mark, `session == null` in `_settleRestoreMarker` and `_noteRestoreEnded`, the answers of another phone read only after a restore without a lost part; and the group "switched off (disable_own_logs_back_marks): as before" of `test/sync/restore_honest_result_test.dart` (CLAUDE.md 4.6: the old path goes once the new one is verified). Plan `docs/plans/own-logs-back.md`.
+- **Do when**: a phone build with the Captain's Log switched on has been checked by the founder, the streak included (a start with a network, one without, a sign-out and a sign-in).
+- **Tier**: L (sync engine).

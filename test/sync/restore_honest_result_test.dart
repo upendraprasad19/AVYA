@@ -13,6 +13,9 @@ import 'package:icanbefitter/core/services/sync/own_logs_back_marks.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/screens/restoring_screen.dart';
+import 'package:icanbefitter/features/profile/services/captains_log_flag.dart';
+import 'package:icanbefitter/features/profile/services/proposal_decision_store.dart';
+import 'package:icanbefitter/features/profile/services/proposals_flag.dart';
 
 import '../helpers/hive_test_setup.dart';
 import '../helpers/sync_stub_server.dart';
@@ -199,6 +202,47 @@ void main() {
       expect(sync.ownLogsBackForCurrentUser, isTrue);
     });
 
+    // The first restore waits for its weigh-ins; meanwhile the user signs out and in again.
+    Future<({Future<RestoreResult> old, StubHold held})> outAndInAgain() async {
+      h.server.pagedTables['weight_logs'] = [];
+      final held = h.server.hold('weight_logs', method: 'GET');
+      final old = sync.restoreFromCloudForUser();
+      await held.arrived;
+      await HiveUserSession.deleteAllFilesForCurrentUser();
+      await HiveUserSession.openForUser(kTestUserId);
+      return (old: old, held: held);
+    }
+
+    test('signed out and in again meanwhile: the new sign-in has a restore of its own, which opens it', () async {
+      final (:old, :held) = await outAndInAgain();
+      final r = await sync.restoreFromCloudForUser().timeout(const Duration(seconds: 20));
+      expect(r.succeeded, isTrue);
+      expect(marks().values.expand((m) => m), hasLength(kOwnLogsParts.length));
+      expect(sync.restoreSettledForCurrentUser, isTrue);
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+      final quiet = sync.restoreGaveUpTick.value;
+      held.release();
+      expect(identical(await old, r), isFalse);
+      expect(sync.restoreSettledForCurrentUser, isTrue, reason: 'the old one, ending late, takes nothing back');
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+      expect(sync.restoreGaveUpTick.value, quiet);
+    });
+
+    test('and the old restore ending first does not speak for the new one', () async {
+      final (:old, :held) = await outAndInAgain();
+      final heldAgain = h.server.hold('weight_logs', method: 'GET');
+      final next = sync.restoreFromCloudForUser();
+      await heldAgain.arrived;
+      held.release();
+      await old;
+      expect(sync.restoreSettledForCurrentUser, isFalse);
+      expect(sync.ownLogsBackForCurrentUser, isFalse);
+      heldAgain.release();
+      await next;
+      expect(sync.restoreSettledForCurrentUser, isTrue);
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+    });
+
     test('signed out and in again as the same user while a restore runs: it says nothing', () async {
       h.server.pagedTables['weight_logs'] = [];
       final held = h.server.hold('weight_logs', method: 'GET');
@@ -280,6 +324,19 @@ void main() {
       });
     }
 
+    test('a partial restore: the part that failed has no mark, the others have theirs', () async {
+      h.server.readReplies['workout_logs'] = _down;
+      expect((await sync.restoreFromCloudForUser()).outcome, RestoreOutcome.partial);
+      final got = [for (final m in marks().values) ...m];
+      expect(got, hasLength(kOwnLogsParts.length - 1));
+      expect(got, isNot(contains('restore_workout_logs')));
+      // what came today need not come again
+      h.server.readReplies.clear();
+      h.server.readReplies['nutrition_logs'] = _down;
+      await sync.restoreFromCloudForUser();
+      expect(sync.ownLogsBackForCurrentUser, isTrue);
+    });
+
     test('another part fails (measurements, saved meals): they are back', () async {
       h.server.readReplies['body_measurements'] = _down;
       h.server.readReplies['saved_meals'] = _down;
@@ -338,6 +395,103 @@ void main() {
       expect(sync.ownLogsBackForCurrentUser, isTrue);
       await HiveService.instance.nutritionBox.clear();
       expect(sync.ownLogsBackForCurrentUser, isFalse);
+    });
+
+    // The answers given on another phone (AS3b-1): a card that was answered there may not show again here.
+    group('the answers given on another phone', () {
+      Iterable<StubRequest> asked() => h.server.requests.where((r) => r.table == 'user_proposal_decisions');
+      setUp(() async {
+        ProposalDecisionStore.resetForTests();
+        await CaptainsLogFlag.debugSet(true);
+        await ProposalsFlag.debugSet(true);
+        h.server.pagedTables['user_proposal_decisions'] = [];
+      });
+      tearDown(() => h.server.pagedTables.remove('user_proposal_decisions'));
+
+      test('are read after a restore that lost a part', () async {
+        h.server.readReplies['workout_logs'] = _down;
+        expect((await sync.restoreFromCloudForUser()).outcome, RestoreOutcome.partial);
+        await sync.syncProposalDecisions(kTestUserId); // the pass that is going, or one more
+        expect(ProposalDecisionStore.pulled, isTrue);
+        expect(asked().where((r) => r.method == 'GET').length, greaterThanOrEqualTo(2),
+            reason: 'one by the restore, one by the line above');
+      });
+
+      test('not after one that broke off', () async {
+        final run = sync.restoreFromCloudForUser();
+        sync.cancelInflightRestore();
+        await run;
+        await pumpEventQueue();
+        expect(asked(), isEmpty);
+      });
+    });
+
+    group('switched off (disable_own_logs_back_marks): as before', () {
+      setUp(() => HiveService.instance.configBox.put('disable_own_logs_back_marks', true));
+
+      test('the answer is the one for the streak, and nothing is written', () async {
+        h.server.readReplies['weight_logs'] = _down;
+        await sync.restoreFromCloudForUser();
+        expect(sync.restoreSettledForCurrentUser, isTrue);
+        expect(sync.ownLogsBackForCurrentUser, isTrue, reason: 'with the weigh-ins missing');
+        expect(marks().values.expand((m) => m), isEmpty);
+        nextStart();
+        h.server.readReplies['workout_logs'] = _down;
+        await sync.restoreFromCloudForUser();
+        expect(sync.ownLogsBackForCurrentUser, isFalse);
+        expect(sync.lastRestoreWithheldReason,
+            'succeeded=false cancelled=false failed=[restore_workout_logs] uidMatch=true');
+      });
+
+      test('marks of an earlier day say nothing', () async {
+        await HiveService.instance.configBox.delete('disable_own_logs_back_marks');
+        await sync.restoreFromCloudForUser();
+        nextStart();
+        await HiveService.instance.configBox.put('disable_own_logs_back_marks', true);
+        h.server.readReplies['workout_logs'] = _down;
+        await sync.restoreFromCloudForUser();
+        expect(sync.ownLogsBackForCurrentUser, isFalse);
+      });
+
+      test('a restore that broke off has no signal', () async {
+        final quiet = sync.restoreGaveUpTick.value;
+        final run = sync.restoreFromCloudForUser();
+        sync.cancelInflightRestore();
+        await run;
+        expect(sync.restoreGaveUpTick.value, quiet);
+      });
+
+      test('signed out and in again meanwhile: the new sign-in shares the old restore, and it settles', () async {
+        h.server.pagedTables['weight_logs'] = [];
+        final held = h.server.hold('weight_logs', method: 'GET');
+        final old = sync.restoreFromCloudForUser();
+        await held.arrived;
+        final config = Map<Object?, Object?>.of(HiveService.instance.configBox.toMap());
+        await HiveUserSession.deleteAllFilesForCurrentUser();
+        await HiveUserSession.openForUser(kTestUserId);
+        expect(HiveService.instance.configBox.toMap(), config, reason: 'the switch is still set');
+        final next = sync.restoreFromCloudForUser();
+        held.release();
+        expect(identical(await old, await next), isTrue);
+        expect(sync.restoreSettledForCurrentUser, isTrue);
+      });
+
+      test('the answers of another phone wait for a restore without a lost part', () async {
+        ProposalDecisionStore.resetForTests();
+        await CaptainsLogFlag.debugSet(true);
+        await ProposalsFlag.debugSet(true);
+        h.server.pagedTables['user_proposal_decisions'] = [];
+        addTearDown(() => h.server.pagedTables.remove('user_proposal_decisions'));
+        int asked() => h.server.requests.where((r) => r.table == 'user_proposal_decisions').length;
+        h.server.readReplies['workout_logs'] = _down;
+        await sync.restoreFromCloudForUser();
+        await pumpEventQueue();
+        expect(asked(), 0);
+        h.server.readReplies.clear();
+        await sync.restoreFromCloudForUser();
+        await sync.syncProposalDecisions(kTestUserId);
+        expect(asked(), greaterThanOrEqualTo(2));
+      });
     });
 
     test('nobody signed in, or somebody else than the owner of the boxes: no', () async {

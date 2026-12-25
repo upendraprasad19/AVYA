@@ -1,13 +1,13 @@
 # "Your own logs are back" asks for every part, and remembers it (OI-744)
 
-Status: v4, 2026-12-25, after both reviews (sections "Review 1" and "Review 2"); the draft is built. Tier L (sync engine). App only: no server file, no migration. It lands before any of the pages that ask the question is switched on (`enable_captains_log`, `enable_proposals`, `enable_progress_review`, `enable_coach_athlete_state` are off on `main`), so today's users see no change but two: the streak's mark is no longer written for a session that was closed and opened again during the restore, and the counts in an export count the exported rows. Execution: inline.
+Status: v5, 2026-12-25, after both reviews and the code review (sections at the end); built. Tier L (sync engine). App only: no server file, no migration. It lands before any of the pages that ask the question is switched on (`enable_captains_log`, `enable_proposals`, `enable_progress_review`, `enable_coach_athlete_state` are off on `main`), so today's users see no change but three, all about the rare or the hidden: the streak's mark is no longer written by a restore that began before a sign-out, a sign-in of the same user in the middle of a restore starts one of its own, and the counts in an export count the exported rows. Execution: inline.
 
 ## What is wrong
 `restoreSettledForCurrentUser` (`lib/core/services/sync_service.dart`) was made for the streak: the restore of THIS run brought back the plan, the workouts, the completions, the profile, the progress and the freezes. Four readers take it for "this user's logs are on the phone":
 
 | Reader | Shows |
 |---|---|
-| `lib/features/profile/providers/own_logs_back.dart` | the Captain's Log page, the suggestions, the inputs of the Progress Review |
+| `lib/features/profile/providers/own_logs_back.dart` | the suggestions and the inputs of the Progress Review; the Captain's Log page with its switch-on (pull request 656, which adds the question and the waiting line; on `main` the page is off and does not ask) |
 | `lib/features/profile/providers/captains_log_news_provider.dart` | Home's news line |
 | `lib/features/profile/providers/progress_review_news_provider.dart` | Home's line for a new review |
 | `lib/features/ai_coach/services/coach_log_for_turn.dart` | what the coach is told |
@@ -23,7 +23,8 @@ How often, from the error reports of the test accounts, 14 days to 2026-12-24 (a
 2. **Who writes.** `_settleRestoreMarker`, for every part that reported no failure, when the restore reached its end (good or partial, not stopped or broken off) and the open boxes are still the ones it wrote into (`restoreWroteIntoOpenBoxes`: the account, the owner, and the count of opened sessions, which sees a sign-out and a sign-in of the same user in between). The streak's mark had no such count and gets the same condition. The collector (`sync_restore_failure_collector.dart`) notes the parts' failures in a second set of its own; `current` stays the streak's list, so `RestoreResult`, `restore_completed` and the banner do not change. At most one write a day for each part.
 3. **Who reads.** `ownLogsBackForCurrentUser` = the signed-in account owns the open boxes; this start's restore is over, however it ended (`_restoreEndedUserId`, in memory); and every part came back within the last 7 days (`kOwnLogsBackMaxAgeDays`; a mark of day D counts to the end of day D+7, one from the future not at all). The four readers ask it. The streak, the rank, the units and the phases keep the old question.
 4. **Who tells the readers.** A restore that reached its end is followed by the heals and `restoreCompletedTick`, as before. One that broke off had no signal: `restoreGaveUpTick`, bumped after the answer changed, and watched wherever the first is (`ownLogsAreBack`, the two lines on Home).
-5. **The answers given on another phone** to a suggestion are read after every restore that reached its end, no longer only after one without a lost part: a phone that is open with an earlier day's marks must not ask again what was answered elsewhere. They come one request after the restore, as before.
+5. **A sign-in shares no restore that began before the sign-out.** Two callers share one running restore (scale phase 4a-2). When the user signs out and in again as the same user in the middle of one, the boxes are emptied and what it had brought is gone, so it may say nothing; sharing it would leave the streak and the log closed until the next start. A run knows the number of the session it writes into (`LaunchReloadRun.session`), and only a caller with the same number shares it.
+6. **The answers given on another phone** to a suggestion are read after every restore that reached its end, no longer only after one without a lost part: a phone that is open with an earlier day's marks must not ask again what was answered elsewhere. They come one request after the restore, as before.
 
 **Why 7 days.** A restore brings back all that this phone lacks (every table from 2020-01-01; the plan by its watermark, with the weeks that are missing), so one good one is enough, and from then on this phone writes its own logs. Only what was logged on ANOTHER phone can be missing. A phone that lay in a drawer for months must not speak of "your last 28 days"; within a week a second phone is at most a week behind.
 
@@ -40,24 +41,26 @@ What the facts of the Captain's Log count from (`docs/architecture/athlete-state
 | When | Before | Now |
 |---|---|---|
 | New phone, everything came | open after the restore | the same |
-| New phone, food or sleep lost | facts and cards from half a history | the page says that the logs are not on the phone yet (an entry that has enough of what did arrive still shows, as before); no card, no news, no review, and the coach gets no log. It opens when each missing part has come once, at the latest at the next good start; what came today need not come again |
+| New phone, food or sleep lost | facts and cards from half a history | no card, no news, no review, and the coach gets no log; the page, once it is switched on with pull request 656, says that the logs are not on the phone yet (an entry that has enough of what did arrive still shows). It opens when each missing part has come once, at the latest at the next good start; what came today need not come again |
 | The usual phone, no network or a part lost at this start | the page is closed for the run | open as soon as the restore has given up or ended |
 | A second phone, opened after five days | closed until the restore ended well, then right | closed until the restore ended, then right |
 | A phone not opened for more than a week, no network | closed | closed, until a restore |
 | New user, free or PRO, day 1 and later | nothing to bring back: open after the first restore | the same |
 
 ## What it does not see (as the old mark)
-A failure nobody reported is no failure to it: the ceiling of 50,000 rows of one table, and single food rows the slot engine leaves out because it cannot read them. Food also counts as lost when its turn did not come within 15 seconds or a meal was logged in the middle of the first restore (`restore_nutrition_slots` without an error); the next start brings it.
+A failure nobody reported is no failure to it: the ceiling of 50,000 rows of one table (the newest come first, so what is missing is years old, and no fact looks further back than one year), and single food rows the slot engine leaves out because it cannot read them. Food also counts as lost when its turn did not come within 15 seconds or a meal was logged in the middle of the first restore (`restore_nutrition_slots` without an error); the next start brings it.
 
 A part that fails at every start keeps the page closed. It is not silent: each failed part reports itself in `client_errors` at every start, which is how the numbers above were counted.
 
-## No switch
-One condition of pages that are new with this programme; the way back is a revert. After it the marks lie in the boxes and nobody reads them. The switches of the pages themselves stay.
+## The switch
+`configBox['disable_own_logs_back_marks'] = true` (`SyncFlags.ownLogsBackMarksEnabled`): the readers get the streak's answer, a restore writes no mark, says nothing when it broke off and asks for no session, a sign-in shares the old restore, and the answers of another phone are read only after a restore without a lost part: all as before this change. What stays: the collector's second list, which nobody reads then, and the export's counts. It is there because the write side runs for everybody as soon as this is merged, and because the streak's mark has one condition more. Marks of earlier days stay in the boxes and say nothing. OI-745 removes the switch. The switches of the pages themselves stay.
 
 ## Tests
-- `test/sync/restore_honest_result_test.dart`, on the real `restoreFromCloudForUser` with a fake server and real boxes: each part's table down on a new phone, one at a time (nine that the streak does not need: the restore stays a success and is settled; five that it needs: partial); parts that do not count; the marks by name in the box of their rows, written out; two starts that lost different parts make a whole one; a later failure takes nothing back for 7 days, and on the eighth the part is missing; a mark from the future; the next start, asked every millisecond until its restore is over; a start without a network; a restore that broke off, and its signal; a cold start that opens the boxes itself; the same user out and in again in the middle of a restore; each clause of `restoreWroteIntoOpenBoxes`; an emptied box; nobody signed in and another account; the single call that loses a table.
+- `test/sync/restore_honest_result_test.dart`, on the real `restoreFromCloudForUser` with a fake server and real boxes: each part's table down on a new phone, one at a time (nine that the streak does not need: the restore stays a success and is settled; five that it needs: partial); parts that do not count; the marks by name in the box of their rows, written out; two starts that lost different parts make a whole one; a later failure takes nothing back for 7 days, and on the eighth the part is missing; a mark from the future; the next start, asked every millisecond until its restore is over; a start without a network; a restore that broke off, and its signal; a cold start that opens the boxes itself; the same user out and in again in the middle of a restore, with the new restore ending first and ending last; a partial restore writes the other 16 marks; the answers of another phone after a partial restore; the switch, one case for each thing it takes back; each clause of `restoreWroteIntoOpenBoxes`; an emptied box; nobody signed in and another account; the single call that loses a table.
 - `test/contracts/streak_reckon_restore_settled_behavioral_test.dart`: the collector's two sets, `clear` over both, every part is a name a restore step reports.
 - One case per reader with the first answer yes and the second no, and one from real marks to the page without a network: `captains_log_provider_behavioral_test.dart`, `captains_log_announced_behavioral_test.dart`, `progress_review_news_behavioral_test.dart`, `calorie_card_behavioral_test.dart`, `coach_captains_log_behavioral_test.dart`.
+- `test/sync/launch_reload_test.dart`: a run is shared only by a caller of the same session.
+- `test/profile/user_data_export_test.dart`: the whole export over real boxes, with the marks in them.
 - The manifest `streak_decay_restore_settled_marker_writer_to_reader_test.dart`: the readers of both questions by name, the one writer of the marks and its place.
 
 ## Registry
@@ -88,3 +91,13 @@ One condition of pages that are new with this programme; the way back is a rever
 | P3-5 the export's counts of workouts and health rows counted bookkeeping keys, 12 more with the marks | they count the rows exported |
 | P3-6 out and in again as the same user during a restore wrote marks for emptied boxes | the count of opened sessions is part of the condition, for the streak's mark too |
 | P3-7 a part that never comes keeps the page closed, silently | not silent: see above |
+
+## Code review (needs-changes: 0 P0, 1 P1, 2 P2, 3 P3; 15 breaks of its own)
+| Finding | Answer |
+|---|---|
+| P1 the page itself does not ask the question on `main`, and four documents said that it does | the documents say it now: the page asks with its switch-on, pull request 656; on `main` it is off |
+| P2 the write side runs for everybody and had no switch | there is one, and a case for each thing it takes back |
+| P2 three new behaviours were held by a look at the source only (the marks after a partial restore, the other phone's answers after one, the export's counts) | each has a test that runs it; the export's content is a function of its own (`user_data_export.dart`) |
+| P3 five sentences and one line number | corrected |
+| P3 out and in again as the same user: the new sign-in shared the old restore and nothing opened the answer again in this run | point 5 of the change |
+| P3 the ceiling of 50,000 rows, and a part that fails at every start | left as they are: at the ceiling the oldest rows are missing, not the ones a fact counts from; a part that fails at every start reports itself each time, and an answer from half a history is what this change is there to stop |

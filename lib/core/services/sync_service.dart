@@ -2543,8 +2543,10 @@ class SyncService {
   /// ([OwnLogsBackMarks], OI-744). For whoever judges a user's own logs (the
   /// Captain's Log, its news, the suggestions, the Progress Review, the coach).
   /// The streak and the plan ask [restoreSettledForCurrentUser], which is about
-  /// this run's restore. PURE.
+  /// this run's restore, and so does this one with
+  /// [SyncFlags.ownLogsBackMarksEnabled] off. PURE.
   bool get ownLogsBackForCurrentUser {
+    if (!SyncFlags.ownLogsBackMarksEnabled) return restoreSettledForCurrentUser;
     final uid = _liveUserId;
     return uid != null &&
         uid == HiveUserSession.currentOwnerFullId &&
@@ -2625,7 +2627,8 @@ class SyncService {
       ownerUid == uid &&
       sessionNow == session;
 
-  bool _wroteIntoOpenBoxes(String? uid, int session) => restoreWroteIntoOpenBoxes(
+  bool _wroteIntoOpenBoxes(String? uid, int session) =>
+      restoreWroteIntoOpenBoxes(
         uid: uid,
         liveUid: _liveUserId,
         ownerUid: HiveUserSession.currentOwnerFullId,
@@ -2633,18 +2636,20 @@ class SyncService {
         sessionNow: HiveUserSession.sessionOpenGeneration,
       );
 
-  /// The restore of [uid] is over; [reachedEnd] false: it broke off.
-  void _noteRestoreEnded(String? uid, int session, {required bool reachedEnd}) {
-    if (!_wroteIntoOpenBoxes(uid, session)) return;
+  /// The restore of [uid] is over; [reachedEnd] false: it broke off. [session]
+  /// null: [SyncFlags.ownLogsBackMarksEnabled] was off when it began.
+  void _noteRestoreEnded(String? uid, int? session, {required bool reachedEnd}) {
+    if (session == null || !_wroteIntoOpenBoxes(uid, session)) return;
     _restoreEndedUserId = uid;
     if (!reachedEnd) RequestGate.foreground(() => restoreGaveUpTick.value++);
   }
 
   void _settleRestoreMarker(String? uid, RestoreResult result,
-      Set<String> failures, Set<String> ownLogFailures, int session) {
-    final sameBoxes = _wroteIntoOpenBoxes(uid, session);
+      Set<String> failures, Set<String> ownLogFailures, int? session) {
+    // [session] null: as in [_noteRestoreEnded]; nothing about the boxes is asked.
+    final sameBoxes = session == null || _wroteIntoOpenBoxes(uid, session);
     // A restore that lost one part brought the others back.
-    if (result.reachedEnd && sameBoxes) {
+    if (session != null && result.reachedEnd && sameBoxes) {
       OwnLogsBackMarks.record(failed: ownLogFailures);
     }
     if (sameBoxes &&
@@ -2662,7 +2667,8 @@ class SyncService {
     // A failed restore never clears an earlier success for the same account.
     _lastRestoreWithheldReason = 'succeeded=${result.succeeded} '
         'cancelled=${result.cancelled} failed=${failures.toList()..sort()} '
-        'uidMatch=${uid != null && uid == _liveUserId} sameBoxes=$sameBoxes';
+        'uidMatch=${uid != null && uid == _liveUserId}'
+        '${session == null ? '' : ' sameBoxes=$sameBoxes'}';
   }
 
   /// OI-284 — the public entry every production caller uses
@@ -2680,16 +2686,21 @@ class SyncService {
   ///
   /// Scale phase 4a-2: a call while a full restore of the same account is going
   /// shares it instead of reading everything twice. Not one that was cancelled:
-  /// its result would be "cancelled" for a caller that wants the data.
+  /// its result would be "cancelled" for a caller that wants the data. Nor one
+  /// that began before a sign-out: its first parts went with the old boxes, and
+  /// it can no longer say that anything is back.
   Future<RestoreResult> restoreFromCloudForUser() async {
     final uid = _liveUserId;
+    final session =
+        SyncFlags.ownLogsBackMarksEnabled ? _sessionOfRestore(uid) : null;
     final single = uid != null && SyncFlags.singleLaunchRestoreEnabled;
-    final going = single && !_restoreCancelled ? launchReload.running(uid) : null;
+    final going = single && !_restoreCancelled
+        ? launchReload.running(uid, session: session)
+        : null;
     if (going != null) return going.result;
-    final run = single ? launchReload.started(uid) : null;
+    final run = single ? launchReload.started(uid, session: session) : null;
     _progressRowRead = null;
     final healthToken = RestoreHealth.instance.begin(uid);
-    final session = _sessionOfRestore(uid);
     RestoreResult? ended;
     try {
       final failures = <String>{};
@@ -2713,7 +2724,8 @@ class SyncService {
       // AS3b-1: a new phone gets the user's decisions right after the sign-in;
       // no suggestion card shows before they arrived. Also after a restore that
       // lost a part: a card answered on another phone goes away here too.
-      if (result.reachedEnd && uid != null) {
+      final answersToo = session == null ? result.succeeded : result.reachedEnd;
+      if (answersToo && uid != null) {
         unawaited(syncProposalDecisions(uid));
       }
       if (single && result.reachedEnd) await _applySyncEpochAfterReload(uid);

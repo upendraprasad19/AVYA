@@ -94,6 +94,7 @@ const _readers = <String, String>{
 /// Files that write data out of the app. None may name a photo symbol.
 const _exporters = <String>[
   'lib/features/profile/screens/profile/export_data.dart',
+  'lib/features/profile/services/user_data_export.dart',
   'lib/shared/utils/card_share_service.dart',
   'lib/shared/widgets/shareable_card.dart',
   'lib/shared/widgets/video_share_button.dart',
@@ -136,11 +137,15 @@ void main() {
   });
 
   test('the JSON export reads no whole user box', () {
-    final src = stripDartComments(
-        File('lib/features/profile/screens/profile/export_data.dart')
-            .readAsStringSync());
-    expect(RegExp(r'userBox\s*\.\s*(values|toMap|keys)').hasMatch(src), isFalse,
-        reason: 'the photo list is a user-box key: read keys by name');
+    for (final path in const [
+      'lib/features/profile/screens/profile/export_data.dart',
+      'lib/features/profile/services/user_data_export.dart',
+    ]) {
+      final src = stripDartComments(File(path).readAsStringSync());
+      expect(src, contains('userBox'), reason: '$path moved: repoint it');
+      expect(RegExp(r'userBox\s*\.\s*(values|toMap|keys)').hasMatch(src), isFalse,
+          reason: 'the photo list is a user-box key: read keys by name');
+    }
   });
 
   test('the matcher: what it must and must not hit', () {

@@ -93,7 +93,8 @@ void main() {
       expect(
           src,
           contains('_settleRestoreMarker(uid, result, failures, ownLogFailures, session); '
-              'if (result.reachedEnd && uid != null) { '
+              'final answersToo = session == null ? result.succeeded : result.reachedEnd; '
+              'if (answersToo && uid != null) { '
               'unawaited(syncProposalDecisions(uid)); }'));
       expect(
           src,
