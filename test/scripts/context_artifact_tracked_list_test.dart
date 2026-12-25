@@ -43,6 +43,7 @@ const _pinned = <String>{
   'lib/features/onboarding/CLAUDE.md',
   'lib/features/nutrition/CLAUDE.md',
   'lib/features/home/CLAUDE.md',
+  'lib/features/profile/CLAUDE.md',
 };
 
 void main() {

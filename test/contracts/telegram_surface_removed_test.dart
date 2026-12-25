@@ -283,6 +283,8 @@ void main() {
     // absence.
     const founderOps = <String>{
       'supabase/functions/CLAUDE.md',
+      'supabase/functions/.claude/rules/llm-callers.md',
+      'supabase/functions/.claude/rules/push.md',
       'supabase/functions/telegram-admin-bot/index.ts',
       'supabase/functions/founder-digest/index.ts',
       'supabase/functions/alert-critical-notify/index.ts',
