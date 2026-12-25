@@ -29,6 +29,7 @@ export function pgSafeText(raw: string): string {
 /** At most [max] UTF-16 units of [text], never half a surrogate pair. */
 export function cutText(text: string, max: number): string {
   if (text.length <= max) return text;
+  if (max <= 0) return "";
   return text.slice(0, isHigh(text.charCodeAt(max - 1)) ? max - 1 : max);
 }
 

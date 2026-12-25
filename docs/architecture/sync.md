@@ -514,8 +514,9 @@ Cross-device meal sync per slot (`date` + `meal_type`). Spec: `docs/plans/nutrit
   payload: without what Postgres refuses (`lib/core/utils/pg_text.dart`), trimmed, at most 200
   characters. The phone keeps the name as typed. Never clean it on one side only: the signature would
   differ from the cloud's and the slot be sent for ever.
-  Every OTHER name, note and message is cleaned where the phone stores it, not at the push (OI-751,
-  concept `text_the_database_takes`): a key is made of it.
+  A name typed for an exercise, a workout, a template, an own food or a saved meal, the profile's texts and
+  the chat message are cleaned where the phone stores them, not at the push (OI-751, concept
+  `text_the_database_takes`): a key is made of the name.
 - **Entry keys beyond the fixed set (step 6d-ii, plan `docs/plans/custom-food-slot-carry.md`).** The
   RPC stores `p_entries` verbatim and validates only `id k s la ca src n t`, so an entry may carry
   optional keys: `u` (the logged entry's unknown marker, a list of `protein`/`carbs`/`fat`) and `ui` (a

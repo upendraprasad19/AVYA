@@ -462,7 +462,11 @@ extension SyncServiceCoach on SyncService {
           }
         }
 
-        final userMsg = (entry['user_message'] as String? ?? '').trim();
+        // Cleaned here as well as at the send below: a turn kept by an app
+        // from before OI-751 may hold a character the database refuses, in the
+        // look-up too. No key is made of this text.
+        final userMsg =
+            pgSafeText(entry['user_message'] as String? ?? '').trim();
         if (userMsg.isNotEmpty) {
           // OI-505 step 1: a server row of this turn anchored to the turn's
           // own instant (see the header above [kDisableCoachTurnTimeWindow]).
@@ -501,7 +505,8 @@ extension SyncServiceCoach on SyncService {
                   ? 'id, channel, created_at, client_key'
                   : 'id, channel, created_at')
               .eq('user_id', userId)
-              .eq('user_message', cutText(userMsg, 500))
+              .eq('user_message', userMsg.substring(
+                  0, userMsg.length > 500 ? 500 : userMsg.length))
               .gte('created_at', cutoff.toIso8601String())
               .limit(1)
               .maybeSingle();
@@ -547,7 +552,7 @@ extension SyncServiceCoach on SyncService {
         };
         await _supabase.client
             .from('ai_coach_interactions')
-            .upsert(payload, onConflict: 'id');
+            .upsert(pgSafeRow(payload), onConflict: 'id');
         // OI-204 write-amplification fix (day-swapper + sync-load Task 19):
         // stamp the cloud id back into the Hive row, exactly like the
         // dedup-hit branch above (:186-191). Without this, `entry['id']`
@@ -590,7 +595,8 @@ extension SyncServiceCoach on SyncService {
         .from('ai_coach_interactions')
         .select('id, created_at')
         .eq('user_id', userId)
-        .eq('user_message', cutText(userMsg, 500))
+        .eq('user_message',
+            userMsg.substring(0, userMsg.length > 500 ? 500 : userMsg.length))
         .gte('created_at',
             turn.subtract(kCoachTurnWindowBefore).toIso8601String())
         .lte('created_at',

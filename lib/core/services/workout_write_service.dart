@@ -419,12 +419,12 @@ class WorkoutWriteService {
     // Tolerate a missing / uninitialized exerciseBox: unknown, never a throw.
     try {
       final exb = HiveService.instance.exerciseBox;
-      final trimmed = exerciseName.trim();
+      final asked = exerciseNameKey(exerciseName);
       for (final v in exb.values) {
         if (v is! Map) continue;
         final name = v['name'] as String?;
         if (name == null) continue;
-        if (name.trim().toLowerCase() == trimmed.toLowerCase()) {
+        if (exerciseNameKey(name) == asked) {
           final lt = v['logging_type'] as String?;
           if (lt != null && lt.isNotEmpty) return lt;
           break;
@@ -2204,10 +2204,13 @@ class WorkoutWriteService {
   /// suffix → duplicate logical entries in Hive. Switched to UUID
   /// v5 (stable cross-platform); take the first 8 hex chars to
   /// match the previous shape.
+  ///
+  /// The key of the stored text ([pgSafeText], OI-751): for a name with nothing
+  /// to take out, the key it always had.
   static String exlogKey(DateTime date, String exerciseName) {
     final d = istDateStr(date);
     final h = _exlogUuidGen
-        .v5(_exlogNamespace, exerciseName.toLowerCase().trim())
+        .v5(_exlogNamespace, pgSafeText(exerciseName).toLowerCase().trim())
         .replaceAll('-', '')
         .substring(0, 8);
     return 'exlog_${d}_$h';

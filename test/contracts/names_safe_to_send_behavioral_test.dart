@@ -6,8 +6,7 @@
 // stores one the database takes, under the key of that text.
 //
 // Writers: WorkoutWriteService, NutritionWriteService, ProfileWriteService,
-//          NotificationInboxService, WorkoutRepository's two creates, the
-//          sign-up's send (UserRepository).
+//          WorkoutRepository's two creates, the sign-up's send (UserRepository).
 // Reader:  the push of each row, which sends the stored text as it is.
 //
 // Every test here is red without its door's cleaning (docs/diagnoses).
@@ -17,15 +16,15 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/custom_food_rules.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/template_names.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/core/utils/pg_text.dart';
-import 'package:icanbefitter/features/profile/models/app_notification.dart';
-import 'package:icanbefitter/features/profile/services/notification_inbox_service.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
@@ -201,6 +200,8 @@ void main() {
       await n.saveMealAsTemplate(sourceLogKey: 'nlog_x', customName: _broken('Lunch'));
       expectSafe(template());
       expect(template()['name'], 'Lunch');
+      await n.saveMealAsTemplate(sourceLogKey: 'nlog_x', customName: '$_nul $_half');
+      expect(template()['name'], 'Dal', reason: 'a name of which nothing is left is no name');
     });
 
     test('an own food: name and serving, and no second one', () async {
@@ -245,14 +246,28 @@ void main() {
   });
 
   test('the sign-up: its send to the cloud, a text of which nothing is left', () {
-    final sent = UserRepository.sanitizeForTests({'full_name': _broken('Asha'), 'city': '$_nul $_half', 'injuries': [_broken('knee')], 'bmr': 1500.4});
+    final sent = UserRepository.sanitizeForCloud({'full_name': _broken('Asha'), 'city': '$_nul $_half', 'injuries': [_broken('knee')], 'bmr': 1500.4});
     expect(sent, {'full_name': 'Asha', 'injuries': ['knee'], 'bmr': 1500});
   });
 
-  test('the inbox', () async {
-    final box = hive.notificationsBox;
-    await NotificationInboxService.instance.record(AppNotification(id: 'n1', category: AppNotificationCategory.pr, title: _broken('New record'), body: _broken('Sled Push'), createdAt: day));
-    expectSafe(box.get('n1'));
-    expect((box.get('n1') as Map)['title'], 'New record');
+  group('who asks with the text as it was typed finds what is stored', () {
+    test('the keys of an exercise and of an own food', () {
+      expect(WorkoutWriteService.exlogKey(day, _broken('Sled Push')), WorkoutWriteService.exlogKey(day, 'Sled Push'));
+      expect(exerciseNameKey(_broken(' Sled Push')), 'sled push');
+      expect(customFoodNameKey(_broken(' Dal')), 'dal');
+      // Taken out between two spaces, the character leaves two of them.
+      expect(exerciseDuplicateKey('Sled $_nul Push'), exerciseDuplicateKey('Sled Push'));
+      // A name with nothing to take out keeps the key it always had.
+      expect(exerciseNameKey(' $_hindi '), _hindi);
+      expect(customFoodNameKey(' $_hindi '), _hindi);
+    });
+
+    test('how an exercise is counted: the list, and a name logged before', () async {
+      expect(WorkoutWriteService.libraryLoggingTypeOf(_broken('Barbell Bench Press')), 'weight_reps');
+      await w.logExercise(date: day, exerciseName: 'Sled Push', sets: sets, loggingTypeHint: 'timed', source: WriteSource.manual);
+      final known = WorkoutWriteService.knownLoggingTypeOf('Sled Push', day);
+      expect(known, isNotNull);
+      expect(WorkoutWriteService.knownLoggingTypeOf(_broken('Sled Push'), day), known);
+    });
   });
 }

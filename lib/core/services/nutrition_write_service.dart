@@ -914,8 +914,9 @@ class NutritionWriteService {
         .padLeft(8, '0');
     final templateKey = 'meal_$hash';
 
-    final name = customName != null
-        ? pgSafeText(customName)
+    final typed = pgSafeText(customName ?? '');
+    final name = typed.trim().isNotEmpty
+        ? typed
         : (rawItems.first['name']?.toString() ?? 'Saved Meal')
             .replaceAll(RegExp(r'\s+'), ' ')
             .trim();

@@ -37,6 +37,7 @@ String pgSafeText(String raw) {
 /// At most [max] code units of [text], never half a surrogate pair.
 String cutText(String text, int max) {
   if (text.length <= max) return text;
+  if (max <= 0) return '';
   return text.substring(0, _isHigh(text.codeUnitAt(max - 1)) ? max - 1 : max);
 }
 

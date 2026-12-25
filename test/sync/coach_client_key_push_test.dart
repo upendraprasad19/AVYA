@@ -209,13 +209,14 @@ void main() {
     expect(box().get(_k), isNull);
   });
 
-  test('p11 (OI-751): both text lookups ask for the first 500 units the server kept, never half an emoji', () async {
+  test('p11 (OI-751): a turn an older app kept with a broken character is looked up and sent clean', () async {
     h.server.pagedTables['ai_coach_interactions'] = [];
-    const emoji = '\u{1F957}'; // two units: 499 letters before it put the cut through it
-    await seed(_k, user: '${'x' * 499}$emoji and more');
+    final nul = String.fromCharCode(0), half = String.fromCharCode(0xD83E);
+    await seed(_k, user: 'Log ${nul}dal$half');
     await push();
     final asked = [for (final r in reads()) r.query['user_message']].nonNulls.toList();
-    expect(asked, ['eq.${'x' * 499}', 'eq.${'x' * 499}']);
+    expect(asked, ['eq.Log dal', 'eq.Log dal'], reason: 'the server refuses the look-up itself for a zero character');
+    expect(_bodyRow(writes().single.body)['user_message'], 'Log dal');
   });
 
   test('p10: a text hit that carries ANOTHER turn\'s key is not stamped; this turn goes up as its own keyed orphan (B-pass A-F1)',

@@ -29,14 +29,14 @@ Where such a character comes from: a pasted text; and our own code, where it cut
 1. `WorkoutWriteService`: `logExercise` (name, notes), `markCompleted` (workout name), `upsertScheduled` and `editLog` (the whole entry), `regenerateWeek` (every planned day), `upsertTemplate`, `upsertCustomExercise` (the whole row).
 2. `WorkoutRepository`: `createCustomExercise`, `createTemplate` (name, days), before the name rule and the id. A name of which nothing is left is an empty name, as today.
 3. `NutritionWriteService`: `saveMealPreset`, `saveMealAsTemplate`, `upsertCustomFood`: the stored name is the one the key is made of; the foods of a saved meal and the serving's words with it.
-4. The profile: every put passes `ProfileWriteService._stamped`; the sign-up's own send passes `UserRepository._sanitize`. The inbox: `NotificationInboxService.record`.
-5. The coach's chat: the message is cleaned before it is kept, sent and looked up again (`ai_coach_provider.dart`, both ways to send).
+4. The profile: every put of a new text passes `ProfileWriteService._stamped` (two other puts write back what is stored: `auth_session_bootstrapper.dart`, `body_fat_default_healer.dart`); the sign-up's own send passes `UserRepository.sanitizeForCloud`.
+5. The coach's chat: the message is cleaned before it is kept and sent (`ai_coach_provider.dart`, both ways to send). A turn that an older app kept with such a character is looked up and sent clean (`sync_coach.dart`): no key is made of its text.
 
-**The two questions of F8 are asked of the clean text**, in the rule itself, so every screen that asks has it.
+**Whoever asks with the text as it was typed finds the clean one.** The two questions of F8, and the keys themselves, clean the text they are given: `exerciseNameKey`, `exerciseDuplicateKey`, `exlogKey`, `libraryLoggingTypeOf` (so also `knownLoggingTypeOf`), `customFoodNameKey`, `savedMealKey`. For a clean name each gives what it gave before.
 
-A clean text is the same object after the cleaning, at every depth: `pgSafeJson` returns what it was given when there is nothing to take out. So no row changes its types, and a clean name keeps its key.
+A clean text is the same object after the cleaning, at every depth: `pgSafeJson` returns what it was given when there is nothing to take out. So a row with nothing to take out keeps its types, and a clean name keeps its key.
 
-**A cut never halves a character:** `cutText` for the coach's notes in the snapshot and for the two comparisons with the stored question (`ai_service.dart`, `sync_coach.dart`); on the server the same cut for the text of a food entry, in a small port (`_shared/pg_text.ts`) with a fixture that both sides read (CLAUDE.md rule 25). The comparison and the stored text must cut alike, or the phone does not find its question again.
+**A cut never halves a character:** `cutText` for the coach's notes in the snapshot (`ai_service.dart`); on the server the same cut for the text of a food entry, in a small port (`_shared/pg_text.ts`) with a fixture that both sides read (CLAUDE.md rule 25).
 
 **On the server** both coach functions clean the whole request once, as they read it (`pgSafeJson(await req.json())`): the message, the food text, the caption, the snapshot. The accepted-name rule of the coach's two create tools has the same cleaning as the app's (`custom_name_rules.ts`, fixture `custom_name_fixture.json`, two new cases).
 
@@ -48,14 +48,24 @@ A clean text is the same object after the cleaning, at every depth: `pgSafeJson`
 | One place that cleans every put into a box | There is none (F7); it would have to be built around every box, for all kinds of rows |
 | Moving rows that already hold such a name | There is none: such a row would have reported itself at every sync |
 | Refusing the name with a message | A user cannot see the character and could not act on it |
+| Cleaning the inbox of notices | Its texts are our own, not typed ones |
+
+**What this does not do**
+
+- The names of the foods in a logged meal are stored as they come, and cleaned where they are sent (OI-741): no key of a sent row holds them.
+- The app's own event log cuts its line at 500 characters as before: its names and values are ours.
+- The model's reply is stored by the server as it comes. A model has not sent such a character yet; the request that asks it is clean.
+- A request nested thousands of levels deep makes the cleaning fail, and the sender gets an error answer. Only a signed-in person who builds such a request by hand gets there, and nothing else is touched.
+- A chat message over 500 characters is not found again by its text. That is older than this change and has its own issue, OI-755.
 
 ## 4. Tests
 
-- `test/contracts/names_safe_to_send_behavioral_test.dart` (18): for every door of section 3 a text with a zero character and half an emoji is stored clean, under the key of the clean name; a second save with the broken form lands on the same row or is told "taken"; a clean name in Hindi with a five-unit emoji is stored unit for unit.
-- `test/core/pg_text_test.dart` (6) and `_shared/pg_text_test.ts` (3): the fixture both sides read (14 texts, 6 cuts), the same object for a clean value, a request body with a key called `__proto__`.
-- The chat: `coach_chat_refresh_during_send_test.dart`, `coach_client_key_push_test.dart` (an emoji across the 500), `compact_context_sanitized_length_test.dart` (across the 1000). The name rule: `custom_name_fixture.json`, read by both sides.
+- `test/contracts/names_safe_to_send_behavioral_test.dart` (19): for every door of section 3 a text with a zero character and half an emoji is stored clean, under the key of the clean name; a second save with the broken form lands on the same row or is told "taken"; each key rule gives the broken form the clean form's key; a clean name in Hindi with a five-unit emoji is stored unit for unit.
+- `test/core/pg_text_test.dart` (6) and `_shared/pg_text_test.ts` (3): the fixture both sides read (14 texts, 7 cuts), the same object for a clean value, a request body with a key called `__proto__`.
+- The chat: `coach_chat_refresh_during_send_test.dart`, `coach_client_key_push_test.dart` (a turn an older app kept), `compact_context_sanitized_length_test.dart` (across the 1000). The name rule: `custom_name_fixture.json`, read by both sides.
+- The two server doors are pinned by their source line: no test runs a request through them.
 - Two source pins follow the changed lines (`ai_request_replay_wiring_test.dart`, `coach_client_key_ef_insert_test.dart`).
-- 37 breaks in a copy, each taking one cleaning or one cut away or trimming before the cleaning: all make a test fail (two only after a test was added: the "taken" question of the screens, the days of a coach's template).
+- 42 breaks in a copy, each taking one cleaning or one cut away or trimming before the cleaning: all make a test fail (three only after a test was added: the "taken" question of the screens, the days of a coach's template, a character between two spaces).
 
 ## 5. Order
 

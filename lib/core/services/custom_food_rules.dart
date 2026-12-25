@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:uuid/uuid.dart';
 
 /// Pure rules of custom foods (the user's own, and the anonymised row another
@@ -24,10 +25,11 @@ const Uuid _uuid = Uuid();
 bool isUuidShape(Object? v) => v is String && _uuidShape.hasMatch(v);
 
 /// The key two foods are "the same name" by (CLAUDE.md f2a6c8 for exercises,
-/// applied to foods): trimmed and lower-cased. The cloud's unique index is on
+/// applied to foods): trimmed and lower-cased, of the text that is stored
+/// ([pgSafeText], OI-751). The cloud's unique index is on
 /// `(user_id, lower(name))`.
 String customFoodNameKey(Object? name) =>
-    (name is String ? name : '').trim().toLowerCase();
+    pgSafeText(name is String ? name : '').trim().toLowerCase();
 
 /// The id the repository SHOWS for a custom-food row: the stored `id`, else the
 /// key suffix it injects (`FoodRepository._ownFoods`). The writer's edit and

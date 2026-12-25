@@ -54,7 +54,7 @@ void main() {
                 .readAsStringSync()) as Map<String, dynamic>;
     final clean = (fixture['clean'] as List).cast<Map<String, dynamic>>();
     final cut = (fixture['cut'] as List).cast<Map<String, dynamic>>();
-    expect([clean.length, cut.length], [14, 6]);
+    expect([clean.length, cut.length], [14, 7]);
     for (final c in clean) {
       expect(pgSafeText(c['raw'] as String), c['safe'], reason: '${c['id']}');
     }
