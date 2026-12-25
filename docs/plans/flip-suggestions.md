@@ -4,7 +4,7 @@ Programme: Captain's Log, wave 2 (`docs/superpowers/specs/2026-12-19-athlete-sta
 
 **In one sentence.** Six suggestion cards from the user's own logs become real for PRO, the first one on Home and up to three in the Captain's Log, each with one tap to accept and one to say no; three switches go.
 
-**Goes in only after** all of: the Captain's Log is on (`docs/plans/flip-captains-log.md`: the cards stand on its page, and the way back of a stopped one is there) and the founder has had it on a phone (the page's order: a wave starts after the one before was seen there); the founder has said yes to the words, the limits and who gets what (page "Captain's Log Switch-On", decisions 1 and 5, part 3), quoted in the review record; that record says `review_rounds: 2`, `verdict: converged` and `bpass: accepted`, with GitHub's checks green. A merge to `main` puts it live in the web app within minutes.
+**Goes in only after** all of: the Captain's Log is on (`docs/plans/flip-captains-log.md`: the cards stand on its page, and the way back of a stopped one is there) and the founder has had it on a phone, or has said that the web app does not wait for it (2026-12-25, 15:56 IST; the review record has the words); the founder has said yes to the words, the limits and who gets what (page "Captain's Log Switch-On", decisions 1 and 5, part 3), quoted in the review record; that record says `review_rounds: 2`, `verdict: converged` and `bpass: accepted`, with GitHub's checks green. A merge to `main` puts it live in the web app within minutes.
 
 ## 1. What a user sees
 | Card | Comes when the logs show | After the tap | After a no |

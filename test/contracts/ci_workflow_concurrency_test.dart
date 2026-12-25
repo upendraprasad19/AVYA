@@ -19,8 +19,9 @@
 //      the SUM of the two longest jobs (6m58s + 7m41s = 14m46s on run
 //      30168462713) instead of their MAX.
 //
-//   3. setup-java caches gradle. Content-keyed, so a stale cache degrades to
-//      the uncached behaviour rather than breaking.
+//   3. The APK job keeps its Gradle downloads between runs, so a missing copy
+//      degrades to the uncached behaviour rather than breaking. By its own two
+//      steps since OI-722 (shape: ci_gradle_cache_test.dart), not setup-java's.
 //
 // Comment-stripped before every assertion (per
 // feedback_source_grep_strip_comments_first.md) — REQUIRED here, not cosmetic:
@@ -79,13 +80,19 @@ void main() {
               'job already fails the workflow independently');
     });
 
-    test('setup-java caches gradle', () {
+    test('the APK job keeps its Gradle downloads', () {
       final job = _jobBlock(src, 'build-check')!;
       expect(job.contains('actions/setup-java'), isTrue,
           reason: 'the APK job must still set up Java');
-      expect(RegExp(r"cache:\s*'gradle'").hasMatch(job), isTrue,
-          reason: 'without cache: gradle the APK job re-downloads the whole '
-              'Gradle dependency graph on every run');
+      expect(
+          RegExp(r'actions/cache/(restore|save)@v\d+\s+with:\s+path: \|\s+'
+                  r'/home/runner/\.gradle/caches\s')
+              .allMatches(job)
+              .map((m) => m.group(1)),
+          ['restore', 'save'],
+          reason: 'without them the APK job re-downloads the whole Gradle '
+              'dependency graph on every run (or `path` is no longer the first '
+              'input of a step: then this pattern has to follow)');
     });
   });
 }

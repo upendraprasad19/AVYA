@@ -101,7 +101,7 @@ import {
   recentActionsAddendumFor,
   writeClaimSuffix,
 } from "../_shared/write_claim_prompt.ts";
-import { captainsLogAddendumFor, openSuggestionAddendumFor } from "../_shared/captains_log_prompt.ts";
+import { captainsLogAddendumFor, openSuggestionAddendumFor, withoutSilencedKeys } from "../_shared/captains_log_prompt.ts";
 import { forcedFirstToolFor, isSuggestMealForceDisabled } from "../_shared/meal_ask.ts";
 import { snapshotStrategyLogValue } from "../_shared/diet_strategies.ts";
 import {
@@ -1377,9 +1377,11 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
           fencedMemory.text,
       );
     }
-    if (snapshot_json) {
+    // AS6: what DISABLE_COACH_CAPTAINS_LOG_RULE and DISABLE_COACH_OPEN_SUGGESTION_RULE silence is not shown either.
+    const shownSnapshot = withoutSilencedKeys(snapshot_json);
+    if (shownSnapshot) {
       const fencedSnapshot = fenceAsData(
-        sanitizeJsonForPrompt(snapshot_json),
+        sanitizeJsonForPrompt(shownSnapshot),
         "USER_SNAPSHOT",
       );
       // FC7 (diagnose 9c2d4a): snapshot_json is CLIENT-controlled data (≤10KB)
@@ -1456,9 +1458,9 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     systemPrompt += recentActions.text;
     // AS6a: how to use the app's Captain's Log ("" without the key, or with
     // DISABLE_COACH_CAPTAINS_LOG_RULE exactly "true").
-    systemPrompt += captainsLogAddendumFor(snapshot_json);
+    systemPrompt += captainsLogAddendumFor(shownSnapshot);
     // AS6b-1: and the suggestion the app shows on Home.
-    systemPrompt += openSuggestionAddendumFor(snapshot_json);
+    systemPrompt += openSuggestionAddendumFor(shownSnapshot);
 
     // Smoke-test log: confirms CAPTAIN_MANUAL is wired in every chat turn.
     console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn} chat_suffix=${!chatSuffixOff} suggest_meal_forced=${forceFirst !== null} snapshot_strategy=${snapshotStrategyLogValue(snapshot_json)}`);

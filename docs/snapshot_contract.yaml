@@ -812,8 +812,8 @@ extra_server_written_keys:
 
   - key: fitness_summary
     written_by: rolling-context (nightly cron, `archiveUser`) -> upserts into
-      snapshot_json.fitness_summary; none under 200 characters is written. Dark (AS6b-2b):
-      it also READS the newest non-blank one (`readSummarySoFar`)
+      snapshot_json.fitness_summary; none under 200 characters is written. It also
+      READS the newest non-blank one (`readSummarySoFar`, AS6b-2b) and carries on from it
     readers: []
     notes: |
       Also emitted by buildAiContext (line 83) — bidirectional, see

@@ -23,7 +23,7 @@ import {
   adherencePctForTone, NOT_SET_TEXT, progressLines, storedNumberText, storedWordText, weekAdherenceText,
   weekWorkoutLines, workoutSummaryOf,
 } from "./week_facts.ts";
-import { isWeekBeforeOn, proteinBeforeText, sessionsBeforeText, weekReads } from "./week_before.ts";
+import { proteinBeforeText, sessionsBeforeText, weekReads } from "./week_before.ts";
 import {
   asAuthoredPrompt, sanitizeIdentifier
 } from "../_shared/sanitize_for_prompt.ts";
@@ -195,10 +195,9 @@ serve(async (req: Request) => {
     const todayStr = weekDates[weekDates.length - 1];
     // OI-592 (rule 25): the adherence reads of the coach tool and the app's rule, started here so they run beside
     // the reads below; never rejects, `null` = unavailable.
-    // AS6b-3 (dark): with the comparison on, this read and the nutrition read ask for 14 dates. Both rules take only
-    // the dates they are asked about, so the window's own numbers do not move.
-    const weekBeforeOn = isWeekBeforeOn();
-    const reads = weekReads(now, weekBeforeOn);
+    // AS6b-3: this read and the nutrition read ask for 14 dates, for the 7 days before. Both rules take only the
+    // dates they are asked about, so the window's own numbers do not move.
+    const reads = weekReads(now);
     const adherenceP = readAdherenceInputs(supabase, targetUserId, reads.from, todayStr, reads.days, {
       label: "weekly-report",
       deadlineMs: 10000,
@@ -338,7 +337,7 @@ serve(async (req: Request) => {
     // "unavailable", no target is "not set", no judged day is null: never a fallback, never 0.
     const nutritionReads =
       weeklyNutritionReadsOf({ data: nutritionLogs, error: nutritionError }, { data: userProfile, error: profileError });
-    const proteinBefore = weekBeforeOn ? proteinBeforeText(nutritionReads, now) : "";
+    const proteinBefore = proteinBeforeText(nutritionReads, now);
     const nutrition = weeklyNutritionBlock(nutritionReads, weekDates, todayStr, proteinBefore);
 
     // ── Aggregate workout data ─────────────────────────────────
@@ -385,7 +384,7 @@ serve(async (req: Request) => {
       }
     }
     // AS6b-3: after the fold above, so that nothing here can cost this window's own number. Neither text can throw.
-    const sessionsBefore = weekBeforeOn ? sessionsBeforeText(adherenceInputs, adherence, anchor, now) : "";
+    const sessionsBefore = sessionsBeforeText(adherenceInputs, adherence, anchor, now);
     const adherencePct = adherencePctForTone(adherence);
     const weekFacts = {
       unavailable: exerciseUnavailable,
@@ -444,7 +443,7 @@ RESPONSE FORMAT (plain text, no markdown headings, no bullet symbols — use em-
 1. HEADER LINE: "Sunday brief — ${briefDate}. Stand to."
 2. LAST WEEK VERDICT (3-4 lines):
    — Sessions: the Planned sessions completed line, as written. [One-word verdict: Solid / Acceptable / Below standard / Absent; when none were planned or it is unavailable, give no verdict and say so]
-   — Volume: the Total sets completed line, as written (the user data holds no earlier week to compare with)
+   — Volume: the Total sets completed line, as written (the user data holds no earlier week of sets to compare with)
    — Top lift: best exercise result this week (exercise name, weight, reps)
    — Nutrition: protein average vs target. Mention fiber if relevant.
 3. THIS WEEK MISSION (3-4 lines):

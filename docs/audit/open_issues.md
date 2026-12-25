@@ -7903,17 +7903,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix** (the plan chooses and sizes): the smallest is that the chat card passes its own `completed_via` value, and a session length is read only from a row stamped by the Active Workout; a restored row then has none ("not recorded"), so the fact restarts after a reinstall. The fuller fix also stores the stamp in the cloud (a column, with OI-718's schema work), so a length survives a reinstall. Either way: the SoT entry `hive_field_name_wlog` names the two meanings; rows written before the fix stay "not recorded" (never guessed from the number); a contract test writes through both doors and reads the stamp back.
 - **Tier**: L if the cloud column is taken (schema and sync), else M at `account` blast radius.
 
-## OI-722 — CI Build Check (APK) goes red on a Maven Central 429 (the saved Gradle cache never holds the patrol plugin's ktor files)
-
-- **Status**: OPEN
-- **Blocked on**: a push that may change `.github/workflows/` (the VPS GitHub token has no `workflow` scope, so a push touching that folder is rejected): the founder pushes the one-line change, or gives the token the scope
-- **Verified**: 2026-12-21, from run 50714931803 (attempt 1, main `bbbe896cd`) and the files. The job restored its Gradle cache with an exact key hit (`setup-java-Linux-x64-gradle-cf40b4dc...`, saved 2026-11-21T04:50Z, about 3 GB) and still asked Maven Central for `io.ktor:ktor-bom:3.2.2`, required by `project :patrol`; the server answered 429 Too Many Requests. `patrol` 4.11.0 declares that file in its own `android/build.gradle:79` (3.20.0 did not); the bump is commit `ddddc4281` of 2026-11-21
-- **Identified**: 2026-12-21 · filed via mint_oi.sh from branch `as1c-session-changes-sync` (the third red run of this kind in two landings: PR 584, main after it, main after PR 585)
-- **Symptom**: `Build Check (APK)` fails now and then with `Received status code 429` though nothing in the app changed; `gh run rerun <id> --failed` passes. Each time costs a wait before a merge, or a red `main`.
-- **Cause**: `actions/setup-java` builds the cache key from the repository's own Gradle files only (`.github/workflows/test.yml:779`, `cache: 'gradle'`). A Flutter plugin's Gradle file lives in the pub cache, so a plugin bump changes what is downloaded but not the key; a run with an exact key hit does not save the cache again. The missing files are therefore downloaded on every run. The order fits: the cache was saved on `main` at 04:50Z and the bump reached `main` at 05:08Z the same day (merge `eecb4360f`).
-- **Fix**: add `cache-dependency-path` to that step, listing the present Gradle patterns plus `pubspec.lock`, so a plugin bump makes a new cache. Proof: the first run on `main` saves a new cache, and a later run's log downloads nothing from `io/ktor`. It lowers the number of requests to Maven Central; it cannot rule out a 429 on the run that fills a new cache.
-- **Tier**: S (one CI step; no app code).
-
 ## OI-727 — i-see-you-callout sleepHoursOf accepts 0 and above 24 hours; the app's sleep row rule reads them as no night
 
 - **Status**: OPEN
@@ -7947,13 +7936,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: no ref line on stdin means nothing is pushed: leave with 0 before any check. A test with an empty stdin.
 - **Tier**: S (one hook).
 
-## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (dark; deploys and switch-ons)
+## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (built; three deploys and the app's half wait)
 
 - **Status**: OPEN
-- **Blocked on**: the founder's go for the deploys (`ai-proxy`, `rolling-context`, `weekly-report`) and, after them, for turning each part on (its own commit with two reviews: `docs/ship_dark_pending_review.yaml`)
-- **Verified**: 2026-12-24, by building it; nothing of it runs live
+- **Blocked on**: the founder's go for the three deploys of `docs/plans/flip-coach-server.md` (`weekly-report`, `rolling-context`, `ai-proxy`) and its checks with the real model; then the app's half
+- **Verified**: 2026-12-24, by building it; the server's switches are deleted, nothing of it runs live before the deploys
 - **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
-- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a and AS6b-2b, the nightly chat memory: built on branch `as6b2a-chat-archive`; the first is live since 2026-12-24 (OI-398). AS6b-1 (the coach knows the open suggestion), AS6b-1b (its card under the reply) and AS6b-3 (the weekly report beside the 7 days before): written, they follow in the branch of AS6a
+- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a (what the night deletes) is live since 2026-12-24 (OI-398). AS6b-2b (the summary that carries on) and AS6b-3 (the weekly report beside the 7 days before) have no switch any more and go live with their deploys. AS6b-1 and AS6b-1b (the coach knows the open suggestion, its card under the reply) are on `main`, dark in the app until `docs/plans/flip-coach-reads-log.md`
 - **Tier**: L (Edge Functions, prompts)
 
 ## OI-740 — A meal deleted or taken back comes to life again when the answer to its push was lost
@@ -8022,4 +8011,39 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as7-switch-on`
 - **Why**: CLAUDE.md §4.6 step 4: the old path goes once the new one has proven itself. Until then it is what the switch goes back to.
 - **Fix**: the switch, the boolean sender in this function and the evening branch without claims go; the 21:00 run always claims. The row in `SECRET_INVENTORY.md` goes with it. A deploy, with its own go.
+- **Tier**: L (an Edge Function)
+
+## OI-746 — The coach cannot forget on request: only the nightly summary drops a fact, the old messages stay in its memory, and nothing tells it to say so
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-25, by reading: no text of the coach names "forget"; the only deletes of `memory_embeddings` by user come with the account
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-coach-server`
+- **What a user sees**: somebody writes "forget my knee thing". The nightly summary drops it at the next archive (some 40 messages later); the message itself stays in `memory_embeddings` and is shown to the coach whenever it matches; the coach may answer "forgotten".
+- **Two ways**: (1) a sentence in the coach's manual: it cannot delete on request, what it may still know, and that deleting the account deletes it; (2) a real way to delete: the summary, the turns in `memory_embeddings`, the phone's copy. Which one is a product decision; (1) is owed in any case until (2) exists.
+- **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, seat 2, F1.
+- **Tier**: L (prompt, `ai-proxy`; for (2) a delete path)
+
+## OI-747 — A chat the model refuses to summarise freezes that user's chat memory and raises the Gemini alert every night
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-25, on the test's own database: 60 turns, no answer of the model, 60 left, the same batch again the next night
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-coach-server`
+- **What happens**: `rolling-context` always takes the oldest messages. If the model gives no answer for them for a reason that does not pass (a safety block over a message about self-harm, an eating disorder, steroids), the same batch is asked again every night: nothing is lost and nothing is deleted, but the summary stands still, the chat table grows, and `reportGeminiExhaustion` writes "Gemini exhausted all attempts" every night, which sends the reader to the quota. Older than the summary that carries on: v32 does the same.
+- **Direction**: tell a block (finish reason, block reason) from an outage in `gemini.ts`; after a block ask again without the user's own words of the single message, or by halves; one alert a user, with its true name.
+- **Also seen there**: the users are done one after another, so a run the platform stops never reaches the end of the list, and `error_summary` of a night "success" is read by no alert.
+- **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, both seats (F2 and F2).
+- **Tier**: L (`rolling-context`, `_shared/gemini.ts`)
+
+## OI-748 — An old app version can put its own copy of the chat summary over the one the night wrote (daily-snapshot takes fitness_summary from the push)
+
+- **Status**: OPEN
+- **Blocked on**: none (it matters from the first store release on; until then only test phones hold an older build)
+- **Verified**: 2026-12-25, by reading: `daily-snapshot/index.ts` merges `{...existing, ...incoming}`; the app takes the key out since September 2026 (`sync_service.dart`)
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-coach-server`
+- **What happens**: a build older than 2026-09-21 sends its lagging copy of `fitness_summary` with the day's snapshot. It lands on the row the night wrote, and since the summary carries on, the next night starts from the old copy: what the last night folded in is gone from the summary (its messages are still in `memory_embeddings`).
+- **Fix**: `daily-snapshot` drops `fitness_summary` and `fitness_summary_updated_at` from what is sent, as the owner of the key is the night; one line beside `mergeSnapshotJson` and a test. Its own deploy.
+- **Beside it, the other direction**: `_syncFitnessSummary` (`sync_service.dart`) takes the newest row with a summary, also one dated in the future, which only the user's own hand can write; the night reads up to its own day since `docs/plans/flip-coach-server.md`. One limit more in that query.
+- **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, both seats (F5 and F5).
 - **Tier**: L (an Edge Function)
