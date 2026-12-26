@@ -30,6 +30,34 @@ void main() {
     expect(logSetCardSummary('Push Up', {'reps': 1, 'sets': 3}), endsWith('1 rep × 3 sets'));
   });
 
+  // Days, weeks, workouts and so on stand behind many numbers that are never 1 (a window of 28 days), so no scan can judge
+  // them. Each place that was put right is counted instead: one taken back is one less.
+  test('the places that count with countLabel still do', () {
+    const inFile = {
+      'core/services/stat_snapshot_service.dart': 1,
+      'core/utils/hold_week_labels.dart': 1,
+      'features/ai_coach/services/pattern_detector.dart': 1,
+      'features/ai_coach/widgets/diff_preview/custom_template_diff.dart': 3,
+      'features/ai_coach/widgets/diff_preview/injury_modify_diff.dart': 1,
+      'features/ai_coach/widgets/diff_preview/regenerate_plan_diff.dart': 1,
+      'features/ai_coach/widgets/diff_preview/switch_goal_diff.dart': 1,
+      'features/ai_coach/widgets/tool_confirm_card.dart': 3,
+      'features/ai_coach/widgets/workout_log_confirm_card.dart': 2,
+      'features/home/providers/home_provider.dart': 2,
+      'features/home/widgets/day_detail_sheet.dart': 2,
+      'features/home/widgets/pr_snapshot.dart': 1,
+      'features/nutrition/widgets/history/history_sections.dart': 2,
+      'features/profile/widgets/rank_chip_full_width.dart': 1,
+      'features/profile/widgets/service_record_section.dart': 1,
+      'features/train/screens/phase_roadmap_screen.dart': 3,
+      'features/train/widgets/workout_receipt_card.dart': 7,
+    };
+    inFile.forEach((path, n) {
+      final code = File('lib/$path').readAsLinesSync().where((l) => !l.trimLeft().startsWith('//')).join('\n');
+      expect('countLabel('.allMatches(code).length, greaterThanOrEqualTo(n), reason: path);
+    });
+  });
+
   test('no text writes sets, reps or exercises behind a number by hand', () {
     final byHand = RegExp(r"(?<!=)\$(?:\{[^}]*\}|\w+) (?:sets|reps|exercises)\b(?!=)", caseSensitive: false);
     // A fraction ("3/9 sets logged", "3 / 9 SETS"), and a limit that is never 1.

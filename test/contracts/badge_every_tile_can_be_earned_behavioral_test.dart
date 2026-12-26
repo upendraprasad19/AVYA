@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/badge_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/ai_coach/services/induction_service.dart';
 import 'package:icanbefitter/shared/models/achievement_badge.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -62,6 +63,23 @@ void main() {
       expect(earned(), isFalse, reason: 'already held');
       final tile = BadgeService.instance.getAllWithStatus().firstWhere((b) => b.id == BadgeId.nutritionWeek);
       expect(tile.isUnlocked, isTrue);
+    });
+
+    test("Coach's Pet is for a message to the coach, not for signing up", () async {
+      bool pet() => BadgeService.instance.checkAll().contains(BadgeId.aiCoachChat);
+      final coach = HiveService.instance.coachBox;
+      await InductionService.instance.recordCommitment();
+      await InductionService.instance.completeInduction();
+      await coach.put('coaching_notes', {'notes': 'x'});
+      await coach.put('greeting', {'user_message': '', 'ai_response': 'Bridge here.'});
+      expect(pet(), isFalse);
+      await coach.put('m1', {'user_message': 'Hello', 'ai_response': ''});
+      expect(pet(), isTrue);
+    });
+
+    test('a check that cannot read its data says nothing and throws nothing', () async {
+      await HiveService.instance.userBox.put('progress', 'nonsense');
+      expect(BadgeService.instance.checkAll(), isEmpty);
     });
 
     test('a week with a day missing does not', () async {

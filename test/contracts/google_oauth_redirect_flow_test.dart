@@ -63,7 +63,8 @@ void main() {
             'redirectTo must branch on platform — a single hardcoded value '
             'breaks whichever platform it does not match.',
       );
-      expect(launchBody, contains("queryParams: const {'prompt': 'select_account'}"),
+      final launchCode = launchBody.split('\n').where((l) => !l.trimLeft().startsWith('//')).join('\n');
+      expect(launchCode, contains("queryParams: const {'prompt': 'select_account'}"),
           reason: 'OI-421: without it the browser silently takes the last Google account.');
     });
 

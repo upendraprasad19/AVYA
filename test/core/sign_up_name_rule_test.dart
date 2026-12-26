@@ -10,8 +10,26 @@ void main() {
     }
   });
 
+  test('any apostrophe, a hard space and a mark for the writing direction are taken, and stored plain', () {
+    for (final sign in ['\u2018', '\u2019', '\u02BC', '\u00B4', '`']) {
+      expect(signUpNameProblem('O${sign}Brien'), isNull, reason: sign);
+      expect(titleCaseName('O${sign}Brien'), "O'Brien");
+    }
+    expect(signUpNameProblem('Asha\u00A0Rao'), isNull);
+    expect(titleCaseName('asha\u00A0rao'), 'Asha Rao');
+    expect(signUpNameProblem('\u200Fعلی خان\u200E'), isNull);
+    expect(titleCaseName('\u200Fعلی خان\u200E'), 'علی خان');
+  });
+
+  test('the two joiners are part of a name and stay in it', () {
+    for (final name in ['शर्\u200Dमा', 'श्\u200Cरी राव']) {
+      expect(signUpNameProblem(name), isNull);
+      expect(titleCaseName(name), name);
+    }
+  });
+
   test('a digit, an emoji and signs alone are not', () {
-    for (final name in ['Ram2', 'राम१', 'Ram😀', 'a@b', '--', "' ."]) {
+    for (final name in ['Ram2', 'राम१', 'Ram😀', 'a@b', '--', "' .", '..a', "'''a", '\u200D\u200Da']) {
       expect(signUpNameProblem(name), 'Letters only — no digits or emoji.', reason: name);
     }
   });

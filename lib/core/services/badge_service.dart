@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -125,7 +128,17 @@ class BadgeService {
 
   /// Convenience: gathers all stats from Hive and checks all badge conditions.
   /// Call this after any trigger event (workout complete, meal logged, weight logged, etc.).
+  /// Never throws: its callers have saved a meal, a weight or a workout, and that must not look failed.
   List<BadgeId> checkAll() {
+    try {
+      return _checkAll();
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'badge_check'));
+      return const [];
+    }
+  }
+
+  List<BadgeId> _checkAll() {
     final hive = HiveService.instance;
 
     // Coach workout parity 1a: completed workout DAYS through the one shared
@@ -158,7 +171,9 @@ class BadgeService {
       if (key is String && key.startsWith('weight_')) weightLogCount++;
     }
 
-    final hasChattedWithAI = hive.coachBox.isNotEmpty;
+    // A message of the user, not just any row: the sign-up writes its commitment into the same box.
+    final hasChattedWithAI = hive.coachBox.values
+        .any((v) => v is Map && '${v['user_message'] ?? ''}'.trim().isNotEmpty);
 
     // The days with a dot in the meal calendar; read only while the badge is still open.
     final hasFoodWeek = !_getUnlocked().containsKey(BadgeId.nutritionWeek.name) &&

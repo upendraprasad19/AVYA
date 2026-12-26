@@ -11,7 +11,7 @@ concept: Texts and small rules the user reads on the main screens.
 sot_registry_entry: weight_logs
 writers:
   - { file: lib/core/utils/count_label.dart, method: "countLabel", line: 3 }
-  - { file: supabase/functions/_shared/pr_value.ts, method: "formatPrValue", line: 244 }
+  - { file: supabase/functions/_shared/pr_value.ts, method: "formatPrValue", line: 243 }
   - { file: supabase/functions/_shared/ceremony_text.ts, method: "formatPromotionCeremony", line: 44 }
   - { file: lib/core/services/badge_service.dart, method: "BadgeService.checkAll / checkAndUnlock", line: 64 }
   - { file: lib/core/utils/name_format.dart, method: "signUpNameProblem", line: 29 }
@@ -46,7 +46,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: verified, evidence: "users.full_name is text; the push passes pgSafeRow as before." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "none." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "none." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "two texts of _shared (pr_value.ts, ceremony_text.ts); live only after a deploy of ai-proxy, pr-detection and evaluate-rank-promotions, on the founder's go." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "two texts of _shared (pr_value.ts, ceremony_text.ts); live only after a deploy of ai-proxy, pr-detection, i-see-you-callout and evaluate-rank-promotions, on the founder's go." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "none." }
@@ -79,3 +79,16 @@ Run on a copy of this tree; the unbroken copy has 100 green tests.
 | Google is not asked to show its accounts | 1 |
 | the weight is back on the line | 2 |
 | week 4 counts down to 0 | 2 |
+
+After the first plan review, eight more breaks against the four changed test files (23 green tests without a break):
+
+| Broken | Tests red |
+|---|---|
+| the rank chip counts by hand | 1 |
+| Coach's Pet for any chat row | 1 |
+| the badge check may throw | 1 |
+| a joiner in a name is refused | 1 |
+| a sign may come before the first letter | 1 |
+| a typographic apostrophe is kept | 2 |
+| direction marks are kept | 1 |
+| the Google account prompt is commented out | 1 |

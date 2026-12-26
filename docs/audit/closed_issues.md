@@ -9354,7 +9354,7 @@ Batch `train-coach-log-refresh` adds `setCountLabel` / `repCountLabel` (`1 set` 
 
 To do: route each through the helper; one widget test per renderer family for `1 set`.
 
-**Closed (2026-12-26).** One function writes a number with its word (`countLabel`, `lib/core/utils/count_label.dart`), also for exercises, days, weeks and workouts; a test scans the app for texts that do it by hand.
+**Closed (2026-12-26).** One function writes a number with its word (`countLabel`, `lib/core/utils/count_label.dart`), also for exercises, days, weeks and workouts; a test scans the app for sets, reps and exercises written by hand and counts the places of the other words that were put right.
 
 ## OI-427 — The Clean Eater badge (BadgeId.nutritionWeek) has a profile tile but no unlock rule, so it can never be earned
 
