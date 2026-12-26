@@ -154,6 +154,9 @@ void main() {
       expect(digits(tester)..remove('SETS'), {...trainDigits, if (trainDigits.containsKey('REPS')) 'REPS': [3, 0]}, reason: e.value);
       final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
       expect([for (final f in fields) f.textInputAction == TextInputAction.done], [for (final f in fields) identical(f, fields.last)], reason: 'Next along the row, Done on its last box');
+      for (final f in find.byType(TextField).evaluate()) {
+        expect(f.size!.width, greaterThanOrEqualTo(64), reason: '${e.value}: a box with room for its digits');
+      }
       await close(tester);
     }
   });
