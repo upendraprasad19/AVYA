@@ -73,6 +73,19 @@ void main() {
     }
   });
 
+  test('OI-760: the sentences about a distance name the one bound, each in its unit', () {
+    final km = kMaxSetDistanceKm.round(), m = (kMaxSetDistanceKm * 1000).round();
+    expect(kSetKmMaxMessage, 'Up to $km km per set.');
+    expect(kSetMetresMaxMessage, 'Up to $m m per set.');
+    expect(distanceMaxMessage('distance'), kSetMetresMaxMessage);
+    expect(distanceMaxMessage('cardio'), kSetKmMaxMessage);
+    const code = 'distance_out_of_range';
+    expect(toFailureCopy(code, loggingType: 'distance'), 'Not saved: a set can be up to $m m.');
+    expect(toFailureCopy(code), 'Not saved: a set can be up to $km km.');
+    expect(partialSaveCopy(['Carry'], firstCode: code, loggingType: 'distance'), endsWith('A set can be up to $m m.'));
+    expect(partialSaveCopy(['Run'], firstCode: code), endsWith('A set can be up to $km km.'));
+  });
+
   test('OI-693: the three text helpers still mean "above the ceiling"', () {
     // Each compares the rule's answer to ITS max message, so a negative (which
     // the rule refuses in another sentence) is still "not too long".

@@ -196,8 +196,8 @@ bool distanceTooFar(String? type, String text) =>
 
 /// Whether the distance of a set of [type] is asked in whole METRES (OI-760):
 /// a carry, a sled or a walk of type `distance` is planned in metres; a
-/// `cardio` set keeps its km. The box's label, its digits and the three
-/// functions below follow this one answer, in Train's card, the edit sheet and
+/// `cardio` set keeps its km. The three functions below follow this one answer,
+/// and the forms' labels and digits have the same case ('distance'), in Train's card, the edit sheet and
 /// the coach's Log workout sheet. Stored is always km.
 bool asksMetres(String? type) => type == 'distance';
 
@@ -209,7 +209,7 @@ double? distanceBoxKm(String? type, String text) {
 
 /// The whole metres shown for a stored [km]. Never 0 for a distance above 0.
 String metresBoxText(double km) {
-  if (km <= 0) return '';
+  if (!km.isFinite || km <= 0) return '';
   final m = (km * 1000).round();
   return '${m < 1 ? 1 : m}';
 }
@@ -238,7 +238,7 @@ String distanceMaxMessage(String? type) =>
 
 /// "2 km", "1.5-3 km" at the start of a plan's text.
 final RegExp _plannedKm = RegExp(
-    r'^\s*(\d+(?:\.\d+)?)(?:\s*[-\u2013]\s*(\d+(?:\.\d+)?))?\s*km\b',
+    r'^\s*(\d{1,3}(?:\.\d+)?)(?:\s*[-\u2013]\s*(\d{1,3}(?:\.\d+)?))?\s*km\b(?!/)',
     caseSensitive: false);
 
 /// Planned [reps] with the unit a time has: "45 sec" for a hold, "10 min" for

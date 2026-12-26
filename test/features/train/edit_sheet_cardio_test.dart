@@ -117,7 +117,12 @@ void main() {
     await _pumpSheet(tester);
     expect(find.text('DIST (M)'), findsOneWidget);
     expect(find.textContaining('KM'), findsNothing);
-    await tester.enterText(_fieldWith('40'), '1500');
+    // Above the bound: said in the unit of the box.
+    await tester.enterText(_fieldWith('40'), '300001');
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(kNotSavedDistanceMetres), findsOneWidget);
+    await tester.enterText(_fieldWith('300001'), '1500');
     await tester.pump();
     await tapWithRealIo(tester, find.text('SAVE CHANGES'));
     final set = (_stored('Farmers Carry')['sets'] as List).single as Map;
@@ -142,6 +147,8 @@ void main() {
     await _pumpSheet(tester);
     expect(find.text('DISTANCE (M)'), findsOneWidget);
     expect(_fieldWith('120'), findsOneWidget);
+    await tester.enterText(_fieldWith('120'), '1500');
+    expect(_fieldWith('1500'), findsOneWidget, reason: 'six digits, as per set');
   });
 
   testWidgets('T20: a refused row keeps the sheet open with failure copy',

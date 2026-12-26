@@ -134,13 +134,13 @@ void main() {
       expect(h.state.setInputValues['0-0']!.distanceKm, 2.4);
     });
 
-    testWidgets('flag OFF refuses 300001 metres and takes 40', (tester) async {
+    testWidgets('flag OFF refuses 300001 metres and takes 1500', (tester) async {
       final h = await pumpType(tester, 'distance');
       await tester.enterText(fieldAt(0), '300001');
       await checkSet1(tester);
       expect(find.text(kSetMetresMaxMessage), findsOneWidget);
       expect(h.state.isSetChecked(0, 0), isFalse);
-      await tester.enterText(fieldAt(0), '40');
+      await tester.enterText(fieldAt(0), '1500');
       await checkSet1(tester);
       expect(h.state.isSetChecked(0, 0), isTrue);
     });
