@@ -126,6 +126,7 @@ class _Case {
 }
 
 String get _today => istDateStr(DateTime.now());
+String get _tomorrow => istDateStr(DateTime.now().add(const Duration(days: 1)));
 
 Future<void> _profile(Map<String, dynamic> p) =>
     HiveService.instance.userBox.put('profile', p);
@@ -473,7 +474,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/ai_coach/services/coach_log_for_turn.dart': 1,
   'lib/features/auth/providers/auth_invalidation_provider.dart': 1,
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
-  'lib/features/home/providers/home_provider.dart': 18,
+  'lib/features/home/providers/home_provider.dart': 19,
   'lib/features/home/providers/pr_series_provider.dart': 1,
   'lib/features/home/widgets/home_weight_trend_card.dart': 1,
   'lib/features/nutrition/providers/diet_plan_provider.dart': 2,
@@ -1377,6 +1378,22 @@ List<_Case> _cases() => <_Case>[
     listen: (c, onError) => c.listen(todayWorkoutProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(todayWorkoutProvider),
+  ),
+  // OI-769.
+  _Case(
+    'nextSessionProvider',
+    null,
+    isEmpty: (v) => v == null,
+    seed: () => HiveService.instance.workoutBox.put('schedule_$_tomorrow', {
+      'date': _tomorrow,
+      'type': 'workout',
+      'status': 'planned',
+      'workout_name': 'Push',
+    }),
+    isSeeded: (v) => '$v'.contains('Push'),
+    listen: (c, onError) => c.listen(nextSessionProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(nextSessionProvider),
   ),
   _Case(
     'aiInsightProvider',

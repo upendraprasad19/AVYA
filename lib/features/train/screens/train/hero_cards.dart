@@ -3,18 +3,19 @@ part of 'screen.dart';
 extension _HeroCards on _TrainScreenState {
   // ── 2. Today's Workout Hero Card ──────────────────────────────
 
-  /// [holdDay] / [isHolding] — the free-tier hold-week branch. During a hold,
+  /// [offPlanDay] / [isHolding] — the free-tier hold-week branch, and the days
+  /// before a plan that starts later. During a hold,
   /// the by-week lookup below CANNOT find today: `holdWeek()` stamps hold rows
   /// `week = 4 + ordinal`, but `plan.weeks` only ever holds the phase's 4 weeks,
   /// so `getWeek(plan.currentWeek)` is the ORIGINAL week 4 (last month's dates)
-  /// and no row matches today. [holdDay] is the date-keyed row for today —
+  /// and no row matches today. [offPlanDay] is the date-keyed row for today —
   /// the same `schedule_<date>` source Home's Today card reads — and becomes
-  /// the source of truth for the card when [isHolding]. Null [holdDay] while
+  /// the source of truth for the card when [isHolding]. Null [offPlanDay] while
   /// holding means today is a rest day (or has no exercises), which falls
   /// through to the same rest / empty handling as any other day.
   Widget _buildTodayHeroCard(BuildContext context, CurrentPlanData plan,
       WorkoutDayData? todayWorkout,
-      {WorkoutDayData? holdDay, bool isHolding = false}) {
+      {WorkoutDayData? offPlanDay, bool isHolding = false}) {
     // Always use current week data for today lookup (W2 fix).
     final currentWeekDays = plan.getWeek(plan.currentWeek);
     final todayStr = istTodayStr();
@@ -30,9 +31,9 @@ extension _HeroCards on _TrainScreenState {
       }
     }
 
-    if (isHolding) {
-      todayDay = holdDay;
-      todayWorkout = holdDay;
+    if (isHolding || plan.startsLater) {
+      todayDay = offPlanDay;
+      todayWorkout = offPlanDay;
     }
 
     final isRestDay = todayDay?.isRest ?? (todayWorkout == null);
@@ -47,7 +48,12 @@ extension _HeroCards on _TrainScreenState {
       child: isDoneToday && todayDay != null
           ? _buildDoneHeroCard(todayDay, isHolding: isHolding)
           : isRestDay
-              ? _buildRestHeroCard(isHolding: isHolding)
+              ? _buildRestHeroCard(
+                  isHolding: isHolding,
+                  starts: plan.startsLater && !isHolding
+                      ? nextSessionLabel(istMidnight(nowWall()),
+                          ref.watch(nextSessionProvider))
+                      : null)
               : (todayWorkout != null && todayWorkout.exercises.isNotEmpty)
                   ? _buildWorkoutHeroCard(context, todayWorkout,
                       isHolding: isHolding)
@@ -165,9 +171,10 @@ extension _HeroCards on _TrainScreenState {
 
   /// One line: `REST DAY · Recovery & mobility` + chevron (founder call
   /// 2026-11-01 — was a two-row card). Whole card taps to the recovery sheet.
-  Widget _buildRestHeroCard({bool isHolding = false}) {
+  /// [starts]: before the first day of the plan, when it begins.
+  Widget _buildRestHeroCard({bool isHolding = false, String? starts}) {
     return WardCard(
-      onTap: () => _showRestDaySheet(context),
+      onTap: starts != null ? null : () => _showRestDaySheet(context),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
@@ -177,26 +184,28 @@ extension _HeroCards on _TrainScreenState {
                 children: [
                   if (_holdLead(isHolding) != null) _holdLead(isHolding)!,
                   TextSpan(
-                    text: 'REST DAY',
+                    text: starts ?? 'REST DAY',
                     style: AppTypography.mono.copyWith(
                       fontSize: 12,
                       color: AppColors.textDim,
                       letterSpacing: 2.5,
                     ),
                   ),
-                  TextSpan(
-                    text: '  \u00B7  Recovery & mobility',
-                    style: AppTypography.bodySm.copyWith(
-                      color: AppColors.textDim,
+                  if (starts == null)
+                    TextSpan(
+                      text: '  \u00B7  Recovery & mobility',
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.textDim,
+                      ),
                     ),
-                  ),
                 ],
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const Icon(Icons.chevron_right, size: 18, color: AppColors.textDim),
+          if (starts == null)
+            const Icon(Icons.chevron_right, size: 18, color: AppColors.textDim),
         ],
       ),
     );

@@ -52,6 +52,7 @@ import 'package:icanbefitter/features/profile/widgets/proposal_cards.dart';
 import 'package:icanbefitter/features/profile/widgets/health_sync_sheet.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import '../services/home_today_slot.dart';
+import '../services/rest_day_line.dart';
 import '../widgets/home_phase_slot_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
@@ -868,6 +869,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         durationMin: 0,
         exerciseCount: 0,
         isRestDay: true,
+        nextSession: nextSessionLabel(
+            istMidnight(nowWall()), ref.watch(nextSessionProvider)),
         onStart: () {},
         caloriesCurrent: nutrition.calories,
         caloriesTarget: nutrition.calorieTarget,
