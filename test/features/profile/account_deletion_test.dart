@@ -46,8 +46,9 @@ void main() {
   }
 
   test('who asked is remembered until an answer says that the account is there', () {
-    expect([null, 'cleanup', 'generic'].where(accountStillThere), isEmpty);
-    for (final code in [...deletionSettledByUser, 'refused', 'storage_failed']) {
+    // A 401 is also the answer to a second try after a deletion that worked.
+    expect([null, 'cleanup', 'generic', 'session_expired'].where(accountStillThere), isEmpty);
+    for (final code in ['rate_limited', 'confirmation_token_mismatch', 'refused', 'storage_failed']) {
       expect(accountStillThere(code), isTrue, reason: code);
     }
   });
@@ -124,6 +125,10 @@ void main() {
     // No answer of the server, but the sign-in service knows the user.
     expect(await run(TimeoutException('x')), 'generic');
     expect(ran, ['who', 'still there']);
+    // A 401 and no word of the sign-in service: nobody knows.
+    ran.clear();
+    expect(await run(answer(401), whoAmI: TimeoutException('x')), 'session_expired');
+    expect(ran, ['who']);
     // The server refused; the sign-in service says nothing.
     ran.clear();
     expect(await run(answer(429), whoAmI: TimeoutException('x')), 'rate_limited');

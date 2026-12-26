@@ -27,6 +27,7 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/auth/models/sign_out_outcome.dart';
 import 'package:icanbefitter/features/auth/services/leave_deleted_account.dart';
+import 'package:icanbefitter/features/profile/services/account_deletion.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -173,13 +174,33 @@ void main() {
       expect(gone, [_a]);
     });
 
-    test('while this phone deletes the account itself nobody is asked', () async {
-      DeletedAccountWatch.ownDeletionRunning = true;
-      addTearDown(() => DeletedAccountWatch.ownDeletionRunning = false);
+    for (final accountGone in [true, false]) {
+      test('refused while this phone deletes the account itself: looked at after it'
+          '${accountGone ? ', not when the phone is clear' : ''}', () async {
+        DeletedAccountWatch.ownDeletionStarted();
+        await renew();
+        expect(client.auth.currentSession, isNull);
+        expect(askedWith, isEmpty);
+        expect(gone, isEmpty);
+        DeletedAccountWatch.ownDeletionEnded(accountGone: accountGone);
+        await pumpEventQueue();
+        await DeletedAccountWatch.settled;
+        expect(gone, accountGone ? isEmpty : [_a]);
+        expect(askedWith, hasLength(accountGone ? 0 : 1));
+
+        // Once, and not again after the next one.
+        DeletedAccountWatch.ownDeletionStarted();
+        DeletedAccountWatch.ownDeletionEnded(accountGone: false);
+        await pumpEventQueue();
+        expect(gone, hasLength(accountGone ? 0 : 1));
+      });
+    }
+
+    test('a session refused after the own deletion ended is looked at', () async {
+      DeletedAccountWatch.ownDeletionStarted();
+      DeletedAccountWatch.ownDeletionEnded(accountGone: false);
       await renew();
-      expect(client.auth.currentSession, isNull);
-      expect(askedWith, isEmpty);
-      expect(gone, isEmpty);
+      expect(gone, [_a]);
     });
 
     test('a switch that cannot be read is on', () async {
@@ -248,7 +269,67 @@ void main() {
     expect(settled, isTrue);
   });
 
+  test('settled waits for every refused session, not for the last one only',
+      () async {
+    final first = Completer<void>();
+    var calls = 0;
+    DeletedAccountWatch.onGone =
+        (_) => ++calls == 1 ? first.future : Future.value();
+    Future<void> refuse() async {
+      try {
+        await client.auth.refreshSession();
+      } on AuthException catch (_) {}
+      await pumpEventQueue();
+    }
+
+    await refuse();
+    await client.auth
+        .signInWithPassword(email: 'someone@example.com', password: 'pw-123456');
+    await refuse();
+    expect(calls, 2);
+    var settled = false;
+    unawaited(DeletedAccountWatch.settled.whenComplete(() => settled = true));
+    await pumpEventQueue();
+    expect(settled, isFalse);
+    first.complete();
+    await pumpEventQueue();
+    expect(settled, isTrue);
+  });
+
+  test('a note that cannot be written stops nothing', () async {
+    await HiveService.instance.configBox.close();
+    await DeletionAsked.remember(_a);
+    await DeletionAsked.forget();
+    expect(DeletionAsked.uid, isNull);
+  });
+
   group('the app was closed in the middle of its own deletion', () {
+    test('a second try met a dead session and no answer: the phone is cleared after it',
+        () async {
+      // The first try deleted the account; its answer was lost.
+      await DeletionAsked.remember(_a);
+      DeletedAccountWatch.ownDeletionStarted();
+      final code = await runAccountDeletion(
+        askServer: () async {
+          await renew(); // refused, as for any deleted account
+          throw Exception('No active session');
+        },
+        askWhoIAm: () async => throw TimeoutException('no network'),
+        stillThere: DeletionAsked.forget,
+        release: const [],
+        clearDevice: () async => fail('nobody said that the account is gone'),
+        leave: const [],
+        report: (_, _, _) {},
+      );
+      expect(code, 'session_expired');
+      expect(DeletionAsked.uid, _a, reason: 'a 401 says nothing about the account');
+      whoAmI = () => _refused('bad_jwt');
+      DeletedAccountWatch.ownDeletionEnded(accountGone: false);
+      await pumpEventQueue();
+      await DeletedAccountWatch.settled;
+      expect(gone, [_a]);
+    });
+
     test('the last token has run out, so nobody can look: that is enough',
         () async {
       whoAmI = () => _refused('bad_jwt');
@@ -282,6 +363,13 @@ void main() {
       await renew();
       expect(askedWith, hasLength(1));
       expect(gone, isEmpty);
+    });
+
+    test('an account that is there says nothing about somebody else who asked', () async {
+      whoAmI = session;
+      await DeletionAsked.remember(_b);
+      await renew();
+      expect(DeletionAsked.uid, _b);
     });
 
     test('a renewed session says nothing about somebody else who asked', () async {
@@ -372,13 +460,18 @@ void main() {
       wire();
       await renew();
       expect(steps.last, 'completed, data left');
-      expect(HiveUserSession.lastWipeFailures, {_roots.last});
+      expect(HiveUserSession.wipeFailuresOf(_a), {_roots.last});
 
-      // The next one starts afresh.
+      // A wipe of somebody else says nothing about it, the next one of the
+      // same user does.
       HiveUserSession.debugBeforeWebWipeClear = null;
-      await fill(_b);
-      await HiveUserSession.deleteAllFilesForCurrentUser();
-      expect(HiveUserSession.lastWipeFailures, isEmpty);
+      for (final user in [_b, _a]) {
+        await fill(user);
+        await HiveUserSession.deleteAllFilesForCurrentUser();
+        expect(HiveUserSession.wipeFailuresOf(user), isEmpty);
+        expect(HiveUserSession.wipeFailuresOf(_a),
+            user == _b ? {_roots.last} : isEmpty);
+      }
     });
 
     test('a file that cannot be deleted: the phone does not say it is clear',
@@ -392,11 +485,11 @@ void main() {
       wire();
       await renew();
       expect(steps.last, 'completed, data left');
-      expect(HiveUserSession.lastWipeFailures, {_roots.last});
+      expect(HiveUserSession.wipeFailuresOf(_a), {_roots.last});
 
-      // A wipe that finds nobody open has nothing left over either.
+      // A wipe that finds nobody open wiped nothing: the file is still there.
       await HiveUserSession.deleteAllFilesForCurrentUser();
-      expect(HiveUserSession.lastWipeFailures, isEmpty);
+      expect(HiveUserSession.wipeFailuresOf(_a), {_roots.last});
     });
 
     test('a sign-out that left the user open does not say it is clear', () async {
@@ -563,7 +656,9 @@ void main() {
     expect(
         service,
         contains(
-            'DeletedAccountWatch.settled .whenComplete(reloadCurrentPage) .catchError('));
+            'DeletedAccountWatch.settled .whenComplete(reloadCurrentPage) '
+            '.catchError((Object e, StackTrace st) => unawaited( '
+            "ErrorTelemetry.recordNonFatal(e, st, reason: 'cross_tab_sign_out_reload')))"));
     final watch = service.substring(service.indexOf('DeletedAccountWatch.attach('));
     expect(
         watch.substring(0, watch.indexOf(');')),
@@ -582,8 +677,11 @@ void main() {
             'return outcome; }'));
     expect(
         app,
-        contains('if (SupabaseService.instance.currentUser == null) { '
-            'await releaseDeviceSessionIdentity(); }'));
+        contains('catch (e, st) { unawaited(ErrorTelemetry.recordNonFatal(e, st, '
+            "reason: 'leave_deleted_account_sign_out')); "
+            'if (SupabaseService.instance.currentUser == null) { '
+            'await releaseDeviceSessionIdentity(); } '
+            'return SignOutOutcome.unrecovered; }'));
     expect(app, contains("showSignIn: () => AppRouter.router.go('/sign-in'),"));
     expect(
         app,

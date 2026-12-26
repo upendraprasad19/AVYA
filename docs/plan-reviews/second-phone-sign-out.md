@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/6ea6921a2-review.md
 ---
 
 # Plan-review record: a second phone clears itself after the account was deleted
@@ -38,3 +40,5 @@ verdict: converged
 | P3-7: "cleared" says nothing of the two shared boxes; the leftovers of an earlier wipe could stay | the second corrected. The first stands in the plan: they hold settings, and a failure is reported |
 | P3-8: the switch has no writer in the app | as every switch of this kind: set by hand on a test phone |
 | P3-9: stale cites, and the phone that asked does know | corrected |
+
+**Code review** (a third seat, at 6ea6921a2; 0 P0, 0 P1, 1 P2, 5 P3): `docs/reviews/6ea6921a2-review.md`. A second try after a deletion that had worked was read as "the account is there" and took the note away; a session refused while the delete screen waited was never looked at again. Both corrected, with the four others.

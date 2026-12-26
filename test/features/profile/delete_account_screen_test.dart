@@ -181,7 +181,7 @@ void main() {
       final order = [
         for (final s in [
           'final messenger = ScaffoldMessenger.of(context);',
-          'DeletedAccountWatch.ownDeletionRunning = true;',
+          'DeletedAccountWatch.ownDeletionStarted();',
           'asked = await SupabaseService.instance.ensureFreshToken(); if (asked != null) await DeletionAsked.remember(userId); return invokeDeleteFunction(token);',
           'return auth.getUser(auth.currentSession?.accessToken ?? asked);',
           'stillThere: DeletionAsked.forget,',
@@ -191,7 +191,7 @@ void main() {
           r"if (left.hasFailures) throw StateError('$left');",
           'await SupabaseService.instance.client.auth .signOut(scope: SignOutScope.global);',
           'ErrorTelemetry.recordNonFatal(e, st, reason: reason)',
-          'DeletedAccountWatch.ownDeletionRunning = false;',
+          "DeletedAccountWatch.ownDeletionEnded( accountGone: code == null || code == 'cleanup');",
           "if (code == null || code == 'cleanup') { context.go('/sign-in'); } else { setState(() => _loading = false); }",
           'if (code != null && messenger.mounted) _showError(messenger, code);',
           'Text(deleteAccountErrorText(code), style: AppTypography.body)',

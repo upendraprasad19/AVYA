@@ -69,9 +69,12 @@ const deletionSettledByUser = {
 };
 
 /// Whether [code], the end of a deletion, says that the account is still there.
-/// With `generic` nobody knows; without a code, and with `cleanup`, it is gone.
-bool accountStillThere(String? code) =>
-    code != null && code != 'generic' && code != 'cleanup';
+/// With `generic` nobody knows, and with `session_expired` neither: a second try
+/// after a deletion that worked is answered the same. Without a code, and with
+/// `cleanup`, it is gone.
+bool accountStillThere(String? code) => !const {
+      null, 'generic', 'session_expired', 'cleanup', //
+    }.contains(code);
 
 /// What the sign-in service says when it is asked whose a token is.
 enum AccountAnswer {

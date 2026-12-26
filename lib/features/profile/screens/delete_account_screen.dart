@@ -97,7 +97,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     // Taken now: after the sign-out the router may have left this screen.
     final messenger = ScaffoldMessenger.of(context);
     // What a session refused meanwhile means is found out below (OI-763).
-    DeletedAccountWatch.ownDeletionRunning = true;
+    DeletedAccountWatch.ownDeletionStarted();
     String? asked;
     final code = await runAccountDeletion(
       askServer: () async {
@@ -136,7 +136,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       report: (e, st, reason) =>
           unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: reason)),
     );
-    DeletedAccountWatch.ownDeletionRunning = false;
+    DeletedAccountWatch.ownDeletionEnded(
+        accountGone: code == null || code == 'cleanup');
     if (mounted) {
       if (code == null || code == 'cleanup') {
         context.go('/sign-in');

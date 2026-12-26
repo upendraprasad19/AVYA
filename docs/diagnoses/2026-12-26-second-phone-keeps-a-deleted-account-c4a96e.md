@@ -10,10 +10,10 @@ symptom: >
 concept: account_deletion_asked_by
 sot_registry_entry: account_deletion_asked_by
 writers:
-  - { file: lib/features/profile/screens/delete_account_screen.dart, method: "_onConfirmDelete (DeletionAsked.remember; forget through stillThere)", line: 121 }
-  - { file: lib/core/services/deleted_account_watch.dart, method: "DeletedAccountWatch.attach (forget at a renewed session)", line: 100 }
+  - { file: lib/features/profile/screens/delete_account_screen.dart, method: "_onConfirmDelete (DeletionAsked.remember; forget through stillThere)", line: 107 }
+  - { file: lib/core/services/deleted_account_watch.dart, method: "DeletedAccountWatch.attach (forget at a renewed session)", line: 104 }
 readers:
-  - { file: lib/core/services/deleted_account_watch.dart, method_or_widget: "DeletedAccountWatch._look", line: 121 }
+  - { file: lib/core/services/deleted_account_watch.dart, method_or_widget: "DeletedAccountWatch._look", line: 143 }
   - { file: lib/features/auth/services/leave_deleted_account.dart, method_or_widget: "leaveDeletedAccount", line: 16 }
 hive_key_prefix: "configBox account_deletion_asked_by, disable_deleted_account_watch"
 hive_key_formula: "fixed keys; the value is the user id"
@@ -97,3 +97,24 @@ Thirteen more after the second review (three test files, 83 tests; all green wit
 | the note stays when the sign-in service knows the user | 1 |
 | the note stays when the server refused | 1 |
 | asked without the last token | 1 |
+
+Sixteen more after the code review (the same three files, 89 tests; all green without a break). "The held look comes a second time" stayed green at first: the start of the next deletion threw it away as well. That second place is gone.
+
+| Broken | Tests red |
+|---|---|
+| a 401 says that the account is there | 16 |
+| the held look is thrown away | 2 |
+| looked at although the phone is clear | 1 |
+| the held look comes a second time | 3 |
+| the watch still stands back after the deletion | 18 |
+| the watch runs beside the own deletion | 2 |
+| only the last refusal is waited for | 1 |
+| a note that cannot be written stops the deletion | 1 |
+| an answer for one takes away the note of another | 1 |
+| a sign-out that threw is called finished | 1 |
+| a reload that fails is not reported | 1 |
+| a failed web wipe not noted | 1 |
+| a file that cannot be deleted is not noted | 1 |
+| the leftovers of an earlier wipe stay | 1 |
+| a wipe with nobody open forgets the leftovers | 1 |
+| the screen always says the phone is clear | 1 |

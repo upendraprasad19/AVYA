@@ -59,7 +59,26 @@ class DeletedAccountWatch {
 
   /// While the delete screen of this phone waits for its answer: it asks who is
   /// there itself, and clears the phone itself.
-  static bool ownDeletionRunning = false;
+  static bool _ownDeletionRunning = false;
+
+  /// The look at a session that was refused meanwhile.
+  static Future<void> Function()? _heldBack;
+
+  static void ownDeletionStarted() => _ownDeletionRunning = true;
+
+  /// [accountGone]: the screen has cleared the phone. Otherwise a session that
+  /// was refused meanwhile is looked at now: nothing else would come back to it.
+  static void ownDeletionEnded({required bool accountGone}) {
+    _ownDeletionRunning = false;
+    final look = _heldBack;
+    _heldBack = null;
+    if (look != null && !accountGone) _start(look);
+  }
+
+  static void _start(Future<void> Function() look) {
+    _settled = Future.wait([_settled, look()])
+        .timeout(settledAtMost, onTimeout: () => const []);
+  }
 
   /// Ends when every refused session has been looked at, and the phone cleared
   /// if it had to be, or after [settledAtMost]. The web build reloads its page
@@ -106,12 +125,15 @@ class DeletedAccountWatch {
         last = null;
         if (state.signOutReason != SignOutReason.sessionExpired ||
             ownSignOutRunning() ||
-            ownDeletionRunning ||
             !enabled) {
           return;
         }
-        _settled = Future.wait([_settled, _look(ended, askWhoIAm)])
-            .timeout(settledAtMost, onTimeout: () => const []);
+        Future<void> look() => _look(ended, askWhoIAm);
+        if (_ownDeletionRunning) {
+          _heldBack = look;
+        } else {
+          _start(look);
+        }
       },
       // A renewal that found no network is not a sign-out.
       onError: (Object _) {},

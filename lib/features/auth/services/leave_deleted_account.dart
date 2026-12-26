@@ -31,7 +31,7 @@ Future<void> leaveDeletedAccount(
   say(outcome,
       cleared: outcome == SignOutOutcome.completed &&
           HiveUserSession.currentOwnerFullId == null &&
-          HiveUserSession.lastWipeFailures.isEmpty);
+          HiveUserSession.wipeFailuresOf(uid).isEmpty);
 }
 
 /// Says that the data is gone only when it is. Silent when somebody signed in
