@@ -8,9 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
@@ -2210,6 +2212,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       await container.read(userProfileProvider.notifier).updateProfile(updates);
       await container.read(userProfileProvider.notifier).recalculateTargets();
+      // OI-713: a changed weight is a weigh-in of today too; an untouched field is not. The targets are the ones
+      // recalculated above.
+      if (weight != _storedWeightKg) {
+        await HealthWriteService.instance.logWeight(
+          date: DateTime.now(),
+          weightKg: weight,
+          source: WriteSource.editSheet,
+        );
+        container.invalidate(weightHistoryProvider);
+        container.invalidate(todayWeightLoggedProvider);
+      }
       // goal-change-targets B3: what this Save did to the targets (null = nothing to say).
       final targetImpact =
           targetImpactFor(_profileAtOpen, container.read(userProfileProvider));

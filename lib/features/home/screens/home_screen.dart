@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
+import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/profile/providers/profile_surface_invalidation.dart';
 import 'package:icanbefitter/shared/mixins/hive_tab_scaffold.dart';
 import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -167,6 +169,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ref.invalidate(todayStepsProvider);
           ref.invalidate(weightHistoryProvider);
           ref.invalidate(todayWeightLoggedProvider);
+          // An imported weigh-in can move the profile's weight and targets (OI-713).
+          if (HealthSyncService.instance.lastSyncWroteData) {
+            invalidateProfileDerivedSurfaces(ref.invalidate, source: 'health_import');
+          }
         }
       });
     }));

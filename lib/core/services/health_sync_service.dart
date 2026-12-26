@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/imported_weigh_in.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/sleep_nights.dart';
 import 'package:icanbefitter/core/services/steps_reread.dart';
@@ -218,8 +219,8 @@ class HealthSyncService {
     }
   }
 
-  /// Fetch the latest weight entry from the last 7 days.
-  Future<double?> fetchLatestWeight() async {
+  /// The latest weight of the last 7 days, with the moment it was measured.
+  Future<ImportedWeight?> fetchLatestWeight() async {
     if (kIsWeb) return null; // Unit 3 obs 2b — native-only
     if (_health == null || !_permissionsGranted) return null;
     try {
@@ -238,7 +239,7 @@ class HealthSyncService {
       data.sort((a, b) => b.dateTo.compareTo(a.dateTo));
       final value = data.first.value;
       if (value is NumericHealthValue) {
-        return value.numericValue.toDouble();
+        return (kg: value.numericValue.toDouble(), measuredAt: data.first.dateTo);
       }
       return null;
     } catch (e, st) {
@@ -346,7 +347,6 @@ class HealthSyncService {
     // ── Steps ────────────────────────────────────────────────
     // ONE instant for the day's name and its interval, read after the waits
     // above: a sync that crosses midnight must not write into yesterday's row.
-    // The weight below goes under the same day.
     final stepsWall = nowWall();
     final todayStr = istDateStr(stepsWall);
     final steps = await fetchStepsToday(stepsWall);
@@ -372,23 +372,9 @@ class HealthSyncService {
 
     // ── Weight ───────────────────────────────────────────────
     final weight = await fetchLatestWeight();
-    if (weight != null) {
-      final weightKey = 'weight_$todayStr';
-      // Only write if no manual entry exists for today
-      final existing = hive.healthBox.get(weightKey);
-      if (existing == null) {
-        await hive.healthBox.put(weightKey, {
-          'type': 'weight_log',
-          'date': todayStr,
-          'weight_kg': weight,
-          'source': 'health_connect',
-          'created_at': now.toUtc().toIso8601String(),
-        });
-        _lastSyncWroteData = true;
-        debugPrint('[HealthSync] synced weight: $weight kg for $todayStr');
-      } else {
-        debugPrint('[HealthSync] weight entry already exists for $todayStr, skipping');
-      }
+    if (weight != null && await storeImportedWeighIn(weight, now: now)) {
+      _lastSyncWroteData = true;
+      debugPrint('[HealthSync] stored a weigh-in');
     }
 
     // OI-724: past days again, once a day. Not awaited: the splash waits for
