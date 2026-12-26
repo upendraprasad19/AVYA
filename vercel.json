@@ -4,6 +4,12 @@
   "outputDirectory": "build/web",
   "installCommand": "echo no-install",
   "ignoreCommand": "case \"$VERCEL_GIT_COMMIT_REF\" in main) exit 1;; *) exit 0;; esac",
+  "headers": [
+    {
+      "source": "/assets/assets/fonts/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }]
+    }
+  ],
   "redirects": [
     { "source": "/admin", "destination": "/#/admin", "permanent": false },
     { "source": "/admin/", "destination": "/#/admin", "permanent": false },

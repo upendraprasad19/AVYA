@@ -49,7 +49,7 @@ class AppColors {
 > **source of truth** and is what `colors.dart` tracks. PRs K–Q used README hex values and
 > were reconciled to the JSX map in PR R (commit `174ff21`).
 
-## Typography (DM Sans via GoogleFonts)
+## Typography (DM Sans; the font files are in the app)
 ```
 Display XL    40px / w900 / tracking +1
 Display L     32px / w900 / tracking +0.5
@@ -80,7 +80,7 @@ Radius:    pill 100 / card-L 22 / card-M 16 / card-S 14 / row 12
 
 ## Wardroom primitives (39 exports)
 
-Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 39 export lines (recounted 2026-12-25 with `grep -c '^export'`). Counts ≥ primitives when a file ships a primitive + a variant or helper (e.g. `ward_ring.dart` exports both `WardRing` and `WardMultiRing`). Grouped by role:
+Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 40 export lines (recounted 2026-12-27 with `grep -c '^export'`). Counts ≥ primitives when a file ships a primitive + a variant or helper (e.g. `ward_ring.dart` exports both `WardRing` and `WardMultiRing`). Grouped by role:
 
 | Primitive | File | Purpose |
 |-----------|------|---------|
@@ -124,6 +124,7 @@ Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 39 export lines (recount
 | WardShrinkToBox | ward_shrink_to_box.dart | A few short words or a number in a box of fixed size (a week chip, a badge tile): laid out at the box's own width, and only what is then taller than the box shrinks to it. A sentence never shrinks: give its box height (OI-715, `7b2e5d`) |
 | WardTitleWithBadge | ward_title_with_badge.dart | The title line of a tab with the streak badge at its right; with large text on a narrow phone the badge stands below the title |
 | WardTwoEnds | ward_two_ends.dart | One line with a part at each end (label and number, title and action); the second goes UNDER the first when the two do not fit (large system text on a narrow phone). Never a `Row` with a `Spacer` or `spaceBetween` between two texts: guard `test/contracts/two_ended_rows_guard_test.dart` (OI-715, `7b2e5d`). A sentence takes an `Expanded`, one word in a fixed box a `FittedBox(scaleDown)`. |
+| WardWholeWords | ward_whole_words.dart | A title in a narrow box: the text shrinks until its longest word fits, so no word is broken ("RECOVER" / "Y"); it still breaks between words. For one `Text`; may stand in an IntrinsicHeight (OI-773, `b7e05d`) |
 | WardStatusStrip | ward_status_strip.dart | Composes streak / freeze / optional rank chips into one horizontal `Wrap`. Used as `WardLetterhead.trailing` slot on Daily / Train / Profile. |
 | **Badge** | | |
 | WardSealBadge | ward_seal_badge.dart | Seal glyph in 4 `WardSealVariant` (report / subscription / phase / founder) |
@@ -140,7 +141,7 @@ Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 39 export lines (recount
 
 | Pitfall | How to avoid | Source |
 |---|---|---|
-| Font fallback / raw GoogleFonts | Use the canonical **`AppTypography`** styles (they wrap DM Sans via `_dmSans`/`_mono`), never the default font AND never raw `GoogleFonts.getFont('DM Sans', …)` in a widget — **Gate 37** (`no_raw_google_fonts_test`) FAILS the commit on raw `GoogleFonts.getFont('DM Sans')` outside `typography.dart`. Adjust size/weight/color via `AppTypography.label/.micro/.bodyS.copyWith(...)`. (7-A phase-arc widget tripped this — the old "always use GoogleFonts.getFont" wording was misleading.) | Gate 37 / `typography.dart` |
+| Font fallback / raw GoogleFonts | Use the canonical **`AppTypography`** styles (they wrap DM Sans via `_dmSans`/`_mono`), never the default font. The three families are files of the app (`assets/fonts/`, `pubspec.yaml` `fonts:`, OI-773); nothing under `lib/` names the `google_fonts` package: **Gate 37** (`no_raw_google_fonts_test`) FAILS the commit. A weight outside 400 to 900, or an italic beyond Fraunces 400 to 700, needs its file first (`app_fonts_test`). Adjust size/weight/color via `AppTypography.label/.micro/.bodyS.copyWith(...)`. (7-A phase-arc widget tripped this — the old "always use GoogleFonts.getFont" wording was misleading.) | Gate 37 / `typography.dart` |
 | Hidden tap-to-edit targets | Any row that responds to tap-to-edit MUST show a visual affordance (e.g., pencil icon at 14px, `textSecondary.withValues(alpha: 0.7)`). Invisible tap targets will not be discovered. | (relocated 2026-05-18 — see docs/diagnoses/INDEX.md, a local build: CLAUDE.md §4.1.5) |
 | Fraunces title emphasis not italic-gold | Don't style an entire `Text` widget italic — the non-emphasized leading/trailing words become italic too. Use `RichText` with inline `TextSpan`s carrying `fontStyle: FontStyle.italic`, `color: AppColors.accent`, `fontWeight: FontWeight.w500` on the emphasised span only. Pattern baked into `WardDispatchHeader`. | (relocated 2026-05-18 — see docs/diagnoses/INDEX.md, a local build: CLAUDE.md §4.1.5) |
 | Wardroom palette drift | PRs K–Q used README hex values (rounded for print); PR R (commit `174ff21`) reconciled `colors.dart` to the JSX `const W = {}` in `Knowledgebase/Avya App redesign/design_handoff_wardroom/src/wardroom-tokens.jsx`. The JSX is the truth. Never back-port README hex values into `colors.dart`. | (relocated 2026-05-18 — see docs/diagnoses/INDEX.md, a local build: CLAUDE.md §4.1.5) |
