@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/services/nutrition_write_source.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -147,11 +148,10 @@ class _AllFoodsSearchState extends ConsumerState<_AllFoodsSearch> {
                   controller: _controller,
                   onChanged: (_) => setState(() {}),
                   style: AppTypography.body,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Search foods',
-                    border: InputBorder.none,
                     isDense: true,
-                  ),
+                  ).bare,
                 ),
               ),
             ],

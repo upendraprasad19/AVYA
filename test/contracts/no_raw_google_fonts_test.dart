@@ -12,9 +12,9 @@
 //   hard-fail (exit 1 on any direct `GoogleFonts.getFont('DM Sans'...)`
 //   outside `lib/core/theme/typography.dart`).
 //
-// This contract test invokes the gate and asserts exit 0. If the gate
-// ever regresses (a new feature inlines `GoogleFonts.getFont('DM Sans'`),
-// this test fails BEFORE the pre-commit hook would.
+// Since OI-773 the families are files of the app and nothing under lib/ may
+// name the package. This contract test invokes the gate and asserts exit 0, and
+// that a planted file fails it.
 //
 // closes-diagnose: 2026-05-21-typography-codemod-C2
 
@@ -38,7 +38,30 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/spawn.dart';
 
 void main() {
-  test('Gate 37 — no raw GoogleFonts.getFont(\'DM Sans\') outside typography.dart',
+  test('Gate 37 fails a file under lib/ that names the package', () {
+    final dir = Directory.systemTemp.createTempSync('gate37_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final gate = File('scripts/check_no_raw_google_fonts.dart').absolute.path;
+    int run(String source, {String at = 'lib/core/theme/typography.dart'}) {
+      File('${dir.path}/$at')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(source);
+      return runSpawn('dart', [gate],
+              why: 'Gate 37 on a planted file',
+              workingDirectory: dir.path,
+              runInShell: true)
+          .exitCode;
+    }
+
+    expect(run("const a = TextStyle(fontFamily: 'DM Sans');"), 0);
+    expect(run("import 'package:google_fonts/google_fonts.dart';"), 1);
+    expect(run("final a = GoogleFonts\n    .getFont('Fraunces');"), 1);
+    // Everywhere under lib/, not in the theme's folder alone.
+    expect(run("const a = TextStyle(fontFamily: 'DM Sans');"), 0);
+    expect(run('final a = GoogleFonts.inter();', at: 'lib/features/home/widgets/x.dart'), 1);
+  });
+
+  test('Gate 37 — nothing under lib/ names the google_fonts package',
       () {
     // Windows requires `runInShell: true` (or `dart.bat`) because the
     // bare `dart` token is resolved by cmd.exe via PATHEXT, not directly
@@ -53,8 +76,7 @@ void main() {
     final out = (result.stdout as String) + (result.stderr as String);
     expect(result.exitCode, 0,
         reason:
-            'Gate 37 must exit 0 (zero direct GoogleFonts.getFont(\'DM Sans\'...) '
-            'callsites outside lib/core/theme/typography.dart). Use '
+            'Gate 37 must exit 0. Use '
             'AppTypography.<scale>.copyWith(...) instead.\n\nGate output:\n$out');
   });
 }

@@ -91,16 +91,18 @@ class LogActionRow extends StatelessWidget {
           children: [
             Icon(Icons.water_drop_outlined, color: AppColors.accent, size: 16),
             const SizedBox(width: 6),
+            // As its neighbour: "LOG HYDRATI…" on a phone 360 wide.
             Flexible(
-              child: Text(
-                'LOG HYDRATION',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.accent,
-                  fontSize: 11,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w800,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'LOG HYDRATION',
+                  style: AppTypography.mono.copyWith(
+                    color: AppColors.accent,
+                    fontSize: 11,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),

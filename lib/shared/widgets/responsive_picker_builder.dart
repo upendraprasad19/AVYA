@@ -88,7 +88,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 ///     reset, that ambient style is `baseTheme.textTheme` — the app's real
 ///     DM Sans theme — so removing it let DM Sans straight back into the
 ///     day cell via the merge chain (confirmed: the rendered day cell's
-///     `fontFamily` became `DMSans_regular` again). Job #1's reset is
+///     `fontFamily` became DM Sans again). Job #1's reset is
 ///     therefore the safety net every family-less field below depends on,
 ///     not redundant — the OK/Cancel-label brand inconsistency it causes is
 ///     a real but minor, and now explicitly documented, trade-off rather
@@ -129,7 +129,7 @@ Widget responsivePickerBuilder(BuildContext context, Widget? child) {
       // scope — which, without this reset, is `baseTheme.textTheme`, i.e.
       // the app's real DM Sans theme. Removing this line therefore let DM
       // Sans back into the day cell via the merge chain (confirmed:
-      // rendered "15" cell's `fontFamily` became `DMSans_regular` again),
+      // rendered "15" cell's `fontFamily` became DM Sans again),
       // reintroducing the exact bug this file exists to fix. This IS the
       // safety net for every explicit-but-family-less style field below,
       // not redundant collateral — keeping it is the correct call, and the

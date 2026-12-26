@@ -175,7 +175,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: Column(
+        home: ListView(
           children: [
             Text('w', style: GoogleFonts.getFont('DM Sans')),
             Text(

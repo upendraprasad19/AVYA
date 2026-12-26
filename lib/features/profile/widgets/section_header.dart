@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/theme/spacing.dart';
 
 /// Section header label — Mono caps eyebrow in the Wardroom voice.
 class SectionHeader extends StatelessWidget {
@@ -11,7 +12,8 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.gutter, 12, AppSpacing.gutter, 8),
       child: Text(
         text.toUpperCase(),
         style: AppTypography.mono.copyWith(

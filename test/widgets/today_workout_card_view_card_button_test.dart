@@ -279,7 +279,7 @@ void main() {
   test('the real font at the founder\'s 130 px pill: VIEW CARD is drawn', () {
     expect(
       AppTypography.mono.fontFamily,
-      contains('JetBrainsMono'),
+      'JetBrains Mono',
       reason: 'the 0.6 em widths below are JetBrains Mono\'s',
     );
     const em = 0.6;

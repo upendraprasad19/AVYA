@@ -41,7 +41,6 @@ dependencies:
   hive_flutter: ^1.1.0
   dio: ^5.9.2
   razorpay_flutter: ^1.4.5
-  google_fonts: ^8.1.0
   fl_chart: ^1.2.0
   cached_network_image: ^3.4.1
   health: ^13.3.1
@@ -88,6 +87,8 @@ dependencies:
   purchases_flutter: 11.0.4
 
 dev_dependencies:
+  # Tests only: many of them warm its cache first. The app has its own files (OI-773).
+  google_fonts: ^8.1.0
   flutter_test:
     sdk: flutter
 
@@ -133,14 +134,64 @@ flutter:
     - assets/coach/
     - assets/avya_logo.png
     - assets/avya_icon.png
+    - assets/fonts/OFL-DMSans.txt
+    - assets/fonts/OFL-Fraunces.txt
+    - assets/fonts/OFL-JetBrainsMono.txt
 
-  # To add custom fonts to your application, add a fonts section here,
-  # in this "flutter" section. Each entry in this list should have a
-  # "family" key with the font family name, and a "fonts" key with a
-  # list giving the asset and other descriptors for the font. For
-  # example:
-  # fonts:
-  #   - family: Schyler
+  # The app's three families (OI-773), free under the OFL; the licence texts lie beside them and are registered in main.dart.
+  fonts:
+    - family: DM Sans
+      fonts:
+        - asset: assets/fonts/DMSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/DMSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/DMSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/DMSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/DMSans-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/DMSans-Black.ttf
+          weight: 900
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Fraunces-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Fraunces-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Fraunces-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Fraunces-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Fraunces-Black.ttf
+          weight: 900
+        - asset: assets/fonts/Fraunces-Italic.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/Fraunces-MediumItalic.ttf
+          weight: 500
+          style: italic
+        - asset: assets/fonts/Fraunces-SemiBoldItalic.ttf
+          weight: 600
+          style: italic
+        - asset: assets/fonts/Fraunces-BoldItalic.ttf
+          weight: 700
+          style: italic
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/JetBrainsMono-ExtraBold.ttf
+          weight: 800
 
 # Tech-debt audit 2026-05-20 / T1: Patrol native-test runner config.
 # - app_name: shown in the OS task switcher during a Patrol run.

@@ -3,6 +3,7 @@ import '../onboarding_step_telemetry.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
@@ -18,6 +19,12 @@ import 'package:icanbefitter/features/onboarding/widgets/target_weight_dialog.da
 /// level outside lifting. Writes via the route extra to PR AB's
 /// PlanScreen, which triggers the actual UserRepository.updateProfile
 /// + PlanGenerator.generatePhase1 call on "I COMMIT".
+/// Said under the tiles and not in a snackbar: one shown on the way out stood
+/// over the next step's CONTINUE for three seconds.
+const String bodyFatNote =
+    'Body fat is optional. Without it we use your weight and height; you can '
+    'add it later in Edit Profile.';
+
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key, required this.goal, this.initial});
 
@@ -119,22 +126,37 @@ class _StatsScreenState extends State<StatsScreen> {
         grain: true,
         padBottom: 0,
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 32, 22, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _progress(),
-                const SizedBox(height: 24),
-                _header(),
-                const SizedBox(height: 22),
-                _statGrid(),
-                const SizedBox(height: 14),
-                _activitySelector(),
-                const SizedBox(height: 24),
-                _cta(context),
-              ],
-            ),
+          // CONTINUE stands at the bottom, where the other steps have it.
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(22, 32, 22, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _progress(),
+                      const SizedBox(height: 24),
+                      _header(),
+                      const SizedBox(height: 22),
+                      _statGrid(),
+                      const SizedBox(height: 8),
+                      Text(
+                        bodyFatNote,
+                        style: AppTypography.bodySm
+                            .copyWith(color: AppColors.textMute),
+                      ),
+                      const SizedBox(height: 14),
+                      _activitySelector(),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+                child: _cta(context),
+              ),
+            ],
           ),
         ),
       ),
@@ -518,16 +540,8 @@ class _StatsScreenState extends State<StatsScreen> {
     // Body fat is optional. When blank, BmrCalculator falls back to
     // Mifflin-St Jeor (weight + height + age + sex) which is accurate
     // enough for onboarding targets. No longer forces a "18% default"
-    // since that misled users into thinking we were making up a number.
-    if (_bodyFat.text.trim().isEmpty && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              "Skipping body fat \u2014 using weight + height. Scan later from Profile to refine."),
-          duration: Duration(seconds: 3),
-        ),
-      );
-    }
+    // since that misled users into thinking we were making up a number. The
+    // line under the tiles says so ([bodyFatNote]).
     // AI.1 — target_weight_kg rides along in the route extras. AI.3
     // wires plan_screen to consume it instead of inferring from goal
     // + weight.
@@ -649,14 +663,13 @@ class _StatField extends StatelessWidget {
                   semanticsLabel: semanticsLabel,
                   style: numberStyle,
                   decoration: InputDecoration(
-                    border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                     hintText: hint,
                     hintStyle: numberStyle.copyWith(
                       color: AppColors.textGhost,
                     ),
-                  ),
+                  ).bare,
                 ),
               ),
               const SizedBox(width: 4),

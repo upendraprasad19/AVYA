@@ -3,7 +3,9 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/tap_scale.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_whole_words.dart';
 
 /// Today's workout split card. Two-column 50/50 layout (founder 2026-06-06 —
 /// the prior 60/40 clipped the macro labels to "PRO…" / "STE…"; the even split
@@ -234,8 +236,8 @@ class _HeroCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              // Workout name — Fraunces 24 w600. maxLines:2 so long names
-              // like "Heavy Push · Aggressive" never truncate.
+              // Workout name — Fraunces 24 w600. Three lines, so that names
+              // like "FULL BODY + CORE" are not cut on a phone 360 wide.
               // When [workoutMode] is set (e.g. "Relaxed"), it follows the
               // workout name on the same line separated by a mid-dot with
               // italic-gold emphasis.
@@ -244,15 +246,17 @@ class _HeroCard extends StatelessWidget {
               // twice: once in the top mono row alongside PHASE chip,
               // again here as italic-gold. Mono row top-right is the
               // single source of truth now.
-              Text(
-                workoutName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.titleL.copyWith(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                  letterSpacing: -0.3,
+              WardWholeWords(
+                child: Text(
+                  workoutName,
+                  maxLines: textRoomIsTight(context) ? 4 : 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.titleL.copyWith(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ),
               if (isRestDay && nextSession != null) ...[

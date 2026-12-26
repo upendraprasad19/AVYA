@@ -82,7 +82,7 @@ Total gates: **113** (47 numbered, 66 by filename only).
 | — | `check_no_conflict_markers.dart` | no unresolved git conflict markers in tracked files. | mutation_proven |
 | — | `check_no_deferral_euphemism.dart` | flag deferral-EUPHEMISM phrases in the | grandfathered |
 | 45 | `check_no_http_package.dart` | Tech-debt audit 2026-05-20 / finding D8 — source-grep gate. | grandfathered |
-| 37 | `check_no_raw_google_fonts.dart` | assert that `GoogleFonts.getFont('DM Sans', ...)` is invoked only via | grandfathered |
+| 37 | `check_no_raw_google_fonts.dart` | No file under lib/ names the `google_fonts` package. The three families lie in | grandfathered |
 | 34 | `check_no_raw_ispro_read.dart` | assert that no production code reads `configBox.get('isPro')` / `config.get('isPro')` | grandfathered |
 | — | `check_oi_numbering_unique.dart` | Closes the MINT-TIME half of OI-112. The LANDING half (a corrupt board that | mutation_proven |
 | — | `check_onconflict_live_arbiter.dart` | 2026-05-15 — Runs `test/sql/onconflict_live_arbiter.sql` against the | grandfathered |

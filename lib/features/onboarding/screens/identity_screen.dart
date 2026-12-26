@@ -3,6 +3,7 @@ import '../onboarding_step_telemetry.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/age_floor.dart';
@@ -230,11 +231,10 @@ class _IdentityScreenState extends State<IdentityScreen> {
               fontSize: 16,
             ),
             cursorColor: AppColors.accent,
-            decoration: const InputDecoration(
-              border: InputBorder.none,
+            decoration: InputDecoration(
               isDense: true,
               contentPadding: EdgeInsets.zero,
-            ),
+            ).bare,
           ),
         ),
         if (_nameError != null) ...[

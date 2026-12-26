@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/measurement_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -263,7 +264,6 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
                         ),
                         textAlign: TextAlign.center,
                         decoration: InputDecoration(
-                          border: InputBorder.none,
                           isDense: true,
                           contentPadding: EdgeInsets.zero,
                           hintText: '\u2014',
@@ -271,7 +271,7 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
                             color: AppColors.textGhost,
                             height: 1,
                           ),
-                        ),
+                        ).bare,
                         // Rebuild for SAVE's state and the KG warning.
                         onChanged: (_) => setState(() {}),
                       ),
