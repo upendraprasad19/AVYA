@@ -109,7 +109,7 @@ assets/
     exercise_library.json               # 250 exercises with V4 fields (movement_pattern, target_focus, equipment_tier, rep_range, priority_tier). Timed entries have default_duration_secs (Bug #16)
     food_database.json                  # 5,000 Indian-first foods, bundled in APK
   fonts/
-    # DM Sans font loaded via google_fonts package (runtime download)
+    # DM Sans, Fraunces, JetBrains Mono (pubspec.yaml `fonts:`), and their licence texts
 
 scripts/
   enrich_exercise_library.py           # One-shot: add V4 fields to exercise library
