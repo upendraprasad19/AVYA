@@ -2847,7 +2847,7 @@ concepts:
           it is prose, per CLAUDE.md §0's own warning about exactly this
           class of count.
       - file: lib/app.dart
-        line_range: 42-91
+        line_range: 45-147
         method: ICanBeFitterApp init / dispose (registers + tears down observer)
         semantic: pass-through
         fields_read: []
@@ -10304,7 +10304,7 @@ concepts:
           _reportSyncFailure(opType, error). Never call
           ErrorTelemetry.recordNonFatal directly from sync methods.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 248-743
+        line_range: 254-754
         method: HiveUserSession lifecycle events (open/close/delete)
         semantic: pass-through
         fields_read: []
@@ -10392,7 +10392,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/app.dart
-        line_range: 56-107
+        line_range: 157-224
         method: ErrorWidget.builder (release crash capture)
         semantic: pass-through
         fields_read: []
@@ -10443,7 +10443,7 @@ concepts:
         method: deleteAll
         notes: delegates to Hive box.deleteAll; wrapped for auto-open guard
       - file: lib/core/services/hive_user_session.dart
-        line_range: 612-743
+        line_range: 618-754
         method: deleteAllFilesForCurrentUser
         notes: |
           Removes the current user's per-user box data at sign-out and from the
@@ -10507,7 +10507,7 @@ concepts:
           on auth transitions. Logout sets logout_in_progress flag in
           shared configBox before tearing down.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 248-743
+        line_range: 254-754
         method: openForUser / closeAll lifecycle
         semantic: pass-through
         fields_read: []
@@ -10570,13 +10570,13 @@ concepts:
           change is not a new sign-in (the departing user's own first open can
           be in flight).
       - file: lib/core/services/supabase_service.dart
-        line_range: 149-163
+        line_range: 156-167
         method: _attachAuthSessionEpoch
         semantic: pass-through
         fields_read: []
         notes: The ONE attach, in its own try/catch, called from _doInitialize.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 100-104
+        line_range: 106-110
         method: sessionOpenGeneration
         semantic: pass-through
         fields_read: []
@@ -10598,7 +10598,7 @@ concepts:
         fields_read: []
         notes: stillCurrent is asked before EACH box; false skips it, never a failure.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 612-703
+        line_range: 618-712
         method: deleteAllFilesForCurrentUser
         semantic: pass-through
         fields_read: []
@@ -10672,7 +10672,7 @@ concepts:
         fields_read: []
         notes: Presence-pinned.
       - file: lib/core/services/supabase_service.dart
-        line_range: 161
+        line_range: 196
         method: ownSignOutRunning (cross-tab sign-out reload)
         semantic: pass-through
         fields_read: []
@@ -11427,7 +11427,7 @@ concepts:
         method: GatewayRetryPlan.forTap
         notes: ONE id per tap and the cap value; the only place a call site gets either.
       - file: lib/core/services/supabase_service.dart
-        line_range: 691-835
+        line_range: 716-860
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
@@ -11451,7 +11451,7 @@ concepts:
         fields_read: [user_id, channel, model_used, replay_body, created_at]
         notes: the pure decision (fresh / replay / in_progress / refused); success = real model label and an envelope whose hash equals this input.
       - file: lib/core/services/supabase_service.dart
-        line_range: 843-849
+        line_range: 868-874
         method: isHandlerAnswered
         semantic: flag-check
         fields_read: [status, details]
@@ -12277,8 +12277,8 @@ concepts:
       - file: lib/app.dart
         method: _AppState.initState (install) / dispose (release)
         notes: |
-          Installs all three callbacks at :45/:59/:76 and now releases all three
-          at :89-94. The set and the clear must stay symmetric — a second
+          Installs its callbacks one after the other in initState and releases
+          every one of them in dispose. The set and the clear must stay symmetric — a second
           derived assertion pins that within app.dart, independently of the
           sign-out path, so either half regressing fails on its own.
     reader_manifest_complete: true
@@ -12777,9 +12777,9 @@ concepts:
       - { file: lib/core/services/prediction_service.dart, line: 1, method: "PredictionService._() constructor → SingletonLifecycleRegistry.register", notes: "Added 2026-09-26 (B-pass round 2, single-owner-a): PredictionService was the one singleton in this family never registered, so a device-level account switch never cleared PredictionAttemptGate's in-flight Future — the new account's own tap could join the old account's stale request via PredictionAttemptGate.run's `if (running != null) return running;`. Reset hook (`_onUserChanged`) calls `_gate.clearInFlightForAccountChange()`, which nulls `_inFlight` so the next call starts fresh rather than joining." }
     reader_manifest_complete: true
     readers:
-      - { file: lib/core/services/hive_user_session.dart, line: 397, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
-      - { file: lib/core/services/hive_user_session.dart, line: 609, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Reached from openForUser on a user switch; closeAll has no caller in lib/." }
-      - { file: lib/core/services/hive_user_session.dart, line: 702, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
+      - { file: lib/core/services/hive_user_session.dart, line: 403, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
+      - { file: lib/core/services/hive_user_session.dart, line: 615, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Reached from openForUser on a user switch; closeAll has no caller in lib/." }
+      - { file: lib/core/services/hive_user_session.dart, line: 711, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
     hive:
       box: in_memory_only
       key_prefix: ""
@@ -17668,24 +17668,24 @@ concepts:
       Precedent it mirrors: AuthNotifier._inFlightSignOut and SyncCoalescer.
     writers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 313
+        line_range: 338
         method: _inFlightRefresh
         semantic: the-shared-in-flight-future
       - file: lib/core/services/supabase_service.dart
-        line_range: 352
+        line_range: 377
         method: coalescedRefresh
         semantic: join-never-race-injectable-test-seam
       - file: lib/core/services/supabase_service.dart
-        line_range: 433
+        line_range: 458
         method: ensureFreshToken
         semantic: expiry-branch-delegates-to-the-join
       - file: lib/core/services/supabase_service.dart
-        line_range: 461
+        line_range: 486
         method: _refreshToken
         semantic: the-refresh-itself-single-call-site
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 357
+        line_range: 382
         method: disableRefreshJoin
         semantic: kill-switch-read
     hive:
@@ -19573,6 +19573,31 @@ concepts:
         semantic: pass-through
         fields_read: [error]
     contract_test_path: supabase/functions/delete-account/refused_test.ts
+
+  - concept: account_deletion_asked_by
+    domain: auth
+    behavioral_test_path: test/contracts/deleted_account_clears_the_other_phone_behavioral_test.dart
+    description: |
+      Who asked on this phone for the deletion of their account
+      (configBox['account_deletion_asked_by'], a user id; OI-763, diagnose
+      c4a96e). While it stands, a refused session of that user whose last token
+      has run out, so that the sign-in service cannot look the user up, counts
+      as the deletion having worked, and the phone is cleared. An answer that
+      the account is there takes it away. clearAllData clears it with the box.
+    writers:
+      - file: lib/features/profile/screens/delete_account_screen.dart
+        line_range: 89-149
+        method: _onConfirmDelete (remember before the request, forget when runAccountDeletion hears that the account is there)
+      - file: lib/core/services/deleted_account_watch.dart
+        line_range: 104-160
+        method: DeletedAccountWatch.attach / _look (forget at a renewed session, or an answer that the account is there)
+    readers:
+      - file: lib/core/services/deleted_account_watch.dart
+        line_range: 143-160
+        method: _look (DeletedAccountWatch)
+        semantic: flag-check
+        fields_read: [account_deletion_asked_by]
+    contract_test_path: test/contracts/deleted_account_clears_the_other_phone_behavioral_test.dart
 
   - concept: training_day_predicate_logged_agreement
     domain: workout
@@ -23408,12 +23433,12 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/supabase_service.dart
-        line_range: 23-33
+        line_range: 24-34
         method: parseIssuedReferralCode (the RPC's List of {out_code, out_expires_at}; anything else is null)
         semantic: decision
         fields_read: [out_code, out_expires_at]
       - file: lib/core/services/supabase_service.dart
-        line_range: 237-302
+        line_range: 262-327
         method: getOrCreateReferralCode + regenerateReferralCode -> _issueReferralCode -> issueReferralCodeVia (signed out -> no call; token refresh, then one RPC with a 15 s timeout; every failure reported as supabase_service_issue_referral_code; an unusable answer as referral_code_issue_empty)
         semantic: decision
         fields_read: [out_code, out_expires_at]
