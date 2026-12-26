@@ -16,6 +16,7 @@ readers:
   - { file: lib/shared/repositories/plan_engine/session_budget.dart, method_or_widget: "SessionBudget.timedItemSeconds", line: 160 }
   - { file: lib/shared/repositories/plan_engine/exercise_selector.dart, method_or_widget: "the planned row's reps", line: 1072 }
   - { file: lib/core/services/swap_service.dart, method_or_widget: "ownPrescription", line: 183 }
+  - { file: lib/features/train/screens/active_workout/swap_sheets.dart, method_or_widget: "_showExercisePickerSheet", line: 43 }
 hive_key_prefix: "exerciseBox (library id)"
 hive_key_formula: "unchanged"
 sync_methods: []
@@ -33,9 +34,9 @@ telemetry_op_types: none.
 forbidden_patterns_checked: >
   The library file is the importer's output, never edited beside it; no type changes, so no log or record changes its unit. plan_generator.dart is untouched.
 proposed_fix: >
-  The seven texts say the amount in the row's own unit, from its rep_range (Ankle Circles from the library's other short stretches); library version 33; the cloud copy follows with the next seed migration.
+  The seven texts say the amount in the row's own unit, from its rep_range (Ankle Circles: a short hold for each foot); library version 33; a hold picked in a running workout comes in seconds, as a planned one; the cloud copy follows with the next seed migration.
 regression_test_planned: >
-  test/contracts/library_seed_v33_upgrade_behavioral_test.dart, test/scripts/library_media_importer_test.dart, test/contracts/exercise_library_cloud_seeded_test.dart
+  test/contracts/library_seed_v33_upgrade_behavioral_test.dart, test/scripts/library_media_importer_test.dart, test/contracts/exercise_library_cloud_seeded_test.dart, test/features/train/exercise_name_unique_screen_test.dart
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "exercise_library.json and the version in seed_service.dart; a check over all 872 rows finds none left." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "a v32 box ends at v33 in a real box; days already planned keep their text." }

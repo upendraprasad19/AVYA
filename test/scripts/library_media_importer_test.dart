@@ -886,6 +886,23 @@ void main() {
       expect(t.readLibText(), foreign);
     });
 
+    test('a record that names a row twice, or lacks a text, is refused', () async {
+      final text = File(t.defaultReps).readAsStringSync();
+      final rec = _readJson(t.defaultReps);
+      final before = t.readLibText();
+      for (final (rows, says) in [
+        ([...recRows(), recRows().first], 'repeats E055'),
+        ([{...recRows().first}..remove('before'), ...recRows().skip(1)], 'every row needs id, before and after'),
+      ]) {
+        File(t.defaultReps).writeAsStringSync(jsonEncode({...rec, 'rows': rows}));
+        final r = await t.importer();
+        expect(r.exitCode, isNot(0), reason: says);
+        expect(_err(r), contains(says));
+        expect(t.readLibText(), before);
+      }
+      File(t.defaultReps).writeAsStringSync(text);
+    });
+
     test('a new row in the record whose source text is not at after is refused', () async {
       final src = File(t.src).readAsStringSync();
       expect(src, contains('"default_reps": "20-30 sec each"'), reason: 'G1368');

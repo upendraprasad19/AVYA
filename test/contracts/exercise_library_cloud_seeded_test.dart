@@ -1125,6 +1125,9 @@ void main() {
       final value = plain.replaceAll("SET default_reps = '8-10 each' WHERE", "SET default_reps = '30-60 sec' WHERE");
       expect(value, isNot(plain), reason: 'the mutation must apply');
       expect(_rollbackViolations(value, rows), isNotEmpty, reason: 'restore value changed');
+      final owns = plain.replaceAll('no row is added or removed (this batch owns neither)', 'rows are removed');
+      expect(owns, isNot(plain), reason: 'the mutation must apply');
+      expect(_rollbackViolations(owns, rows), isNotEmpty, reason: 'the Intent line says it owns rows');
       final count = plain.replaceAll('(7 carry new values)', '(6 carry new values)');
       expect(count, isNot(plain), reason: 'the mutation must apply');
       expect(_rollbackViolations(count, rows), isNotEmpty, reason: 'changed-row count');

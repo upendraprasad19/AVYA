@@ -231,6 +231,26 @@ void main() {
       expect(_inSheet(find.text(_ownApostrophe)), findsOneWidget);
     });
 
+    testWidgets('a hold from the list comes in seconds, a rep row keeps its text (OI-766)', (tester) async {
+      await ensureHive(tester);
+      await tester.runAsync(() => HiveService.instance.customBox.clear());
+      final h = await pumpScreen(tester, exercises: [exercise(name: _bench)], libraryRows: [
+        ..._library,
+        {..._lib('E55', 'Dead Bug'), 'logging_type': 'timed', 'default_reps': '30-60 sec each'},
+        {..._lib('E67', 'Mountain Climber'), 'logging_type': 'bodyweight_reps', 'default_reps': '20-30'},
+      ]);
+      for (final name in ['Dead Bug', 'Mountain Climber']) {
+        await _openAddPicker(tester);
+        await tester.enterText(_inSheet(find.byType(TextField)).first, name);
+        await _settle(tester);
+        await tester.tap(_inSheet(find.text(name)).last);
+        await _settle(tester);
+      }
+      expect({for (final e in h.state.exercises.skip(1)) e.name: e.reps}, {'Dead Bug': '45', 'Mountain Climber': '20-30'});
+      expect(find.textContaining('45s ·', findRichText: true, skipOffstage: false), findsWidgets);
+      expect(find.textContaining('eachs', findRichText: true, skipOffstage: false), findsNothing);
+    });
+
     testWidgets('a new name still adds and closes the sheet', (tester) async {
       final h = await _pump(tester, [_bench]);
       await _openAddPicker(tester);

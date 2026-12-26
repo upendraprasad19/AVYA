@@ -21,7 +21,7 @@ A check over all 872 rows (what the text counts against what the type counts) fi
 ## 2. Why the text and not the type
 
 - A type is copied into every log, and a record is kept per unit (OI-761). Another type would cut the history of these exercises in two. The text is only the amount asked for.
-- The row's own `rep_range` already says the amount: 30-60 for the first five holds, 20-30 for Mountain Climber. Only Ankle Circles has a range that counts circles (10-20); its text takes the words of the library's other short stretches ("20-30 sec each"), near the 30 seconds the warm-up gives it.
+- The row's own `rep_range` already says the amount: 30-60 for the first five holds, 20-30 for Mountain Climber. Only Ankle Circles has a range that counts circles (10-20); its text is a short hold for each foot ("20-30 sec each", as Copenhagen Plank says it), near the 30 seconds the warm-up gives it.
 
 ## 3. Who reads the text
 
@@ -30,6 +30,8 @@ A check over all 872 rows (what the text counts against what the type counts) fi
 | The plan: `exercise_selector.dart` copies it into a planned hold; `periodization_engine.dart` leaves a hold's text alone | A new plan asks for 30-60 sec of Dead Bug instead of 9 seconds. A planned Mountain Climber already takes its reps from `rep_range`: unchanged |
 | The set budget prices a planned hold as archetype `B`, not by its text | Which exercises are picked, and the number of sets: unchanged (measured by the plan sweeps) |
 | A swap (`SwapService.ownPrescription`), a template, Home's day sheet | The new text |
+| The picker of a running workout (`swap_sheets.dart`) put the raw text of any hold on the card: "30-60 secs", "30-60 sec eachs", and no target | A picked hold comes in seconds by the same rule as a planned one (`parseTimedDurationSecs`); found by the first review, all 102 holds had it |
+| A saved template | Keeps the text it was saved with, for good |
 | A plan already stored on a phone | Keeps its text until the next phase is built. No repair of stored days: nobody's log is wrong |
 
 ## 4. How the change is made
@@ -43,7 +45,9 @@ The library file is the importer's output, byte for byte, and the cloud table is
 
 ## 5. The live step
 
-The seed migration is applied with the founder's go, before the pull request can be green: `exercise_library_cloud_tuples_match_test.dart` holds the app's file and the newest seed migration equal. No server function reads `default_reps` of a library row (`promote-community-item` copies an own exercise's), so nobody notices the minutes between the apply and the merge.
+The branch also carries the live copies of `ai-proxy` v158 and `weekly-report` v68 and closes OI-761; both were deployed on 2026-12-26 with the founder's go and are no part of this change.
+
+The seed migration (generated with `--split`: two statements, as 191) is applied with the founder's go, before the pull request can be green: `exercise_library_cloud_tuples_match_test.dart` holds the app's file and the newest seed migration equal. No server function reads `default_reps` of a library row (`promote-community-item` copies an own exercise's), so nobody notices the minutes between the apply and the merge.
 
 ## 6. Tests
 

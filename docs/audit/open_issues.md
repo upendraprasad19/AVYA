@@ -7988,12 +7988,12 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-766 — Seven exercises of the library have a text that does not fit their type
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's go for the seed migration (seven texts in `exercise_library`)
 - **Verified**: 2026-12-26, by reading all 872 rows of `assets/data/exercise_library.json`
 - **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `swap-by-type`
 - **Found**: the first plan review of `docs/plans/swap-by-type.md` (P3-4)
 - **What happens**: six holds have a text in reps or metres, and it is read as seconds: Dead Bug "8-10 each" is a hold of 9 seconds, Cat-Cow "10-15 reps" one of 12, World's Greatest Stretch, Ankle Circles, and Bear Crawl and Crab Walk with "20 meters". Mountain Climber is counted in reps and says "30 sec".
-- **Fix, to be planned**: each row's type or its text, one by one (what a person counts there), as a reviewed library change with the seed version raised. Logs already stored keep their type.
+- **Fix**: on branch `seven-exercise-texts` (diagnose `a61f0c`, library v33): the seven texts say the amount in the row's own unit; no type changes. A hold picked in a running workout comes in seconds.
 - **Tier**: L (library data, seed version)
 
 ## OI-768 — Home's workout card runs one pixel over its height at the START button in a debug web build
