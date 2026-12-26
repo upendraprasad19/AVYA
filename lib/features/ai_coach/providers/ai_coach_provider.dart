@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/coach_call_budget.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/completion_prompt_store.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
 import 'package:icanbefitter/features/train/services/coach_day_completion.dart';
@@ -1242,6 +1243,8 @@ class SendMessageNotifier extends Notifier<bool> {
     // OI-505 fix 2: ONE stopwatch for the whole turn, the auth re-send in the
     // catch included (a hard 90 s deadline, see [CoachCallBudget]).
     final turnWatch = Stopwatch()..start();
+    // Whose words these are: the re-send below builds its context again.
+    final writer = HiveUserSession.currentOwnerFullId;
     var resendTimedOut = false;
     var registeredQueued = const <String>[];
     try {
@@ -1358,6 +1361,9 @@ class SendMessageNotifier extends Notifier<bool> {
           await (refreshSessionOverride?.call() ??
                   SupabaseService.instance.client.auth.refreshSession())
               .timeout(CoachCallBudget.effectiveAuthRefreshTimeout);
+          if (HiveUserSession.currentOwnerFullId != writer) {
+            throw StateError('another account signed in');
+          }
           debugPrint('[AiCoachProvider] Hard refresh succeeded — retrying once...');
 
           // Single inline retry after successful token refresh.

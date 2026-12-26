@@ -156,14 +156,14 @@ const Map<String,
     keyFile: 'lib/features/profile/services/coach_block.dart',
     blockFile: 'lib/features/profile/services/coach_block.dart',
     block: 'Map<String, List<String>> coachBlockOf(CaptainsLog log) => {',
-    reason: 'added to a chat turn after the builder, behind its own switch '
+    reason: 'added to a chat turn after the builder '
         '(coach_captains_log_behavioral_test.dart sends it)',
   ),
   'open_suggestion': (
     keyFile: 'lib/features/profile/services/coach_block.dart',
     blockFile: 'lib/features/profile/services/coach_block.dart',
     block: 'Map<String, String>? openSuggestionOf(Proposal p) {',
-    reason: 'added to a chat turn after the builder, behind its own switches '
+    reason: 'added to a chat turn after the builder '
         '(coach_captains_log_behavioral_test.dart sends it)',
   ),
 };

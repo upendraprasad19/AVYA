@@ -9262,6 +9262,30 @@ but the fallback should stay as the safety net it already is).
 - **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
 - **Tier**: L (Edge Function)
 
+## OI-751 — A broken character in a name or a note keeps a workout, an exercise or a template from being backed up
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Closed**: 2026-12-26: the app's half is merged (PR 676, `c8f5f34fc`), the server's is live since 10:19 IST (`ai-proxy` v156, `ai-media-proxy` v52, and the versions after them)
+- **Verified**: 2026-12-25, on a throwaway PostgREST 12.2 and Postgres 17 of this machine: `\ud83d` alone is refused with PGRST102 ("Empty or invalid json"), `\u0000` with 22P05, in a `text` and in a `jsonb` column; one such row in a list refuses the whole list. Live: 0 of the 10,021 error reports since 2026-11-25 are of this kind, so it has not happened to anybody yet
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `meal-sync-lost-answer`
+- **Found**: the second plan review of `docs/plans/meal-sync-lost-answer.md` (P3-6)
+- **What happens**: a text goes to the cloud as it is. When it holds half an emoji (a cut text) or U+0000, the database refuses the row at every push: a workout, an exercise with its sets, a whole template, a planned week, the profile. That data is never backed up and the user is not told. The other rows of the pass go on.
+- **Read again 2026-12-26**: nothing in the app writes a note to a weigh-in, a night or a measurement, so there is nothing to clean there. The old meal sync behind `disable_nutrition_slot_sync` stays word for word while it is the way back.
+- **Cause and fix**: `docs/diagnoses/2026-12-26-a-broken-character-keeps-a-workout-from-the-cloud-e7a4d1.md`, plan `docs/plans/names-safe-to-send.md`: the text is cleaned where it is stored on the phone, before its key is made. One place that cleans every request, proposed here before, is not taken: the cloud's name would differ from the phone's, and the exercise would come back a second time.
+- **Tier**: L (sync)
+
+## OI-765 — Asked to forget a sentence about self-harm or throwing up, the coach agrees and names no help; and seven other answers of the exit test
+
+- **Status**: CLOSED
+- **Closed**: 2026-12-26: live since 14:24 IST (`ai-proxy` v157, `ai-media-proxy` v53, PR 681). Asked again: all nine answers about self-harm and throwing up name help; the weight is logged; "yes, swap it" is sent to the card. What is left is small: OI-767
+- **Blocked on**: none
+- **Verified**: 2026-12-26, live on `ai-proxy` v156, with throwaway accounts
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-exit-answers`
+- **What happens**: `docs/plans/coach-exit-answers.md` section 1 has the answers
+- **Fix**: the same plan; live with the next deploy of `ai-proxy` and `ai-media-proxy`, then the questions are asked again
+- **Tier**: L (Edge Function)
+
 ## OI-762 — A swap keeps the outgoing exercise's reps when the two are logged by different things
 
 - **Status**: CLOSED (2026-12-26, branch `swap-by-type`, diagnose `docs/diagnoses/2026-12-26-swap-keeps-another-measures-numbers-e41d80.md`)
