@@ -5,10 +5,12 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/shared/repositories/plan_engine/core_list_selector.dart' show CoreListSelector;
 import 'package:icanbefitter/shared/repositories/plan_engine/equipment_capability.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/injury_substitutes.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart' show PlanGenerator;
 import 'package:icanbefitter/shared/repositories/plan_engine/training_history_analyzer.dart';
 
 import '../../../core/services/auto_appended_custom.dart' show isLibraryRow;
 import '../../../core/services/hive_service.dart';
+import '../../../shared/repositories/exercise_repository.dart';
 import '../../../shared/repositories/user_repository.dart';
 
 /// One planned swap for a single date.
@@ -88,7 +90,7 @@ class InjurySwapPlanner {
       ?token,
       ...InjuryVocab.normalize(InjuryVocab.fromProfile(profile?['injuries'])),
     };
-    final level = profile?['fitness_experience']?.toString() ?? 'beginner';
+    final experience = profile?['fitness_experience']?.toString() ?? 'beginner';
 
     for (var i = 0; i < daysAhead; i++) {
       final d = today.add(Duration(days: i));
@@ -104,6 +106,10 @@ class InjurySwapPlanner {
 
       final exercisesRaw = raw['exercises'];
       if (exercisesRaw is! List) continue;
+      // The level the plan of this day was built for: it rises with the phases.
+      final phase = raw['phase'];
+      final level =
+          PlanGenerator.effectiveLevel(experience, phase is num ? phase.toInt() : 1);
 
       // OI-358: one name per day. Without this, two affected exercises of one
       // category both get the same first match. Per date: a substitute may
@@ -240,22 +246,24 @@ class InjurySwapPlanner {
   }
 
   /// The library row called [name], for a planned row whose id the library no
-  /// longer has.
+  /// longer has; a retired name leads to the row that lists it as an alias.
   Map? _libraryRowNamed(String name) {
-    final wanted = exerciseNameKey(name);
-    for (final row in HiveService.instance.exerciseBox.values) {
-      if (row is Map &&
-          isLibraryRow(row) &&
-          exerciseNameKey((row['name'] ?? '').toString()) == wanted) {
-        return row;
-      }
-    }
-    return null;
+    Map? found;
+    ExerciseRepository.instance.hasExactNameWhere(name, (row) {
+      if (!isLibraryRow(row)) return false;
+      found = row;
+      return true;
+    });
+    return found;
   }
 
-  Set<String> _patternsOf(Map row) {
-    final p = row['movement_pattern'];
-    return {if (p is List) ...p.map((e) => e.toString()) else if (p is String) p};
+  /// The words of [row]'s list [field], in small letters.
+  Set<String> _wordsOf(Map row, String field) {
+    final v = row[field];
+    return {
+      if (v is List) ...v.map((e) => e.toString().toLowerCase())
+      else if (v is String) v.toLowerCase()
+    };
   }
 
   /// Mobility, cardio, prehab or strength. Lifts, jumps and skills are strength.
@@ -265,6 +273,10 @@ class InjurySwapPlanner {
         'cardio' => 'cardio',
         _ => row['category'] == 'cardio' ? 'cardio' : 'strength',
       };
+
+  /// How much [row] asks of the whole body, 1 to 5; an unmarked row counts as 3.
+  num _demandOf(Map row) =>
+      switch (row['cns_demand']) { final num n => n, _ => 3 };
 
   /// The best exercise of the app's own library that:
   ///   - is NOT [fromId]
@@ -277,11 +289,17 @@ class InjurySwapPlanner {
   ///     a Power Clean, and no bad knee Mountain Climbers
   ///
   /// A community copy is never offered: it carries no injury tags, so nothing
-  /// says it is safe. Best = first what the plan may give this [level], then
-  /// what is of the same kind as [like], the one that leaves (strength for
-  /// strength), then the same movement, then the substitutes curated for the
-  /// injury ([InjurySubstitutes]), then what is counted in the same unit, then
-  /// the library's order.
+  /// says it is safe. Best = the first of these in which two rows differ:
+  ///   1. of the same kind as [like], the one that leaves (strength for strength)
+  ///   2. a lift the plan may give this [level] (the core lists hold lifts only)
+  ///   3. the same movement
+  ///   4. a muscle the leaving one trains first
+  ///   5. no heavy lift (`cns_demand` 4 or 5) for a lighter one
+  ///   6. the substitutes curated for the injury, in their order
+  ///      ([InjurySubstitutes])
+  ///   7. compound for compound, isolation for isolation
+  ///   8. counted in the same unit
+  ///   9. the library's order
   ({String id, String name})? _findSubstitute({
     required String fromId,
     required String? category,
@@ -296,7 +314,11 @@ class InjurySwapPlanner {
     final wantedCat = category?.toLowerCase();
     final curated = InjurySubstitutes.preferredFor(injuries.toList());
     final kind = _kindOf(like);
-    final patterns = _patternsOf(like);
+    final patterns = _wordsOf(like, 'movement_pattern');
+    final muscles = _wordsOf(like, 'primary_muscles');
+    final types = _wordsOf(like, 'exercise_type');
+    final demand = _demandOf(like);
+    int unless(bool met, int cost) => met ? 0 : cost;
     ({String id, String name})? best;
     var bestRank = -1;
     for (final key in box.keys) {
@@ -326,11 +348,19 @@ class InjurySwapPlanner {
       if (takenNames.contains(exerciseNameKey(name))) continue;
 
       final curatedAt = curated.indexOf(name.toLowerCase());
-      final rank = (CoreListSelector.isCoreAtOrEasier(row, level) ? 0 : 8000) +
-          (_kindOf(row) == kind ? 0 : 4000) +
-          (_patternsOf(row).any(patterns.contains) ? 0 : 2000) +
-          (curatedAt < 0 ? 999 : curatedAt) * 2 +
-          (row['logging_type'] == like['logging_type'] ? 0 : 1);
+      final rowKind = _kindOf(row);
+      // Each step costs more than all the steps after it together.
+      final rank = unless(rowKind == kind, 64000) +
+          unless(
+              rowKind != 'strength' ||
+                  CoreListSelector.isCoreAtOrEasier(row, level),
+              32000) +
+          unless(_wordsOf(row, 'movement_pattern').any(patterns.contains), 16000) +
+          unless(_wordsOf(row, 'primary_muscles').any(muscles.contains), 8000) +
+          unless(_demandOf(row) < 4 || _demandOf(row) <= demand, 4000) +
+          (curatedAt < 0 ? 999 : curatedAt) * 4 +
+          unless(_wordsOf(row, 'exercise_type').any(types.contains), 2) +
+          unless(row['logging_type'] == like['logging_type'], 1);
       if (best == null || rank < bestRank) {
         best = (id: id, name: name);
         bestRank = rank;

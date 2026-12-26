@@ -149,9 +149,75 @@ void main() {
     expect(await pick([push('A Clean', discipline: 'olympic'), push('A Lever', discipline: 'calisthenics_skill'), push('A Jump', discipline: 'plyometric')]), isNull);
   });
 
+  test('the order of preference, step by step', () async {
+    Map<String, dynamic> row(String name, Map<String, dynamic> with_) => {
+          ..._row(name, 'triceps'),
+          'category': 'push',
+          'movement_pattern': ['horizontal_push'],
+          'exercise_type': ['compound'],
+          'core_levels': ['beginner'],
+          'logging_type': 'weight_reps',
+          'discipline': 'strength',
+          'cns_demand': 3,
+          ...with_,
+        };
+    Future<String?> pick(List<Map<String, dynamic>> rows, {String? experience, int phase = 1, Map<String, dynamic> leaves = const {}}) async {
+      await HiveService.instance.userBox.put('profile', <String, dynamic>{'equipment_access': 'full_gym', 'fitness_experience': ?experience});
+      await HiveService.instance.exerciseBox.clear();
+      await library([row('Bench', {'injury_contraindications': ['shoulder'], ...leaves}), ...rows]);
+      await HiveService.instance.workoutBox.put('schedule_$today', {
+        'date': today,
+        'type': 'workout',
+        'status': 'planned',
+        'phase': phase,
+        'exercises': [{'exercise_id': 'Bench', 'exercise_name': 'Bench'}],
+      });
+      return (await plan('shoulder')).swaps.singleOrNull?.toName;
+    }
+
+    // The box walks its keys in the order of the alphabet: the name that starts with A stands first and wins a tie.
+    const elsewhere = {'movement_pattern': ['elbow_extension']};
+    const otherMuscle = {'primary_muscles': ['forearms']};
+
+    // Kind before level: a drill for a drill, although no core list holds one.
+    for (final discipline in ['yoga', 'mobility', 'prehab', 'cardio']) {
+      expect(await pick([row('A Press', {}), row('B Drill', {'discipline': discipline, 'core_levels': <String>[], ...elsewhere})], leaves: {'discipline': discipline}), 'B Drill',
+          reason: discipline);
+    }
+    expect(await pick([row('A Press', {}), row('B Flow', {'discipline': 'yoga', ...elsewhere})], leaves: {'discipline': 'mobility'}), 'B Flow', reason: 'yoga is mobility');
+    expect(await pick([row('A Press', {'category': 'cardio'}), row('B Bike', {'category': 'cardio', 'discipline': 'cardio'})], leaves: {'category': 'cardio', 'discipline': 'cardio'}), 'A Press',
+        reason: 'the category cardio is cardio too, so the box decides');
+
+    expect(await pick([row('A Drill', {'discipline': 'yoga', 'core_levels': <String>[]}), row('B Press', {'core_levels': <String>[], ...elsewhere, ...otherMuscle})]), 'B Press',
+        reason: 'a lift off the lists before a drill');
+
+    expect(await pick([row('A Drill', {'discipline': 'mobility', ...elsewhere}), row('B Drill', {'discipline': 'mobility', 'core_levels': <String>[]})], leaves: {'discipline': 'mobility'}), 'B Drill',
+        reason: 'a drill is not asked for the lists: the movement decides');
+
+    // Level: a core list of an easier level counts; the level rises with the phases as the plan's does; no profile means a beginner.
+    expect(await pick([row('A Press', {'core_levels': <String>[]}), row('B Press', {})], experience: 'advanced'), 'B Press');
+    final hard = [row('A Hard Press', {'core_levels': ['intermediate']}), row('B Press', elsewhere)];
+    expect(await pick(hard, experience: 'beginner', phase: 2), 'B Press');
+    expect(await pick(hard, experience: 'beginner', phase: 3), 'A Hard Press');
+    expect(await pick(hard), 'B Press');
+
+    // Movement, then muscle, then no heavy lift for a lighter one, then the curated list.
+    expect(await pick([row('A Press', elsewhere), row('B Press', otherMuscle)]), 'B Press');
+    expect(await pick([row('A Press', {...elsewhere, ...otherMuscle}), row('B Press', elsewhere)]), 'B Press');
+    expect(await pick([row('A Lift', {'cns_demand': 5}), row('B Press', {})]), 'B Press');
+    expect(await pick([row('A Lift', {'cns_demand': 5}), row('B Press', {})], leaves: {'cns_demand': 5}), 'A Lift', reason: 'heavy for heavy');
+    expect(await pick([row('A Press', {'cns_demand': 3}), row('B Press', {'cns_demand': 1})], leaves: {'cns_demand': 1}), 'A Press', reason: 'a little more is no matter');
+    expect(await pick([row('Floor Press', {'cns_demand': 5}), row('Press', {})]), 'Press', reason: 'before the curated list');
+
+    // The curated list is an order; compound for compound decides only after it.
+    expect(await pick([row('Chest Squeeze Press', {}), row('Floor Press', {'exercise_type': ['isolation']})]), 'Floor Press');
+    expect(await pick([row('A Press', {'exercise_type': ['isolation']}), row('B Press', {'logging_type': 'timed'})]), 'B Press');
+    expect(await pick([row('A Press', {'logging_type': 'timed'}), row('B Press', {})]), 'B Press');
+  });
+
   test('a planned exercise whose id the library no longer has is judged by the row of its name', () async {
     await library([
-      {..._row('E500', 'quads', ['lower_back']), 'name': 'Front Squat'},
+      {..._row('E500', 'quads', ['lower_back']), 'name': 'Front Squat', 'name_aliases': ['Squat (Front)']},
       _row('Leg Extension', 'quads'),
     ]);
     await HiveService.instance.workoutBox.put('schedule_$today', {
@@ -161,8 +227,13 @@ void main() {
       'exercises': [{'exercise_id': 'E001_old', 'exercise_name': 'Front Squat', 'category': 'legs'}],
     });
     expect([for (final s in (await plan('lower_back')).swaps) s.toName], ['Leg Extension']);
+    for (final old in ['front squat', 'Squat (Front)']) {
+      await day([old]);
+      expect([for (final s in (await plan('lower_back')).swaps) (s.fromName, s.toName)], [(old, 'Leg Extension')], reason: 'in other letters, or the name it had before');
+    }
 
     // A community copy of that name says nothing about safety.
+    await day(['Front Squat']);
     await HiveService.instance.exerciseBox.put('E500', {..._row('E500', 'quads', ['lower_back']), 'name': 'Front Squat', 'source': 'community'});
     final p = await plan('lower_back');
     expect(p.swaps, isEmpty);
@@ -198,6 +269,14 @@ void main() {
     for (final (planned, part) in [('Deadlift', 'elbow'), ('Lat Pulldown', 'elbow'), ('Kettlebell Swing', 'knee'), ('Barbell Bent Over Row', 'elbow')]) {
       final got = await given(planned, part, 'full_gym');
       expect(got == null || got['discipline'] == 'strength', isTrue, reason: '$planned, $part: ${got?['name']}');
+    }
+    for (final (planned, part, sub) in [
+      ('Lat Pulldown', 'shoulder', 'Dumbbell Curl'), // a Deadlift before
+      ('Machine Seated Leg Curl', 'ankle', 'Sliding Leg Curl'), // a Barbell Back Squat before
+      ('Barbell Back Squat', 'lower_back', 'Goblet Squat'),
+      ('Barbell Bench Press', 'elbow', 'Dumbbell Fly'),
+    ]) {
+      expect((await given(planned, part, 'full_gym'))?['name'], sub, reason: '$planned, $part');
     }
   });
 

@@ -12,8 +12,8 @@ sot_registry_entry: exercise_injury_tags
 writers:
   - { file: assets/data/exercise_library.json, method: "injury_contraindications of each row", line: 1 }
 readers:
-  - { file: lib/features/ai_coach/services/injury_swap_planner.dart, method_or_widget: "InjurySwapPlanner.plan (planned row)", line: 126 }
-  - { file: lib/features/ai_coach/services/injury_swap_planner.dart, method_or_widget: "_findSubstitute", line: 298 }
+  - { file: lib/features/ai_coach/services/injury_swap_planner.dart, method_or_widget: "InjurySwapPlanner.plan (planned row)", line: 132 }
+  - { file: lib/features/ai_coach/services/injury_swap_planner.dart, method_or_widget: "_findSubstitute", line: 333 }
   - { file: lib/shared/repositories/plan_engine/exercise_selector.dart, method_or_widget: "_isContraindicated", line: 1027 }
   - { file: lib/shared/repositories/exercise_repository.dart, method_or_widget: "queryV4", line: 502 }
 hive_key_prefix: "exerciseBox (library id), schedule_, profile"
@@ -33,7 +33,7 @@ telemetry_op_types: none.
 forbidden_patterns_checked: >
   No second copy of the rule: two old copies were folded into one function. plan_generator.dart is untouched.
 proposed_fix: >
-  InjuryVocab.isContraindicated is the one rule; the planner uses it for what leaves the plan (the part's token) and for a substitute (the token and the injuries in the profile). The substitute is the best row by the plan's own preferences (core list for the level, same movement, curated list), from the app's own library only.
+  InjuryVocab.isContraindicated is the one rule; the planner uses it for what leaves the plan (the part's token) and for a substitute (the token and the injuries in the profile). The substitute is the best row of the app's own library: same kind, core list for the level, same movement, same muscle, no heavy lift for a lighter one, curated list.
 regression_test_planned: >
   test/contracts/coach_injury_swap_tags_behavioral_test.dart
 touched_layers_checked:
@@ -60,3 +60,26 @@ See the front matter and `docs/plans/coach-injury-tags.md`.
 Breaks of the ranking, each run alone in a copy, all red (one or two tests): skills allowed, jumps allowed, the level ignored, the movement ignored, the movement before the level, the curated list ignored, a community copy offered, no look-up by name, the last of equals instead of the first. The unbroken copy: 50 green.
 
 After the second review, each run alone in a copy, all red (one or two tests; the unbroken copy: 10 green): the level from the key nobody writes, conditioning drills allowed, jogging on the spot allowed, the kind ignored, the movement as strong as the kind, the unit ignored, a community copy in the look-up by name, any impact but plyometric allowed, the category ignored.
+
+After the code review the order of preference was rebuilt, and each step has a test. Eighteen breaks, each run alone in a copy (the unbroken copy: 11 green):
+
+| Broken | Tests red |
+|---|---|
+| kind ignored | 3 |
+| kind as strong as the level | 1 |
+| the level asked of drills too | 1 |
+| level ignored | 3 |
+| an easier core list does not count | 1 |
+| without a level: advanced | 1 |
+| the phase ignored | 1 |
+| movement ignored | 2 |
+| muscle ignored | 2 |
+| heavy lifts not held back | 1 |
+| no lift more demanding at all | 1 |
+| the curated list is a set | 1 |
+| the type ignored | 1 |
+| the unit ignored | 3 |
+| yoga is no mobility | 1 |
+| the category cardio is strength | 1 |
+| no look-up by name | 1 |
+| a community copy in the look-up | 1 |
