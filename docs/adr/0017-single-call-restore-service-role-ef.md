@@ -13,7 +13,10 @@ deciders: Upendra
 > measurement: the time went into about 60 trips to the database (13 to 48 s), not into the rows (0.4 s in one statement on
 > live data). The reason for the rejection, the 8 s limit of `authenticated`, still holds, so it is covered: a statement that
 > runs into it (57014) or has more than 8 MB to send falls back to the service-role reads described here. They, the shape of
-> the bundle and the client's checks are unchanged.
+> the bundle and the client's checks are unchanged. Second try, 2026-12-24: 8 s was too short on the small live server during
+> an app opening (cut off twice on 2026-12-23, rolled back), so the function gets a limit of its own, 20 s. The price: such a
+> statement can hold one of the API's 10 connections for 20 s instead of 8, also when a signed-in user calls it directly and in
+> parallel; what helps then is the secret `RESTORE_BUNDLE=off` and `RESET statement_timeout`.
 
 ## Context
 

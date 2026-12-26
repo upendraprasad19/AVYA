@@ -52,7 +52,7 @@
 // ── ONE STATEMENT FIRST (scale phase 4a-1) ──
 //   `./restore_bundle.ts` asks the database function `public.restore_bundle()` with the CALLER'S token
 //   (row security applies) and passes its answer on. Everything above describes the way back, used when
-//   that function is missing, refused, switched off (secret RESTORE_BUNDLE = off), too slow for its 8 s
+//   that function is missing, refused, switched off (secret RESTORE_BUNDLE = off), too slow for its 20 s
 //   or has too much to send. When the database itself is in trouble the answer is the 500 below, not 60
 //   more requests.
 //
