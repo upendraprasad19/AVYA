@@ -892,7 +892,8 @@ void main() {
       final before = t.readLibText();
       for (final (rows, says) in [
         ([...recRows(), recRows().first], 'repeats E055'),
-        ([{...recRows().first}..remove('before'), ...recRows().skip(1)], 'every row needs id, before and after'),
+        for (final text in ['id', 'before', 'after'])
+          ([{...recRows().first}..remove(text), ...recRows().skip(1)], 'every row needs id, before and after'),
       ]) {
         File(t.defaultReps).writeAsStringSync(jsonEncode({...rec, 'rows': rows}));
         final r = await t.importer();

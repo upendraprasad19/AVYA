@@ -1,6 +1,6 @@
 # Seven exercises say their amount in what they are counted in (OI-766)
 
-Execution mode: inline. Blast radius: account (library data). No Edge Function, no migration.
+Execution mode: inline. Blast radius: platform (a seed migration, 226, section 5; else library data). No Edge Function.
 
 ## 1. What is wrong
 
@@ -28,7 +28,7 @@ A check over all 872 rows (what the text counts against what the type counts) fi
 | Reader | What changes |
 |---|---|
 | The plan: `exercise_selector.dart` copies it into a planned hold; `periodization_engine.dart` leaves a hold's text alone | A new plan asks for 30-60 sec of Dead Bug instead of 9 seconds. A planned Mountain Climber already takes its reps from `rep_range`: unchanged |
-| The set budget prices a planned hold as archetype `B`, not by its text | Which exercises are picked, and the number of sets: unchanged. By the code nothing in the plan engine but the search for "min" reads the text; the second review ran the 1,010 personas of the golden test: unchanged, and none of the seven is in a plan there. The sweeps on GitHub hold more plans (two injuries; the kill switches set), and in some of those one of the seven stands. Every such plan was compared with its recording after the seven old texts had been put back into it: all equal, so exercises, sets, order and rest are what they were and only the text moved |
+| The set budget prices a planned hold as archetype `B`, not by its text | Which exercises are picked, and the number of sets: unchanged. By the code nothing in the plan engine but the search for "min" reads the text; the second review ran the 1,010 personas of the golden test with the switches as they ship: unchanged, none of the seven is in a plan there. With a kill switch set, two of those personas (a bodyweight plan with a shoulder injury) hold one of the seven, and so do some plans of the sweeps on GitHub (two injuries). Every such plan was compared with its recording after the seven old texts had been put back into it: all equal, so exercises, sets, order and rest are what they were and only the text moved |
 | A swap (`SwapService.ownPrescription`), a template, Home's day sheet | The new text |
 | The picker of a running workout (`swap_sheets.dart`) put the raw text of any hold on the card: "30-60 secs", "30-60 sec eachs", and no target | A picked hold comes in seconds by the same rule as a planned one (`parseTimedDurationSecs`); found by the first review, all 102 holds had it |
 | A saved template | Keeps the text it was saved with, for good |

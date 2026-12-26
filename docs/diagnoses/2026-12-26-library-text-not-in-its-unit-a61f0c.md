@@ -4,7 +4,7 @@ date: 2026-12-26
 batch: seven-exercise-texts
 tier: l_fix
 status: fixed
-blast_radius: account
+blast_radius: platform
 symptom: >
   Seven exercises of the library say their amount in another unit than the one they are counted in, so a plan or a swap asks for a Dead Bug of 9 seconds ("8-10 each") or a Bear Crawl of 20 ("20 meters") (OI-766). Found by the first plan review of docs/plans/swap-by-type.md (P3-4).
 concept: The default amount of a library exercise, in the unit its logging_type counts.
