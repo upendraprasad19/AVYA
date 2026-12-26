@@ -605,6 +605,10 @@ concepts:
       - file: lib/core/services/workout_schedule_service.dart
         line_range: 1-9999
         method: WorkoutScheduleService (whole class)
+      - file: lib/core/services/workout_schedule_read_service.dart
+        line_range: 2503-2509
+        method: firstPlanStart (where the first plan of a new user starts; OI-769, diagnose 8e2f51)
+        notes: "generateAndSchedule(joinedOn) writes the days before the sign-up as `reason: pre_onboarding` rest rows (_joinedLaterRow), and turns the sessions a failed first try left before the start into the same"
       - file: lib/core/services/workout_write_service.dart
         line_range: 1-9999
         method: "swapScheduledDays (day-swapper + sync-load Task 6/11, confirmed :913 -- the two-date-lock atomic writer of BOTH schedule_<date> rows + BOTH displaced_<date> backups for a swap; stamps date/source:'day_swap'/updated_at_ms; a completed live row is never moved (:948-953); all four keys write or none; fires ONE syncWorkoutData() + ONE pushSnapshot() per swap (already covered by this file's existing sync_fanout_workout_domain reader row -- see that concept's entry)"
@@ -6125,7 +6129,7 @@ concepts:
     restore_methods: [_restoreScheduleWeeks, _restoreScheduledWorkouts, _restoreScheduleCompletions]
     provider_invalidation_set: [currentPlanProvider, calendarWeekProvider, todayWorkoutProvider, streakProvider]
     ist_sites:
-      - { file: lib/core/services/workout_schedule_read_service.dart, line: 395, fn: generateAndScheduleFromDate }
+      - { file: lib/core/services/workout_schedule_read_service.dart, line: 411, fn: generateAndScheduleFromDate }
     forbidden_legacy_patterns:
       - { pattern: "workoutBox\\.put.*schedule.*status.*planned", reason: "Never overwrite status=completed; check guard first" }
     class_constraints: |
@@ -7930,7 +7934,7 @@ concepts:
         method: phaseStartAfterGap
         notes: the ONE start-date rule; pure.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2345-2384
+        line_range: 2367-2406
         method: nextPhaseStartDate
         notes: delegates to phaseStartAfterGap (gapStart false = the original rule, used by the graduation unlock).
       - file: lib/shared/services/pro_phase_advance.dart
@@ -13027,7 +13031,7 @@ concepts:
       getCurrentPlanMap, hasPlan, getCurrentCalendarWeek.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 136-2512
+        line_range: 136-2534
         method: WorkoutScheduleReadService
     reader_manifest_complete: false  # progressive caller migration; @Deprecated lint surfaces remaining
     readers:
@@ -13109,7 +13113,7 @@ concepts:
       surfaces render their pre-batch strings.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1270-1294
+        line_range: 1287-1311
         method: activeHoldWeeks / activeHoldOrdinalFor / weekIdentity — the seam (no gate since Unit 3D-b; the covered rule lives in _holdDatesByOrdinal / holdOrdinalForDate)
       - file: lib/core/services/workout_schedule_write_service.dart
         line_range: 118-470
@@ -13288,7 +13292,7 @@ concepts:
         method: holdWeek → stamps is_hold (bool) + hold_ordinal (int, gap-proof max+1)
     readers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1136-1381
+        line_range: 1153-1398
         method: isDeloadHold / _holdDatesByOrdinal / holdOrdinalForDate / holdWeeks / holdWeekSessionProgress
         semantic: latest
         fields_read: [schedule_<date>.is_hold, schedule_<date>.hold_ordinal, schedule_<date>.status, schedule_<date>.type]
@@ -14330,7 +14334,7 @@ concepts:
       that says LESS the more the user has logged, while still looking present.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1296-1352
+        line_range: 1313-1369
         method: holdSnapshotBlock
         notes: |
           Returns null off a hold day. Reads activeHoldOrdinalFor/activeHoldWeeks
@@ -14671,7 +14675,7 @@ concepts:
           it only READS this stamped field.
       - file: lib/core/services/workout_schedule_read_service.dart
         method: "generateAndScheduleFromDate — current_plan blob splice (OI-166 Unit 2)"
-        line: 476
+        line: 492
         notes: >
           Replaces the pre-existing unconditional current_plan write. Splices
           contentFlavorIndex-cycled content into week_plans starting at
@@ -16793,7 +16797,7 @@ concepts:
           "don't touch" via the RPC's own COALESCE), same value + same
           projection helper, only the transport changed.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1709-1721
+        line_range: 1726-1738
         method: currentWeekColumnProjection
         notes: pure helper deciding frozen-passthrough (disabled) vs program week (enabled); behaviorally tested.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
@@ -17261,15 +17265,15 @@ concepts:
       That shared walk is the drift guard.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1950-1971
+        line_range: 1967-1988
         method: _scheduleRowsBefore
         semantic: shared-row-walk
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1928-1948
+        line_range: 1945-1965
         method: pastPhaseBlocks
         semantic: strict-set
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1973-2034
+        line_range: 1990-2051
         method: pastPhaseBlocksForDisplay
         semantic: display-recovery
         notes: |
@@ -17333,16 +17337,16 @@ concepts:
       4 chips and the strict-index label verbatim.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2112-2214
+        line_range: 2134-2236
         method: bucketPastRowsForDisplay (+ _sameMonSunWeek)
         semantic: display-buckets
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1973-2034
+        line_range: 1990-2051
         method: pastPhaseBlocksForDisplay
         semantic: display-buckets
         notes: both branches (strict non-empty, and the c9e4b7 recovery) bucket through bucketPastRowsForDisplay while the switch is on.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2216-2228
+        line_range: 2238-2250
         method: pastPhaseDisplayRunsEnabled (kill switch, unreadable box = on)
         semantic: flag-check
     reader_manifest_complete: true
@@ -17353,7 +17357,7 @@ concepts:
         semantic: render
         notes: chip loop `for (var w = 1; w <= past.weekCount; w++)`; extendWeeks read once per build.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2230-2313
+        line_range: 2252-2335
         method: phaseForDate -> phaseForDateDisplay
         semantic: display-only
         notes: the current-window short-circuit runs BEFORE any block walk (test T11); the chip slice is implemented independently of _toPastPhases and pinned equal by the Hive agreement test.
@@ -19610,7 +19614,7 @@ concepts:
         semantic: flag-check
         fields_read: [type]
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1469-1529
+        line_range: 1486-1546
         method: currentPhaseCompletionRate
         semantic: flag-check
         fields_read: [type]

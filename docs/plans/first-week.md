@@ -1,6 +1,6 @@
 # The first week of a new user (OI-769)
 
-Execution mode: inline. App code only: no Edge Function, no migration. No kill switch: only an account that finishes its onboarding is touched, and only its first four weeks of rows are written differently.
+Execution mode: inline. App code only: no Edge Function, no migration. No kill switch: rows are written differently only for an account that finishes its onboarding, in its first four weeks. What reads them changes for everybody: the count of past phases, the words on Home and Train.
 
 ## 1. What is wrong
 
@@ -17,11 +17,12 @@ The "Joined later" row (`reason: 'pre_onboarding'`, 2026-05-01) was made for thi
 1. **Where the plan starts** (`WorkoutScheduleReadService.firstPlanStart`): this week's Monday while a training day of the pattern is left in the week, today included; else next Monday. With three days a week (Mon, Wed, Fri) that moves the plan for a sign-up on Saturday or Sunday, with four to six days (they train on Saturday) for one on Sunday.
 2. **The days before the sign-up** (`generateAndSchedule(joinedOn:)`): the "Joined later" row, built in one place for both writers. A session keeps its weekday: who joins on Wednesday starts with the week's second session, on the same weekday as in every later week, and as a re-generation in the middle of a week leaves it.
 3. **Before a plan that starts next Monday no row is written.** Every reader takes a row before `plan_start_date` for a past phase.
-4. **Week 3 stands in** where a repeated phase or the variety list asks week 1 for a session it does not hold (weeks 1 and 3 have the same exercises).
+4. **Week 3 stands in** where a repeated phase or the variety list asks week 1 for a session of a day before the sign-up (weeks 1 and 3 have the same exercises). A session of week 1 that was moved or replaced has no stand-in, as before.
 5. **Home**: `nextPlannedSession` finds the next session. The rest card says "NEXT · MON · FULL BODY A". The sentence above it is "Your first workout is on Monday: Full Body A." before the first workout, and after it "Rest day! You have earned it! 🎉 Next: Full Body A, on Monday."
 
 6. **A plan that begins later** (`CurrentPlanData.startsLater`): Train offers no START for Monday's session on Saturday; its card says when it begins. A session put on that Saturday by hand (template, coach) is shown, by its date, as in a hold week.
-7. **Training before the plan begins is no finished phase**: `pastPhaseBlocks` answers none when nothing lies more than seven days before the plan's start. Without this the reconciler would raise the phase to 2 for good.
+7. **Training before the plan begins is no finished phase**: `pastPhaseBlocks` answers none when nothing lies more than seven days before the plan's start. Without this the reconciler would raise the phase to 2 for good. Rows that came back from the cloud carry no phase and are counted in windows of 28 days; the count begins on the Monday of the first plan, not on a workout of the weekend before it, else a finished phase would count twice.
+8. **A sign-up that failed after its plan was written and is tried again later in the week**: sessions of the first try before the new start become "Joined later" days.
 
 Later phases (`autoGenerateNextPhaseIfNeeded`, the graduation) pass no `joinedOn` and are written as before; the founder's rule for a gap stands (its days show as missed).
 

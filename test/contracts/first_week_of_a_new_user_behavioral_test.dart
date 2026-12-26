@@ -80,6 +80,7 @@ void main() {
     expect(service.getPlanStartDate(), july(5));
     expect(row(5)!['reason'], 'pre_onboarding');
     expect(row(6)!['reason'], 'pre_onboarding');
+    expect(row(5)!['status'], 'rest', reason: 'nothing to do, nothing missed');
     expect(classifyScheduleDay(row(5)), ScheduleDayKind.excluded);
     expect(strip().take(5), [
       CalendarDayStatus.rest,
@@ -154,6 +155,63 @@ void main() {
     expect(service.pastPhaseBlocks(), isEmpty, reason: 'nor once the plan runs');
     expect(train().startsLater, isFalse);
     expect(train().todayWorkout!.date, july(12));
+  });
+
+  /// The rows as they come back from the cloud, which has no column for the phase.
+  Future<void> restored() async {
+    final box = HiveService.instance.workoutBox;
+    for (final key in box.keys.where((k) => '$k'.startsWith('schedule_')).toList()) {
+      await box.put(key, {...box.get(key) as Map}..remove('phase'));
+    }
+  }
+
+  test('a finished phase counts once, also with a workout on the weekend before it or before the next', () async {
+    await join(10);
+    Future<void> trained(DateTime d) => HiveService.instance.workoutBox.put('schedule_${dayKeyOf(DateTime.utc(d.year, d.month, d.day))}',
+        {'date': dayKeyOf(DateTime.utc(d.year, d.month, d.day)), 'type': 'custom_template', 'workout_name': 'Mine', 'status': 'completed'});
+    await trained(july(10));
+    setTestClockTo(DateTime(2032, 8, 9, 11));
+    await WorkoutScheduleService.instance.generateAndSchedule(
+        goal: 'lose_fat', equipment: 'basic_gym', daysPerWeek: 3, startDate: DateTime(2032, 8, 9), phase: 2);
+    // The last weekend of the finished phase lies in the seven days before the new start.
+    await trained(DateTime(2032, 8, 7));
+    expect(service.pastPhaseBlocks(), hasLength(1));
+    await restored();
+    expect(service.pastPhaseBlocks(), hasLength(1), reason: 'the phase would rise to 3 for good');
+    expect(service.pastPhaseBlocks().single.startDate, july(10));
+  });
+
+  test('a row exactly seven days before the plan is none', () async {
+    await join(10);
+    await HiveService.instance.workoutBox.put(
+        'schedule_2032-07-05', {'date': '2032-07-05', 'type': 'workout', 'workout_name': 'Old', 'status': 'completed'});
+    expect(service.pastPhaseBlocks(), isEmpty);
+  });
+
+  test('a sign-up tried again later in the week leaves no session of the first try behind', () async {
+    await join(7);
+    expect(row(9)!['status'], 'planned');
+    // Wednesday's session was trained; Friday's was not.
+    final box = HiveService.instance.workoutBox;
+    await box.put('schedule_2032-07-07', {...box.get('schedule_2032-07-07') as Map, 'status': 'completed'});
+    await join(10);
+    expect(row(7)!['status'], 'completed');
+    expect(service.getPlanStartDate(), july(12));
+    for (final d in [5, 9]) {
+      expect(row(d)!['reason'], 'pre_onboarding', reason: '$d');
+    }
+    expect(strip(), isNot(contains(CalendarDayStatus.missed)));
+    expect(service.pastPhaseBlocks(), isEmpty);
+  });
+
+  test('a session that was moved out of week 1 has no stand-in: the repeat fills that day fresh, as before', () async {
+    await join(5);
+    final box = HiveService.instance.workoutBox;
+    await box.put('schedule_2032-07-05', {...box.get('schedule_2032-07-05') as Map, 'status': 'moved'});
+    final pins = service.buildRepeatPinsForAdvance(
+        goal: 'lose_fat', equipment: 'basic_gym', daysPerWeek: 3, experienceLevel: 'beginner', newPhase: 2);
+    expect(pins![1]!.a, isNotEmpty);
+    expect(pins[0]?.a ?? const [], isEmpty);
   });
 
   test('a row eight days before the plan is a phase behind it, as before', () async {

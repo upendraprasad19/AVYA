@@ -215,7 +215,7 @@ class WorkoutScheduleReadService {
     // restore then mirrors back. The facade does not forward this flag, so
     // those callers cannot opt in by accident. Do NOT "fix" :742 by opting in.
     bool pushPlanWindow = false,
-    // OI-NEW: the day a new user joined. Their first week runs from there: a day before it is no missed workout.
+    // OI-769: the day a new user joined. Their first week runs from there: a day before it is no missed workout.
     DateTime? joinedOn,
   }) async {
     final exerciseBox = _hive.exerciseBox;
@@ -356,6 +356,22 @@ class WorkoutScheduleReadService {
               'is_swapped': false,
               'original_date': null,
             },
+            source: WriteSource.planGenerator,
+          );
+        }
+      }
+    }
+
+    // OI-769: a sign-up that failed after its plan was written, tried again later in the week, may have left sessions
+    // before the start. Nobody missed them.
+    if (joinedOn != null) {
+      for (var i = 1; i <= 7; i++) {
+        final date = DateTime(monday.year, monday.month, monday.day - i);
+        final left = getScheduleRowForDate(date);
+        if (left?['workout_day_index'] is int && left?['status'] == 'planned') {
+          await WorkoutWriteService.instance.upsertScheduled(
+            date: date,
+            entry: _joinedLaterRow(date, phase),
             source: WriteSource.planGenerator,
           );
         }
@@ -791,15 +807,16 @@ class WorkoutScheduleReadService {
     );
   }
 
-  /// The sessions of variant A: week 1, and from week 3 (the same exercises) those that week 1 does not hold. Somebody
-  /// who joined on a Wednesday has no Monday session in their first week.
+  /// The sessions of variant A: week 1, and from week 3 (the same exercises) those of the days before the user joined.
+  /// Somebody who joined on a Wednesday has no Monday session in their first week. A session that was moved or replaced
+  /// has no stand-in.
   List<Map<String, dynamic>> _variantAWeek() {
     final week1 = getWeek(1);
-    final held = {for (final r in week1) r['workout_day_index']};
+    final before = {for (final r in week1) if (r['reason'] == 'pre_onboarding') r['day_of_week']};
     return [
       ...week1,
       for (final r in getWeek(3))
-        if (r['workout_day_index'] is int && !held.contains(r['workout_day_index'])) r,
+        if (before.contains(r['day_of_week'])) r,
     ];
   }
 
@@ -2087,12 +2104,17 @@ class WorkoutScheduleReadService {
           .toList();
     }
 
-    // Legacy fallback — 28-day calendar bucketing from the earliest row.
-    final earliest = sorted.first.$1;
+    // Legacy fallback — 28-day calendar bucketing from the earliest row. Every plan begins on a Monday, so a workout on
+    // the weekend before the first one (OI-769) does not begin the count: from there the phase would run into a second
+    // window, and the reconciler would raise the phase for good. Restored rows carry no stamp and come here.
+    final first = sorted.first.$1;
+    final monday = DateTime(first.year, first.month, first.day + (8 - first.weekday) % 7);
+    final hasMonday = sorted.any((r) => DateTime(r.$1.year, r.$1.month, r.$1.day) == monday);
+    final earliest = hasMonday ? monday : first;
     final byBucket = <int, List<Map<String, dynamic>>>{};
     final boundsByBucket = <int, (DateTime, DateTime)>{};
     for (final (date, map) in sorted) {
-      final idx = date.difference(earliest).inDays ~/ 28;
+      final idx = date.isBefore(earliest) ? 0 : date.difference(earliest).inDays ~/ 28;
       (byBucket[idx] ??= []).add(map);
       final bounds = boundsByBucket[idx];
       // rows are date-ascending → first seen is the min, last seen the max.

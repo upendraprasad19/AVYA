@@ -12,11 +12,11 @@ sot_registry_entry: scheduled_workouts_mutations
 writers:
   - { file: lib/features/onboarding/providers/onboarding_provider.dart, method: "OnboardingNotifier.resolveStartDate", line: 275 }
   - { file: lib/core/services/workout_schedule_read_service.dart, method: "generateAndSchedule", line: 179 }
-  - { file: lib/core/services/workout_schedule_read_service.dart, method: "firstPlanStart", line: 2483 }
+  - { file: lib/core/services/workout_schedule_read_service.dart, method: "firstPlanStart", line: 2505 }
 readers:
   - { file: lib/core/utils/calendar_day_status.dart, method_or_widget: "calendarDayStatusOf (the week strip)", line: 43 }
   - { file: lib/core/utils/schedule_day_eligibility.dart, method_or_widget: "classifyScheduleDay (completion rate, streak, coach)", line: 41 }
-  - { file: lib/features/home/providers/home_provider.dart, method_or_widget: "nextSessionProvider, AiInsightNotifier", line: 687 }
+  - { file: lib/features/home/providers/home_provider.dart, method_or_widget: "nextSessionProvider, AiInsightNotifier", line: 689 }
 hive_key_prefix: "workoutBox schedule_, userBox plan_start_date"
 hive_key_formula: "schedule_${formatDateKey(date)}"
 sync_methods: [syncWorkoutData]
@@ -51,7 +51,7 @@ touched_layers_checked:
   - { tier: 11, name: external_services, status: not_applicable, evidence: "none." }
   - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the row's shape is the one generateAndScheduleFromDate has written since 2026-05-01." }
 impact_analysis: >
-  Nobody begins with missed workouts or in the plan's second week. The phase of a weekend joiner ends a week later than it did. Later phases are written as before.
+  Nobody begins with missed workouts or in the plan's second week. The phase of a weekend joiner ends a week later than it did. Later phases are written as before. For every account: the count of past phases in rows without a phase begins on a Monday that has one, so a workout on the weekend before it no longer makes one phase two.
 ---
 
 # The first week of a new user
@@ -97,3 +97,22 @@ After the first plan review, thirteen more (25 green tests without a break):
 | Home does not get the next session | 1 |
 | Train does not say when it starts | 1 |
 | Train hides a session put on the day | 1 |
+
+Fourteen more after the second plan review (three test files, 27 tests; all green without a break). Two stayed green at first. For the Monday without a row there is a test now. The other has no effect: the writer itself never writes over a completed day.
+
+| Broken | Tests red |
+|---|---|
+| one row of the weekend makes every earlier day none | 1 |
+| six days before the plan, not seven | 2 |
+| the count begins at the weekend | 1 |
+| the weekend is dropped from the first window | 1 |
+| a Monday nobody has a row on | 1 |
+| week 3 stands in for a moved session too | 1 |
+| week 3 never stands in | 1 |
+| the first try stays | 1 |
+| the first try goes also where it was trained | 0 |
+| a day before the sign-up is planned | 1 |
+| Train says REST DAY before the plan | 1 |
+| the rest sheet opens before the plan | 1 |
+| the rest sheet never opens | 1 |
+| the next session at most two days ahead | 1 |
