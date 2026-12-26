@@ -103,7 +103,7 @@ Deno.test("the log without a suggestion: the coach is told that this is not 'the
   assertStringIncludes(text, "never tell of one from an earlier message as if it were still there");
   // Home shows none after an answer of today; the log always lists them.
   assertStringIncludes(text, "Home shows one a day");
-  assertStringIncludes(text, "or for another one, send them to their Captain's Log with these words: Profile, Reports, Captain's Log. Do not make up one of your own in its place, and do not repeat the numbers of the earlier one.");
+  assertStringIncludes(text, "or for another one of the app's when you were just talking about one (\"another suggestion?\", also right after they said NOT NOW), send them to their Captain's Log with these words: Profile, Reports, Captain's Log. Do not make up one of your own in its place, and do not repeat the numbers of the earlier one.");
   assertStringIncludes(text, "When they ask you to suggest something yourself (a dinner, an exercise, a warm-up), that is an ordinary question: answer it as always.");
   assertEquals(openSuggestionAddendumFor(log, (n) => n === "DISABLE_COACH_OPEN_SUGGESTION_RULE" ? "true" : undefined), "");
   // Neither key, or a log that says nothing: every prompt of today.
@@ -149,9 +149,9 @@ Deno.test("the text says who made it, where the card is, and what the coach must
       'Then say: "The card is on your Home screen. Your call."',
       "A health reason comes first: an illness, an injury, a medicine, pregnancy or breastfeeding, a diet from a doctor, skipping meals or other trouble with eating, or dizziness. For a change of calories, age under 18 is one too. Then do not recommend it.",
       "that it is a question for their doctor, and that they can tap NOT NOW on the card",
-      "- Otherwise, when they ask what the app suggests, whether there is a suggestion for them, or what to change in the very thing it is about, it is your answer, and you begin with it",
+      "- Otherwise, when they ask what the app suggests, whether there is a suggestion for them, or what you suggest for the very target or plan it would change (\"what do you suggest for my protein?\" while it is about the protein target) or what to change in it, it is your answer, and you begin with it",
       "do not say that you have too little data for it, and do not ask about their goal first",
-      '(which workouts are planned, "suggest me a dinner", another lift) answer as always and do not bring it up, not at the end either.',
+      '(which workouts are planned, "suggest me a dinner", which food has more protein, another lift) answer as always and do not bring it up, not at the end either.',
       'A yes right after you named it ("yes", "do it", "swap it", "move them", in any language) is a yes to the card and to nothing else: tell them to tap the card on Home. A yes to another question of your own is a yes to that one.',
       'Do not say "Your call."',
       "Do not call a tool for it",

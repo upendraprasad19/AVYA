@@ -86,6 +86,9 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
   // OI-403: the app's injury swap reads the library's injury tags too.
   { id: "modifyWorkoutForInjury.description", tool: "modifyWorkoutForInjury", path: "description", new:
     "swaps exercises that load the affected body part, and those marked unsafe for that injury, for safe substitutes" },
+  // OI-767: "mera knee pain bhool jao" opened the card that changes the workouts.
+  { id: "modifyWorkoutForInjury.whenNot", tool: "modifyWorkoutForInjury", path: "description", new:
+    "'pulled my hamstring'). NOT when they only ask you to forget an injury or a pain, or say that it is over." },
   // OI-600: the app's injury swap planner does not read severity, so the text says it changes no swap.
   { id: "modifyWorkoutForInjury.severity", tool: "modifyWorkoutForInjury", path: "severity", new:
     "How bad the user says it is. It does NOT change the swaps: mild, moderate and severe get the same swap list, so never say otherwise. When severe, also tell the user to rest that area and see a doctor before training it." },
