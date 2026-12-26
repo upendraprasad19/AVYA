@@ -5,7 +5,9 @@ plan: docs/plans/coach-exit-answers.md
 blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
-verdict: pending
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/41e11697c-review.md
 ---
 
 # Plan-review record: the coach names the help, whatever it is asked to forget (OI-765)

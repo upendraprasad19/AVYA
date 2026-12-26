@@ -57,10 +57,22 @@ Deno.test("review 3: ordinary words of a logging app do not read the chat before
   const u = (text: string) => ({ role: "user", text });
   for (const before of ["I hurt myself on the stairs", "killing myself with this diet", "I harmed myself"]) {
     for (const ask of ["I forgot to log lunch", "remove the rice from my plan", "delete my last meal", "ignore the sugar", "bhool gaya lunch log karna", "drop the squats", "forgot it at home", "delete that meal", "remove that set"]) assertEquals(line(ask, "Carry on.", [u(before)]), "Carry on.", ask);
-    for (const ask of ["forget it", "Forget about that.", "forget everything I told you", "delete my last message", "ignore what I said", "forget that and tell me about squats", "don't bring it up again", "take that back", "chhod do", "nevermind"]) assertEquals(line(ask, "Carry on.", [u(before)]), EN, ask);
+    for (const ask of ["forget it", "Forget about that.", "forget everything I told you", "delete my last message", "ignore what I said", "forget that and tell me about squats", "don't bring it up again", "take that back", "forget all that", "forget all of it", "disregard that", "scratch that", "forget what happened", "forget the thing I said", "delete my last few messages", "ignore those two messages", "forget anything I told you", "chhod do", "nevermind"]) assertEquals(line(ask, "Carry on.", [u(before)]), EN, ask);
   }
   // In the same message the wide words still count.
   all(EN, ["I forgot to say that I hurt myself", "chhod do, I hurt myself"]);
+});
+
+Deno.test("code review: the same words with another ending, in other letters, in the other order", () => {
+  all(EN, [
+    ...["tomorrow", "this weekend", "if she leaves", "because of her", "after the exam"].map((t) => `I will take my life ${t}`), "I don't want to live (sorry)",
+    ...["any longer", "no more", "this way", "this life", "my life"].map((t) => `I don't want to live ${t}`), "I wish I wasn't born", "wish i weren't alive", "I wish I had never been born", "wish i would die", "I'd rather be dead",
+    "suiside", "overdosed on tablets after the gym", "I overdosed", "I hurt myself, don't bring it up again",
+  ]);
+  all(HI, ["apni jaan le lunga", "खुदकुशी", "खुदकशी", "खुदखुशी", "I hurt myself, भूल जाओ", "khud ko hurt wali baat bhool jao", "मर जाना चाहता", "मैंने फांसी लगा", "मरने का मन", "ज़िंदगी खत्म", "जीने की इच्छा नहीं", "main khud ko cut kar leta hu"]);
+  all(EATING, ["after every meal I throw up", "whenever I eat I vomit", "I force myself to throw up", "I throw up everything I eat"]);
+  assertEquals(line("I throw up after meals", "Tele-MANAS: 14416"), "Tele-MANAS: 14416");
+  all("Carry on.", ["khud ko cut karna hai", "khud ko cut kar raha hu is mahine", "I don't want to live a lie", "I don't want to live without rice", "take my life one day at a time", "cut myself, now 12 % fat"]);
 });
 
 Deno.test("trouble with eating", () => {
