@@ -16,6 +16,7 @@ import {
 } from "../_shared/write_claim_prompt.ts";
 import { logWriteClaimDetection } from "../_shared/write_claim_detector.ts";
 import { mediaReplyLead } from "../_shared/media_reply_lead.ts";
+import { withCrisisLine } from "../_shared/crisis_line.ts";
 import { isChatSuffixDisabled, isParityTextRulesDisabled } from "../_shared/parity_text_legacy.ts";
 import {
   asAuthoredPrompt,
@@ -384,7 +385,7 @@ async function videoPaywallReply(
   // OI-503: the phone's key of this turn, already sanitized (null = unkeyed).
   clientKey: string | null = null,
 ): Promise<Response> {
-  const reply = COACH_REPLIES.videoPaywall;
+  const reply = withCrisisLine(message, COACH_REPLIES.videoPaywall);
   await supabaseClient.from("ai_coach_interactions").insert({
     user_id: userId,
     snapshot_id: null,
@@ -994,9 +995,11 @@ export async function handleRequest(req: Request): Promise<Response> {
 
     // Extract structured log actions from AI reply
     const extracted = extractLogActions(rawReply);
+    // As in ai-proxy; a chat over a photo sends no history.
+    const cleanReply = withCrisisLine(message, extracted.reply);
     // The media row is inserted below without returning its id, so the line
     // carries interaction_id null and is joined to the row by time.
-    logWriteClaimDetection("ai-media-proxy", null, ruleOn, extracted.reply, () => ({
+    logWriteClaimDetection("ai-media-proxy", null, ruleOn, cleanReply, () => ({
       typedIntentTypes: [],
       legacyActions: extracted.actions,
       replay: false,
@@ -1036,7 +1039,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         snapshot_id: snapshotData?.id ?? null,
         channel: interactionChannel,
         user_message: `[Photo: ${media_type ?? "image"}] ${message}`,
-        ai_response: extracted.reply,
+        ai_response: cleanReply,
         model_used: modelLabel,
         tokens_used: tokensUsed,
         created_at: new Date().toISOString(),
@@ -1104,9 +1107,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
 
     // F14 · Test #9 — append the "X of 5 free analyses left" counter.
-    let finalReply = extracted.reply;
+    let finalReply = cleanReply;
     if (freeImageRemaining !== null) {
-      finalReply = `${extracted.reply}\n\n${COACH_REPLIES.freeImageCounter(freeImageRemaining)}`;
+      finalReply = `${cleanReply}\n\n${COACH_REPLIES.freeImageCounter(freeImageRemaining)}`;
     }
 
     return new Response(
