@@ -21,8 +21,8 @@ The plan says "Farmers Carry · 40 meters". The box beside it says KM. Whoever t
 1. **One answer, `asksMetres(type)`** in `log_exercise_logic.dart`: true for `distance`. The conversion both ways and the sentence about the bound follow it; the label and the digits of each form stand in the same case ('distance'), and each form has a test that pins label and stored value together. `distanceBoxKm` reads a box, `metresBoxText` fills one, `distanceMaxMessage` words the bound.
 2. **The three forms** ask a `distance` exercise for whole metres (label M, six digits). A run (`cardio`) keeps MIN and KM.
 3. **Stored stays km.** 40 typed is 0.04 km. No row, column, push, restore or record changes.
-4. **The edit sheet** shows a stored 0.04 km as 40. A box nobody touched writes back what was stored, to the last digit, as every other box there does.
-5. **A plan in km is said in metres** ("2 km" becomes "2000 m") by `plannedRepsText`, on every screen that shows the plan, on the coach's template card, and to the coach. A bare number of a carry gets its unit the same way ("12 m"). Without it the walk would have the same fault the other way round: 2 read, 2 typed, 2 m stored.
+4. **The edit sheet** shows a stored 0.04 km as 40. A box nobody touched writes back what was stored, to the last digit, as every other box there does (an old row without its sets is summed to the metre first, as a run's always was).
+5. **A plan in km is said in metres** ("2 km" becomes "2000 m") by `plannedRepsText`, in Train, in the day's sheet, on the coach's cards (template, new plan, goal, hotel) and to the coach. A bare number of a carry gets its unit the same way ("12 m"). Without it the walk would have the same fault the other way round: 2 read, 2 typed, 2 m stored.
 6. **The template builder's row** said "40 meters reps" for a carry. A distance with a unit of its own stands without "reps" now.
 
 **Weighed and not taken**

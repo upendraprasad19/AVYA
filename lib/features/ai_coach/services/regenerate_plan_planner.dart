@@ -3,6 +3,8 @@ import '../../../core/utils/injury_vocab.dart';
 import '../../../core/utils/ist_date.dart';
 import '../../../core/services/seed_service.dart';
 import '../../../shared/repositories/plan_generator.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
+    show plannedRepsText;
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
@@ -353,7 +355,7 @@ class RegeneratePlanPlanner {
             for (final ex in workoutDay.exercises) {
               final repsOrDuration = ex.durationSeconds != null
                   ? '${ex.durationSeconds}s'
-                  : ex.reps;
+                  : plannedRepsText(ex.loggingType, ex.reps);
               displayExercises.add(RegeneratePlanExercise(
                 name: ex.exerciseName,
                 sets: ex.sets,

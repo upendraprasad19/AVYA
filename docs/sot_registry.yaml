@@ -18329,7 +18329,7 @@ concepts:
         line_range: 2233-2238
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 751-845
+        line_range: 754-848
         method: LogExerciseController.reopen
       - file: lib/features/train/screens/active_workout/exercise_card.dart
         line_range: 669-697
@@ -18351,28 +18351,28 @@ concepts:
         line_range: 1804-1819
         method: liveVolumeKg
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 751-845
+        line_range: 754-848
         method: LogExerciseController.log
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 880-905
+        line_range: 883-908
         method: undoRecordFor
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 911-923
+        line_range: 914-926
         method: visibleUndoRecord
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 934-967
+        line_range: 937-970
         method: logToastText
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 971-977
+        line_range: 974-980
         method: allExercisesLogged
       - file: lib/features/train/providers/train_provider.dart
         line_range: 1706-1737
         method: wouldSaveSet + saveableSetIndexes + hasSaveableSet
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 595-606
+        line_range: 598-609
         method: isFaded
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 981-1080
+        line_range: 984-1083
         method: workingSetCounts + workingProgress + finishGuard
 
   - concept: active_workout_exercise_order
@@ -25353,7 +25353,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 988-1076
+        line_range: 991-1079
         method: workingSetCounts / finishGuard
         semantic: count
         fields_read: [coachCount]

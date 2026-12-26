@@ -5,7 +5,9 @@ plan: docs/plans/carry-in-metres.md
 blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
-verdict: pending
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/95a7923d6-review.md
 ---
 
 # Plan-review record: a carry is asked for in metres
@@ -23,3 +25,5 @@ verdict: pending
 - P2-1, the coach's half stood under a number the tree did not have: OI-765 is PR 681, merged and live since; the tool stores km as before.
 - P3-1, the same exercise picked again as another type kept a km text under metres: true, the boxes are rebuilt. P3-2, the coach's template card and the unused day card showed km: they ask the same function. P3-3: a km anywhere in the text is converted, a speed is not. P3-4: the chat's draft card says "40 m". P3-5: the four sentences corrected. P3-6: taken, a bare number of a carry is "12 m". P3-7: guarded. P3-8: left, the stored value is written back as it was.
 - Its seven breaks: a test for each.
+
+**Code review** (at 95a7923d6; 0 P0, 0 P1, 1 P2, 5 P3): every finding answered, see `docs/reviews/95a7923d6-review.md`. Accepted by the author under the founder's delegation.

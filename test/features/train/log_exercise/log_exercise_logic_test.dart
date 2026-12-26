@@ -69,7 +69,14 @@ void main() {
       expect(t('1.005 km'), '1005 m');
       expect(t('2 km - 3 km'), '2000 m - 3000 m');
       expect(t('Walk 2 km'), 'Walk 2000 m');
-      for (final speed in ['5 km/h for 2 min', '5 km / h', '5 km per hour', '5 kmph']) {
+      expect(t('2 to 3 km'), '2000 to 3000 m');
+      expect(t('2 km per side'), '2000 m per side');
+      expect(t('1 km/side'), '1000 m/side');
+      // A number written in another way is left whole, never cut in two.
+      for (final odd in ['1000 km', '1,5 km', '1,000 km']) {
+        expect(t(odd), odd);
+      }
+      for (final speed in ['5 km/h for 2 min', '5 km / h', '5 km per hour', '5 kmph', '0.2 km/min']) {
         expect(t(speed), speed);
       }
       expect(t('2 km', 'cardio'), '2 km', reason: 'a run has a km box');

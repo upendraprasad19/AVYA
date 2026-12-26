@@ -236,9 +236,11 @@ String distanceMaxMessage(String? type) =>
   return (type: t, reps: reps);
 }
 
-/// "2 km", "1.5-3 km" in a plan's text; not a speed ("5 km/h", "5 km per hour").
+/// "2 km", "1.5-3 km", "2 to 3 km" in a plan's text; not a speed ("5 km/h",
+/// "5 km per hour"). A number written in another way ("1,5", "1000") is left
+/// as it stands.
 final RegExp _plannedKm = RegExp(
-    r'(\d{1,3}(?:\.\d+)?)(?:\s*[-\u2013]\s*(\d{1,3}(?:\.\d+)?))?\s*km\b(?!\s*(?:/|per\b))',
+    r'(^|[^\d.,])(\d{1,3}(?:\.\d+)?)(?:\s*([-\u2013]|\bto\b)\s*(\d{1,3}(?:\.\d+)?))?\s*km\b(?!\s*(?:/|per\b)\s*(?:h|min))',
     caseSensitive: false);
 
 /// Planned [reps] with the unit a time has: "45 sec" for a hold, "10 min" for
@@ -250,8 +252,9 @@ String plannedRepsText(String? type, String reps) {
   if (asksMetres(type) && _plannedKm.hasMatch(reps)) {
     return reps.replaceAllMapped(_plannedKm, (m) {
       String metres(String n) => '${(double.parse(n) * 1000).round()}';
-      final to = m[2];
-      return '${metres(m[1]!)}${to == null ? '' : '-${metres(to)}'} m';
+      final to = m[4];
+      final between = m[3]?.toLowerCase() == 'to' ? ' to ' : '-';
+      return '${m[1]}${metres(m[2]!)}${to == null ? '' : '$between${metres(to)}'} m';
     });
   }
   final unit = switch (type) {

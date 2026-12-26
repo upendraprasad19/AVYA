@@ -50,7 +50,8 @@ class _CustomTemplateDiffState extends State<CustomTemplateDiff> {
         final seconds = ex['durationSeconds'];
         // Only these are said another way for another type.
         final timed = seconds is num && seconds > 0;
-        if (!timed && !'${ex['reps']}'.toLowerCase().contains('km')) continue;
+        final reps = '${ex['reps'] ?? ''}'.toLowerCase();
+        if (!timed && !reps.contains('km') && reps.contains(RegExp('[a-z]'))) continue;
         types.putIfAbsent(
             _keyOf(ex),
             () => WorkoutRepository.templateExerciseTypeOf(
@@ -248,7 +249,7 @@ class _DayExpansionTile extends StatelessWidget {
     final volumeLabel = isTime
         ? '$sets \u00d7 ${planned.reps}${planned.type == 'cardio' ? ' min' : 's'}'
         : (planned.reps.isNotEmpty
-            ? '$sets \u00d7 ${planned.type == 'distance' ? plannedRepsText(planned.type, planned.reps) : planned.reps}'
+            ? '$sets \u00d7 ${plannedRepsText(planned.type, planned.reps)}'
             : '$sets sets');
 
     return Padding(

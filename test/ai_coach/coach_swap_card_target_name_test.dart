@@ -216,12 +216,23 @@ void main() {
     await tester.runAsync(() => tearDownHiveForTests(dir));
   });
 
+  test('the plan and hotel cards say a set by the same rule (presence: their '
+      'rows come from the plan generator)', () {
+    for (final f in ['hotel_workout', 'regenerate_plan']) {
+      expect(
+          File('lib/features/ai_coach/services/${f}_planner.dart')
+              .readAsStringSync(),
+          contains(': plannedRepsText(ex.loggingType, ex.reps);'),
+          reason: f);
+    }
+  });
+
   // OI-759: the card says what will be stored: seconds of a hold, minutes of a
   // cardio exercise, reps for the rest even when seconds came with them.
   testWidgets('the template card shows the time a hold is planned for', (tester) async {
     final dir = (await tester.runAsync(() async {
       final d = await _seed();
-      for (final (id, name, type) in [('L_p', 'Plank', 'timed'), ('L_r', 'Rowing Machine', 'cardio'), ('L_c', 'Curl', 'weight_reps'), ('L_d', 'Sled Drag', 'distance')]) {
+      for (final (id, name, type) in [('L_p', 'Plank', 'timed'), ('L_r', 'Rowing Machine', 'cardio'), ('L_c', 'Curl', 'weight_reps'), ('L_d', 'Sled Drag', 'distance'), ('L_y', 'Yoke Walk', 'distance'), ('L_h', 'Hollow Hold', 'timed')]) {
         await HiveService.instance.exerciseBox.put(id, <String, dynamic>{'id': id, 'name': name, 'logging_type': type});
       }
       return d;
@@ -241,7 +252,7 @@ void main() {
                 'dayName': 'A',
                 'exercises': [
                   ex('Plank', reps: '10', secs: 45), ex('Rowing Machine', secs: 90), ex('Curl', reps: '12', secs: 40),
-                  ex('Nobody Knows', secs: 20), ex('Curl'), ex('Sled Drag', reps: '2 km'),
+                  ex('Nobody Knows', secs: 20), ex('Curl'), ex('Sled Drag', reps: '2 km'), ex('Yoke Walk', reps: '15'), ex('Hollow Hold', reps: '25'),
                 ],
               },
             ],
@@ -250,7 +261,7 @@ void main() {
           previewSummary: 'Mix',
           createdAt: DateTime.now(),
         )));
-    for (final line in ['3 \u00d7 45s', '3 \u00d7 2 min', '3 \u00d7 12', '3 \u00d7 20s', '3 sets', '3 \u00d7 2000 m']) {
+    for (final line in ['3 \u00d7 45s', '3 \u00d7 2 min', '3 \u00d7 12', '3 \u00d7 20s', '3 sets', '3 \u00d7 2000 m', '3 \u00d7 15 m', '3 \u00d7 25 sec']) {
       expect(find.textContaining(line, findRichText: true), findsOneWidget, reason: line);
     }
     await tester.runAsync(() => tearDownHiveForTests(dir));

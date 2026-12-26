@@ -10,7 +10,7 @@ symptom: >
 concept: The unit of a set's distance box, the same in Train's card, the edit sheet and the coach's sheet.
 sot_registry_entry: train_number_field_bounds
 writers:
-  - { file: lib/features/train/screens/active_workout/exercise_card.dart, method: "_valuesOf: the box's text into SetInputValues.distanceKm", line: 856 }
+  - { file: lib/features/train/screens/active_workout/exercise_card.dart, method: "_valuesOf: the box's text into SetInputValues.distanceKm", line: 859 }
   - { file: lib/features/train/widgets/edit_workout_log_sheet.dart, method: "editSheetUpdatesFor: a changed box into distance_km", line: 1114 }
   - { file: lib/features/ai_coach/widgets/log_workout_sheet.dart, method: "_ExerciseCapture.payload: distanceKm of the log_set intent", line: 203 }
 readers:
@@ -61,3 +61,5 @@ See the front matter and `docs/plans/carry-in-metres.md`.
 **Breaks on GitHub, each applied alone: 30.** 28 reddened a test at once: the rule off or on for a run; no division; rounding down; a 0 shown; each label, each number of digits, each conversion and each refill of the three forms; the planned text on each screen; the coach's sentence. Two stayed green and have their assertion now, run again and red: the older card's bound read in km (its test typed 40), and the digits of the edit sheet's box for an old row. The first plan review named four more; three had no test: the number in the metres sentences, a decimal typed into the coach's box, five digits per set in the edit sheet.
 
 **After the second plan review.** The same exercise picked again as another type rebuilds the card's boxes: a "2" typed as km was read as 2 metres. The coach's template card and the chat's draft card say a distance as Train does. A km anywhere in the text is converted, a speed is not; a bare number of a carry is "12 m". Its seven breaks that no test noticed have a test each; they and nine for the new parts run on GitHub, each alone.
+
+After the code review: 8 more on GitHub (the edit sheet divides a run too; a number cut in two; a speed; "per side"; "2 to 3"; the bare number on the template card), each caught.

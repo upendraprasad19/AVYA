@@ -132,6 +132,38 @@ void main() {
     expect([set['distance_km'], set['weight_kg']], [1.5, 24]);
   });
 
+  testWidgets('OI-760: a run keeps its km, with its sets and without', (tester) async {
+    await ensureHive(tester);
+    await _seed(tester, [('Rowing Machine', 'cardio', _rowing)]);
+    await _pumpSheet(tester);
+    expect(find.text('DIST (M)'), findsNothing);
+    await tester.enterText(_fieldWith('5'), '5.5');
+    await tester.pump();
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    expect(((_stored('Rowing Machine')['sets'] as List).single as Map)['distance_km'], 5.5);
+
+    final key = WorkoutWriteService.exlogKey(_day, 'Rowing Machine');
+    await tester.runAsync(() async {
+      await HiveService.instance.workoutBox.clear();
+      await HiveService.instance.workoutBox.put(key, {
+        'exercise_name': 'Rowing Machine',
+        'date': '2026-10-20',
+        'logging_type': 'cardio',
+        'set_number': 1,
+        'duration_seconds': 750,
+        'distance_km': 5.0,
+      });
+      await HiveService.instance.workoutBox
+          .put('exercise_log_index_2026-10-20', [key]);
+    });
+    await tester.pumpWidget(const SizedBox());
+    await _pumpSheet(tester);
+    await tester.enterText(_fieldWith('5'), '6.25');
+    await tester.pump();
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    expect(_stored('Rowing Machine')['distance_km'], 6.25);
+  });
+
   testWidgets('OI-760: one carry of two refused: said in metres', (tester) async {
     await ensureHive(tester);
     await _seed(tester, [
