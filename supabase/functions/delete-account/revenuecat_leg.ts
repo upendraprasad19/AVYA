@@ -74,7 +74,7 @@ function failWith(uid: string, deps: PlayDeleteDeps) {
   return async (status: string, context: Record<string, unknown>): Promise<PlayDeleteResult> => {
     try {
       await deps.alert(
-        "Account deleted with a Google Play subscription that may still bill: cancel it in RevenueCat / Play Console by hand",
+        "An account deletion met a Google Play subscription that may still bill: cancel it in RevenueCat / Play Console by hand",
         { user_id: uid, status, ...context },
       );
     } catch (_) {

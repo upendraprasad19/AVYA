@@ -5979,19 +5979,6 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 
 **Done when.** The founder decides; if yes, the one-argument change plus a source pin and a mutation, and the `supabase/functions/CLAUDE.md` prediction paragraph names the rule.
 
-## OI-431 — delete-account: a re-send after a gateway error meets a 401 because the account is already gone, which hides the first success (OI-414 census)
-
-- **Status**: OPEN
-- **Blocked on**: the Edge Function deploy go (CLAUDE.md 4.3) and the choice below; the code and tests are agent work (OI-414 closure ledger: `blocked_on_user`).
-- **Verified**: 2026-10-25 - by reading (OI-414 census, self-attested): `lib/features/profile/screens/delete_account_screen.dart:81` sends `delete-account` through `callFunction`; `supabase/functions/delete-account/index.ts:134-140` answers 401 `unauthenticated` when `getUser(token)` fails, and `:373` deletes the auth user, so a re-send after the first send already deleted the account meets that 401; `:151-187` meters the call (`delete_account`, hourly bucket) and fails OPEN. NOT observed live; the first-send-succeeded-then-gateway-error ordering cannot be forced from a device.
-- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `oi414-promo-no-gateway-retry`
-
-**The defect.** If the gateway answers 502/503/504 after `delete-account` finished (account and data gone), the wrapper sends the call again. The token no longer belongs to a user, so the second send gets a 401, and the screen reports "Couldn't delete account" for an erasure that has in fact completed (DPDP section 17 flow). The user may retry or contact support about a deletion that happened.
-
-**Fix shape.** On the client: pass `spendsQuotaPerCall: true` (or a dedicated switch) so the call is sent once, and on a gateway error confirm the outcome by asking the auth server whether the session is still valid (a user-not-found or 401 from `getUser` means the account is gone: treat as success and sign out). On the server alternatively: answer a 401 caused by a deleted user with the success body (needs care: it must not turn into an unauthenticated oracle).
-
-**Done when.** A behavioural test that a gateway error followed by a "no such user" answer ends in the signed-out success state, and one that a gateway error with a still-valid session shows the error state; the Edge Function change (if chosen) is deployed with the founder's go and boot-verified.
-
 ## OI-432 — weekly-report: a re-send after a gateway error meets 403 NOT_PRO or spends after generation, so a free user's only report becomes a paywall (OI-414 census)
 
 - **Status**: OPEN
@@ -7966,17 +7953,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
 - **Tier**: L (Edge Function)
 
-## OI-753 — A refused account deletion has already erased the user's files, and nobody hears of it
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-25, by reading `supabase/functions/delete-account/index.ts` and `delete_account_screen.dart`; live, three test accounts were refused (OI-752) and no table shows it
-- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `delete-account-with-meals`
-- **Found**: OI-752
-- **What happens**: the function cancels the subscriptions, unsubscribes the push and erases every file of the user (progress photos, avatar, banner, chat media, food photos) BEFORE it asks the sign-in service to delete the account. When that last step is refused, the account stays without its photos. And the refusal is silent: the server writes a log line only (`auth delete failed`), the app shows "Couldn't delete account" without an error report, and `account_deletion_log` is written after a success alone. Every try also counts against the five an hour (`consume_quota`, `delete_account`), so whoever tries again soon reads "Too many attempts". Between 23 November and 25 December nobody could have noticed OI-752.
-- **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
-- **Tier**: L (Edge Function)
-
 ## OI-758 — The sign-up name refuses a name in Hindi letters and says 'Letters only'
 
 - **Status**: OPEN
@@ -8020,3 +7996,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: `SwapService.swapExerciseInDay` gives the new row `original['reps']` whatever the two exercises are logged by. A plank planned for 45 seconds, swapped for a push-up, becomes 45 reps; a push-up of 10 swapped for a plank becomes a hold of 10 seconds. The rest already looks at the kind of the row (OI-456), the reps do not. The session's own swap (`train_provider.dart`) is to be read for the same.
 - **Fix**: when the two types count different things, the new exercise's `default_reps`, else a neutral default of its type.
 - **Tier**: M
+
+## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log, and a second phone or an app killed midway keeps a session of nobody
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by reading the function, the two tables' writers and the delete screen
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `delete-account-refusal-heard`
+- **Found**: the two deep reviews of `docs/plans/delete-account-refusal-heard.md`
+- **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) An app that is killed between the server's answer and the clearing of the phone, and a second phone of the same account, keep a session of a user who no longer exists: `user_not_found` is understood in the delete screen only.
+- **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch. (2) Understand `user_not_found` where the app refreshes its token: clear the device and sign out.
+- **Tier**: L (auth, a cron job)

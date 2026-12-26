@@ -1052,6 +1052,10 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - **R1** (`reminderTimeCandidateProvider`, `enable_reminder_time`, `ReminderTimeFlag`): the card. It changes the usual training time and names no reminder time: that rule is the server's (`workout_reminder_open`).
 - **mutant** (`scripts/run_mutants*.dart`, `mutants.yml`): one deliberate break of the code, given as `from` and `to` text, made to see whether a test notices. **caught** = a counted test failed twice; **survived** = none did. The **control** is the run with only a comment added to the same files: a test that fails there reacts to any edit and is not **counted**. Not a "mutation" of a Hive or Postgres row.
 
+### A deletion that did not happen (OI-753, 2026-12-26, diagnose `c753b1`)
+
+- **`account_delete_refused`** (`alerts.source`): an account deletion the user confirmed and that needs somebody. Its `how`: **refused** = the sign-in service said no and knows the user; **fault** = anything else, or nobody can say; **not_finished** = no end after 140 seconds; **left_behind** = the account is gone, a subscription or files may not be.
+
 ## 10. Cross-references
 
 - **`docs/architecture/sync.md`** + **`docs/sot_registry.yaml`** — Source of Truth rules (NON-NEGOTIABLE), Hive field-name contract, sync fan-out contract, restore-completeness.

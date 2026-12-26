@@ -9234,6 +9234,34 @@ but the fallback should stay as the safety net it already is).
 - **Tier**: L (an Edge Function; `platform` by its path) and a parity fixture.
 - **Outcome**: closed 2026-12-26: `i-see-you-callout` v28 is live since 08:14 IST with the port of the app's rule (`_shared/sleep_row.ts`), on the founder's go (diagnose `c727e4`). No stored row was outside the rule.
 
+## OI-431 — delete-account: a re-send after a gateway error meets a 401 because the account is already gone, which hides the first success (OI-414 census)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Closed**: 2026-12-26 on branch `delete-account-refusal-heard` (diagnose `c753b1`): the app asks the sign-in service who it is; `user_not_found` means the deletion went through. A browser can read the header that names the error's version (live, `access-control-expose-headers`, 2026-12-26). Test: `test/features/profile/account_deletion_test.dart`.
+- **Verified**: 2026-10-25 - by reading (OI-414 census, self-attested): `lib/features/profile/screens/delete_account_screen.dart:81` sends `delete-account` through `callFunction`; `supabase/functions/delete-account/index.ts:134-140` answers 401 `unauthenticated` when `getUser(token)` fails, and `:373` deletes the auth user, so a re-send after the first send already deleted the account meets that 401; `:151-187` meters the call (`delete_account`, hourly bucket) and fails OPEN. NOT observed live; the first-send-succeeded-then-gateway-error ordering cannot be forced from a device.
+- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `oi414-promo-no-gateway-retry`
+
+**The defect.** If the gateway answers 502/503/504 after `delete-account` finished (account and data gone), the wrapper sends the call again. The token no longer belongs to a user, so the second send gets a 401, and the screen reports "Couldn't delete account" for an erasure that has in fact completed (DPDP section 17 flow). The user may retry or contact support about a deletion that happened.
+
+**Fix shape.** On the client: pass `spendsQuotaPerCall: true` (or a dedicated switch) so the call is sent once, and on a gateway error confirm the outcome by asking the auth server whether the session is still valid (a user-not-found or 401 from `getUser` means the account is gone: treat as success and sign out). On the server alternatively: answer a 401 caused by a deleted user with the success body (needs care: it must not turn into an unauthenticated oracle).
+
+**Done when.** A behavioural test that a gateway error followed by a "no such user" answer ends in the signed-out success state, and one that a gateway error with a still-valid session shows the error state; the Edge Function change (if chosen) is deployed with the founder's go and boot-verified.
+
+- **Outcome**: closed 2026-12-26 on branch `delete-account-refusal-heard` (diagnose `c753b1`), on the phone alone: after any failure the app asks the sign-in service who it is, and `user_not_found` (tried on GoTrue v2.195.0: 403 for a deleted user's own token) counts as deleted: the device is cleared, the user signed out. The call was already sent only once (unless `disable_gentle_function_retry` is set). Test `test/features/profile/account_deletion_test.dart`. Left: a try more than an hour after a deletion that went through still reads "Your session expired", because its token is too old to ask.
+
+## OI-753 — A refused account deletion has already erased the user's files, and nobody hears of it
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Closed**: 2026-12-26 on branch `delete-account-refusal-heard` (diagnose `c753b1`): a refusal, a fault, a deletion that does not end and files or a subscription left behind each write a critical alert; the app says what is known, with an address, and reports it. The order stays files first (weighed in the plan, section 3). Live with the next deploy of `delete-account`. Tests: `supabase/functions/delete-account/refused_test.ts`, `test/features/profile/account_deletion_test.dart`.
+- **Verified**: 2026-12-25, by reading `supabase/functions/delete-account/index.ts` and `delete_account_screen.dart`; live, three test accounts were refused (OI-752) and no table shows it
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `delete-account-with-meals`
+- **Found**: OI-752
+- **What happens**: the function cancels the subscriptions, unsubscribes the push and erases every file of the user (progress photos, avatar, banner, chat media, food photos) BEFORE it asks the sign-in service to delete the account. When that last step is refused, the account stays without its photos. And the refusal is silent: the server writes a log line only (`auth delete failed`), the app shows "Couldn't delete account" without an error report, and `account_deletion_log` is written after a success alone. Every try also counts against the five an hour (`consume_quota`, `delete_account`), so whoever tries again soon reads "Too many attempts". Between 23 November and 25 December nobody could have noticed OI-752.
+- **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
+- **Tier**: L (Edge Function)
+
 ## OI-760 — A carry is planned in metres and asked for in kilometres: 40 typed for 40 m is stored as 40 km
 
 - **Status**: CLOSED (2026-12-26, branch `carry-in-metres`, diagnose `docs/diagnoses/2026-12-26-carry-asked-in-km-c76a0d.md`)

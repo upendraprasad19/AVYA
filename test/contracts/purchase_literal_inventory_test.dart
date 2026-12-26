@@ -57,7 +57,9 @@ const Map<String, int> kExpected = {
   'lib/features/nutrition/widgets/diet_supplements_section.dart': 1,
   'lib/features/profile/models/referrer_summary.dart': 1,
   'lib/features/profile/providers/profile_completeness_provider.dart': 1,
-  'lib/features/profile/screens/delete_account_screen.dart': 2,
+  // OI-753: the case "Couldn't cancel your subscription" is gone (the server
+  // has not sent it since a2c8e6).
+  'lib/features/profile/screens/delete_account_screen.dart': 1,
   'lib/features/profile/screens/notification_settings_screen.dart': 1,
   'lib/features/profile/screens/profile/profile_content.dart': 2,
   'lib/features/profile/screens/profile/screen.dart': 1,
