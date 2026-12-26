@@ -42,8 +42,8 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('gate37_');
     addTearDown(() => dir.deleteSync(recursive: true));
     final gate = File('scripts/check_no_raw_google_fonts.dart').absolute.path;
-    int run(String source) {
-      File('${dir.path}/lib/core/theme/typography.dart')
+    int run(String source, {String at = 'lib/core/theme/typography.dart'}) {
+      File('${dir.path}/$at')
         ..createSync(recursive: true)
         ..writeAsStringSync(source);
       return runSpawn('dart', [gate],
@@ -56,6 +56,9 @@ void main() {
     expect(run("const a = TextStyle(fontFamily: 'DM Sans');"), 0);
     expect(run("import 'package:google_fonts/google_fonts.dart';"), 1);
     expect(run("final a = GoogleFonts\n    .getFont('Fraunces');"), 1);
+    // Everywhere under lib/, not in the theme's folder alone.
+    expect(run("const a = TextStyle(fontFamily: 'DM Sans');"), 0);
+    expect(run('final a = GoogleFonts.inter();', at: 'lib/features/home/widgets/x.dart'), 1);
   });
 
   test('Gate 37 — nothing under lib/ names the google_fonts package',

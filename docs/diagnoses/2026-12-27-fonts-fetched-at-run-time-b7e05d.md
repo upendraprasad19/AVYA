@@ -13,7 +13,7 @@ writers:
   - { file: lib/core/theme/typography.dart, method: "AppTypography._dmSans", line: 57 }
   - { file: pubspec.yaml, method: "fonts", line: 142 }
 readers:
-  - { file: lib/core/theme/app_theme.dart, method_or_widget: "AppTheme.dark", line: 19 }
+  - { file: lib/core/theme/app_theme.dart, method_or_widget: "AppTheme.dark", line: 18 }
 hive_key_prefix: "none"
 hive_key_formula: "none"
 sync_methods: []
@@ -94,3 +94,5 @@ After the first plan review (four test files, 24 tests, green without a break):
 An extra hundredth of a point of width, added against rounding, stayed green when taken out; 2,196 widths with the real letters broke no word without it, so it is gone.
 
 After the second plan review (two test files), each one test red: two lines on Home's card; no least size; the shrinking a point too late; the size before the layout without the shrinking.
+
+After the code review, eight in a copy (two test files, 13 tests, green without a break), each one test red: Fraunces styles that name DM Sans; the mono without its spacing; DM Sans without its weight; no tabular figures asked for; a gate that reads `lib/core` only; three lines for a session of the week; three lines on Home with large text; the cache rule on another folder. The first five and the last left everything green before.

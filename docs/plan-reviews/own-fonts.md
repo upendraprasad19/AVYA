@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/68d399e42-review.md
 ---
 
 # Plan-review record: the app's fonts are in the app

@@ -3,6 +3,7 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/tap_scale.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_whole_words.dart';
 
@@ -248,7 +249,7 @@ class _HeroCard extends StatelessWidget {
               WardWholeWords(
                 child: Text(
                   workoutName,
-                  maxLines: 3,
+                  maxLines: textRoomIsTight(context) ? 4 : 3,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.titleL.copyWith(
                     fontSize: 24,

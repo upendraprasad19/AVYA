@@ -3,6 +3,7 @@
 // had a family of one weight, so a bold set with copyWith was a smeared regular.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -13,8 +14,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/theme/app_licences.dart';
 import 'package:icanbefitter/core/theme/app_theme.dart';
+import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/features/home/widgets/today_workout_card.dart';
+import 'package:icanbefitter/features/train/widgets/day_swap_row_trailing.dart';
 import 'package:yaml/yaml.dart';
 
 typedef _Face = ({String asset, int weight, bool italic});
@@ -95,6 +99,65 @@ void main() {
     }
   });
 
+  test('the styles are the ones of the design', () {
+    String line(TextStyle s) => [
+          s.fontFamily,
+          s.fontSize,
+          s.fontWeight!.value,
+          s.letterSpacing,
+          if (s.fontStyle != null) s.fontStyle!.name,
+          if (s.fontFeatures != null) s.fontFeatures!.map((f) => f.feature).join(),
+          if (s.height != null) 'height ${s.height}',
+          s.color == AppColors.textPrimary
+              ? 'text'
+              : s.color == AppColors.textMute
+                  ? 'mute'
+                  : s.color == AppColors.accent
+                      ? 'accent'
+                      : '${s.color}',
+        ].join(' ');
+    expect({
+      'display': line(AppTypography.display),
+      'h1': line(AppTypography.h1),
+      'h2': line(AppTypography.h2),
+      'h3': line(AppTypography.h3),
+      'body': line(AppTypography.body),
+      'bodySm': line(AppTypography.bodySm),
+      'mono': line(AppTypography.mono),
+      'monoXs': line(AppTypography.monoXs),
+      'numeric': line(AppTypography.numeric),
+      'buttonLabel': line(AppTypography.buttonLabel),
+      'displayItalicAccent': line(AppTypography.displayItalicAccent),
+      'titleM': line(AppTypography.titleM),
+      'titleS': line(AppTypography.titleS),
+      'bodyL': line(AppTypography.bodyL),
+      'bodyM': line(AppTypography.bodyM),
+    }, {
+      'display': 'Fraunces 44.0 500 -1.2 tnum text',
+      'h1': 'Fraunces 30.0 500 -0.5 tnum text',
+      'h2': 'Fraunces 22.0 600 -0.3 tnum text',
+      'h3': 'Fraunces 16.0 600 -0.2 tnum text',
+      'body': 'DM Sans 14.0 400 0.0 text',
+      'bodySm': 'DM Sans 12.0 400 0.0 text',
+      'mono': 'JetBrains Mono 10.0 600 2.0 mute',
+      'monoXs': 'JetBrains Mono 9.0 600 2.0 mute',
+      'numeric': 'Fraunces 54.0 700 -1.5 tnum text',
+      'buttonLabel': 'Fraunces 12.0 600 2.5 tnum text',
+      'displayItalicAccent': 'Fraunces 44.0 500 -1.2 italic tnum accent',
+      'titleM': 'Fraunces 18.0 600 -0.2 tnum text',
+      'titleS': 'DM Sans 15.0 600 0.0 text',
+      'bodyL': 'DM Sans 15.0 400 0.0 text',
+      'bodyM': 'DM Sans 13.0 400 0.0 text',
+    });
+  });
+
+  test('the web server lets the browser keep the files', () {
+    final headers = ((jsonDecode(File('vercel.json').readAsStringSync()) as Map)['headers'] as List).cast<Map>();
+    final fonts = headers.singleWhere(
+        (h) => RegExp('^${h['source']}\$').hasMatch('/assets/${declared.values.first.first.asset}'));
+    expect(((fonts['headers'] as List).single as Map).values, ['Cache-Control', 'public, max-age=2592000']);
+  });
+
   test('each file is what the list says it is', () {
     for (final entry in declared.entries) {
       for (final face in entry.value) {
@@ -159,6 +222,52 @@ void main() {
       ));
       expect(tester.takeException(), isNull);
       expect(tester.renderObject<RenderParagraph>(find.text(name)).didExceedMaxLines, isFalse, reason: name);
+    }
+  });
+
+  testWidgets('and on a phone 320 wide with large text', (tester) async {
+    await loadFonts(tester);
+    for (final name in ['FULL BODY + CORE', 'UPPER BODY POWER', 'SHOULDERS & ARMS', 'ACTIVE RECOVERY']) {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(320, 700), textScaler: TextScaler.linear(1.3)),
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: 276, child: TodayWorkoutCard(workoutName: name, onStart: () {})),
+            ),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull, reason: name);
+      expect(tester.renderObject<RenderParagraph>(find.text(name)).didExceedMaxLines, isFalse, reason: name);
+    }
+  });
+
+  testWidgets("a name of the week's list fits its row of 48, up to the text size at which the row grows",
+      (tester) async {
+    await loadFonts(tester);
+    // The largest text for which `textRoomIsTight` is still false.
+    for (final (width, scale) in [(360.0, 1.33), (320.0, 1.18), (360.0, 1.0)]) {
+      late bool tight;
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: Size(width, 700), textScaler: TextScaler.linear(scale)),
+          child: Builder(builder: (context) {
+            tight = textRoomIsTight(context);
+            return Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 90,
+                child: DaySwapNameCell(
+                    name: 'FULL BODY + CORE AND SHOULDERS & ARMS', style: AppTypography.h3.copyWith(fontSize: 14)),
+              ),
+            );
+          }),
+        ),
+      ));
+      expect(tight, isFalse, reason: '$width $scale');
+      expect(tester.getSize(find.byType(DaySwapNameCell)).height, inInclusiveRange(30, 48), reason: '$width $scale');
     }
   });
 

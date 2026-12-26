@@ -80,7 +80,7 @@ Radius:    pill 100 / card-L 22 / card-M 16 / card-S 14 / row 12
 
 ## Wardroom primitives (39 exports)
 
-Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 39 export lines (recounted 2026-12-25 with `grep -c '^export'`). Counts ≥ primitives when a file ships a primitive + a variant or helper (e.g. `ward_ring.dart` exports both `WardRing` and `WardMultiRing`). Grouped by role:
+Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 40 export lines (recounted 2026-12-27 with `grep -c '^export'`). Counts ≥ primitives when a file ships a primitive + a variant or helper (e.g. `ward_ring.dart` exports both `WardRing` and `WardMultiRing`). Grouped by role:
 
 | Primitive | File | Purpose |
 |-----------|------|---------|
