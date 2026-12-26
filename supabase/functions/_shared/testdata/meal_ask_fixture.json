@@ -1,0 +1,541 @@
+{
+ "_comment": "OI-650: which whole messages are a clear meal ask (supabase/functions/_shared/meal_ask.ts isClearMealAsk). Server-only rule; read by _shared/meal_ask_test.ts.",
+ "rows": [
+  {
+   "text": "Suggest a high protein dinner now again",
+   "ask": true
+  },
+  {
+   "text": "what should I eat for dinner?",
+   "ask": true
+  },
+  {
+   "text": "what should i eat tonight",
+   "ask": true
+  },
+  {
+   "text": "what should I eat after my workout",
+   "ask": true
+  },
+  {
+   "text": "can you suggest a dinner",
+   "ask": true
+  },
+  {
+   "text": "dinner ideas?",
+   "ask": true
+  },
+  {
+   "text": "suggest two high protein snacks",
+   "ask": true
+  },
+  {
+   "text": "suggest something for dinner",
+   "ask": true
+  },
+  {
+   "text": "what do you suggest for dinner",
+   "ask": true
+  },
+  {
+   "text": "whats a good dinner",
+   "ask": true
+  },
+  {
+   "text": "what\u2019s a good dinner",
+   "ask": true
+  },
+  {
+   "text": "what's a good high protein breakfast",
+   "ask": true
+  },
+  {
+   "text": "dinner mein kya khau",
+   "ask": true
+  },
+  {
+   "text": "what should I eat??",
+   "ask": true
+  },
+  {
+   "text": "what should i eat",
+   "ask": true
+  },
+  {
+   "text": "WHAT SHOULD I EAT",
+   "ask": true
+  },
+  {
+   "text": "  what   should  i eat  ",
+   "ask": true
+  },
+  {
+   "text": "what shall i eat now",
+   "ask": true
+  },
+  {
+   "text": "what could i eat for a snack",
+   "ask": true
+  },
+  {
+   "text": "what can i eat for dinner",
+   "ask": true
+  },
+  {
+   "text": "what do i eat for lunch today",
+   "ask": true
+  },
+  {
+   "text": "what should i have for lunch",
+   "ask": true
+  },
+  {
+   "text": "what can i have for my dinner",
+   "ask": true
+  },
+  {
+   "text": "what to eat",
+   "ask": true
+  },
+  {
+   "text": "what to eat for breakfast",
+   "ask": true
+  },
+  {
+   "text": "suggest a meal",
+   "ask": true
+  },
+  {
+   "text": "suggest meals",
+   "ask": true
+  },
+  {
+   "text": "suggest me a healthy lunch",
+   "ask": true
+  },
+  {
+   "text": "recommend a light dinner",
+   "ask": true
+  },
+  {
+   "text": "recommend me some snacks",
+   "ask": true
+  },
+  {
+   "text": "give me a quick breakfast",
+   "ask": true
+  },
+  {
+   "text": "tell me a good snack",
+   "ask": true
+  },
+  {
+   "text": "suggest 2 snacks",
+   "ask": true
+  },
+  {
+   "text": "suggest something to eat",
+   "ask": true
+  },
+  {
+   "text": "suggest a post-workout snack",
+   "ask": true
+  },
+  {
+   "text": "suggest a post workout meal",
+   "ask": true
+  },
+  {
+   "text": "i want something to eat",
+   "ask": true
+  },
+  {
+   "text": "i need something to eat for dinner",
+   "ask": true
+  },
+  {
+   "text": "recommend something for lunch",
+   "ask": true
+  },
+  {
+   "text": "what do you recommend for breakfast",
+   "ask": true
+  },
+  {
+   "text": "lunch ideas",
+   "ask": true
+  },
+  {
+   "text": "any dinner ideas",
+   "ask": true
+  },
+  {
+   "text": "some snack options",
+   "ask": true
+  },
+  {
+   "text": "high protein snack ideas",
+   "ask": true
+  },
+  {
+   "text": "food suggestions",
+   "ask": true
+  },
+  {
+   "text": "meal recommendations",
+   "ask": true
+  },
+  {
+   "text": "give me dinner ideas",
+   "ask": true
+  },
+  {
+   "text": "what are some dinner ideas",
+   "ask": true
+  },
+  {
+   "text": "any ideas for dinner",
+   "ask": true
+  },
+  {
+   "text": "some suggestions for lunch",
+   "ask": true
+  },
+  {
+   "text": "options for a snack",
+   "ask": true
+  },
+  {
+   "text": "kya khau",
+   "ask": true
+  },
+  {
+   "text": "kya khaun",
+   "ask": true
+  },
+  {
+   "text": "kya khaoon",
+   "ask": true
+  },
+  {
+   "text": "kya khana chahiye",
+   "ask": true
+  },
+  {
+   "text": "lunch me kya khau",
+   "ask": true
+  },
+  {
+   "text": "hey coach, what should i eat",
+   "ask": true
+  },
+  {
+   "text": "ok so what should i eat for dinner",
+   "ask": true
+  },
+  {
+   "text": "please suggest a dinner",
+   "ask": true
+  },
+  {
+   "text": "could you recommend a healthy dinner please",
+   "ask": true
+  },
+  {
+   "text": "what should i eat for dinner today",
+   "ask": true
+  },
+  {
+   "text": "what should i eat this evening",
+   "ask": true
+  },
+  {
+   "text": "what should i eat before the gym",
+   "ask": true
+  },
+  {
+   "text": "what should i eat right now",
+   "ask": true
+  },
+  {
+   "text": "what should i eat today",
+   "ask": true
+  },
+  {
+   "text": "suggest a veg dinner tonight",
+   "ask": true
+  },
+  {
+   "text": "what should i eat for dinner!",
+   "ask": true
+  },
+  {
+   "text": "what should i eat now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now!!!",
+   "ask": true
+  },
+  {
+   "text": "",
+   "ask": false
+  },
+  {
+   "text": "   ",
+   "ask": false
+  },
+  {
+   "text": "what do I have today",
+   "ask": false
+  },
+  {
+   "text": "what can I make with paneer",
+   "ask": false
+  },
+  {
+   "text": "is paneer a good dinner",
+   "ask": false
+  },
+  {
+   "text": "is oats a good breakfast idea",
+   "ask": false
+  },
+  {
+   "text": "kya khana healthy hai",
+   "ask": false
+  },
+  {
+   "text": "suggest a dinner plan for the week",
+   "ask": false
+  },
+  {
+   "text": "what should I eat to lose weight",
+   "ask": false
+  },
+  {
+   "text": "what should i eat tomorrow",
+   "ask": false
+  },
+  {
+   "text": "what do i eat for muscle gain",
+   "ask": false
+  },
+  {
+   "text": "suggest a dinner for my wife",
+   "ask": false
+  },
+  {
+   "text": "what should I eat without carbs",
+   "ask": false
+  },
+  {
+   "text": "what should i eat at a restaurant? menu has biryani",
+   "ask": false
+  },
+  {
+   "text": "suggest something",
+   "ask": false
+  },
+  {
+   "text": "I had a heavy lunch, what should I eat for dinner?",
+   "ask": false
+  },
+  {
+   "text": "what should I eat for dinner and move my workout to tomorrow",
+   "ask": false
+  },
+  {
+   "text": "what should i eat for dinner with 500 calories left",
+   "ask": false
+  },
+  {
+   "text": "what should I have today",
+   "ask": false
+  },
+  {
+   "text": "what should i have",
+   "ask": false
+  },
+  {
+   "text": "what can i have",
+   "ask": false
+  },
+  {
+   "text": "what do you suggest",
+   "ask": false
+  },
+  {
+   "text": "any ideas",
+   "ask": false
+  },
+  {
+   "text": "suggestions",
+   "ask": false
+  },
+  {
+   "text": "what do i eat",
+   "ask": false
+  },
+  {
+   "text": "what can I eat",
+   "ask": false
+  },
+  {
+   "text": "i want lunch",
+   "ask": false
+  },
+  {
+   "text": "i need dinner",
+   "ask": false
+  },
+  {
+   "text": "i want a dinner",
+   "ask": false
+  },
+  {
+   "text": "what should i eat for dinner and log it",
+   "ask": false
+  },
+  {
+   "text": "i ate dal, what should i eat for dinner",
+   "ask": false
+  },
+  {
+   "text": "log my dinner",
+   "ask": false
+  },
+  {
+   "text": "i had dal and rice for dinner",
+   "ask": false
+  },
+  {
+   "text": "how much protein in dal",
+   "ask": false
+  },
+  {
+   "text": "can i eat rice at night",
+   "ask": false
+  },
+  {
+   "text": "suggest a workout",
+   "ask": false
+  },
+  {
+   "text": "suggest a meal plan",
+   "ask": false
+  },
+  {
+   "text": "what should i do today",
+   "ask": false
+  },
+  {
+   "text": "what should i eat for dinner tomorrow",
+   "ask": false
+  },
+  {
+   "text": "dinner",
+   "ask": false
+  },
+  {
+   "text": "what did i eat today",
+   "ask": false
+  },
+  {
+   "text": "suggest dinner recipes",
+   "ask": false
+  },
+  {
+   "text": "what should my family eat",
+   "ask": false
+  },
+  {
+   "text": "what should i eat after dinner",
+   "ask": false
+  },
+  {
+   "text": "is this a good dinner idea",
+   "ask": false
+  },
+  {
+   "text": "what should i eat for dinner? also swap my workout",
+   "ask": false
+  },
+  {
+   "text": "meal plan ideas for the week",
+   "ask": false
+  },
+  {
+   "text": "suggest an exercise",
+   "ask": false
+  },
+  {
+   "text": "what to eat in keto",
+   "ask": false
+  },
+  {
+   "text": "tell me about dinner",
+   "ask": false
+  },
+  {
+   "text": "what is a good dinner time",
+   "ask": false
+  },
+  {
+   "text": "how many calories should i eat",
+   "ask": false
+  },
+  {
+   "text": "what should i eat for dinner under 300 calories",
+   "ask": false
+  },
+  {
+   "text": "suggest a dinner without paneer",
+   "ask": false
+  },
+  {
+   "text": "what should i eat i am sick",
+   "ask": false
+  },
+  {
+   "text": "what should i eat now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now now!!!!",
+   "ask": false
+  },
+  {
+   "text": "show me a dinner",
+   "ask": false
+  },
+  {
+   "text": "find me a snack",
+   "ask": false
+  },
+  {
+   "text": "show me dinner ideas for tonight please and thanks",
+   "ask": false
+  },
+  {
+   "text": "get me a meal",
+   "ask": false
+  },
+  {
+   "text": "order me a dinner",
+   "ask": false
+  },
+  {
+   "text": "plan a dinner",
+   "ask": false
+  },
+  {
+   "text": "make me a dinner",
+   "ask": false
+  },
+  {
+   "text": "cook a dinner",
+   "ask": false
+  },
+  {
+   "text": "log a dinner",
+   "ask": false
+  },
+  {
+   "text": "add a snack",
+   "ask": false
+  }
+ ]
+}

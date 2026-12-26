@@ -1,0 +1,10 @@
+{
+ "_comment": "OI-591: the app's named water quick-add sizes. Read by test/contracts/water_sizes_parity_test.dart (equals kWaterQuickSizes in lib/core/constants/water_sizes.dart, and the table text of supabase/functions/_shared/water_sizes.ts) and by supabase/functions/_shared/water_sizes_test.ts (equals WATER_QUICK_SIZES).",
+ "sizes": [
+  {"key": "small_glass", "ml": 150},
+  {"key": "glass", "ml": 250},
+  {"key": "bottle", "ml": 500},
+  {"key": "large", "ml": 750}
+ ],
+ "line": "Water: 1 small glass=150ml, 1 glass=250ml, 1 bottle=500ml, 1 large bottle=750ml, 1 cup=250ml, 1 litre=1000ml."
+}

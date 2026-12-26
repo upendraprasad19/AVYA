@@ -1,0 +1,220 @@
+{
+ "_note": "One fixture, two readers (rule 25): the Deno test of ownFoodServingValues (_shared/own_food_serving_test.ts) and test/contracts/own_food_serving_parity_test.dart over customFoodStdFields (lib/core/services/custom_food_rules.dart). A row with `divergence: true` states two answers on purpose: the server maps a serving of 0, below 0 or over 10000 to no serving and a per-100 value over 100 to unknown; the app has no range check (it cannot write those values). The Dart test skips the server answer of those rows, the Deno test skips the app answer.",
+ "rows": [
+  {
+   "name": "no serving, half values round up",
+   "serving_g": null,
+   "unit": "g",
+   "per100": {
+    "calories": 50,
+    "protein": 12.5,
+    "carbs": 0.5,
+    "fat": 2.4
+   },
+   "expect": {
+    "calories": 50,
+    "protein": 13,
+    "carbs": 1,
+    "fat": 2
+   }
+  },
+  {
+   "name": "25 per 100 at 30 g is 7.5 and rounds to 8",
+   "serving_g": 30,
+   "unit": "g",
+   "per100": {
+    "calories": 300,
+    "protein": 25,
+    "carbs": 10,
+    "fat": 3
+   },
+   "expect": {
+    "calories": 90,
+    "protein": 8,
+    "carbs": 3,
+    "fat": 1
+   }
+  },
+  {
+   "name": "operation order: 50 * 0.29 is 14 where 50 * 29 / 100 is 15",
+   "serving_g": 29,
+   "unit": "g",
+   "per100": {
+    "calories": 100,
+    "protein": 50,
+    "carbs": 20,
+    "fat": 1
+   },
+   "expect": {
+    "calories": 29,
+    "protein": 14,
+    "carbs": 6,
+    "fat": 0
+   }
+  },
+  {
+   "name": "a drink: 45 per 100 ml in 250 ml",
+   "serving_g": 250,
+   "unit": "ml",
+   "per100": {
+    "calories": 45,
+    "protein": 1.2,
+    "carbs": 10,
+    "fat": 0
+   },
+   "expect": {
+    "calories": 113,
+    "protein": 3,
+    "carbs": 25,
+    "fat": 0
+   }
+  },
+  {
+   "name": "an unknown macro stays unknown",
+   "serving_g": 40,
+   "unit": "g",
+   "per100": {
+    "calories": 400,
+    "protein": null,
+    "carbs": 50,
+    "fat": null
+   },
+   "expect": {
+    "calories": 160,
+    "protein": null,
+    "carbs": 20,
+    "fat": null
+   }
+  },
+  {
+   "name": "the largest serving the app allows",
+   "serving_g": 10000,
+   "unit": "g",
+   "per100": {
+    "calories": 1,
+    "protein": 0.5,
+    "carbs": 0.2,
+    "fat": 0.1
+   },
+   "expect": {
+    "calories": 100,
+    "protein": 50,
+    "carbs": 20,
+    "fat": 10
+   }
+  },
+  {
+   "name": "a small serving",
+   "serving_g": 1,
+   "unit": "g",
+   "per100": {
+    "calories": 900,
+    "protein": 50,
+    "carbs": 30,
+    "fat": 70
+   },
+   "expect": {
+    "calories": 9,
+    "protein": 1,
+    "carbs": 0,
+    "fat": 1
+   }
+  },
+  {
+   "name": "serving 0: the server reads no serving, the app multiplies by 0",
+   "serving_g": 0,
+   "unit": "g",
+   "per100": {
+    "calories": 100,
+    "protein": 20,
+    "carbs": 40,
+    "fat": 60
+   },
+   "divergence": true,
+   "expect_server": {
+    "calories": 100,
+    "protein": 20,
+    "carbs": 40,
+    "fat": 60
+   },
+   "expect_app": {
+    "calories": 0,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 0
+   }
+  },
+  {
+   "name": "serving below 0 (the app cannot write it)",
+   "serving_g": -5,
+   "unit": "g",
+   "per100": {
+    "calories": 100,
+    "protein": 20,
+    "carbs": 40,
+    "fat": 60
+   },
+   "divergence": true,
+   "expect_server": {
+    "calories": 100,
+    "protein": 20,
+    "carbs": 40,
+    "fat": 60
+   },
+   "expect_app": {
+    "calories": -5,
+    "protein": -1,
+    "carbs": -2,
+    "fat": -3
+   }
+  },
+  {
+   "name": "serving over 10000 (the app cannot write it)",
+   "serving_g": 10001,
+   "unit": "g",
+   "per100": {
+    "calories": 100,
+    "protein": 20,
+    "carbs": 40,
+    "fat": 60
+   },
+   "divergence": true,
+   "expect_server": {
+    "calories": 100,
+    "protein": 20,
+    "carbs": 40,
+    "fat": 60
+   },
+   "expect_app": {
+    "calories": 10001,
+    "protein": 2000,
+    "carbs": 4000,
+    "fat": 6001
+   }
+  },
+  {
+   "name": "protein over 100 per 100 g: unknown on the server, known in the app",
+   "serving_g": null,
+   "unit": "g",
+   "per100": {
+    "calories": 100,
+    "protein": 100.5,
+    "carbs": 1,
+    "fat": 1
+   },
+   "divergence": true,
+   "expect_server": {
+    "calories": 100,
+    "protein": null,
+    "carbs": 1,
+    "fat": 1
+   },
+   "expect_app": {
+    "calories": 100,
+    "protein": 101,
+    "carbs": 1,
+    "fat": 1
+   }
+  }
+ ]
+}

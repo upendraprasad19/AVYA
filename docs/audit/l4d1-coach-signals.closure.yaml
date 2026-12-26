@@ -1,0 +1,144 @@
+# Closure ledger - OI-538 Landing 4d-i (B-pass two seats on c36576a7, hermes two seats on 42acfde0, one hermes delta
+# seat on 45783f27), PR 390.
+# Gate 40. One terminal_state per finding; no deferred key. Review files: docs/reviews/l4d1-coach-signals-bpass.md,
+# docs/audit/2026-12-02-hermes-l4d1-coach-signals.md. HA F6 is the same finding as A F7 (one id). Mutants in diagnose 65d0a1.
+
+batch: l4d1-coach-signals
+plan_review_record: docs/plan-reviews/l4d1-coach-signals.md
+total_findings: 27
+closed_count: 27
+
+findings:
+  - id: BP-A1-NULL-BLIND-CHECK
+    title: "the missing-user check could not fail on a NULL score or no row"
+    terminal_state: closed_in_commit
+    commit: "42acfde0"
+    verification: "C7 and the self-check use IS DISTINCT FROM and NOT FOUND; mutants P5 / P6 killed"
+  - id: BP-A2-IST-DAY-UNPROVEN
+    title: "the IST day was proven only by the container's clock"
+    terminal_state: closed_in_commit
+    commit: "42acfde0"
+    verification: "clocked copy at 02:00 and 12:00 IST (coach_signals_no_plateau_clock_cases.sql); mutant W6 killed at 02:00"
+  - id: BP-A3-UNEXERCISED-PREDICATES
+    title: "divisor, paid predicate, silence cap, message window and trial gates had no case"
+    terminal_state: closed_in_commit
+    commit: "42acfde0"
+    verification: "matrix rows M9-M15; mutants W9, S1-S6 killed"
+  - id: BP-A4-WINDOW-PIN-AMBIGUOUS
+    title: "the 7-day window pin matched both the workout and the sleep line"
+    terminal_state: closed_in_commit
+    commit: "42acfde0"
+    verification: "per-table pins and a count of 2; sleep-window mutant reddens the Dart test"
+  - id: BP-A5-STATEMENT-TIMEOUT
+    title: "statement_timeout unpinned"
+    terminal_state: closed_in_commit
+    commit: "42acfde0"
+    verification: "pinned; deletion mutant red"
+  - id: BP-A6-PROCONFIG-ACL-LOOSE
+    title: "the self-check accepted an extra proconfig entry or grantee"
+    terminal_state: closed_in_commit
+    commit: "42acfde0"
+    verification: "exact proconfig and proacl comparisons; mutants G3 / G4 killed"
+  - id: BP-A7-FUTURE-WEIGH-IN
+    title: "a future-dated weigh-in gave a negative day count and could break the CHECK 0..1 (also hermes HA F6)"
+    terminal_state: closed_in_commit
+    commit: "45783f27"
+    verification: "a weigh-in after IST today is left out; clock cases K8 / K9; mutants W10 / W11 killed"
+  - id: BP-B1-RENDER-TEST-WEAK
+    title: "the render test let a re-added plateau line through"
+    terminal_state: closed_in_commit
+    commit: "42acfde0"
+    verification: "score sweep equals the no-score block; split-key source pin; comment stripping"
+  - id: BP-B2-ALERT-THRESHOLD-UNPINNED
+    title: "plateau-alert's threshold and read unpinned until 4d-iii"
+    terminal_state: closed_in_commit
+    commit: "7bdb6e5b"
+    verification: "superseded by HD F2: plateau-alert has no read at all; structural pins in index_test.ts"
+  - id: BP-B3-REGISTRY-LINES
+    title: "the notification_prefs registry note's import lines were stale"
+    terminal_state: closed_in_commit
+    commit: "42acfde0"
+    verification: "six lines re-derived; SoT parity gate PASS"
+  - id: HB-F1-QUERY-CHAIN
+    title: "plateau-alert's substring pins held with an extra .or() or a shadowed threshold"
+    terminal_state: closed_in_commit
+    commit: "7bdb6e5b"
+    verification: "first pinned as one chain in 45783f27, then the query itself removed (HD F2); structural pins"
+  - id: HB-F2-GATED-LINE
+    title: "a plateau line behind another field passed the sweep over a sparse memory"
+    terminal_state: closed_in_commit
+    commit: "45783f27"
+    verification: "sweep over a fully populated memory; HB mutant A red"
+  - id: HB-F3-SNAPSHOT-STALE-SCORE
+    title: "the app still sent a stale plateau_risk_score in the coach snapshot"
+    terminal_state: closed_in_commit
+    commit: "45783f27"
+    verification: "AiSnapshotBuilder.coachMemoryForContext removes the key; coach_memory_context_no_plateau_test.dart red under its mutant"
+  - id: HB-F4-TIERS-READ-AS-DONE
+    title: "tiers 5 and 6 read as done before the apply"
+    terminal_state: closed_in_commit
+    commit: "45783f27"
+    notes: "reworded; the 4c back-reference points at the apply section"
+  - id: HB-F5-DEAD-SWITCH
+    title: "the PRO Plateau Check switch controls a push that sends nothing until 4d-iii"
+    terminal_state: closed_in_commit
+    commit: "45783f27"
+    notes: "stated in the diagnose and COACH-19 of functionality-flow.md"
+  - id: HB-F6-COMMENT-STRIPPER
+    title: "the source pin's comment stripper could eat code"
+    terminal_state: closed_in_commit
+    commit: "45783f27"
+    verification: "only whole-line comments dropped; any other plateau in the renderer fails"
+  - id: HA-F1-RESET-OTHER-COLUMN
+    title: "the reset could write another coach_memory column unseen"
+    terminal_state: closed_in_commit
+    commit: "45783f27"
+    verification: "every column seeded; C9b checks all; mutant R1 killed"
+  - id: HA-F2-DIVISOR-BAND
+    title: "no row between 70 and 75 messages, so the /7.0 divisor could move"
+    terminal_state: closed_in_commit
+    commit: "45783f27"
+    verification: "M16 (71 messages); mutant M1 killed"
+  - id: HA-F3-MISSING-USER-ROWS
+    title: "the missing-user checks read only the first row"
+    terminal_state: closed_in_commit
+    commit: "45783f27"
+    verification: "row counts in the self-check and C7; mutant P7 killed"
+  - id: HA-F4-FUTURE-WEIGH-IN-CASES
+    title: "the future weigh-in tested at +3 days only"
+    terminal_state: closed_in_commit
+    commit: "45783f27"
+    verification: "clock cases K8 and K9"
+  - id: HA-F5-RACING-NIGHTLY-RUN
+    title: "a nightly run with the old body could write a score back after the apply"
+    terminal_state: closed_in_commit
+    commit: "7bdb6e5b"
+    verification: "plateau-alert no longer reads the column (HD F2); the apply runs outside 02:00-04:00 IST with counts-only checks after it and before 19:00 IST, recorded in the diagnose's apply section"
+  - id: HA-F7-SET-LOCAL
+    title: "SET LOCAL versus a session SET visible only to the text pin"
+    terminal_state: verified_clean
+    evidence: "presence-only by design (D-4); the contract test pins SET LOCAL statement_timeout = '60s';"
+  - id: HD-F1-RENDERER-READ-PATHS
+    title: "the renderer guard pinned read shapes; a helper or spread read passed"
+    terminal_state: closed_in_commit
+    commit: "7bdb6e5b"
+    verification: "the score is nulled at entry; body-start pin; HD m1 / m2 red"
+  - id: HD-F2-ALERT-STILL-READS
+    title: "plateau-alert still read coach_memory and could push on a written-back score"
+    terminal_state: closed_in_commit
+    commit: "7bdb6e5b"
+    verification: "no client, query, sender or network call; structural pins; HD m3 red; failed-telemetry mutant red"
+  - id: HD-F3-OTHER-SNAPSHOT-PATH
+    title: "another path by which the stored score reaches the model?"
+    terminal_state: verified_clean
+    evidence: "_getCoachMemoryForContext -> coachMemoryForContext is the only sender; renderCoachMemoryBlock the only server prompt reader of coach_memory"
+  - id: HD-F4-MUTANT-COUNT
+    title: "the B-pass table said 37 SQL mutants; the log has 36"
+    terminal_state: closed_in_commit
+    commit: "7bdb6e5b"
+    notes: "corrected in the diagnose"
+  - id: HD-F5-DROPOUT-FLOOR
+    title: "a future-dated message drove the dropout score below 0 and broke the CHECK on upsert"
+    terminal_state: closed_in_commit
+    commit: "7bdb6e5b"
+    verification: "greatest(0, ...); clock case K10; mutant F1_no_floor killed; Dart pin red under its mutant"

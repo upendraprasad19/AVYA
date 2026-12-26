@@ -1,0 +1,280 @@
+Outputs of athlete-state-as4b3-measure.dart.txt (its lists of targets and weights were changed between the two runs). First run: the score term alone, 40 sampled days for veg and vegan; its w0.0 is the plan of today. Second run: 120 sampled days whenever a meal is named, w0.0 included, so its w0.0 is not today; w1.0 is D2.
+N3 non-veg 2000/130 balanced breakfast | w0.0 min19 mean29 of 33 hit6 day0.97/1.02 k1.00-1.00 | w0.5 min33 mean35 of 33 hit20 day0.96/1.02 k1.00-1.01 | w1.0 min33 mean35 of 33 hit20 day0.96/1.02 k1.00-1.01 | w2.0 min33 mean35 of 33 hit20 day0.96/1.02 k1.00-1.01
+N3 non-veg 2000/130 balanced lunch | w0.0 min39 mean49 of 39 hit20 day0.97/1.02 k1.00-1.00 | w0.5 min39 mean50 of 39 hit20 day0.96/1.01 k1.00-1.00 | w1.0 min41 mean50 of 39 hit20 day0.96/1.01 k1.00-1.00 | w2.0 min41 mean50 of 39 hit20 day0.96/1.01 k1.00-1.00
+N3 non-veg 2000/130 balanced dinner | w0.0 min26 mean38 of 33 hit19 day0.97/1.02 k1.00-1.00 | w0.5 min32 mean39 of 33 hit20 day0.97/1.02 k1.00-1.00 | w1.0 min32 mean39 of 33 hit20 day0.97/1.02 k1.00-1.00 | w2.0 min32 mean39 of 33 hit20 day0.97/1.02 k1.00-1.00
+N3 non-veg 2000/130 lowCarb breakfast | w0.0 min15 mean28 of 33 hit5 day0.93/1.04 k0.99-1.00 | w0.5 min29 mean33 of 33 hit18 day0.92/1.04 k0.98-1.01 | w1.0 min32 mean34 of 33 hit20 day0.92/1.04 k0.97-1.01 | w2.0 min32 mean34 of 33 hit20 day0.95/1.04 k0.97-1.01
+N3 non-veg 2000/130 lowCarb lunch | w0.0 min38 mean49 of 39 hit20 day0.93/1.04 k0.99-1.00 | w0.5 min40 mean52 of 39 hit20 day0.93/1.05 k0.98-1.01 | w1.0 min40 mean52 of 39 hit20 day0.93/1.05 k0.98-1.01 | w2.0 min40 mean52 of 39 hit20 day0.93/1.05 k0.98-1.01
+N3 non-veg 2000/130 lowCarb dinner | w0.0 min32 mean42 of 33 hit20 day0.93/1.04 k0.99-1.00 | w0.5 min33 mean43 of 33 hit20 day0.93/1.04 k0.99-1.00 | w1.0 min33 mean43 of 33 hit20 day0.93/1.04 k0.99-1.00 | w2.0 min33 mean43 of 33 hit20 day0.93/1.04 k0.99-1.00
+N3 non-veg 2000/130 keto breakfast | w0.0 min15 mean26 of 33 hit2 day1.02/1.14 k0.93-1.05 | w0.5 min21 mean30 of 33 hit4 day1.02/1.16 k0.92-1.03 | w1.0 min27 mean32 of 33 hit8 day1.05/1.17 k0.94-1.03 | w2.0 min29 mean33 of 33 hit14 day1.02/1.14 k0.93-1.03
+N3 non-veg 2000/130 keto lunch | w0.0 min37 mean53 of 39 hit19 day1.02/1.14 k0.93-1.05 | w0.5 min37 mean53 of 39 hit19 day1.02/1.14 k0.93-1.05 | w1.0 min37 mean53 of 39 hit19 day1.02/1.14 k0.93-1.05 | w2.0 min43 mean54 of 39 hit20 day1.02/1.14 k0.93-1.05
+N3 non-veg 2000/130 keto dinner | w0.0 min24 mean41 of 33 hit18 day1.02/1.14 k0.93-1.05 | w0.5 min24 mean41 of 33 hit18 day1.02/1.14 k0.93-1.05 | w1.0 min24 mean43 of 33 hit19 day1.02/1.14 k0.93-1.05 | w2.0 min36 mean45 of 33 hit20 day1.04/1.15 k0.93-1.05
+N3 non-veg 2400/170 balanced breakfast | w0.0 min27 mean37 of 43 hit4 day0.95/1.01 k1.00-1.00 | w0.5 min41 mean46 of 43 hit20 day0.95/1.02 k0.99-1.01 | w1.0 min42 mean47 of 43 hit20 day0.95/1.02 k0.99-1.01 | w2.0 min42 mean47 of 43 hit20 day0.95/1.02 k0.99-1.01
+N3 non-veg 2400/170 balanced lunch | w0.0 min50 mean64 of 51 hit20 day0.95/1.01 k1.00-1.00 | w0.5 min53 mean65 of 51 hit20 day0.95/1.01 k1.00-1.00 | w1.0 min53 mean65 of 51 hit20 day0.95/1.01 k1.00-1.00 | w2.0 min53 mean65 of 51 hit20 day0.95/1.01 k1.00-1.00
+N3 non-veg 2400/170 balanced dinner | w0.0 min40 mean52 of 43 hit19 day0.95/1.01 k1.00-1.00 | w0.5 min47 mean53 of 43 hit20 day0.95/1.01 k1.00-1.00 | w1.0 min47 mean53 of 43 hit20 day0.95/1.01 k1.00-1.00 | w2.0 min47 mean53 of 43 hit20 day0.95/1.01 k1.00-1.00
+N3 non-veg 2400/170 lowCarb breakfast | w0.0 min24 mean32 of 43 hit1 day0.88/0.99 k0.95-1.02 | w0.5 min30 mean35 of 43 hit4 day0.82/0.99 k0.94-1.02 | w1.0 min30 mean36 of 43 hit5 day0.82/1.00 k0.94-1.02 | w2.0 min30 mean37 of 43 hit6 day0.82/0.98 k0.92-1.02
+N3 non-veg 2400/170 lowCarb lunch | w0.0 min45 mean58 of 51 hit17 day0.88/0.99 k0.95-1.02 | w0.5 min48 mean59 of 51 hit19 day0.88/0.99 k0.95-1.02 | w1.0 min48 mean59 of 51 hit19 day0.88/0.99 k0.95-1.02 | w2.0 min50 mean60 of 51 hit20 day0.88/0.99 k0.94-1.02
+N3 non-veg 2400/170 lowCarb dinner | w0.0 min32 mean54 of 43 hit17 day0.88/0.99 k0.95-1.02 | w0.5 min39 mean55 of 43 hit18 day0.89/0.99 k0.92-1.02 | w1.0 min39 mean55 of 43 hit19 day0.89/0.99 k0.92-1.02 | w2.0 min44 mean57 of 43 hit20 day0.89/0.99 k0.92-1.02
+N3 non-veg 2400/170 keto breakfast | w0.0 min15 mean30 of 43 hit1 day0.80/0.93 k0.83-0.94 | w0.5 min15 mean30 of 43 hit1 day0.79/0.93 k0.84-0.94 | w1.0 min15 mean31 of 43 hit2 day0.79/0.92 k0.84-0.94 | w2.0 min15 mean34 of 43 hit4 day0.69/0.92 k0.84-0.94
+N3 non-veg 2400/170 keto lunch | w0.0 min25 mean52 of 51 hit15 day0.80/0.93 k0.83-0.94 | w0.5 min25 mean52 of 51 hit15 day0.80/0.93 k0.83-0.94 | w1.0 min44 mean55 of 51 hit17 day0.80/0.93 k0.83-0.94 | w2.0 min47 mean56 of 51 hit19 day0.80/0.94 k0.83-0.94
+N3 non-veg 2400/170 keto dinner | w0.0 min19 mean45 of 43 hit16 day0.80/0.93 k0.83-0.94 | w0.5 min19 mean45 of 43 hit16 day0.80/0.93 k0.83-0.94 | w1.0 min19 mean45 of 43 hit16 day0.80/0.93 k0.83-0.94 | w2.0 min35 mean46 of 43 hit17 day0.84/0.94 k0.83-0.94
+N3 veg 2000/110 balanced breakfast | w0.0 min18 mean29 of 28 hit12 day0.93/0.99 k0.99-1.02 | w0.5 min25 mean34 of 28 hit19 day0.95/0.99 k0.98-1.02 | w1.0 min27 mean34 of 28 hit20 day0.95/0.99 k0.98-1.03 | w2.0 min27 mean34 of 28 hit20 day0.95/0.99 k0.98-1.03
+N3 veg 2000/110 balanced lunch | w0.0 min24 mean36 of 33 hit17 day0.93/0.99 k0.99-1.02 | w0.5 min31 mean38 of 33 hit19 day0.92/0.98 k0.99-1.02 | w1.0 min31 mean38 of 33 hit19 day0.92/0.98 k0.99-1.02 | w2.0 min32 mean38 of 33 hit20 day0.92/0.98 k0.99-1.04
+N3 veg 2000/110 balanced dinner | w0.0 min16 mean27 of 28 hit10 day0.93/0.99 k0.99-1.02 | w0.5 min24 mean31 of 28 hit17 day0.92/0.98 k0.99-1.02 | w1.0 min26 mean32 of 28 hit19 day0.92/0.98 k0.99-1.03 | w2.0 min26 mean32 of 28 hit19 day0.92/0.98 k0.99-1.03
+N3 veg 2000/110 lowCarb breakfast | w0.0 min17 mean27 of 28 hit11 day0.66/0.92 k0.88-1.02 | w0.5 min17 mean27 of 28 hit11 day0.66/0.92 k0.88-1.02 | w1.0 min17 mean27 of 28 hit11 day0.66/0.92 k0.88-1.02 | w2.0 min17 mean27 of 28 hit11 day0.66/0.91 k0.88-1.02
+N3 veg 2000/110 lowCarb lunch | w0.0 min13 mean29 of 33 hit8 day0.66/0.92 k0.88-1.02 | w0.5 min13 mean29 of 33 hit8 day0.66/0.92 k0.88-1.02 | w1.0 min13 mean31 of 33 hit9 day0.71/0.93 k0.88-1.02 | w2.0 min21 mean33 of 33 hit10 day0.70/0.92 k0.88-1.02
+N3 veg 2000/110 lowCarb dinner | w0.0 min12 mean29 of 28 hit11 day0.66/0.92 k0.88-1.02 | w0.5 min12 mean31 of 28 hit13 day0.66/0.92 k0.88-1.02 | w1.0 min12 mean31 of 28 hit13 day0.66/0.92 k0.88-1.02 | w2.0 min13 mean32 of 28 hit14 day0.66/0.90 k0.88-1.02
+N3 veg 2000/110 keto breakfast | w0.0 min7 mean25 of 28 hit10 day0.79/0.91 k0.86-0.98 | w0.5 min7 mean26 of 28 hit12 day0.79/0.92 k0.88-0.98 | w1.0 min19 mean33 of 28 hit18 day0.81/0.95 k0.85-0.98 | w2.0 min19 mean33 of 28 hit18 day0.81/0.95 k0.85-0.98
+N3 veg 2000/110 keto lunch | w0.0 min18 mean31 of 33 hit10 day0.79/0.91 k0.86-0.98 | w0.5 min27 mean35 of 33 hit13 day0.76/0.91 k0.86-0.98 | w1.0 min27 mean35 of 33 hit13 day0.76/0.91 k0.86-0.98 | w2.0 min27 mean35 of 33 hit15 day0.76/0.91 k0.86-0.98
+N3 veg 2000/110 keto dinner | w0.0 min18 mean23 of 28 hit3 day0.79/0.91 k0.86-0.98 | w0.5 min18 mean24 of 28 hit4 day0.79/0.91 k0.86-0.98 | w1.0 min18 mean24 of 28 hit5 day0.79/0.92 k0.86-0.98 | w2.0 min18 mean26 of 28 hit9 day0.79/0.92 k0.85-0.98
+N3 veg 1500/110 balanced breakfast | w0.0 min16 mean28 of 28 hit10 day0.71/0.80 k0.99-1.08 | w0.5 min16 mean30 of 28 hit12 day0.71/0.79 k0.99-1.08 | w1.0 min25 mean31 of 28 hit15 day0.70/0.78 k0.98-1.08 | w2.0 min25 mean32 of 28 hit17 day0.67/0.77 k0.98-1.08
+N3 veg 1500/110 balanced lunch | w0.0 min17 mean26 of 33 hit2 day0.71/0.80 k0.99-1.08 | w0.5 min22 mean31 of 33 hit10 day0.70/0.78 k0.99-1.07 | w1.0 min27 mean32 of 33 hit12 day0.68/0.77 k0.99-1.07 | w2.0 min27 mean33 of 33 hit14 day0.64/0.75 k0.99-1.07
+N3 veg 1500/110 balanced dinner | w0.0 min14 mean21 of 28 hit4 day0.71/0.80 k0.99-1.08 | w0.5 min16 mean24 of 28 hit5 day0.67/0.79 k0.99-1.08 | w1.0 min19 mean26 of 28 hit9 day0.64/0.77 k0.95-1.08 | w2.0 min22 mean27 of 28 hit12 day0.62/0.74 k0.97-1.07
+N3 veg 1500/110 lowCarb breakfast | w0.0 min11 mean29 of 28 hit13 day0.66/0.83 k0.92-1.04 | w0.5 min18 mean32 of 28 hit16 day0.69/0.84 k0.92-1.08 | w1.0 min23 mean32 of 28 hit17 day0.57/0.82 k0.95-1.04 | w2.0 min24 mean33 of 28 hit19 day0.60/0.82 k0.92-1.04
+N3 veg 1500/110 lowCarb lunch | w0.0 min14 mean22 of 33 hit2 day0.66/0.83 k0.92-1.04 | w0.5 min15 mean25 of 33 hit3 day0.64/0.82 k0.94-1.04 | w1.0 min16 mean26 of 33 hit3 day0.64/0.81 k0.94-1.04 | w2.0 min23 mean28 of 33 hit4 day0.65/0.79 k0.91-1.05
+N3 veg 1500/110 lowCarb dinner | w0.0 min9 mean26 of 28 hit11 day0.66/0.83 k0.92-1.04 | w0.5 min11 mean30 of 28 hit14 day0.65/0.84 k0.92-1.08 | w1.0 min20 mean30 of 28 hit15 day0.65/0.83 k0.92-1.08 | w2.0 min20 mean32 of 28 hit17 day0.56/0.80 k0.92-1.08
+N3 veg 1500/110 keto breakfast | w0.0 min7 mean26 of 28 hit12 day0.68/0.81 k0.91-1.03 | w0.5 min7 mean29 of 28 hit14 day0.68/0.82 k0.91-1.03 | w1.0 min17 mean32 of 28 hit18 day0.65/0.83 k0.89-1.03 | w2.0 min23 mean34 of 28 hit19 day0.70/0.84 k0.89-1.03
+N3 veg 1500/110 keto lunch | w0.0 min18 mean28 of 33 hit6 day0.68/0.81 k0.91-1.03 | w0.5 min18 mean29 of 33 hit7 day0.68/0.81 k0.91-1.03 | w1.0 min18 mean29 of 33 hit7 day0.68/0.82 k0.91-1.03 | w2.0 min18 mean30 of 33 hit7 day0.68/0.82 k0.91-1.03
+N3 veg 1500/110 keto dinner | w0.0 min18 mean22 of 28 hit3 day0.68/0.81 k0.91-1.03 | w0.5 min18 mean24 of 28 hit6 day0.68/0.81 k0.91-1.03 | w1.0 min18 mean24 of 28 hit7 day0.68/0.81 k0.91-1.03 | w2.0 min18 mean24 of 28 hit7 day0.68/0.81 k0.91-1.03
+N3 vegan 1800/110 balanced breakfast | w0.0 min23 mean35 of 28 hit18 day0.90/0.95 k0.98-1.03 | w0.5 min24 mean35 of 28 hit19 day0.90/0.95 k0.98-1.03 | w1.0 min28 mean36 of 28 hit20 day0.90/0.94 k0.98-1.03 | w2.0 min28 mean36 of 28 hit20 day0.90/0.94 k0.98-1.03
+N3 vegan 1800/110 balanced lunch | w0.0 min21 mean31 of 33 hit10 day0.90/0.95 k0.98-1.03 | w0.5 min29 mean34 of 33 hit14 day0.88/0.94 k0.98-1.04 | w1.0 min29 mean36 of 33 hit18 day0.85/0.93 k1.00-1.04 | w2.0 min33 mean37 of 33 hit20 day0.85/0.93 k1.00-1.07
+N3 vegan 1800/110 balanced dinner | w0.0 min19 mean24 of 28 hit2 day0.90/0.95 k0.98-1.03 | w0.5 min20 mean27 of 28 hit9 day0.87/0.95 k0.98-1.04 | w1.0 min23 mean29 of 28 hit14 day0.86/0.93 k0.98-1.04 | w2.0 min26 mean30 of 28 hit17 day0.82/0.92 k0.97-1.04
+N3 vegan 1800/110 lowCarb breakfast | w0.0 min18 mean33 of 28 hit14 day0.64/0.86 k0.83-0.99 | w0.5 min18 mean34 of 28 hit15 day0.64/0.87 k0.83-0.99 | w1.0 min20 mean35 of 28 hit16 day0.64/0.87 k0.83-0.99 | w2.0 min20 mean36 of 28 hit16 day0.69/0.88 k0.81-0.99
+N3 vegan 1800/110 lowCarb lunch | w0.0 min13 mean26 of 33 hit6 day0.64/0.86 k0.83-0.99 | w0.5 min13 mean29 of 33 hit7 day0.64/0.85 k0.83-0.99 | w1.0 min14 mean32 of 33 hit9 day0.67/0.86 k0.81-0.97 | w2.0 min14 mean32 of 33 hit9 day0.65/0.84 k0.81-0.97
+N3 vegan 1800/110 lowCarb dinner | w0.0 min9 mean22 of 28 hit5 day0.64/0.86 k0.83-0.99 | w0.5 min9 mean24 of 28 hit7 day0.64/0.88 k0.83-1.01 | w1.0 min9 mean24 of 28 hit7 day0.64/0.88 k0.83-1.01 | w2.0 min11 mean30 of 28 hit11 day0.64/0.87 k0.80-1.01
+N3 eggetarian 2000/130 balanced breakfast | w0.0 min30 mean33 of 33 hit15 day0.91/0.97 k0.98-1.04 | w0.5 min30 mean34 of 33 hit15 day0.91/0.97 k0.98-1.04 | w1.0 min30 mean34 of 33 hit16 day0.91/0.97 k0.98-1.04 | w2.0 min31 mean34 of 33 hit18 day0.90/0.96 k0.98-1.04
+N3 eggetarian 2000/130 balanced lunch | w0.0 min32 mean43 of 39 hit14 day0.91/0.97 k0.98-1.04 | w0.5 min36 mean44 of 39 hit18 day0.88/0.96 k0.98-1.02 | w1.0 min36 mean44 of 39 hit19 day0.88/0.96 k0.98-1.02 | w2.0 min38 mean44 of 39 hit20 day0.88/0.96 k0.98-1.02
+N3 eggetarian 2000/130 balanced dinner | w0.0 min22 mean32 of 33 hit11 day0.91/0.97 k0.98-1.04 | w0.5 min27 mean33 of 33 hit13 day0.91/0.96 k0.99-1.04 | w1.0 min30 mean33 of 33 hit15 day0.91/0.96 k0.99-1.04 | w2.0 min31 mean35 of 33 hit18 day0.91/0.96 k0.99-1.04
+N3 eggetarian 2000/130 lowCarb breakfast | w0.0 min18 mean27 of 33 hit3 day0.82/0.93 k0.95-1.03 | w0.5 min25 mean30 of 33 hit8 day0.79/0.91 k0.95-1.03 | w1.0 min26 mean31 of 33 hit11 day0.79/0.90 k0.93-1.03 | w2.0 min27 mean32 of 33 hit14 day0.78/0.89 k0.93-1.05
+N3 eggetarian 2000/130 lowCarb lunch | w0.0 min19 mean38 of 39 hit9 day0.82/0.93 k0.95-1.03 | w0.5 min23 mean40 of 39 hit10 day0.82/0.93 k0.95-1.01 | w1.0 min27 mean41 of 39 hit11 day0.83/0.93 k0.95-1.03 | w2.0 min32 mean42 of 39 hit11 day0.74/0.91 k0.95-1.01
+--- m2
+N3 veg 2000/110 balanced breakfast | w0.0 min20 mean33 of 28 hit17 day0.95/0.99 k0.99-1.01 | w1.0 min28 mean35 of 28 hit20 day0.95/0.99 k0.99-1.01 | w2.0 min28 mean35 of 28 hit20 day0.95/0.99 k0.99-1.01
+N3 veg 2000/110 balanced lunch | w0.0 min24 mean33 of 33 hit13 day0.95/0.99 k0.99-1.01 | w1.0 min32 mean37 of 33 hit20 day0.94/0.99 k1.00-1.02 | w2.0 min32 mean37 of 33 hit20 day0.94/0.99 k1.00-1.02
+N3 veg 2000/110 balanced dinner | w0.0 min20 mean27 of 28 hit10 day0.95/0.99 k0.99-1.01 | w1.0 min27 mean31 of 28 hit20 day0.95/0.99 k0.99-1.02 | w2.0 min27 mean31 of 28 hit20 day0.95/0.99 k0.99-1.02
+N3 veg 2000/110 lowCarb breakfast | w0.0 min17 mean31 of 28 hit13 day0.80/1.00 k0.93-1.01 | w1.0 min26 mean34 of 28 hit18 day0.80/0.97 k0.93-1.01 | w2.0 min26 mean34 of 28 hit18 day0.80/0.97 k0.93-1.01
+N3 veg 2000/110 lowCarb lunch | w0.0 min12 mean34 of 33 hit11 day0.80/1.00 k0.93-1.01 | w1.0 min21 mean37 of 33 hit14 day0.86/1.01 k0.93-1.01 | w2.0 min26 mean41 of 33 hit18 day0.80/1.00 k0.92-1.01
+N3 veg 2000/110 lowCarb dinner | w0.0 min9 mean28 of 28 hit12 day0.80/1.00 k0.93-1.01 | w1.0 min25 mean37 of 28 hit19 day0.86/1.01 k0.93-1.03 | w2.0 min28 mean37 of 28 hit20 day0.86/0.99 k0.93-1.03
+N3 veg 2000/110 keto breakfast | w0.0 min7 mean29 of 28 hit14 day0.77/0.96 k0.89-1.00 | w1.0 min21 mean33 of 28 hit19 day0.93/0.98 k0.88-1.00 | w2.0 min21 mean33 of 28 hit19 day0.93/0.98 k0.88-1.00
+N3 veg 2000/110 keto lunch | w0.0 min18 mean31 of 33 hit9 day0.77/0.96 k0.89-1.00 | w1.0 min23 mean34 of 33 hit13 day0.84/0.97 k0.88-1.00 | w2.0 min29 mean36 of 33 hit18 day0.85/0.97 k0.88-1.00
+N3 veg 2000/110 keto dinner | w0.0 min18 mean25 of 28 hit5 day0.77/0.96 k0.89-1.00 | w1.0 min18 mean27 of 28 hit8 day0.77/0.96 k0.89-0.95 | w2.0 min18 mean28 of 28 hit11 day0.77/0.98 k0.89-0.95
+N3 veg 1500/110 balanced breakfast | w0.0 min16 mean30 of 28 hit12 day0.74/0.82 k0.99-1.06 | w1.0 min24 mean32 of 28 hit16 day0.75/0.82 k0.99-1.07 | w2.0 min25 mean33 of 28 hit17 day0.74/0.82 k0.99-1.07
+N3 veg 1500/110 balanced lunch | w0.0 min17 mean28 of 33 hit5 day0.74/0.82 k0.99-1.06 | w1.0 min30 mean34 of 33 hit17 day0.70/0.80 k0.99-1.08 | w2.0 min30 mean35 of 33 hit19 day0.70/0.79 k0.99-1.08
+N3 veg 1500/110 balanced dinner | w0.0 min14 mean19 of 28 hit1 day0.74/0.82 k0.99-1.06 | w1.0 min24 mean27 of 28 hit11 day0.71/0.79 k0.99-1.08 | w2.0 min25 mean27 of 28 hit14 day0.67/0.78 k0.99-1.09
+N3 veg 1500/110 lowCarb breakfast | w0.0 min23 mean32 of 28 hit17 day0.75/0.92 k0.96-1.04 | w1.0 min25 mean34 of 28 hit18 day0.75/0.91 k0.96-1.04 | w2.0 min25 mean34 of 28 hit19 day0.75/0.91 k0.96-1.04
+N3 veg 1500/110 lowCarb lunch | w0.0 min14 mean24 of 33 hit4 day0.75/0.92 k0.96-1.04 | w1.0 min24 mean32 of 33 hit10 day0.72/0.88 k0.93-1.08 | w2.0 min24 mean33 of 33 hit12 day0.72/0.87 k0.93-1.08
+N3 veg 1500/110 lowCarb dinner | w0.0 min19 mean30 of 28 hit14 day0.75/0.92 k0.96-1.04 | w1.0 min26 mean33 of 28 hit19 day0.74/0.90 k0.96-1.05 | w2.0 min26 mean33 of 28 hit19 day0.74/0.90 k0.96-1.05
+N3 veg 1500/110 keto breakfast | w0.0 min7 mean34 of 28 hit16 day0.72/0.88 k0.92-1.03 | w1.0 min24 mean37 of 28 hit18 day0.72/0.89 k0.92-1.03 | w2.0 min24 mean37 of 28 hit19 day0.72/0.89 k0.92-1.03
+N3 veg 1500/110 keto lunch | w0.0 min19 mean28 of 33 hit6 day0.72/0.88 k0.92-1.03 | w1.0 min21 mean30 of 33 hit10 day0.76/0.87 k0.91-1.02 | w2.0 min28 mean32 of 33 hit15 day0.77/0.87 k0.91-1.02
+N3 veg 1500/110 keto dinner | w0.0 min18 mean23 of 28 hit7 day0.72/0.88 k0.92-1.03 | w1.0 min18 mean25 of 28 hit9 day0.72/0.88 k0.92-1.03 | w2.0 min20 mean26 of 28 hit12 day0.72/0.86 k0.93-1.03
+N3 vegan 1800/110 balanced breakfast | w0.0 min30 mean37 of 28 hit20 day0.94/0.96 k0.99-1.02 | w1.0 min30 mean37 of 28 hit20 day0.94/0.96 k0.99-1.02 | w2.0 min30 mean37 of 28 hit20 day0.94/0.96 k0.99-1.02
+N3 vegan 1800/110 balanced lunch | w0.0 min21 mean30 of 33 hit7 day0.94/0.96 k0.99-1.02 | w1.0 min29 mean35 of 33 hit19 day0.88/0.95 k1.00-1.04 | w2.0 min32 mean35 of 33 hit20 day0.88/0.94 k1.00-1.04
+N3 vegan 1800/110 balanced dinner | w0.0 min19 mean23 of 28 hit1 day0.94/0.96 k0.99-1.02 | w1.0 min24 mean30 of 28 hit15 day0.87/0.93 k0.98-1.03 | w2.0 min26 mean32 of 28 hit19 day0.87/0.93 k0.98-1.04
+N3 vegan 1800/110 lowCarb breakfast | w0.0 min18 mean32 of 28 hit14 day0.76/0.92 k0.89-1.00 | w1.0 min18 mean32 of 28 hit14 day0.76/0.92 k0.89-1.00 | w2.0 min18 mean32 of 28 hit14 day0.76/0.92 k0.89-1.00
+N3 vegan 1800/110 lowCarb lunch | w0.0 min12 mean27 of 33 hit6 day0.76/0.92 k0.89-1.00 | w1.0 min12 mean29 of 33 hit6 day0.71/0.92 k0.89-1.00 | w2.0 min15 mean31 of 33 hit8 day0.71/0.91 k0.89-1.00
+N3 vegan 1800/110 lowCarb dinner | w0.0 min9 mean28 of 28 hit12 day0.76/0.92 k0.89-1.00 | w1.0 min12 mean31 of 28 hit14 day0.76/0.90 k0.89-1.00 | w2.0 min12 mean34 of 28 hit16 day0.71/0.89 k0.86-1.00
+N3 eggetarian 2000/130 balanced breakfast | w0.0 min30 mean33 of 33 hit15 day0.91/0.97 k0.98-1.04 | w1.0 min30 mean34 of 33 hit16 day0.91/0.97 k0.98-1.04 | w2.0 min31 mean34 of 33 hit18 day0.90/0.96 k0.98-1.04
+N3 eggetarian 2000/130 balanced lunch | w0.0 min32 mean43 of 39 hit14 day0.91/0.97 k0.98-1.04 | w1.0 min36 mean44 of 39 hit19 day0.88/0.96 k0.98-1.02 | w2.0 min38 mean44 of 39 hit20 day0.88/0.96 k0.98-1.02
+N3 eggetarian 2000/130 balanced dinner | w0.0 min22 mean32 of 33 hit11 day0.91/0.97 k0.98-1.04 | w1.0 min30 mean33 of 33 hit15 day0.91/0.96 k0.99-1.04 | w2.0 min31 mean35 of 33 hit18 day0.91/0.96 k0.99-1.04
+N3 eggetarian 2000/130 lowCarb breakfast | w0.0 min18 mean27 of 33 hit3 day0.82/0.93 k0.95-1.03 | w1.0 min26 mean31 of 33 hit11 day0.79/0.90 k0.93-1.03 | w2.0 min27 mean32 of 33 hit14 day0.78/0.89 k0.93-1.05
+N3 eggetarian 2000/130 lowCarb lunch | w0.0 min19 mean38 of 39 hit9 day0.82/0.93 k0.95-1.03 | w1.0 min27 mean41 of 39 hit11 day0.83/0.93 k0.95-1.03 | w2.0 min32 mean42 of 39 hit11 day0.74/0.91 k0.95-1.01
+N3 eggetarian 2000/130 lowCarb dinner | w0.0 min23 mean36 of 33 hit13 day0.82/0.93 k0.95-1.03 | w1.0 min29 mean39 of 33 hit19 day0.78/0.91 k0.94-1.03 | w2.0 min29 mean39 of 33 hit19 day0.78/0.91 k0.94-1.03
+N3 eggetarian 2000/130 keto breakfast | w0.0 min21 mean30 of 33 hit8 day0.72/0.85 k0.91-1.00 | w1.0 min21 mean32 of 33 hit12 day0.72/0.85 k0.91-0.99 | w2.0 min29 mean34 of 33 hit15 day0.72/0.85 k0.91-0.99
+N3 eggetarian 2000/130 keto lunch | w0.0 min18 mean29 of 39 hit1 day0.72/0.85 k0.91-1.00 | w1.0 min19 mean32 of 39 hit4 day0.72/0.85 k0.91-0.99 | w2.0 min28 mean34 of 39 hit4 day0.75/0.84 k0.90-0.98
+N3 eggetarian 2000/130 keto dinner | w0.0 min14 mean22 of 33 hit1 day0.72/0.85 k0.91-1.00 | w1.0 min14 mean25 of 33 hit2 day0.72/0.84 k0.91-0.99 | w2.0 min14 mean27 of 33 hit5 day0.78/0.85 k0.91-0.99
+
+Third run: the term beside the usual foods (U) of six made-up eaters of AS4b-2; w- is no meal named.
+N3 south veg balanced breakfast | w- min19 mean32/30 hit12 usual20 day0.90/0.96 k0.99-1.04 | U w- min27 mean32/30 hit13 usual46 day0.93/0.96 k0.99-1.03 | w1.0 min29 mean38/30 hit20 usual21 day0.93/0.97 k0.99-1.03 | U w1.0 min31 mean34/30 hit20 usual46 day0.91/0.96 k0.99-1.02 | U w2.0 min31 mean34/30 hit20 usual46 day0.91/0.96 k0.99-1.02
+N3 south veg balanced dinner | w- min20 mean28/30 hit6 usual20 day0.90/0.96 k0.99-1.04 | U w- min23 mean30/30 hit10 usual46 day0.93/0.96 k0.99-1.03 | w1.0 min29 mean33/30 hit20 usual17 day0.91/0.95 k0.99-1.03 | U w1.0 min29 mean34/30 hit20 usual48 day0.87/0.95 k0.98-1.05 | U w2.0 min31 mean34/30 hit20 usual47 day0.88/0.95 k0.98-1.05
+N3 south veg lowCarb breakfast | w- min7 mean27/30 hit9 usual7 day0.61/0.87 k0.91-1.04 | U w- min11 mean26/30 hit9 usual24 day0.56/0.82 k0.91-0.99 | w1.0 min24 mean36/30 hit18 usual7 day0.79/0.93 k0.93-1.01 | U w1.0 min15 mean29/30 hit12 usual22 day0.62/0.80 k0.91-0.99 | U w2.0 min18 mean32/30 hit15 usual23 day0.62/0.80 k0.88-0.99
+N3 south veg lowCarb dinner | w- min12 mean31/30 hit12 usual7 day0.61/0.87 k0.91-1.04 | U w- min9 mean32/30 hit14 usual24 day0.56/0.82 k0.91-0.99 | w1.0 min20 mean38/30 hit18 usual9 day0.79/0.93 k0.93-1.03 | U w1.0 min20 mean35/30 hit17 usual26 day0.59/0.81 k0.91-0.99 | U w2.0 min28 mean36/30 hit18 usual25 day0.59/0.81 k0.91-0.99
+N3 roti sabzi balanced breakfast | w- min18 mean29/28 hit12 usual6 day0.93/0.99 k0.99-1.02 | U w- min21 mean27/28 hit13 usual37 day0.95/0.99 k1.00-1.02 | w1.0 min28 mean35/28 hit20 usual7 day0.95/0.99 k0.99-1.01 | U w1.0 min27 mean29/28 hit20 usual35 day0.95/0.99 k0.99-1.02 | U w2.0 min27 mean29/28 hit20 usual35 day0.95/0.99 k0.99-1.02
+N3 roti sabzi balanced dinner | w- min16 mean27/28 hit10 usual6 day0.93/0.99 k0.99-1.02 | U w- min21 mean28/28 hit10 usual37 day0.95/0.99 k1.00-1.02 | w1.0 min27 mean31/28 hit20 usual9 day0.95/0.99 k0.99-1.02 | U w1.0 min27 mean32/28 hit20 usual35 day0.93/0.98 k0.99-1.02 | U w2.0 min27 mean32/28 hit20 usual35 day0.93/0.98 k0.99-1.02
+N3 roti sabzi lowCarb breakfast | w- min17 mean27/28 hit11 usual5 day0.66/0.92 k0.88-1.02 | U w- min11 mean27/28 hit12 usual28 day0.79/0.96 k0.92-1.03 | w1.0 min26 mean34/28 hit18 usual7 day0.80/0.97 k0.93-1.01 | U w1.0 min24 mean32/28 hit16 usual27 day0.88/0.97 k0.91-1.03 | U w2.0 min24 mean32/28 hit17 usual27 day0.87/0.96 k0.91-1.03
+N3 roti sabzi lowCarb dinner | w- min12 mean29/28 hit11 usual5 day0.66/0.92 k0.88-1.02 | U w- min12 mean31/28 hit16 usual28 day0.79/0.96 k0.92-1.03 | w1.0 min25 mean37/28 hit19 usual5 day0.86/1.01 k0.93-1.03 | U w1.0 min13 mean33/28 hit19 usual30 day0.79/0.96 k0.92-1.03 | U w2.0 min28 mean34/28 hit20 usual31 day0.79/0.96 k0.92-1.03
+N3 vegan balanced breakfast | w- min23 mean35/28 hit18 usual25 day0.90/0.95 k0.98-1.03 | U w- min32 mean32/28 hit20 usual55 day0.94/0.99 k0.99-1.03 | w1.0 min30 mean37/28 hit20 usual25 day0.94/0.96 k0.99-1.02 | U w1.0 min32 mean32/28 hit20 usual55 day0.94/0.99 k0.99-1.03 | U w2.0 min32 mean32/28 hit20 usual55 day0.94/0.99 k0.99-1.03
+N3 vegan balanced dinner | w- min19 mean24/28 hit2 usual25 day0.90/0.95 k0.98-1.03 | U w- min18 mean27/28 hit11 usual55 day0.94/0.99 k0.99-1.03 | w1.0 min24 mean30/28 hit15 usual28 day0.87/0.93 k0.98-1.03 | U w1.0 min27 mean32/28 hit20 usual53 day0.93/0.99 k0.99-1.02 | U w2.0 min28 mean33/28 hit20 usual53 day0.93/0.99 k0.99-1.03
+N3 vegan lowCarb breakfast | w- min18 mean33/28 hit14 usual21 day0.64/0.86 k0.83-0.99 | U w- min19 mean27/28 hit7 usual36 day0.64/0.89 k0.89-1.00 | w1.0 min18 mean32/28 hit14 usual17 day0.76/0.92 k0.89-1.00 | U w1.0 min19 mean29/28 hit9 usual35 day0.64/0.90 k0.88-1.00 | U w2.0 min20 mean30/28 hit10 usual33 day0.65/0.92 k0.88-0.99
+N3 vegan lowCarb dinner | w- min9 mean22/28 hit5 usual21 day0.64/0.86 k0.83-0.99 | U w- min10 mean30/28 hit12 usual36 day0.64/0.89 k0.89-1.00 | w1.0 min12 mean31/28 hit14 usual17 day0.76/0.90 k0.89-1.00 | U w1.0 min18 mean34/28 hit15 usual35 day0.70/0.91 k0.86-0.99 | U w2.0 min19 mean37/28 hit17 usual35 day0.70/0.90 k0.86-0.97
+N3 three staples balanced breakfast | w- min23 mean33/33 hit13 usual8 day0.96/1.04 k1.00-1.00 | U w- min32 mean38/33 hit20 usual27 day0.95/1.02 k1.00-1.00 | w1.0 min33 mean35/33 hit20 usual8 day0.96/1.04 k1.00-1.00 | U w1.0 min34 mean38/33 hit20 usual27 day0.95/1.01 k1.00-1.00 | U w2.0 min34 mean38/33 hit20 usual27 day0.95/1.01 k1.00-1.00
+N3 three staples balanced dinner | w- min26 mean38/33 hit17 usual8 day0.96/1.04 k1.00-1.00 | U w- min26 mean36/33 hit19 usual27 day0.95/1.02 k1.00-1.00 | w1.0 min33 mean40/33 hit20 usual9 day0.96/1.03 k1.00-1.00 | U w1.0 min32 mean36/33 hit20 usual27 day0.95/1.03 k1.00-1.00 | U w2.0 min32 mean36/33 hit20 usual27 day0.95/1.03 k1.00-1.00
+N3 three staples lowCarb breakfast | w- min19 mean28/33 hit5 usual4 day0.95/1.03 k0.97-1.02 | U w- min19 mean30/33 hit7 usual15 day0.95/1.07 k0.92-1.03 | w1.0 min30 mean35/33 hit17 usual6 day0.94/1.08 k0.96-1.01 | U w1.0 min31 mean36/33 hit18 usual16 day0.95/1.07 k0.92-1.01 | U w2.0 min33 mean36/33 hit20 usual15 day0.92/1.07 k0.92-1.01
+N3 three staples lowCarb dinner | w- min26 mean41/33 hit16 usual4 day0.95/1.03 k0.97-1.02 | U w- min19 mean44/33 hit17 usual15 day0.95/1.07 k0.92-1.03 | w1.0 min31 mean43/33 hit19 usual5 day0.95/1.04 k0.97-1.02 | U w1.0 min35 mean47/33 hit20 usual14 day0.95/1.08 k0.93-1.03 | U w2.0 min35 mean47/33 hit20 usual14 day0.95/1.08 k0.93-1.03
+N3 eggetarian balanced breakfast | w- min30 mean33/33 hit15 usual23 day0.91/0.97 k0.98-1.04 | U w- min30 mean36/33 hit19 usual39 day0.88/0.94 k0.99-1.02 | w1.0 min30 mean34/33 hit16 usual23 day0.91/0.97 k0.98-1.04 | U w1.0 min33 mean37/33 hit20 usual41 day0.88/0.94 k0.99-1.02 | U w2.0 min33 mean37/33 hit20 usual41 day0.88/0.94 k0.99-1.02
+N3 eggetarian balanced dinner | w- min22 mean32/33 hit11 usual23 day0.91/0.97 k0.98-1.04 | U w- min24 mean31/33 hit9 usual39 day0.88/0.94 k0.99-1.02 | w1.0 min30 mean33/33 hit15 usual23 day0.91/0.96 k0.99-1.04 | U w1.0 min29 mean34/33 hit16 usual39 day0.85/0.94 k0.98-1.06 | U w2.0 min30 mean34/33 hit18 usual39 day0.84/0.94 k0.98-1.06
+N3 eggetarian lowCarb breakfast | w- min18 mean27/33 hit3 usual18 day0.82/0.93 k0.95-1.03 | U w- min25 mean31/33 hit8 usual31 day0.73/0.87 k0.93-1.04 | w1.0 min26 mean31/33 hit11 usual21 day0.79/0.90 k0.93-1.03 | U w1.0 min26 mean33/33 hit14 usual36 day0.70/0.85 k0.93-1.04 | U w2.0 min26 mean34/33 hit17 usual39 day0.70/0.84 k0.92-1.02
+N3 eggetarian lowCarb dinner | w- min23 mean36/33 hit13 usual18 day0.82/0.93 k0.95-1.03 | U w- min21 mean35/33 hit12 usual31 day0.73/0.87 k0.93-1.04 | w1.0 min29 mean39/33 hit19 usual20 day0.78/0.91 k0.94-1.03 | U w1.0 min28 mean37/33 hit16 usual31 day0.73/0.85 k0.94-1.04 | U w2.0 min30 mean37/33 hit18 usual32 day0.73/0.84 k0.93-1.04
+N3 cut female veg balanced breakfast | w- min16 mean28/28 hit10 usual20 day0.71/0.80 k0.99-1.08 | U w- min23 mean30/28 hit16 usual51 day0.74/0.82 k1.00-1.05 | w1.0 min24 mean32/28 hit16 usual18 day0.75/0.82 k0.99-1.07 | U w1.0 min30 mean32/28 hit20 usual52 day0.75/0.81 k1.00-1.04 | U w2.0 min30 mean32/28 hit20 usual52 day0.75/0.81 k1.00-1.04
+N3 cut female veg balanced dinner | w- min14 mean21/28 hit4 usual20 day0.71/0.80 k0.99-1.08 | U w- min14 mean19/28 hit2 usual51 day0.74/0.82 k1.00-1.05 | w1.0 min24 mean27/28 hit11 usual18 day0.71/0.79 k0.99-1.08 | U w1.0 min18 mean27/28 hit13 usual45 day0.72/0.82 k1.00-1.08 | U w2.0 min23 mean27/28 hit15 usual43 day0.66/0.80 k1.00-1.08
+N3 cut female veg lowCarb breakfast | w- min11 mean29/28 hit13 usual18 day0.66/0.83 k0.92-1.04 | U w- min13 mean33/28 hit19 usual49 day0.75/0.85 k0.92-1.06 | w1.0 min25 mean34/28 hit18 usual17 day0.75/0.91 k0.96-1.04 | U w1.0 min25 mean34/28 hit19 usual50 day0.74/0.85 k0.92-1.06 | U w2.0 min27 mean34/28 hit20 usual48 day0.75/0.85 k0.92-1.06
+N3 cut female veg lowCarb dinner | w- min9 mean26/28 hit11 usual18 day0.66/0.83 k0.92-1.04 | U w- min10 mean22/28 hit7 usual49 day0.75/0.85 k0.92-1.06 | w1.0 min26 mean33/28 hit19 usual17 day0.74/0.90 k0.96-1.05 | U w1.0 min25 mean33/28 hit19 usual40 day0.69/0.82 k0.92-1.06 | U w2.0 min29 mean33/28 hit20 usual39 day0.65/0.81 k0.92-1.06
+
+Fourth run: ten kinds of targets, new seeds; today = no meal named, new = weight 1.0. under60 = plans whose meal has less than 60% of its share.
+N3 non_veg 2000/130 balanced breakfast | today min19 mean30/33 hit9 under60 2 day0.95/1.00 k1.00-1.00 | new min33 mean35/33 hit20 under60 0 day0.95/1.02 k1.00-1.00
+N3 non_veg 2000/130 balanced lunch | today min41 mean47/39 hit20 under60 0 day0.95/1.00 k1.00-1.00 | new min41 mean47/39 hit20 under60 0 day0.95/1.00 k1.00-1.00
+N3 non_veg 2000/130 balanced dinner | today min30 mean37/33 hit19 under60 0 day0.95/1.00 k1.00-1.00 | new min35 mean37/33 hit20 under60 0 day0.95/1.00 k1.00-1.00
+N3 non_veg 2000/130 lowCarb breakfast | today min18 mean26/33 hit0 under60 1 day0.96/1.06 k0.99-1.02 | new min30 mean34/33 hit17 under60 0 day0.92/1.05 k0.97-1.02
+N3 non_veg 2000/130 lowCarb lunch | today min30 mean52/39 hit17 under60 0 day0.96/1.06 k0.99-1.02 | new min45 mean55/39 hit20 under60 0 day0.92/1.06 k0.99-1.02
+N3 non_veg 2000/130 lowCarb dinner | today min19 mean44/33 hit18 under60 1 day0.96/1.06 k0.99-1.02 | new min33 mean46/33 hit20 under60 0 day0.95/1.06 k0.99-1.02
+N3 non_veg 2000/130 keto breakfast | today min21 mean28/33 hit5 under60 0 day0.95/1.14 k0.93-1.03 | new min23 mean34/33 hit14 under60 0 day0.99/1.15 k0.92-1.03
+N3 non_veg 2000/130 keto lunch | today min43 mean52/39 hit20 under60 0 day0.95/1.14 k0.93-1.03 | new min43 mean52/39 hit20 under60 0 day0.95/1.14 k0.93-1.03
+N3 non_veg 2000/130 keto dinner | today min18 mean41/33 hit15 under60 2 day0.95/1.14 k0.93-1.03 | new min32 mean45/33 hit20 under60 0 day0.99/1.17 k0.93-1.03
+N3 non_veg 2400/170 balanced breakfast | today min32 mean35/43 hit2 under60 0 day0.95/0.99 k1.00-1.00 | new min40 mean45/43 hit19 under60 0 day0.93/1.00 k0.99-1.01
+N3 non_veg 2400/170 balanced lunch | today min52 mean65/51 hit20 under60 0 day0.95/0.99 k1.00-1.00 | new min52 mean65/51 hit20 under60 0 day0.95/0.99 k1.00-1.00
+N3 non_veg 2400/170 balanced dinner | today min40 mean52/43 hit18 under60 0 day0.95/0.99 k1.00-1.00 | new min44 mean53/43 hit20 under60 0 day0.95/0.99 k1.00-1.00
+N3 non_veg 2400/170 lowCarb breakfast | today min22 mean31/43 hit0 under60 3 day0.91/0.97 k0.94-1.03 | new min29 mean36/43 hit3 under60 0 day0.85/0.95 k0.92-1.02
+N3 non_veg 2400/170 lowCarb lunch | today min43 mean57/51 hit17 under60 0 day0.91/0.97 k0.94-1.03 | new min50 mean60/51 hit20 under60 0 day0.91/0.98 k0.93-1.03
+N3 non_veg 2400/170 lowCarb dinner | today min42 mean56/43 hit20 under60 0 day0.91/0.97 k0.94-1.03 | new min42 mean56/43 hit20 under60 0 day0.91/0.97 k0.94-1.03
+N3 non_veg 2400/170 keto breakfast | today min19 mean31/43 hit3 under60 5 day0.86/0.96 k0.85-0.92 | new min21 mean33/43 hit4 under60 3 day0.87/0.97 k0.85-0.92
+N3 non_veg 2400/170 keto lunch | today min43 mean54/51 hit15 under60 0 day0.86/0.96 k0.85-0.92 | new min43 mean55/51 hit17 under60 0 day0.86/0.95 k0.85-0.92
+N3 non_veg 2400/170 keto dinner | today min43 mean49/43 hit20 under60 0 day0.86/0.96 k0.85-0.92 | new min43 mean50/43 hit20 under60 0 day0.86/0.96 k0.85-0.92
+N3 non_veg 1500/130 balanced breakfast | today min17 mean30/33 hit8 under60 1 day0.90/0.96 k0.96-1.03 | new min24 mean34/33 hit15 under60 0 day0.90/0.96 k0.96-1.07
+N3 non_veg 1500/130 balanced lunch | today min35 mean45/39 hit19 under60 0 day0.90/0.96 k0.96-1.03 | new min38 mean46/39 hit20 under60 0 day0.91/0.96 k0.96-1.04
+N3 non_veg 1500/130 balanced dinner | today min26 mean37/33 hit17 under60 0 day0.90/0.96 k0.96-1.03 | new min29 mean38/33 hit19 under60 0 day0.85/0.95 k0.96-1.04
+N3 non_veg 1500/130 lowCarb breakfast | today min20 mean28/33 hit3 under60 0 day0.92/0.99 k0.98-1.05 | new min28 mean32/33 hit11 under60 0 day0.82/0.98 k0.96-1.03
+N3 non_veg 1500/130 lowCarb lunch | today min37 mean49/39 hit19 under60 0 day0.92/0.99 k0.98-1.05 | new min39 mean51/39 hit20 under60 0 day0.92/0.99 k0.98-1.05
+N3 non_veg 1500/130 lowCarb dinner | today min31 mean38/33 hit19 under60 0 day0.92/0.99 k0.98-1.05 | new min32 mean38/33 hit20 under60 0 day0.92/0.99 k0.98-1.05
+N3 non_veg 1500/130 keto breakfast | today min16 mean28/33 hit3 under60 2 day0.88/1.03 k0.94-1.01 | new min24 mean32/33 hit8 under60 0 day0.88/1.03 k0.93-1.01
+N3 non_veg 1500/130 keto lunch | today min35 mean50/39 hit18 under60 0 day0.88/1.03 k0.94-1.01 | new min35 mean50/39 hit18 under60 0 day0.88/1.03 k0.94-1.01
+N3 non_veg 1500/130 keto dinner | today min25 mean39/33 hit16 under60 0 day0.88/1.03 k0.94-1.01 | new min29 mean42/33 hit18 under60 0 day0.88/1.03 k0.94-1.01
+N3 pescatarian 2000/130 balanced breakfast | today min17 mean31/33 hit11 under60 2 day0.96/1.02 k1.00-1.00 | new min33 mean37/33 hit20 under60 0 day0.98/1.06 k1.00-1.00
+N3 pescatarian 2000/130 balanced lunch | today min39 mean48/39 hit20 under60 0 day0.96/1.02 k1.00-1.00 | new min41 mean49/39 hit20 under60 0 day0.96/1.03 k1.00-1.00
+N3 pescatarian 2000/130 balanced dinner | today min31 mean38/33 hit18 under60 0 day0.96/1.02 k1.00-1.00 | new min34 mean40/33 hit20 under60 0 day0.96/1.03 k1.00-1.00
+N3 pescatarian 2000/130 lowCarb breakfast | today min11 mean27/33 hit7 under60 4 day0.96/1.06 k0.97-1.01 | new min31 mean36/33 hit18 under60 0 day0.96/1.07 k0.97-1.01
+N3 pescatarian 2000/130 lowCarb lunch | today min21 mean45/39 hit17 under60 1 day0.96/1.06 k0.97-1.01 | new min39 mean47/39 hit20 under60 0 day0.98/1.06 k0.97-1.01
+N3 pescatarian 2000/130 lowCarb dinner | today min32 mean46/33 hit20 under60 0 day0.96/1.06 k0.97-1.01 | new min32 mean46/33 hit20 under60 0 day0.96/1.06 k0.97-1.01
+N3 pescatarian 2000/130 keto breakfast | today min15 mean33/33 hit11 under60 3 day0.90/1.10 k0.91-0.98 | new min27 mean36/33 hit14 under60 0 day1.00/1.13 k0.91-0.98
+N3 pescatarian 2000/130 keto lunch | today min35 mean45/39 hit19 under60 0 day0.90/1.10 k0.91-0.98 | new min38 mean45/39 hit20 under60 0 day0.90/1.10 k0.91-0.98
+N3 pescatarian 2000/130 keto dinner | today min17 mean36/33 hit15 under60 1 day0.90/1.10 k0.91-0.98 | new min24 mean39/33 hit19 under60 0 day0.98/1.11 k0.91-0.98
+N3 eggetarian 2000/130 balanced breakfast | today min21 mean32/33 hit12 under60 0 day0.91/0.96 k0.98-1.03 | new min30 mean35/33 hit16 under60 0 day0.88/0.95 k0.99-1.02
+N3 eggetarian 2000/130 balanced lunch | today min33 mean42/39 hit15 under60 0 day0.91/0.96 k0.98-1.03 | new min36 mean43/39 hit18 under60 0 day0.91/0.96 k0.99-1.03
+N3 eggetarian 2000/130 balanced dinner | today min24 mean33/33 hit14 under60 0 day0.91/0.96 k0.98-1.03 | new min32 mean35/33 hit20 under60 0 day0.90/0.96 k0.98-1.05
+N3 eggetarian 2000/130 lowCarb breakfast | today min21 mean29/33 hit7 under60 0 day0.85/0.96 k0.92-1.05 | new min26 mean31/33 hit11 under60 0 day0.85/0.96 k0.92-1.05
+N3 eggetarian 2000/130 lowCarb lunch | today min22 mean38/39 hit8 under60 1 day0.85/0.96 k0.92-1.05 | new min29 mean41/39 hit10 under60 0 day0.81/0.95 k0.92-1.05
+N3 eggetarian 2000/130 lowCarb dinner | today min22 mean36/33 hit14 under60 0 day0.85/0.96 k0.92-1.05 | new min28 mean38/33 hit17 under60 0 day0.85/0.95 k0.92-1.03
+N3 eggetarian 2000/130 keto breakfast | today min22 mean31/33 hit7 under60 0 day0.72/0.85 k0.92-1.00 | new min27 mean33/33 hit9 under60 0 day0.72/0.85 k0.93-1.00
+N3 eggetarian 2000/130 keto lunch | today min20 mean31/39 hit3 under60 5 day0.72/0.85 k0.92-1.00 | new min23 mean32/39 hit3 under60 2 day0.72/0.85 k0.92-1.00
+N3 eggetarian 2000/130 keto dinner | today min15 mean23/33 hit1 under60 4 day0.72/0.85 k0.92-1.00 | new min15 mean26/33 hit4 under60 2 day0.77/0.87 k0.91-1.00
+N3 veg 2000/110 balanced breakfast | today min20 mean28/28 hit15 under60 0 day0.94/0.97 k0.99-1.01 | new min27 mean31/28 hit20 under60 0 day0.95/0.99 k0.99-1.01
+N3 veg 2000/110 balanced lunch | today min29 mean35/33 hit14 under60 0 day0.94/0.97 k0.99-1.01 | new min32 mean37/33 hit20 under60 0 day0.95/0.99 k1.00-1.01
+N3 veg 2000/110 balanced dinner | today min23 mean29/28 hit11 under60 0 day0.94/0.97 k0.99-1.01 | new min27 mean32/28 hit20 under60 0 day0.95/0.99 k0.99-1.01
+N3 veg 2000/110 lowCarb breakfast | today min17 mean30/28 hit12 under60 0 day0.67/0.92 k0.89-1.05 | new min25 mean34/28 hit17 under60 0 day0.85/1.00 k0.91-1.02
+N3 veg 2000/110 lowCarb lunch | today min11 mean27/33 hit7 under60 6 day0.67/0.92 k0.89-1.05 | new min24 mean33/33 hit12 under60 0 day0.83/0.99 k0.92-1.03
+N3 veg 2000/110 lowCarb dinner | today min9 mean27/28 hit12 under60 5 day0.67/0.92 k0.89-1.05 | new min20 mean33/28 hit19 under60 0 day0.83/0.99 k0.93-1.02
+N3 veg 2000/110 keto breakfast | today min6 mean30/28 hit14 under60 1 day0.80/0.94 k0.87-0.98 | new min21 mean32/28 hit17 under60 0 day0.89/0.97 k0.89-0.98
+N3 veg 2000/110 keto lunch | today min18 mean30/33 hit8 under60 3 day0.80/0.94 k0.87-0.98 | new min22 mean34/33 hit14 under60 0 day0.90/0.97 k0.89-0.98
+N3 veg 2000/110 keto dinner | today min18 mean23/28 hit3 under60 0 day0.80/0.94 k0.87-0.98 | new min18 mean24/28 hit4 under60 0 day0.90/0.96 k0.89-0.98
+N3 veg 1500/110 balanced breakfast | today min16 mean28/28 hit12 under60 1 day0.70/0.79 k0.98-1.06 | new min26 mean32/28 hit17 under60 0 day0.75/0.83 k1.00-1.08
+N3 veg 1500/110 balanced lunch | today min17 mean27/33 hit3 under60 3 day0.70/0.79 k0.98-1.06 | new min28 mean33/33 hit14 under60 0 day0.72/0.81 k0.98-1.08
+N3 veg 1500/110 balanced dinner | today min14 mean18/28 hit0 under60 8 day0.70/0.79 k0.98-1.06 | new min25 mean27/28 hit13 under60 0 day0.73/0.79 k1.00-1.08
+N3 veg 1500/110 lowCarb breakfast | today min11 mean29/28 hit13 under60 3 day0.65/0.85 k0.92-1.05 | new min26 mean39/28 hit19 under60 0 day0.80/0.91 k0.94-1.05
+N3 veg 1500/110 lowCarb lunch | today min11 mean27/33 hit5 under60 3 day0.65/0.85 k0.92-1.05 | new min21 mean31/33 hit9 under60 0 day0.72/0.90 k0.94-1.06
+N3 veg 1500/110 lowCarb dinner | today min9 mean25/28 hit9 under60 4 day0.65/0.85 k0.92-1.05 | new min24 mean32/28 hit16 under60 0 day0.79/0.90 k0.95-1.06
+N3 veg 1500/110 keto breakfast | today min15 mean30/28 hit12 under60 1 day0.66/0.84 k0.92-1.02 | new min30 mean38/28 hit20 under60 0 day0.82/0.90 k0.91-1.01
+N3 veg 1500/110 keto lunch | today min18 mean29/33 hit7 under60 2 day0.66/0.84 k0.92-1.02 | new min21 mean30/33 hit9 under60 0 day0.76/0.89 k0.91-1.02
+N3 veg 1500/110 keto dinner | today min18 mean22/28 hit2 under60 0 day0.66/0.84 k0.92-1.02 | new min19 mean25/28 hit9 under60 0 day0.76/0.90 k0.92-1.01
+N3 veg 2400/150 balanced breakfast | today min24 mean39/38 hit13 under60 0 day0.87/0.92 k0.98-1.02 | new min36 mean45/38 hit19 under60 0 day0.90/0.96 k0.99-1.02
+N3 veg 2400/150 balanced lunch | today min33 mean45/45 hit10 under60 0 day0.87/0.92 k0.98-1.02 | new min42 mean49/45 hit19 under60 0 day0.89/0.96 k0.98-1.02
+N3 veg 2400/150 balanced dinner | today min28 mean37/38 hit8 under60 0 day0.87/0.92 k0.98-1.02 | new min34 mean44/38 hit18 under60 0 day0.89/0.95 k0.98-1.05
+N3 veg 2400/150 lowCarb breakfast | today min14 mean34/38 hit7 under60 4 day0.58/0.77 k0.79-1.00 | new min16 mean38/38 hit12 under60 1 day0.63/0.80 k0.90-1.00
+N3 veg 2400/150 lowCarb lunch | today min11 mean36/45 hit8 under60 6 day0.58/0.77 k0.79-1.00 | new min17 mean38/45 hit4 under60 3 day0.67/0.80 k0.88-1.00
+N3 veg 2400/150 lowCarb dinner | today min11 mean30/38 hit5 under60 6 day0.58/0.77 k0.79-1.00 | new min12 mean35/38 hit10 under60 3 day0.60/0.79 k0.88-1.00
+N3 veg 2400/150 keto breakfast | today min17 mean36/38 hit15 under60 3 day0.59/0.73 k0.78-0.89 | new min31 mean41/38 hit19 under60 0 day0.65/0.75 k0.79-0.93
+N3 veg 2400/150 keto lunch | today min21 mean33/45 hit0 under60 1 day0.59/0.73 k0.78-0.89 | new min27 mean37/45 hit0 under60 0 day0.65/0.75 k0.79-0.93
+N3 veg 2400/150 keto dinner | today min18 mean23/38 hit2 under60 11 day0.59/0.73 k0.78-0.89 | new min18 mean21/38 hit1 under60 15 day0.65/0.75 k0.79-0.93
+N3 vegan 1800/110 balanced breakfast | today min25 mean35/28 hit18 under60 0 day0.88/0.94 k0.99-1.05 | new min30 mean36/28 hit20 under60 0 day0.91/0.97 k0.99-1.03
+N3 vegan 1800/110 balanced lunch | today min23 mean29/33 hit5 under60 0 day0.88/0.94 k0.99-1.05 | new min28 mean35/33 hit17 under60 0 day0.90/0.95 k0.99-1.03
+N3 vegan 1800/110 balanced dinner | today min16 mean23/28 hit4 under60 1 day0.88/0.94 k0.99-1.05 | new min25 mean31/28 hit17 under60 0 day0.88/0.95 k0.99-1.02
+N3 vegan 1800/110 lowCarb breakfast | today min17 mean33/28 hit13 under60 0 day0.73/0.90 k0.86-1.02 | new min20 mean32/28 hit12 under60 0 day0.79/0.94 k0.89-1.00
+N3 vegan 1800/110 lowCarb lunch | today min13 mean28/33 hit8 under60 6 day0.73/0.90 k0.86-1.02 | new min15 mean32/33 hit10 under60 3 day0.73/0.91 k0.89-0.99
+N3 vegan 1800/110 lowCarb dinner | today min11 mean27/28 hit9 under60 7 day0.73/0.90 k0.86-1.02 | new min19 mean38/28 hit18 under60 0 day0.73/0.91 k0.89-1.00
+N3 vegan 2400/140 balanced breakfast | today min30 mean44/35 hit18 under60 0 day0.91/0.96 k0.99-1.02 | new min35 mean45/35 hit20 under60 0 day0.95/0.97 k0.99-1.01
+N3 vegan 2400/140 balanced lunch | today min33 mean41/42 hit11 under60 0 day0.91/0.96 k0.99-1.02 | new min40 mean47/42 hit20 under60 0 day0.95/0.98 k0.99-1.02
+N3 vegan 2400/140 balanced dinner | today min25 mean32/35 hit7 under60 0 day0.91/0.96 k0.99-1.02 | new min34 mean36/35 hit20 under60 0 day0.93/0.97 k0.99-1.01
+N3 vegan 2400/140 lowCarb breakfast | today min20 mean37/35 hit14 under60 1 day0.56/0.74 k0.70-0.89 | new min18 mean36/35 hit11 under60 2 day0.58/0.80 k0.71-0.89
+N3 vegan 2400/140 lowCarb lunch | today min13 mean23/42 hit3 under60 16 day0.56/0.74 k0.70-0.89 | new min14 mean28/42 hit6 under60 12 day0.71/0.82 k0.69-0.90
+N3 vegan 2400/140 lowCarb dinner | today min9 mean33/35 hit12 under60 6 day0.56/0.74 k0.70-0.89 | new min12 mean42/35 hit17 under60 1 day0.71/0.82 k0.71-0.89
+
+Fifth run: the fourth with weight 2.0 (D2).
+N3 non_veg 2000/130 balanced breakfast | new min33 mean35/33 hit20 under60 0 day0.95/1.02 k1.00-1.00
+N3 non_veg 2000/130 balanced lunch | new min41 mean47/39 hit20 under60 0 day0.95/1.00 k1.00-1.00
+N3 non_veg 2000/130 balanced dinner | new min35 mean37/33 hit20 under60 0 day0.95/1.00 k1.00-1.00
+N3 non_veg 2000/130 lowCarb breakfast | new min32 mean35/33 hit20 under60 0 day0.92/1.06 k0.95-1.02
+N3 non_veg 2000/130 lowCarb lunch | new min45 mean55/39 hit20 under60 0 day0.92/1.06 k0.99-1.02
+N3 non_veg 2000/130 lowCarb dinner | new min33 mean46/33 hit20 under60 0 day0.95/1.06 k0.99-1.02
+N3 non_veg 2000/130 keto breakfast | new min30 mean35/33 hit18 under60 0 day0.99/1.16 k0.92-1.03
+N3 non_veg 2000/130 keto lunch | new min43 mean52/39 hit20 under60 0 day0.95/1.14 k0.93-1.03
+N3 non_veg 2000/130 keto dinner | new min32 mean45/33 hit20 under60 0 day0.99/1.17 k0.93-1.03
+N3 non_veg 2400/170 balanced breakfast | new min42 mean45/43 hit20 under60 0 day0.89/1.00 k0.99-1.02
+N3 non_veg 2400/170 balanced lunch | new min52 mean65/51 hit20 under60 0 day0.95/0.99 k1.00-1.00
+N3 non_veg 2400/170 balanced dinner | new min44 mean53/43 hit20 under60 0 day0.95/0.99 k1.00-1.00
+N3 non_veg 2400/170 lowCarb breakfast | new min31 mean36/43 hit3 under60 0 day0.85/0.95 k0.92-1.02
+N3 non_veg 2400/170 lowCarb lunch | new min50 mean61/51 hit20 under60 0 day0.90/0.97 k0.93-1.03
+N3 non_veg 2400/170 lowCarb dinner | new min42 mean56/43 hit20 under60 0 day0.91/0.97 k0.94-1.03
+N3 non_veg 2400/170 keto breakfast | new min22 mean35/43 hit5 under60 2 day0.92/0.97 k0.85-0.92
+N3 non_veg 2400/170 keto lunch | new min43 mean56/51 hit18 under60 0 day0.86/0.96 k0.85-0.92
+N3 non_veg 2400/170 keto dinner | new min43 mean50/43 hit20 under60 0 day0.86/0.96 k0.85-0.92
+N3 non_veg 1500/130 balanced breakfast | new min30 mean34/33 hit16 under60 0 day0.82/0.95 k0.96-1.07
+N3 non_veg 1500/130 balanced lunch | new min39 mean46/39 hit20 under60 0 day0.91/0.96 k0.96-1.04
+N3 non_veg 1500/130 balanced dinner | new min33 mean39/33 hit20 under60 0 day0.85/0.95 k0.99-1.04
+N3 non_veg 1500/130 lowCarb breakfast | new min28 mean33/33 hit14 under60 0 day0.82/0.96 k0.97-1.05
+N3 non_veg 1500/130 lowCarb lunch | new min41 mean52/39 hit20 under60 0 day0.92/0.99 k0.98-1.05
+N3 non_veg 1500/130 lowCarb dinner | new min32 mean39/33 hit20 under60 0 day0.92/0.99 k0.97-1.05
+N3 non_veg 1500/130 keto breakfast | new min27 mean34/33 hit13 under60 0 day0.88/1.04 k0.93-1.01
+N3 non_veg 1500/130 keto lunch | new min42 mean52/39 hit20 under60 0 day0.88/1.03 k0.94-1.01
+N3 non_veg 1500/130 keto dinner | new min29 mean43/33 hit19 under60 0 day0.95/1.04 k0.94-1.01
+N3 pescatarian 2000/130 balanced breakfast | new min33 mean37/33 hit20 under60 0 day0.98/1.06 k1.00-1.00
+N3 pescatarian 2000/130 balanced lunch | new min41 mean49/39 hit20 under60 0 day0.96/1.03 k1.00-1.00
+N3 pescatarian 2000/130 balanced dinner | new min34 mean40/33 hit20 under60 0 day0.96/1.03 k1.00-1.00
+N3 pescatarian 2000/130 lowCarb breakfast | new min32 mean37/33 hit20 under60 0 day0.96/1.08 k0.97-1.02
+N3 pescatarian 2000/130 lowCarb lunch | new min39 mean47/39 hit20 under60 0 day0.98/1.06 k0.97-1.01
+N3 pescatarian 2000/130 lowCarb dinner | new min34 mean46/33 hit20 under60 0 day0.96/1.06 k0.97-1.01
+N3 pescatarian 2000/130 keto breakfast | new min27 mean36/33 hit15 under60 0 day1.00/1.12 k0.91-0.98
+N3 pescatarian 2000/130 keto lunch | new min38 mean45/39 hit20 under60 0 day0.90/1.10 k0.91-0.98
+N3 pescatarian 2000/130 keto dinner | new min34 mean39/33 hit20 under60 0 day0.98/1.11 k0.90-0.98
+N3 eggetarian 2000/130 balanced breakfast | new min32 mean36/33 hit20 under60 0 day0.88/0.95 k0.99-1.03
+N3 eggetarian 2000/130 balanced lunch | new min38 mean44/39 hit20 under60 0 day0.85/0.96 k0.99-1.05
+N3 eggetarian 2000/130 balanced dinner | new min32 mean35/33 hit20 under60 0 day0.90/0.96 k0.98-1.05
+N3 eggetarian 2000/130 lowCarb breakfast | new min28 mean32/33 hit14 under60 0 day0.82/0.95 k0.92-1.05
+N3 eggetarian 2000/130 lowCarb lunch | new min33 mean41/39 hit10 under60 0 day0.81/0.94 k0.92-1.05
+N3 eggetarian 2000/130 lowCarb dinner | new min32 mean38/33 hit20 under60 0 day0.88/0.94 k0.92-1.03
+N3 eggetarian 2000/130 keto breakfast | new min28 mean34/33 hit11 under60 0 day0.72/0.85 k0.92-1.00
+N3 eggetarian 2000/130 keto lunch | new min23 mean33/39 hit3 under60 1 day0.77/0.86 k0.92-1.02
+N3 eggetarian 2000/130 keto dinner | new min19 mean29/33 hit7 under60 1 day0.78/0.87 k0.90-1.00
+N3 veg 2000/110 balanced breakfast | new min27 mean31/28 hit20 under60 0 day0.95/0.99 k0.99-1.01
+N3 veg 2000/110 balanced lunch | new min33 mean37/33 hit20 under60 0 day0.95/0.99 k1.00-1.02
+N3 veg 2000/110 balanced dinner | new min27 mean32/28 hit20 under60 0 day0.95/0.99 k0.99-1.01
+N3 veg 2000/110 lowCarb breakfast | new min25 mean34/28 hit17 under60 0 day0.85/1.00 k0.91-1.02
+N3 veg 2000/110 lowCarb lunch | new min27 mean35/33 hit15 under60 0 day0.82/0.98 k0.91-1.03
+N3 veg 2000/110 lowCarb dinner | new min28 mean34/28 hit20 under60 0 day0.83/0.98 k0.93-1.01
+N3 veg 2000/110 keto breakfast | new min24 mean33/28 hit19 under60 0 day0.89/0.97 k0.89-0.98
+N3 veg 2000/110 keto lunch | new min29 mean36/33 hit17 under60 0 day0.88/0.98 k0.87-0.98
+N3 veg 2000/110 keto dinner | new min19 mean24/28 hit5 under60 0 day0.87/0.96 k0.89-0.98
+N3 veg 1500/110 balanced breakfast | new min26 mean32/28 hit18 under60 0 day0.72/0.83 k1.00-1.08
+N3 veg 1500/110 balanced lunch | new min31 mean34/33 hit17 under60 0 day0.71/0.80 k0.99-1.07
+N3 veg 1500/110 balanced dinner | new min25 mean28/28 hit15 under60 0 day0.70/0.79 k1.00-1.08
+N3 veg 1500/110 lowCarb breakfast | new min26 mean39/28 hit19 under60 0 day0.80/0.91 k0.94-1.05
+N3 veg 1500/110 lowCarb lunch | new min21 mean33/33 hit11 under60 0 day0.69/0.88 k0.93-1.06
+N3 veg 1500/110 lowCarb dinner | new min24 mean33/28 hit18 under60 0 day0.75/0.88 k0.97-1.06
+N3 veg 1500/110 keto breakfast | new min30 mean38/28 hit20 under60 0 day0.82/0.90 k0.91-1.01
+N3 veg 1500/110 keto lunch | new min29 mean32/33 hit15 under60 0 day0.70/0.86 k0.91-0.99
+N3 veg 1500/110 keto dinner | new min21 mean26/28 hit12 under60 0 day0.75/0.89 k0.92-1.00
+N3 veg 2400/150 balanced breakfast | new min37 mean46/38 hit20 under60 0 day0.90/0.95 k0.99-1.02
+N3 veg 2400/150 balanced lunch | new min42 mean49/45 hit19 under60 0 day0.89/0.96 k0.98-1.02
+N3 veg 2400/150 balanced dinner | new min38 mean45/38 hit20 under60 0 day0.84/0.94 k0.98-1.03
+N3 veg 2400/150 lowCarb breakfast | new min16 mean38/38 hit12 under60 1 day0.63/0.80 k0.90-1.00
+N3 veg 2400/150 lowCarb lunch | new min17 mean39/45 hit5 under60 2 day0.67/0.80 k0.88-1.00
+N3 veg 2400/150 lowCarb dinner | new min12 mean37/38 hit12 under60 1 day0.60/0.80 k0.87-1.00
+N3 veg 2400/150 keto breakfast | new min31 mean41/38 hit19 under60 0 day0.65/0.75 k0.79-0.93
+N3 veg 2400/150 keto lunch | new min27 mean38/45 hit0 under60 0 day0.62/0.75 k0.79-0.93
+N3 veg 2400/150 keto dinner | new min18 mean24/38 hit4 under60 13 day0.57/0.76 k0.78-0.93
+N3 vegan 1800/110 balanced breakfast | new min30 mean36/28 hit20 under60 0 day0.91/0.97 k0.99-1.03
+N3 vegan 1800/110 balanced lunch | new min31 mean36/33 hit19 under60 0 day0.88/0.95 k0.99-1.03
+N3 vegan 1800/110 balanced dinner | new min26 mean31/28 hit19 under60 0 day0.88/0.95 k0.99-1.03
+N3 vegan 1800/110 lowCarb breakfast | new min20 mean33/28 hit13 under60 0 day0.79/0.94 k0.89-1.00
+N3 vegan 1800/110 lowCarb lunch | new min15 mean35/33 hit12 under60 1 day0.73/0.91 k0.89-0.99
+N3 vegan 1800/110 lowCarb dinner | new min19 mean38/28 hit19 under60 0 day0.79/0.92 k0.89-1.00
+N3 vegan 2400/140 balanced breakfast | new min36 mean45/35 hit20 under60 0 day0.95/0.97 k0.99-1.01
+N3 vegan 2400/140 balanced lunch | new min42 mean48/42 hit20 under60 0 day0.92/0.97 k0.99-1.02
+N3 vegan 2400/140 balanced dinner | new min34 mean38/35 hit20 under60 0 day0.93/0.98 k0.99-1.02
+N3 vegan 2400/140 lowCarb breakfast | new min20 mean37/35 hit12 under60 1 day0.58/0.80 k0.71-0.89
+N3 vegan 2400/140 lowCarb lunch | new min14 mean30/42 hit7 under60 11 day0.63/0.81 k0.69-0.90
+N3 vegan 2400/140 lowCarb dinner | new min32 mean43/35 hit18 under60 0 day0.71/0.81 k0.71-0.89
