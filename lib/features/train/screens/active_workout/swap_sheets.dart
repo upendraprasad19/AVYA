@@ -39,7 +39,10 @@ void _showExercisePickerSheet(BuildContext context, WidgetRef ref) {
               ExerciseData(
                 name: name,
                 sets: '${exerciseData['default_sets'] ?? 3}',
-                reps: '${exerciseData['default_reps'] ?? '10'}',
+                // A hold in seconds, as a planned one (OI-766): the text "30-60 sec" was printed as "30-60 secs".
+                reps: exerciseData['logging_type'] == 'timed'
+                    ? '${parseTimedDurationSecs(Map<String, dynamic>.from(exerciseData))}'
+                    : '${exerciseData['default_reps'] ?? '10'}',
                 weight: '0kg',
                 rest: '${exerciseData['default_rest_secs'] ?? 60}s',
                 loggingType:

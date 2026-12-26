@@ -40,6 +40,9 @@
 //    (movement_pattern and target_focus in place, both overlay keys removed); a row at `after` with no overlay key is a
 //    no-op; anything else stops the run naming the id and the key; an id that is not a kept row, or a duplicate, stops
 //    the run. Run right after the injury-tag stage. Absent = printed no-op (tests copy this script).
+//  - DEFAULT-REPS STAGE (library v33, OI-766): scripts/data/library_v33_default_reps.json, the suitable_for contract for
+//    `default_reps` of kept rows, run right after the overlay-copy stage. An id that is not a kept row must be a source row
+//    that already holds `after` (G1368: its text is in the source). Absent = printed no-op (tests copy this script).
 //  - A row is built from an ALLOW-LIST: the 40 required keys, then variant_family (from the table), then skill_track,
 //    skill_step, progression_to, regression_to where non-null, then same_movement_as where present (LINK; slot_pattern
 //    left it with Unit 1B-F2, whose N20 carries its pattern in movement_pattern). Everything else in the source (confidence, note, changes,
@@ -423,6 +426,34 @@ function suitableForRow(row, e) {
   throw new Error(`${e.id}: suitable_for ${cur} matches neither the suitable_for record's before nor its after (update after, or restore the row)`);
 }
 
+// Library v33 (OI-766): the default_reps record. A kept row at `before` takes `after`, a row at `after` is a no-op, anything
+// else stops the run. Absent = printed no-op (tests copy this script).
+const DEFAULT_REPS = path.join(__dirname, 'data', 'library_v33_default_reps.json');
+
+function readDefaultReps() {
+  if (!fs.existsSync(DEFAULT_REPS)) {
+    console.log(`default_reps stage skipped: ${DEFAULT_REPS} not found`);
+    return null;
+  }
+  const rec = JSON.parse(fs.readFileSync(DEFAULT_REPS, 'utf8'));
+  if (!rec || !Array.isArray(rec.rows)) throw new Error(`default_reps record ${DEFAULT_REPS} has no rows array`);
+  const byId = new Map();
+  for (const e of rec.rows) {
+    if (!e || typeof e.id !== 'string' || typeof e.before !== 'string' || typeof e.after !== 'string') {
+      throw new Error(`default_reps record ${DEFAULT_REPS}: every row needs id, before and after texts`);
+    }
+    if (byId.has(e.id)) throw new Error(`default_reps record ${DEFAULT_REPS} repeats ${e.id}`);
+    byId.set(e.id, e);
+  }
+  return byId;
+}
+
+function defaultRepsRow(row, e) {
+  if (row.default_reps === e.after) return row;
+  if (row.default_reps === e.before) return { ...row, default_reps: e.after };
+  throw new Error(`${e.id}: default_reps ${JSON.stringify(row.default_reps)} matches neither the default_reps record's before nor its after (update after, or restore the row)`);
+}
+
 // Unit 1B-F (Ruling 12, founder d19 2026-11-10): the injury-tag record for kept rows. Same contract as the
 // suitable_for record: a row at `before` takes `after`, a row at `after` is a no-op, anything else stops the run; an id
 // that is not a kept row, or a duplicate id, stops the run. Absent = printed no-op (tests copy this script).
@@ -579,6 +610,17 @@ function main() {
     for (let i = 0; i < kept.length; i++) {
       const e = overlayCopy.get(kept[i].id);
       if (e) kept[i] = overlayCopyRow(kept[i], e);
+    }
+  }
+  const defaultReps = readDefaultReps();
+  if (defaultReps) {
+    const keptIds = new Set(kept.map((r) => r.id));
+    const foreign = [...defaultReps.values()].filter(
+      (e) => !keptIds.has(e.id) && !shipped.some((r) => r.id === e.id && r.default_reps === e.after));
+    if (foreign.length) throw new Error(`default_reps record names ids that are neither kept rows nor source rows at after: ${foreign.map((e) => e.id).join(' ')}`);
+    for (let i = 0; i < kept.length; i++) {
+      const e = defaultReps.get(kept[i].id);
+      if (e) kept[i] = defaultRepsRow(kept[i], e);
     }
   }
 
