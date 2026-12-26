@@ -83,7 +83,7 @@ void main() {
       expect(journeyPhaseOneMilestone(holdOrdinal: null, weekInPhase: 1),
           '3 weeks to complete Phase 1');
       expect(journeyPhaseOneMilestone(holdOrdinal: null, weekInPhase: 4),
-          '0 weeks to complete Phase 1');
+          'Last week of Phase 1');
     });
 
     test('holding → states where the user actually is', () {

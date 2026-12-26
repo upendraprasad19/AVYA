@@ -227,7 +227,8 @@ function textAt(d: GeminiFunctionDeclaration, path: string): string {
 
 Deno.test("every tool-text entry matches exactly once under ON and its old text exactly once under OFF", () => {
   // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays. Landing 4b-ii-b: + getPromotionStatus.description / .scenarioCadence. Landing 4e-ii-b: + getProgressSummary.adherence. OI-600: + modifyWorkoutForInjury.severity. OI-601: + logMealByText.suggestMeal. OI-604: + createCustomExercise.name.
-  assertEquals(PARITY_TOOL_TEXTS.length, 29);
+  // OI-403: + modifyWorkoutForInjury.description.
+  assertEquals(PARITY_TOOL_TEXTS.length, 30);
   assertEquals(Object.keys(PARITY_TOOL_OLD).sort(), PARITY_TOOL_TEXTS.map((r) => r.id).sort());
   for (const [wc, mi] of STATES) {
     const on = declsFor(wc, mi);
@@ -303,6 +304,16 @@ Deno.test("OI-601: no served tool text describes a timer card or a tool that is 
   const base = await Deno.readTextFile(new URL("../../../" + MEAL_TOOL_FILE, import.meta.url));
   assertEquals(count(base, "(the suggestMeal tool answers that, when it is offered)"), 1);
   assert(!base.includes("coming later"));
+});
+
+// The registry row of this rule (docs/architecture/coach-one-rule.md) names this file.
+const INJURY_TOOL_FILE = "supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts";
+
+Deno.test("OI-403: the injury tool says what the app swaps: the loaded body part and the exercises marked unsafe", async () => {
+  const says = "swaps exercises that load the affected body part, and those marked unsafe for that injury, for safe substitutes";
+  assertStringIncludes(declsFor(true, true).find((d) => d.name === "modifyWorkoutForInjury")!.description, says);
+  const base = await Deno.readTextFile(new URL("../../../" + INJURY_TOOL_FILE, import.meta.url));
+  assertEquals(count(base, says), 1);
 });
 
 // The free lists gained getExerciseHistory in OI-538 Landing 4e-iii (founder decision 1: exercise history is free).

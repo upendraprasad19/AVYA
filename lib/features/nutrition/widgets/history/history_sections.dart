@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show WeightEntryData;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -352,7 +353,7 @@ class HistoryWeightOverlay extends StatelessWidget {
     final avgK = between.isEmpty
         ? null
         : between.reduce((a, b) => a + b) / between.length;
-    final span = spanDays < 14 ? '$spanDays days' : '${spanDays ~/ 7} weeks';
+    final span = spanDays < 14 ? countLabel(spanDays, 'day') : '${spanDays ~/ 7} weeks';
     final summary = '${kgL(firstW.$2)} kg to ${kgL(lastW.$2)} kg over $span'
         '${avgK == null ? '' : ' while averaging ${groupedInt(avgK.round())} kcal'}.';
 
@@ -634,7 +635,7 @@ class _PatternBar extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(n == null ? label : '$label · $n days',
+              child: Text(n == null ? label : '$label · ${countLabel(n, 'day')}',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: _dim),
             ),
             Text('${groupedInt(value.round())} kcal',

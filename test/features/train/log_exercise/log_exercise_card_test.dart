@@ -28,8 +28,8 @@ void main() {
       // 3 per-set check tiles + the 28 px `-` and `+` set buttons.
       expect(interactiveCheckTiles, findsNWidgets(5));
       expect(find.textContaining('LOG'), findsNothing);
-      expect(find.textContaining('0kg'), findsOneWidget,
-          reason: 'OFF meta line still prints the weight segment');
+      expect(find.textContaining('0kg'), findsNothing,
+          reason: 'the plan has no weight to print (OI-352)');
       await tester.tap(find.byIcon(Icons.add));
       await tester.pump();
       expect(find.byType(TextField), findsNWidgets(8));

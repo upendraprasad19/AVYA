@@ -23,6 +23,7 @@
 // None of these projects `4 + ordinal`. That manufactures the value the UI ruled
 // dishonest and demotes a phase-2 holder from program week 8 to 5 (c9f4a2).
 
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/roman_numeral.dart';
 
 /// The bare hold identity — `H1`, `H2`, `H3`… — and the ONLY place the `H`
@@ -68,7 +69,9 @@ String journeyPhaseOneMilestone(
         {required int? holdOrdinal, required int weekInPhase}) =>
     holdOrdinal != null
         ? 'Phase 1 complete · holding at ${holdIdentityLabel(holdOrdinal)}'
-        : '${(4 - weekInPhase).clamp(0, 4)} weeks to complete Phase 1';
+        : weekInPhase >= 4
+            ? 'Last week of Phase 1'
+            : '${countLabel(4 - weekInPhase, 'week')} to complete Phase 1';
 
 /// Roadmap deployment header — `WK 4 / 12  —  33% complete` /
 /// `HOLDING · H1  —  33% complete`.

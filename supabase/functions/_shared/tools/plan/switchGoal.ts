@@ -2,6 +2,7 @@ import { z } from "npm:zod@3.25.76";
 import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import type { ToolDefinition } from "../types.ts";
 import { goalLabel } from "./goalLabels.ts";
+import { countLabel } from "../../count_label.ts";
 
 const schema = z.object({
   newGoal: z.enum([
@@ -40,7 +41,7 @@ export const switchGoalTool: ToolDefinition<Args> = {
     },
     confirmationClass: "destructive",
     previewSummary: `Switch goal \u2192 ${goalLabel(args.newGoal)} + regenerate ${
-      args.weeks ?? 4
-    } weeks`,
+      countLabel(args.weeks ?? 4, "week")
+    }`,
   }),
 };

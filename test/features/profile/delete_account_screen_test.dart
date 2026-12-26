@@ -20,6 +20,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/utils/name_format.dart';
 
 import '../../helpers/read_screen_source.dart';
 
@@ -34,24 +35,7 @@ const _repoPath =
 String _src(String p) => File(p).readAsStringSync();
 String _profileSrc() => readScreenSource('profile');
 
-// ── Validation helper (mirrors _confirmValid logic) ─────────────────────
-//
-// Extracted logic for unit testing WITHOUT pumping widgets.
-// Must stay in sync with _DeleteAccountScreenState._confirmValid.
-bool _validateConfirm(String input, String fullName) {
-  final firstName = fullName.split(' ').first;
-  if (firstName.isEmpty) return false;
-
-  final text = input.trim();
-  final spaceIdx = text.indexOf(' ');
-  if (spaceIdx < 0) return false;
-  final enteredFirst = text.substring(0, spaceIdx);
-  final enteredSuffix = text.substring(spaceIdx + 1);
-
-  final firstNameOk = enteredFirst.toLowerCase() == firstName.toLowerCase();
-  final deleteSuffixOk = enteredSuffix == 'DELETE';
-  return firstNameOk && deleteSuffixOk;
-}
+bool _validateConfirm(String input, String fullName) => deleteConfirmationMatches(input, fullName);
 
 void main() {
   // ── H1-A: Validation predicate ──────────────────────────────────────────
@@ -268,10 +252,8 @@ void main() {
       expect(src, contains('KEEP MY ACCOUNT'));
     });
 
-    test('DELETE literal validation comment or string present', () {
-      // Either the validation doc comment or the literal 'DELETE'
-      // string appears to enforce case-sensitive matching.
-      expect(src, contains("== 'DELETE'"));
+    test('the button asks the one rule of the confirmation (H1-A tests it)', () {
+      expect(src, contains('return deleteConfirmationMatches(_controller.text, fullName);'));
     });
   });
 
