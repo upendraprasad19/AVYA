@@ -1411,7 +1411,7 @@ concepts:
           _compactContext before serialising. Pre-compaction sites
           would 400 on the 10K server limit for historical queries.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 463-873
+        line_range: 464-874
         method: SendMessageNotifier._sendMessage retry path + media path
         semantic: pass-through
         fields_read: [<full context map>]
@@ -9027,7 +9027,7 @@ concepts:
         line_range: 173-178
         method: recentHistoryExchanges (shim forwarder)
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1056-1481
+        line_range: 1057-1487
         method: |
           SendMessageNotifier.send — assembles history ONCE (kill-switched) and
           threads it into BOTH chat() call sites (primary :948 + auth-retry :1028),
@@ -9136,7 +9136,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 211-407
+        line_range: 212-408
         method: build
         semantic: filter
         fields_read: [created_at, kind]
@@ -9210,7 +9210,7 @@ concepts:
           Forwarder retained for back-compat with existing callers
           in main.dart / ai_coach_provider.dart / sync_service.dart.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1056-1481
+        line_range: 1057-1487
         method: "`send` (SendMessageNotifier)"
         notes: |
           R3 (2026-07-07): was mislabeled `_sendMessage` (476-500, a method
@@ -9230,7 +9230,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 211-407
+        line_range: 212-408
         method: ChatHistoryNotifier.build (chat scroll buffer)
         semantic: historical-series
         fields_read: [created_at, user_message, ai_response, model_used, channel, tool_calls, media_url, media_type, media_storage_path, media_save_state]
@@ -9406,7 +9406,7 @@ concepts:
           (returns success WITHOUT rewriting when already 'completed') + stamps
           completed_via on the schedule + wlog rows.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 438-467
+        line_range: 439-468
         method: completeWorkoutFromPrompt
         notes: |
           Since 1b a thin call to CoachDayCompletion.completeOnTap (door
@@ -9425,7 +9425,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 209-407
+        line_range: 210-408
         method: build
         semantic: flag-check
         fields_read: [kind, resolved_at, date, planned_count, logged_count, created_at]
@@ -9888,7 +9888,7 @@ concepts:
         notes: Partitions auto-run intents out of state (queued cards are added first) and dispatches each once.
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 209-407
+        line_range: 210-408
         method: build
         semantic: display-only
         fields_read: [kind, resolved_at, date, planned_count, logged_count, created_at]
@@ -11485,7 +11485,7 @@ concepts:
           within 60s of an existing entry UPDATEs instead of inserting.
           Companion to the server-side placeholder dedup.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 204-370
+        line_range: 205-371
         method: ChatHistoryNotifier (display surface)
         semantic: historical-series
         fields_read: [failed, error_text, pending, ai_response, created_at]
@@ -16939,7 +16939,7 @@ concepts:
       enforced at merge.
     writers:
       - file: docs/blast_radius.yaml
-        line_range: 39-731
+        line_range: 39-730
         method: paths list (declaration order, first match wins)
         notes: |
           THE canonical writer. Exact-path rules must be declared ABOVE the
@@ -19411,23 +19411,23 @@ concepts:
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 913
+        line_range: 914
         method: "SendMessageNotifier.sendWithMedia"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1282
+        line_range: 1285
         method: "SendMessageNotifier.send (primary)"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1393
+        line_range: 1399
         method: "SendMessageNotifier.send (auth-retry)"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 384
+        line_range: 385
         method: "ChatHistoryNotifier.build (success render)"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 352
+        line_range: 353
         method: "ChatHistoryNotifier.build (isFailed fallback render)"
         semantic: display-only
     forbidden_legacy_patterns:
@@ -19468,7 +19468,7 @@ concepts:
         notes: pulls ALL ai_coach_interactions rows for the user, no channel filter of its own — the filter lives entirely on the render side.
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 287-302
+        line_range: 288-303
         method: "ChatHistoryNotifier.build"
         semantic: flag-check
     hive:
@@ -23047,7 +23047,7 @@ concepts:
         method: logMeasurement + logMeasurements
         notes: Writer tier. Both validate the ROUNDED value and emit tier=writer. logMeasurements (L2b Landing B) is the sheet's batch writer - all-or-nothing, one put, one fan-out, one event per call.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 2041-2073
+        line_range: 2047-2079
         method: PendingLogActionsNotifier._parse (case log_measurement)
         notes: Chat parse tier. Type tests, never casts; checks the RAW value; emits tier=chat (a wrong-typed value of a registered site emits side=wrongtype).
       - file: lib/core/services/sync/sync_health.dart
@@ -25834,8 +25834,8 @@ concepts:
     behavioral_test_path: test/contracts/coach_captains_log_behavioral_test.dart
     description: |
       AS6a, what the coach reads of the Captain's Log (plan
-      docs/plans/athlete-state-as6a-coach-reads-log.md; dark behind
-      enable_coach_athlete_state). The chat
+      docs/plans/athlete-state-as6a-coach-reads-log.md; on for everyone since
+      docs/plans/flip-coach-reads-log.md). The chat
       request's snapshot carries `captains_log`: entry title to its sentences,
       the ones of the screen, for training days, daily burn, lift progress and
       usual foods, known entries only. Nothing is stored and nothing is computed
@@ -25876,8 +25876,8 @@ concepts:
     behavioral_test_path: test/contracts/coach_captains_log_behavioral_test.dart
     description: |
       AS6b-1, what the coach knows of the open suggestion (plan
-      docs/plans/athlete-state-as6b1-open-suggestion.md; dark behind
-      enable_coach_athlete_state). The chat
+      docs/plans/athlete-state-as6b1-open-suggestion.md; on for everyone since
+      docs/plans/flip-coach-reads-log.md). The chat
       request's snapshot carries `open_suggestion`: the one Home shows
       (homeProposalProvider: the first open one, none after an answer of today),
       in the lines of its card. Nothing is stored, nothing is

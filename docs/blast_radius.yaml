@@ -463,7 +463,6 @@ paths:
   - { glob: "lib/features/profile/services/goal_forecast_view.dart", tier: account }   # AS1b3: the ONE reader of the forecast rules (profile map + weigh-ins to the sentence)
   - { glob: "lib/features/profile/services/coach_block.dart", tier: account }   # AS6a: what the coach reads of the Captain's Log
   - { glob: "lib/features/ai_coach/services/coach_log_for_turn.dart", tier: account }   # AS6a: whose log goes into a chat request (token, owner and restore-marker guard)
-  - { glob: "lib/features/profile/services/coach_athlete_state_flag.dart", tier: account }   # AS6a: enable_coach_athlete_state (default OFF); deleted with the flag at the flip
   - { glob: "lib/features/profile/providers/captains_log_provider.dart", tier: account }   # AS2b1: the one provider of the learned facts' screen (sign-out and owner guards)
   - { glob: "lib/features/profile/providers/captains_log_news_provider.dart", tier: account }   # AS2c: writes the user's announced map (token, owner and restore-marker guard)
   - { glob: "lib/features/profile/providers/daily_burn_provider.dart", tier: account }   # AS4a-1: the one provider of what the user burns (sign-out and owner guards)
