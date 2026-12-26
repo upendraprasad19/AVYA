@@ -3,7 +3,7 @@ import 'dart:convert' show jsonEncode;
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show FunctionException, FunctionResponse, PostgrestBuilder, PostgrestException;
+    show FunctionException, FunctionResponse, PostgrestBuilder, PostgrestException, PostgrestFilterBuilder, PostgrestList;
 import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';

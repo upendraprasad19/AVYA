@@ -139,6 +139,18 @@ const Duration kCoachTurnWindowAfter = Duration(minutes: 10);
 /// same-text rows cannot cut the right one off.
 const int kCoachTurnWindowLimit = 10;
 
+/// The most of a turn's text a look-up puts into the address of its request:
+/// 5,000 Hindi characters would make an address of 45,000. A longer text asks
+/// for the rows that BEGIN with this much of it and is compared on the phone
+/// ([_coachRowsByText], OI-755).
+const int kCoachLookupTextMax = 500;
+
+/// [text] as the beginning of a `LIKE` pattern: `%`, `_` and the escape sign
+/// itself stand for themselves. (PostgREST also reads `*` as `%`: then more
+/// rows come back, and the comparison on the phone drops them.)
+String coachLikePrefix(String text) =>
+    '${cutText(text, kCoachLookupTextMax).replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%';
+
 /// The turn's own instant from its `coach_<ms>` key, or null when the key is
 /// not a valid client key or its milliseconds are outside DateTime's range
 /// (a 16-digit key can be). A null sends the row to step 2.
@@ -500,20 +512,19 @@ extension SyncServiceCoach on SyncService {
           }
           final cutoff =
               DateTime.now().toUtc().subtract(const Duration(minutes: 5));
-          final existing = await _supabase.client
-              .from('ai_coach_interactions')
-              // OI-503 B-pass A-F1: read the hit's key too, when the
-              // column is known to exist (a failed key lookup means it may
-              // not, and naming it would fail this lookup as well).
-              .select(sendKey && !keyLookupFailed
-                  ? 'id, channel, created_at, client_key'
-                  : 'id, channel, created_at')
-              .eq('user_id', userId)
-              .eq('user_message', userMsg.substring(
-                  0, userMsg.length > 500 ? 500 : userMsg.length))
-              .gte('created_at', cutoff.toIso8601String())
-              .limit(1)
-              .maybeSingle();
+          final hits = await _coachRowsByText(
+            userId,
+            userMsg,
+            // OI-503 B-pass A-F1: read the hit's key too, when the
+            // column is known to exist (a failed key lookup means it may
+            // not, and naming it would fail this lookup as well).
+            sendKey && !keyLookupFailed
+                ? 'id, channel, created_at, client_key'
+                : 'id, channel, created_at',
+            (query) => query.gte('created_at', cutoff.toIso8601String()),
+            limit: 1,
+          );
+          final existing = hits.firstOrNull;
           // OI-503 B-pass A-F1: a text hit that carries ANOTHER turn's key
           // is that turn, not this one (the same words re-sent: a failed K1,
           // then K2 succeeded). Stamping its id here would mark K1 synced
@@ -579,7 +590,7 @@ extension SyncServiceCoach on SyncService {
   /// instant. Null when the kill switch is on, the key carries no valid
   /// instant, or no candidate exists (the caller then runs the old lookup).
   ///
-  /// Candidates: same user, same text (first 500 characters, as the old
+  /// Candidates: same user, same text ([_coachRowsByText], as the old
   /// lookup), `created_at` in `[T - 5 min, T + 10 min]`, and, unless the key
   /// lookup failed (the column may not exist), no `client_key` at all: a row
   /// of another turn's key is never this turn, and this turn's own key was
@@ -595,20 +606,22 @@ extension SyncServiceCoach on SyncService {
     if (_hive.configBox.get(kDisableCoachTurnTimeWindow) == true) return null;
     final turn = coachTurnInstantFromKey(key);
     if (turn == null) return null;
-    var query = _supabase.client
-        .from('ai_coach_interactions')
-        .select('id, created_at')
-        .eq('user_id', userId)
-        .eq('user_message',
-            userMsg.substring(0, userMsg.length > 500 ? 500 : userMsg.length))
-        .gte('created_at',
-            turn.subtract(kCoachTurnWindowBefore).toIso8601String())
-        .lte('created_at',
-            turn.add(kCoachTurnWindowAfter).toIso8601String());
-    if (!keyLookupFailed) query = query.isFilter('client_key', null);
-    final rows = await query
-        .order('created_at', ascending: true)
-        .limit(kCoachTurnWindowLimit);
+    final rows = await _coachRowsByText(
+      userId,
+      userMsg,
+      'id, created_at',
+      (query) {
+        final inWindow = query
+            .gte('created_at',
+                turn.subtract(kCoachTurnWindowBefore).toIso8601String())
+            .lte('created_at',
+                turn.add(kCoachTurnWindowAfter).toIso8601String());
+        return keyLookupFailed
+            ? inWindow
+            : inWindow.isFilter('client_key', null);
+      },
+      limit: kCoachTurnWindowLimit,
+    );
     return nearestRowToInstant(
       rows,
       turn,
@@ -617,6 +630,38 @@ extension SyncServiceCoach on SyncService {
           if (e.value != key) e.key,
       },
     );
+  }
+
+  /// This user's cloud rows whose text is [userMsg], oldest first, at most
+  /// [limit]. The server compares a text of up to [kCoachLookupTextMax]
+  /// itself; of a longer one it gets the beginning only, and the phone keeps
+  /// the rows that hold the whole of it. (Until OI-755 the beginning was
+  /// compared with the whole stored text, so a long message was never found
+  /// and went up a second time.)
+  Future<List<Map<String, dynamic>>> _coachRowsByText(
+    String userId,
+    String userMsg,
+    String columns,
+    PostgrestFilterBuilder<PostgrestList> Function(
+            PostgrestFilterBuilder<PostgrestList> query)
+        narrow, {
+    required int limit,
+  }) async {
+    final long = userMsg.length > kCoachLookupTextMax;
+    final mine = _supabase.client
+        .from('ai_coach_interactions')
+        .select(long ? '$columns, user_message' : columns)
+        .eq('user_id', userId);
+    final rows = await narrow(long
+            ? mine.like('user_message', coachLikePrefix(userMsg))
+            : mine.eq('user_message', userMsg))
+        .order('created_at', ascending: true)
+        .limit(long ? kCoachTurnWindowLimit : limit);
+    if (!long) return rows;
+    return [
+      for (final row in rows)
+        if ((row['user_message'] as String? ?? '').trim() == userMsg) row,
+    ];
   }
 
   /// OI-663 (diagnose 6c3d9e): sends the coach card outcomes waiting in

@@ -9109,3 +9109,16 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Fix**: changed on 2026-12-24 (`docs/plans/shorter-feature-rules.md`): shortening the text saved 6%, so the rules load BY TOPIC from `<folder>/.claude/rules/<topic>.md`, words unchanged, except names that were false (listed in the plan).
 - **Done**: `lib/core/services` (PR 649), `nutrition`, `ai_coach`, `home` (PR 651). Measured and left whole: `supabase/migrations`, `auth`, `onboarding`, `wardroom`, `admin`, `lib`. `supabase/functions`, `profile`, `train`, `plan_engine` (branch `last-rules-by-topic`), the last of the eleven. Ledger `docs/audit/shorter-feature-rules.closure.yaml`.
 - **Tier**: L (rule files); no app code.
+
+## OI-755 — A chat message over 500 characters is never found again by its text, and an unkeyed turn gets a second cloud row
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code of `main` (not seen live)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
+- **Found**: the first plan review of `docs/plans/names-safe-to-send.md` (P2-1)
+- **What happens**: `ai-proxy/index.ts` stores a chat message whole (up to 5,000 characters). The phone looks its turn up in the cloud by the first 500 characters of the text and an exact comparison (`sync_coach.dart`, `_syncCoachInteractions` and `_lookupCoachTurnWindowRow`), so a longer message is never found that way, and the push that follows writes a second row for it (channel `in_app_orphan`).
+- **Who is hit**: only a turn whose cloud row carries no `client_key` (sent before OI-503, or with a key of another form). A turn with a key is found by the key, before the text is asked.
+- **Fix**: the 500 belongs to the text of a food entry, which the phone never looks up. Not simply the whole text in the comparison: it travels in the address of the request, and 5,000 Hindi characters make it some 45,000 long, which the server may refuse; then the turn would not go up at all. For a longer message, read the turns of the time window with their texts and compare on the phone. With a test of a 501-character message on both look-ups.
+- **Tier**: L (sync)
+- **Outcome**: closed 2026-12-26 on branch `long-chat-found-again` (diagnose `8d40ea`, plan `docs/plans/long-chat-found-again.md`): both look-ups ask through one reader; of a text over 500 characters the server gets the beginning as a `like` pattern, the phone compares the whole. App code only.

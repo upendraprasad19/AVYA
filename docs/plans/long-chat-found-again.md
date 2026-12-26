@@ -42,7 +42,7 @@ The address stays as long as today's longest one. No server change, no key and n
 
 ## 4. Tests
 
-`test/sync/coach_late_link_test.dart`, group "a long message", against the stub that filters as PostgREST does (it has learned `like`): the escaped beginning; step 1 takes the right row, not a nearer one that only begins the same; step 2 the same; only the other one is there: the message goes up whole; 500 characters are asked with `eq`, without the text in the answer. The other tests of the two look-ups stay as they are.
+`test/sync/coach_late_link_test.dart`, group "a long message", against the stub that filters as PostgREST does (it has learned `like`, and gives back only the columns it was asked for): the escaped beginning; step 1 takes the right row, not a nearer one that only begins the same; step 2 the same; only the other one is there: the message goes up whole; 500 characters are asked with `eq`, without the text in the answer. The other tests of the two look-ups stay as they are.
 
 ## 5. For whom, from when
 

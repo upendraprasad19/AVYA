@@ -116,7 +116,8 @@ void main() {
 
     test('OI-503: the client_key lookup runs BEFORE the text lookup, which stays', () {
       final keyIdx = methodSlice.indexOf(".eq('client_key', key)");
-      final textIdx = methodSlice.indexOf(".eq('user_message',");
+      // OI-755 repoint: both text lookups ask through _coachRowsByText.
+      final textIdx = methodSlice.lastIndexOf('_coachRowsByText(');
       expect(keyIdx, isNot(-1));
       expect(textIdx, greaterThan(keyIdx),
           reason: 'older rows carry no key: the text lookup must still run, second');

@@ -397,4 +397,68 @@ void main() {
     expect((box().get(key) as Map)['id'], _u1, reason: 'a hit stamps even on a database without the column');
     expect(writes(), isEmpty);
   });
+
+  // OI-755: a message over 500 characters. The server keeps it whole, and the
+  // look-ups compared its first 500 characters with the whole of it: never
+  // found, sent up a second time.
+  group('a long message', () {
+    // Every sign a LIKE pattern reads, a line break, Hindi, and an emoji whose
+    // two halves stand at 499 and 500.
+    final start = '${'100% _sure_ \\ *yes*\nकोच, '.padRight(499, 'क')}\u{1F600}';
+    final long = '$start and this is how it ended.';
+    // As long as the other, so its length tells nothing.
+    final sibling = '$start and this is how it began.';
+
+    test('coachLikePrefix: 500 units at most, no half emoji, the signs escaped', () {
+      expect(coachLikePrefix('a%b_c\\d'), r'a\%b\_c\\d%');
+      expect(coachLikePrefix('x' * 501), '${'x' * 500}%');
+      expect(coachLikePrefix('${'x' * 499}\u{1F600}'), '${'x' * 499}%');
+    });
+
+    test('step 1 finds its row, not the nearer one that only begins the same', () async {
+      final turn = now.subtract(const Duration(hours: 5));
+      h.server.pagedTables['ai_coach_interactions'] = [
+        _row(_u1, turn.add(const Duration(seconds: 30)), text: long),
+        _row(_u2, turn.add(const Duration(seconds: 1)), text: sibling),
+      ];
+      await seed(_keyAt(turn), text: long);
+      await push();
+      expect(writes(), isEmpty);
+      expect((box().get(_keyAt(turn)) as Map)['id'], _u1);
+      final asked = reads().where(isStep1).single.query['user_message']!;
+      expect(asked, startsWith(r'like.100\% \_sure\_ '));
+      expect(asked.length, lessThan(520));
+    });
+
+    test('step 2 (a key without an instant) finds it behind the sibling', () async {
+      h.server.pagedTables['ai_coach_interactions'] = [
+        _row(_u2, now.subtract(const Duration(minutes: 2)), text: sibling),
+        _row(_u1, now.subtract(const Duration(minutes: 1)), text: long),
+      ];
+      await seed('coach_1a2b3c', text: long);
+      await push();
+      expect(reads().where(isStep2), hasLength(1));
+      expect(writes(), isEmpty);
+      expect((box().get('coach_1a2b3c') as Map)['id'], _u1);
+    });
+
+    test('only the sibling is there: the message goes up, whole', () async {
+      final turn = now.subtract(const Duration(minutes: 1));
+      h.server.pagedTables['ai_coach_interactions'] = [_row(_u2, turn, text: sibling)];
+      await seed(_keyAt(turn), text: long);
+      await push();
+      expect(_bodyRow(writes().single.body)['user_message'], long);
+    });
+
+    test('500 characters: compared by the server, as before', () async {
+      final turn = now.subtract(const Duration(hours: 5));
+      final text = 'y' * 500;
+      h.server.pagedTables['ai_coach_interactions'] = [_row(_u1, turn, text: text)];
+      await seed(_keyAt(turn), text: text);
+      await push();
+      expect(writes(), isEmpty);
+      expect(reads().where(isStep1).single.query['user_message'], 'eq.$text');
+      expect(reads().where(isStep1).single.query['select'], isNot(contains('user_message')));
+    });
+  });
 }
