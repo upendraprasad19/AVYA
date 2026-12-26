@@ -85,6 +85,7 @@ class WorkoutScheduleService {
     List<String> bodyFocus = const [],
     int? sessionDuration,
     String? cardioPreference,
+    DateTime? joinedOn,
   }) =>
       read.WorkoutScheduleReadService.instance.generateAndSchedule(
         goal: goal,
@@ -98,6 +99,7 @@ class WorkoutScheduleService {
         bodyFocus: bodyFocus,
         sessionDuration: sessionDuration,
         cardioPreference: cardioPreference,
+        joinedOn: joinedOn,
       );
 
   Future<Phase> generateAndScheduleFromDate({
