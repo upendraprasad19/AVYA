@@ -28,7 +28,7 @@ A check over all 872 rows (what the text counts against what the type counts) fi
 | Reader | What changes |
 |---|---|
 | The plan: `exercise_selector.dart` copies it into a planned hold; `periodization_engine.dart` leaves a hold's text alone | A new plan asks for 30-60 sec of Dead Bug instead of 9 seconds. A planned Mountain Climber already takes its reps from `rep_range`: unchanged |
-| The set budget prices a planned hold as archetype `B`, not by its text | Which exercises are picked, and the number of sets: unchanged. By the code nothing in the plan engine but the search for "min" reads the text; the second review ran the 1,010 personas of the golden test: unchanged, and none of the seven is in a plan there. GitHub runs the sweeps on the pull request |
+| The set budget prices a planned hold as archetype `B`, not by its text | Which exercises are picked, and the number of sets: unchanged. By the code nothing in the plan engine but the search for "min" reads the text; the second review ran the 1,010 personas of the golden test: unchanged, and none of the seven is in a plan there. The sweeps on GitHub hold more plans (two injuries; the kill switches set), and in some of those one of the seven stands. Every such plan was compared with its recording after the seven old texts had been put back into it: all equal, so exercises, sets, order and rest are what they were and only the text moved |
 | A swap (`SwapService.ownPrescription`), a template, Home's day sheet | The new text |
 | The picker of a running workout (`swap_sheets.dart`) put the raw text of any hold on the card: "30-60 secs", "30-60 sec eachs", and no target | A picked hold comes in seconds by the same rule as a planned one (`parseTimedDurationSecs`); found by the first review, all 102 holds had it |
 | A saved template | Keeps the text it was saved with, for good |
@@ -58,4 +58,5 @@ The file writes every column of all 872 rows, so "seven texts" is true only whil
 - `library_seed_v33_upgrade_behavioral_test.dart`: the text and the type agree on every row; the same check over the library as it was finds the seven; the seconds each hold is read as; the bundle is v32 plus seven texts (digest); a v32 box ends at v33; a v33 box is not rewritten.
 - `library_media_importer_test.dart`, group "the default_reps stage": before to after gives the shipped bytes; a foreign value and a source not at `after` are refused; without the record nothing changes.
 - `exercise_library_cloud_seeded_test.dart`: the v33 rollback, its breaks, and the generator's refusals. The checks of library v30 now run against the applied file 191.
+- The recordings of the plans in the switched-off worlds (`day_floor_off_hashes.json`, 39 values; three `generator_golden_hashes_*_off.json`, two values each) are recorded again.
 - Breaks to run: one text put back; the version put back to 32; the importer's stage taken out; the generator's record taken out.
