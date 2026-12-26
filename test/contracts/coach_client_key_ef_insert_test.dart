@@ -45,7 +45,7 @@ void main() {
     });
 
     test('the key is read from the body', () {
-      final start = src.indexOf('const body = await req.json();');
+      final start = src.indexOf('const body = pgSafeJson(await req.json());');
       final destr = src.substring(start, src.indexOf('} = body;', start));
       expect(destr, contains('client_key,'));
     });

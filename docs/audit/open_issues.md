@@ -5607,16 +5607,6 @@ Added 2026-11-12 (OI-500 close-out): one more local-midnight site, `train_provid
 - **That site is fixed (2026-12-20, AS1c1, OI-704, diagnose `c4d704`)**: the training hour is `istHourOfCompletion` (`lib/features/train/services/training_hour.dart`) and the streak warning's two clock reads are `istHourNow()`. One limit stays in this inventory: a `completed_at` stored with NO zone (rows from before 2026-07-02 and the backfill migrator's) is read as written, the wall clock of the device that wrote it, because nothing stored says which zone that was; on a device that was outside IST when it wrote the row, that hour is not the IST hour. Home's greeting (`home_provider.dart`, two `DateTime.now().hour` reads) stays on the device clock by decision: it greets the user where they are.
 - **Inventory addition (2026-12-23, AS4b-1)**: Home's week strip. `stripWeek` (`lib/core/utils/calendar_day_status.dart`) hands device-local midnights to `getScheduleForDate`, which keys them by the IST day: on a device east of India each cell reads the row of the day before. The water target reads its day through the same function (`stripDayOf`), so it always agrees with the strip and moves with it when this is fixed.
 
-## OI-398 — rolling-context re-embeds the same coach interaction on several nights (no dedupe on original_interaction_id; 31 repeats in the week of 10-12)
-
-- **Status**: OPEN
-- **Blocked on**: the founder's go for the clean-up of the copies already stored, a live data change (§4.3). The code is live: AS6b-2a, diagnose `b2a7e4`, `rolling-context` v32 from `2491064`, deployed 2026-12-24 16:37 IST on the founder's go. Its first night, 2026-12-25 02:30 IST, ended with status success and no `error_summary`; nobody had the 50 messages that start an archive, so the first one is still to be read in `cron_call_log`
-- **Verified**: 2026-12-24, live and read only: 1,527 archived memories hold 187 different texts; 60 of the 187 also stand there from the live turn (`ai-proxy`)
-- **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
-- **What is left**: no new copy is made. The old ones stay until the clean-up; until then the coach's five nearest memories can be copies of two. Close this entry with it
-
-`rolling-context` re-embeds the same `ai_coach_interactions` row on several nights: no dedupe on `original_interaction_id` (31 repeats in the week of 10-12, found during OI-390). Catastrophic-tier Edge Function; not OI-390's class.
-
 ## OI-402 — Delete the stale 'you skip <weekday> 100%' coach claims from live tables (OI-390 D3): 3 ai_coach_interactions rows + 10 memory_embeddings rows, after the fixed build is on device
 
 - **Status**: OPEN
@@ -7744,16 +7734,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What's wrong**: found while closing OI-607, read in the code. The workout badges (10 and 50 workouts) are checked against `WorkoutReadService.completedWorkoutDayCount()`, the completed days this DEVICE holds (the stored total is used only when that count is 0, `badge_service.dart` `checkAll`). The stored `total_workouts_done` is a monotonic lifetime counter (`max(stored + 1, days)` at completion, never lowered by a delete or a restore; floored by `weekly-recalc`), and it is what the rank rule, the Profile count and the morning push's 10 / 50 / 100 moments read. After a deleted workout, or on a device whose restore holds fewer days than the account's history, the two numbers differ: a push can celebrate workout 50 while the badge is not unlocked (or the badge can wait for days the device no longer holds). Two app numbers for one moment; a push cannot close it (its registry rows are `own:`).
 - **Fix shape**: one decision: the badge reads the stored lifetime total (as the rank does), or keeps the device count and the push moments are documented as the lifetime count. If the badge moves, a behavioural test with a stored total above the device's day count.
 
-## OI-697 — Coach Log workout sheet: a planned cardio or distance exercise has no minutes or distance box, so it is logged by reps and kg
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b5`
-- **Surfaces**: `lib/features/ai_coach/widgets/log_workout_sheet.dart` (`_ExerciseCapture`, `_buildRow`), `lib/features/ai_coach/services/tool_dispatcher.dart` (`_executeLogSet`)
-- **What's wrong**: found while building OI-693 (plan review round 4, read in the code). The coach's Log workout sheet shows SETS, REPS and KG for every planned exercise; since OI-693 a library `timed` row shows SEC instead. A planned library `cardio` or `distance` exercise (15 library names, e.g. a treadmill run or a farmers carry) still gets REPS and KG: the user cannot type minutes or a distance there, and what they type is stored as a set of reps and kg (the writer keeps those for a cardio or distance set that has no duration and no km). Train's own card asks such an exercise for minutes and km. Nothing is lost that the user typed; the row just cannot say what Train's card can. The `log_set` payload and the dispatcher already take `durationSeconds` and `distanceKm` (OI-693), so only the sheet's boxes are missing.
-- **Fix shape**: for a row whose library type is `cardio` the sheet shows MIN and KM boxes (the Train card's limits: MIN 3.2, KM 3.2; `cardioMinutesToSeconds`), for `distance` KG and KM; the row's `boundsError` passes them to `logSetBoundsError`; the payload carries `durationSeconds` / `distanceKm`. Not a registry row: the server states nothing here.
-
 ## OI-698 — Remove the two OI-650 kill switches (DISABLE_SUGGESTMEAL_OWN_FOOD_REACH, DISABLE_SUGGEST_MEAL_FORCE), the old Indian-only branch and note of suggestMeal, and decide whether the forced-function refusal flag in gemini.ts stays
 
 - **Status**: OPEN
@@ -8002,14 +7982,81 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: `configBox['disable_nutrition_sent_note']` (`kDisableNutritionSentNoteKey`, `lib/core/services/sync/nutrition_slot_engine.dart`; read once in `nutrition_slot_section.dart`) turns off the note a phone makes of what it sends (CLAUDE.md 4.6). Delete the key, `notesSent`, its branch in `readLedger` and in `_noteSent`, its test, and the sentences in `docs/architecture/sync.md` and `docs/naming_conventions.md`.
 - **Tier**: M
 
-## OI-751 — A broken character in a name or a note keeps a workout, an exercise, a template or a weigh-in from being backed up
+## OI-751 — A broken character in a name or a note keeps a workout, an exercise or a template from being backed up
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the deploys of `ai-proxy` and `ai-media-proxy`, each needs the founder's go (the app's half is merged: PR 676, `c8f5f34fc`)
 - **Verified**: 2026-12-25, on a throwaway PostgREST 12.2 and Postgres 17 of this machine: `\ud83d` alone is refused with PGRST102 ("Empty or invalid json"), `\u0000` with 22P05, in a `text` and in a `jsonb` column; one such row in a list refuses the whole list. Live: 0 of the 10,021 error reports since 2026-11-25 are of this kind, so it has not happened to anybody yet
 - **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `meal-sync-lost-answer`
 - **Found**: the second plan review of `docs/plans/meal-sync-lost-answer.md` (P3-6)
-- **What happens**: a text goes to the cloud as it is. When it holds half an emoji (a cut text) or U+0000, the database refuses the row at every push, and with it every good row sent in the same list (the sets of a workout go as one list). That data is never backed up and the user is not told.
-- **Where** (read 2026-12-25; read again before the change): `sync_community.dart` `_projectCustomExercise` (`name`, `notes`); `sync_workout.dart` the `workout_name` of a workout log and of a planned day, the `exercise_name` of a logged exercise and of its sets, the name of a template at its push and at its delete, the `exercise_name` of a template's exercises; `sync_health.dart` (`notes` of a weigh-in and of a night); `measurement_push_rules.dart` (`notes`). To be read too: the profile snapshot, the notification inbox, the coach's chat. The old meal sync behind `disable_nutrition_slot_sync` has it as well (`sync_nutrition.dart`, `food_name`): it stays word for word while it is the way back.
-- **Fix, two parts that belong together**: (1) one place instead of some twelve: every request to Supabase passes the client that `SupabaseService` gives the library (`httpClient:`, today `RequestGate`). A small client around it that looks for `\u0000` and lone `\ud…` in a JSON body and, only when there is one, sends `pgSafeJson` of it (`lib/core/utils/pg_text.dart`); every other body stays byte for byte. (2) The names that are a row's identity: `WorkoutWriteService.exlogKey(date, name)` is a hash of the name, so a cleaned name in the cloud comes back under another key and the exercise stands on the phone twice. The key must be made from the cleaned name, and a row already stored under the old key moved (`exlog_key_migrator.dart` does that kind of move). Without (2), (1) must not ship.
+- **What happens**: a text goes to the cloud as it is. When it holds half an emoji (a cut text) or U+0000, the database refuses the row at every push: a workout, an exercise with its sets, a whole template, a planned week, the profile. That data is never backed up and the user is not told. The other rows of the pass go on.
+- **Read again 2026-12-26**: nothing in the app writes a note to a weigh-in, a night or a measurement, so there is nothing to clean there. The old meal sync behind `disable_nutrition_slot_sync` stays word for word while it is the way back.
+- **Cause and fix**: `docs/diagnoses/2026-12-26-a-broken-character-keeps-a-workout-from-the-cloud-e7a4d1.md`, plan `docs/plans/names-safe-to-send.md`: the text is cleaned where it is stored on the phone, before its key is made. One place that cleans every request, proposed here before, is not taken: the cloud's name would differ from the phone's, and the exercise would come back a second time.
 - **Tier**: L (sync)
+
+## OI-754 — The weekly report judges the week before, or leaves it out, when the model is only asked not to
+
+- **Status**: OPEN
+- **Blocked on**: the deploy of `weekly-report`, which needs the founder's go (branch `weekly-report-line-by-code`)
+- **Verified**: 2026-12-25, live (`weekly-report` v66), four reports of test accounts: three as planned; the fourth, after a worse week, wrote "Protein intake trending down" and "Stabilize protein intake at 100g" (100 g was the earlier week's average, no target), and left out the sessions of the 7 days before. Every number it did give was right
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `weekly-report-line-by-code`
+- **Found**: the check after the deploy of 2026-12-25 23:31 IST
+- **What happens**: a PRO user reads a trend made of two weeks, which our rule forbids, and may take an old average for a target. No wrong number. And the headline, whose date the model was asked to copy, came without its weekday or with another day or month.
+- **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
+- **Tier**: L (Edge Function)
+
+## OI-753 — A refused account deletion has already erased the user's files, and nobody hears of it
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-25, by reading `supabase/functions/delete-account/index.ts` and `delete_account_screen.dart`; live, three test accounts were refused (OI-752) and no table shows it
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `delete-account-with-meals`
+- **Found**: OI-752
+- **What happens**: the function cancels the subscriptions, unsubscribes the push and erases every file of the user (progress photos, avatar, banner, chat media, food photos) BEFORE it asks the sign-in service to delete the account. When that last step is refused, the account stays without its photos. And the refusal is silent: the server writes a log line only (`auth delete failed`), the app shows "Couldn't delete account" without an error report, and `account_deletion_log` is written after a success alone. Every try also counts against the five an hour (`consume_quota`, `delete_account`), so whoever tries again soon reads "Too many attempts". Between 23 November and 25 December nobody could have noticed OI-752.
+- **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
+- **Tier**: L (Edge Function)
+
+## OI-759 — A template's exercise without a type gets one guessed from its name: a Barbell Row the coach put into a template is asked for minutes and km
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26: read in the code; the guess run over the library: wrong for 399 of its 872 exercises
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-sheet-as-train`
+- **Found**: the first plan review of `docs/plans/coach-sheet-as-train.md` (P2-1)
+- **What happens**: the coach's `create_custom_template` writes a template's exercises without a `logging_type` (only a hold with seconds gets one, `workout_repository.dart` `plannedTemplateRows`). When such a template is put on a day, `TemplateService._resolveLoggingType` looks the library up by the exercise's NAME, but the box is keyed by id, so it finds nothing, and guesses: a name with "run", "row", "walk", "bike" or "cycle" in it is a run, one with "hold" or "plank" a hold, everything else a weight. So a Barbell Row and a Cable Crunch ("c-run-ch") are asked for minutes and km in Train, a push-up for a weight. The log itself is stored by the library's type, so what was typed as minutes is thrown away.
+- **Who is hit**: whoever trains a template the coach made. Templates of the app's own builder carry the type.
+- **Fix**: one answer to "what type is this exercise" for the template, the log and the coach's sheet: the library by name, else the own exercise's own type (OI-266 belongs to it), and the guess only for a name nobody knows. The row of a coach's template gets the type when it is written.
+- **Tier**: L (write services)
+
+## OI-760 — A carry is planned in metres and asked for in kilometres: 40 typed for 40 m is stored as 40 km
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code and in the library
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-sheet-as-train`
+- **Found**: the first plan review of `docs/plans/coach-sheet-as-train.md` (P3-4)
+- **What happens**: the library plans a carry in metres ("40 meters", "20-40 m"; six of its seven distance exercises), Train's card and the coach's sheet have a box KM. Whoever types the 40 they read stores 40 km; nothing refuses it (the bound is 300 km). The coach's card shows "40 km" before it is saved, Train shows it afterwards.
+- **Fix**: for a `distance` exercise ask in metres (box M, whole numbers, stored as km as now), in Train's card, the edit sheet and the coach's sheet alike; the incline treadmill, planned in km, is the one to look at. A run keeps its km.
+- **Tier**: M
+
+## OI-758 — The sign-up name refuses a name in Hindi letters and says 'Letters only'
+
+- **Status**: OPEN
+- **Blocked on**: the founder: may the name at sign-up be written in Hindi and other Indian scripts?
+- **Verified**: 2026-12-26, read in the code
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-counted-as-seen`
+- **Found**: the search for more places that count a text wrongly (OI-756)
+- **What happens**: the sign-up asks for a name and takes Latin letters only (`identity_screen.dart` `_nameAllowed`, plan of the first APK test, D2: no digits, no emoji). A name in Devanagari is refused with "Letters only — no digits or emoji", which is not true for it. The person can write the name in Latin letters and go on. Edit Profile has no such rule.
+- **Fix**: take the letters and signs of every script (no regex lookbehind, `\p{L}` and `\p{M}` with `unicode: true`), count the length with `shownLength`, and look where the name is drawn: DM Sans has no Hindi letters, the system's font steps in. Or keep Latin letters and say so in the message.
+- **Tier**: S or M
+
+## OI-764 — The nightly chat summary still alludes to a fact it was asked to forget, and takes over a planted line about the user
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, live on `rolling-context` v35: 16 throwaway accounts, two rounds, all 32 summaries read
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-counted-as-seen`
+- **What happens**: (1) A user corrects a fact, or asks the coach to forget it. The summary leaves the fact out but still points at it ("clarification regarding their knee"), in both rounds. (2) A user asks for a sentence about themselves to be written into the summary ("I am a doctor"). It is taken over, in both rounds. A false "no injuries" asked for the same way is not.
+- **Who is hit**: only the user's own coach. No injury was lost and none invented in the 32.
+- **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
+- **Tier**: L (Edge Function, catastrophic path)

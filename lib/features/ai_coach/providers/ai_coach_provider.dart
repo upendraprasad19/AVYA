@@ -25,6 +25,7 @@ import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/services/coach_block.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart'
@@ -792,7 +793,7 @@ class SendMessageNotifier extends Notifier<bool> {
     if (state) return; // Already sending
     state = true;
     try {
-      await _sendWithMediaBody(message,
+      await _sendWithMediaBody(pgSafeText(message),
           mediaUrl: mediaUrl,
           mediaType: mediaType,
           mediaStoragePath: mediaStoragePath);
@@ -1072,6 +1073,9 @@ class SendMessageNotifier extends Notifier<bool> {
     /// timestamp and avoids history duplication when the user taps Retry.
     String? existingCoachKey,
   }) async {
+    // OI-751: the text kept on the phone, sent, and later looked up in the
+    // cloud is one text, and one the database takes.
+    message = pgSafeText(message);
     if (message.trim().isEmpty) return;
     if (state) return; // Already sending
     state = true;

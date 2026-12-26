@@ -112,6 +112,7 @@ import {
 import { istDateStr } from "../_shared/ist_date.ts";
 import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
 import { validateAiProxyInput } from "../_shared/ai_proxy_input_limits.ts";
+import { cutText, pgSafeJson } from "../_shared/pg_text.ts";
 import {
   dedupDecision,
   FINISHED_REPLAY_WINDOW_MS,
@@ -120,6 +121,7 @@ import {
   isPendingGuardDisabled,
   LEGACY_LOG_ACTIONS_MARKER,
   PENDING_GUARD_WINDOW_MS,
+  recentRowOfMessage,
   recentRowVerdict,
   resolveKeyedReplay,
 } from "../_shared/chat_dedup.ts";
@@ -368,7 +370,8 @@ serve(async (req: Request) => {
     const userId = authUser.id;
 
     // ── Body ──
-    const body = await req.json();
+    // Text the database takes (OI-751): one broken character in it, and the row of this turn is refused.
+    const body = pgSafeJson(await req.json());
     // `context` is no longer read (single-owner audit 2026-09-26, P0 #5: the
     // prediction system prompt is server-owned).
     const {
@@ -446,7 +449,7 @@ serve(async (req: Request) => {
       // INSERTing. The Postgres trigger `trg_food_text_rate_limit`
       // only fires on INSERT — dedup also avoids artificially burning
       // rate-limit slots on retry-storm.
-      const truncatedText = text.substring(0, 500);
+      const truncatedText = cutText(text, 500);
 
       // OI-428 (diagnose 5b1e0a): one client_request_id per tap. A re-send of the
       // same tap is answered from the first run (replay), refused (409) or, while
@@ -1114,16 +1117,11 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     const dedupCutoff = new Date(
       Date.now() - (pendingGuardOff ? FINISHED_REPLAY_WINDOW_MS : PENDING_GUARD_WINDOW_MS),
     ).toISOString();
-    let { data: recentDup } = await supabaseClient
-      .from("ai_coach_interactions")
-      .select("id, ai_response, model_used, tokens_used, created_at")
-      .eq("user_id", userId)
-      .eq("channel", "app")
-      .eq("user_message", message)
-      .gte("created_at", dedupCutoff)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    let recentDup = await recentRowOfMessage(supabaseClient, {
+      userId,
+      message,
+      sinceIso: dedupCutoff,
+    });
 
     // Judges this query's own row, BEFORE the keyed row below may replace it (that
     // one may be hours old).

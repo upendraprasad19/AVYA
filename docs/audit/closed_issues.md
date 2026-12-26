@@ -9109,3 +9109,74 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Fix**: changed on 2026-12-24 (`docs/plans/shorter-feature-rules.md`): shortening the text saved 6%, so the rules load BY TOPIC from `<folder>/.claude/rules/<topic>.md`, words unchanged, except names that were false (listed in the plan).
 - **Done**: `lib/core/services` (PR 649), `nutrition`, `ai_coach`, `home` (PR 651). Measured and left whole: `supabase/migrations`, `auth`, `onboarding`, `wardroom`, `admin`, `lib`. `supabase/functions`, `profile`, `train`, `plan_engine` (branch `last-rules-by-topic`), the last of the eleven. Ledger `docs/audit/shorter-feature-rules.closure.yaml`.
 - **Tier**: L (rule files); no app code.
+
+## OI-752 — An account with logged meals cannot be deleted: the database refuses it since migration 181
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-25, live, with four test accounts deleting themselves through the app's own function: the one without a meal is gone, the three with meals got 500 `auth_delete_failed`; the database log says `42501 permission denied for table users`, raised in `nutrition_logs_tombstone_trg()`. Rebuilt on a throwaway database with the real sign-in service. 27 of 67 live accounts have a meal
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `delete-account-with-meals`
+- **Found**: the clean-up after the live check of `weekly-report` v66
+- **What happens**: "Delete account" answers with a general error, every time, for whoever ever logged a meal. Nothing of the database's data goes, and the account stays. What the function did before that step is done: OI-753.
+- **Cause and fix**: `docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md`, plan `docs/plans/delete-account-with-meals.md`
+- **Tier**: L (schema)
+- **Outcome**: closed 2026-12-26: migration 225, live since 06:55 IST on the founder's go. a meal deleted over the interface left its marker, then three test accounts with meals deleted themselves, 200 each, no row left. Their meals held no single foods, and the one food added by hand was refused for a wrong column name in the script, so the trigger on the foods is proven on the throwaway stack only (the same text, by md5).
+
+## OI-755 — A chat message over 500 characters is never found again by its text, and an unkeyed turn gets a second cloud row
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code of `main` (not seen live)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
+- **Found**: the first plan review of `docs/plans/names-safe-to-send.md` (P2-1)
+- **What happens**: `ai-proxy/index.ts` stores a chat message whole (up to 5,000 characters). The phone looks its turn up in the cloud by the first 500 characters of the text and an exact comparison (`sync_coach.dart`, `_syncCoachInteractions` and `_lookupCoachTurnWindowRow`), so a longer message is never found that way, and the push that follows writes a second row for it (channel `in_app_orphan`).
+- **Who is hit**: only a turn whose cloud row carries no `client_key` (sent before OI-503, or with a key of another form). A turn with a key is found by the key, before the text is asked.
+- **Fix**: the 500 belongs to the text of a food entry, which the phone never looks up. Not simply the whole text in the comparison: it travels in the address of the request, and 5,000 Hindi characters make it some 45,000 long, which the server may refuse; then the turn would not go up at all. For a longer message, ask for the rows that begin with its first 500 characters and compare the whole on the phone. With a test of a longer message on both look-ups.
+- **Tier**: L (sync)
+- **Outcome**: closed 2026-12-26 on branch `long-chat-found-again` (diagnose `8d40ea`, plan `docs/plans/long-chat-found-again.md`): both look-ups ask through one reader; of a text over 500 characters the server gets the beginning as a `like` pattern, the phone compares the whole. App code only.
+
+## OI-697 — Coach Log workout sheet: a planned cardio or distance exercise has no minutes or distance box, so it is logged by reps and kg
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b5`
+- **Surfaces**: `lib/features/ai_coach/widgets/log_workout_sheet.dart` (`_ExerciseCapture`, `_buildRow`), `lib/features/ai_coach/services/tool_dispatcher.dart` (`_executeLogSet`)
+- **What's wrong**: found while building OI-693 (plan review round 4, read in the code). The coach's Log workout sheet shows SETS, REPS and KG for every planned exercise; since OI-693 a library `timed` row shows SEC instead. A planned library `cardio` or `distance` exercise (15 library names, e.g. a treadmill run or a farmers carry) still gets REPS and KG: the user cannot type minutes or a distance there, and what they type is stored as a set of reps and kg (the writer keeps those for a cardio or distance set that has no duration and no km). Train's own card asks such an exercise for minutes and km. Nothing is lost that the user typed; the row just cannot say what Train's card can. The `log_set` payload and the dispatcher already take `durationSeconds` and `distanceKm` (OI-693), so only the sheet's boxes are missing.
+- **Fix shape**: for a row whose library type is `cardio` the sheet shows MIN and KM boxes (the Train card's limits: MIN 3.2, KM 3.2; `cardioMinutesToSeconds`), for `distance` KG and KM; the row's `boundsError` passes them to `logSetBoundsError`; the payload carries `durationSeconds` / `distanceKm`. Not a registry row: the server states nothing here.
+- **Outcome**: closed 2026-12-26 on branch `coach-sheet-as-train` (diagnose `6d97b2`). Wider than filed: a row now shows the boxes Train's card shows for its type, all six, the type taken from the library or, for an own exercise, from the planned row; so a push-up no longer waits for a typed 0 kg (239 of the library's 872 exercises have no weight, and one of them kept LOG WORKOUT grey). A run of an own exercise with minutes only is stored as a run (`loggingTypeHint`, the sheet's alone). The confirm card's line follows: no "0.0kg", metres for a short carry, a time and a distance as they are stored. Found on the way: OI-759, OI-760. Test `test/ai_coach/log_workout_sheet_boxes_test.dart` compares the boxes with a pumped `SetInputRow` and reads the stored row back.
+
+## OI-756 — The name field stops at 60 characters as a person counts them, the name rule counts 60 units: a shorter Hindi or emoji name is refused as too long
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code (Flutter counts `maxLength` in characters as a person sees them)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
+- **Found**: the second plan review of `docs/plans/names-safe-to-send.md` (T3)
+- **What happens**: the sheet for an own exercise and the template builder let 60 characters in, as a person counts them (`maxLength: kCustomNameMax`). The rule behind them, `customNameError`, counts UTF-16 units, as the server's port does. A Hindi letter with its vowel sign is two units or more, an emoji with a skin tone four. So a name of some 40 Hindi letters is refused with "must be 60 characters or less", although it has 40.
+- **Fix**: one count for the field and the rule, on both sides (`custom_exercise_rules.dart`, `_shared/custom_name_rules.ts`, their fixture): the characters a person sees, with a bound on the units far above it. Check the cloud columns first: they are `text`.
+- **Tier**: L (the server's port belongs to the coach's function)
+- **Outcome**: closed 2026-12-26 on branch `names-counted-as-seen` (diagnose `5ad756`, plan `docs/plans/names-counted-as-seen.md`): field and rule count alike on the phone, the server's port counts the same, 600 units at most. The coach has it after the next deploy of `ai-proxy`.
+
+## OI-398 — rolling-context re-embeds the same coach interaction on several nights (no dedupe on original_interaction_id; 31 repeats in the week of 10-12)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26, live: see the outcome. Before that 2026-12-24, live and read only: 1,527 archived memories hold 187 different texts; 60 of the 187 also stand there from the live turn (`ai-proxy`)
+- **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
+- **Outcome**: closed 2026-12-26. The old copies are gone: on the founder's go 1,405 exact copies (same user, same text) were deleted, 251 different entries stay, no copy is left. They belonged to two test accounts. The job itself was tried live on `rolling-context` v35 with 16 throwaway accounts, two rounds: each archived message stands in the memory once.
+
+`rolling-context` re-embeds the same `ai_coach_interactions` row on several nights: no dedupe on `original_interaction_id` (31 repeats in the week of 10-12, found during OI-390). Catastrophic-tier Edge Function; not OI-390's class.
+
+## OI-757 — ai-proxy looks a repeated message up by its whole text in the request's address: from some 2,000 Hindi letters up the look-up can be refused and a double send is answered twice
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26: the code read, and the live interface asked with seven addresses of growing length (read only): 17,000 characters are taken, 33,000 are refused with 400
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `long-chat-found-again`
+- **Found**: while OI-755 was built (`docs/plans/long-chat-found-again.md`)
+- **What happens**: before a chat turn runs, `ai-proxy/index.ts` asks for a row of the same words in the last 75 seconds (`.eq("user_message", message)`), so that a message sent twice is answered once. The text travels in the address of that request. A Hindi letter takes nine characters there, so a message of some 2,000 to 3,500 letters or more is refused, the error is not looked at, and the message counts as new: both sends run and both count against the day's messages.
+- **Who is hit**: a very long message in Hindi or another non-Latin script, sent twice within 75 seconds. Texts in Latin letters fit (5,000 characters at most).
+- **Fix**: as on the phone (`_coachRowsByText`): over 500 characters ask for the beginning with `like` and compare the whole in the function; look at the error. With a Deno test. Needs a deploy of `ai-proxy`: put it into the next one.
+- **Tier**: L (Edge Function)
+- **Outcome**: closed 2026-12-26 on branch `names-counted-as-seen` (diagnose `c757d4`, plan `docs/plans/names-counted-as-seen.md` part B): a long text is asked for by its beginning and compared whole in the function (`_shared/chat_dedup.ts`). Live with the next deploy of `ai-proxy`.

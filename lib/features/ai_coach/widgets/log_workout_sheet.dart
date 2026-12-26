@@ -12,6 +12,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/copy/set_log_copy.dart'
+    show kSetMinutesMaxMessage, kSetSecondsMaxMessage;
 import '../../../core/services/hive_service.dart';
 import '../../../core/services/workout_write_service.dart';
 import '../../../core/theme/colors.dart';
@@ -22,10 +24,34 @@ import '../../../core/utils/weight_text.dart';
 import '../../../shared/widgets/wardroom/ward_button.dart';
 import '../../../shared/widgets/wardroom/ward_number_input.dart';
 import '../../train/services/log_exercise_logic.dart'
-    show logSetBoundsError, logSetTypeFieldError, planRepsPrefill;
+    show
+        cardioMinutesToSeconds,
+        kEnterDistanceMessage,
+        kEnterDurationMessage,
+        logSetBoundsError,
+        logSetTypeFieldError,
+        planRepsPrefill;
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
 import '../services/tool_dispatcher.dart' show coachExerciseNameForId;
+import 'tool_confirm_card.dart' show logSetCardSummary;
+
+/// One number box of a row beside SETS: its label and the most digits it
+/// takes, before and after the point. Train's own (`SetInputRow._limits`),
+/// except REPS: this box has always taken three and says what is wrong with a
+/// 100, Train's refuses the third digit.
+enum _Box {
+  reps('REPS', 3, 0),
+  seconds('SEC', 5, 0),
+  minutes('MIN', 3, 2),
+  km('KM', 3, 2),
+  kg('KG', 4, 2);
+
+  const _Box(this.label, this.ints, this.decimals);
+  final String label;
+  final int ints;
+  final int decimals;
+}
 
 /// One capture row: a scheduled exercise plus the controllers for its sets.
 class _ExerciseCapture {
@@ -34,73 +60,121 @@ class _ExerciseCapture {
 
   /// OI-693: the name the dispatcher will log this row under and the
   /// library's logging type for it, read once when the sheet loads (null: the
-  /// library does not know the name, or could not be read; a rep row).
+  /// library does not know the name, or could not be read).
   final String logName;
   final String? libraryType;
-  final TextEditingController sets;
 
-  /// The middle box: reps, or SECONDS for a [isTimed] row.
-  final TextEditingController reps;
-  final TextEditingController weight;
+  /// What this row asks for: the library's type, else the one the plan's row
+  /// carries (an own exercise), else a weight row. The library first, because
+  /// the log is stored by its type (`WorkoutWriteService.logExercise`). Train's
+  /// card reads the plan's row alone; the two differ only where that row's
+  /// type was guessed from the exercise's name (a template's day, OI-759).
+  final String type;
+  final TextEditingController sets = TextEditingController();
+  final Map<_Box, TextEditingController> values = {};
 
   _ExerciseCapture({
     required this.exerciseId,
     required this.name,
     required this.logName,
     required this.libraryType,
+    required String? planType,
     required String? planSets,
     required String? planReps,
     required String? planWeight,
-  })  : sets = TextEditingController(text: planSets ?? ''),
-        reps = TextEditingController(text: planReps ?? ''),
-        weight = TextEditingController(text: planWeight ?? '');
+  }) : type = libraryType ?? planType ?? 'weight_reps' {
+    sets.text = planSets ?? '';
+    for (final b in boxes) {
+      values[b] = TextEditingController(
+          text: switch (b) {
+        _Box.reps => planReps,
+        _Box.kg => planWeight,
+        // Plan text such as "30-60 sec" or "20 min" is a range or a unit of
+        // its own: a time or a distance is typed.
+        _Box.seconds || _Box.minutes || _Box.km => null,
+      });
+    }
+  }
 
-  /// A library `timed` exercise (a plank, a hold): logged by seconds. Its
-  /// reps were stored as an empty set before OI-693.
-  bool get isTimed => libraryType == 'timed';
+  /// OI-697: the boxes Train's card shows for this type
+  /// (`SetInputRow._buildInputs`), so one exercise is asked the same thing in
+  /// both places. Until then every row asked for reps and kg: a run had no
+  /// place for its minutes, and a push-up stayed incomplete until somebody
+  /// typed a 0 for its weight.
+  List<_Box> get boxes => switch (type) {
+        'bodyweight_reps' => const [_Box.reps],
+        'timed' => const [_Box.seconds],
+        'cardio' => const [_Box.minutes, _Box.km],
+        'distance' => const [_Box.km, _Box.kg],
+        _ => const [_Box.reps, _Box.kg],
+      };
 
-  /// The kg typed; a blank box on a timed row is 0 (the writer keeps no
-  /// weight for a timed set, so the row does not ask for one).
-  double? get _weightValue {
-    final t = weight.text.trim();
-    if (t.isEmpty && isTimed) return 0;
+  /// The box this type cannot do without; the other one may stay blank (Train
+  /// takes a run without its km, a carry or a dip without its weight). A plain
+  /// weight row needs both.
+  bool _mayBeBlank(_Box b) =>
+      (b == _Box.km && type == 'cardio') ||
+      (b == _Box.kg && (type == 'distance' || type == 'weighted_bodyweight'));
+
+  /// The number in [b]: null when the row has no such box or its text is not
+  /// one. A blank box that may be blank is 0, and so is a lone dot in it, as in
+  /// Train.
+  double? _value(_Box b) {
+    final t = values[b]?.text.trim();
+    if (t == null) return null;
+    if (t.isEmpty || t == '.') return _mayBeBlank(b) ? 0 : null;
     return double.tryParse(t);
   }
 
+  int? get _sets => int.tryParse(sets.text.trim());
+  int get _reps => _value(_Box.reps)?.toInt() ?? 0;
+  double get _kg => _value(_Box.kg) ?? 0;
+  double get _km => _value(_Box.km) ?? 0;
+
+  /// Whole seconds: typed as such, or minutes through Train's one parser.
+  int get _seconds =>
+      _value(_Box.seconds)?.toInt() ??
+      cardioMinutesToSeconds(values[_Box.minutes]?.text ?? '') ??
+      0;
+
   bool get isComplete {
-    final setsTxt = sets.text.trim();
-    final repsTxt = reps.text.trim();
-    final weightTxt = weight.text.trim();
-    if (isTimed) {
-      // Seconds above 0: a typed 0 is an incomplete row, like a blank one,
-      // so the sheet never confirms a log the dispatcher has nothing to store
-      // for.
-      return int.tryParse(setsTxt) != null &&
-          (int.tryParse(repsTxt) ?? 0) > 0 &&
-          _weightValue != null;
-    }
-    if (setsTxt.isEmpty || repsTxt.isEmpty || weightTxt.isEmpty) return false;
-    // Review round 1 (e8f4a3) finding 9 — parse validity: garbage like
-    // 'abc' must DISABLE confirm, not coerce to 0.0 / 0 / 1 at dispatch.
-    return double.tryParse(weightTxt) != null &&
-        int.tryParse(repsTxt) != null &&
-        int.tryParse(setsTxt) != null;
+    if (_sets == null || boxes.any((b) => _value(b) == null)) return false;
+    // A typed 0 for the one thing a time or distance row is about is an
+    // incomplete row, like a blank one, so the sheet never confirms a log the
+    // dispatcher has nothing to store for. A 0 for reps is the rule's to refuse.
+    return switch (type) {
+      'timed' || 'cardio' => _seconds > 0,
+      'distance' => _km > 0,
+      _ => true,
+    };
   }
 
   /// OI-604: the app's one logging rule ([logSetBoundsError]) over this row,
   /// with a NULL type, exactly as the dispatcher's `_executeLogSet` runs it,
   /// so the sheet never confirms what the dispatcher then refuses. Null while
-  /// a box is empty or unparsable (that row is incomplete, not out of range).
+  /// a box is empty or unparsable (that is seen), not for a typed 0 time or
+  /// distance.
   String? get boundsError {
-    if (!isComplete) return null;
-    final value = int.parse(reps.text.trim());
+    if (!isComplete) {
+      // Every box holds a number, so a 0 stands in the one the row is about:
+      // Train's own words for it.
+      if (_sets == null || boxes.any((b) => _value(b) == null)) return null;
+      return type == 'distance' ? kEnterDistanceMessage : kEnterDurationMessage;
+    }
+    final int? reps = boxes.contains(_Box.reps) ? _reps : null;
+    final int? seconds = _seconds > 0 ? _seconds : null;
     final bounds = logSetBoundsError(
-      weightKg: _weightValue,
-      reps: isTimed ? null : value,
-      durationSec: isTimed ? value : null,
-      sets: int.parse(sets.text.trim()),
+      weightKg: _kg,
+      reps: reps,
+      durationSec: seconds,
+      distanceKm: _km > 0 ? _km : null,
+      sets: _sets,
       loggingType: null,
     );
+    // The box holds MINUTES: Train's own sentence, not the 6-hour one.
+    if (bounds == kSetSecondsMaxMessage && type == 'cardio') {
+      return kSetMinutesMaxMessage;
+    }
     // OI-693: the dispatcher's type-field check, on the same name and type.
     return bounds ??
         logSetTypeFieldError(
@@ -108,31 +182,30 @@ class _ExerciseCapture {
           // As the dispatcher: the library's type, else today's stored row's.
           type: libraryType ??
               WorkoutWriteService.knownLoggingTypeOf(logName, nowWall()),
-          reps: isTimed ? null : value,
-          durationSec: isTimed ? value : null,
+          reps: reps,
+          durationSec: seconds,
         );
   }
 
   /// The `log_set` payload of this row: a rep row's is key for key what it
-  /// always was; a timed row sends its seconds and `reps: 0`.
+  /// always was; a time or a distance is sent beside `reps: 0`.
   Map<String, dynamic> payload(String dateKey) => {
         'exerciseId': exerciseId,
-        'weightKg': _weightValue ?? 0.0,
-        'reps': isTimed ? 0 : (int.tryParse(reps.text.trim()) ?? 0),
-        'sets': int.tryParse(sets.text.trim()) ?? 1,
-        if (isTimed) 'durationSeconds': int.tryParse(reps.text.trim()) ?? 0,
+        'weightKg': _kg,
+        'reps': _reps,
+        'sets': _sets ?? 1,
+        if (_seconds > 0) 'durationSeconds': _seconds,
+        if (_km > 0) 'distanceKm': _km,
+        // An own exercise: minutes alone would be stored as a timed hold.
+        if (type == 'cardio' && libraryType == null) 'loggingTypeHint': type,
         'date': dateKey,
       };
 
-  String get previewSummary => isTimed
-      ? 'Log $name — ${sets.text.trim()}×${reps.text.trim()}s'
-      : 'Log $name — ${sets.text.trim()}×${reps.text.trim()} '
-          '@ ${weight.text.trim()}kg';
-
   void dispose() {
     sets.dispose();
-    reps.dispose();
-    weight.dispose();
+    for (final c in values.values) {
+      c.dispose();
+    }
   }
 }
 
@@ -213,10 +286,12 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
         name: name,
         logName: logName,
         libraryType: libraryType,
+        planType: switch (m['logging_type']) {
+          final String s => s,
+          _ => null,
+        },
         planSets: planSetsText(m['sets']),
-        // A timed row's box holds SECONDS: plan text such as "30-60 sec"
-        // would prefill 21 through the reps range rule, so it starts blank.
-        planReps: libraryType == 'timed' ? null : planRepsText(m['reps']),
+        planReps: planRepsText(m['reps']),
         planWeight: planWeightText(m['suggested_weight']),
       ));
     }
@@ -229,7 +304,7 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
   /// OI-693: the name the dispatcher logs [exerciseId] under
   /// (`coachExerciseNameForId(id) ?? id`) and the library's type for it. Any
   /// failure to read the boxes (not open, no session) is "no type": the row
-  /// is then the rep row it always was.
+  /// then goes by the plan's.
   static (String, String?) _logNameAndType(String exerciseId) {
     try {
       final logName = coachExerciseNameForId(exerciseId) ?? exerciseId;
@@ -269,12 +344,14 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
     final intents = <ToolIntent>[];
     for (var i = 0; i < _captures.length; i++) {
       final c = _captures[i];
+      final payload = c.payload(dateKey);
       intents.add(ToolIntent(
         id: 'sheet_log_${now.millisecondsSinceEpoch}_$i',
         type: 'log_set',
-        payload: c.payload(dateKey),
+        payload: payload,
         confirmationClass: ConfirmationClass.trivial,
-        previewSummary: c.previewSummary,
+        // The confirm card's own line, for whoever reads the intent later.
+        previewSummary: 'Log ${logSetCardSummary(c.name, payload)}',
         createdAt: now,
       ));
     }
@@ -414,17 +491,19 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
           const SizedBox(height: 8),
           Row(
             children: [
-              _field(c, 'SETS', c.sets, 64, ints: 2, decimals: 0),
-              const SizedBox(width: 8),
-              c.isTimed
-                  ? _field(c, 'SEC', c.reps, 76, ints: 5, decimals: 0)
-                  : _field(c, 'REPS', c.reps, 64, ints: 3, decimals: 0),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: _field(c, 'KG', c.weight, null,
-                      ints: 4,
-                      decimals: 2,
-                      last: identical(c, _captures.last))),
+              _field('SETS', c.sets, 64, ints: 2, decimals: 0),
+              for (final b in c.boxes) ...[
+                const SizedBox(width: 8),
+                if (b == c.boxes.last)
+                  Expanded(
+                      child: _field(b.label, c.values[b]!, null,
+                          ints: b.ints,
+                          decimals: b.decimals,
+                          last: identical(c, _captures.last)))
+                else
+                  _field(b.label, c.values[b]!, b == _Box.reps ? 64 : 76,
+                      ints: b.ints, decimals: b.decimals),
+              ],
             ],
           ),
         ],
@@ -432,12 +511,11 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
     );
   }
 
-  /// One number box on the shared field (number-field 3c-1): SETS 2.0,
-  /// REPS 3.0 (a field width only, not a coach rule), KG 4.2; Next moves
-  /// along the row and on to the next row, the last row's KG says Done.
-  Widget _field(
-      _ExerciseCapture c, String label, TextEditingController ctrl,
-      double? width,
+  /// One number box on the shared field (number-field 3c-1): SETS 2.0, the
+  /// others as [_Box] says (a field width only, not a coach rule); Next moves
+  /// along the row and on to the next row, the last box of the last row says
+  /// Done.
+  Widget _field(String label, TextEditingController ctrl, double? width,
       {required int ints, required int decimals, bool last = false}) {
     final field = WardNumberInput(
       controller: ctrl,

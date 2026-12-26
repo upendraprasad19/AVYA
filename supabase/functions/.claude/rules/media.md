@@ -2,6 +2,7 @@
 paths:
   - "_shared/coach_replies.ts"
   - "_shared/founder_digest_content.ts"
+  - "_shared/pg_text.ts"
   - "_shared/subscription.ts"
   - "ai-media-proxy/**"
   - "clean-orphan-media/**"

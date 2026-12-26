@@ -50,20 +50,20 @@ findings:
   - id: functions
     title: "supabase/functions/CLAUDE.md"
     terminal_state: closed_in_commit
-    commit: "pull request 674 (branch last-rules-by-topic)"
+    commit: "0cae04a66"
     verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
   - id: profile
     title: "lib/features/profile/CLAUDE.md"
     terminal_state: closed_in_commit
-    commit: "pull request 674 (branch last-rules-by-topic)"
+    commit: "0cae04a66"
     verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
   - id: train
     title: "lib/features/train/CLAUDE.md"
     terminal_state: closed_in_commit
-    commit: "pull request 674 (branch last-rules-by-topic)"
+    commit: "0cae04a66"
     verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
   - id: plan-engine
     title: "lib/shared/repositories/plan_engine/CLAUDE.md"
     terminal_state: closed_in_commit
-    commit: "pull request 674 (branch last-rules-by-topic)"
+    commit: "0cae04a66"
     verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"

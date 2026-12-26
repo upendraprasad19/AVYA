@@ -6,6 +6,7 @@ import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
 import { COACH_REPLIES } from "../_shared/coach_replies.ts";
 import { sanitizeClientKey } from "../_shared/client_key.ts";
 import { istDayStartIso } from "../_shared/ist_date.ts";
+import { pgSafeJson } from "../_shared/pg_text.ts";
 import {
   isCoachMealItemsRuleDisabled,
   isWriteClaimRuleDisabled,
@@ -607,7 +608,8 @@ export async function handleRequest(req: Request): Promise<Response> {
     // 500 internal.
     let body: Record<string, unknown>;
     try {
-      body = await req.json();
+      // Text the database takes (OI-751): one broken character in it, and the row of this turn is refused.
+      body = pgSafeJson(await req.json());
     } catch (_err) {
       throw new HttpError(400, "validation", "Request body is not valid JSON");
     }

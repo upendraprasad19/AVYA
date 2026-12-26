@@ -111,6 +111,18 @@ void main() {
     expect(_rows(), isEmpty);
   });
 
+  testWidgets('what the name field lets in is a name the rule takes: 60 Hindi '
+      'letters with their sign, no 61st (OI-756)', (tester) async {
+    await ensureHive(tester);
+    await _clear(tester);
+    await _pumpSheet(tester);
+    final name = find.byType(TextField).first;
+    await tester.enterText(name, '\u0915\u0940' * 61);
+    expect(_text(tester, name), '\u0915\u0940' * 60);
+    await _save(tester);
+    expect(_rows().single['name'], '\u0915\u0940' * 60);
+  });
+
   testWidgets('a duplicate name is shown inside the sheet, not in a snackbar',
       (tester) async {
     await ensureHive(tester);

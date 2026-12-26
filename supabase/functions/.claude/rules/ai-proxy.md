@@ -6,6 +6,7 @@ paths:
   - "_shared/chat_turn_limit.ts"
   - "_shared/founder_digest_content.ts"
   - "_shared/gemini.ts"
+  - "_shared/pg_text.ts"
   - "_shared/prediction_handler.ts"
   - "_shared/prediction_quota_switch.ts"
   - "_shared/request_replay.ts"
@@ -55,7 +56,8 @@ never existed on either side of the wire.
 | `food_text_analysis_daily_cap` | `trg_food_text_rate_limit` trigger (live def migration 129) on `ai_coach_interactions`, quota_key `food_text` | `ai-proxy` renders the 429 from `FOOD_TEXT_FREE_DAILY_CAP`/`FOOD_TEXT_PRO_DAILY_CAP` (pinned by `food_text_analysis_daily_cap_writer_to_reader_test.dart`). |
 | `chat_app_daily_cap` | `trg_chat_app_rate_limit` trigger (live def migration 129, PRO-aware), channel='app', quota_key `chat_app` | `ai-proxy` catches `chat_app_daily_limit_reached` → 429; client maps to "Daily message limit reached". |
 | `vision_analysis_daily_cap` | `trg_vision_analysis_rate_limit` trigger (live def migration 153: free 4 / PRO 20), quota_key `vision_analysis`, channels `scan_meal`+`cart_auditor` — one shared budget | `ai-proxy` catches `vision_analysis_daily_limit_reached` → 429. |
-| `coach_pending_guard` / `chat_turn_limit` (scale 2c, `d7c41e`) | `ai-proxy` chat: `recentRowVerdict` (`_shared/chat_dedup.ts`) answers 503 `in_progress` for a `pending` row of the same words up to 75 s old; `chatDeadlineAt` (`_shared/chat_turn_limit.ts`) ends the tool loop 45 s after the request (60 s at the latest). Every new model call or tool inside the loop must take its limit from `deadlineAtMs`. Switches `DISABLE_CHAT_PENDING_GUARD`, `DISABLE_CHAT_TURN_LIMIT` (`true`). | Out of time = a transport failure: apology + refund; a queued card keeps its text. |
+| `coach_pending_guard` / `chat_turn_limit` (scale 2c, `d7c41e`) | `ai-proxy` chat: `recentRowVerdict` (`_shared/chat_dedup.ts`) answers 503 `in_progress` for a `pending` row of the same words up to 75 s old; the row is found by `recentRowOfMessage`, which compares the words in the function: a person's text never goes into the address of a request without a bound (OI-757, `c757d4`); `chatDeadlineAt` (`_shared/chat_turn_limit.ts`) ends the tool loop 45 s after the request (60 s at the latest). Every new model call or tool inside the loop must take its limit from `deadlineAtMs`. Switches `DISABLE_CHAT_PENDING_GUARD`, `DISABLE_CHAT_TURN_LIMIT` (`true`). | Out of time = a transport failure: apology + refund; a queued card keeps its text. |
+| `text_the_database_takes` (server half, OI-751, `e7a4d1`) | `ai-proxy` and `ai-media-proxy` clean the whole request ONCE, as they read it: `pgSafeJson(await req.json())` (`_shared/pg_text.ts`), before any text of it is checked, stored or sent on. A cut of a stored text is `cutText`, never `slice(0, n)` | every insert of a user's text. The app's rule is `lib/core/utils/pg_text.dart`, one fixture `_shared/testdata/pg_text_fixture.json`. Pin: `_shared/pg_text_test.ts`. |
 
 ## Common pitfalls
 

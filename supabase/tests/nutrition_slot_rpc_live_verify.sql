@@ -344,8 +344,10 @@ BEGIN
 END
 $verify$;
 
--- L (by hand, recorded in the diagnose doc): a throwaway user deleted through
--- the real auth.users cascade succeeds with no tombstone (pg_trigger_depth
--- guard). Needs the service role; not part of the rolled-back block above.
+-- L (a user with meals deleted through the real auth.users cascade) was a step
+-- by hand, and nothing says it was ever done: it would have failed (OI-752).
+-- Since then scripts/ci/delete_account_check.py does it on every pull request,
+-- through the sign-in service and its own role. The owner's role of this file
+-- could not have shown the fault.
 
 ROLLBACK;
