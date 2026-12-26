@@ -9,8 +9,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/delayed_push.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/sync/template_exercise_rows.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/template_identity.dart';
+import 'package:icanbefitter/core/services/template_service.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -76,6 +78,107 @@ void main() {
       });
 
   Map<String, dynamic> bench({int rest = 90}) => {'exercise_name': 'Dumbbell Bench Press', 'sets': 4, 'reps': '8-12', 'rest_seconds': rest, 'logging_type': 'weight_reps', 'category': 'push'};
+
+  group('the review\'s cases', () {
+    final box = HiveService.instance;
+
+    test('type and equipment come back too, for the warm-up and the minutes', () async {
+      await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+      final e = exercisesOf(day()).single;
+      expect([e['exercise_type'], e['equipment_needed']], [['compound'], ['dumbbells']]);
+    });
+
+    test('another rep range on another phone reaches the day', () async {
+      await plannedHere([bench()]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0, reps: '5')]);
+      expect(exercisesOf(day()).single['reps'], '5');
+    });
+
+    test('a name written another way is the same exercise', () async {
+      await plannedHere([bench(rest: 120)]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+      await start([_cloudExercise(' dumbbell bench press', 0, sets: 5)]);
+      expect((exercisesOf(day()).single['sets'], exercisesOf(day()).single['rest_seconds']), (5, 120));
+    });
+
+    test('a day whose list is empty takes the template', () async {
+      await plannedHere([]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+      expect(exercisesOf(day()).single['rest_seconds'], 90);
+    });
+
+    test('a template that another phone is just sending has no exercises yet: nothing is emptied', () async {
+      await plannedHere([bench(rest: 120)]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+      final mark = day()['template_mark'];
+      await start([]);
+      expect(exercisesOf(day()).single['rest_seconds'], 120);
+      expect(day()['template_mark'], mark);
+      expect(exercisesOf(box.workoutBox.get(_key) as Map).single['exercise_name'], 'Dumbbell Bench Press');
+      await start([_cloudExercise('Dumbbell Bench Press', 0, sets: 5)]);
+      expect(exercisesOf(day()).single['sets'], 5);
+    });
+
+    test('an exercise is looked for once in a start, however many days have it', () async {
+      final searched = <String>[];
+      debugOnSearchForTests = searched.add;
+      addTearDown(() => debugOnSearchForTests = null);
+      await box.customBox.put('custom_exercise_1', {'type': 'exercise', 'name': 'My Own Press'});
+      await SyncService.instance.restoreScheduledWorkoutsForTest(kTestUserId, preFetched: [
+        for (var d = 10; d < 20; d++)
+          {'scheduled_date': '2032-07-$d', 'status': 'planned', 'completed_at': null, 'week_number': 1, 'day_of_week': 5, 'template_id': _cloudId, 'template': _template([_cloudExercise('My Own Press', 0)])},
+      ]);
+      expect(searched, ['my own press']);
+    });
+
+    /// A template of this phone, put on the day as the Builder, Train and the coach do.
+    Future<void> assigned(List<Map<String, dynamic>> exercises) async {
+      await box.workoutBox.put(_key, {'id': _key, 'type': 'template', 'name': 'Saturday quick', 'exercises': exercises});
+      expect(await TemplateService.instance.assignTemplateToDate(_key, DateTime(2032, 7, 10)), isA<AssignTemplateOk>());
+    }
+
+    /// What the cloud holds once [exercises] were sent.
+    List<Map<String, dynamic>> sent(List<Map<String, dynamic>> exercises) => [
+          for (var i = 0; i < exercises.length; i++)
+            {'prescribed_sets': null, 'prescribed_reps': null, 'template_id': _cloudId, 'order_index': i, ...templateExerciseToCloud(exercises[i])},
+        ];
+
+    // As the Builder keeps them: a library row, whole; one with sets and reps; an own exercise.
+    final builder = <Map<String, dynamic>>[
+      {'id': 'E1', 'name': 'Dumbbell Bench Press', 'default_sets': 4, 'default_reps': '8-12', 'default_rest_secs': 90, 'logging_type': 'weight_reps'},
+      {'exercise_id': 'E2', 'exercise_name': 'Lateral Raise', 'sets': 3, 'reps': 15},
+      {'name': 'My Own Press', 'logging_type': 'bodyweight_reps'},
+    ];
+
+    test('a day planned here a moment ago takes the change another phone made before the next start', () async {
+      await assigned(builder);
+      final changed = sent(builder);
+      changed[1]['prescribed_sets'] = 6;
+      await start(changed);
+      expect([for (final e in exercisesOf(day())) e['sets']], [4, 6, 3]);
+    });
+
+    test('and keeps its own swap when nobody changed the template', () async {
+      await assigned(builder);
+      final mine = [for (final e in exercisesOf(day())) {...e}];
+      mine[1] = {...mine[1], 'exercise_name': 'Cable Fly', 'swapped_from': 'Lateral Raise'};
+      await box.workoutBox.put('schedule_$_date', {...day(), 'exercises': mine});
+      await start(sent(builder));
+      expect(exercisesOf(day())[1]['exercise_name'], 'Cable Fly');
+    });
+
+    test('a day taken off the calendar is a rest day, which the cloud hears of; the template does not come back', () async {
+      await assigned(builder);
+      expect(await TemplateService.instance.unscheduleTemplateFromDate(DateTime(2032, 7, 10)), isTrue);
+      expect([day()['type'], day()['status'], day()['template_id'], day()['exercises']], ['rest', 'rest', null, isEmpty]);
+      // What the push then wrote, read at the next start.
+      await SyncService.instance.restoreScheduledWorkoutsForTest(kTestUserId, preFetched: [
+        {'scheduled_date': _date, 'status': 'rest', 'completed_at': null, 'week_number': 1, 'day_of_week': 5, 'template_id': null, 'template': null},
+      ]);
+      expect((day()['type'], day()['template_id']), ('rest', null));
+    });
+  });
 
   test('a phone without the day: what the cloud does not hold comes from the library', () async {
     await start([_cloudExercise('Dumbbell Bench Press', 0), _cloudExercise('Lateral Raise', 1), _cloudExercise('My Own Press', 2)]);

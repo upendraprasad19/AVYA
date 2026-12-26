@@ -193,7 +193,8 @@ void main() {
           reason: 'reschedule destination, moved stamp, dropped stamp, and '
               'the one _putCoachRow that hotel / regenerate / switch goal '
               'share');
-      expect(calls('lib/core/services/template_service.dart'), 2);
+      expect(calls('lib/core/services/template_service.dart'), 3,
+          reason: 'planned, what stood there before, a rest day in its place');
       expect(calls('lib/core/services/swap_service.dart'), 2);
     });
   });

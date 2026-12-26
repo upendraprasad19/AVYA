@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/services/template_service.dart';
 import 'package:icanbefitter/features/train/screens/template_builder_screen.dart';
 
 import '../features/train/log_exercise/card_harness.dart';
@@ -115,11 +116,30 @@ void main() {
     await tester.pump();
     await save(tester);
 
-    expect(_row(weekly)['template_id'], isNull);
+    expect((_row(weekly)['template_id'], _row(weekly)['type']), (null, 'rest'),
+        reason: 'a rest day in its place: a missing row would come back');
     expect(_row(single)['template_id'], _id);
     expect((HiveService.instance.workoutBox.get(_id) as Map)['assigned_days'],
         isEmpty,
         reason: 'the last day taken away is stored as taken away');
+  });
+
+  testWidgets('no date after the end of the plan; one of its days beyond four '
+      'weeks stays', (tester) async {
+    final weekly = _ahead(1);
+    final far = _ahead(29);
+    await open(tester, assignedDays: [weekly.weekday], plannedOn: [weekly, far]);
+    Future<List<DateTime>?> dates(DateTime end) => tester.runAsync(() async {
+          await HiveService.instance.userBox
+              .put('plan_end_date', end.toIso8601String());
+          return TemplateService.instance.datesForSave(_id,
+              daysBefore: {weekly.weekday}, days: {weekly.weekday});
+        });
+
+    expect(await dates(_ahead(30)), contains(far));
+    expect(await dates(_ahead(10)), [weekly, _ahead(8)]);
+    await tester
+        .runAsync(() => HiveService.instance.userBox.delete('plan_end_date'));
   });
 
   testWidgets('a day of the week that stays is planned again', (tester) async {

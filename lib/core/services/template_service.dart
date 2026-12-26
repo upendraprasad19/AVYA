@@ -20,6 +20,7 @@ import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'migrated_key.dart';
 import 'singleton_lifecycle_registry.dart';
+import 'sync/template_exercise_rows.dart';
 import 'sync_service.dart';
 import 'workout_schedule_read_service.dart';
 import 'workout_write_service.dart';
@@ -150,6 +151,9 @@ class TemplateService {
       'workout_name': workoutName,
       'workout_focus': 'Custom',
       'exercises': normalizedExercises,
+      // OI-771: which template the day was made from, so that a change of
+      // another phone reaches it at the next start.
+      'template_mark': templateMarkOfHeld(tmplMap['exercises']),
       'status': 'planned',
       'is_swapped': false,
       'completed_at': null,
@@ -280,8 +284,27 @@ class TemplateService {
         return false;
       }
       await _hive.workoutBox.delete(displacedKey);
-    } else {
-      await _hive.workoutBox.delete(scheduleKey);
+    } else if (current is Map) {
+      // A rest day in its place, never a deleted row: the cloud keeps a day it
+      // hears nothing of, and the next start would bring the template back
+      // (OI-771).
+      final cleared = await WorkoutWriteService.instance.upsertScheduled(
+        date: date,
+        entry: {
+          'date': dateKey,
+          'week': current['week'],
+          'day_of_week': date.weekday - 1,
+          'type': 'rest',
+          'workout_name': 'Rest Day',
+          'workout_focus': 'Recovery & mobility',
+          'exercises': <Map<String, dynamic>>[],
+          'status': 'rest',
+          'completed_at': null,
+          'is_swapped': false,
+        },
+        source: WriteSource.schedSwap,
+      );
+      return cleared.success;
     }
     return true;
   }
@@ -328,17 +351,18 @@ class TemplateService {
   }
 
   /// Where a template saved in the Builder goes: its [days] of the week (1 =
-  /// Monday) from today for four weeks, and the dates it got one by one
-  /// (SCHEDULE), which are on neither a new nor an old day of it (OI-771).
+  /// Monday) from today for four weeks, and every date it was planned on that
+  /// lies on no day of the week taken away: those it got one by one (SCHEDULE),
+  /// and those of its days beyond the four weeks (OI-771).
   List<DateTime> datesForSave(
     String templateId, {
     required Set<int> daysBefore,
     required Set<int> days,
   }) {
-    final dates = [
+    final dates = {
       for (final d in plannedDatesOf(templateId))
-        if (!daysBefore.contains(d.weekday) && !days.contains(d.weekday)) d,
-    ];
+        if (!daysBefore.contains(d.weekday) || days.contains(d.weekday)) d,
+    };
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final weekStart = today.subtract(Duration(days: today.weekday - 1));
@@ -357,7 +381,7 @@ class TemplateService {
         dates.add(date);
       }
     }
-    return dates;
+    return dates.toList()..sort();
   }
 
   // ── Helpers ─────────────────────────────────────────────────────

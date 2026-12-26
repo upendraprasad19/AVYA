@@ -1995,27 +1995,9 @@ extension SyncServiceWorkout on SyncService {
                   // fields are retained for the restore round-trip (cloud
                   // → Hive reads of dropped columns return null, which is
                   // the expected default).
-                  'exercise_name': ex['exercise_name'] ?? ex['name'] ?? '',
                   'order_index': i,
-                  'logging_type': ex['logging_type'] ?? 'weight_reps',
-                  // audit-fixwave 2026-07-02 / F17 — fall back to the
-                  // exercise's default_sets/default_reps when the
-                  // builder's saved map omits sets/reps, so the cloud
-                  // template_exercises row is self-describing
-                  // (prescribed_* was persisting NULL — benign at read
-                  // time because the schedule/active-workout readers
-                  // already fall back to default_sets, but a later
-                  // custom-exercise edit/delete would then strand the
-                  // template with no prescription).
-                  if ((ex['sets'] ?? ex['default_sets']) != null)
-                    'prescribed_sets': (ex['sets'] ?? ex['default_sets'])
-                            is int
-                        ? (ex['sets'] ?? ex['default_sets'])
-                        : int.tryParse(
-                            (ex['sets'] ?? ex['default_sets']).toString()),
-                  if ((ex['reps'] ?? ex['default_reps']) != null)
-                    'prescribed_reps':
-                        (ex['reps'] ?? ex['default_reps']).toString(),
+                  // exercise_name, logging_type, prescribed_sets, prescribed_reps.
+                  ...templateExerciseToCloud(ex),
                 }, onConflict: 'template_id,order_index');
               } catch (exErr, st) {
                 debugPrint(
@@ -2217,6 +2199,7 @@ extension SyncServiceWorkout on SyncService {
           .whereType<String>()
           .toSet();
 
+      final lookup = ExerciseLookup();
       for (final row in rows) {
         final map = Map<String, dynamic>.from(row as Map);
         final id = map['id'] as String? ?? '';
@@ -2264,7 +2247,8 @@ extension SyncServiceWorkout on SyncService {
         final keepsHeld = SyncFlags.templateKeepsHeldEnabled;
         final exercises = keepsHeld
             ? templateExercisesFromCloud(exerciseRows,
-                held: existing is Map ? existing['exercises'] : null)
+                held: existing is Map ? existing['exercises'] : null,
+                lookup: lookup)
             : exerciseRows.map((e) {
           final ex = Map<String, dynamic>.from(e as Map);
           return {
@@ -2744,6 +2728,7 @@ extension SyncServiceWorkout on SyncService {
       Future<Set<String>> deletedTemplateIds() async =>
           deletedTemplateIdsCache ??= await _deletedTemplateCloudIds(userId);
 
+      final lookup = ExerciseLookup();
       for (final row in rows) {
         final map = Map<String, dynamic>.from(row as Map);
         final date = map['scheduled_date'] as String? ?? '';
@@ -2909,9 +2894,11 @@ extension SyncServiceWorkout on SyncService {
                         heldMark == null ||
                         heldMark == mark);
                 hydratedExercises = stays
-                    ? [for (final e in held.whereType<Map>()) withExerciseDefaults(e)]
-                    : templateExercisesFromCloud(sortedExercises, held: held);
-                if (!newerHere) hydratedMark = mark;
+                    ? [for (final e in held.whereType<Map>()) withExerciseDefaults(e, lookup)]
+                    : templateExercisesFromCloud(sortedExercises,
+                        held: held, lookup: lookup);
+                // No mark of a template that is just being sent.
+                if (!newerHere && sortedExercises.isNotEmpty) hydratedMark = mark;
               } else {
               hydratedExercises = sortedExercises.map((e) {
                 final ex = Map<String, dynamic>.from(e as Map);

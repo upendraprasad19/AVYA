@@ -4,6 +4,7 @@
 // comes from the row that stands on this phone, else from the exercise
 // itself: the library's, or the user's own.
 
+import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 
 import '../../../shared/repositories/exercise_repository.dart';
@@ -11,11 +12,18 @@ import '../../utils/exercise_name_identity.dart';
 import '../hive_service.dart';
 
 /// The exercises of [cloudRows], which stand in their order. [held]: the
-/// exercises of the same template or day on this phone.
+/// exercises of the same template or day on this phone. An empty cloud list is
+/// a template that another phone is just sending (its name first, its exercises
+/// after it): what is held stays.
 List<Map<String, dynamic>> templateExercisesFromCloud(
   List<dynamic> cloudRows, {
   Object? held,
+  ExerciseLookup? lookup,
 }) {
+  final known = lookup ?? ExerciseLookup();
+  if (cloudRows.isEmpty && held is List) {
+    return [for (final e in held.whereType<Map>()) withExerciseDefaults(e, known)];
+  }
   final here = <String, Map<dynamic, dynamic>>{
     if (held is List)
       for (final row in held.reversed)
@@ -33,13 +41,14 @@ List<Map<String, dynamic>> templateExercisesFromCloud(
           'sets': _setsOf(raw['prescribed_sets']),
           // A text: the library has ranges such as "8-12".
           'reps': raw['prescribed_reps']?.toString() ?? '10',
-        }),
+        }, known),
   ];
 }
 
 /// [row] with what it lacks of its exercise: the rest between sets, and what
 /// the warm-up and the time estimate read.
-Map<String, dynamic> withExerciseDefaults(Map<dynamic, dynamic> row) {
+Map<String, dynamic> withExerciseDefaults(
+    Map<dynamic, dynamic> row, ExerciseLookup lookup) {
   final out = {for (final e in row.entries) '${e.key}': e.value};
   const from = {
     'rest_seconds': 'default_rest_secs',
@@ -48,12 +57,27 @@ Map<String, dynamic> withExerciseDefaults(Map<dynamic, dynamic> row) {
     'equipment_needed': 'equipment_needed',
   };
   if (from.keys.every((k) => out[k] != null)) return out;
-  final exercise = _exerciseNamed(exerciseRowName(row) ?? '');
+  final exercise = lookup.named(exerciseRowName(row) ?? '');
   if (exercise == null) return out;
   from.forEach((to, source) {
     if (out[to] == null && exercise[source] != null) out[to] = exercise[source];
   });
   return out;
+}
+
+/// What the push sends of [row], an exercise of a template on this phone.
+Map<String, dynamic> templateExerciseToCloud(Map<dynamic, dynamic> row) {
+  // F17 (2026-07-02): the exercise's own defaults where the Builder's row has
+  // no sets or reps, else the cloud's row says nothing.
+  final sets = row['sets'] ?? row['default_sets'];
+  final reps = row['reps'] ?? row['default_reps'];
+  return {
+    'exercise_name': row['exercise_name'] ?? row['name'] ?? '',
+    'logging_type': row['logging_type'] ?? 'weight_reps',
+    if (sets != null)
+      'prescribed_sets': sets is int ? sets : int.tryParse(sets.toString()),
+    if (reps != null) 'prescribed_reps': reps.toString(),
+  };
 }
 
 /// What the cloud's copy of a template says, as one text: two equal texts are
@@ -70,16 +94,39 @@ String templateMarkOf(List<dynamic> cloudRows) => [
           ].join('|'),
     ].join('\n');
 
+/// [templateMarkOf] the template as it stands on this phone, once it is sent.
+String templateMarkOfHeld(Object? exercises) => templateMarkOf([
+      if (exercises is List)
+        for (final e in exercises) templateExerciseToCloud(e is Map ? e : const {}),
+    ]);
+
 int _setsOf(Object? v) => switch (v) {
       final num n => n.toInt(),
       final String s => int.tryParse(s) ?? 3,
       _ => 3,
     };
 
-/// The library's exercise of that name, else the user's own. Null when neither
-/// box is open or knows it.
-Map<dynamic, dynamic>? _exerciseNamed(String name) {
-  final key = exerciseDuplicateKey(name);
+/// The exercises of one restore, each looked up once: a search reads the whole
+/// library, and an own exercise has fields that stay empty and would be searched
+/// again for each of its days at every start.
+class ExerciseLookup {
+  final _known = <String, Map<dynamic, dynamic>?>{};
+
+  /// The library's exercise of that name, else the user's own. Null when neither
+  /// box is open or knows it.
+  Map<dynamic, dynamic>? named(String name) {
+    final key = exerciseDuplicateKey(name);
+    return _known.putIfAbsent(key, () {
+      if (debugOnSearchForTests case final hook?) hook(key);
+      return _search(key);
+    });
+  }
+}
+
+@visibleForTesting
+void Function(String key)? debugOnSearchForTests;
+
+Map<dynamic, dynamic>? _search(String key) {
   try {
     final hive = HiveService.instance;
     return ExerciseRepository.firstExactNameWhere(

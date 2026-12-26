@@ -471,7 +471,7 @@ class _TemplateBuilderScreenState
       // partial one said nothing). The phase-end line is only for a save
       // whose picked days could not even be tried; `builderLine` decides.
       final saveLine = TemplateAssignCopy.builderLine(
-        daysPicked: _selectedDays.isNotEmpty || targets.isNotEmpty,
+        daysPicked: _selectedDays.isNotEmpty,
         scheduled: writtenCount,
         rejected: rejected,
       );

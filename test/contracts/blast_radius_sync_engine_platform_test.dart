@@ -359,7 +359,8 @@ const _declined = <String, String>{
       'normalizedEquipmentRow before storing it; it rewrites spelling, it does '
       'not choose between copies',
   'lib/core/utils/exercise_name_identity.dart':
-      'exercise names compared trimmed and lower-cased: template_exercise_rows.'
+      'exercise names compared by their one key (case, spaces, apostrophes): '
+      'template_exercise_rows.'
       'dart finds the exercise of a restored template in the library, and in '
       'the row already on the phone, by it (OI-771). It chooses no copy: that '
       'is decided in sync_workout.dart',

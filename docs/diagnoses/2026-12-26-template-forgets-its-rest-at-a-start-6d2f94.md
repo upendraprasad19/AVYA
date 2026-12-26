@@ -10,12 +10,12 @@ symptom: >
 concept: The restore writes only what the app sends to the cloud.
 sot_registry_entry: workout_templates
 writers:
-  - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreWorkoutTemplates", line: 2199 }
-  - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreScheduledWorkouts", line: 2701 }
-  - { file: lib/features/train/screens/template_builder_screen.dart, method: "_saveTemplate", line: 449 }
+  - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreWorkoutTemplates", line: 2181 }
+  - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreScheduledWorkouts", line: 2685 }
+  - { file: lib/features/train/screens/template_builder_screen.dart, method: "_saveTemplate", line: 385 }
 readers:
   - { file: lib/features/train/screens/template_builder_screen.dart, method_or_widget: "initState (assigned_days)", line: 69 }
-  - { file: lib/core/services/template_service.dart, method_or_widget: "_normalizeExercises (60 where the rest is missing)", line: 408 }
+  - { file: lib/core/services/template_service.dart, method_or_widget: "_normalizeExercises (60 where the rest is missing)", line: 432 }
 hive_key_prefix: "workoutBox tmpl_, schedule_"
 hive_key_formula: "unchanged; schedule rows get template_mark"
 sync_methods: [syncWorkoutData]
@@ -48,9 +48,9 @@ touched_layers_checked:
   - { tier: 9, name: storage, status: not_applicable, evidence: "none." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "none." }
   - { tier: 11, name: external_services, status: not_applicable, evidence: "none." }
-  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the push is unchanged; the cloud's rows are read as before." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the push of a template sends the same four fields (templateExerciseToCloud); the week rows carry the mark and the filled fields, once more each at the first start; a day taken off is sent as a rest day." }
 impact_analysis: >
-  Whoever trains with a template of their own rests as long as the exercise asks, and what they changed on a day stays. A day that lost its rest gets the library's at the next start.
+  Whoever trains with a template of their own rests as long as the exercise asks, and what they changed on a day stays. A day that lost its rest in a restore gets the library's at the next start; one that was planned from such a template holds a written 60 and keeps it until it is planned again.
 ---
 
 # A template forgets its rest at a start
@@ -85,3 +85,22 @@ Twenty breaks; without a break the two test files are green (16 tests). Three st
 | the days take their mark late, not at the reload's fetch | 2 (one in `unsent_pushes_writer_to_reader_test.dart`) |
 
 The last one was found by the wider run: the reload reads the cloud once and writes the days much later, so a change sent in between looked older than the cloud's copy. The days now get the mark the templates get.
+
+After the first plan review, twelve more (26 green tests in the two files without a break):
+
+| Broken | Tests red |
+|---|---|
+| type and equipment are not filled | 1 |
+| the mark leaves the reps out | 1 |
+| an empty day keeps its empty list | 1 |
+| days after the end of the plan | 1 |
+| each exercise is searched every time | 1 |
+| an empty cloud template empties the phone | 1 |
+| an empty cloud template gives a mark | 1 |
+| a planned day has no mark | 1 |
+| a day taken off is deleted | 2 |
+| dates beyond four weeks are dropped | 1 |
+| the push forgets the exercise's defaults | 1 |
+| names are compared as written | 1 |
+
+A thirteenth reddened nothing: the day's own question for an empty cloud template said what the mapping under it does already. It is taken out.

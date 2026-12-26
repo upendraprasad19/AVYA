@@ -4918,7 +4918,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3064-3333
+        line_range: 3064-3334
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -4938,7 +4938,7 @@ concepts:
           Pure. Behavioural test test/sync/restore_readiness_prefetch_test.dart (also
           pins the call site's order and the shared _fetchReadinessRows read).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2431-2803
+        line_range: 2658-3077
         method: _restoreScheduledWorkouts
         semantic: pass-through
         fields_read: [template]
@@ -5939,7 +5939,7 @@ concepts:
           — see SyncService._restoreScheduledWorkouts below, whose guard
           assumed that field would be present.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2359-2731
+        line_range: 2658-3077
         method: _restoreScheduledWorkouts
         notes: |
           Timestamp-aware MERGE writer (deliberate design, not redundant with
@@ -6218,7 +6218,11 @@ concepts:
       template_exercises children. What template_exercises does not hold
       (rest_seconds, superset_group, a day's swap, assigned_days) is the
       phone's: the restore keeps it (OI-771, diagnose 6d2f94,
-      `template_exercise_rows.dart`). UNIQUE(template_id, order_index) on
+      `template_exercise_rows.dart`). `template_mark` on a `schedule_` row
+      says which template the day was made from: writers
+      TemplateService.assignTemplateToDate (templateMarkOfHeld) and
+      _restoreScheduledWorkouts (templateMarkOf), one reader, the same
+      restore; it also travels in user_schedule_weeks.days with the row. UNIQUE(template_id, order_index) on
       template_exercises (migration 051) enables upsert with onConflict
       so partial-failure recovery is row-level instead of template-level.
     writers:
@@ -6316,7 +6320,7 @@ concepts:
           contract — upsertTemplate stamps it). Listed in
           `templatesInLibraryOrder` (Landing 2b), as Train lists them.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1856-2083
+        line_range: 1856-2065
         method: _syncWorkoutTemplates (cloud projection)
         semantic: pass-through
         fields_read: [all tmpl_* fields]
@@ -6325,7 +6329,7 @@ concepts:
           (legacy-key rekey gate, scoped to this function only — never
           `_restoreIfNeeded` as a whole) then `_drainPendingTemplateDeletes`.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2043-2200
+        line_range: 2149-2324
         method: _restoreWorkoutTemplates
         semantic: pass-through
         fields_read: [id, name, workout_type, deleted_at, template_exercises]
@@ -6353,7 +6357,7 @@ concepts:
           this concept's delete semantics leaking into a sibling concept's
           restore path.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2336-2742
+        line_range: 2658-3077
         method: _restoreScheduledWorkouts
         semantic: cross-concept ghost-day filter
         fields_read: [template_id, template.deleted_at (embed)]
@@ -6393,7 +6397,7 @@ concepts:
       A template is ONE day: one tmpl_* row. A coach split is N such rows
       with nothing linking them. `assigned_days`, `source`, `updated_at`
       and `exercise_count` are Hive-local (not cloud columns): a restore
-      drops them. One name once in the library (`TemplateNames`).
+      keeps those of the phone's own row (OI-771). One name once in the library (`TemplateNames`).
       OI-252 — the cloud id is a client-minted UUID v4 (`const Uuid().v4()`
       inside `WorkoutWriteService.newTemplateKey()`), minted ONCE at create
       time and never re-derived from name/content. Supersedes the prior
@@ -7807,7 +7811,7 @@ concepts:
           lookup could not answer" (null) as "none deleted": it skips every
           `tmpl_<uuid>` day then (B-pass reviewer B F1).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2163-2164
+        line_range: 2145-2146
         method: deletedTemplateCloudIdsForUser
         notes: |
           Public forwarder of `_deletedTemplateCloudIdsOrNull`: `null` = could not
@@ -13917,13 +13921,14 @@ concepts:
     description: |
       Custom template assignment to specific dates. Owns:
       assignTemplateToDate (backs up displaced day to displaced_<date>),
-      unscheduleTemplateFromDate (restores displaced backup),
+      unscheduleTemplateFromDate (restores displaced backup, else writes a
+      rest day: a deleted row would come back from the cloud, OI-771),
       cleanSyncTemplateSchedule (wipes all future non-completed
       instances of a template), plus the public LoggingTypeResolver
       utility used by SwapService.swapExerciseInDay.
     writers:
       - file: lib/core/services/template_service.dart
-        line_range: 59-429
+        line_range: 60-453
         method: TemplateService
     reader_manifest_complete: false
     readers: []  # current callers reach via shim; migration tracked under @Deprecated
@@ -16883,7 +16888,7 @@ concepts:
       read gives no hold and today's text. Stated limits: a stale current_phase is read as it is; rows of a failed or
       crash-partial hold that already synced can name a hold the app does not show until the next generation's sweep.
     writers:
-      - { file: lib/core/services/sync/sync_workout.dart, line: 2477, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
+      - { file: lib/core/services/sync/sync_workout.dart, line: 2461, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
     reader_manifest_complete: true
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
@@ -21705,7 +21710,7 @@ concepts:
         method: afterCompletion (step 4)
         notes: current_streak_days (only once the restore settled) and last_workout_date (later-wins), the two values the freshness guard compares.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2384-2482
+        line_range: 2368-2466
         method: _syncScheduledWorkouts
         notes: scheduled_workouts.status = the local row's own status (planned when absent), pushed at once by the fan-out; read by the vetoes (hermes folds H-1 / H-2b).
     reader_manifest_complete: true
@@ -21971,7 +21976,7 @@ concepts:
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (read through schedule_day_rows).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2454-2483
+        line_range: 2438-2467
         method: _syncScheduledWorkouts (payload)
         notes: The fan-out's scheduled_workouts status and completed_at (from completed_at_ms), read by the overlay.
     reader_manifest_complete: true
@@ -22173,7 +22178,7 @@ concepts:
         line_range: 325-556
         method: _buildExlogPushBundle (sends 'is_pr' from its required isPr argument)
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 3386-3445
+        line_range: 3373-3432
         method: _maybeFireExlogFollowUp / _runExlogFollowUp (the follow-up pass)
       - file: lib/features/train/services/exercise_pr_flags.dart
         line_range: 26-336
