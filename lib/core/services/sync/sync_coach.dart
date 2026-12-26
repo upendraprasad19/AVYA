@@ -526,13 +526,21 @@ extension SyncServiceCoach on SyncService {
             limit: 1,
             oldestFirst: false,
           );
-          final existing = hits.firstOrNull;
           // OI-503 B-pass A-F1: a text hit that carries ANOTHER turn's key
           // is that turn, not this one (the same words re-sent: a failed K1,
           // then K2 succeeded). Stamping its id here would mark K1 synced
           // under K2's cloud id; K1 goes up as its own (keyed) orphan instead.
-          final hitKey = existing?['client_key'];
-          if (existing != null && !(hitKey is String && hitKey != key)) {
+          final own = hits.where((hit) {
+            final hitKey = hit['client_key'];
+            return !(hitKey is String && hitKey != key);
+          });
+          // Of several (a long text) the first that no other local turn holds.
+          final existing = own
+                  .where((hit) =>
+                      (stampedIds[hit['id']] ?? key) == key)
+                  .firstOrNull ??
+              own.firstOrNull;
+          if (existing != null) {
             // Server already has a row for this turn (any channel) — drop
             // the orphan write. Stamp the Hive entry with the cloud id
             // so future cold restores collapse cleanly on the
@@ -540,6 +548,7 @@ extension SyncServiceCoach on SyncService {
             final cloudId = existing['id'] as String?;
             if (cloudId != null && cloudId.isNotEmpty) {
               await _stampCoachCloudId(key, cloudId);
+              stampedIds[cloudId] = key;
             }
             continue;
           }

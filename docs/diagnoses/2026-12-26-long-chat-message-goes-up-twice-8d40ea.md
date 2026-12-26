@@ -29,7 +29,7 @@ cross_account_guard: "unchanged: every look-up is filtered by the user's id, and
 provider_invalidations: none.
 telemetry_op_types: "unchanged (coach_turn_window_lookup_failed)."
 forbidden_patterns_checked: >
-  No request grows beyond the longest of today by more than about twenty signs (the pattern, the columns read with it): the address holds at most 500 characters of the text, as before. The requests for a text of up to 500 characters are unchanged. No half emoji in it (cutText). The pattern's signs are escaped, and what a wider pattern brings back is dropped by the comparison on the phone. No key, no stored row and no restore changes.
+  The longest address of today (500 Hindi letters, 4,500 characters) grows by about twenty signs (the pattern, the columns read with it). A text of 500 signs that the pattern must escape goes from 1,500 to 3,000 and stays below it. The requests for a text of up to 500 characters are unchanged. No half emoji in it (cutText). The pattern's signs are escaped, and what a wider pattern brings back is dropped by the comparison on the phone. No key, no stored row and no restore changes.
 proposed_fix: >
   _coachRowsByText for both look-ups: eq up to 500 characters; above that like with the first 500 (coachLikePrefix), the text read with the row, the whole compared on the phone (or exactly those 500: a food entry's text is stored so), the ten oldest rows that begin so.
 regression_test_planned: >

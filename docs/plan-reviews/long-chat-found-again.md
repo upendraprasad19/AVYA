@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/e4ffaf652-review.md
 ---
 
 # Plan-review record: a chat message over 500 characters is found again

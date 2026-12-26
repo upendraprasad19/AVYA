@@ -22,7 +22,7 @@ Who meets it: only a turn whose row in the cloud carries no key of the phone (se
 One private reader for both look-ups, `_coachRowsByText`:
 
 - up to 500 characters: both requests are what they were, sign for sign (`eq` with the text; step 1 the ten oldest, step 2 one row without an order);
-- longer: `like` with the first 500 characters (`coachLikePrefix`: no half emoji, the three signs escaped), the text is read with the row, and the phone keeps the rows that hold the whole message, and those that hold exactly its first 500 characters, as the old look-up did (the food entry of a long meal text). Where both rows of one turn are there, step 1 takes the nearer, step 2 the older, as for a short text. The ten oldest rows that begin so are read, in step 1 and in step 2.
+- longer: `like` with the first 500 characters (`coachLikePrefix`: no half emoji, the three signs escaped), the text is read with the row, and the phone keeps the rows that hold the whole message, and those that hold exactly its first 500 characters, as the old look-up did (the food entry of a long meal text). Where both rows of one turn are there, step 1 takes the nearer, step 2 the older, as for a short text. Step 2 leaves out rows with another turn's key and prefers one no other local turn holds. The ten oldest rows that begin so are read, in step 1 and in step 2.
 
 The address stays about as long as today's longest one: 500 Hindi letters take 4,500 characters, the pattern and the one or two columns more add about twenty. No server change, no key and no stored row changes.
 

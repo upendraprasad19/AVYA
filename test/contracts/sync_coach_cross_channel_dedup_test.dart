@@ -122,7 +122,7 @@ void main() {
       expect(textIdx, greaterThan(keyIdx),
           reason: 'older rows carry no key: the text lookup must still run, second');
       // Its hit is read, and only then the row goes up as an orphan.
-      expect(methodSlice.indexOf('final existing = hits.firstOrNull;'),
+      expect(methodSlice.indexOf('final existing = own'),
           inExclusiveRange(textIdx, methodSlice.indexOf("'channel': 'in_app_orphan'")));
     });
   });

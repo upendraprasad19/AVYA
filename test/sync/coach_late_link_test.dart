@@ -455,6 +455,25 @@ void main() {
       expect((box().get('coach_1a2b3c') as Map)['id'], _u1);
     });
 
+    test('step 2 passes over another turn\'s row and one another local turn holds', () async {
+      Map<String, dynamic> at(String id, int minutes) => _row(id, now.subtract(Duration(minutes: minutes)), text: long);
+      h.server.pagedTables['ai_coach_interactions'] = [
+        {...at(_u1, 4), 'client_key': _keyAt(now.subtract(const Duration(minutes: 4)))},
+        at(_u2, 3),
+        at(_u3, 2),
+      ];
+      // Keys the push sends, of no instant step 1 can use. Two turns with the
+      // same words in one pass, then a third: no row is left to it alone, and
+      // it still does not go up again.
+      final keys = [for (final end in ['7', '8', '9']) 'coach_999999999999999$end'];
+      for (final key in keys) {
+        await seed(key, text: long);
+      }
+      await push();
+      expect(writes(), isEmpty);
+      expect([for (final key in keys) (box().get(key) as Map)['id']], [_u2, _u3, _u2]);
+    });
+
     // The server stores 500 characters of a food text, cut as the phone cuts.
     for (final (step, key) in [('step 1', _keyAt(now.subtract(const Duration(hours: 5)))), ('step 2', 'coach_1a2b3c')]) {
       test('$step finds the food entry of a long meal text, not one of another meal', () async {
