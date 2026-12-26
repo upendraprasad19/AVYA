@@ -8014,18 +8014,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause and fix**: `docs/diagnoses/2026-12-26-a-broken-character-keeps-a-workout-from-the-cloud-e7a4d1.md`, plan `docs/plans/names-safe-to-send.md`: the text is cleaned where it is stored on the phone, before its key is made. One place that cleans every request, proposed here before, is not taken: the cloud's name would differ from the phone's, and the exercise would come back a second time.
 - **Tier**: L (sync)
 
-## OI-755 — A chat message over 500 characters is never found again by its text, and an unkeyed turn gets a second cloud row
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-26, read in the code of `main` (not seen live)
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
-- **Found**: the first plan review of `docs/plans/names-safe-to-send.md` (P2-1)
-- **What happens**: `ai-proxy/index.ts` stores a chat message whole (up to 5,000 characters). The phone looks its turn up in the cloud by the first 500 characters of the text and an exact comparison (`sync_coach.dart`, `_syncCoachInteractions` and `_lookupCoachTurnWindowRow`), so a longer message is never found that way, and the push that follows writes a second row for it (channel `in_app_orphan`).
-- **Who is hit**: only a turn whose cloud row carries no `client_key` (sent before OI-503, or with a key of another form). A turn with a key is found by the key, before the text is asked.
-- **Fix**: the 500 belongs to the text of a food entry, which the phone never looks up. Not simply the whole text in the comparison: it travels in the address of the request, and 5,000 Hindi characters make it some 45,000 long, which the server may refuse; then the turn would not go up at all. For a longer message, read the turns of the time window with their texts and compare on the phone. With a test of a 501-character message on both look-ups.
-- **Tier**: L (sync)
-
 ## OI-754 — The weekly report judges the week before, or leaves it out, when the model is only asked not to
 
 - **Status**: OPEN
@@ -8057,4 +8045,16 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Found**: OI-752
 - **What happens**: the function cancels the subscriptions, unsubscribes the push and erases every file of the user (progress photos, avatar, banner, chat media, food photos) BEFORE it asks the sign-in service to delete the account. When that last step is refused, the account stays without its photos. And the refusal is silent: the server writes a log line only (`auth delete failed`), the app shows "Couldn't delete account" without an error report, and `account_deletion_log` is written after a success alone. Every try also counts against the five an hour (`consume_quota`, `delete_account`), so whoever tries again soon reads "Too many attempts". Between 23 November and 25 December nobody could have noticed OI-752.
 - **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
+- **Tier**: L (Edge Function)
+
+## OI-757 — ai-proxy looks a repeated message up by its whole text in the request's address: from some 2,000 Hindi letters up the look-up can be refused and a double send is answered twice
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26: the code read, and the live interface asked with seven addresses of growing length (read only): 17,000 characters are taken, 33,000 are refused with 400
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `long-chat-found-again`
+- **Found**: while OI-755 was built (`docs/plans/long-chat-found-again.md`)
+- **What happens**: before a chat turn runs, `ai-proxy/index.ts` asks for a row of the same words in the last 75 seconds (`.eq("user_message", message)`), so that a message sent twice is answered once. The text travels in the address of that request. A Hindi letter takes nine characters there, so a message of some 2,000 to 3,500 letters or more is refused, the error is not looked at, and the message counts as new: both sends run and both count against the day's messages.
+- **Who is hit**: a very long message in Hindi or another non-Latin script, sent twice within 75 seconds. Texts in Latin letters fit (5,000 characters at most).
+- **Fix**: as on the phone (`_coachRowsByText`): over 500 characters ask for the beginning with `like` and compare the whole in the function; look at the error. With a Deno test. Needs a deploy of `ai-proxy`: put it into the next one.
 - **Tier**: L (Edge Function)

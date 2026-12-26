@@ -584,7 +584,10 @@ overwrite a present local row (`if (box.get(key) != null) continue;`).
   rows with no `client_key`, nearest to the instant wins, up to 10 read), not to `now - 5 min`,
   so an old turn that is linked hours later (a stuck send, a re-sign-in) finds its server row
   instead of uploading a second keyed one; the old `now - 5 min` lookup stays as step 2
-  (device clock skew). Kill switch `configBox['disable_coach_turn_time_window']` (step 1 only).
+  (device clock skew). Both ask through `_coachRowsByText`: a text of up to 500 characters is
+  compared by the server, of a longer one the server gets the beginning (`like`) and the phone
+  compares the whole, or exactly its first 500 characters, which a food entry keeps (OI-755,
+  `8d40ea`). Kill switch `configBox['disable_coach_turn_time_window']` (step 1 only).
   The chat call has a time limit owned by `SendMessageNotifier` (75 s chat, 120 s photo, 90 s
   whole turn including the one 401 re-send); `CoachCallBudget.expired` stops the abandoned
   call's own retry loops. ai-proxy reuses a FINISHED turn when the body carries `client_key`
