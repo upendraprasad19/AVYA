@@ -4,8 +4,9 @@ staged_against: 0d75e2cf5467d25757b0db3ba2c6980b5a7ae69b
 blast_radius: platform
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, guard_without_its_mirror, blast_radius_mismatch, moved_prose, test_green_for_wrong_reason, ranking_vs_plan_claim, history_reader]
-findings_count: 7
-verdict: pending
+findings_count: 9
+verdict: accepted
+verdict_note: accepted by the author under the founder's delegation, after the same seat re-checked the answers on 0af454604 (closed, no P0 to P2)
 ---
 
 # Code Review — 0d75e2cf5 (coach-injury-tags, BASE 5bba203d4)
@@ -58,6 +59,20 @@ verdict: pending
 - **verification:** `sed -n 298p`, `sed -n 311p` of the file.
 - **suggested-fix:** re-cite :311 and :285; reword the plan sentence; give the first coach-one-rule row a real description ("a planned exercise tagged for the part's token leaves the day").
 - **status:** fixed: both cites, the sentence of the plan, the row of coach-one-rule.md.
+
+## Finding 8 — P3 — two breaks of the new lines stay green (re-check on 0af454604)
+- **file:line:** lib/features/ai_coach/services/injury_swap_planner.dart
+- **claim:** the default demand of a row without `cns_demand`, and the lower case in `_wordsOf`, can be taken back unseen.
+- **status:** answered: every library row has a `cns_demand` and its words in small letters, so both matter only for a planned row the library does not know. Kept as they are.
+
+## Finding 9 — P3 — substitutes a coach could still question (re-check on 0af454604)
+- **file:line:** lib/features/ai_coach/services/injury_swap_planner.dart
+- **claim:** over all 872 rows: Shrug for a shoulder (42), Kettlebell Swing for a wrist or neck (35), Wall Triceps Press for chest or upper back with bodyweight only (382), Decline Barbell Bench Press for a wrist (4).
+- **status:** answered: the library's tags call them safe for that part, and the same tags decide in the plan generator. The card names every swap before the user agrees.
+
+## Triage
+
+Accepted by the author under the founder's delegation (2026-12-16): seven findings answered, the ranking rebuilt and measured again over the whole library, the answers re-checked by the same seat, all checks green on 0af454604.
 
 ## Seat notes
 

@@ -5,7 +5,9 @@ plan: docs/plans/coach-injury-tags.md
 blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
-verdict: in_review
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/0d75e2cf5-review.md
 ---
 
 # Plan-review record: the coach's injury swap reads the library's injury tags
