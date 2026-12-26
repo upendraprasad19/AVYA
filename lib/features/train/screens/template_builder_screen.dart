@@ -451,7 +451,7 @@ class _TemplateBuilderScreenState
           daysBefore: _openedDays, days: _selectedDays);
       await scheduleService.cleanSyncTemplateSchedule(templateId);
 
-      int writtenCount = 0;
+      int writtenCount = 0, writtenOnPicked = 0;
       // 7c2e91: why each attempted day was not written, by reason.
       final rejected = <AssignTemplateRejectionReason, int>{};
       for (final d in targets) {
@@ -461,6 +461,7 @@ class _TemplateBuilderScreenState
         final result = await scheduleService.assignTemplateToDate(templateId, d);
         if (result is AssignTemplateOk) {
           writtenCount++;
+          if (_selectedDays.contains(d.weekday)) writtenOnPicked++;
         } else if (result is AssignTemplateRejected) {
           TemplateAssignCopy.count(rejected, result.reason);
         }
@@ -473,6 +474,7 @@ class _TemplateBuilderScreenState
       final saveLine = TemplateAssignCopy.builderLine(
         daysPicked: _selectedDays.isNotEmpty,
         scheduled: writtenCount,
+        scheduledOnPicked: writtenOnPicked,
         rejected: rejected,
       );
       if (saveLine != null && mounted) {

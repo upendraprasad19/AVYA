@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/services/template_assign_copy.dart';
 import 'package:icanbefitter/core/services/template_service.dart';
 import 'package:icanbefitter/features/train/screens/template_builder_screen.dart';
 
@@ -150,5 +151,28 @@ void main() {
     expect(_row(weekly)['workout_name'], 'Saturday long');
     expect((HiveService.instance.workoutBox.get(_id) as Map)['assigned_days'],
         [weekly.weekday]);
+  });
+
+  testWidgets('a day that was moved away is left as it is', (tester) async {
+    final moved = _ahead(2);
+    await open(tester, assignedDays: null, plannedOn: [moved]);
+    final box = HiveService.instance.workoutBox;
+    final key = 'schedule_${_dateKey(moved)}';
+    await tester.runAsync(() => box.put(key, {..._row(moved), 'status': 'moved'}));
+    await save(tester);
+    expect((_row(moved)['status'], _row(moved)['workout_name']), ('moved', 'Saturday quick'));
+  });
+
+  testWidgets('a picked day after the end of the plan is said, also when a single date was planned',
+      (tester) async {
+    final single = _ahead(1);
+    final picked = _ahead(3);
+    await open(tester, assignedDays: [picked.weekday], plannedOn: [single]);
+    await tester.runAsync(() => HiveService.instance.userBox
+        .put('plan_end_date', _ahead(2).toIso8601String()));
+    addTearDown(() => HiveService.instance.userBox.delete('plan_end_date'));
+    await save(tester);
+    expect(_row(single)['workout_name'], 'Saturday long');
+    expect(find.text(TemplateAssignCopy.builderPhaseEndLine), findsOneWidget);
   });
 }

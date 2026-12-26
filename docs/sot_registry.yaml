@@ -11851,7 +11851,7 @@ concepts:
           so each option keeps isCustom. Every exercise is offered. Test
           test/contracts/coach_swap_picker_equipment_behavioral_test.dart.
       - file: lib/features/train/screens/template_builder_screen.dart
-        line_range: 578-617
+        line_range: 580-619
         method: _refresh
         semantic: display
         fields_read: [name, category, equipment_needed]

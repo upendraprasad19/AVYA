@@ -48,7 +48,7 @@ touched_layers_checked:
   - { tier: 9, name: storage, status: not_applicable, evidence: "none." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "none." }
   - { tier: 11, name: external_services, status: not_applicable, evidence: "none." }
-  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the push of a template sends the same four fields (templateExerciseToCloud); the week rows carry the mark and the filled fields, once more each at the first start; a day taken off is sent as a rest day." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the push of a template sends the same four fields (templateExerciseToCloud); the week rows with a template day carry the mark and the filled fields, and a template whose fields were filled goes too, once each at the first start; a day taken off is sent as a rest day." }
 impact_analysis: >
   Whoever trains with a template of their own rests as long as the exercise asks, and what they changed on a day stays. A day that lost its rest in a restore gets the library's at the next start; one that was planned from such a template holds a written 60 and keeps it until it is planned again.
 ---
@@ -104,3 +104,15 @@ After the first plan review, twelve more (26 green tests in the two files withou
 | names are compared as written | 1 |
 
 A thirteenth reddened nothing: the day's own question for an empty cloud template said what the mapping under it does already. It is taken out.
+
+After the second plan review, seven more (30 green tests in the two files without a break):
+
+| Broken | Tests red |
+|---|---|
+| the rest day counts Monday as 1 | 1 |
+| a moved day is planned again | 1 |
+| the last of two rows of one name wins | 1 |
+| the library before the own exercise | 1 |
+| the community before the library | 1 |
+| an exercise without a name is looked for | 1 |
+| a single date answers for the picked days | 1 |

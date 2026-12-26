@@ -2,13 +2,14 @@
 // them. The cloud's `template_exercises` holds four things of an exercise: its
 // name, sets, reps and type (no rest since migration 067). What it does not hold
 // comes from the row that stands on this phone, else from the exercise
-// itself: the library's, or the user's own.
+// itself: the user's own, or the library's.
 
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 
 import '../../../shared/repositories/exercise_repository.dart';
 import '../../utils/exercise_name_identity.dart';
+import '../auto_appended_custom.dart' show isLibraryRow;
 import '../hive_service.dart';
 
 /// The exercises of [cloudRows], which stand in their order. [held]: the
@@ -112,10 +113,12 @@ int _setsOf(Object? v) => switch (v) {
 class ExerciseLookup {
   final _known = <String, Map<dynamic, dynamic>?>{};
 
-  /// The library's exercise of that name, else the user's own. Null when neither
-  /// box is open or knows it.
+  /// The user's own exercise of that name, else the library's, else one of the
+  /// community: the order of the pickers and of `SwapService.coachExerciseByName`.
+  /// Null when no box is open or knows it, and for no name.
   Map<dynamic, dynamic>? named(String name) {
     final key = exerciseDuplicateKey(name);
+    if (key.isEmpty) return null;
     return _known.putIfAbsent(key, () {
       if (debugOnSearchForTests case final hook?) hook(key);
       return _search(key);
@@ -129,9 +132,11 @@ void Function(String key)? debugOnSearchForTests;
 Map<dynamic, dynamic>? _search(String key) {
   try {
     final hive = HiveService.instance;
-    return ExerciseRepository.firstExactNameWhere(
-            hive.exerciseBox, key, (_) => true) ??
-        _own(hive.customBox, key);
+    return _own(hive.customBox, key) ??
+        ExerciseRepository.firstExactNameWhere(
+            hive.exerciseBox, key, isLibraryRow) ??
+        ExerciseRepository.firstExactNameWhere(
+            hive.exerciseBox, key, (row) => !isLibraryRow(row));
   } catch (_) {
     return null;
   }

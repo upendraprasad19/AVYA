@@ -234,6 +234,12 @@ const _declined = <String, String>{
       'a full pipeline run. If the push or the merge ever recomputes an entry '
       'through this file, it stops being declined-eligible',
   // --- lib/core/services/ ---
+  '${_services}auto_appended_custom.dart':
+      'the rules on which library rows are the app\'s own: '
+      'template_exercise_rows.dart calls only isLibraryRow (a pure test of a '
+      'row\'s source), so that a restored template takes its rest time from the '
+      'app\'s library before a community row (OI-771); no copy is chosen, '
+      'merged or pushed by it',
   '${_services}completed_title_healer.dart':
       'a computation applied to the winners AFTER the restore merge (OI-284): '
       'SyncService.healCompletedTitlesAfterRestore calls CompletedTitleHealer.'

@@ -14,16 +14,18 @@ A second fault next to it, in the Builder: a save takes the template off every c
 
 ## 2. The change
 
-1. **The template** (`_restoreWorkoutTemplates`): the row on the phone is the base, the cloud's fields go over it. Of an exercise the cloud's four win, the rest stays (`templateExercisesFromCloud`, matched by name). Where nothing stands (a new phone) the rest, category, type and equipment come from the exercise itself: the library's, or the user's own.
+1. **The template** (`_restoreWorkoutTemplates`): the row on the phone is the base, the cloud's fields go over it. Of an exercise the cloud's four win, the rest stays (`templateExercisesFromCloud`, matched by name). Where nothing stands (a new phone) the rest, category, type and equipment come from the exercise itself: the user's own, then the library's, then the community's (the order of the swap picker).
 2. **The planned day** (`_restoreScheduledWorkouts`): the day's own list stays while the template is the one it was. `template_mark` on the day remembers what the cloud's template said; another text means it was changed on another phone, and the day takes it (keeping the rest of what is the same). The day gets the mark when it is planned (`assignTemplateToDate`, from the phone's own rows, by the same function the push uses), so a change made on another phone right after is seen. A template that arrives without a single exercise is one that another phone is just sending: what is held stays. A completed day stays as it was done. While a workout change of this phone is not sent, the day stays and gets no mark.
-3. **The Builder**: `assigned_days` is stored also when empty; every date that holds the template is planned again with the new content, unless it lies on a day of the week that was taken away (`TemplateService.datesForSave`, which now also holds the four weeks the screen worked out itself).
+3. **The Builder**: `assigned_days` is stored also when empty; every date from today to the plan's end that holds the template is planned again with the new content, unless it lies on a day of the week that was taken away (`TemplateService.datesForSave`, which now also holds the four weeks the screen worked out itself). The line under a save that no picked day could be planned counts the picked days only, not a single date planned beside them.
 4. **A day taken off** (`unscheduleTemplateFromDate`) becomes a rest day when nothing stood there before. The row was deleted, the cloud kept the day, and the next start brought the template back.
 
 ## 3. Looked at and left
 
 - Sending the rest time to the cloud again. The live column stands against the migration record (OI-732 decides whether it stays), a database built from the migrations does not have it, and a superset has no column. Without it a new phone has the exercise's own rest; the Builder has no field to change it; the swap of one day already travels with the week rows (OI-530).
 - A day without a mark (planned before this version) keeps its list and takes the mark. A template changed on another phone in exactly that time reaches the day with its next change.
-- The mark and the filled fields stand on the day row, so they travel with the week rows: the first start of this version sends every week and every template once more, then nothing.
+- The mark and the filled fields stand on the day row, so they travel with the week rows: the first start of this version sends each week that holds a template day, and each template that had a field filled, once more, then nothing.
+- A save in the Builder takes the template off its dates and puts it back, so for a moment each of them is a rest day, and a push may carry that. Another phone that starts in just those seconds rebuilds the day from the template: a swap made for that day is lost there. Before, the row was gone for the same moment.
+- An exercise without a number of sets, or one the cloud refuses, reads differently in the phone's mark and the cloud's: the day is built from the cloud once, then the two are equal. The Builder always writes sets.
 - A day planned from a template whose rest was already lost holds a written 60 and keeps it until it is planned again; nobody can tell it from a chosen 60. A day that came through a restore holds none and gets the exercise's own.
 
 ## 4. Tests

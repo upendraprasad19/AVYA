@@ -120,6 +120,24 @@ void main() {
       expect(exercisesOf(day()).single['sets'], 5);
     });
 
+    test('two rows of one name: the first one is what the phone holds', () async {
+      await plannedHere([bench(rest: 120), bench(rest: 30)]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0, sets: 5)]);
+      expect(exercisesOf(day()).single['rest_seconds'], 120);
+    });
+
+    test('the own exercise goes before the library\'s, that before one of the community', () async {
+      await box.exerciseBox.put('C1', {'id': 'C1', 'name': 'Shared Row', 'source': 'community', 'default_rest_secs': 20});
+      await box.exerciseBox.put('L1', {'id': 'L1', 'name': 'Shared Row', 'default_rest_secs': 100});
+      expect(ExerciseLookup().named('shared row')!['default_rest_secs'], 100);
+      await box.customBox.put('custom_exercise_1', {'type': 'exercise', 'name': 'Shared Row', 'default_rest_secs': 75});
+      await box.customBox.put('custom_exercise_2', {'type': 'exercise', 'default_rest_secs': 5});
+      expect(ExerciseLookup().named('shared row')!['default_rest_secs'], 75);
+      expect(ExerciseLookup().named(' '), isNull, reason: 'an own exercise without a name is nobody\'s');
+      expect(ExerciseLookup().named('Dumbbell Bench Press')!['default_rest_secs'], 90);
+    });
+
     test('an exercise is looked for once in a start, however many days have it', () async {
       final searched = <String>[];
       debugOnSearchForTests = searched.add;
@@ -172,6 +190,7 @@ void main() {
       await assigned(builder);
       expect(await TemplateService.instance.unscheduleTemplateFromDate(DateTime(2032, 7, 10)), isTrue);
       expect([day()['type'], day()['status'], day()['template_id'], day()['exercises']], ['rest', 'rest', null, isEmpty]);
+      expect(day()['day_of_week'], 5, reason: '10 July 2032 is a Saturday, and Monday is 0');
       // What the push then wrote, read at the next start.
       await SyncService.instance.restoreScheduledWorkoutsForTest(kTestUserId, preFetched: [
         {'scheduled_date': _date, 'status': 'rest', 'completed_at': null, 'week_number': 1, 'day_of_week': 5, 'template_id': null, 'template': null},
