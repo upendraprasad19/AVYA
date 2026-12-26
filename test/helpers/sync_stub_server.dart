@@ -422,17 +422,18 @@ class SyncStubServer {
           continue;
         }
         if (op == 'like') {
-          // `like.` (OI-755): `%` and, as PostgREST reads it, `*` stand for
-          // any text, `_` for one character, a backslash takes the next sign
-          // as it is.
+          // `like.` (OI-755): `%` stands for any text, `_` for one character, a
+          // backslash takes the next sign as it is. PostgREST first turns every
+          // `*` into `%`, one behind a backslash too.
+          final pattern = operand.replaceAll('*', '%');
           final re = StringBuffer('^');
-          for (var i = 0; i < operand.length; i++) {
-            final ch = operand[i];
-            if (ch == r'\' && i + 1 < operand.length) {
-              re.write(RegExp.escape(operand[++i]));
+          for (var i = 0; i < pattern.length; i++) {
+            final ch = pattern[i];
+            if (ch == r'\' && i + 1 < pattern.length) {
+              re.write(RegExp.escape(pattern[++i]));
             } else {
               re.write(switch (ch) {
-                '%' || '*' => '.*',
+                '%' => '.*',
                 '_' => '.',
                 _ => RegExp.escape(ch),
               });

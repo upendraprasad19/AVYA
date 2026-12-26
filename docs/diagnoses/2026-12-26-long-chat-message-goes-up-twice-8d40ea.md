@@ -11,9 +11,9 @@ concept: The coach's chat between phone and cloud, OI-755. How the push finds th
 sot_registry_entry: coach_interactions
 writers:
   - { file: supabase/functions/ai-proxy/index.ts, method: "the chat insert: the message whole, up to 5,000 characters (unchanged)", line: 1207 }
-  - { file: lib/core/services/sync/sync_coach.dart, method: "_syncCoachInteractions: the orphan upsert (line 570) that follows a look-up without a hit", line: 381 }
+  - { file: lib/core/services/sync/sync_coach.dart, method: "_syncCoachInteractions: the orphan upsert (line 572) that follows a look-up without a hit", line: 382 }
 readers:
-  - { file: lib/core/services/sync/sync_coach.dart, method_or_widget: "_lookupCoachTurnWindowRow (step 1) and step 2 in _syncCoachInteractions, both through _coachRowsByText", line: 641 }
+  - { file: lib/core/services/sync/sync_coach.dart, method_or_widget: "_lookupCoachTurnWindowRow (step 1) and step 2 in _syncCoachInteractions, both through _coachRowsByText", line: 645 }
 hive_key_prefix: coach_
 hive_key_formula: "coachBox['coach_<phone ms>'], unchanged"
 sync_methods: [_syncCoachInteractions]
@@ -29,11 +29,11 @@ cross_account_guard: "unchanged: every look-up is filtered by the user's id, and
 provider_invalidations: none.
 telemetry_op_types: "unchanged (coach_turn_window_lookup_failed)."
 forbidden_patterns_checked: >
-  No request grows beyond the longest of today by more than the pattern's eight signs: the address holds at most 500 characters of the text, as before. The requests for a text of up to 500 characters are unchanged. No half emoji in it (cutText). The pattern's signs are escaped, and what a wider pattern brings back is dropped by the comparison on the phone. No key, no stored row and no restore changes.
+  No request grows beyond the longest of today by more than about twenty signs (the pattern, the columns read with it): the address holds at most 500 characters of the text, as before. The requests for a text of up to 500 characters are unchanged. No half emoji in it (cutText). The pattern's signs are escaped, and what a wider pattern brings back is dropped by the comparison on the phone. No key, no stored row and no restore changes.
 proposed_fix: >
-  _coachRowsByText for both look-ups: eq up to 500 characters; above that like with the first 500 (coachLikePrefix), the text read with the row, the whole compared on the phone, the ten oldest rows that begin so.
+  _coachRowsByText for both look-ups: eq up to 500 characters; above that like with the first 500 (coachLikePrefix), the text read with the row, the whole compared on the phone (or exactly those 500: a food entry's text is stored so), the ten oldest rows that begin so.
 regression_test_planned: >
-  test/sync/coach_late_link_test.dart, group "a long message": six tests over the stub that filters as PostgREST does. Breaks: see the end of this file.
+  test/sync/coach_late_link_test.dart, group "a long message": nine tests over the stub that filters as PostgREST does. Breaks: see the end of this file.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "sync_coach.dart, sync_service.dart (its import); dart analyze without an error or a warning." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "the test reads the id stamped onto the coach_<ms> row." }

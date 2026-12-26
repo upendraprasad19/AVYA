@@ -13,7 +13,7 @@ Who meets it: only a turn whose row in the cloud carries no key of the phone (se
 | # | Fact | Where |
 |---|---|---|
 | F1 | Two look-ups by text: step 1 in a window around the turn's own instant, step 2 in the last five minutes. Both cut the text at 500 and ask with `eq` | `sync_coach.dart` `_lookupCoachTurnWindowRow`, `_syncCoachInteractions` |
-| F2 | The server stores a chat message as it was sent, up to 5,000 characters; the 500 belong to the text of a food entry, which the phone never looks up | `ai-proxy/index.ts` |
+| F2 | The server stores a chat message as it was sent, up to 5,000 characters; the 500 belong to the text of a food entry. Its row carries no key of the phone either, and the old look-up linked a meal typed to the coach to it (F6-4), a long one too, because both sides cut at 500 | `ai-proxy/index.ts` |
 | F3 | The text travels in the address of the request. 5,000 Hindi characters make an address of 45,015 characters; the live interface takes 17,000 and refuses 33,000 | measured, read only |
 | F4 | A PostgREST `like` with `%`, `_` and the backslash escaped matches every row that begins with the text; `*` is read as `%` too, so it can match more rows, never fewer | tried on PostgREST 12.2 and Postgres 17 with Hindi, quotes, commas, a line break and each of these signs, 2026-12-26 |
 
@@ -22,9 +22,9 @@ Who meets it: only a turn whose row in the cloud carries no key of the phone (se
 One private reader for both look-ups, `_coachRowsByText`:
 
 - up to 500 characters: both requests are what they were, sign for sign (`eq` with the text; step 1 the ten oldest, step 2 one row without an order);
-- longer: `like` with the first 500 characters (`coachLikePrefix`: no half emoji, the three signs escaped), the text is read with the row, and the phone keeps the rows whose whole text is the message. The ten oldest rows that begin so are read, in step 1 and in step 2.
+- longer: `like` with the first 500 characters (`coachLikePrefix`: no half emoji, the three signs escaped), the text is read with the row, and the phone keeps the rows that hold the whole message, and those that hold exactly its first 500 characters, as the old look-up did (the food entry of a long meal text). The ten oldest rows that begin so are read, in step 1 and in step 2.
 
-The address stays about as long as today's longest one: 500 Hindi letters take 4,500 characters, the pattern adds eight. No server change, no key and no stored row changes.
+The address stays about as long as today's longest one: 500 Hindi letters take 4,500 characters, the pattern and the one or two columns more add about twenty. No server change, no key and no stored row changes.
 
 **Weighed and not taken**
 
@@ -40,17 +40,17 @@ The address stays about as long as today's longest one: 500 Hindi letters take 4
 - Rows that already stand twice in the cloud stay. None is known: every account is a test account.
 - Ten rows are read before the phone compares. Eleven messages of over 500 characters that begin alike within a quarter of an hour would push the right one out, and it would go up again, as today. The day's limit is 7 messages, 20 with PRO.
 - The text is compared without the blanks around it. A stored short text with a blank at its end is not found, as today; the input bar sends none.
-- A photo's caption: the phone's `[Photo] text` and the server's `[Photo: …] text` are compared as before.
+- A photo's caption: the phone's `[Photo] text` and the server's `[Photo: …] text` are compared as before: they never match, short or long (OI-192).
 
 ## 4. Tests
 
-`test/sync/coach_late_link_test.dart`, group "a long message", against the stub that filters as PostgREST does (it has learned `like`, and gives back only the columns it was asked for): the escaped beginning; step 1 takes the right row, not a nearer one that only begins the same; step 2 the same; of two rows with the same long text the older one, and none from before the five minutes; only the other one is there: the message goes up whole; 500 characters are asked with `eq`, without the text in the answer; step 2 asks for a short text with one row and no order. The other tests of the two look-ups stay as they are.
+`test/sync/coach_late_link_test.dart`, group "a long message", against the stub that filters as PostgREST does (it has learned `like`, and gives back only the columns it was asked for): the escaped beginning; step 1 takes the right row, not a nearer one that only begins the same; step 2 the same; a longer one that begins with the whole of it is left; of two rows with the same long text the older one, and none from before the five minutes; in both steps the food entry of a long meal text; both look-ups fail: the message waits; only the other one is there: the message goes up whole; 500 characters are asked with `eq`, without the text in the answer; step 2 asks for a short text with one row and no order. The other tests of the two look-ups stay as they are.
 
 ## 5. For whom, from when
 
 App code only: in the web app at the merge, on a phone with the next build. `disable_coach_turn_time_window` still turns step 1 off.
 
-**No new switch (CLAUDE.md §4.6).** The way for a text of up to 500 characters is the old one, unchanged and pinned by two tests. For a longer text the old way has nothing worth keeping reachable: it compares a cut text with whole ones, so it finds nothing, or another message that is exactly those 500 characters. The new way only reads; when it finds nothing or fails, what follows is what follows today.
+**No new switch (CLAUDE.md §4.6).** The way for a text of up to 500 characters is the old one, unchanged and pinned by two tests. For a longer text the new way finds every row the old one found (those that hold exactly the first 500 characters) and the whole message besides, so there is nothing the old way could bring back. It only reads. When it finds nothing, the message goes up, as today; when both look-ups fail, it waits for the next pass, as today.
 
 ## 6. Way back
 

@@ -638,10 +638,10 @@ extension SyncServiceCoach on SyncService {
   /// This user's cloud rows whose text is [userMsg]. Up to
   /// [kCoachLookupTextMax] the server compares it, and the request is the one
   /// it always was ([limit], [oldestFirst]). Of a longer text the server gets
-  /// the beginning only; the phone keeps the rows that hold the whole of it,
-  /// of the ten oldest that begin so. (Until OI-755 the beginning was compared
-  /// with the whole stored text, so a long message was never found and went up
-  /// a second time.)
+  /// the beginning only, and the phone keeps two kinds of row of the ten oldest
+  /// that begin so: the whole text (a chat message; until OI-755 it was never
+  /// found and went up a second time), or exactly its beginning (a food text:
+  /// the server stores 500 characters of it, `ai-proxy`, the same cut).
   Future<List<Map<String, dynamic>>> _coachRowsByText(
     String userId,
     String userMsg,
@@ -665,10 +665,11 @@ extension SyncServiceCoach on SyncService {
             : asked)
         .limit(long ? kCoachTurnWindowLimit : limit);
     if (!long) return rows;
-    return [
-      for (final row in rows)
-        if ((row['user_message'] as String?)?.trim() == userMsg) row,
-    ];
+    final beginning = cutText(userMsg, kCoachLookupTextMax);
+    return rows.where((row) {
+      final stored = row['user_message'] as String?;
+      return stored?.trim() == userMsg || stored == beginning;
+    }).toList();
   }
 
   /// OI-663 (diagnose 6c3d9e): sends the coach card outcomes waiting in

@@ -424,10 +424,13 @@ void main() {
         // The server keeps what was sent: here with a line break at the end.
         _row(_u1, turn.add(const Duration(seconds: 30)), text: '$long\n'),
         _row(_u2, turn.add(const Duration(seconds: 1)), text: sibling),
+        // It begins with the whole of this one, and goes on.
+        _row(_u3, turn, text: '$long And more.'),
       ];
       await seed(_keyAt(turn), text: long);
       await push();
       expect(writes(), isEmpty);
+      expect(reads().where(isStep1).single.query['select'], 'id,created_at,user_message');
       expect((box().get(_keyAt(turn)) as Map)['id'], _u1);
       final asked = reads().where(isStep1).single.query['user_message']!;
       expect(asked, startsWith(r'like.100\% \_sure\_ '));
@@ -449,6 +452,33 @@ void main() {
       expect(reads().where(isStep2), hasLength(1));
       expect(writes(), isEmpty);
       expect((box().get('coach_1a2b3c') as Map)['id'], _u1);
+    });
+
+    // The server stores 500 characters of a food text, cut as the phone cuts.
+    for (final (step, key) in [('step 1', _keyAt(now.subtract(const Duration(hours: 5)))), ('step 2', 'coach_1a2b3c')]) {
+      test('$step finds the food entry of a long meal text, not one of another meal', () async {
+        final turn = step == 'step 1' ? now.subtract(const Duration(hours: 5)) : now.subtract(const Duration(minutes: 1));
+        final beginning = '$start.'.substring(0, 499);
+        h.server.pagedTables['ai_coach_interactions'] = [
+          _row(_u1, turn.add(const Duration(seconds: 60)), text: beginning, channel: 'food_text_analysis'),
+          _row(_u2, turn, text: '$beginning ', channel: 'food_text_analysis'),
+          _row(_u3, turn, text: beginning.substring(0, 498), channel: 'food_text_analysis'),
+        ];
+        await seed(key, text: long);
+        await push();
+        expect(writes(), isEmpty);
+        expect((box().get(key) as Map)['id'], _u1);
+      });
+    }
+
+    test('both look-ups fail: the message waits, nothing goes up', () async {
+      final turn = now.subtract(const Duration(minutes: 1));
+      h.server.readReplies['ai_coach_interactions'] = const StubReadReply(500, {'message': 'down', 'code': 'XX000'});
+      await seed(_keyAt(turn), text: long);
+      await push();
+      expect(writes(), isEmpty);
+      expect(reads().where(isStep1), hasLength(1));
+      expect(reads().where(isStep2), hasLength(1));
     });
 
     test('step 2 asks for a short text as it always did: one row, no order', () async {
