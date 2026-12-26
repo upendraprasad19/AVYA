@@ -479,7 +479,9 @@ class SwapExerciseData {
     final own = SwapService.sameMeasure(current.loggingType, loggingType)
         ? null
         : SwapService.ownPrescription(row, loggingType ?? 'weight_reps',
-            slotType: current.loggingType, slotSets: current.sets);
+            slotType: current.loggingType,
+            slotSets: current.sets,
+            slotReps: current.reps);
     return ExerciseData(
       name: name,
       sets: own == null ? current.sets : '${own.sets}',
@@ -510,7 +512,8 @@ ExerciseData createdInSlotOf(Map<String, dynamic> created, ExerciseData slot) {
   final same = SwapService.sameMeasure(slot.loggingType, type);
   final own = SwapService.ownPrescription(created, type,
       slotType: slot.loggingType,
-      slotSets: created['default_sets'] ?? slot.sets);
+      slotSets: created['default_sets'] ?? slot.sets,
+      slotReps: slot.reps);
   final namesReps = created['default_reps'] != null ||
       created['default_duration_seconds'] != null;
   final namesRest = created['default_rest_secs'] != null;
@@ -2409,8 +2412,8 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         (outgoingEntry != null &&
                 state.reopenedExercises.contains(outgoing.name) &&
                 // A run is one set, whatever the slot had planned (OI-762).
-                (outgoing.loggingType == 'cardio') ==
-                    (resolvedLoggingType == 'cardio'))
+                SwapService.isRun(outgoing.loggingType, outgoing.reps) ==
+                    SwapService.isRun(resolvedLoggingType, resolved.reps))
             ? outgoingEntry.plannedSets
             : null;
     var loggedInChat = state.loggedInChat;

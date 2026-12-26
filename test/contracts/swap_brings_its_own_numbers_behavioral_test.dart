@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/swap_service.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/chat_logged_exercises.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -38,6 +39,18 @@ void main() {
     SwapService.debugOnPlanPushForTests = null;
     await tearDownHiveForTests(dir);
   });
+
+  Future<Map> swapped(String from, String type, String to, {int rest = 60, String? group}) async {
+    await HiveService.instance.workoutBox.put('schedule_$_date', {
+      'date': _date, 'type': 'workout', 'workout_name': 'D', 'status': 'planned',
+      'exercises': [
+        {'exercise_id': from, 'exercise_name': from, 'logging_type': type, 'sets': 3, 'reps': '30', 'rest_seconds': rest, 'superset_group': ?group},
+      ],
+    });
+    // ignore: deprecated_member_use
+    await SwapService.instance.swapExerciseInDay(date: _date, fromExerciseId: from, toExerciseId: to);
+    return ((HiveService.instance.workoutBox.get('schedule_$_date') as Map)['exercises'] as List).single as Map;
+  }
 
   Future<List<Object?>> swap(String from, String? type, Object? sets, String? reps, String to) async {
     await HiveService.instance.workoutBox.put('schedule_$_date', {
@@ -91,11 +104,31 @@ void main() {
       expect(await swap('Barbell Bench Press', null, 5, '5', 'Push Up'), ['bodyweight_reps', 5, '5']);
       expect(await swap('Barbell Bench Press', 'weight_reps', null, null, 'Push Up'), ['bodyweight_reps', 4, '15-20']);
     });
+
+    test('the rest too: a carry after a run has one', () async {
+      Object? restOf(String name) => library.firstWhere((e) => e['name'] == name)['default_rest_secs'];
+      expect(restOf('Farmers Carry'), greaterThan(60));
+      for (final (from, type, to) in [
+        ('Running (Treadmill)', 'cardio', 'Farmers Carry'), ('Running (Treadmill)', 'cardio', 'Plank'),
+        ('Plank', 'timed', 'Farmers Carry'), ('Farmers Carry', 'distance', 'Plank'), ('Farmers Carry', 'distance', 'Yoke Walk'),
+      ]) {
+        expect((await swapped(from, type, to, rest: 7))['rest_seconds'], restOf(to), reason: '$from to $to');
+      }
+      expect((await swapped('Plank', 'timed', 'Side Plank', rest: 7))['rest_seconds'], 7, reason: 'a hold for a hold');
+    });
+
+    test('a superset stays one; rounds in minutes keep their minutes', () async {
+      expect((await swapped('Plank', 'timed', 'Push Up', group: 'A'))['superset_group'], 'A');
+      final rope = await swapped('Push Up', 'bodyweight_reps', 'Jump Rope');
+      expect(rope['reps'], '3 min rounds');
+      expect(parseTimedDurationSecs(Map<String, dynamic>.from(rope)), 180);
+      expect(SessionBudget.longEffortWorkSeconds(loggingType: 'timed', reps: rope['reps'] as String), 180);
+    });
   });
 
   test('every exercise of the library has numbers of its own measure', () {
     for (final e in library) {
-      final own = SwapService.ownPrescription(e, e['logging_type'] as String, slotType: null, slotSets: null);
+      final own = SwapService.ownPrescription(e, e['logging_type'] as String, slotType: null, slotSets: null, slotReps: null);
       expect(own.sets, inInclusiveRange(1, 6), reason: '${e['name']}');
       expect(own.restSeconds, e['default_rest_secs'], reason: '${e['name']}: a rest of 0 is one');
       if (e['logging_type'] == 'timed') expect(int.parse(own.reps), inInclusiveRange(5, 1800), reason: '${e['name']}');
@@ -103,8 +136,8 @@ void main() {
   });
 
   test('an own exercise without numbers gets plain ones; its seconds count', () {
-    String own(String type, [Map<String, Object?> row = const {}, String? slotType, Object? slotSets]) {
-      final o = SwapService.ownPrescription(row, type, slotType: slotType, slotSets: slotSets);
+    String own(String type, [Map<String, Object?> row = const {}, String? slotType, Object? slotSets, Object? slotReps]) {
+      final o = SwapService.ownPrescription(row, type, slotType: slotType, slotSets: slotSets, slotReps: slotReps);
       return '${o.sets} x ${o.reps}, ${o.restSeconds}';
     }
 
@@ -122,6 +155,12 @@ void main() {
     expect(own('weight_reps', {'default_sets': 4}, 'cardio', 1), '4 x 8-12, 60');
     expect(own('weight_reps', {'default_sets': 4}, 'timed', 0), '4 x 8-12, 60');
     expect(own('timed', {'default_rest_secs': 0}, 'weight_reps', 3), '3 x 30, 0');
+    // A distance is a run in km only, however it is written.
+    for (final km in ['5km', '5 KM', '1.5 km']) {
+      expect(own('distance', {'default_reps': km}, 'weight_reps', 4), '1 x $km, 60');
+      expect(own('weight_reps', {'default_sets': 4}, 'distance', 1, km), '4 x 8-12, 60');
+    }
+    expect(own('weight_reps', {'default_sets': 4}, 'distance', 1, '40 m'), '1 x 8-12, 60', reason: 'the plan asked for one carry');
   });
 
   test('what counts the same', () {
@@ -147,9 +186,13 @@ void main() {
     test('the picked exercise in the slot', () {
       expect(numbers(picked('Push Up').inSlotOf(press)), ['4', '5', '60kg', '150s']);
       final plank = library.firstWhere((e) => e['name'] == 'Plank');
-      final own = SwapService.ownPrescription(plank, 'timed', slotType: null, slotSets: null);
+      final own = SwapService.ownPrescription(plank, 'timed', slotType: null, slotSets: null, slotReps: null);
       expect(numbers(picked('Plank').inSlotOf(press)), ['4', own.reps, '0kg', '${own.restSeconds}s']);
       expect(picked('Running (Treadmill)').inSlotOf(press).sets, '1');
+      const run = ExerciseData(name: 'Run', sets: '1', reps: '20 min', rest: '0s', loggingType: 'cardio');
+      expect(numbers(picked('Push Up').inSlotOf(run)), ['4', '15-20', '0kg', '60s']);
+      final untyped = SwapExerciseData(name: 'X', detail: '', row: const {'default_reps': '9'}).inSlotOf(run);
+      expect([untyped.reps, untyped.loggingType], ['9', ''], reason: 'a row without a type is a weight row');
     });
 
     test('a new exercise made from inside the swap', () {
@@ -164,6 +207,8 @@ void main() {
       expect(made({'logging_type': 'distance'}), ['3', '40 m', '0kg', '60s']);
       expect(made({'logging_type': 'cardio'}), ['1', '20 min', '0kg', '60s']);
       expect(made({'default_rest_secs': 30}), ['3', '5', '60kg', '30s']);
+      const run = ExerciseData(name: 'Run', sets: '1', reps: '20 min', rest: '0s', loggingType: 'cardio');
+      expect(made({'default_sets': null}, run), ['3', '8-12', '0kg', '60s'], reason: 'not the one of a run');
       final own = createdInSlotOf({'name': 'Mine', 'id': 'O9', 'category': 'core', 'logging_type': 'timed', 'equipment_needed': ['Mat']}, press);
       expect([own.name, own.exerciseId, own.category, own.loggingType, own.equipmentNeeded], ['Mine', 'O9', 'core', 'timed', ['Mat']]);
     });
@@ -188,6 +233,20 @@ void main() {
         expect(n.swapExercise(0, picked(to).inSlotOf(n.state.exercises.single)), SessionExerciseChange.applied);
         expect(n.state.exercises.single.sets, sets, reason: to);
       }
+    });
+
+    test('a re-opened walk hands a press no one set', () {
+      const walk = ExerciseData(name: 'Walk', sets: '1', reps: '2 km', rest: '0s', loggingType: 'distance');
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final n = c.read(activeWorkoutProvider.notifier);
+      n.state = ActiveWorkoutData(
+        exercises: [walk],
+        loggedInChat: {chatLoggedKey('Walk'): ChatLoggedExercise(loggedName: 'Walk', loggingType: 'distance', coachCount: 1, plannedSets: 1, sets: const [])},
+        reopenedExercises: {'Walk'},
+      );
+      n.swapExercise(0, picked('Push Up').inSlotOf(walk));
+      expect(n.state.exercises.single.sets, '4');
     });
   });
 }

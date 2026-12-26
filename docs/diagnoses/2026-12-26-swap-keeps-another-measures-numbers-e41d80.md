@@ -10,10 +10,10 @@ symptom: >
 concept: A swapped-in exercise's sets and reps, on a planned day and in a running workout.
 sot_registry_entry: session_set_budget
 writers:
-  - { file: lib/core/services/swap_service.dart, method: "SwapService.swapExerciseInDay: the replacement row", line: 894 }
+  - { file: lib/core/services/swap_service.dart, method: "SwapService.swapExerciseInDay: the replacement row", line: 904 }
   - { file: lib/features/train/providers/train_provider.dart, method: "SwapExerciseData.inSlotOf: the picked exercise in the session's slot", line: 478 }
 readers:
-  - { file: lib/features/train/providers/train_provider.dart, method_or_widget: "_parseExerciseMaps: a day's row into the session's ExerciseData", line: 605 }
+  - { file: lib/features/train/providers/train_provider.dart, method_or_widget: "_parseExerciseMaps: a day's row into the session's ExerciseData", line: 608 }
 hive_key_prefix: schedule_
 hive_key_formula: "schedule_<date>, unchanged"
 sync_methods: [syncWorkoutData]
@@ -31,7 +31,7 @@ telemetry_op_types: none.
 forbidden_patterns_checked: >
   plan_generator.dart is untouched. A hold's text is read by SessionBudget.timedItemSeconds, no second parser. The widget reads no box: the picker's row comes with the pick.
 proposed_fix: >
-  When the two exercises are counted in different things, the reps (and in a session the rest) come from the new exercise; otherwise the slot keeps them. The sets stay the plan's, but a run is one.
+  When the two exercises are counted in different things, the reps and the rest come from the new exercise; otherwise the slot keeps them. The sets stay the plan's, but a run is one.
 regression_test_planned: >
   test/contracts/swap_brings_its_own_numbers_behavioral_test.dart. Breaks: see the end of this file.
 touched_layers_checked:
@@ -55,4 +55,7 @@ impact_analysis: >
 
 See the front matter and `docs/plans/swap-by-type.md`.
 
-**Breaks on GitHub, each applied alone: 25 at 211213ff8**, every one reddened a test. The first plan review changed the rule (the sets stay the plan's); the breaks for the new parts are listed below it.
+**Breaks on GitHub, each applied alone**; every one reddened at least one test.
+
+- Before the reviews: 25. After the first review (d8c783b1b): 26 on the sets of the plan, the run, the rest of 0, the slot's type, the new exercise's door and planned against done.
+- After the second: 16 on what counts as a run (without km, without cardio, upper case, no space), the rest of a planned day (always the slot's, never the slot's), the superset, rounds in minutes, the slot's reps left out at each door, a row without a type, the re-opened walk.

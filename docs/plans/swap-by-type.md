@@ -10,7 +10,7 @@ A plank of 45 seconds, swapped for a push-up, becomes 45 push-ups. Ten push-ups,
 
 | # | Fact | Where |
 |---|---|---|
-| F1 | A swap on a planned day gives the new row the old row's sets and reps, whatever the types are. Its rest already looks at the type (OI-456) | `swap_service.dart` `swapExerciseInDay` |
+| F1 | A swap on a planned day gives the new row the old row's sets and reps, whatever the types are. Its rest looks at the type when either side is counted in reps (OI-456); from a run to a carry the run's rest of 0 stayed | `swap_service.dart` `swapExerciseInDay` |
 | F2 | A swap in a running workout keeps sets, reps, weight and rest of the slot; the type has followed the new exercise since September | `swap_sheets.dart` `_showSwapSheet` |
 | F3 | A new exercise made from inside a swap takes the form's reps; a new hold's seconds stand in another field and were left out, so the slot's number stayed | `swap_sheets.dart` `_openCreateAndAutoSwap` |
 | F4 | Every exercise of the library has its own sets and reps ("10-15", "30-60 sec", "20-40 min", "40 meters"); all eight runs, and the one walk of 2 km, have one set. The form for an own exercise writes 3 sets for a run too; its reps may be missing, or stand as seconds. Seven rows of the library have a text that does not fit their type (OI-766) | `assets/data/exercise_library.json`, `create_custom_exercise_sheet.dart` |
@@ -22,9 +22,9 @@ A plank of 45 seconds, swapped for a push-up, becomes 45 push-ups. Ten push-ups,
 
 1. **`SwapService.sameMeasure(a, b)`**: does a planned "10" mean the same for both? Yes when both are counted in reps, in seconds, or in minutes. Never for a distance: 40 m of a carry are not 40 m on a treadmill.
 2. **The same measure: nothing changes.** The slot keeps its sets and reps.
-3. **Another measure: the reps come from the new exercise, the sets stay the plan's** (`SwapService.ownPrescription`). In a running workout the rest comes with it, and the planned weight goes. **A run is one set** (minutes, or kilometres), whatever the slot had; and what follows a run takes its own number of sets, else three. A hold is a bare number of seconds, as the card reads it. An own exercise without reps gets plain ones: 8-12, 30 seconds, 20 minutes, 40 m. A rest of 0 stands.
+3. **Another measure: the reps come from the new exercise, the sets stay the plan's** (`SwapService.ownPrescription`). The rest comes with it (an exercise counted in reps keeps the rule of OI-456 on a planned day), and in a running workout the planned weight goes. **A run is one set** (`SwapService.isRun`: minutes, or kilometres), whatever the slot had; and what follows a run takes its own number of sets, else three. A hold is a bare number of seconds, as the card reads it; only rounds in minutes ("3 min rounds") stay a text on a planned day, for the time estimate. An own exercise without reps gets plain ones: 8-12, 30 seconds, 20 minutes, 40 m. A rest of 0 stands.
 4. **A new exercise made from inside a swap** goes through the same function (`createdInSlotOf`): the sets and reps of the form, which the user has just seen; the slot's for what the form left out, only for the same measure.
-5. **A re-opened slot** hands its number of sets over, but not to a run.
+5. **A re-opened slot** hands its number of sets over, but not to a run nor from one.
 6. **Planned against done** (the offer of a shorter workout): four sets of a press swapped for one run are not three left open.
 
 **The slot's type** is the stored row's own (its numbers were written for it), and only without one the exercise's. In a session a row without a type is shown, and so judged, as a weight row.
@@ -37,11 +37,11 @@ A plank of 45 seconds, swapped for a push-up, becomes 45 push-ups. Ten push-ups,
 | Convert (45 seconds is about 15 push-ups) | No published rule says so, and the number would look measured |
 | The new exercise's own sets too (the first version) | An easy week with two sets would get four; the plan's own numbers are the reason for point 2 |
 
-**What this does not do.** Days swapped before stay as they are. The UNDO after a new exercise (the only one a swap has) puts the old row back as it was. A swap the plan generator makes itself is not touched. The coach's card names the two exercises and no numbers, as before.
+**What this does not do.** Days swapped before stay as they are. Nothing remembers the slot's first numbers: bench 5 x 5, then plank, then bench again gives the bench its own reps (through a run its own sets too). A swapped slot with fewer sets than planned counts as done in full, so sets the user took away there do not speak for a shorter plan; the stored session has no type to tell a run by. A swap in a running workout stays in the session; the stored day keeps its plan. The UNDO after a new exercise (the only one a swap has) puts the old row back as it was. A swap the plan generator makes itself is not touched. The coach's card names the two exercises and no numbers, as before.
 
 ## 4. Who sees what
 
-From day 1, free and PRO: whoever swaps in a running workout. Whoever asks the coach to swap. A swap between two exercises counted in reps, by far the most common, looks as it did.
+From day 1, free and PRO: whoever swaps in a running workout. PRO: whoever asks the coach to swap (its two swap tools are PRO). A swap between two exercises counted in reps, by far the most common, looks as it did.
 
 ## 5. Tests
 

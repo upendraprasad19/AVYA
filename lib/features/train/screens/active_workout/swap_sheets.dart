@@ -90,9 +90,8 @@ void _showSwapSheet(BuildContext context, WidgetRef ref, int exerciseIndex,
               exerciseIndex,
               swapEx.inSlotOf(currentExercise),
             );
-        // F11 · Ensure Home and Calendar immediately reflect the swap —
-        // they read today's schedule/plan, which swapExercise has already
-        // mutated in Hive, but Riverpod caches the last-read snapshot.
+        // F11 · Home and Calendar read today's schedule and plan again. The
+        // swap itself is in the session only; the stored day keeps its plan.
         if (change == SessionExerciseChange.applied) {
           ref.invalidate(todayWorkoutProvider);
           ref.invalidate(currentPlanProvider);
