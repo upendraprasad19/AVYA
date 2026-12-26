@@ -12831,10 +12831,9 @@ concepts:
     presence_only: true  # static structural property, source-grep gate is sufficient
     description: |
       `AppTypography` (lib/core/theme/typography.dart) is the single
-      source-of-truth for every text style in the app. All
-      `GoogleFonts.getFont('DM Sans', ...)` / `GoogleFonts.getFont('Fraunces', ...)`
-      / `GoogleFonts.getFont('JetBrains Mono', ...)` invocations live ONLY
-      inside `typography.dart`. Production code reads
+      source-of-truth for every text style in the app. The three families
+      (DM Sans, Fraunces, JetBrains Mono) are files of the app, declared in
+      pubspec.yaml (OI-773). Production code reads
       `AppTypography.<scale>` (e.g. `AppTypography.body`,
       `AppTypography.bodyM`, `AppTypography.mono`, `AppTypography.h1`,
       `AppTypography.buttonLabel`) and applies overrides via `.copyWith()`.
@@ -12845,7 +12844,7 @@ concepts:
       - file: lib/core/theme/typography.dart
         line_range: 1-9999
         method: AppTypography (all static fields + family helpers)
-        notes: Wardroom 3-font system (Fraunces / DM Sans / JetBrains Mono). The ONLY file allowed to call GoogleFonts.getFont() directly.
+        notes: Wardroom 3-font system (Fraunces / DM Sans / JetBrains Mono).
     reader_manifest_complete: true
     reader_allow_files:
       - { file: lib/core/theme/app_theme.dart, reason: "Theme.textTheme bootstrap — uses AppTypography.dmSansFamily / frauncesFamily / buttonLabel" }
@@ -12892,11 +12891,8 @@ concepts:
       failure_op_types: []
     forbidden_legacy_patterns:
       - pattern: |
-          GoogleFonts.getFont(
-            'DM Sans',
-            ...
-          )
-        location: anywhere outside lib/core/theme/typography.dart
+          package:google_fonts or GoogleFonts
+        location: anywhere under lib/ (the three families are files of the app, assets/fonts/, OI-773)
         gate: scripts/check_no_raw_google_fonts.dart (Gate 37, hard-fail mode)
         regression_test: test/contracts/no_raw_google_fonts_test.dart
     class_constraints: |
@@ -12919,13 +12915,10 @@ concepts:
       (`lib/core/theme/app_theme.dart`). `buttonLabel` constant added
       for the global ElevatedButton/OutlinedButton textStyle (Fraunces
       12 / w600 / +2.5).
-      Gate 37 (`scripts/check_no_raw_google_fonts.dart`) now hard-fails
-      on any direct `GoogleFonts.getFont('DM Sans'...)` invocation
-      outside `lib/core/theme/typography.dart`. Multi-line aware regex
-      (Dart `RegExp(multiLine: true, dotAll: true)`) catches both
-      single-line and indented multi-line shapes — the prior single-line
-      regex false-passed 175 callsites that the multi-line regex
-      correctly flagged (see feedback_source_grep_false_confidence.md).
+      Since OI-773 the families come from assets/fonts/ through `fonts:` in
+      pubspec.yaml, so a weight set with copyWith is the real one, and Gate 37
+      (`scripts/check_no_raw_google_fonts.dart`) hard-fails on any file under
+      lib/ that names the google_fonts package.
 
   - concept: dependency_canonical_http_client
     domain: infrastructure
