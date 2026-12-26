@@ -1000,7 +1000,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
       case 'timed':
         return '${_metaSets()} sets · ${widget.exercise.reps}s · ${widget.exercise.rest} rest';
       case 'cardio':
-        return '${widget.exercise.reps} min · ${widget.exercise.rest} rest';
+        return '${plannedRepsText('cardio', widget.exercise.reps)} · ${widget.exercise.rest} rest';
       case 'distance':
         return '${widget.exercise.reps} · ${widget.exercise.rest} rest';
       case 'bodyweight_reps':

@@ -249,8 +249,10 @@ class WorkoutWriteService {
       // The owner can change an own exercise's type. What stands from earlier
       // that day was right when it was logged, so another type clears nothing
       // of it; only the library's word re-shapes a stored set.
-      final ownTypeChanged = existingMap != null &&
-          existingMap['logging_type'] != resolvedType &&
+      // (A stored row without a type says nothing of a change.)
+      final storedType = existingMap?['logging_type'];
+      final ownTypeChanged = storedType is String &&
+          storedType != resolvedType &&
           libraryLoggingTypeOf(exerciseName) == null &&
           loggingTypeOf(exerciseName) != null;
       final cleanExisting = ownTypeChanged ? existingSets : clean(existingSets);

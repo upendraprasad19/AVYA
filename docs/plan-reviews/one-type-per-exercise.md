@@ -41,3 +41,7 @@ verdict: pending
 | F6: five comments and a rule line | Corrected |
 | F7: two more places judge a type | Written down; both run once, before a restore |
 | F8: a stored template keeps an old own type | Written down |
+
+## Code review (B-pass, 2026-12-26, on 0b2e318d7): 0 P0, 0 P1, 1 P2, 4 P3
+
+`docs/reviews/0b2e318d7-review.md`. A fourth reader of the bare number (Train's preview of another day) corrected, and three screens that said "min min"; a stored row without a type is cleaned as before; five gaps in the tests closed; four sentences corrected. The day's minutes for an own cardio exercise without a time: kept and written down.

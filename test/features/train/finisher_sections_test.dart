@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/home/widgets/day_detail_sheet.dart';
 import 'package:icanbefitter/features/train/providers/preview_plan_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/screens/preview_workout_screen.dart';
@@ -98,6 +99,16 @@ void main() {
       expect(finisherY, lessThan(cooldownY));
       await unmountScreen(tester);
     });
+
+    for (final (reps, line) in [('20-40 min', '20-40 min'), ('10', '10 min')]) {
+      testWidgets('a run planned as "$reps" says its unit once', (tester) async {
+        await pumpScreen(tester, exercises: [
+          ExerciseData(name: 'Rowing Machine', sets: '1', reps: reps, weight: '0kg', rest: '90s', loggingType: 'cardio'),
+        ]);
+        expect(find.textContaining('$line · 90s rest'), findsOneWidget);
+        await unmountScreen(tester);
+      });
+    }
 
     testWidgets('no finisher: no section, the cool-down still shows', (tester) async {
       await pumpScreen(tester, exercises: [exercise(name: 'Bench Press')], seed: (base) {
@@ -231,6 +242,9 @@ void main() {
             'exercises': isOther
                 ? [
                     {'exercise_name': 'Bench Press', 'sets': 3, 'reps': '8'},
+                    {'exercise_name': 'Zottman Run', 'logging_type': 'cardio', 'sets': 3, 'reps': '10', 'rest_seconds': 60},
+                    {'exercise_name': 'Zottman Row', 'logging_type': 'cardio', 'sets': 1, 'reps': '20-40 min', 'rest_seconds': 60},
+                    {'exercise_name': 'Zottman Carry', 'logging_type': 'distance', 'sets': 3, 'reps': '40 meters', 'rest_seconds': 60},
                   ]
                 : <Map<String, dynamic>>[],
             if (isOther) 'finisher': _storedHiit,
@@ -251,6 +265,10 @@ void main() {
       // The week row shows the day's name in capitals.
       await tester.tap(find.text('FINISHER DAY'));
       await tester.pumpAndSettle();
+      // OI-759: a time or a distance is not "10 reps", and says its unit once.
+      for (final line in ['3 sets · 8 reps · 60s rest', '10 min · 60s rest', '20-40 min · 60s rest', '40 meters · 60s rest']) {
+        expect(find.textContaining(line), findsOneWidget, reason: line);
+      }
       final section = find.byKey(const ValueKey('finisher_section'));
       expect(section, findsOneWidget);
       expect(find.descendant(of: section, matching: find.text('FINISHER')), findsOneWidget);
@@ -286,6 +304,46 @@ void main() {
         'cooldown_count': 3,
       });
       expect(find.text('2 warm-up · 3 finisher · 3 cool-down exercises included'), findsOneWidget);
+    });
+
+    testWidgets('a planned time or distance says its unit once', (tester) async {
+      await ensureHive(tester);
+      Map<String, dynamic> ex(String name, String type, String reps) => {'name': name, 'loggingType': type, 'sets': 3, 'reps': reps, 'restSeconds': 60};
+      await pumpPreview(tester, {
+        'name': 'Upper',
+        'focus_text': 'x',
+        'exercises': [
+          ex('A', 'cardio', '20-40 min'), ex('B', 'cardio', '10'), ex('C', 'timed', '30-60 sec'), ex('D', 'timed', '45'), ex('E', 'distance', '40 meters'), ex('F', 'weight_reps', '8-12'),
+        ],
+      });
+      for (final line in ['20-40 min', '10 min', '30-60 sec', '45 sec', '40 meters', '8-12 reps']) {
+        expect(find.textContaining('3 sets · $line · 60s rest'), findsOneWidget, reason: line);
+      }
+    });
+
+    testWidgets('Home\'s day sheet: a planned time says its unit once', (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1024, 2400);
+      addTearDown(tester.view.reset);
+      await ensureHive(tester);
+      Map<String, dynamic> ex(String name, String type, String reps) => {'exercise_name': name, 'logging_type': type, 'sets': 3, 'reps': reps, 'rest_seconds': 60};
+      await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DayDetailSheet(date: DateTime(2031, 3, 5), schedule: {
+                'type': 'workout',
+                'status': 'planned',
+                'workout_name': 'Upper',
+                'exercises': [ex('A', 'cardio', '20-40 min'), ex('B', 'cardio', '10'), ex('C', 'timed', '30-60 sec'), ex('D', 'timed', '45')],
+              }),
+            ),
+          ),
+        ),
+      ));
+      for (final line in ['20-40 MIN', '10 MIN', '3 SETS \u00B7 30-60 SEC', '3 SETS \u00B7 45 SEC']) {
+        expect(find.text('$line \u00B7 60S REST'), findsOneWidget, reason: line);
+      }
     });
 
     testWidgets('a finisher-only day still shows the line', (tester) async {

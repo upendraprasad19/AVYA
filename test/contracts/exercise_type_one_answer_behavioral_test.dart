@@ -19,6 +19,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/custom_exercise_rules.dart' show kCustomExerciseDefaultType;
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
@@ -28,7 +29,7 @@ import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart' show parseTimedDurationSecs;
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
-import 'package:icanbefitter/features/train/services/log_exercise_logic.dart' show plannedRepsText;
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart' show plannedRepsText, plannedTypeAndReps;
 
 import '../helpers/hive_test_setup.dart';
 
@@ -69,6 +70,11 @@ void main() {
     expect(res.success, isTrue);
     return HiveService.instance.workoutBox.get(res.logKey) as Map;
   }
+
+  test('minutes are rounded up; the type of an own exercise without one is a weight', () {
+    expect(plannedTypeAndReps(type: 'cardio', reps: '', seconds: 70).reps, '2');
+    expect(kCustomExerciseDefaultType, 'weight_reps');
+  });
 
   test('a planned time says its unit, once', () {
     expect(plannedRepsText('timed', '45'), '45 sec');
@@ -154,6 +160,8 @@ void main() {
       'Cycling (Stationary)': ('cardio', '10'),
     });
 
+    expect([for (final r in stored) if (r.containsKey('time_secs')) r], isEmpty, reason: 'nobody reads it');
+
     final rows = await scheduled(const [], id: made.single.id);
     expect([for (final r in rows) r['logging_type']], [for (final r in stored) r['logging_type'] ?? 'weight_reps']);
     final plank = rows.singleWhere((r) => r['exercise_name'] == 'Plank');
@@ -205,11 +213,34 @@ void main() {
       expect((plank['sets'] as List).cast<Map>().first['weight_kg'], 0);
     });
 
+    test('a stored row without a type, or of a name nobody knows, is cleaned as before', () async {
+      final key = WorkoutWriteService.exlogKey(day, 'Rope Pull');
+      Future<Map> second() async {
+        await HiveService.instance.workoutBox.put(key, {
+          'type': 'exercise_log', 'exercise_name': 'Rope Pull', 'date': istDateStr(day),
+          'sets': [{'weight_kg': 0, 'reps': 9, 'duration_sec': 9}],
+        });
+        return logged('Rope Pull', ExerciseSet(weightKg: 0, reps: 7), source: WriteSource.aiCoach);
+      }
+
+      await own('Rope Pull', 'bodyweight_reps');
+      final row = await second();
+      expect(row['logging_type'], 'bodyweight_reps');
+      expect([for (final s in (row['sets'] as List).cast<Map>()) (s['reps'], s['duration_sec'] ?? 0)], [(9, 0), (7, 0)]);
+      await HiveService.instance.customBox.clear();
+      await logged('Nobody Lift', ExerciseSet(weightKg: 20, reps: 5));
+      final other = HiveService.instance.workoutBox.get(WorkoutWriteService.exlogKey(day, 'Nobody Lift')) as Map;
+      expect((other['logging_type'], ((other['sets'] as List).single as Map)['weight_kg']), ('weight_reps', 20));
+    });
+
     test('the library first; a row that is no own exercise, or has no type, does not count', () async {
       await own('Plank', 'weight_reps');
       expect(WorkoutWriteService.loggingTypeOf('Plank'), 'timed');
       await own('Oats', 'cardio', key: 'custom_food_1', rowType: 'food');
       expect(WorkoutWriteService.loggingTypeOf('Oats'), isNull);
+      // As a restore from the cloud writes it: known by its key alone.
+      await own('Cloud Row', 'cardio', key: 'custom_exercise_7', rowType: null);
+      expect(WorkoutWriteService.loggingTypeOf('Cloud Row'), 'cardio');
       await own('Old Hold', '', key: 'custom_exercise_5');
       await own('Old Hold', 'timed', key: 'custom_exercise_6');
       expect(WorkoutWriteService.loggingTypeOf('old hold'), 'timed');
