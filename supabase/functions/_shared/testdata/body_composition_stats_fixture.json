@@ -1,0 +1,117 @@
+{
+ "_doc": "OI-614: a profile, the request stats the app sends for it on `today` (bodyCompositionStatsOf) and the sentence the server prompts with for that request (bodyStatsLine). Read by test/contracts/body_composition_stats_parity_test.dart and _shared/body_stats_line_test.ts.",
+ "today": "2026-12-17",
+ "cases": [
+  {
+   "name": "a full profile whose birthday is later this year: one year younger than the year difference",
+   "profile": {
+    "current_weight_kg": 72.5,
+    "height_cm": 178,
+    "gender": "male",
+    "date_of_birth": "1995-12-25"
+   },
+   "expected_body": {
+    "weight_kg": 72.5,
+    "height_cm": 178,
+    "gender": "male",
+    "age": 30
+   },
+   "expected_stats_line": "User stats: male, 30 years old, 178 cm tall, 72.5 kg."
+  },
+  {
+   "name": "the birthday is today",
+   "profile": {
+    "current_weight_kg": 60,
+    "height_cm": 162.5,
+    "gender": "female",
+    "date_of_birth": "2000-12-17"
+   },
+   "expected_body": {
+    "weight_kg": 60,
+    "height_cm": 162.5,
+    "gender": "female",
+    "age": 26
+   },
+   "expected_stats_line": "User stats: female, 26 years old, 162.5 cm tall, 60 kg."
+  },
+  {
+   "name": "a date of birth stored with a time part",
+   "profile": {
+    "current_weight_kg": 80,
+    "height_cm": 180,
+    "gender": "male",
+    "date_of_birth": "1990-06-15T00:00:00.000"
+   },
+   "expected_body": {
+    "weight_kg": 80,
+    "height_cm": 180,
+    "gender": "male",
+    "age": 36
+   },
+   "expected_stats_line": "User stats: male, 36 years old, 180 cm tall, 80 kg."
+  },
+  {
+   "name": "an empty profile: nothing is sent, nothing is invented",
+   "profile": {},
+   "expected_body": {},
+   "expected_stats_line": "User stats: unspecified, unknown years old, unknown cm tall, unknown kg."
+  },
+  {
+   "name": "a zero weight, a negative height and a blank gender are not stats",
+   "profile": {
+    "current_weight_kg": 0,
+    "height_cm": -170,
+    "gender": "   ",
+    "date_of_birth": "1992-03-01"
+   },
+   "expected_body": {
+    "age": 34
+   },
+   "expected_stats_line": "User stats: unspecified, 34 years old, unknown cm tall, unknown kg."
+  },
+  {
+   "name": "an implausible or unreadable date of birth gives no age",
+   "profile": {
+    "current_weight_kg": 70,
+    "height_cm": 170,
+    "gender": "male",
+    "date_of_birth": "1800-01-01"
+   },
+   "expected_body": {
+    "weight_kg": 70,
+    "height_cm": 170,
+    "gender": "male"
+   },
+   "expected_stats_line": "User stats: male, unknown years old, 170 cm tall, 70 kg."
+  },
+  {
+   "name": "a number stored as text is not a measurement",
+   "profile": {
+    "current_weight_kg": "70",
+    "height_cm": "170",
+    "gender": "male",
+    "date_of_birth": "not a date"
+   },
+   "expected_body": {
+    "gender": "male"
+   },
+   "expected_stats_line": "User stats: male, unknown years old, unknown cm tall, unknown kg."
+  },
+  {
+   "name": "a gender stored with outer spaces is sent trimmed",
+   "profile": {
+    "current_weight_kg": 65,
+    "height_cm": 168,
+    "gender": "  female ",
+    "date_of_birth": "1998-01-10"
+   },
+   "expected_body": {
+    "weight_kg": 65,
+    "height_cm": 168,
+    "gender": "female",
+    "age": 28
+   },
+   "expected_stats_line": "User stats: female, 28 years old, 168 cm tall, 65 kg."
+  }
+ ]
+}

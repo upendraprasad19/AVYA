@@ -1,0 +1,33 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/water_target_service.dart';
+import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/typography.dart';
+
+import '../providers/nutrition_provider.dart';
+
+/// Why today's water target is what it is, under the water bar of the hydration
+/// card and the LOG WATER sheet. Nothing on a day the plan says nothing about,
+/// or with the user's own target.
+class WaterDayLine extends ConsumerWidget {
+  const WaterDayLine({super.key});
+
+  static const String training = 'Training day: '
+      '${WaterTargetService.trainingDayMl} ml more than a rest day.';
+  static const String rest = 'Rest day: '
+      '${WaterTargetService.trainingDayMl} ml less than a training day.';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(waterTodayProvider.select((w) => w.training));
+    if (today == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
+        today ? training : rest,
+        key: const Key('water_day_line'),
+        style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
+      ),
+    );
+  }
+}

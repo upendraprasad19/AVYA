@@ -1,0 +1,627 @@
+{
+ "_comment": "OI-538 Landing 4a. Shared by _shared/strip_day_test.ts and test/contracts/server_push_day_rules_parity_test.dart (TZ=Asia/Kolkata). cases: a stored schedule row on `date`, read on the IST day `today`; `shown_status` is the status of the row the app's getScheduleForDate returns (null = no row; \"(absent)\" = the row has no status), `status` is calendarDayStatusOf. parses: Dart DateTime.tryParse then istDateStr (null = tryParse null).",
+ "today": "2026-12-02",
+ "cases": [
+  {
+   "name": "planned workout today",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "planned",
+   "shown_status": "planned"
+  },
+  {
+   "name": "planned workout past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "workout",
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "missed",
+   "shown_status": "planned"
+  },
+  {
+   "name": "planned workout future",
+   "date": "2026-12-04",
+   "row": {
+    "type": "workout",
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "planned",
+   "shown_status": "planned"
+  },
+  {
+   "name": "completed past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "2026-11-30T19:05:00.000",
+    "workout_name": "Push Day"
+   },
+   "status": "completed",
+   "shown_status": "completed"
+  },
+  {
+   "name": "rest row past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "rest",
+    "status": "rest",
+    "workout_name": "Push Day"
+   },
+   "status": "rest",
+   "shown_status": "rest"
+  },
+  {
+   "name": "rest type planned status today",
+   "date": "2026-12-02",
+   "row": {
+    "type": "rest",
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "rest",
+   "shown_status": "planned"
+  },
+  {
+   "name": "moved today",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "moved",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": null
+  },
+  {
+   "name": "dropped past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "workout",
+    "status": "dropped",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": null
+  },
+  {
+   "name": "moved past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "workout",
+    "status": "moved",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": null
+  },
+  {
+   "name": "pending today",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "pending",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": "pending"
+  },
+  {
+   "name": "pending past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "workout",
+    "status": "pending",
+    "workout_name": "Push Day"
+   },
+   "status": "missed",
+   "shown_status": "pending"
+  },
+  {
+   "name": "skipped past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "workout",
+    "status": "skipped",
+    "workout_name": "Push Day"
+   },
+   "status": "missed",
+   "shown_status": "skipped"
+  },
+  {
+   "name": "skipped future",
+   "date": "2026-12-04",
+   "row": {
+    "type": "workout",
+    "status": "skipped",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": "skipped"
+  },
+  {
+   "name": "leftover paused past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "workout",
+    "status": "paused",
+    "workout_name": "Push Day"
+   },
+   "status": "missed",
+   "shown_status": "paused"
+  },
+  {
+   "name": "leftover paused today",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "paused",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": "paused"
+  },
+  {
+   "name": "custom_template planned today",
+   "date": "2026-12-02",
+   "row": {
+    "type": "custom_template",
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "planned",
+   "shown_status": "planned"
+  },
+  {
+   "name": "custom_template planned past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "custom_template",
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "missed",
+   "shown_status": "planned"
+  },
+  {
+   "name": "logged planned today",
+   "date": "2026-12-02",
+   "row": {
+    "type": "logged",
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": "planned"
+  },
+  {
+   "name": "logged planned past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "logged",
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": "planned"
+  },
+  {
+   "name": "logged completed past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "logged",
+    "status": "completed",
+    "workout_name": "Push Day"
+   },
+   "status": "completed",
+   "shown_status": "completed"
+  },
+  {
+   "name": "off planned past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "off",
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": "planned"
+  },
+  {
+   "name": "off rest past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "off",
+    "status": "rest",
+    "workout_name": "Push Day"
+   },
+   "status": "rest",
+   "shown_status": "rest"
+  },
+  {
+   "name": "REST planned past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "REST",
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": "planned"
+  },
+  {
+   "name": "rest hybrid past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "workout",
+    "status": "rest",
+    "workout_name": "Push Day"
+   },
+   "status": "rest",
+   "shown_status": "rest"
+  },
+  {
+   "name": "rest hybrid today",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "rest",
+    "workout_name": "Push Day"
+   },
+   "status": "rest",
+   "shown_status": "rest"
+  },
+  {
+   "name": "completed rest type past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "rest",
+    "status": "completed",
+    "workout_name": "Push Day"
+   },
+   "status": "completed",
+   "shown_status": "completed"
+  },
+  {
+   "name": "early: offset-less text, future row",
+   "date": "2026-12-04",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "2026-12-02T10:00:00.000",
+    "workout_name": "Push Day"
+   },
+   "status": "planned",
+   "shown_status": "planned"
+  },
+  {
+   "name": "early: Z, IST previous day",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "2026-12-01T18:00:00Z",
+    "workout_name": "Push Day"
+   },
+   "status": "planned",
+   "shown_status": "planned"
+  },
+  {
+   "name": "early: Z, IST same day",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "2026-12-01T18:30:00Z",
+    "workout_name": "Push Day"
+   },
+   "status": "completed",
+   "shown_status": "completed"
+  },
+  {
+   "name": "early: +05:30 previous day",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "2026-12-01T23:00:00+05:30",
+    "workout_name": "Push Day"
+   },
+   "status": "planned",
+   "shown_status": "planned"
+  },
+  {
+   "name": "early: date-only previous day",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "2026-12-01",
+    "workout_name": "Push Day"
+   },
+   "status": "planned",
+   "shown_status": "planned"
+  },
+  {
+   "name": "completed_at null",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": null,
+    "workout_name": "Push Day"
+   },
+   "status": "completed",
+   "shown_status": "completed"
+  },
+  {
+   "name": "completed_at absent",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "workout_name": "Push Day"
+   },
+   "status": "completed",
+   "shown_status": "completed"
+  },
+  {
+   "name": "completed_at unparseable",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "yesterday",
+    "workout_name": "Push Day"
+   },
+   "status": "completed",
+   "shown_status": "completed"
+  },
+  {
+   "name": "completed_at impossible date rolls over",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "2026-02-30T10:00:00",
+    "workout_name": "Push Day"
+   },
+   "status": "planned",
+   "shown_status": "planned"
+  },
+  {
+   "name": "early on a past row reads missed",
+   "date": "2026-11-30",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "2026-11-29T09:00:00",
+    "workout_name": "Push Day"
+   },
+   "status": "missed",
+   "shown_status": "planned"
+  },
+  {
+   "name": "completed on its own day, future row",
+   "date": "2026-12-04",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "2026-12-04T09:00:00",
+    "workout_name": "Push Day"
+   },
+   "status": "completed",
+   "shown_status": "completed"
+  },
+  {
+   "name": "completed after its day is not demoted",
+   "date": "2026-12-04",
+   "row": {
+    "type": "workout",
+    "status": "completed",
+    "completed_at": "2026-12-05T09:00:00",
+    "workout_name": "Push Day"
+   },
+   "status": "completed",
+   "shown_status": "completed"
+  },
+  {
+   "name": "absent type, planned today",
+   "date": "2026-12-02",
+   "row": {
+    "status": "planned",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": "planned"
+  },
+  {
+   "name": "absent status, workout past",
+   "date": "2026-11-30",
+   "row": {
+    "type": "workout",
+    "workout_name": "Push Day"
+   },
+   "status": "missed",
+   "shown_status": "(absent)"
+  },
+  {
+   "name": "absent status, workout today",
+   "date": "2026-12-02",
+   "row": {
+    "type": "workout",
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": "(absent)"
+  },
+  {
+   "name": "absent type and status past",
+   "date": "2026-11-30",
+   "row": {
+    "workout_name": "Push Day"
+   },
+   "status": "none",
+   "shown_status": "(absent)"
+  },
+  {
+   "name": "no row past",
+   "date": "2026-11-30",
+   "row": null,
+   "status": "none",
+   "shown_status": null
+  },
+  {
+   "name": "no row today",
+   "date": "2026-12-02",
+   "row": null,
+   "status": "none",
+   "shown_status": null
+  }
+ ],
+ "parses": [
+  {
+   "text": "2026-12-01T18:00:00Z",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T18:30:00Z",
+   "ist_date": "2026-12-02"
+  },
+  {
+   "text": "2026-12-01T18:29:59.9999999Z",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T18:00:00z",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01 18:00:00Z",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T18:00:00 Z",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T23:00:00+05:30",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T20:00:00-05:00",
+   "ist_date": "2026-12-02"
+  },
+  {
+   "text": "2026-12-01T20:00:00+0530",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T20:00:00+05",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T05:00:00+24:00",
+   "ist_date": "2026-11-30"
+  },
+  {
+   "text": "2026-12-01T23:00:00",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T23:59:59.999",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "20261201",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "20261201T235959",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T24:00:00",
+   "ist_date": "2026-12-02"
+  },
+  {
+   "text": "2026-02-30T10:00:00",
+   "ist_date": "2026-03-02"
+  },
+  {
+   "text": "2026-13-01",
+   "ist_date": "2027-01-01"
+  },
+  {
+   "text": "2026-12-01T10:61",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T10",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "+2026-12-01",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "2026-12-01T10:00:00,5Z",
+   "ist_date": "2026-12-01"
+  },
+  {
+   "text": "yesterday",
+   "ist_date": null
+  },
+  {
+   "text": "",
+   "ist_date": null
+  },
+  {
+   "text": "2026-12-1",
+   "ist_date": null
+  },
+  {
+   "text": "2026-12-01T10:00:00.000Z ",
+   "ist_date": null
+  },
+  {
+   "text": "2026-12-01t10:00:00",
+   "ist_date": null
+  },
+  {
+   "text": "+012026-12-01",
+   "ist_date": "12026-12-01"
+  },
+  {
+   "text": "-002026-12-01",
+   "ist_date": "-2026-12-01"
+  },
+  {
+   "text": "2026-00-10",
+   "ist_date": "2025-12-10"
+  },
+  {
+   "text": "2026-12-00",
+   "ist_date": "2026-11-30"
+  },
+  {
+   "text": "2026-12-01T00:10:00+05:45",
+   "ist_date": "2026-11-30"
+  },
+  {
+   "text": "2026-12-01T15:10:00-03:30",
+   "ist_date": "2026-12-02"
+  }
+ ]
+}

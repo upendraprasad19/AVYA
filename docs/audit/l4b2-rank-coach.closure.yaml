@@ -1,0 +1,69 @@
+# Closure ledger - OI-538 Landing 4b-ii-a (the coach is told the next rank the app shows), PR 397.
+# Gate 40. One terminal_state per item; no deferred key. Plan defect R7 of section 4b (the rest of 4b belongs to 4b-i,
+# merged, and 4b-ii-b, its own branch and ledger) and the B-pass findings (docs/reviews/l4b2-rank-coach-bpass.md:
+# seats A and B on 43f4ab81). Mutants: diagnose 4b2a7c.
+
+batch: l4b2-rank-coach
+plan_review_record: docs/plan-reviews/l4b2-rank-coach.md
+total_findings: 12
+closed_count: 12
+
+findings:
+  - id: R7-SNAPSHOT-NEXT-RANK
+    title: "the snapshot's next_rank / eta_next_promotion were a second derivation of the rank chip (cadence ETAs, no gap / completion / deployments, data-window weeks)"
+    terminal_state: closed_in_commit
+    commit: "3d3788fa"
+    verification: "both keys from one RankService.nextRankView; the chip's nextRankEta; the rule's _unmetGates; test/rank_service/next_rank_view_test.dart (chip-equality property grid), test/ai_coach/snapshot_keys_test.dart"
+  - id: R7-TOTAL-WORKOUTS-WLOG-COUNT
+    title: "current_rank.total_workouts counted wlog_ keys, not the rank rule's count"
+    terminal_state: closed_in_commit
+    commit: "3d3788fa"
+    verification: "totalWorkoutsDone(); snapshot_keys_test seeds two wlog_ decoys and total_workouts_done 5, both rank keys read 5"
+  - id: BP-A1-PROMOTION-LAZY-READ-UNPINNED
+    title: "the promotion walk's stop before the completion read had no reddening test"
+    terminal_state: closed_in_commit
+    commit: "54ff3110"
+    verification: "testQualifiedRankCode with MCPO's gap open and a counting throwing read: CPO, 0 calls; _qualifies firstOnly false is red"
+  - id: BP-A2-TOLERANT-COUNT-UNSTATED
+    title: "the promotion's count read became tolerant without a statement"
+    terminal_state: closed_in_commit
+    commit: "54ff3110"
+    notes: "stated in diagnose 4b2a7c, Build deviations; no real rung sets totalWorkoutsAtLeast"
+  - id: BP-A3-ORDER-WORDING
+    title: "_unmetGates doc and the fixture comment gave a different order from the code"
+    terminal_state: closed_in_commit
+    commit: "54ff3110"
+    notes: "weeks at the first of its two checks that fails"
+  - id: BP-A4-TELEMETRY-VOLUME
+    title: "a failing completion scan records one non-fatal per coach message"
+    terminal_state: verified_clean
+    evidence: "sink-handled (unawaited recordNonFatal); volume only, accepted in the review file"
+  - id: BP-B1-SD1-REQUIREMENTS
+    title: "SD1's requirements / remaining unasserted"
+    terminal_state: closed_in_commit
+    commit: "54ff3110"
+    verification: "snapshot_keys_test asserts {streak_days: 7, weeks: 1}; the weeks clause at > 1 is red"
+  - id: BP-B2-DISPLAY
+    title: "next_rank.display unasserted"
+    terminal_state: closed_in_commit
+    commit: "54ff3110"
+    verification: "SD1 and PO display asserted; display as the code is red"
+  - id: BP-B3-KEPT-SET-WORST-CASE
+    title: "the kept set reached 7,555 chars with the rank keys at their largest, over Landing 3a's 7,500 bar"
+    terminal_state: closed_in_commit
+    commit: "54ff3110"
+    verification: "capKeptSessionExercises (3a's size rule at build time); coach_snapshot_schedule_as_shown_behavioral_test measures every current rank (worst 7,498) and asserts the rule fires and never fires on a light week; 3 mutants red"
+  - id: BP-B4-DATA-WINDOW-CITES
+    title: "three snapshot_contract writer_lines pointed at a comment (pre-existing on main)"
+    terminal_state: closed_in_commit
+    commit: "54ff3110"
+    notes: "re-derived to the real writes; check_snapshot_contract passes"
+  - id: BP-B5-NEVER-DROP-COMMENT
+    title: "ai_service.dart never-drop comment missed eta_next_promotion"
+    terminal_state: closed_in_commit
+    commit: "54ff3110"
+    notes: "comment names the key"
+  - id: BP-B6-FOLDED-NOT-READY-KEY
+    title: "next_rank alone no longer carries the not-ready caveat"
+    terminal_state: verified_clean
+    evidence: "every fact is in the kept eta_next_promotion; stated in diagnose 4b2a7c; the 4b-ii-b manual reads it first"

@@ -1,0 +1,251 @@
+# Closure ledger - OI-538 Landing 4a (B-pass three seats + delta, hermes four seats + three delta seats), PR 386.
+# Gate 40. One terminal_state per finding; no deferred key. Review files: docs/reviews/l4a-push-day-rules-bpass.md,
+# docs/audit/2026-12-01-hermes-l4a-push-day-rules.md; mutants in diagnose 85e99f.
+
+batch: l4a-push-day-rules
+plan_review_record: docs/plan-reviews/l4a-push-day-rules.md
+total_findings: 50
+closed_count: 50
+
+findings:
+  - id: BP-C1-CONTAINS-ARRAY-WIRE
+    title: "the 9 pm list read sent a JS array as a jsonb containment filter (22P02)"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "wire test drives the real supabase-js builder; array mutant red"
+  - id: BP-C2-EARLY-RETURN-ROWS
+    title: "the cron rows of the early returns were untested; two responses lacked dry_run"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "logCronEnd seam; every return path asserts its row; mutants red"
+  - id: BP-C3-EMPTY-ALARM-CLAUSE
+    title: "scheduleRowsEmpty's readable.length > 0 clause untested"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "all-unreadable case; mutant red"
+  - id: BP-C4-PREF-DEDUP-GATES
+    title: "preference, degraded-read and dedup gates had no behavioural test"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "four tests; four mutants red"
+  - id: BP-C5-MONDAY-ORACLE
+    title: "the expected Monday came from the handler's own helper"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "todayIST seam, oracle istMondayDateStr; mutant red"
+  - id: BP-C6-SATURDAY-GATE
+    title: "i-see-you's Saturday gate was source-pinned only"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "saturday.ts + saturday_test.ts; three mutants red"
+  - id: BP-C7-TODAY-AT-LOAD
+    title: "test TODAY computed at module load"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "mkDeps pins todayIST to the suite's TODAY"
+  - id: BP-A1-PRESENCE-PINS-LOOSE
+    title: "SECURITY DEFINER and > 100 pins matched other text"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "anchored pins; mutants red"
+  - id: BP-A2-NON-ARRAY-PAGE
+    title: "the non-array page test was green for the wrong reason"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "string page cases; guard mutant red"
+  - id: BP-A3-SQL-EDGE-MUTANTS
+    title: "week_start <= p_to and kv.d >= 1 mutants survived"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "cases C13 + day-00; M18, M19 red"
+  - id: BP-A4-NULL-OFFSET
+    title: "the null-offset guard had no case"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "C14; M20 red"
+  - id: BP-A5-TOTAL-ORDER
+    title: "ORDER BY was not total with overlapping listed weeks"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "ORDER BY user_id, day, week_start; C15; M21 red"
+  - id: BP-A6-PAGE-SNAPSHOT
+    title: "a page cut by a lower db-max-rows; paging is not one snapshot"
+    terminal_state: verified_clean
+    evidence: "max-rows is 1000; a write between pages can only drop a row (quieter); stated in the diagnose; the loader now stops only on an empty page"
+  - id: BP-A7-NON-STRING-VALUE
+    title: "->> turns a non-string JSON value into text"
+    terminal_state: verified_clean
+    evidence: "every app writer stores these keys as strings; stated in the diagnose"
+  - id: BP-B1-COMPLETED-EARLY-TODAY
+    title: "a completed-early today let the push quote N while Home showed N+1"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "today rule in streakIsCurrent; fixture on both sides; three mutants red"
+  - id: BP-B2-BOOKKEEPING-LAG
+    title: "current_streak_days is written only once the restore settles"
+    terminal_state: verified_clean
+    evidence: "not visible in these rows; the next app open rewrites it; stated in streak_fresh.ts and the diagnose"
+  - id: BP-B3-PARSE-FIXTURE
+    title: "the parse fixture lacked wide and signed years, 00 fields and minute offsets"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "six cases confirmed by the app's own parser; three mutants red"
+  - id: BP-B4-PAUSED-ROW
+    title: "no leftover paused row case"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "case on both sides; mutant red"
+  - id: BP-B5-UNREACHABLE-SHAPES
+    title: "a non-string completed_at; the JS range edge"
+    terminal_state: verified_clean
+    evidence: "unreachable: the app throws first; stated"
+  - id: BP-B6-FREEZE-REFILL
+    title: "freeze refills can also move the walk"
+    terminal_state: verified_clean
+    evidence: "stated in the diagnose with the freeze-cutoff residual"
+  - id: BP-D-DELTA-TEST-GAPS
+    title: "the B-pass delta seat's five surviving mutants (three P2, two P3 test gaps)"
+    terminal_state: closed_in_commit
+    commit: "16fad747"
+    verification: "each gap got a test; the five mutants are now red (docs/reviews/l4a-push-day-rules-bpass.md)"
+  - id: H-A1-ONE-USER-STALLS-READ
+    title: "one account's stored days value could stall the read for everyone"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "migration 196 direct lookup + two size bounds; V2 cases; W1, W25 KILLED"
+  - id: H-A2-DRY-RUN-FAILS-OPEN
+    title: "a malformed dry-run body became a real run"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "cron_run_body.ts; 400 + failed row; body-check mutants red (9 SG, 1 WWC, 4 parser)"
+  - id: H-A3-ACL-MUTANTS
+    title: "no mutant for the search path or revokes"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "v2 mutants W12, W13, W14, W16 KILLED"
+  - id: H-A4-194-DRAFT-HEADER
+    title: "194's header still says DRAFT"
+    terminal_state: verified_clean
+    evidence: "an applied file is immutable; stated in the diagnose (H-7) and the contract test header"
+  - id: H-B1-GHOST-TEMPLATE-DAY
+    title: "a soft-deleted template's day read planned on the server"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "template_id from 196 + isGhostDay; ghost-veto mutant red (3 + 1)"
+  - id: H-B2-STALE-DRAFT-TEXT
+    title: "test and script described the draft"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "the contract test reads 196 only; the script defaults to the 196 file"
+  - id: H-B3-ROLLBACK-OBSERVABILITY
+    title: "a rollback would leave handlers logging success"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "H-5: a failed read ends the row failed; always-success mutant red"
+  - id: H-B4-PIN-COVERAGE
+    title: "unpinned guards in the SQL"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "the re-created function group pins them (8 tests)"
+  - id: H-B5-PAGING-RECORD
+    title: "paging across calls is not one snapshot"
+    terminal_state: verified_clean
+    evidence: "stated in the diagnose: a skip is quieter, a repeat harmless"
+  - id: H-C1-WEEK-ROW-LAGS-COMPLETION
+    title: "the 8 pm push was near-inert: the week row lags markCompleted"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "H-1 lastDayCompletedInCloud; flag mutants red (2, 1, 1)"
+  - id: H-C2-DELETE-UNSCHEDULE-LAG
+    title: "a delete or unschedule after a plan push leaves the day in the week row"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "delete: the ghost veto; unschedule / assign: a stated residual with preconditions (plan review round 1 F14)"
+  - id: H-C3-DRY-RUN-PARSE
+    title: "the dry-run parse failed open"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "same fix as H-A2"
+  - id: H-C4-194-DRAFT-HEADER
+    title: "194's DRAFT header"
+    terminal_state: verified_clean
+    evidence: "same as H-A4"
+  - id: H-C5-TIERS-CLAIMED-EARLY
+    title: "diagnose tiers 6 / 7 claimed work not done"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "marked PENDING until the deploy"
+  - id: H-D1-FAILED-READ-SUCCESS-ROW
+    title: "a failed or empty read ended the cron row success"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "H-5; all-failed and threshold mutants red"
+  - id: H-D2-SCALE-SEQUENTIAL-CALLS
+    title: "sequential calls; one failed chunk zeroed the run"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "H-6 pool of 4, retry once, call cap; mutants red"
+  - id: H-D3-SQL-COST-AND-SHORT-PAGE
+    title: "SQL cost, one global from, a short page ended the loop"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "196 lookups; a from per chunk; advance by rows received; mutants red"
+  - id: H-D4-ERROR-LOGGING
+    title: "the RPC error discarded; per-user log lines"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "the loader logs the error code only (message-logged mutant red); the per-user lines are the codebase's convention in ten functions' own logs and this batch adds none"
+  - id: HD-A1-8PM-RESIDUAL
+    title: "the 8 pm share of the lag residual was unrecorded"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "recorded after verifying all three assignTemplateToDate callers refuse a past day"
+  - id: HD-B1-CASE-ORDER
+    title: "size bounds came after jsonb_typeof"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "CASE form; pinned by source (cost only, no row change)"
+  - id: HD-B2-CROSS-USER-LEG
+    title: "the cross-user guard had one unpinned leg"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "redundant ANY; pins; V7; W26, W27 KILLED"
+  - id: HD-B3-HIT-MATERIALIZED
+    title: "the lookup recomputed per ->>"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "hit AS MATERIALIZED, pinned"
+  - id: HD-B4-KEY-SET-RANGE
+    title: "the key-set claim fails past year 9999"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "the header states the range"
+  - id: HD-B5-HEADER-TRANSACTION
+    title: "the header did not say one transaction or the sign-off"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "both stated in the header"
+  - id: HD-C1-VETO-RETRY
+    title: "the veto read had no retry"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "retry once; test; no-retry mutant red"
+  - id: HD-C2-EMPTY-ALARM-ASYMMETRY
+    title: "the empty-read alarms are asymmetric"
+    terminal_state: verified_clean
+    evidence: "deliberate, recorded in the diagnose (8 pm summary only; 9 pm threshold; nobody listed is not an alarm)"
+  - id: HD-C3-PREFS-SUCCESS
+    title: "a degraded preference read ended success"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "prefs_read_failed ends the row failed; test"
+  - id: HD-C4-DELETED-READ-UNBOUNDED
+    title: "the deleted-template read was unbounded per user"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: ".in(id, ids), skipped when none; unfiltered mutant red"
+  - id: HD-C5-NULL-REJECTION
+    title: "a worker rejecting with null read as success"
+    terminal_state: closed_in_commit
+    commit: "the 4a hermes-folds commit (adds supabase/migrations/196_schedule_day_rows_v2.sql)"
+    verification: "separate failure flag; throwNull test"
