@@ -1825,5 +1825,14 @@
     "diagnose": "c752d4",
     "slug": "account_delete_with_meals",
     "note": "OI-752 (founder go in chat 2026-12-26, \"Ok\" to the question that names the change and the three test accounts). Two CREATE OR REPLACE FUNCTION: nutrition_log_items_rev_trg and nutrition_logs_tombstone_trg return at once for the role supabase_auth_admin; the guard on the trigger depth goes. No table, row, right, policy or trigger touched. Reviewed as the draft (two plan reviews, docs/reviews/540eeef72-review.md), moved byte for byte. Live read before: both md5 of migration 181. Applied via MCP apply_migration (schema_migrations version 20261226012507, stored statement 6107 bytes, md5 a800d3ec01ca62f205016bfb944a46fb equal to the file). Live read after: both md5 as in the plan, everything else unchanged. Then a meal deleted over the interface left its marker, and three test accounts with meals deleted themselves through delete-account: 200 each, no row left. Rollback: inline."
+  },
+  {
+    "migration": "226",
+    "applied_at": "2026-12-26T18:51:25+05:30",
+    "hash": "sha256:31acec7792274ad4f6e6e2e276ffde7fb61283d6bb46bb450f8b084d88f1ca88",
+    "applier": "claude-via-node-api",
+    "diagnose": "a61f0c",
+    "slug": "reseed_exercise_library",
+    "note": "Library v33 (OI-766, founder go in chat 2026-12-26, \"Ok\" to the question that names the migration, the seven texts and the table): re-seed UPSERT of the 872 active exercise_library rows; default_reps of seven rows changes, no row is added or removed. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 176, 183 and 191). Rehearsed on a local table filled by 191: seven rows change, the seven rollback lines bring it back. Live read right before: three checksums over the 19 written columns of the 872 rows equal to that local table (no drift). Live read after: equal to the local table filled by 226; the checksum over all 936 rows without default_reps is unchanged (978cc883fd7af76a4f8ea9af4fe282b6). Applied before the merge, because the contract tests compare the library with the newest seed. Rollback: the seven inline UPDATEs in the file."
   }
 ]

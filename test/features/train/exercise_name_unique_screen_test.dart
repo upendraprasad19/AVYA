@@ -231,6 +231,36 @@ void main() {
       expect(_inSheet(find.text(_ownApostrophe)), findsOneWidget);
     });
 
+    testWidgets('a hold from the list comes in seconds, a rep row keeps its text (OI-766)', (tester) async {
+      await ensureHive(tester);
+      await tester.runAsync(() => HiveService.instance.customBox.clear());
+      final h = await pumpScreen(tester, exercises: [exercise(name: _bench)], libraryRows: [
+        ..._library,
+        {..._lib('E55', 'Dead Bug'), 'logging_type': 'timed', 'default_reps': '30-60 sec each'},
+        {..._lib('E67', 'Mountain Climber'), 'logging_type': 'bodyweight_reps', 'default_reps': '20-30'},
+        {..._lib('E68', 'Shadow Boxing'), 'logging_type': 'timed', 'default_reps': '3 min rounds'},
+        // An own hold carries its seconds in a field of their own; a number where a text belongs is no crash.
+        {..._lib('E69', 'My Own Hold'), 'logging_type': 'timed', 'default_reps': '10', 'default_duration_seconds': 75},
+        {..._lib('E70', 'Odd Row Hold'), 'logging_type': 'timed', 'default_reps': 20},
+      ]);
+      for (final name in ['Dead Bug', 'Mountain Climber', 'Shadow Boxing', 'My Own Hold', 'Odd Row Hold']) {
+        await _openAddPicker(tester);
+        await tester.enterText(_inSheet(find.byType(TextField)).first, name);
+        await _settle(tester);
+        await tester.tap(_inSheet(find.text(name)).last);
+        await _settle(tester);
+      }
+      expect({for (final e in h.state.exercises.skip(1)) e.name: e.reps}, {
+        'Dead Bug': '45',
+        'Mountain Climber': '20-30',
+        'Shadow Boxing': '180',
+        'My Own Hold': '75',
+        'Odd Row Hold': '30',
+      });
+      expect(find.textContaining('45s ·', findRichText: true, skipOffstage: false), findsWidgets);
+      expect(find.textContaining('eachs', findRichText: true, skipOffstage: false), findsNothing);
+    });
+
     testWidgets('a new name still adds and closes the sheet', (tester) async {
       final h = await _pump(tester, [_bench]);
       await _openAddPicker(tester);

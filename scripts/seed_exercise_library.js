@@ -24,7 +24,8 @@
 // and no row added or removed; the Library Batch S1b-2 seed re-seeds the 871 of library v23, inserts the nine loaded
 // versions N14 to N22 and changes suitable_for on E010 / E045 (scripts/data/library_s1b2_suitable_for.json); the OI-523 seed re-seeds
 // the 870 of library v28 with ONE changed row (G3470 Forward Lunge loses its alias "Reverse Lunge",
-// scripts/data/library_v28_lunge_alias.json) and no row added or removed.
+// scripts/data/library_v28_lunge_alias.json) and no row added or removed; the OI-766 seed re-seeds the 872 of library v33 with
+// SEVEN changed texts (default_reps, scripts/data/library_v33_default_reps.json) and no row added or removed.
 // Rewriting 074 in place would have made the applied ledger describe a file that no
 // longer matches what ran.
 // Idempotent: uses ON CONFLICT (id) DO UPDATE so re-runs are safe.
@@ -46,42 +47,37 @@ const LEDGER_PATH = path.join(ROOT, 'backups', 'applied_migrations.json');
 // What the generated file says about itself. Edit this block for the next batch. The header text below is derived from it,
 // from the kept-row records and from the removals file.
 const BATCH = {
-  label: 'library v30, OI-443',
-  diagnose: '2026-11-28-media-two-new-two-retag-c41a7e',
+  label: 'library v33, OI-766',
+  diagnose: '2026-12-26-library-text-not-in-its-unit-a61f0c',
   // Rows the Batch C1 importer wrote carry this `source` literal: the C1 rows, the four Batch C2b twins, the S1b-2 nine
   // and the two v30 rows.
   newRowSource: 'exercise-gif-set',
   // The removals file carries `removed_in` ('c2a' | 'c2b') per remove entry: ALL are deactivated (idempotent), but a batch's
-  // rollback reactivates only the ones it removed itself. Library v30 removes and merges no row (its tag matches no entry
+  // rollback reactivates only the ones it removed itself. Library v33 removes and merges no row (its tag matches no entry
   // of either file).
-  batchTag: 'v30',
+  batchTag: 'v33',
   removalsFile: path.join(ROOT, 'scripts', 'data', 'library_batch_c2_removals.json'),
   // Kept-row records ({id, before, after} rows for ONE cloud column each; one row may sit in several records, once per
   // column): the library row must equal `after` (a record that drifted from the library would seed one thing and roll back
-  // to another); `before` is what the inline rollback restores. Library v30: E027 equipment and cues, E120 equipment. The
-  // OI-523 name_aliases record is live (migration 183) and re-seeds as an unchanged row, so it is not a record of this batch.
+  // to another); `before` is what the inline rollback restores. Library v33: `default_reps` of seven rows. The v30 records
+  // (E027, E120) and the OI-523 alias are live (191, 183) and re-seed as unchanged rows, so they are no records of this batch.
   keptRowRecords: [
     {
-      file: path.join(ROOT, 'scripts', 'data', 'library_v30_equipment.json'),
-      column: 'equipment_needed',
-      note: 'equipment_needed: E027 barbell to machines (plate-loaded T-bar station), E120 barbell to dumbbells (weight plate)',
-    },
-    {
-      file: path.join(ROOT, 'scripts', 'data', 'library_v30_t_bar_cues.json'),
-      column: 'coaching_cues',
-      note: 'coaching_cues: E027 rewritten for the standing station',
+      file: path.join(ROOT, 'scripts', 'data', 'library_v33_default_reps.json'),
+      column: 'default_reps',
+      note: 'default_reps: seven texts say what the row is counted in (six holds in seconds, Mountain Climber in reps)',
     },
   ],
   // Rows this batch INSERTs. The cloud never deletes, so the rollback would deactivate them.
-  newRowIds: ['G0592', 'G0979'],
-  newRowNote: 'Machine Preacher Curl and Band Pallof Press',
+  newRowIds: [],
+  newRowNote: 'none',
   // The importer's merges record ({id, name, into, merged_in}): rows retired INTO a kept row. The rows whose merged_in is
   // batchTag are this batch's own: deactivated here for the first time, and reactivated (with their own cues from the
-  // previous seed) by its rollback. A missing file is a hard stop. Library v30 owns no merge; the S1b-3 merge (E053 into
+  // previous seed) by its rollback. A missing file is a hard stop. Library v33 owns no merge; the S1b-3 merge (E053 into
   // G1373) re-runs as an idempotent retire UPDATE.
   mergesFile: path.join(ROOT, 'scripts', 'data', 'library_s1b3_merges.json'),
   // The seed migration this one follows: its text is the other half of the rollback sentence.
-  previousMigration: '183',
+  previousMigration: '191',
 };
 
 function fail(msg) {
