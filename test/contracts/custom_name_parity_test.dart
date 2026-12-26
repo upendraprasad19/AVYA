@@ -3,8 +3,13 @@
 // port reads (supabase/functions/_shared/custom_name_rules_test.ts), so the two
 // sides refuse the same names with the same words.
 //
-// Mutants: the length bound moved; `trim()` dropped; a door given its own
-// check instead of the rule (the source pins below).
+// OI-756: the length is counted in characters as a person sees them, as the
+// name field's `maxLength` counts them; it was UTF-16 units, and a Hindi name
+// of 40 letters was refused as longer than 60.
+//
+// Mutants: the length bound moved; `trim()` dropped; the count back in units;
+// the bound on the units dropped; a door given its own check instead of the
+// rule (the source pins below).
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,9 +26,19 @@ void main() {
   final cases = (fixture['cases'] as List).cast<Map<String, dynamic>>();
   final messages = fixture['messages'] as Map<String, dynamic>;
 
-  test('the number is the fixture\'s', () {
+  test('the numbers are the fixture\'s', () {
     expect(kCustomNameMax, fixture['max']);
-    expect(cases.length, greaterThanOrEqualTo(13));
+    expect(kCustomNameMaxUnits, fixture['max_units']);
+    expect(cases.length, greaterThanOrEqualTo(29));
+  });
+
+  test('characters are counted as a person sees them (OI-756)', () {
+    final shown = (fixture['shown'] as List).cast<Map<String, dynamic>>();
+    expect(shown.length, greaterThanOrEqualTo(36));
+    for (final c in shown) {
+      expect(shownLength(c['text'] as String), c['shown'],
+          reason: '${c['text']}');
+    }
   });
 
   test('every fixture case through the app rule, both wordings', () {
@@ -72,6 +87,10 @@ void main() {
       expect(templateBuilderNameMaxLength(null), 60);
       expect(templateBuilderNameMaxLength('x' * 60), 60);
       expect(templateBuilderNameMaxLength('x' * 61), isNull);
+      // 40 Hindi letters with their sign: 80 units, 40 characters.
+      expect(templateBuilderNameMaxLength('\u0915\u0940' * 40), 60,
+          reason: 'the field keeps its limit for a name it could hold');
+      expect(templateBuilderNameMaxLength('\u0915\u0940' * 61), isNull);
     });
   });
 

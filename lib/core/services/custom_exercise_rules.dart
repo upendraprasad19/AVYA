@@ -6,6 +6,7 @@
 /// `custom_food_rules.dart` (one uuid rule for both kinds of custom item).
 library;
 
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:icanbefitter/core/utils/pg_text.dart';
 
 /// Prefix of a custom exercise's `customBox` key (`custom_exercise_<ms>` for an
@@ -32,22 +33,35 @@ bool customExerciseLocked(Map row) => row['approved_for_library'] == true;
 /// one the create sheet starts on. The cloud's column takes no null.
 const String kCustomExerciseDefaultType = 'weight_reps';
 
-/// The longest name of a custom exercise or a template, counted after
-/// `trim()` in UTF-16 units (OI-604).
+/// The longest name of a custom exercise or a template, after `trim()`, in
+/// characters as a person counts them ([shownLength]; OI-604, OI-756).
 const int kCustomNameMax = 60;
+
+/// The most UTF-16 units such a name may take. A character a person sees can
+/// be built from any number of code points (marks piled on one letter), so the
+/// count alone bounds nothing that is stored. 600 holds 60
+/// Hindi conjuncts (3 to 6 each); of the longest emoji (11 to 15) about 50.
+const int kCustomNameMaxUnits = 600;
+
+/// How many characters a person sees in [s]: what a text field's `maxLength`
+/// counts, so a field and the rule behind it never differ (OI-756: the rule
+/// counted UTF-16 units and refused a Hindi name of 40 letters). The server
+/// counts the same with `Intl.Segmenter`
+/// (`supabase/functions/_shared/custom_name_rules.ts` `shownLength`).
+int shownLength(String s) => s.characters.length;
 
 /// OI-604: the one name rule of a NEW custom exercise or template, or null
 /// when the name is fine: not blank after `trim()`, at most [kCustomNameMax]
-/// units after it, both asked of the text that is stored ([pgSafeText],
-/// OI-751). [what] is `Exercise` or `Template`. Coach and app use one
-/// rule (rule 25): the server port is
+/// characters and [kCustomNameMaxUnits] units after it, both asked of the text
+/// that is stored ([pgSafeText], OI-751). [what] is `Exercise` or `Template`.
+/// Coach and app use one rule (rule 25): the server port is
 /// `supabase/functions/_shared/custom_name_rules.ts` `customNameError`, and
 /// both read `_shared/testdata/custom_name_fixture.json`
 /// (`test/contracts/custom_name_parity_test.dart`).
 String? customNameError(String raw, {required String what}) {
   final t = pgSafeText(raw).trim();
   if (t.isEmpty) return '$what name cannot be empty.';
-  if (t.length > kCustomNameMax) {
+  if (t.length > kCustomNameMaxUnits || shownLength(t) > kCustomNameMax) {
     return '$what name must be $kCustomNameMax characters or less.';
   }
   return null;
