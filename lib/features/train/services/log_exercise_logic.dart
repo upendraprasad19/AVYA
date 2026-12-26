@@ -194,10 +194,39 @@ bool kmTooFar(String text) =>
     logSetBoundsError(distanceKm: double.tryParse(text.trim()) ?? 0) ==
     kSetKmMaxMessage;
 
+/// What the coach planned for one set, as a template's row stores it (OI-759):
+/// a time stands in `reps` as a bare number, the only field every reader and
+/// the cloud's copy have: seconds of a hold, minutes of a cardio set (rounded
+/// up). [type] null (nobody knows the exercise) with [seconds] is a hold.
+/// Seconds on any other type say nothing about its set: [reps] stands. The
+/// confirm card asks the same, so it shows what will be stored.
+({String? type, String reps}) plannedTypeAndReps({
+  required String? type,
+  required String reps,
+  required int? seconds,
+}) {
+  final s = seconds ?? 0;
+  final t = type ?? (s > 0 ? 'timed' : null);
+  if (s > 0 && t == 'timed') return (type: t, reps: '$s');
+  if (s > 0 && t == 'cardio') return (type: t, reps: '${(s / 60).ceil()}');
+  return (type: t, reps: reps);
+}
+
+/// Planned [reps] with the unit a time has: "45 sec" for a hold, "10 min" for
+/// a cardio set. The library's words ("30-60 sec", "20-40 min") have theirs
+/// already; every other type's text is given back as it is.
+String plannedRepsText(String? type, String reps) {
+  final unit = switch (type) { 'timed' => 'sec', 'cardio' => 'min', _ => null };
+  if (unit == null || reps.trim().isEmpty || RegExp('[A-Za-z]').hasMatch(reps)) {
+    return reps;
+  }
+  return '$reps $unit';
+}
+
 /// OI-693: a time or rep type must carry its own field, as Train's form
-/// demands. [type] is the LIBRARY's logging type for [name]
-/// (`WorkoutWriteService.libraryLoggingTypeOf`); null (a name the library does
-/// not know), `cardio` and `distance` ask nothing: the writer keeps weight and
+/// demands. [type] is what [name] is logged by
+/// (`WorkoutWriteService.knownLoggingTypeOf`: the library's type, else the own
+/// exercise's); null (a name nobody knows), `cardio` and `distance` ask nothing: the writer keeps weight and
 /// reps for a Farmers Carry or Sled Push sent the old way. `timed` without a
 /// duration above 0 would be stored as an EMPTY set (the writer clears its
 /// reps and weight), and a rep type without reps as a set of 0 reps, which

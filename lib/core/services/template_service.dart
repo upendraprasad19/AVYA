@@ -372,54 +372,21 @@ class TemplateService {
     }).toList();
   }
 
+  /// The exercise's own type (`WorkoutWriteService.loggingTypeOf`, as its log
+  /// asks), else what the row says, else a weight. Never a guess from the name:
+  /// "Barbell Row" and "Cable Crunch" hold "row" and "run" (OI-759). The row
+  /// comes second because the cloud's copy of a template says `weight_reps`
+  /// where the type was missing.
   String _resolveLoggingType(Map<String, dynamic> m, String exerciseName) {
-    final explicit = m['logging_type'];
-    if (explicit is String && explicit.isNotEmpty) return explicit;
-
-    final hive = HiveService.instance;
-
-    try {
-      final libEntry = hive.exerciseBox.get(exerciseName);
-      if (libEntry is Map) {
-        final lt = libEntry['logging_type'];
-        if (lt is String && lt.isNotEmpty) return lt;
-      }
-    } catch (_) {/* continue */}
-
-    try {
-      for (final key in hive.customBox.keys) {
-        if (key is! String || !key.startsWith('custom_exercise_')) continue;
-        final raw = hive.customBox.get(key);
-        if (raw is! Map) continue;
-        if (raw['name']?.toString().toLowerCase() ==
-            exerciseName.toLowerCase()) {
-          final lt = raw['logging_type'];
-          if (lt is String && lt.isNotEmpty) return lt;
-        }
-      }
-    } catch (_) {/* continue */}
-
-    final n = exerciseName.toLowerCase();
-    if (n.contains('hold') ||
-        n.contains('plank') ||
-        n.contains('handstand') ||
-        n.contains('l-sit')) {
-      return 'timed';
-    }
-    if (n.contains('run') ||
-        n.contains('row') ||
-        n.contains('bike') ||
-        n.contains('cycle') ||
-        n.contains('walk')) {
-      return 'cardio';
-    }
-    return 'weight_reps';
+    final known = WorkoutWriteService.loggingTypeOf(exerciseName);
+    if (known != null) return known;
+    final stored = m['logging_type'];
+    return stored is String && stored.isNotEmpty ? stored : 'weight_reps';
   }
 }
 
 /// Resolves the logging_type for an exercise payload. Used by
-/// [SwapService.swapExerciseInDay] + (via the private helper) by
-/// [TemplateService._normalizeExercises].
+/// [SwapService.swapExerciseInDay] and the session's swap.
 class LoggingTypeResolver {
   static String? resolve({
     required Map<String, dynamic> exercise,

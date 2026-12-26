@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
+    show plannedTypeAndReps;
+import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 
 /// Diff preview for a `create_custom_template` intent (Phase D.6).
 ///
@@ -11,11 +14,49 @@ import 'package:icanbefitter/core/theme/typography.dart';
 /// day expands by default for instant scan, subsequent days collapse to keep
 /// the bottom sheet readable when the AI proposes a 5- or 6-day split.
 ///
-/// Pure presentation: no Hive reads, no async — the intent payload carries
-/// the full template structure (name + days[] with per-exercise rows).
-class CustomTemplateDiff extends StatelessWidget {
+/// Pure presentation, no async: the intent payload carries the full template
+/// structure (name + days[] with per-exercise rows). Only what an exercise is
+/// logged by is asked (`WorkoutRepository.templateExerciseTypeOf`, the answer
+/// the save will take), so a hold shows the seconds that will be stored and not
+/// the reps sent beside them (OI-759). Asked once for a card and only for an
+/// exercise sent with seconds: each answer walks the whole library.
+class CustomTemplateDiff extends StatefulWidget {
   final ToolIntent intent;
   const CustomTemplateDiff({super.key, required this.intent});
+
+  @override
+  State<CustomTemplateDiff> createState() => _CustomTemplateDiffState();
+}
+
+class _CustomTemplateDiffState extends State<CustomTemplateDiff> {
+  ToolIntent get intent => widget.intent;
+
+  /// The type of each exercise that was sent with seconds.
+  late Map<(String?, String?), String?> _types = _typesOf(intent);
+
+  @override
+  void didUpdateWidget(CustomTemplateDiff old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.intent, intent)) _types = _typesOf(intent);
+  }
+
+  static (String?, String?) _keyOf(Map ex) =>
+      (ex['exerciseId']?.toString(), ex['exerciseName']?.toString());
+
+  static Map<(String?, String?), String?> _typesOf(ToolIntent intent) {
+    final types = <(String?, String?), String?>{};
+    for (final day in ((intent.payload['days'] as List?) ?? const []).whereType<Map>()) {
+      for (final ex in ((day['exercises'] as List?) ?? const []).whereType<Map>()) {
+        final seconds = ex['durationSeconds'];
+        if (seconds is! num || seconds <= 0) continue;
+        types.putIfAbsent(
+            _keyOf(ex),
+            () => WorkoutRepository.templateExerciseTypeOf(
+                Map<String, dynamic>.from(ex)));
+      }
+    }
+    return types;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +144,7 @@ class CustomTemplateDiff extends StatelessWidget {
               (e) => _DayExpansionTile(
                 index: e.key,
                 day: e.value,
+                typeOf: (ex) => _types[_keyOf(ex)],
                 initiallyExpanded: e.key == 0,
               ),
             ),
@@ -122,11 +164,13 @@ class CustomTemplateDiff extends StatelessWidget {
 class _DayExpansionTile extends StatelessWidget {
   final int index;
   final Map<String, dynamic> day;
+  final String? Function(Map ex) typeOf;
   final bool initiallyExpanded;
 
   const _DayExpansionTile({
     required this.index,
     required this.day,
+    required this.typeOf,
     required this.initiallyExpanded,
   });
 
@@ -192,10 +236,17 @@ class _DayExpansionTile extends StatelessWidget {
     final duration = (ex['durationSeconds'] as num?)?.toInt();
     final rest = (ex['restSeconds'] as num?)?.toInt();
 
-    final volumeLabel = reps != null && reps.isNotEmpty
-        ? '$sets \u00d7 $reps'
-        : (duration != null
-            ? '$sets \u00d7 ${duration}s'
+    final planned = plannedTypeAndReps(
+      type: typeOf(ex),
+      reps: reps ?? '',
+      seconds: duration,
+    );
+    final isTime = (duration ?? 0) > 0 &&
+        (planned.type == 'timed' || planned.type == 'cardio');
+    final volumeLabel = isTime
+        ? '$sets \u00d7 ${planned.reps}${planned.type == 'cardio' ? ' min' : 's'}'
+        : (planned.reps.isNotEmpty
+            ? '$sets \u00d7 ${planned.reps}'
             : '$sets sets');
 
     return Padding(

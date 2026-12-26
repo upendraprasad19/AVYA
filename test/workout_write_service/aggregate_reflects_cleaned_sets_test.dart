@@ -64,10 +64,9 @@ void main() {
     // Precondition: confirms the mis-resolution this test is built around
     // actually happens in this harness (custom exercise, data-shape
     // fallback, hasDur=true && !hasWeight → 'timed'). If this ever stops
-    // being true (e.g. the customBox-lookup gap tracked on the OI board
-    // gets fixed and starts correctly resolving custom exercises some
-    // other way), this test's premise needs re-deriving, not silently
-    // passing for a different reason.
+    // being true, this test's premise needs re-deriving, not silently
+    // passing for a different reason. (An own exercise in customBox has its
+    // own type since OI-266; no box knows this name.)
     expect(entry['logging_type'], 'timed',
         reason: 'precondition: data-shape inference must mis-resolve this '
             'input to "timed" for the assertion below to be testing '

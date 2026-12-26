@@ -7,6 +7,8 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/train/providers/preview_plan_provider.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
+    show plannedRepsText;
 import 'package:icanbefitter/shared/widgets/paywall_sheet_phase_variant.dart';
 
 /// Read-only workout preview screen.
@@ -409,13 +411,10 @@ class _ExerciseRow extends StatelessWidget {
     if (reps != null) {
       // reps is a String like "8-12" in PlannedExercise
       final repsStr = reps.toString();
-      if (loggingType == 'timed') {
-        parts.add('$repsStr s');
-      } else if (loggingType == 'cardio') {
-        parts.add('$repsStr min');
-      } else {
-        parts.add('$repsStr reps');
-      }
+      parts.add(switch (loggingType) {
+        'timed' || 'cardio' || 'distance' => plannedRepsText(loggingType, repsStr),
+        _ => '$repsStr reps',
+      });
     }
     if (rest != null) parts.add('${rest}s rest');
     if (weight != null) parts.add('~${weight}kg');

@@ -36,6 +36,7 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:uuid/uuid.dart';
 
 import '../services/exercise_pr_series.dart';
+import '../services/log_exercise_logic.dart' show plannedTypeAndReps;
 import '../services/training_hour.dart';
 
 /// A personal record for a single exercise, based on all-time best value.
@@ -1562,11 +1563,15 @@ class WorkoutRepository {
           'reps': ex['reps']?.toString() ?? '10',
           'rest_seconds': (ex['restSeconds'] as num?)?.toInt() ?? 60,
         };
-        final dur = (ex['durationSeconds'] as num?)?.toInt();
-        if (dur != null && dur > 0) {
-          mapped['time_secs'] = dur;
-          mapped['logging_type'] = 'timed';
-        }
+        // The type of the row the exercise was resolved to (OI-759): the
+        // cloud's copy of a template would say `weight_reps` for none.
+        final planned = plannedTypeAndReps(
+          type: ex['loggingType'] as String?,
+          reps: '${mapped['reps']}',
+          seconds: (ex['durationSeconds'] as num?)?.toInt(),
+        );
+        if (planned.type != null) mapped['logging_type'] = planned.type;
+        mapped['reps'] = planned.reps;
         exercises.add(mapped);
       }
       if (exercises.isEmpty) continue;
@@ -1591,8 +1596,9 @@ class WorkoutRepository {
   /// (`SwapService.coachExerciseById`: a real id always wins), then
   /// `exerciseName` as a name, then `exerciseId` as a name
   /// (`SwapService.coachExerciseByName`): the typed name wins over a library
-  /// name put in the id field. An exercise [plannedTemplateRows] would skip
-  /// (an empty id or name) is left as it is. Throws
+  /// name put in the id field. `loggingType` becomes that exercise's
+  /// type (`WorkoutWriteService.loggingTypeOf`), else the row's. An exercise
+  /// [plannedTemplateRows] would skip (an empty id or name) is left as it is. Throws
   /// [CreateTemplateException] `unknown_exercise` for the first that resolves
   /// to nothing. The name keys are computed once per call.
   @visibleForTesting
@@ -1614,6 +1620,19 @@ class WorkoutRepository {
             ],
         },
     ];
+  }
+
+  /// The type the row of [ex] (an exercise of the coach's template, as it was
+  /// sent) will have when it is saved: of the exercise its id or name resolves
+  /// to, as [resolveTemplateExercises]. Null when nobody knows it.
+  static String? templateExerciseTypeOf(Map<String, dynamic> ex) {
+    try {
+      return _resolveTemplateExercise(HiveService.instance, ex,
+          cachedExerciseDuplicateKey())['loggingType'] as String?;
+    } catch (_) {
+      // Unknown (the save will refuse it), or the boxes are closed.
+      return null;
+    }
   }
 
   /// The model's typed name as the refusal quotes it: one line, at most 60
@@ -1650,10 +1669,14 @@ class WorkoutRepository {
     }
     final id = row['id']?.toString() ?? '';
     final name = row['name']?.toString() ?? '';
+    final storedName = name.trim().isEmpty ? exerciseName : name;
+    final type = row['logging_type'];
     return {
       ...ex,
+      'loggingType': WorkoutWriteService.loggingTypeOf(storedName) ??
+          (type is String && type.isNotEmpty ? type : null),
       'exerciseId': id.isEmpty ? exerciseId : id,
-      'exerciseName': name.trim().isEmpty ? exerciseName : name,
+      'exerciseName': storedName,
     };
   }
 

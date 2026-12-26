@@ -250,6 +250,16 @@ void main() {
       expect(w('cardio', '20-40 min'), 1800);
       expect(w('cardio', '10 minutes'), 600);
       expect(w('timed', '3 min rounds'), 180);
+      // OI-759: a bare number of a cardio row is minutes on a written day, as
+      // Train asks for it, and nothing new to the allocator.
+      int? day(String lt, String reps) => SessionBudget.longEffortWorkSeconds(
+          loggingType: lt, reps: reps, bareIsMinutes: true);
+      expect([w('cardio', '10'), day('cardio', '10'), day('cardio', '20-30')], [null, 600, 1500]);
+      expect(day('cardio', '20-40 min'), 1800);
+      expect([day('timed', '45'), day('distance', '40'), day('weight_reps', '10'), day('cardio', ''), day('cardio', '30s')],
+          everyElement(isNull));
+      expect(only(_ex('E061', 'Running (Treadmill)', 'cardio', 1, 60, reps: '10')),
+          closeTo(1.2 * (30 + 600), 1e-9), reason: 'the day itself');
       expect(w('cardio', '30s'), isNull);
       expect(w('cardio', 'min'), isNull); // no number
       expect(w('cardio', 'minimum effort'), isNull); // not the unit
