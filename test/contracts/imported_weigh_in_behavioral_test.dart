@@ -241,12 +241,62 @@ void main() {
     expect(profileNow()['current_weight_kg'], 80.0, reason: 'the typed weigh-in writes the profile itself');
   });
 
-  test('a profile that cannot be written: the weigh-in stands, the screens hear of it, nothing is thrown', () async {
+  test('a profile that cannot be written takes the weigh-in back, and the next start brings both', () async {
     await profile();
     ProfileWriteService.instance.debugFailNextPatchWith = StateError('disk');
     await import(1, 79.0);
+    expect(weighIns(), isEmpty, reason: 'with the row the next start would find the day done');
+    expect(stored, isEmpty);
+
+    await import(1, 79.0);
     expect(weighIns(), [key(1)]);
-    expect(stored, [null]);
+    expect(profileNow()['current_weight_kg'], 79.0);
+    expect(stored, hasLength(1));
+
+    ProfileWriteService.instance.debugFailNextPatchWith = StateError('disk');
+    await import(1, 78.6);
+    expect((box.healthBox.get(key(1)) as Map)['weight_kg'], 79.0, reason: 'the earlier reading of that day is back');
+    await import(1, 78.6);
+    expect((box.healthBox.get(key(1)) as Map)['weight_kg'], 78.6);
+    expect(profileNow()['current_weight_kg'], 78.6);
+  });
+
+  test('a weigh-in typed while the profile write fails is not taken back', () async {
+    await profile();
+    final gate = Future<void>.delayed(const Duration(milliseconds: 60));
+    final held = ProfileWriteService.instance.debugHoldLockUntil(gate);
+    ProfileWriteService.instance.debugFailNextPatchWith = StateError('disk');
+    final importing = import(0, 79.0);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await HealthWriteService.instance.logWeight(date: noon, weightKg: 78.0, source: WriteSource.manual);
+    await importing;
+    await held;
+    expect((box.healthBox.get(key(0)) as Map)['weight_kg'], 78.0);
+  });
+
+  test('a reading is not kept for the day its account comes back', () async {
+    const other = '11111111-aaaa-bbbb-cccc-dddddddddddd';
+    await profile();
+    sync.debugSetRestoreSettledUserIdForTest(null);
+    await import(1, 76.0);
+
+    HiveUserSession.debugCurrentUidResolverForTests = () => other;
+    await HiveUserSession.openForUser(other);
+    sync.debugSetRestoreSettledUserIdForTest(other);
+    sync.restoreCompletedTick.value++;
+    await pumpEventQueue();
+
+    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+    await HiveUserSession.openForUser(kTestUserId);
+    await profile();
+    sync.debugSetRestoreSettledUserIdForTest(kTestUserId);
+    sync.restoreCompletedTick.value++;
+    await pumpEventQueue();
+    expect(weighIns(), isEmpty);
+  });
+
+  test('a weight is read back to the oldest day of the mean the targets follow', () {
+    expect(weightReadFrom(DateTime.utc(2031, 5, 20, 9)), DateTime.utc(2031, 5, 14, 9));
   });
 
   test('the newest reading counts, under the moment it was measured', () {
@@ -275,8 +325,8 @@ void main() {
   test('the wirings (source): the health sync hands its reading over; the row and the snapshot are pushed', () {
     final health = File('lib/core/services/health_sync_service.dart').readAsStringSync();
     expect(health, contains('    final weight = await fetchLatestWeight();\n    if (weight != null) await ImportedWeighIns.instance.take(weight);'));
-    expect(health, contains('now.subtract(const Duration(days: kWeighInWindowDays - 1));'),
-        reason: 'an older reading stands outside the mean the targets follow');
+    expect(health, contains('final from = weightReadFrom(now);'));
+    expect(health, contains('types: [HealthDataType.WEIGHT],\n        startTime: from,'));
     final own = File('lib/core/services/imported_weigh_in.dart').readAsStringSync();
     expect(own, contains('    unawaited(SyncService.instance.syncWeightNow());\n    unawaited(SyncService.instance.pushSnapshot());\n'));
   });

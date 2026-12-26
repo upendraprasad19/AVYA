@@ -22,6 +22,10 @@ void main() {
     expect(read, containsAll([weightHistoryProvider, todayWeightLoggedProvider, ...profileDerivedSurfaceProviders]));
     expect(find.byType(SnackBar), findsNothing);
 
+    showImportedWeighIn(read.add, const WeighInRefresh(caloriesFrom: 2000, proteinFrom: 150), context: context);
+    await tester.pump();
+    expect(find.byType(SnackBar), findsNothing, reason: 'targets that stay are not called updated');
+
     showImportedWeighIn(
         read.add,
         const WeighInRefresh(

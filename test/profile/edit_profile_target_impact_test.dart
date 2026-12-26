@@ -12,6 +12,7 @@
 // initState reads macroTargetsProvider and build watches the subscription
 // chain); a SupabaseClient that never connects (`_save` reads client.auth);
 // a GoRouter ancestor (a successful Save ends in context.go('/profile')).
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -32,6 +33,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart' show todayWeightLoggedProvider, weightHistoryProvider;
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/profile/screens/edit_profile_screen.dart';
@@ -279,9 +281,35 @@ void main() {
   testWidgets('OI-713: a changed weight is a weigh-in of today', (tester) async {
     await boot(tester, _profile());
     await tester.runAsync(() => HiveService.instance.healthBox.clear());
+    final container = ProviderScope.containerOf(tester.element(find.byType(EditProfileScreen)));
+    expect(container.read(todayWeightLoggedProvider), isFalse);
+    expect(container.read(weightHistoryProvider), isEmpty);
     await tester.enterText(field('Weight (kg)'), '78.4');
     await tapSave(tester);
     expect(await weighIns(tester), [('weight_${istDateStr(DateTime.now())}', 78.4, WriteSource.editSheet.code)]);
+    expect(container.read(todayWeightLoggedProvider), isTrue, reason: 'Home reads the day again');
+    expect(container.read(weightHistoryProvider), hasLength(1), reason: 'and its chart');
+    await tapOk(tester);
+  });
+
+  testWidgets('OI-713: the weigh-in is stored before the profile', (tester) async {
+    await boot(tester, _profile());
+    await tester.runAsync(() => HiveService.instance.healthBox.clear());
+    final gate = Completer<void>();
+    // A red run must not leave the lock held: the session would never close.
+    addTearDown(() => gate.isCompleted ? null : gate.complete());
+    final held = ProfileWriteService.instance.debugHoldLockUntil(gate.future);
+    await tester.enterText(field('Weight (kg)'), '78.4');
+    await tapSave(tester);
+    expect((HiveService.instance.userBox.get('profile') as Map)['current_weight_kg'], 75.0, reason: 'still waiting');
+    expect(await weighIns(tester), hasLength(1));
+    gate.complete();
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    await held;
+    expect((HiveService.instance.userBox.get('profile') as Map)['current_weight_kg'], 78.4);
     await tapOk(tester);
   });
 

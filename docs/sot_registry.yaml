@@ -2848,7 +2848,7 @@ concepts:
           it is prose, per CLAUDE.md §0's own warning about exactly this
           class of count.
       - file: lib/app.dart
-        line_range: 44-93
+        line_range: 41-124
         method: ICanBeFitterApp init / dispose (registers + tears down observer)
         semantic: pass-through
         fields_read: []
@@ -7150,21 +7150,22 @@ concepts:
           7-day mean, the recomputed targets and targets_basis_weight_kg (concept
           weigh_in_target_refresh).
       - file: lib/core/services/health_sync_service.dart
-        line_range: 311-374
+        line_range: 310-373
         method: _syncToHiveLocked
         notes: |
           Health Connect import (weight portion): hands the last reading of seven days to ImportedWeighIns.take. The
           public syncToHive() joins overlapping calls (OI-45 finding 4).
       - file: lib/core/services/imported_weigh_in.dart
-        line_range: 46-117
+        line_range: 49-129
         method: ImportedWeighIns.take / _store
         notes: |
           OI-713: the reading waits until the user's own logs are back (SyncService.ownLogsBackForCurrentUser; it hears
           restoreCompletedTick and restoreGaveUpTick). The row goes under the IST day it was MEASURED on, unless that day
-          has one; the newest weigh-in goes into the profile too (writeWeighInToProfile). Then the row and the snapshot
+          has one; the newest weigh-in goes into the profile too (writeWeighInToProfile); when that write fails the row is
+          taken back. Then the row and the snapshot
           are pushed and lib/app.dart tells the screens (onStored, showImportedWeighIn).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2216-2227
+        line_range: 2214-2224
         method: Edit Profile's Save (the weigh-in of a changed weight)
         delegate: true
         notes: "OI-713: a changed weight goes through HealthWriteService.logWeight as today's weigh-in."
@@ -10389,7 +10390,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/app.dart
-        line_range: 58-118
+        line_range: 134-201
         method: ErrorWidget.builder (release crash capture)
         semantic: pass-through
         fields_read: []

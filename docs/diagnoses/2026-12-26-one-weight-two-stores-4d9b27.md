@@ -11,7 +11,7 @@ concept: The newest weigh-in and the profile's weight are one fact.
 sot_registry_entry: weight_logs
 writers:
   - { file: lib/core/services/health_write_service.dart, method: "HealthWriteService.logWeight", line: 229 }
-  - { file: lib/core/services/imported_weigh_in.dart, method: "ImportedWeighIns._store", line: 78 }
+  - { file: lib/core/services/imported_weigh_in.dart, method: "ImportedWeighIns._store", line: 85 }
   - { file: lib/features/profile/services/weigh_in_profile_write.dart, method: "writeWeighInToProfile", line: 19 }
   - { file: lib/features/profile/screens/edit_profile_screen.dart, method: "_save", line: 2219 }
 readers:
@@ -76,7 +76,7 @@ Run on a copy of this tree after the first plan review; the unbroken copy has 26
 | taken day overwritten | 3 |
 | no guard for a missing profile | 1 |
 | tomorrow allowed | 1 |
-| a profile failure hides the weigh-in | 1 |
+| a profile failure hides the weigh-in (the rule changed after the code review, below) | 1 |
 | screens not told | 4 |
 | badges not counted | 1 |
 | oldest reading | 1 |
@@ -99,3 +99,19 @@ After the second plan review, nine more (19 green tests in the two import files 
 | a later reading of the day is dropped | 1 |
 | the same reading is stored again | 1 |
 | seven days back | 1 |
+
+After the code review, eleven more (34 green tests in three files without a break):
+
+| Broken | Tests red |
+|---|---|
+| a row whose profile write failed is not taken back | 1 |
+| the earlier reading of that day is not put back | 1 |
+| a weigh-in typed meanwhile is taken back too | 1 |
+| the screens are told after a failure | 1 |
+| a waiting reading is kept for a later sign-in | 1 |
+| the read starts a day earlier | 1 |
+| the read does not use that start | 1 |
+| targets that stay are called updated | 1 |
+| Edit Profile: the chart is not read again | 1 |
+| Edit Profile: the day is not read again | 1 |
+| Edit Profile: the profile before the weigh-in | 1 |

@@ -2211,10 +2211,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         }
       }
 
-      await container.read(userProfileProvider.notifier).updateProfile(updates);
-      await container.read(userProfileProvider.notifier).recalculateTargets();
-      // OI-713: a changed weight is a weigh-in of today too; an untouched field is not. The targets are the ones
-      // recalculated above.
+      // OI-713: a changed weight is a weigh-in of today too; an untouched field is not. It comes first: an import of an
+      // older weight that lands meanwhile sees a later weigh-in and leaves the profile alone.
       if (weight != _storedWeightKg) {
         await HealthWriteService.instance.logWeight(
           date: DateTime.now(),
@@ -2224,6 +2222,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         container.invalidate(weightHistoryProvider);
         container.invalidate(todayWeightLoggedProvider);
       }
+      await container.read(userProfileProvider.notifier).updateProfile(updates);
+      await container.read(userProfileProvider.notifier).recalculateTargets();
       // goal-change-targets B3: what this Save did to the targets (null = nothing to say).
       final targetImpact =
           targetImpactFor(_profileAtOpen, container.read(userProfileProvider));

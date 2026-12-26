@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 import 'package:icanbefitter/features/profile/services/weigh_in_profile_write.dart';
-import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart' show WeighInRefresh;
+import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart' show WeighInRefresh, kWeighInWindowDays;
 
 import '../utils/ist_date.dart';
 import 'badge_service.dart';
@@ -24,6 +24,9 @@ ImportedWeight? newestWeightOf(Iterable<HealthDataPoint> points) {
   final value = newest?.value;
   return value is NumericHealthValue ? (kg: value.numericValue.toDouble(), measuredAt: newest!.dateTo) : null;
 }
+
+/// From when on a weight is read at [now]: an older one stands outside the mean the targets follow ([kWeighInWindowDays]).
+DateTime weightReadFrom(DateTime now) => now.subtract(const Duration(days: kWeighInWindowDays - 1));
 
 /// OI-713: the weigh-in the phone's health app holds. The health sync runs before this start's restore, and a phone that
 /// lay in a drawer knows neither the weigh-ins nor the profile another phone wrote. A row stored now would go up over the
@@ -61,7 +64,11 @@ class ImportedWeighIns {
     final waiting = _waiting;
     if (waiting == null) return;
     try {
-      if (HiveUserSession.currentOwnerFullId != waiting.owner) return;
+      if (HiveUserSession.currentOwnerFullId != waiting.owner) {
+        // Somebody else is here by now: a weight is not kept for a later sign-in, whose own start reads it again.
+        _waiting = null;
+        return;
+      }
       if (!SyncService.instance.ownLogsBackForCurrentUser) return;
       _waiting = null;
       await _store(waiting.reading, waiting.owner);
@@ -108,7 +115,12 @@ class ImportedWeighIns {
               !box.keys.any((k) => k is String && k.startsWith('weight_') && k.compareTo(key) > 0));
       refresh = result.refresh;
     } catch (_) {
-      // Reported where it was thrown. The weigh-in stands.
+      // Reported where it was thrown. The weigh-in goes too, unless another one took its place: with it the next start
+      // would find the day done, and the profile would keep the old weight for good.
+      if (identical(box.get(key), row)) {
+        await (held == null ? box.delete(key) : box.put(key, held));
+      }
+      return;
     }
     BadgeService.instance.checkAll();
     unawaited(SyncService.instance.syncWeightNow());

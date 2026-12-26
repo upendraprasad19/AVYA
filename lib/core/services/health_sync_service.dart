@@ -8,7 +8,6 @@ import 'package:icanbefitter/core/services/imported_weigh_in.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/sleep_nights.dart';
 import 'package:icanbefitter/core/services/steps_reread.dart';
-import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart' show kWeighInWindowDays;
 
 /// Wraps the `health` package to sync data from Google Fit / Health Connect
 /// (Android) or Apple HealthKit (iOS) into local Hive storage.
@@ -227,7 +226,7 @@ class HealthSyncService {
     if (_health == null || !_permissionsGranted) return null;
     try {
       final now = DateTime.now();
-      final from = now.subtract(const Duration(days: kWeighInWindowDays - 1));
+      final from = weightReadFrom(now);
 
       final data = await _health!.getHealthDataFromTypes(
         types: [HealthDataType.WEIGHT],
