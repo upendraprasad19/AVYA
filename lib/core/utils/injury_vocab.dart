@@ -129,6 +129,16 @@ class InjuryVocab {
     'upper_back': 'shoulder',
   };
 
+  /// Whether a library row must not be given to somebody with one of [injuries] (canonical tokens): the row's
+  /// `injury_contraindications` name one of them, by exact lowercase equality. The ONE rule of the plan's picks
+  /// (`exercise_selector.dart`), the library query (`queryV4`) and the coach's injury swap (OI-403).
+  static bool isContraindicated(Map row, Iterable<String> injuries) {
+    final contra = row['injury_contraindications'];
+    if (contra is! List || contra.isEmpty) return false;
+    final wanted = {for (final i in injuries) i.toLowerCase()};
+    return contra.any((c) => wanted.contains(c.toString().toLowerCase()));
+  }
+
   /// Normalize a raw injury list to the canonical library vocabulary.
   ///
   /// - Lowercases + trims each entry.
