@@ -2,6 +2,7 @@ import { z } from "npm:zod@3.25.76";
 import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import type { ToolDefinition } from "../types.ts";
 import { goalLabel } from "./goalLabels.ts";
+import { countLabel } from "../../count_label.ts";
 
 const schema = z.object({
   weeks: z.number().int().min(1).max(12).describe(
@@ -52,8 +53,8 @@ export const regeneratePlanBlockTool: ToolDefinition<Args> = {
       start_date: args.startDate ?? null,
     },
     confirmationClass: "destructive",
-    previewSummary: `Regenerate next ${args.weeks} weeks${
+    previewSummary: `Regenerate next ${countLabel(args.weeks, "week")}${
       args.goal ? ` for ${goalLabel(args.goal)}` : ""
-    }${args.daysPerWeek ? ` (${args.daysPerWeek} days/week)` : ""}`,
+    }${args.daysPerWeek ? ` (${countLabel(args.daysPerWeek, "day")}/week)` : ""}`,
   }),
 };

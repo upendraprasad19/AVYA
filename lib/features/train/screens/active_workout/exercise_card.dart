@@ -998,32 +998,18 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
     }
   }
 
-  /// LOG mode drops the weight segment (it prints the plan's placeholder
-  /// weight, OI-352); the per-set path keeps [_metaText] unchanged.
-  String _metaTextForLogMode() {
-    switch (widget.exercise.loggingType) {
-      case 'weighted_bodyweight':
-      case 'weight_reps':
-        return '${_metaSets()} sets · ${widget.exercise.reps} reps · ${widget.exercise.rest} rest';
-      default:
-        return _metaText();
-    }
-  }
-
+  /// No weight here: the plan has none (its rows carry the placeholder "0kg", OI-352); LAST and TRY say the real ones.
   String _metaText() {
+    final rest = '${widget.exercise.rest} rest';
+    final sets = countLabel(_metaSets(), 'set');
     switch (widget.exercise.loggingType) {
       case 'timed':
-        return '${_metaSets()} sets · ${widget.exercise.reps}s · ${widget.exercise.rest} rest';
+        return '$sets · ${widget.exercise.reps}s · $rest';
       case 'cardio':
-        return '${plannedRepsText('cardio', widget.exercise.reps)} · ${widget.exercise.rest} rest';
       case 'distance':
-        return '${plannedRepsText('distance', widget.exercise.reps)} · ${widget.exercise.rest} rest';
-      case 'bodyweight_reps':
-        return '${_metaSets()} sets · ${widget.exercise.reps} reps · ${widget.exercise.rest} rest';
-      case 'weighted_bodyweight':
-        return '${_metaSets()} sets · ${widget.exercise.reps} reps · +${widget.exercise.weight} · ${widget.exercise.rest} rest';
-      default: // weight_reps
-        return '${_metaSets()} sets · ${widget.exercise.reps} reps · ${widget.exercise.weight} · ${widget.exercise.rest} rest';
+        return '${plannedRepsText(widget.exercise.loggingType, widget.exercise.reps)} · $rest';
+      default: // weight_reps, bodyweight_reps, weighted_bodyweight
+        return '$sets · ${countLabel(widget.exercise.reps, 'rep')} · $rest';
     }
   }
 
@@ -1576,9 +1562,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
                                     ),
                                     const SizedBox(height: 1),
                                     Text(
-                                      _logMode
-                                          ? _metaTextForLogMode()
-                                          : _metaText(),
+                                      _metaText(),
                                       style: AppTypography.monoXs.copyWith(
                                         color: AppColors.textDim,
                                         letterSpacing: 1.2,
@@ -1855,7 +1839,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
                       ),
                       const SizedBox(height: 1),
                       Text(
-                        _logMode ? _metaTextForLogMode() : _metaText(),
+                        _metaText(),
                         style: AppTypography.monoXs.copyWith(
                           color: AppColors.textDim,
                           letterSpacing: 1.2,

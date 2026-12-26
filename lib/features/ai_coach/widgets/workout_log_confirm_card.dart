@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/set_log_copy.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/utils/cardio_format.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/core/utils/weight_text.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -533,7 +534,7 @@ class _ExerciseRow extends ConsumerWidget {
       if (weight != null && weight != 0) {
         return 'set ${i + 1}: $reps @ ${weight.toStringAsFixed(1)}kg';
       }
-      return 'set ${i + 1}: $reps reps';
+      return 'set ${i + 1}: ${countLabel(reps, 'rep')}';
     }
     return null;
   }
@@ -572,7 +573,7 @@ class _ExerciseRow extends ConsumerWidget {
     if (weight != null && weight != 0) {
       return '$setCount × $reps @ ${weight.toStringAsFixed(1)}kg';
     }
-    return '$setCount × $reps reps';
+    return '$setCount × ${countLabel(reps, 'rep')}';
   }
 
   IconData get _icon {

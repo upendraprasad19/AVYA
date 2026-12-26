@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -475,8 +476,12 @@ class PatternDetector {
     final progress = _user.getProgress();
     if (progress == null) return null;
 
-    final total =
-        (progress['total_workouts_done'] as num?)?.toInt() ?? 0;
+    return milestoneInsight(
+        (progress['total_workouts_done'] as num?)?.toInt() ?? 0);
+  }
+
+  @visibleForTesting
+  static CoachingInsight? milestoneInsight(int total) {
     if (total <= 0) return null;
 
     const milestones = [50, 100, 200, 365, 500, 1000];
@@ -487,8 +492,8 @@ class PatternDetector {
         return CoachingInsight(
           patternId: 'milestone_$milestone',
           severity: InsightSeverity.low,
-          coachNotice: "$remaining workouts from $milestone total.",
-          userMessage: 'Just $remaining more workouts to hit $milestone! '
+          coachNotice: "${countLabel(remaining, 'workout')} from $milestone total.",
+          userMessage: 'Just $remaining more ${remaining == 1 ? 'workout' : 'workouts'} to hit $milestone! '
               "You're at $total now.",
         );
       }

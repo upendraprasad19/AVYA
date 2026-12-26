@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/utils/cardio_format.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart'
@@ -786,7 +787,7 @@ class WorkoutReceiptCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${ex.sets} set${ex.sets == 1 ? '' : 's'}',
+                  countLabel(ex.sets, 'set'),
                   style: AppTypography.monoXs.copyWith(
                     color: AppColors.textDim,
                     letterSpacing: 1.0,
@@ -840,11 +841,11 @@ class WorkoutReceiptCard extends StatelessWidget {
   static String exerciseDetail(ReceiptExercise ex) {
     switch (ex.loggingType) {
       case 'bodyweight_reps':
-        return '${ex.sets} sets \u00b7 ${ex.totalReps} reps';
+        return '${countLabel(ex.sets, 'set')} \u00b7 ${countLabel(ex.totalReps, 'rep')}';
       case 'weighted_bodyweight':
-        return '${ex.sets} sets \u00b7 ${ex.totalReps} reps \u00b7 +${ex.maxWeightKg.toStringAsFixed(0)}kg';
+        return '${countLabel(ex.sets, 'set')} \u00b7 ${countLabel(ex.totalReps, 'rep')} \u00b7 +${ex.maxWeightKg.toStringAsFixed(0)}kg';
       case 'timed':
-        return '${ex.sets} sets \u00b7 ${_formatDuration(ex.totalDurationSeconds)}';
+        return '${countLabel(ex.sets, 'set')} \u00b7 ${_formatDuration(ex.totalDurationSeconds)}';
       case 'cardio':
       case 'distance':
         // OI-389 U7: the same per-type rule as the Train expanded row (minutes,
@@ -860,15 +861,15 @@ class WorkoutReceiptCard extends StatelessWidget {
         );
       default: // weight_reps
         if (ex.maxWeightKg > 0) {
-          return '${ex.sets} sets \u00b7 ${ex.totalReps} reps \u00b7 ${ex.maxWeightKg.toStringAsFixed(0)}kg';
+          return '${countLabel(ex.sets, 'set')} \u00b7 ${countLabel(ex.totalReps, 'rep')} \u00b7 ${ex.maxWeightKg.toStringAsFixed(0)}kg';
         }
-        return '${ex.sets} sets \u00b7 ${ex.totalReps} reps';
+        return '${countLabel(ex.sets, 'set')} \u00b7 ${countLabel(ex.totalReps, 'rep')}';
     }
   }
 
   Widget _buildSummaryRow() {
     // "22 sets · 6 exercises" label replaces duration
-    final setsExLabel = '${data.totalSets} sets \u00b7 ${data.totalExercises} exercises';
+    final setsExLabel = '${countLabel(data.totalSets, 'set')} \u00b7 ${countLabel(data.totalExercises, 'exercise')}';
 
     return Row(
       children: [

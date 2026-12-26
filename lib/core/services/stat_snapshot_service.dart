@@ -31,6 +31,7 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 
@@ -167,7 +168,7 @@ class StatSnapshotDiff {
     }
     if (elapsed != null) {
       final weeks = (elapsed!.inDays / 7).floor();
-      if (weeks > 0) parts.add('$weeks weeks');
+      if (weeks > 0) parts.add(countLabel(weeks, 'week'));
     }
     return parts.isEmpty ? 'No comparison data' : parts.join(' · ');
   }

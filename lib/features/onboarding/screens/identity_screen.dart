@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/age_floor.dart';
+import 'package:icanbefitter/core/utils/name_format.dart' show signUpNameProblem;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/responsive_picker_builder.dart';
 
@@ -45,10 +46,6 @@ class _IdentityScreenState extends State<IdentityScreen> {
   /// Inline validation error for the sex selector. Set when the user taps
   /// CONTINUE without picking a pill. Cleared on the next pill tap.
   String? _sexError;
-
-  /// Letters + spaces + `.`-`'` allowed; digits and emoji rejected.
-  /// Matches the validation spec in the APK-test-1-batch plan (D2).
-  static final RegExp _nameAllowed = RegExp(r"^[A-Za-z\u00C0-\u024F .'\-]+$");
 
   @override
   void initState() {
@@ -435,16 +432,7 @@ class _IdentityScreenState extends State<IdentityScreen> {
     final name = _name.text.trim();
 
     // Validate name with actionable inline feedback (D2 spec).
-    String? nameError;
-    if (name.isEmpty) {
-      nameError = 'Tell us your name first.';
-    } else if (name.length < 2) {
-      nameError = 'Name must be at least 2 characters.';
-    } else if (name.length > 40) {
-      nameError = 'Name is too long (max 40 characters).';
-    } else if (!_nameAllowed.hasMatch(name)) {
-      nameError = 'Letters only \u2014 no digits or emoji.';
-    }
+    final nameError = signUpNameProblem(name);
 
     if (nameError != null) {
       setState(() => _nameError = nameError);
