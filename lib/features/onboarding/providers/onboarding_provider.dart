@@ -748,7 +748,10 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
 
   /// The reload a new account never had, once its rows are in the cloud. It
   /// sends what this phone still owes before it reads ([RestoreHealth]).
-  static void _firstReload() {
+  /// Not for whoever is signed in by now when that is not [owner]: another
+  /// account has a reload of its own.
+  static void _firstReload(String? owner) {
+    if (SupabaseService.instance.client.auth.currentUser?.id != owner) return;
     if (SyncService.instance.ownLogsBackForCurrentUser) return;
     unawaited(RestoreHealth.instance.firstReload());
   }
@@ -767,7 +770,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       owner = SupabaseService.instance.client.auth.currentUser?.id;
       await _syncOnboardingToSupabase(profile);
       await MigratedKey.delete('pending_onboarding_sync');
-      _firstReload();
+      _firstReload(owner);
     } catch (syncErr) {
       // Visible in debug console for testing; not shown to the user.
       debugPrint('[Onboarding] Supabase sync failed: $syncErr — scheduling retry');
@@ -786,7 +789,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
           await _syncOnboardingToSupabase(profile);
           await MigratedKey.delete('pending_onboarding_sync');
           debugPrint('[Onboarding] Retry succeeded');
-          _firstReload();
+          _firstReload(owner);
         } catch (e) {
           debugPrint('[Onboarding] Retry also failed: $e — '
               'pending_onboarding_sync flag left set; bootstrap will replay on next launch');

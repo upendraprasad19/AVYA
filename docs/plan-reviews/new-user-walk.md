@@ -1,11 +1,13 @@
 ---
 branch: new-user-walk
-date: 2026-12-26
+date: 2026-12-27
 plan: docs/plans/new-user-walk.md
 blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/b614490d9-review.md
 ---
 
 # Plan-review record: what a new user meets on every screen
@@ -19,7 +21,7 @@ verdict: converged
 | 1 (P2): the reload after onboarding skips the guards of Home's Retry, so it could run beside an open workout | Right. It goes through `RestoreHealth` now (`firstReload`): one request first, not beside a workout or another reload, tried again when the app comes back, off with the retry's switches. The function of its own is gone. |
 | 2 (P2): "the plan is uploaded first" is not so | Right. Said as it is: the reload sends what is owed before it reads. The case of an old plan in the cloud is named in the plan. |
 | 3 (P3): the wiring test stays green without the flag | The flag is gone: the reload stands right behind each landing, and the test holds the three lines together. |
-| 4 (P3): the export on a phone has no test | It has one, over a real folder. The browser's size limit is not measured; the export of the test account worked. |
+| 4 (P3): the export on a phone has no test | It has one, over a real folder. A browser that cannot share a file takes it as a data link, and those may be 512 MB long in Chrome and Firefox, more in Safari (MDN, read 2026-12-27); an account's logs are a few MB. The export of the test account worked. |
 | 5 (P3): "3 eggs" with the grams of two stays green | The test reads the number in the words. |
 | 6 (P3): looks without a test | The hint and the long press have one; the rest is named as looked at only in the closed entry. |
 | 7 (P3): the register lacks the new reader | Added, in both entries. |

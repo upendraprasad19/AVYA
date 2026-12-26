@@ -74,6 +74,8 @@ void main() {
 
     expect(find.byKey(_notice), findsOneWidget);
     expect(find.textContaining('link to fresh@example.com'), findsOneWidget);
+    expect(tester.getSemantics(find.text('Check your email')),
+        isSemantics(isLiveRegion: true), reason: 'a screen reader says it');
     expect(find.text('CREATE ACCOUNT'), findsNothing);
     expect(find.text('SIGN IN WITH EMAIL'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing, reason: 'said once, and lasting');

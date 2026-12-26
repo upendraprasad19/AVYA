@@ -3,6 +3,7 @@
 // failure is said.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -65,6 +66,17 @@ void main() {
         data: () => const {}, at: at, web: true, share: (_) async => throw StateError('no'));
     await tester.pump();
     expect(find.text(failed), findsOneWidget);
+  });
+
+  testWidgets('a share that fails after its page is gone breaks nothing', (tester) async {
+    final context = await page(tester);
+    final share = Completer<void>();
+    final done = shareUserDataExport(context,
+        data: () => const {}, at: at, web: true, share: (_) => share.future);
+    await tester.pumpWidget(const SizedBox());
+    share.completeError(StateError('late'));
+    await done;
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('data that cannot be read is said too', (tester) async {

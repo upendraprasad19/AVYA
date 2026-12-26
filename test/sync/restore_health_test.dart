@@ -105,6 +105,19 @@ void main() {
         ..resume();
       expect(r.restores, 1);
     });
+    rig('stays owed while the reload beside it is stopped, or breaks off', (r) {
+      for (final outcome in [RestoreOutcome.cancelled, null]) {
+        final running = r.health.begin(_a);
+        first(r);
+        expect(r.restores, 0, reason: '$outcome');
+        r.health.end(running, liveUid: _a, ownerUid: _a, outcome: outcome);
+      }
+      r
+        ..ending(RestoreOutcome.success)
+        ..wait(const Duration(minutes: 20))
+        ..resume();
+      expect(r.restores, 1);
+    });
     rig('waits for an open workout, and comes when the app comes back', (r) {
       r.busy = true;
       first(r);

@@ -106,3 +106,12 @@ After the second plan review:
 | the browser's file without its name | 1 |
 | the retry writes for whoever is signed in | 1 |
 | the health sheet does not scroll | 1 |
+
+After the code review (four test files, 56 tests, green without a break):
+
+| Broken | Tests red |
+|---|---|
+| a stopped reload pays the debt of the first one | 1 |
+| a failure is said on a page that is gone | 1 |
+| the notice of the mail is not read out | 1 |
+| the first reload runs for whoever is signed in | 1 |

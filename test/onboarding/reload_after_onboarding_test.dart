@@ -21,7 +21,7 @@ void main() {
             r"await _syncOnboardingToSupabase\(profile\);\s+"
             r"await MigratedKey\.delete\('pending_onboarding_sync'\);\s+"
             r"(debugPrint\('\[Onboarding\] Retry succeeded'\);\s+)?"
-            r'_firstReload\(\);')
+            r'_firstReload\(owner\);')
         .allMatches(src);
     expect(landed, hasLength(2));
     expect('_syncOnboardingToSupabase(profile)'.allMatches(src), hasLength(2),
@@ -33,7 +33,8 @@ void main() {
         '          await _syncOnboardingToSupabase(profile);'));
     expect(
         src,
-        contains('  static void _firstReload() {\n'
+        contains('  static void _firstReload(String? owner) {\n'
+            '    if (SupabaseService.instance.client.auth.currentUser?.id != owner) return;\n'
             '    if (SyncService.instance.ownLogsBackForCurrentUser) return;\n'
             '    unawaited(RestoreHealth.instance.firstReload());\n'
             '  }\n'));
