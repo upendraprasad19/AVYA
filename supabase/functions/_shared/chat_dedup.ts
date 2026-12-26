@@ -114,6 +114,44 @@ export function recentRowVerdict(
   return age <= FINISHED_REPLAY_WINDOW_MS ? "use" : "ignore";
 }
 
+export interface RecentRow extends DedupRow {
+  id: string;
+  tokens_used?: number | null;
+  created_at?: string;
+}
+
+// deno-lint-ignore no-explicit-any
+type ReadDb = { from: (table: string) => any };
+
+/**
+ * The newest chat row of `userId` since `sinceIso` that holds exactly these words, or null.
+ *
+ * The words are compared here and not in the query (OI-757): a filter travels in the address of the
+ * request, and from some 2,000 Hindi letters up the address can be longer than the interface takes.
+ * Such a look-up failed without a word, and a message sent twice was answered and counted twice.
+ * A failed read is "no such row", as before, but it is written to the log.
+ */
+export async function recentRowOfMessage(
+  db: ReadDb,
+  q: { userId: string; message: string; sinceIso: string },
+): Promise<RecentRow | null> {
+  const { data, error } = await db
+    .from("ai_coach_interactions")
+    .select("id, user_message, ai_response, model_used, tokens_used, created_at")
+    .eq("user_id", q.userId)
+    .eq("channel", "app")
+    .gte("created_at", q.sinceIso)
+    .order("created_at", { ascending: false })
+    // More than a PRO day's messages and refunds (`ai_limits.ts`): of 75 seconds none is left out.
+    .limit(25);
+  if (error) {
+    // The code only: the error's text can repeat row data.
+    console.warn(`[chat_dedup] same-words lookup failed (${error.code ?? "no code"}); the message counts as new`);
+  }
+  const rows = (data ?? []) as (RecentRow & { user_message?: unknown })[];
+  return rows.find((r) => r.user_message === q.message) ?? null;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // OI-505 fix 4 (plan docs/plans/2026-11-13-coach-late-link-timeout-retry.md
 // section 4, diagnose d9a3b5): a RETRY of a finished turn reuses it.

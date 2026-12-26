@@ -1192,7 +1192,7 @@ concepts:
         method: applySavedFoods
         notes: Coach door; recomputes the four meal totals from the final items when something resolved.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 596-606
+        line_range: 597-607
         method: food_text_analysis branch (the resolver call, behind its own try)
         notes: Never reaches the outer catch (it would stamp failed_parse and burn a unit).
     reader_manifest_complete: true
@@ -11408,11 +11408,11 @@ concepts:
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 450-546
+        line_range: 451-547
         method: insertFood
         notes: food lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 772-821
+        line_range: 773-822
         method: insertVision
         notes: scan and cart lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/_shared/request_replay_db.ts
@@ -24172,9 +24172,14 @@ concepts:
         method: recentRowVerdict
         semantic: in-progress-or-use-or-ignore
         notes: Judges the query's own row only, never the row a keyed Retry replays.
+      - file: supabase/functions/_shared/chat_dedup.ts
+        line_range: 1-9999
+        method: recentRowOfMessage (the same-words look-up)
+        semantic: pass-through
+        notes: Reads the user's chat rows of the window and compares the words itself; they never travel in the address of the request (OI-757, c757d4).
       - file: supabase/functions/ai-proxy/index.ts
         line_range: 1-9999
-        method: the same-words query, before the reservation
+        method: asks recentRowOfMessage before the reservation
         semantic: pass-through
     regression_test: supabase/functions/_shared/chat_dedup_test.ts
 

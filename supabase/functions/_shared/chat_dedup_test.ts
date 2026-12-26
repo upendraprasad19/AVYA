@@ -13,9 +13,13 @@ import {
   isPendingGuardDisabled,
   LOOP_THREW_RESPONSE_MARKER,
   PENDING_GUARD_WINDOW_MS,
+  recentRowOfMessage,
   recentRowVerdict,
 } from "./chat_dedup.ts";
+import { PRO_CHAT_DAILY_CAP, REFUND_DAILY_BUDGET } from "./ai_limits.ts";
 import { CHAT_TURN_HARD_LIMIT_MS } from "./chat_turn_limit.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { FAKE_ORIGIN, FakeServer, type Row } from "./postgrest_fake_fetch.ts";
 
 const SENTINEL = "failed";
 
@@ -138,6 +142,82 @@ Deno.test("guard: the kill switch is exactly \"true\"", () => {
   }
 });
 
+// ── The same-words look-up itself (OI-757) ──────────────────────────────────
+// The real supabase-js client over the fetch-level fake, so the request it sends is the recorded one.
+
+const USER = "11111111-1111-4111-8111-111111111111";
+const SINCE = "2036-03-04T10:00:00.000Z";
+const at = (s: number) => new Date(Date.parse(SINCE) + s * 1000).toISOString();
+const chatRow = (id: string, over: Row = {}): Row => ({
+  id,
+  user_id: USER,
+  channel: "app",
+  user_message: "hello",
+  ai_response: "Hi.",
+  model_used: "Gemini",
+  tokens_used: 3,
+  created_at: at(10),
+  ...over,
+});
+
+async function lookup(rows: Row[], message: string, intercept?: () => Response) {
+  const server = new FakeServer({ tables: { ai_coach_interactions: rows }, intercept });
+  server.install();
+  const warned: string[] = [];
+  const warn = console.warn;
+  console.warn = (...a: unknown[]) => void warned.push(a.join(" "));
+  try {
+    const db = createClient(FAKE_ORIGIN, "service-role", {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const row = await recentRowOfMessage(db, { userId: USER, message, sinceIso: SINCE });
+    return { row, warned, requests: server.requests };
+  } finally {
+    console.warn = warn;
+    server.restore();
+  }
+}
+
+Deno.test("same words: 5,000 Hindi letters are found, and the request does not carry them", async () => {
+  const long = "\u0915".repeat(5000);
+  const { row, requests } = await lookup([chatRow("a", { user_message: long })], long);
+  assertEquals(row?.id, "a");
+  assertEquals(requests.length, 1);
+  assert(JSON.stringify(requests[0].query).length < 400, JSON.stringify(requests[0].query));
+});
+
+Deno.test("same words: the newest one with exactly these words, not a newer one with others", async () => {
+  const { row } = await lookup([
+    chatRow("old", { created_at: at(5) }),
+    chatRow("new", { created_at: at(20), model_used: "pending", ai_response: "" }),
+    chatRow("other", { created_at: at(30), user_message: "hello " }),
+  ], "hello");
+  assertEquals(row?.id, "new");
+  assertEquals([row?.model_used, row?.ai_response, row?.tokens_used, row?.created_at], ["pending", "", 3, at(20)]);
+});
+
+Deno.test("same words: another user's row, another channel's and one from before the window do not count", async () => {
+  for (const over of [{ user_id: "22222222-2222-4222-8222-222222222222" }, { channel: "food_text_analysis" }, { created_at: at(-1) }, { user_message: null }]) {
+    assertEquals((await lookup([chatRow("x", over)], "hello")).row, null, JSON.stringify(over));
+  }
+  assertEquals((await lookup([chatRow("x", { created_at: at(0) })], "hello")).row?.id, "x", "the first instant of the window");
+});
+
+Deno.test("same words: a day's messages of the highest tier fit into the one read", async () => {
+  const day = PRO_CHAT_DAILY_CAP + REFUND_DAILY_BUDGET;
+  const others = Array.from({ length: day }, (_, i) => chatRow(`o${i}`, { created_at: at(20 + i), user_message: `m${i}` }));
+  const { row, requests } = await lookup([chatRow("mine"), ...others], "hello");
+  assertEquals(row?.id, "mine");
+  assertEquals(requests[0].query.find(([k]) => k === "limit")?.[1], "25");
+});
+
+Deno.test("same words: a refused read counts as no row, and the log says so without the words", async () => {
+  const refused = () => new Response(JSON.stringify({ code: "PGRST100", message: "hello there" }), { status: 400, headers: { "Content-Type": "application/json" } });
+  const { row, warned } = await lookup([chatRow("a")], "hello", refused);
+  assertEquals(row, null);
+  assertEquals(warned, ["[chat_dedup] same-words lookup failed (PGRST100); the message counts as new"]);
+});
+
 // ai-proxy calls serve() at module scope and cannot be imported: its wiring is
 // pinned as presence and order, the behaviour above and by the live smoke.
 async function proxyCode(): Promise<string> {
@@ -147,7 +227,7 @@ async function proxyCode(): Promise<string> {
 
 Deno.test("wiring: the guard judges the query's own row, before the keyed row replaces it and before the reservation", async () => {
   const code = await proxyCode();
-  const query = code.indexOf("let { data: recentDup } = await supabaseClient");
+  const query = code.indexOf("let recentDup = await recentRowOfMessage(supabaseClient, { userId, message, sinceIso: dedupCutoff, });");
   const verdict = code.indexOf("recentRowVerdict(recentDup, Date.now())");
   const busy = code.indexOf('if (verdict === "in_progress" && keyed.kind !== "replay") {');
   const drop = code.indexOf('if (verdict === "ignore") recentDup = null;');
@@ -155,7 +235,6 @@ Deno.test("wiring: the guard judges the query's own row, before the keyed row re
   const reserve = code.indexOf("const chatReservation = await supabaseClient");
   assert(query > 0 && verdict > query && busy > verdict && drop > busy && keyed > drop && reserve > keyed,
     JSON.stringify({ query, verdict, busy, drop, keyed, reserve }));
-  assert(code.slice(query, verdict).includes('.select("id, ai_response, model_used, tokens_used, created_at")'));
   assert(code.slice(busy, drop).includes("JSON.stringify(IN_PROGRESS_BODY), { status: IN_PROGRESS_STATUS,"));
 });
 

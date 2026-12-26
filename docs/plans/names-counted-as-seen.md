@@ -1,6 +1,6 @@
-# A name is as long as a person sees it (OI-756)
+# A Hindi text is as long as it is: names (OI-756) and a message sent twice (OI-757)
 
-Branch `names-counted-as-seen` · tier M (own exercises, templates; one shared file of the coach's server) · execution mode: inline · diagnose `docs/diagnoses/2026-12-26-hindi-name-refused-as-too-long-5ad756.md`
+Branch `names-counted-as-seen` · tier L (own exercises, templates, the coach's server) · execution mode: inline · sections 1 to 6: part A, names; part B below · diagnose `docs/diagnoses/2026-12-26-hindi-name-refused-as-too-long-5ad756.md`
 
 ## 1. What is wrong, for a person
 
@@ -50,3 +50,37 @@ The app at the merge (web) and with the next build (phone). The coach with the n
 ## 6. Way back
 
 Revert the merge. A name saved meanwhile stays and is shown; the rule is only asked when a name is new.
+
+# Part B. A very long Hindi message sent twice is answered once (OI-757)
+
+Diagnose `docs/diagnoses/2026-12-26-long-hindi-message-answered-twice-c757d4.md` · tier L (the coach's server function `ai-proxy`). It stands here because it is the same kind of mistake, how long a Hindi text is, and because both need the same deploy.
+
+## B1. What is wrong, for a person
+
+Before the coach answers, the server looks whether the same words came in a moment ago: a second tap, or the phone's own second try. If so, it does not answer and count twice. For this it asks the database for a row with these words, and the words travel in the address of that request. A Hindi letter takes nine characters there. From some 2,000 letters up the address can be too long: the database's interface refuses it, nobody looks at the error, and the message counts as new.
+
+## B2. Facts
+
+| # | Fact | Where |
+|---|---|---|
+| F1 | The look-up asks with `.eq("user_message", message)`, newest first, one row, 75 seconds back (30 with the switch off), and its error is not read | `ai-proxy/index.ts` 1119 |
+| F2 | The interface took addresses of 17,000 characters and refused 33,000 with 400 | measured on the live interface, read only, 2026-12-26 |
+| F3 | A day has 7 messages, 20 with PRO, and three refunds at most | `_shared/ai_limits.ts` |
+| F4 | The other look-up by text in `ai-proxy`, for a food entry, asks with at most 500 characters | `ai-proxy/index.ts` 488 |
+
+## B3. The change
+
+`recentRowOfMessage` in `_shared/chat_dedup.ts` reads the user's chat rows of the window, 25 at most, newest first, and compares the words itself. What is done with a hit or a miss stays as it is, and so does the switch `DISABLE_CHAT_PENDING_GUARD`. A refused read is still "no such row", now with one line in the log (the error's code, not its text).
+
+| Instead | Why not |
+|---|---|
+| The beginning of the words as a `like` pattern, as on the phone (OI-755) | The phone looks back over a quarter of an hour and among all kinds of rows; here it is 75 seconds of one person's chat, so there is nothing to narrow down |
+| A stored hash of the message | A new column for a handful of rows |
+
+## B4. Tests
+
+`_shared/chat_dedup_test.ts`: 5,000 Hindi letters are found and the request stays short; the newest row with exactly these words; another user, another channel, a row from before the window; a whole day's messages fit into the read; a refused read.
+
+## B5. From when, and the way back
+
+With the next deploy of `ai-proxy` (the founder's go). No switch of its own (CLAUDE.md §4.6): the look-up only reads, a failure means what it meant before, and the deploy's way back is the version before it.
