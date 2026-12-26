@@ -3,6 +3,8 @@ import '../../../core/services/workout_schedule_read_service.dart';
 import '../../../core/utils/injury_vocab.dart';
 import '../../../core/utils/ist_date.dart';
 import '../../../shared/repositories/plan_generator.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
+    show plannedRepsText;
 
 /// One day in a generated hotel workout plan.
 class HotelWorkoutDay {
@@ -172,7 +174,7 @@ class HotelWorkoutPlanner {
       for (final ex in workout.exercises) {
         final repsOrDuration = ex.durationSeconds != null
             ? '${ex.durationSeconds}s'
-            : ex.reps;
+            : plannedRepsText(ex.loggingType, ex.reps);
 
         displayExercises.add(HotelWorkoutExercise(
           name: ex.exerciseName,

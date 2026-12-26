@@ -219,10 +219,11 @@ void main() {
       {'exercise_name': 'Rowing Machine', 'sets': 1, 'reps': '10', 'logging_type': 'cardio'},
       {'exercise_name': 'Curl', 'sets': 3, 'reps': '10', 'logging_type': 'weight_reps'},
       {'exercise_name': 'Old Row', 'sets': 3, 'reps': 10},
+      {'exercise_name': 'Incline Walk', 'sets': 1, 'reps': '2 km', 'logging_type': 'distance'},
     ];
     await _write(_day(0), row);
     final sessions = (_ctx()['current_plan_summary'] as Map)['weekly_sessions'] as List;
-    expect([for (final e in (sessions.single as Map)['exercises'] as List) (e as Map)['reps']], ['45 sec', '10 min', '10', 10]);
+    expect([for (final e in (sessions.single as Map)['exercises'] as List) (e as Map)['reps']], ['45 sec', '10 min', '10', 10, '2000 m']);
   });
 
   test('S2: the week follows the app clock, not the device clock', () async {
