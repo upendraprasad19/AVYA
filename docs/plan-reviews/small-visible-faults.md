@@ -5,7 +5,9 @@ plan: docs/plans/small-visible-faults.md
 blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
-verdict: in_review
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/3001e4d84-review.md
 ---
 
 # Plan-review record: five small faults a new user sees
@@ -42,3 +44,7 @@ verdict: in_review
 | P3: the coach's name cleaner drops the two joiners | Kept: it strips every unseen character on purpose, the text is for the model, and the app greets by its own copy. |
 | P3: counts and cites | Corrected; the badge is a reader of `meals_by_day` in the registry. The test of the Google launch reads the source, as the diagnosis says. |
 | P3: a failed badge check names no step | Kept: the report carries the stack, which names the line. |
+
+## Code review (2026-12-26, a third context-blind seat on 3001e4d84): no P0, no P1, 1 P2, 5 P3
+
+Answered in `docs/reviews/3001e4d84-review.md`: a fixture both sides read for the counted words, one first name for the hint and the confirmation, three more signs in names, one report per run for a failed badge check, and an assertion for each of the six breaks that had stayed green.

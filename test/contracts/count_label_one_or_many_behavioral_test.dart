@@ -1,10 +1,12 @@
 // OI-381: "1 sets", "1 exercises", "NEXT IN 1 DAYS". A number and its word are written by one function; the scan keeps a new
 // text from writing the plural by hand.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
+import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart' show PatternDetector;
 import 'package:icanbefitter/features/ai_coach/widgets/tool_confirm_card.dart' show logSetCardSummary;
 import 'package:icanbefitter/features/train/screens/phase_roadmap_screen.dart' show roadmapNextTag;
 
@@ -19,6 +21,21 @@ void main() {
     expect(countLabel('?', 'REP'), '? REPS');
     expect(countLabel(1, 'DAY'), '1 DAY');
     expect(countLabel(2, 'DAY'), '2 DAYS');
+  });
+
+  test('the server counts as the app does: one fixture', () {
+    final cases = (jsonDecode(File('supabase/functions/_shared/testdata/count_label_fixture.json').readAsStringSync()) as Map)['cases'] as List;
+    expect(cases.length, greaterThan(8));
+    for (final c in cases.cast<Map>()) {
+      expect(countLabel(c['n'], c['word'] as String), c['text'], reason: '$c');
+    }
+  });
+
+  test('the coach near a round number of workouts', () {
+    expect(PatternDetector.milestoneInsight(49)!.userMessage, startsWith('Just 1 more workout to hit 50!'));
+    expect(PatternDetector.milestoneInsight(48)!.userMessage, startsWith('Just 2 more workouts to hit 50!'));
+    expect(PatternDetector.milestoneInsight(49)!.coachNotice, '1 workout from 50 total.');
+    expect([PatternDetector.milestoneInsight(0), PatternDetector.milestoneInsight(46), PatternDetector.milestoneInsight(50)], [null, null, null]);
   });
 
   test('the screens say it', () {
@@ -51,6 +68,7 @@ void main() {
       'features/profile/widgets/service_record_section.dart': 1,
       'features/train/screens/phase_roadmap_screen.dart': 3,
       'features/train/widgets/workout_receipt_card.dart': 7,
+      'shared/widgets/wardroom/ward_set_chips.dart': 4,
     };
     inFile.forEach((path, n) {
       final code = File('lib/$path').readAsLinesSync().where((l) => !l.trimLeft().startsWith('//')).join('\n');

@@ -1,4 +1,4 @@
-import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { countLabel } from "./count_label.ts";
 import { createCustomTemplateTool } from "./tools/plan/createCustomTemplate.ts";
 import { regeneratePlanBlockTool } from "./tools/plan/regeneratePlanBlock.ts";
@@ -8,7 +8,9 @@ import type { ToolDefinition } from "./tools/types.ts";
 import { modifyWorkoutForInjuryTool } from "./tools/workout/modifyWorkoutForInjury.ts";
 
 Deno.test("countLabel: one is one, everything else is many", () => {
-  assertEquals([0, 1, 2, "1", "8-12"].map((n) => countLabel(n, "rep")), ["0 reps", "1 rep", "2 reps", "1 rep", "8-12 reps"]);
+  const { cases } = JSON.parse(Deno.readTextFileSync(new URL("./testdata/count_label_fixture.json", import.meta.url)));
+  assert(cases.length > 8);
+  for (const c of cases) assertEquals(countLabel(c.n, c.word), c.text);
 });
 
 // deno-lint-ignore no-explicit-any

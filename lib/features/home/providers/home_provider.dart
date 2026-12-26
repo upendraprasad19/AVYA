@@ -2,7 +2,6 @@ import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
-import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
@@ -22,6 +21,7 @@ import 'package:icanbefitter/core/services/streak_progress_service.dart'
 // StreakFreezeNotifier.build().
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
+import 'package:icanbefitter/core/utils/name_format.dart' show nameInitial;
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart';
 import 'package:icanbefitter/core/services/badge_service.dart';
@@ -210,7 +210,7 @@ class UserInitialNotifier extends Notifier<String> {
     // b3c9d4 — derived, not an independent Hive read. See above.
     final profile = ref.watch(userProfileProvider);
     final name = profile['full_name'] as String? ?? 'U';
-    return name.isNotEmpty ? name.characters.first.toUpperCase() : 'U';
+    return nameInitial(name);
   }
 }
 

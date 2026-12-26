@@ -134,10 +134,14 @@ class BadgeService {
     try {
       return _checkAll();
     } catch (e, st) {
-      unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'badge_check'));
+      // Once per run of the app: a card asks again on every rebuild.
+      if (!_failureReported) unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'badge_check'));
+      _failureReported = true;
       return const [];
     }
   }
+
+  static bool _failureReported = false;
 
   List<BadgeId> _checkAll() {
     final hive = HiveService.instance;

@@ -91,7 +91,7 @@ class WardSetChips extends StatelessWidget {
         final wTxt = (w != null && w > 0) ? '+${fmtKg(w)}' : '+0 kg';
         return '$wTxt × ${countLabel(r ?? 0, 'rep')}';
       case 'timed':
-        return '${d ?? 0} secs';
+        return countLabel(d ?? 0, 'sec');
       case 'cardio':
       case 'distance':
         return cardioDistanceDetail(

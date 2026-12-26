@@ -1,4 +1,6 @@
 // OI-758: the sign-up refused a name in Hindi letters with "Letters only".
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
 
@@ -15,8 +17,12 @@ void main() {
       expect(signUpNameProblem('O${sign}Brien'), isNull, reason: sign);
       expect(titleCaseName('O${sign}Brien'), "O'Brien");
     }
-    expect(signUpNameProblem('Asha\u00A0Rao'), isNull);
-    expect(titleCaseName('asha\u00A0rao'), 'Asha Rao');
+    for (final space in ['\u00A0', '\u202F', '\u3000']) {
+      expect(signUpNameProblem('Asha${space}Rao'), isNull);
+      expect(titleCaseName('asha${space}rao'), 'Asha Rao');
+    }
+    expect(titleCaseName('Asha\u200BRao'), 'AshaRao', reason: 'a space without width, from a paste');
+    expect(signUpNameProblem('בן\u05BEדוד'), isNull);
     for (final mark in ['\u200E', '\u061C', '\u2066', '\u2069', '\u202A', '\u202E', '\uFEFF']) {
       expect(titleCaseName('${mark}Asha$mark'), 'Asha', reason: mark.codeUnits.toString());
     }
@@ -62,6 +68,23 @@ void main() {
       expect(deleteConfirmationMatches(typed, "D'Souza Rao"), isFalse, reason: typed);
     }
     expect(deleteConfirmationMatches(' DELETE', ''), isFalse);
+  });
+
+  test('the words under the field are the ones the field takes', () {
+    for (final stored in ['Ravi Kumar', 'Ravi\u00A0Kumar', ' Ravi Kumar', 'Ravi\tKumar', 'O\u2019Brien Roy']) {
+      expect(deleteConfirmationMatches('${firstNameOf(stored)} DELETE', stored), isTrue, reason: stored);
+    }
+    expect([firstNameOf('Ravi\tKumar'), firstNameOf('  ')], ['Ravi', '']);
+    final screen = File('lib/features/profile/screens/delete_account_screen.dart').readAsStringSync();
+    expect(screen, contains('final firstName = firstNameOf(fullName);'));
+  });
+
+  test('a name in any letters is a name, and gives its first sign', () {
+    expect([for (final n in ['राम', 'Asha', '12', '😀', '']) holdsALetter(n)], [true, true, false, false, false]);
+    expect([for (final n in ['asha', 'कि', '👩‍🚀 Asha', '']) nameInitial(n)], ['A', 'कि', '👩‍🚀', 'U']);
+    // Who asks: the repair of an empty name in the cloud, and the round picture.
+    expect(File('lib/core/services/auth_session_bootstrapper.dart').readAsStringSync(), contains('holdsALetter(localName) &&'));
+    expect(File('lib/features/home/providers/home_provider.dart').readAsStringSync(), contains('return nameInitial(name);'));
   });
 
   test('a Hindi name stays as it was typed', () => expect(titleCaseName('राम कुमार'), 'राम कुमार'));

@@ -476,8 +476,12 @@ class PatternDetector {
     final progress = _user.getProgress();
     if (progress == null) return null;
 
-    final total =
-        (progress['total_workouts_done'] as num?)?.toInt() ?? 0;
+    return milestoneInsight(
+        (progress['total_workouts_done'] as num?)?.toInt() ?? 0);
+  }
+
+  @visibleForTesting
+  static CoachingInsight? milestoneInsight(int total) {
     if (total <= 0) return null;
 
     const milestones = [50, 100, 200, 365, 500, 1000];

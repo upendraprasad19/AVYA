@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/badge_service.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/services/induction_service.dart';
@@ -105,6 +106,8 @@ void main() {
         await coach.put('r_$channel', {'user_message': '2 rotis and dal', 'ai_response': '', 'channel': channel, 'source': 'cloud_restore'});
       }
       expect(pet(), isFalse, reason: 'a scan and an app event are no chat');
+      await coach.put('m0', {'user_message': '  ', 'ai_response': ''});
+      expect(pet(), isFalse, reason: 'an empty message');
       await coach.put('m1', {'user_message': 'Hello', 'ai_response': ''});
       expect(pet(), isTrue);
     });
@@ -118,7 +121,13 @@ void main() {
 
     test('a check that cannot read its data says nothing and throws nothing', () async {
       await HiveService.instance.userBox.put('progress', 'nonsense');
-      expect(BadgeService.instance.checkAll(), isEmpty);
+      final reported = <String?>[];
+      ErrorTelemetry.debugOnRecordNonFatalForTests = (e, st, {required reason, extra}) => reported.add(reason);
+      addTearDown(() => ErrorTelemetry.debugOnRecordNonFatalForTests = null);
+      for (var i = 0; i < 3; i++) {
+        expect(BadgeService.instance.checkAll(), isEmpty);
+      }
+      expect(reported, ['badge_check'], reason: 'the card on Profile asks again on every rebuild');
     });
 
     test('a week with a day missing does not', () async {

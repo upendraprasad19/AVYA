@@ -12,7 +12,7 @@ sot_registry_entry: meals_by_day
 writers:
   - { file: lib/core/utils/count_label.dart, method: "countLabel", line: 3 }
   - { file: supabase/functions/_shared/pr_value.ts, method: "formatPrValue", line: 244 }
-  - { file: supabase/functions/_shared/ceremony_text.ts, method: "formatPromotionCeremony", line: 44 }
+  - { file: supabase/functions/_shared/ceremony_text.ts, method: "formatPromotionCeremony", line: 45 }
   - { file: lib/core/services/badge_service.dart, method: "BadgeService.checkAll", line: 133 }
   - { file: lib/core/utils/name_format.dart, method: "signUpNameProblem", line: 39 }
   - { file: lib/features/auth/providers/auth_provider.dart, method: "launchGoogleOAuth", line: 597 }
@@ -35,7 +35,7 @@ cross_account_guard: "unchanged: the open boxes."
 provider_invalidations: "unchanged."
 telemetry_op_types: none.
 forbidden_patterns_checked: >
-  No regex lookbehind in lib/. No second count helper: the two Train helpers with a hard space stay for the logged rows, every other text goes through countLabel.
+  No regex lookbehind in lib/. No new count helper: the two Train helpers with a hard space stay for the logged rows, and the small ones that already said "1 day" and "1 week" right stay where they are.
 proposed_fix: >
   One count function and a scan; no weight on the meta line; a rule for the badge over the days that have a dot in the meal calendar; prompt=select_account; letters of every script at the sign-up.
 regression_test_planned: >

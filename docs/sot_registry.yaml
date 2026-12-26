@@ -2769,7 +2769,7 @@ concepts:
           made TODAY without waiting for tomorrow's rollover) is still
           NOT wired — filed as OI-267, not silently dropped.
       - file: lib/core/services/badge_service.dart
-        line_range: 170-173
+        line_range: 174-177
         method: BadgeService weight-log counter
         semantic: aggregated
         fields_read: [healthBox.keys with prefix weight_]
@@ -3191,7 +3191,7 @@ concepts:
           captainsLogProvider (AS2b1) and trainingDaysCandidateProvider (AS5b-2). Tests test/features/train/training_pattern_rows_test.dart (the real box),
           test/features/train/training_pattern_test.dart, test/contracts/training_pattern_zone_probe_test.dart.
       - file: lib/core/services/badge_service.dart
-        line_range: 145-148
+        line_range: 149-152
         method: totalWorkouts
         semantic: count
         fields_read: [type]
@@ -4128,7 +4128,7 @@ concepts:
           investigation, not folded into this fix).
     readers:
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 778-1145
+        line_range: 779-1146
         method: hydrateFromCloud
         semantic: cloud-projection + restore
         notes: |
@@ -5689,7 +5689,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 507-1122
+        line_range: 508-1123
         method: AuthSessionBootstrapper.hydrateFromCloud + resolveDestination
         semantic: flag-check
         fields_read: [onboarding_completed, onboarding_completed_at]
@@ -6733,7 +6733,7 @@ concepts:
         semantic: historical-day
         fields_read: [via buildPastDay, target_history]
       - file: lib/core/services/badge_service.dart
-        line_range: 183-188
+        line_range: 187-192
         method: _checkAll (BadgeService, the Clean Eater week)
         semantic: aggregated
       - file: lib/features/nutrition/widgets/meals_by_day_section.dart
@@ -7193,7 +7193,7 @@ concepts:
           Forward-filled across 7-day window (last-known value carries
           on un-weighed days). Skipping is a bug — gap should not show 0.
       - file: lib/core/services/badge_service.dart
-        line_range: 170-173
+        line_range: 174-177
         method: BadgeService weight-log count
         semantic: aggregated
         fields_read: [healthBox.keys with prefix weight_]
@@ -8166,7 +8166,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/badge_service.dart
-        line_range: 133-200
+        line_range: 133-204
         method: checkAll
         semantic: pass-through
         fields_read: [current_streak_weeks]
@@ -8669,7 +8669,7 @@ concepts:
         line_range: 1102-1104
         method: setOnboarded
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 762-1122
+        line_range: 763-1123
         method: AuthSessionBootstrapper.hydrateFromCloud
         notes: |
           Audit 2026-05-20 / A1 — owns the post-sign-in user_profile
@@ -8677,7 +8677,7 @@ concepts:
           the inline block at auth_provider._ensureLocalUser (was
           lines 477-770).
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 435-453
+        line_range: 436-454
         method: stampOnboardingCompletedAt
         notes: |
           e5b2a9 (evidence-first routing) - the ONE writer of the Plan A
@@ -8753,7 +8753,7 @@ concepts:
           Hive routes to resume-onboarding. NOT NULL routes to /home
           (15s timeout safety).
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 507-565
+        line_range: 508-566
         method: AuthSessionBootstrapper.resolveDestination
         semantic: flag-check
         fields_read: [user_id, onboarding_completed_at, date_of_birth, primary_goal, current_weight_kg, fitness_experience]
@@ -22199,7 +22199,7 @@ concepts:
         semantic: latest
         fields_read: [is_pr, logging_type, weight_kg]
       - file: supabase/functions/_shared/tools/progress/getExerciseHistory.ts
-        line_range: 89-199
+        line_range: 90-200
         method: handler (prCount)
         semantic: derived
         fields_read: [is_pr]
@@ -25294,7 +25294,7 @@ concepts:
         semantic: count
         fields_read: [via prFlagDetailsOf - PrFlag.beaten]
       - file: lib/core/services/badge_service.dart
-        line_range: 133-200
+        line_range: 133-204
         method: checkAll (totalPrs)
         semantic: count
         fields_read: [via countBeatenPrs]

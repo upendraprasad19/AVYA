@@ -16,6 +16,7 @@ import 'package:icanbefitter/core/services/streak_settle.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/name_format.dart' show holdsALetter;
 import 'package:icanbefitter/core/utils/step_timings.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
@@ -815,7 +816,7 @@ class AuthSessionBootstrapper {
               : null;
           final looksReal = localName != null &&
               localName.isNotEmpty &&
-              RegExp(r'\p{L}', unicode: true).hasMatch(localName) &&
+              holdsALetter(localName) &&
               localName != emailPrefix;
           if (looksReal) {
             await _supabase.client

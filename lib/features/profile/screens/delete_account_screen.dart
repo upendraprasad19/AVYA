@@ -36,7 +36,7 @@ import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
-import 'package:icanbefitter/core/utils/name_format.dart' show deleteConfirmationMatches;
+import 'package:icanbefitter/core/utils/name_format.dart' show deleteConfirmationMatches, firstNameOf;
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_play_body.dart'
@@ -401,7 +401,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   Widget _buildStep2() {
     final profile = ref.watch(userProfileProvider);
     final fullName = (profile['full_name'] as String?) ?? '';
-    final firstName = fullName.split(' ').first;
+    final firstName = firstNameOf(fullName);
     final hintName = firstName.isNotEmpty ? firstName : 'Avyaansh';
 
     return SingleChildScrollView(
