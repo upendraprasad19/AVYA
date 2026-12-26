@@ -6,6 +6,8 @@ blast_radius: catastrophic
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/e9b5bd0630d4-review.md
 hermes: accepted
 hermes_report: docs/audit/2026-12-26-hermes-delete-account-refusal-heard.md
 ---
