@@ -73,6 +73,7 @@ void main() {
     h.server.pagedTables.clear();
     h.server.pagedErrors.clear();
     h.server.getResponders.clear();
+    h.server.readReplies.clear();
   });
   tearDown(h.tearDown);
 
