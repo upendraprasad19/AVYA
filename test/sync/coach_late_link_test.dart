@@ -437,10 +437,10 @@ void main() {
 
     test('step 2 (a key without an instant) finds it behind the sibling', () async {
       h.server.pagedTables['ai_coach_interactions'] = [
-        _row(_u2, now.subtract(const Duration(minutes: 2)), text: sibling),
-        _row(_u1, now.subtract(const Duration(minutes: 1)), text: long),
         // The same words again: the older of the two is taken.
         _row(_u3, now.subtract(const Duration(seconds: 30)), text: long),
+        _row(_u2, now.subtract(const Duration(minutes: 2)), text: sibling),
+        _row(_u1, now.subtract(const Duration(minutes: 1)), text: long),
         // Older than the five minutes step 2 looks back.
         _row(_u4, now.subtract(const Duration(minutes: 6)), text: long),
       ];
