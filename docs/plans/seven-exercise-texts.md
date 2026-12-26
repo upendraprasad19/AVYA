@@ -51,6 +51,8 @@ The seed migration (generated with `--split`: two statements, as 191) is applied
 
 The file writes every column of all 872 rows, so "seven texts" is true only while the live table equals 191. Read on 2026-12-26, read-only: the 872 active rows are equal to a local table filled by 191 in all 19 columns the file writes (three checksums), with no trigger on the table. The same three checksums are read again right before the apply, and after it they must equal the local table filled by the new file. Rehearsed on that local table: exactly the seven rows change, `created_at` stays, 0.1 seconds, and the seven rollback lines bring the checksums of 191 back.
 
+**Done** on 2026-12-26, 18:51 IST, as migration 226: the checksums before were those of 191, after it those of the local table filled by 226, and everything but the seven texts has the checksum it had.
+
 ## 6. Tests
 
 - `library_seed_v33_upgrade_behavioral_test.dart`: the text and the type agree on every row; the same check over the library as it was finds the seven; the seconds each hold is read as; the bundle is v32 plus seven texts (digest); a v32 box ends at v33; a v33 box is not rewritten.

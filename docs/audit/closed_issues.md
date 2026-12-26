@@ -9318,3 +9318,14 @@ but the fallback should stay as the safety net it already is).
 - **Fix**: on branch `records-one-unit` (diagnose `f27c60`), app and server: a mark compares within a unit, the PR list shows the unit of the exercise's latest row.
 - **Tier**: L (Edge Function)
 - **Closed**: 2026-12-26. The app's half went in with pull request 685; the coach's half is live since 17:36 IST (`ai-proxy` v158, from main 29b71a895, the founder's go; live code read back and equal to main).
+
+## OI-766 — Seven exercises of the library have a text that does not fit their type
+
+- **Status**: CLOSED (2026-12-26, branch `seven-exercise-texts`, diagnose `docs/diagnoses/2026-12-26-library-text-not-in-its-unit-a61f0c.md`)
+- **Verified**: 2026-12-26, by reading all 872 rows of `assets/data/exercise_library.json`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `swap-by-type`
+- **Found**: the first plan review of `docs/plans/swap-by-type.md` (P3-4)
+- **What happens**: six holds have a text in reps or metres, and it is read as seconds: Dead Bug "8-10 each" is a hold of 9 seconds, Cat-Cow "10-15 reps" one of 12, World's Greatest Stretch, Ankle Circles, and Bear Crawl and Crab Walk with "20 meters". Mountain Climber is counted in reps and says "30 sec".
+- **Fix**: on branch `seven-exercise-texts` (diagnose `a61f0c`, library v33): the seven texts say the amount in the row's own unit; no type changes. A hold picked in a running workout comes in seconds.
+- **Tier**: L (library data, seed version)
+- **Closed**: 2026-12-26. Library v33 in the app, the same seven texts in the cloud copy (migration 226).

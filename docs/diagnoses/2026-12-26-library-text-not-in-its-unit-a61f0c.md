@@ -41,8 +41,8 @@ touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "exercise_library.json and the version in seed_service.dart; a check over all 872 rows finds none left." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "a v32 box ends at v33 in a real box; days already planned keep their text." }
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no column changes." }
-  - { tier: 4, name: postgres_data, status: deferred, evidence: "the seed migration is generated and compared (seven tuples differ from 191); it waits for the founder's go." }
-  - { tier: 5, name: migrations_applied, status: deferred, evidence: "as tier 4." }
+  - { tier: 4, name: postgres_data, status: fixed_in_this_batch, evidence: "read live after the apply: the seven texts are in, and the 936 rows without default_reps have the checksum they had before." }
+  - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "226, 2026-12-26 18:51 IST, with the founder's go; backups/applied_migrations.json." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "no server function reads default_reps of a library row." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none." }
