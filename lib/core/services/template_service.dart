@@ -288,6 +288,15 @@ class TemplateService {
 
   /// Wipe all future non-completed schedule entries for a template.
   Future<void> cleanSyncTemplateSchedule(String templateId) async {
+    for (final d in plannedDatesOf(templateId)) {
+      await unscheduleTemplateFromDate(d);
+    }
+  }
+
+  /// The dates from today to the plan's end that hold [templateId] and are
+  /// still to be done.
+  List<DateTime> plannedDatesOf(String templateId) {
+    final dates = <DateTime>[];
     final today = DateTime.now();
     final todayMidnight = DateTime(today.year, today.month, today.day);
 
@@ -313,8 +322,42 @@ class TemplateService {
       // terminal record this rework's own delete path must not disturb.
       if (map['status'] == 'completed' || map['status'] == 'moved') continue;
 
-      await unscheduleTemplateFromDate(d);
+      dates.add(d);
     }
+    return dates;
+  }
+
+  /// Where a template saved in the Builder goes: its [days] of the week (1 =
+  /// Monday) from today for four weeks, and the dates it got one by one
+  /// (SCHEDULE), which are on neither a new nor an old day of it (OI-771).
+  List<DateTime> datesForSave(
+    String templateId, {
+    required Set<int> daysBefore,
+    required Set<int> days,
+  }) {
+    final dates = [
+      for (final d in plannedDatesOf(templateId))
+        if (!daysBefore.contains(d.weekday) && !days.contains(d.weekday)) d,
+    ];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final weekStart = today.subtract(Duration(days: today.weekday - 1));
+    const maxWeeks = 4;
+
+    // Clamp against the real plan end. For any user past the halfway point of
+    // Phase 1 (or any future phase), some or all target dates will fall beyond
+    // plan_end_date and must be skipped.
+    final planEnd = WorkoutScheduleReadService.instance.getPlanEndDate() ??
+        weekStart.add(const Duration(days: maxWeeks * 7 - 1));
+
+    for (int weekOffset = 0; weekOffset < maxWeeks; weekOffset++) {
+      for (final dayNum in days) {
+        final date = weekStart.add(Duration(days: weekOffset * 7 + dayNum - 1));
+        if (date.isBefore(today) || date.isAfter(planEnd)) continue;
+        dates.add(date);
+      }
+    }
+    return dates;
   }
 
   // ── Helpers ─────────────────────────────────────────────────────

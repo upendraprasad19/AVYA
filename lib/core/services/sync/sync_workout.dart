@@ -2259,7 +2259,13 @@ extension SyncServiceWorkout on SyncService {
             ((a as Map)['order_index'] as int? ?? 0)
                 .compareTo((b as Map)['order_index'] as int? ?? 0));
 
-        final exercises = exerciseRows.map((e) {
+        final existing = _hive.workoutBox.get(hiveKey);
+        // OI-771: what the cloud does not hold of a template stays.
+        final keepsHeld = SyncFlags.templateKeepsHeldEnabled;
+        final exercises = keepsHeld
+            ? templateExercisesFromCloud(exerciseRows,
+                held: existing is Map ? existing['exercises'] : null)
+            : exerciseRows.map((e) {
           final ex = Map<String, dynamic>.from(e as Map);
           return {
             'exercise_name': ex['exercise_name'],
@@ -2288,6 +2294,8 @@ extension SyncServiceWorkout on SyncService {
         // F6 · Always refresh template content from cloud — covers the
         // case where the user edited a template on another device.
         final restored = <String, dynamic>{
+          if (keepsHeld && existing is Map)
+            for (final e in existing.entries) '${e.key}': e.value,
           'id': hiveKey,
           'type': 'template',
           'name': map['name'],
@@ -2295,6 +2303,7 @@ extension SyncServiceWorkout on SyncService {
           'workout_focus': map['workout_type'],
           'workout_type': map['workout_type'],
           'exercises': exercises,
+          if (keepsHeld) 'exercise_count': exercises.length,
           'created_at': map['created_at'],
           'last_used_at': map['last_used_at'],
           'source': 'cloud_restore',
@@ -2304,7 +2313,6 @@ extension SyncServiceWorkout on SyncService {
         // still holds — a template that differs in any field is written —
         // but an identical one is left alone. Kill switch
         // disable_restore_write_if_changed.
-        final existing = _hive.workoutBox.get(hiveKey);
         if (existing is Map &&
             SyncFlags.restoreWriteIfChangedEnabled &&
             SyncFingerprint.canonicalJson(existing) ==
@@ -2691,10 +2699,11 @@ extension SyncServiceWorkout on SyncService {
   /// cloud rows were fetched (the single-call caller fetches long before this
   /// runs); without it the mark is taken here, before this method's own read.
   Future<void> _restoreScheduledWorkouts(String userId, String since,
-      {Object? preFetched = _kNoInject, int? fetchMark}) async {
+      {Object? preFetched = _kNoInject, int? fetchMark, UnsentMark? mark}) async {
     assert(identical(preFetched, _kNoInject) || fetchMark != null,
         'OI-532: injected rows need the fetchMark taken before their fetch');
     final schedFetchMark = fetchMark ?? SchedUnpushedSwaps.fetchMark();
+    final unsent = mark ?? UnsentPushes.fetchMark();
     try {
       // APK Test #15.3 / Bug 4a — direct query with embed instead of
       // _fetchAllRows so we can pull the parent template + its
@@ -2846,6 +2855,7 @@ extension SyncServiceWorkout on SyncService {
         String? hydratedWorkoutName;
         String? hydratedWorkoutFocus;
         List<Map<String, dynamic>>? hydratedExercises;
+        String? hydratedMark;
         bool templateResolved = false;
         // OI-252 — true when this row's assigned template is a tombstone
         // (rename-on-delete trigger: `deleted_at` set, `is_active` false,
@@ -2879,6 +2889,30 @@ extension SyncServiceWorkout on SyncService {
                   ((a as Map)['order_index'] as int? ?? 0)
                       .compareTo((b as Map)['order_index'] as int? ?? 0));
 
+              if (SyncFlags.templateKeepsHeldEnabled) {
+                // OI-771: the day on this phone has its own rest times, swaps
+                // and supersets. It stays, unless the template was changed on
+                // another phone since; a completed day stays as it was done.
+                final held = existingMap['template_id'] == hiveTemplateKey ||
+                        existingMap['template_id'] == rawCloudTemplateId
+                    ? existingMap['exercises']
+                    : null;
+                final mark = templateMarkOf(sortedExercises);
+                final heldMark = existingMap['template_mark'];
+                // What is not sent yet is newer than the cloud's template.
+                final newerHere =
+                    UnsentPushes.protects(UnsentKind.workout, unsent);
+                final stays = held is List &&
+                    held.isNotEmpty &&
+                    (newerHere ||
+                        mergedStatus == 'completed' ||
+                        heldMark == null ||
+                        heldMark == mark);
+                hydratedExercises = stays
+                    ? [for (final e in held.whereType<Map>()) withExerciseDefaults(e)]
+                    : templateExercisesFromCloud(sortedExercises, held: held);
+                if (!newerHere) hydratedMark = mark;
+              } else {
               hydratedExercises = sortedExercises.map((e) {
                 final ex = Map<String, dynamic>.from(e as Map);
                 return <String, dynamic>{
@@ -2896,6 +2930,7 @@ extension SyncServiceWorkout on SyncService {
                   'notes': ex['notes'],
                 };
               }).toList();
+              }
             }
             }
           } else if (rawCloudTemplateId != null &&
@@ -3001,6 +3036,7 @@ extension SyncServiceWorkout on SyncService {
           if (hydratedWorkoutFocus != null)
             'workout_focus': hydratedWorkoutFocus,
           if (hydratedExercises != null) 'exercises': hydratedExercises,
+          if (hydratedMark != null) 'template_mark': hydratedMark,
           'source': 'cloud_restore',
         };
         // Merge review F4: a day typed rest above (the cloud says rest and no
@@ -3325,13 +3361,15 @@ extension SyncServiceWorkout on SyncService {
     Object? preFetched,
     String? since,
     int? fetchMark,
+    UnsentMark? mark,
   }) =>
       _restoreScheduledWorkouts(
           userId, since ?? _kSyncDomainRestoreSince,
           preFetched: preFetched,
           // OI-532: a test's injected rows are "fetched" now unless it says
           // otherwise (T9 passes the mark it took before its swap).
-          fetchMark: fetchMark ?? SchedUnpushedSwaps.fetchMark());
+          fetchMark: fetchMark ?? SchedUnpushedSwaps.fetchMark(),
+          mark: mark);
 
   /// OI-252 B-pass finding 2 — test seam: runs `_restoreWorkoutTemplates`
   /// with INJECTED cloud rows (no Supabase query for the row read itself),

@@ -9329,3 +9329,14 @@ but the fallback should stay as the safety net it already is).
 - **Fix**: on branch `seven-exercise-texts` (diagnose `a61f0c`, library v33): the seven texts say the amount in the row's own unit; no type changes. A hold picked in a running workout comes in seconds.
 - **Tier**: L (library data, seed version)
 - **Closed**: 2026-12-26. Library v33 in the app, the same seven texts in the cloud copy (migration 226).
+
+## OI-771 — A template's exercise rests 60 seconds after a restart, whatever the library says
+
+- **Status**: CLOSED (2026-12-26, branch `template-rest`, diagnose `docs/diagnoses/2026-12-26-template-forgets-its-rest-at-a-start-6d2f94.md`)
+- **Verified**: 2026-12-26, in a local web build with a new account, and by the two tests
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `template-rest`
+- **Found**: the walk through every screen as a new user (rest 60 seconds for a bench press whose library row says 90)
+- **What happens**: the cloud holds four things of a template's exercise. The restore of every app start wrote those four over the phone's own template and over every day planned with it: the rest time was lost, a swap or a superset made for that day was undone, the template forgot its days of the week. Editing it then also took it off dates it was planned on one by one.
+- **Fix**: the restore keeps what the cloud does not hold; a day follows its template only when that was changed on another phone; saving an edit keeps the single dates.
+- **Tier**: L (sync restore)
+- **Closed**: 2026-12-26.

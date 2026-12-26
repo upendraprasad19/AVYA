@@ -321,6 +321,9 @@ const _alwaysOk = <String>{
   // FILE-WIDE (sync_workout.dart contains readers for every prefix) rather
   // than scoped to the specific map instance being read.
   'deleted_at',
+  // OI-771 (6d2f94): `template_mark` is written and read by the restore of a `schedule_` row only; the scan is
+  // file-wide, so sync_workout.dart shows it under the other prefixes too.
+  'template_mark',
   // Unit 3C (f3c9a6): `profile_injury_added` is a key of a coach TOOL RESULT's `data` map (ToolExecutionResult.data,
   // read by `profileInjuryAdded` and the confirm card), never a schedule_ / exlog_ / wlog_ Hive field. tool_dispatcher.dart
   // also reads schedule_ rows, so the file-wide heuristic flags it.

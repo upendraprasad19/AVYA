@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/template_assign_copy.dart';
 import 'package:icanbefitter/core/services/template_names.dart';
+import 'package:icanbefitter/core/services/template_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
@@ -44,6 +45,9 @@ class _TemplateBuilderScreenState
   /// The name the template had when this screen opened (an edit), else null.
   String? _originalName;
 
+  /// The days of the week it had then.
+  Set<int> _openedDays = const {};
+
   @override
   void initState() {
     super.initState();
@@ -67,6 +71,7 @@ class _TemplateBuilderScreenState
           for (final d in days) {
             if (d is int) _selectedDays.add(d);
           }
+          _openedDays = {..._selectedDays};
         }
       }
     }
@@ -414,8 +419,8 @@ class _TemplateBuilderScreenState
         'exercises': _exercises,
         'exercise_count': _exercises.length,
         'workout_type': 'custom',
-        if (_selectedDays.isNotEmpty)
-          'assigned_days': _selectedDays.toList()..sort(),
+        // An empty list too: taking the last day away is a choice (OI-771).
+        'assigned_days': _selectedDays.toList()..sort(),
       };
 
       String templateId;
@@ -442,41 +447,22 @@ class _TemplateBuilderScreenState
       //   4. On success, invalidate all consumers + fire-and-forget
       //      pushSnapshot so the AI coach catches up immediately.
       final scheduleService = WorkoutScheduleService.instance;
+      final targets = TemplateService.instance.datesForSave(templateId,
+          daysBefore: _openedDays, days: _selectedDays);
       await scheduleService.cleanSyncTemplateSchedule(templateId);
 
       int writtenCount = 0;
       // 7c2e91: why each attempted day was not written, by reason.
       final rejected = <AssignTemplateRejectionReason, int>{};
-      if (_selectedDays.isNotEmpty) {
-        final now = DateTime.now();
-        final today = DateTime(now.year, now.month, now.day);
-        final weekStart = today.subtract(Duration(days: today.weekday - 1));
-        const maxWeeks = 4;
-
-        // Clamp against the real plan end. For any user past the halfway
-        // point of Phase 1 (or any future phase), some or all target
-        // dates will fall beyond plan_end_date and must be skipped.
-        final planEnd = scheduleService.getPlanEndDate() ??
-            weekStart.add(const Duration(days: maxWeeks * 7 - 1));
-
-        for (int weekOffset = 0; weekOffset < maxWeeks; weekOffset++) {
-          for (final dayNum in _selectedDays) {
-            // dayNum: 1=Mon, 7=Sun
-            final targetDate = weekStart
-                .add(Duration(days: weekOffset * 7 + dayNum - 1));
-            if (targetDate.isBefore(today)) continue;
-            if (targetDate.isAfter(planEnd)) continue;
-            // APK Test #15.3 / Bug 4b (closes-diagnose: 8f3d22):
-            // only count the date as written when the service confirms
-            // success — completed days return AssignTemplateRejected.
-            final result = await scheduleService.assignTemplateToDate(
-                templateId, targetDate);
-            if (result is AssignTemplateOk) {
-              writtenCount++;
-            } else if (result is AssignTemplateRejected) {
-              TemplateAssignCopy.count(rejected, result.reason);
-            }
-          }
+      for (final d in targets) {
+        // APK Test #15.3 / Bug 4b (closes-diagnose: 8f3d22): only count the
+        // date as written when the service confirms success — completed days
+        // return AssignTemplateRejected.
+        final result = await scheduleService.assignTemplateToDate(templateId, d);
+        if (result is AssignTemplateOk) {
+          writtenCount++;
+        } else if (result is AssignTemplateRejected) {
+          TemplateAssignCopy.count(rejected, result.reason);
         }
       }
 
@@ -485,7 +471,7 @@ class _TemplateBuilderScreenState
       // partial one said nothing). The phase-end line is only for a save
       // whose picked days could not even be tried; `builderLine` decides.
       final saveLine = TemplateAssignCopy.builderLine(
-        daysPicked: _selectedDays.isNotEmpty,
+        daysPicked: _selectedDays.isNotEmpty || targets.isNotEmpty,
         scheduled: writtenCount,
         rejected: rejected,
       );

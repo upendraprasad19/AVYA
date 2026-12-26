@@ -1067,3 +1067,4 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 - **`lib/core/utils/ist_date.dart`** — Date helpers. All date keys + cloud `date` columns + counter resets MUST go through `istDateStr(...)`. See feedback memory `feedback_use_ist_throughout.md`.
 - **`docs/reference/database-schema.md`** — Full DDL for all 37 cloud tables.
 - **`docs/reference/directory-structure.md`** — Annotated `lib/` tree.
+- **template mark** (`template_mark` on a `schedule_` row, `templateMarkOf`, `templateExercisesFromCloud`, `withExerciseDefaults`, `plannedDatesOf`, `disable_template_keeps_held`; `sync/template_exercise_rows.dart`, OI-771): what the cloud's copy of the template said when the day last took it. Written by the restore only; equal marks = the template was not changed on another phone.

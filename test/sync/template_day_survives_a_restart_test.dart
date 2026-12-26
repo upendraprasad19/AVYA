@@ -1,0 +1,218 @@
+// OI-771 (diagnose 6d2f94): the restore of every start replaced a template day's
+// exercises by the cloud's copy of the template, which holds four things of an
+// exercise: name, sets, reps, type. The rest fell from the library's 90 seconds
+// to the default 60, a swap made on that day was undone, a superset was gone.
+// The REAL restore over real boxes; the cloud's rows are handed in.
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/delayed_push.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/services/template_identity.dart';
+
+import '../helpers/hive_test_setup.dart';
+
+const _cloudId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+const _date = '2032-07-10';
+final _key = templateKeyFor(_cloudId);
+
+/// A row of `template_exercises` as the cloud has it (no rest, no id).
+Map<String, dynamic> _cloudExercise(String name, int order, {int sets = 4, String reps = '8-12', String type = 'weight_reps'}) => {
+      'template_id': _cloudId,
+      'exercise_name': name,
+      'order_index': order,
+      'prescribed_sets': sets,
+      'prescribed_reps': reps,
+      'logging_type': type,
+    };
+
+Map<String, dynamic> _template(List<Map<String, dynamic>> exercises, {String name = 'Saturday quick'}) => {
+      'id': _cloudId,
+      'name': name,
+      'workout_type': 'strength',
+      'created_at': '2032-07-01T00:00:00Z',
+      'last_used_at': null,
+      'deleted_at': null,
+      'template_exercises': exercises,
+    };
+
+void main() {
+  late Directory dir;
+
+  setUp(() async {
+    dir = await setUpHiveForTests();
+    SyncService.pausedForSimulation = true;
+    await HiveService.instance.exerciseBox.putAll({
+      'E1': {'id': 'E1', 'name': 'Dumbbell Bench Press', 'category': 'push', 'exercise_type': ['compound'], 'equipment_needed': ['dumbbells'], 'default_rest_secs': 90, 'logging_type': 'weight_reps'},
+      'E2': {'id': 'E2', 'name': 'Lateral Raise', 'category': 'push', 'exercise_type': ['isolation'], 'default_rest_secs': 45, 'logging_type': 'weight_reps'},
+    });
+  });
+
+  tearDown(() async {
+    SyncService.pausedForSimulation = false;
+    await tearDownHiveForTests(dir);
+  });
+
+  Map day() => HiveService.instance.workoutBox.get('schedule_$_date') as Map;
+  List<Map> exercisesOf(Map row) => (row['exercises'] as List).cast<Map>();
+
+  /// One start of the app: the templates, then the days.
+  Future<void> start(List<Map<String, dynamic>> exercises, {String name = 'Saturday quick'}) async {
+    await SyncService.instance.restoreWorkoutTemplatesForTest(kTestUserId, preFetched: [_template([for (final e in exercises) {...e}], name: name)]);
+    await SyncService.instance.restoreScheduledWorkoutsForTest(kTestUserId, preFetched: [
+      {'scheduled_date': _date, 'status': 'planned', 'completed_at': null, 'week_number': 1, 'day_of_week': 5, 'template_id': _cloudId, 'template': _template([for (final e in exercises) {...e}], name: name)},
+    ]);
+  }
+
+  Future<void> plannedHere(List<Map<String, dynamic>> exercises) => HiveService.instance.workoutBox.put('schedule_$_date', {
+        'date': _date,
+        'type': 'custom_template',
+        'template_id': _key,
+        'workout_name': 'Saturday quick',
+        'status': 'planned',
+        'exercises': exercises,
+      });
+
+  Map<String, dynamic> bench({int rest = 90}) => {'exercise_name': 'Dumbbell Bench Press', 'sets': 4, 'reps': '8-12', 'rest_seconds': rest, 'logging_type': 'weight_reps', 'category': 'push'};
+
+  test('a phone without the day: what the cloud does not hold comes from the library', () async {
+    await start([_cloudExercise('Dumbbell Bench Press', 0), _cloudExercise('Lateral Raise', 1), _cloudExercise('My Own Press', 2)]);
+    expect([for (final e in exercisesOf(day())) (e['exercise_name'], e['sets'], e['reps'], e['rest_seconds'], e['category'])], [
+      ('Dumbbell Bench Press', 4, '8-12', 90, 'push'),
+      ('Lateral Raise', 4, '8-12', 45, 'push'),
+      ('My Own Press', 4, '8-12', null, null),
+    ]);
+    final template = HiveService.instance.workoutBox.get(_key) as Map;
+    expect([for (final e in exercisesOf(template)) e['rest_seconds']], [90, 45, null]);
+  });
+
+  test('a day that stands on the phone keeps its rest, its swap and its superset through every start', () async {
+    await plannedHere([
+      {...bench(rest: 120), 'superset_group': 1},
+      {'exercise_id': 'E2', 'exercise_name': 'Lateral Raise', 'sets': 3, 'reps': '12', 'rest_seconds': 45, 'logging_type': 'weight_reps', 'swapped_from': 'Cable Fly', 'swapped_via': 'ai_coach', 'superset_group': 1},
+    ]);
+    final before = [for (final e in exercisesOf(day())) {...e}];
+    for (var i = 0; i < 2; i++) {
+      await start([_cloudExercise('Dumbbell Bench Press', 0), _cloudExercise('Cable Fly', 1)]);
+      final after = exercisesOf(day());
+      expect([for (var n = 0; n < after.length; n++) {for (final k in before[n].keys) k: after[n][k]}], before, reason: 'start ${i + 1}');
+    }
+  });
+
+  test('a rest that was lost before comes back at the next start', () async {
+    await plannedHere([{...bench(), 'rest_seconds': null, 'category': null}]);
+    await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+    expect((exercisesOf(day()).single['rest_seconds'], exercisesOf(day()).single['category']), (90, 'push'));
+  });
+
+  test('an own exercise brings its own rest', () async {
+    await HiveService.instance.customBox.put('custom_exercise_1', {'type': 'exercise', 'name': 'My Own Press', 'default_rest_secs': 75});
+    await start([_cloudExercise('My Own Press', 0)]);
+    expect(exercisesOf(day()).single['rest_seconds'], 75);
+  });
+
+  test('a template changed on another phone reaches the day; what is the same keeps its rest', () async {
+    await plannedHere([bench(rest: 120)]);
+    await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+    await start([_cloudExercise('Dumbbell Bench Press', 0, sets: 5), _cloudExercise('Lateral Raise', 1)], name: 'Saturday long');
+    expect([for (final e in exercisesOf(day())) (e['exercise_name'], e['sets'], e['rest_seconds'])], [('Dumbbell Bench Press', 5, 120), ('Lateral Raise', 4, 45)]);
+    expect(day()['workout_name'], 'Saturday long');
+    final template = HiveService.instance.workoutBox.get(_key) as Map;
+    expect((template['name'], template['exercise_count'], exercisesOf(template).length), ('Saturday long', 2, 2));
+  });
+
+  test('more sets on another phone reach the day', () async {
+    await plannedHere([bench(rest: 120)]);
+    await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+    await start([_cloudExercise('Dumbbell Bench Press', 0, sets: 5)]);
+    expect((exercisesOf(day()).single['sets'], exercisesOf(day()).single['rest_seconds']), (5, 120));
+  });
+
+  test('a day that is done stays as it was done', () async {
+    await plannedHere([bench(rest: 120)]);
+    await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+    await HiveService.instance.workoutBox.put('schedule_$_date', {...day(), 'status': 'completed', 'completed_at': '2032-07-10T06:00:00Z'});
+    await start([_cloudExercise('Lateral Raise', 0)]);
+    expect([for (final e in exercisesOf(day())) e['exercise_name']], ['Dumbbell Bench Press']);
+  });
+
+  test('a change that is not sent yet stays, and is not marked as the cloud\'s', () async {
+    await plannedHere([bench(rest: 120)]);
+    await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+    final marked = day()['template_mark'];
+    await plannedHere([{...bench(), 'sets': 6}]);
+    UnsentPushes.note(UnsentKind.workout);
+    await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+    expect((exercisesOf(day()).single['sets'], day()['template_mark']), (6, null));
+    // A day with a mark: the template changed on both phones, the change here is not sent.
+    await HiveService.instance.workoutBox.put('schedule_$_date', {...day(), 'template_mark': marked});
+    await start([_cloudExercise('Dumbbell Bench Press', 0, sets: 5)]);
+    expect(exercisesOf(day()).single['sets'], 6);
+    expect(marked, isNotNull);
+  });
+
+  test('a change sent while the reload was on its way stays', () async {
+    await plannedHere([bench(rest: 120)]);
+    await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+    // The reload read the cloud at this point; the change came and went after.
+    final mark = UnsentPushes.fetchMark();
+    await HiveService.instance.workoutBox.put('schedule_$_date', {...day(), 'exercises': [{...bench(), 'sets': 6}]});
+    UnsentPushes.note(UnsentKind.workout);
+    await UnsentPushes.confirm(UnsentKind.workout, UnsentPushes.lastWriteOf(UnsentKind.workout));
+    await SyncService.instance.restoreScheduledWorkoutsForTest(kTestUserId, mark: mark, preFetched: [
+      {'scheduled_date': _date, 'status': 'planned', 'completed_at': null, 'week_number': 1, 'day_of_week': 5, 'template_id': _cloudId, 'template': _template([_cloudExercise('Dumbbell Bench Press', 0, sets: 5)])},
+    ]);
+    expect(exercisesOf(day()).single['sets'], 6);
+  });
+
+  test('a day that held another workout takes the template', () async {
+    await HiveService.instance.workoutBox.put('schedule_$_date', {
+      'date': _date,
+      'type': 'workout',
+      'workout_name': 'Full Body A',
+      'status': 'planned',
+      'exercises': [bench(rest: 120)],
+    });
+    await start([_cloudExercise('Lateral Raise', 0)]);
+    expect([for (final e in exercisesOf(day())) e['exercise_name']], ['Lateral Raise']);
+  });
+
+  test('the template keeps its days of the week', () async {
+    await HiveService.instance.workoutBox.put(_key, {
+      'id': _key,
+      'type': 'template',
+      'name': 'Saturday quick',
+      'exercises': [bench(rest: 120)],
+      'assigned_days': [6],
+    });
+    await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+    final template = HiveService.instance.workoutBox.get(_key) as Map;
+    expect(template['assigned_days'], [6]);
+    expect(exercisesOf(template).single['rest_seconds'], 120);
+  });
+
+  test('switched off: the cloud\'s four fields, as before', () async {
+    await HiveService.instance.configBox.put('disable_template_keeps_held', true);
+    await plannedHere([{...bench(rest: 120), 'superset_group': 1}]);
+    await HiveService.instance.workoutBox.put(_key, {'id': _key, 'type': 'template', 'name': 'Saturday quick', 'exercises': [bench(rest: 120)], 'assigned_days': [6]});
+    await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+    final template = HiveService.instance.workoutBox.get(_key) as Map;
+    expect((template.containsKey('assigned_days'), exercisesOf(template).single['rest_seconds']), (false, null));
+    expect(exercisesOf(day()).single, {
+      'exercise_name': 'Dumbbell Bench Press',
+      'name': 'Dumbbell Bench Press',
+      'exercise_id': null,
+      'id': null,
+      'logging_type': 'weight_reps',
+      'sets': 4,
+      'reps': '8-12',
+      'weight_kg': null,
+      'rest_seconds': null,
+      'rest_secs': null,
+      'notes': null,
+    });
+    expect(day().containsKey('template_mark'), isFalse);
+  });
+}

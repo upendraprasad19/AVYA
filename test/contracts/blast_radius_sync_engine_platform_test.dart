@@ -358,6 +358,11 @@ const _declined = <String, String>{
       'pulled community exercise row through EquipmentVocab.'
       'normalizedEquipmentRow before storing it; it rewrites spelling, it does '
       'not choose between copies',
+  'lib/core/utils/exercise_name_identity.dart':
+      'exercise names compared trimmed and lower-cased: template_exercise_rows.'
+      'dart finds the exercise of a restored template in the library, and in '
+      'the row already on the phone, by it (OI-771). It chooses no copy: that '
+      'is decided in sync_workout.dart',
   'lib/core/utils/ist_date.dart':
       'IST date keys and the dev-clock seam: the engine formats and compares '
       'dates through istDateStr, mondayOfIst and nowWall (sync_service.dart, '
@@ -425,6 +430,11 @@ const _declined = <String, String>{
       'so platform would turn them all into full pipeline runs; it keeps its '
       'feature-tier rule. If the engine ever calls anything else from it, or it '
       'starts writing cloud rows, it stops being declined-eligible',
+  'lib/shared/repositories/exercise_repository.dart':
+      'reads of the exercise library: template_exercise_rows.dart calls '
+      'firstExactNameWhere and isCustomExerciseRow for the rest time, category '
+      'and type the cloud does not hold of a template (OI-771); a lookup, '
+      'nothing is merged or pushed by it',
   'lib/features/profile/services/proposal_catalogue.dart':
       'the closed list of proposals and which may be raised: '
       'proposal_decision_store.dart (engine file) uses only its ProposalCode '
