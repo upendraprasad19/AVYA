@@ -733,6 +733,15 @@ class CurrentPlanData {
     return weeks[index];
   }
 
+  /// The plan has not begun: somebody who joined at the weekend starts on Monday (OI-769).
+  bool get startsLater {
+    final days = getWeek(currentWeek);
+    final today = istTodayStr();
+    return days.isNotEmpty &&
+        days.every((d) =>
+            d.date != null && formatDateKey(d.date!).compareTo(today) > 0);
+  }
+
   /// Get today's workout (first non-rest, non-done workout in current week).
   WorkoutDayData? get todayWorkout {
     final weekDays = getWeek(currentWeek);
@@ -745,6 +754,9 @@ class CurrentPlanData {
         if (dayStr == todayStr && !day.isRest && !day.isDone) return day;
       }
     }
+
+    // Monday's session is not today's.
+    if (startsLater) return null;
 
     // Fallback: first non-rest, non-done workout in current week.
     // ⚠ This can return a day whose `date` is in the PAST (today had no match).

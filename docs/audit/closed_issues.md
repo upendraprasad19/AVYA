@@ -9431,6 +9431,14 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 
 **Closed (2026-12-26).** Choice (a); the founder: "I'll leave that decision to you" (2026-12-26). Edit Profile logs a changed weight as today's weigh-in through `HealthWriteService.logWeight` (not through `WeightLogNotifier`: the Save recalculates the targets itself). The health import writes the profile as the app's weigh-in does. Found on the way: the import stored the last reading of seven days as TODAY's weigh-in, every day again; it goes under the day it was measured on now.
 
+## OI-769 — A new user's first week shows workouts missed before they joined
+
+- **Status**: CLOSED 2026-12-26 (branch `first-week`, diagnose `8e2f51`)
+- **Verified**: 2026-12-26, in a local web build with a new account made on a Saturday
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `first-week`
+- **What happened**: the first plan began on the Monday of the week of the sign-up, with ordinary workouts on the days before it. A sign-up on Saturday (three days a week) showed Monday, Wednesday and Friday in red as missed, Home said "Rest day! You have earned it!", and the first session a beginner did was in the plan's second, harder week.
+- **Fix**: the plan begins next Monday when no training day is left in the week; the days before the sign-up are "Joined later", neither workout nor miss; Home names the next session on a day without one.
+
 ## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (built; deploys wait)
 
 - **Status**: CLOSED 2026-12-27 — the three deploys are done: `weekly-report` v67 (2026-12-26 07:37 IST, four reports read), `rolling-context` v35 (08:55 IST, 32 summaries read), `ai-proxy` v156 and v157 (10:19 and 14:24 IST, two rounds of questions read). What the reading left over has its own entries: OI-764 and OI-767.

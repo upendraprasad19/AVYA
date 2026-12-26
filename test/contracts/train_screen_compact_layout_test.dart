@@ -79,7 +79,7 @@ void main() {
     test('every state takes isHolding and renders the HOLD WEEK lead-in', () {
       for (final b in const [
         '_buildWorkoutHeroCard(BuildContext context, WorkoutDayData workout,\n      {bool isHolding = false})',
-        '_buildRestHeroCard({bool isHolding = false})',
+        '_buildRestHeroCard({bool isHolding = false, String? starts})',
         '_buildEmptyWorkoutHeroCard({bool isHolding = false})',
         '_buildDoneHeroCard(WorkoutDayData workout, {bool isHolding = false})',
       ]) {
