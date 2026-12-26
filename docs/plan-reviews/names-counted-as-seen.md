@@ -5,7 +5,9 @@ plan: docs/plans/names-counted-as-seen.md
 blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
-verdict: pending
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/2634ea289-review.md
 ---
 
 # Plan-review record: a name is as long as a person sees it, and a long message sent twice is answered once

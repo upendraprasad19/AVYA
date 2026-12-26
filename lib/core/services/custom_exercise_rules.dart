@@ -35,8 +35,8 @@ const int kCustomNameMax = 60;
 
 /// The most UTF-16 units such a name may take. A character a person sees can
 /// be built from any number of code points (marks piled on one letter), so the
-/// count alone bounds nothing that is stored. Ten units a character: a Hindi
-/// conjunct takes 3 to 6, a family emoji 8 to 11.
+/// count alone bounds nothing that is stored. 600 holds 60
+/// Hindi conjuncts (3 to 6 each); of the longest emoji (11 to 15) about 50.
 const int kCustomNameMaxUnits = 600;
 
 /// How many characters a person sees in [s]: what a text field's `maxLength`

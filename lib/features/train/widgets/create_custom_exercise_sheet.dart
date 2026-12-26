@@ -564,8 +564,8 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
               // derived from the lowercased name, so a rename would mint a
               // NEW id and orphan the name-keyed log history.
               readOnly: isEdit,
-              // Matches createCustomExercise's cap, so the field can't hold a
-              // name the writer will reject.
+              // createCustomExercise's own cap. Its second bound
+              // (kCustomNameMaxUnits) only stops long rows of joined emoji.
               maxLength: kCustomNameMax,
             ),
             const SizedBox(height: 12),
