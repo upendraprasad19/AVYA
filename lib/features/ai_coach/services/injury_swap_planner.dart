@@ -88,7 +88,7 @@ class InjurySwapPlanner {
       ?token,
       ...InjuryVocab.normalize(InjuryVocab.fromProfile(profile?['injuries'])),
     };
-    final level = profile?['experience_level']?.toString() ?? 'beginner';
+    final level = profile?['fitness_experience']?.toString() ?? 'beginner';
 
     for (var i = 0; i < daysAhead; i++) {
       final d = today.add(Duration(days: i));
@@ -130,7 +130,7 @@ class InjurySwapPlanner {
         final sub = _findSubstitute(
           fromId: exId,
           category: (ex['category'] ?? libEntry?['category'])?.toString(),
-          patterns: _patternsOf(judged),
+          like: judged,
           avoidMuscles: affectedMuscles,
           injuries: injuries,
           level: level,
@@ -258,23 +258,34 @@ class InjurySwapPlanner {
     return {if (p is List) ...p.map((e) => e.toString()) else if (p is String) p};
   }
 
+  /// Mobility, cardio, prehab or strength. Lifts, jumps and skills are strength.
+  String _kindOf(Map row) => switch (row['discipline']) {
+        'mobility' || 'yoga' => 'mobility',
+        'prehab' => 'prehab',
+        'cardio' => 'cardio',
+        _ => row['category'] == 'cardio' ? 'cardio' : 'strength',
+      };
+
   /// The best exercise of the app's own library that:
   ///   - is NOT [fromId]
   ///   - matches [category] (if provided)
   ///   - does NOT load any of [avoidMuscles]
   ///   - is not tagged unsafe for any of [injuries]
   ///   - the user's equipment covers ([capability]; null means no rule)
-  ///   - is no skill, no olympic lift and no jump: nobody with an injury is
-  ///     handed a Front Lever or a Power Clean
+  ///   - is no skill, no olympic lift, no jump, no conditioning drill and no
+  ///     jogging on the spot: nobody with an injury is handed a Front Lever or
+  ///     a Power Clean, and no bad knee Mountain Climbers
   ///
   /// A community copy is never offered: it carries no injury tags, so nothing
   /// says it is safe. Best = first what the plan may give this [level], then
-  /// the same movement as the one that leaves, then the substitutes curated for
-  /// the injury ([InjurySubstitutes]), then the library's order.
+  /// what is of the same kind as [like], the one that leaves (strength for
+  /// strength), then the same movement, then the substitutes curated for the
+  /// injury ([InjurySubstitutes]), then what is counted in the same unit, then
+  /// the library's order.
   ({String id, String name})? _findSubstitute({
     required String fromId,
     required String? category,
-    required Set<String> patterns,
+    required Map like,
     required Set<String> avoidMuscles,
     required Set<String> injuries,
     required String level,
@@ -284,6 +295,8 @@ class InjurySwapPlanner {
     final box = HiveService.instance.exerciseBox;
     final wantedCat = category?.toLowerCase();
     final curated = InjurySubstitutes.preferredFor(injuries.toList());
+    final kind = _kindOf(like);
+    final patterns = _patternsOf(like);
     ({String id, String name})? best;
     var bestRank = -1;
     for (final key in box.keys) {
@@ -296,8 +309,10 @@ class InjurySwapPlanner {
       if (wantedCat != null && cat != null && cat != wantedCat) continue;
       if (_exerciseHitsMuscles(row, avoidMuscles)) continue;
       if (InjuryVocab.isContraindicated(row, injuries)) continue;
-      if (row['discipline'] == 'calisthenics_skill' ||
-          row['discipline'] == 'olympic' ||
+      final discipline = row['discipline'];
+      if (const {'calisthenics_skill', 'olympic', 'conditioning'}
+              .contains(discipline) ||
+          (discipline == 'cardio' && cat == 'warmup') ||
           CoreListSelector.isJumpRow(row)) {
         continue;
       }
@@ -311,9 +326,11 @@ class InjurySwapPlanner {
       if (takenNames.contains(exerciseNameKey(name))) continue;
 
       final curatedAt = curated.indexOf(name.toLowerCase());
-      final rank = (CoreListSelector.isCoreAtOrEasier(row, level) ? 0 : 2000) +
-          (_patternsOf(row).any(patterns.contains) ? 0 : 1000) +
-          (curatedAt < 0 ? 999 : curatedAt);
+      final rank = (CoreListSelector.isCoreAtOrEasier(row, level) ? 0 : 8000) +
+          (_kindOf(row) == kind ? 0 : 4000) +
+          (_patternsOf(row).any(patterns.contains) ? 0 : 2000) +
+          (curatedAt < 0 ? 999 : curatedAt) * 2 +
+          (row['logging_type'] == like['logging_type'] ? 0 : 1);
       if (best == null || rank < bestRank) {
         best = (id: id, name: name);
         bestRank = rank;

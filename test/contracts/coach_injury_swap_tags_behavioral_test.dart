@@ -107,12 +107,13 @@ void main() {
   });
 
   test('the best one of several: what the plan may give this level, then the same movement, then the curated list', () async {
-    await HiveService.instance.userBox.put('profile', <String, dynamic>{'equipment_access': 'full_gym', 'experience_level': 'beginner'});
+    await HiveService.instance.userBox.put('profile', <String, dynamic>{'equipment_access': 'full_gym', 'fitness_experience': 'beginner'});
     Map<String, dynamic> push(String name, {List<String>? levels, String pattern = 'horizontal_push', String discipline = 'strength'}) => {
           ..._row(name, 'triceps'),
           'category': 'push',
           'movement_pattern': [pattern],
           'core_levels': levels ?? ['beginner'],
+          'logging_type': 'weight_reps',
           'discipline': discipline,
         };
     Future<String?> pick(List<Map<String, dynamic>> rows) async {
@@ -133,6 +134,18 @@ void main() {
     expect(await pick([other, elsewhere, tooHard]), 'Close Push');
     expect(await pick([elsewhere, tooHard]), 'Arm Move');
     expect(await pick([tooHard]), 'Advanced Push', reason: 'a last resort, not refused');
+    final band = push('A Band Pull', discipline: 'prehab');
+    expect(await pick([band, elsewhere]), 'Arm Move', reason: 'strength for strength, before the movement');
+    expect(await pick([band]), 'A Band Pull');
+    expect(await pick([{...other, 'logging_type': 'timed', 'name': 'A Hold', 'id': 'A Hold'}, {...other, 'logging_type': 'weight_reps'}]), 'Close Push',
+        reason: 'counted in the unit of the one that leaves');
+    expect(await pick([push('A Drill', discipline: 'conditioning'), {...push('A Hop'), 'high_impact': true}]), isNull);
+    expect(await pick([{...push('A Leg Move'), 'category': 'legs'}]), isNull);
+
+    // The level is read from the key the profile holds (`fitness_experience`).
+    await HiveService.instance.userBox.put('profile', <String, dynamic>{'equipment_access': 'full_gym', 'fitness_experience': 'advanced'});
+    expect(await pick([tooHard, elsewhere]), 'Advanced Push', reason: 'right for an advanced user, and the same movement');
+    expect(File('lib/features/profile/screens/edit_profile_screen.dart').readAsStringSync(), contains("'fitness_experience':"));
     expect(await pick([push('A Clean', discipline: 'olympic'), push('A Lever', discipline: 'calisthenics_skill'), push('A Jump', discipline: 'plyometric')]), isNull);
   });
 
@@ -148,6 +161,44 @@ void main() {
       'exercises': [{'exercise_id': 'E001_old', 'exercise_name': 'Front Squat', 'category': 'legs'}],
     });
     expect([for (final s in (await plan('lower_back')).swaps) s.toName], ['Leg Extension']);
+
+    // A community copy of that name says nothing about safety.
+    await HiveService.instance.exerciseBox.put('E500', {..._row('E500', 'quads', ['lower_back']), 'name': 'Front Squat', 'source': 'community'});
+    final p = await plan('lower_back');
+    expect(p.swaps, isEmpty);
+    expect(p.unplaced, isEmpty);
+  });
+
+  test('the shipped library: what a trainer would not hand out', () async {
+    final rows = (jsonDecode(File('assets/data/exercise_library.json').readAsStringSync()) as List).cast<Map<String, dynamic>>();
+    await library(rows);
+    final byName = {for (final r in rows) r['name'] as String: r};
+    Future<Map<String, dynamic>?> given(String planned, String part, String equipment) async {
+      await HiveService.instance.userBox.put('profile', <String, dynamic>{'equipment_access': equipment, 'fitness_experience': 'beginner'});
+      final row = byName[planned]!;
+      await HiveService.instance.workoutBox.put('schedule_$today', {
+        'date': today,
+        'type': 'workout',
+        'status': 'planned',
+        'exercises': [{'exercise_id': row['id'], 'exercise_name': planned, 'category': row['category']}],
+      });
+      return byName[(await plan(part)).swaps.singleOrNull?.toName];
+    }
+
+    for (final equipment in ['full_gym', 'bodyweight']) {
+      for (final part in ['knee', 'ankle', 'hip']) {
+        for (final planned in ['Running (Treadmill)', 'Burpee', 'Jump Rope']) {
+          expect((await given(planned, part, equipment))?['name'], isNot('Mountain Climber'), reason: '$planned, $part, $equipment');
+        }
+      }
+      for (final planned in ['Hip Circles', 'Jumping Jacks']) {
+        expect((await given(planned, 'hip', equipment))?['discipline'], 'mobility', reason: '$planned: no jogging for a hip');
+      }
+    }
+    for (final (planned, part) in [('Deadlift', 'elbow'), ('Lat Pulldown', 'elbow'), ('Kettlebell Swing', 'knee'), ('Barbell Bent Over Row', 'elbow')]) {
+      final got = await given(planned, part, 'full_gym');
+      expect(got == null || got['discipline'] == 'strength', isTrue, reason: '$planned, $part: ${got?['name']}');
+    }
   });
 
   test('a tag counts however it is written', () {

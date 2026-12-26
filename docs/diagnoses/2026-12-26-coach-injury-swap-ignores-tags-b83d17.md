@@ -58,3 +58,5 @@ impact_analysis: >
 See the front matter and `docs/plans/coach-injury-tags.md`.
 
 Breaks of the ranking, each run alone in a copy, all red (one or two tests): skills allowed, jumps allowed, the level ignored, the movement ignored, the movement before the level, the curated list ignored, a community copy offered, no look-up by name, the last of equals instead of the first. The unbroken copy: 50 green.
+
+After the second review, each run alone in a copy, all red (one or two tests; the unbroken copy: 10 green): the level from the key nobody writes, conditioning drills allowed, jogging on the spot allowed, the kind ignored, the movement as strong as the kind, the unit ignored, a community copy in the look-up by name, any impact but plyometric allowed, the category ignored.
