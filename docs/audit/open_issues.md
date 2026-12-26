@@ -5221,19 +5221,6 @@ Impact: a user with the largest accessibility font on a short phone may see clip
 - **Update 2026-10-24 (payment-hardening U2, diagnose a9e2f7)**: correction: this runs on the NORMAL flow, not only after a failed insert: `create-razorpay-order` sets `payment_capture: 1`, so Razorpay auto-captures and a later `payment.authorized` delivery has its manual capture refused (502 today) while `payment.captured` records the row. How often is not evidenced (no real payment since the live keys). The 24 h claim holds only if Razorpay re-stamps `created_at` on retries; otherwise retries past 300 s already get 400. Fixed in code: a refused capture re-reads the payment once (1.5 s) and records the row when it is captured for the same id and amount; kill switch `DISABLE_WEBHOOK_CAPTURE_RECOVERY` (removal OI-407). Stays OPEN until the webhook deploy and the first real payment's logs.
 - **Update 2026-10-20 (OI-341 Piece B1)**: once `ENABLE_SUBSCRIPTION_STACKING` is set, a failed `record_paid_subscription` call (for example a 5 s lock timeout, 55P03) after an auto-capture enters the same 502 loop as a failed insert does today. It now also writes a `payment_record_failed` alert (critical on the first failure of that payment), so the loop is visible; the fix above is unchanged.
 
-## OI-352 — Active Workout meta line prints hard-coded '0kg' for every scheduled lift
-
-- **Status**: OPEN
-- **Blocked on**: none (pick up after the `active-workout-log-exercise` batch, founder 2026-10-18)
-- **Verified**: 2026-10-18 - by code read only, NOT on device: `lib/features/train/providers/train_provider.dart` `_parseExerciseMaps` (~:421-435) sets `weight: '0kg'` on every scheduled `ExerciseData`; `lib/features/train/screens/active_workout/exercise_card.dart` `_metaText()` (~:323-338) prints `${widget.exercise.weight}` for weight_reps and weighted_bodyweight. The prefill at `exercise_card.dart:99-109` already treats "0" as "no weight", so only the header label is suspect.
-- **Identified**: 2026-10-18 · filed via mint_oi.sh from branch `active-workout-log-exercise`
-
-Source: found while planning the one-LOG-per-exercise Active Workout redesign (`docs/plans/active-workout-log-exercise.md`). That redesign drops the weight from the meta line, which hides but does not fix the hard-coded value; swap flows (`swap_sheets.dart:64,179`) also copy `weight` through.
-
-Impact: the header likely reads "... 0kg ..." for every scheduled weight lift, a meaningless number on the screen used mid-set.
-
-Fix options (to be planned): show the real prescribed or last weight, or drop the weight segment from `_metaText()` for weight lifts. Confirm on device first. Needs a regression test per §4.4 rule 21.
-
 ## OI-355 — Active Workout _persistActiveState reads the build-time widget.data, so the coach snapshot completed-set count lags one toggle
 
 - **Status**: OPEN
@@ -5463,17 +5450,6 @@ Debug-only Riverpod assertion `actualPausedCount == expectedPausedCount`, raised
 
 The `train-coach-log-refresh` behavioural test collects exactly this error in a zone and asserts it fires on the offstage tool path: a tripwire that turns red when a Riverpod upgrade fixes it, which is when this OI closes (delete the collector then).
 
-## OI-381 — Set counts read '1 sets' in the remaining renderers (prescriptions, workout receipt, preview screen, tool confirm card)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-10-21 · filed via mint_oi.sh from branch `observations-a12-web`
-
-Batch `train-coach-log-refresh` adds `setCountLabel` / `repCountLabel` (`1 set` / `N sets`, `1 rep` / `N reps`) and uses them in the Train expanded day row and the exercise preview sheet's logged history. These renderers still print `1 sets` for a single set: `lib/features/train/screens/active_workout/exercise_card.dart:753-772`, `lib/features/train/widgets/workout_receipt_card.dart:813-828`, `lib/features/train/screens/preview_workout_screen.dart:400`, `lib/features/train/widgets/exercise_card.dart:59`, `lib/features/train/screens/train/exercise_preview_sheet.dart:336`, `lib/features/ai_coach/widgets/tool_confirm_card.dart:285`, `lib/features/ai_coach/widgets/diff_preview/custom_template_diff.dart:198`.
-
-To do: route each through the helper; one widget test per renderer family for `1 set`.
-
 ## OI-383 — Razorpay Android SDK is pinned (checkout 1.6.41, standard-core 1.7.19) and nothing tells us when Razorpay ships a new or security release: review and bump deliberately with a device payment test
 
 - **Status**: OPEN
@@ -5616,23 +5592,6 @@ Past `user_daily_snapshots` stay (nothing reads a past day's `coach_notices`). D
 **Fix shape.** Treat a nested `.dart_tool/` as regenerable only when it holds nothing but that dartdev shape and no `pubspec.yaml` sits beside it. `vendor/.dart_tool/` and any nested package's cache stay precious.
 
 **Done when.** `retire_worktree_lib_test.dart` covers both sides: the dartdev-only shape is regenerable, and a `.dart_tool/` with any other file, or one next to a `pubspec.yaml`, is still kept.
-
-## OI-403 — Coach injury swap picks a substitute by muscle only and never reads injury_contraindications, so it can hand an injured user a tagged exercise
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-10-24 - read `lib/features/ai_coach/services/injury_swap_planner.dart` `_findSubstitute` (:211-233): it returns the FIRST library row (Hive key order) whose `category` matches and that does not load the affected muscles. A grep over `lib/` for `injury_contraindications` lists seed_service, injury_vocab, exercise_repository and the plan_engine files only; this planner is not among them.
-- **Identified**: 2026-10-24 · filed via mint_oi.sh from branch `library-injury-recheck`
-
-**The defect.** The coach tool `modify_workout_for_injury` (UI: `InjuryModifyDiff`, executed through `tool_dispatcher.dart`, server schema `supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts`) swaps upcoming exercises for an injury through `InjurySwapPlanner.plan`. It maps a free-text `bodyPart` to muscles and avoids exercises that load them, then takes the first match. It never consults the exercise's `injury_contraindications`, the one field the generator, the warm-up picker and the curated substitutes all filter on. So a candidate that passes the muscle test is offered even when its tags name the user's injury.
-
-**Reviewer's replay (UNVERIFIED by me; re-run before relying on it).** The d30de7 B-pass replayed the rule over the library: `lower_back` with a `legs` exercise returned Front Squat (tagged `lower_back`), and `shoulder` or `wrist` with a `full_body` exercise returned Surya Namaskar (untagged before the v14 retag, tagged shoulder, wrist and lower_back now). The result depends on Hive key order.
-
-**Why it surfaced now.** The v14 injury re-check (d30de7) made the tags the single source of truth for injury safety (104 rows gained 148 tags, and 33 low-load rows stay untagged on purpose). This planner is the one consumer that still ignores them. It was already this way before v14 and is outside that diff.
-
-**Done when.** `_findSubstitute` skips any candidate whose `injury_contraindications` contains a canonical token for the injury (`InjuryVocab.normalize` of the body part, with the muscle test kept as a second filter). A behavioural test builds a library where the first muscle-safe candidate is tagged for the injury and asserts the planner returns the next untagged row, plus a positive control with no tag. The Edge Function tool's own description of what it swaps is checked for the same claim. Mutation: remove the tag check and the test reddens.
-
-**Equipment check (noted here 2026-11-28): done.** The planner now filters its candidates by equipment and names what it cannot replace (diagnose 81a2dd). The injury-tag defect above is unchanged and still open.
 
 ## OI-405 — deploy_via_api.js leaves a dirty tree after EVERY deploy: the payload-archive prune deletes tracked files and adds untracked ones, and the archive policy contradicts itself (disposable per the tool header, deploy record per OI-142)
 
@@ -5811,24 +5770,6 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 **Lead, 2026-10-25 (not a measurement of the phone).** The gateway shows `Dart/3.11 (dart:io)` bursts (the HTTP stack of the Flutter app, so most likely the Android app on the OLD build) of 274, 273 and 205 requests at 18:54, 21:22 and 21:55 IST, up to 241 of them writes, with token and logout calls in them. Which device made them is unconfirmed. If it is the phone app, the old build pushes heavily on every launch, which A15 will show on the AAB.
 
 
-## OI-421 — Google sign-in sends no prompt=select_account (auth_provider.dart:561): the browser silently reuses the last Google account
-
-- **Status**: OPEN
-- **Blocked on**: blocked_on_user (found during the A1 investigation; outside the quoted scope call; founder to schedule)
-- **Verified**: 2026-10-25, by reading `lib/features/auth/providers/auth_provider.dart:561`: the `signInWithOAuth` call passes `redirectTo` only, no `queryParams`.
-- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `sync-storm-first-sweep`
-
-Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progress every 25 events, W3 postponed first sweep; diagnose `b9e4d7`, plan `docs/plans/2026-10-25-sync-storm-first-sweep.md`, ledger `docs/audit/sync-storm-first-sweep.closure.yaml`).
-
-**Scope.** Founder scope call, 2026-10-25 (AskUserQuestion answer "Smallest piece first (Recommended)"): A1 = the migrator fix + save progress every ~25 rows + skip the first full sweep on a fresh device; this item is outside it.
-
-**Evidence.** `lib/features/auth/providers/auth_provider.dart:561` starts the Google OAuth flow without `prompt=select_account`, so a browser that is signed into one Google account reuses it with no chooser; a tester switching accounts on one profile lands in the previous account.
-
-**Fix shape.** Pass `queryParams: {'prompt': 'select_account'}` to the OAuth call and test the URL it builds.
-
-**Done when.** The OAuth URL carries `prompt=select_account` (unit test) and the chooser shows on the web app.
-
-
 ## OI-422 — Two full restores run concurrently on a fresh device by design (checkAndSync -> legacy restoreFromCloud, and restoring_screen.dart:116): confirm they explain the doubled table reads, then choose one
 
 - **Status**: OPEN
@@ -5913,22 +5854,6 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 **Input.** The section 9 reload-mid-restore count (how many exercise rows push after one reload mid-restore).
 
 **Done when.** The count is recorded and either chunked recording lands with a deterministic seam or the cost is accepted in writing.
-
-## OI-427 — The Clean Eater badge (BadgeId.nutritionWeek) has a profile tile but no unlock rule, so it can never be earned
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-10-25 - by reading and a diff of two lists: `lib/core/services/badge_service.dart` has 13 `tryUnlock(BadgeId.<id>, ...)` rules and `BadgeId` has 14 values; the only value with no rule is `nutritionWeek` (`git grep -n nutritionWeek -- lib test supabase` finds only `lib/shared/models/achievement_badge.dart:11` (the enum value) and `:45` (the profile tile, "Clean Eater", description "Log meals every day for a week")). No test, provider or Edge Function mentions it.
-- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `drop-beat-my-coach`
-
-**The defect.** The Profile badge grid shows a "Clean Eater" tile that promises a reward for logging meals every day for a week, and nothing can ever unlock it: `checkAll()` computes seven inputs for `checkAndUnlock` and none of them is about food logging. It is the same defect class as `challengeWon` ("Coach Slayer"), which OI-395's removal took out in the same batch; that one was found because its only caller passed the literal `hasBeatCoach: false`, this one has no caller at all, so the unlock-rule count (13) is the only thing that shows it. `beat_my_coach_removed_test.dart` (d) pins the enum against the list, not against the unlock rules, so it cannot see this class.
-
-**Impact.** Testing phase: a locked tile that stays locked, and a Profile total (14) that includes a badge nobody can earn. Before the store launch it is a promise the app cannot keep.
-
-**Fix shape.** Either give the tile its rule (the description already defines it: a meal logged on each of 7 consecutive IST days; read it through the nutrition repository with the IST date helper, not from a widget, and decide whether a food log or a saved meal counts), or remove the tile and the enum value the way `challengeWon` was removed. Whichever is chosen, add the invariant that was missing: a contract test that every `BadgeId` value has exactly one `tryUnlock(BadgeId.<id>, ...)` rule in `badge_service.dart`, so the next never-earnable badge fails a test instead of shipping.
-
-**Done when.** The invariant test exists and is green, and (if the rule is built) a behavioural test earns the badge after 7 consecutive IST days of logs and does not earn it after 6 or after a gap.
-
 
 ## OI-428 — ai-proxy scan_meal, cart_auditor and food_text_analysis are re-sent after a gateway 502/503/504 and spend a free-tier unit per send (OI-414 census)
 
@@ -7941,17 +7866,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
 - **Tier**: L (Edge Function)
 
-## OI-758 — The sign-up name refuses a name in Hindi letters and says 'Letters only'
-
-- **Status**: OPEN
-- **Blocked on**: the founder: may the name at sign-up be written in Hindi and other Indian scripts?
-- **Verified**: 2026-12-26, read in the code
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-counted-as-seen`
-- **Found**: the search for more places that count a text wrongly (OI-756)
-- **What happens**: the sign-up asks for a name and takes Latin letters only (`identity_screen.dart` `_nameAllowed`, plan of the first APK test, D2: no digits, no emoji). A name in Devanagari is refused with "Letters only — no digits or emoji", which is not true for it. The person can write the name in Latin letters and go on. Edit Profile has no such rule.
-- **Fix**: take the letters and signs of every script (no regex lookbehind, `\p{L}` and `\p{M}` with `unicode: true`), count the length with `shownLength`, and look where the name is drawn: DM Sans has no Hindi letters, the system's font steps in. Or keep Latin letters and say so in the message.
-- **Tier**: S or M
-
 ## OI-764 — The nightly chat summary still alludes to a fact it was asked to forget, and takes over a planted line about the user
 
 - **Status**: OPEN
@@ -7996,3 +7910,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Who is hit**: nobody sees it in a release build; one pixel of empty padding is cut.
 - **Fix, to be planned**: look at it in a web build with the real fonts, with the next change of this card.
 - **Tier**: S
+
+## OI-770 — After an injury report the days already planned keep warm-up moves that load it
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code at `0d75e2cf5`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-injury-tags`
+- **What happens**: the coach's card "work around an injury" swaps the exercises of the coming days. The warm-up, cool-down and finisher of those days stay: Jumping Jacks for a knee. `WarmupCooldownSelector` leaves such moves out of every plan made afterwards, because the injury is saved to the profile.
+- **Writer**: `lib/features/ai_coach/services/injury_swap_planner.dart` (`raw['exercises']` only). **Reader**: `lib/features/train/providers/train_provider.dart` (`warmup`, `cooldown`, `finisher` of the row).
+- **Fix, to be planned**: leave the moves out where the day is read, by the rule `WarmupCooldownSelector` has, so the days already planned follow the profile without a write.
+- **Tier**: M

@@ -9329,3 +9329,93 @@ but the fallback should stay as the safety net it already is).
 - **Fix**: on branch `seven-exercise-texts` (diagnose `a61f0c`, library v33): the seven texts say the amount in the row's own unit; no type changes. A hold picked in a running workout comes in seconds.
 - **Tier**: L (library data, seed version)
 - **Closed**: 2026-12-26. Library v33 in the app, the same seven texts in the cloud copy (migration 226).
+
+## OI-403 — Coach injury swap picks a substitute by muscle only and never reads injury_contraindications, so it can hand an injured user a tagged exercise
+
+- **Status**: CLOSED (2026-12-26, branch `coach-injury-tags`, diagnose `docs/diagnoses/2026-12-26-coach-injury-swap-ignores-tags-b83d17.md`)
+- **Verified**: 2026-10-24 - read `lib/features/ai_coach/services/injury_swap_planner.dart` `_findSubstitute` (:211-233): it returns the FIRST library row (Hive key order) whose `category` matches and that does not load the affected muscles. A grep over `lib/` for `injury_contraindications` lists seed_service, injury_vocab, exercise_repository and the plan_engine files only; this planner is not among them.
+- **Identified**: 2026-10-24 · filed via mint_oi.sh from branch `library-injury-recheck`
+
+**The defect.** The coach tool `modify_workout_for_injury` (UI: `InjuryModifyDiff`, executed through `tool_dispatcher.dart`, server schema `supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts`) swaps upcoming exercises for an injury through `InjurySwapPlanner.plan`. It maps a free-text `bodyPart` to muscles and avoids exercises that load them, then takes the first match. It never consults the exercise's `injury_contraindications`, the one field the generator, the warm-up picker and the curated substitutes all filter on. So a candidate that passes the muscle test is offered even when its tags name the user's injury.
+
+**Reviewer's replay (UNVERIFIED by me; re-run before relying on it).** The d30de7 B-pass replayed the rule over the library: `lower_back` with a `legs` exercise returned Front Squat (tagged `lower_back`), and `shoulder` or `wrist` with a `full_body` exercise returned Surya Namaskar (untagged before the v14 retag, tagged shoulder, wrist and lower_back now). The result depends on Hive key order.
+
+**Why it surfaced now.** The v14 injury re-check (d30de7) made the tags the single source of truth for injury safety (104 rows gained 148 tags, and 33 low-load rows stay untagged on purpose). This planner is the one consumer that still ignores them. It was already this way before v14 and is outside that diff.
+
+**Done when.** `_findSubstitute` skips any candidate whose `injury_contraindications` contains a canonical token for the injury (`InjuryVocab.normalize` of the body part, with the muscle test kept as a second filter). A behavioural test builds a library where the first muscle-safe candidate is tagged for the injury and asserts the planner returns the next untagged row, plus a positive control with no tag. The Edge Function tool's own description of what it swaps is checked for the same claim. Mutation: remove the tag check and the test reddens.
+
+**Equipment check (noted here 2026-11-28): done.** The planner now filters its candidates by equipment and names what it cannot replace (diagnose 81a2dd). The injury-tag defect above was still open then.
+
+**Closed (2026-12-26).** The planner applies the plan's own rule to what leaves the day and to every substitute. The replay above holds: lower back gave Front Squat. A tagged exercise that names no muscle of the part leaves the day too. The substitute is no longer the first row that fits but the best one by the plan's own preferences, and never a community copy.
+
+## OI-352 — Active Workout meta line prints hard-coded '0kg' for every scheduled lift
+
+- **Status**: CLOSED (2026-12-26, branch `small-visible-faults`, diagnose `docs/diagnoses/2026-12-26-small-visible-faults-7c5e19.md`)
+- **Verified**: 2026-10-18 - by code read only, NOT on device: `lib/features/train/providers/train_provider.dart` `_parseExerciseMaps` (~:421-435) sets `weight: '0kg'` on every scheduled `ExerciseData`; `lib/features/train/screens/active_workout/exercise_card.dart` `_metaText()` (~:323-338) prints `${widget.exercise.weight}` for weight_reps and weighted_bodyweight. The prefill at `exercise_card.dart:99-109` already treats "0" as "no weight", so only the header label is suspect.
+- **Identified**: 2026-10-18 · filed via mint_oi.sh from branch `active-workout-log-exercise`
+
+Source: found while planning the one-LOG-per-exercise Active Workout redesign (`docs/plans/active-workout-log-exercise.md`). That redesign drops the weight from the meta line, which hides but does not fix the hard-coded value; swap flows (`swap_sheets.dart:64,179`) also copy `weight` through.
+
+Impact: the header likely reads "... 0kg ..." for every scheduled weight lift, a meaningless number on the screen used mid-set.
+
+Fix options (to be planned): show the real prescribed or last weight, or drop the weight segment from `_metaText()` for weight lifts. Confirm on device first. Needs a regression test per §4.4 rule 21.
+
+**Closed (2026-12-26).** The meta line of a running workout has no weight any more (`_metaText`), with the switch of the one-LOG card on or off; LAST and TRY say the real weights.
+
+## OI-381 — Set counts read '1 sets' in the remaining renderers (prescriptions, workout receipt, preview screen, tool confirm card)
+
+- **Status**: CLOSED (2026-12-26, branch `small-visible-faults`, diagnose `docs/diagnoses/2026-12-26-small-visible-faults-7c5e19.md`)
+- **Verified**: never
+- **Identified**: 2026-10-21 · filed via mint_oi.sh from branch `observations-a12-web`
+
+Batch `train-coach-log-refresh` adds `setCountLabel` / `repCountLabel` (`1 set` / `N sets`, `1 rep` / `N reps`) and uses them in the Train expanded day row and the exercise preview sheet's logged history. These renderers still print `1 sets` for a single set: `lib/features/train/screens/active_workout/exercise_card.dart:753-772`, `lib/features/train/widgets/workout_receipt_card.dart:813-828`, `lib/features/train/screens/preview_workout_screen.dart:400`, `lib/features/train/widgets/exercise_card.dart:59`, `lib/features/train/screens/train/exercise_preview_sheet.dart:336`, `lib/features/ai_coach/widgets/tool_confirm_card.dart:285`, `lib/features/ai_coach/widgets/diff_preview/custom_template_diff.dart:198`.
+
+To do: route each through the helper; one widget test per renderer family for `1 set`.
+
+**Closed (2026-12-26).** The texts that were wrong now go through one function (`countLabel`, `lib/core/utils/count_label.dart`; the server's twin shares a fixture with it), also for exercises, days, weeks and workouts; a test scans the app for sets, reps and exercises written by hand and counts the places of the other words that were put right.
+
+## OI-427 — The Clean Eater badge (BadgeId.nutritionWeek) has a profile tile but no unlock rule, so it can never be earned
+
+- **Status**: CLOSED (2026-12-26, branch `small-visible-faults`, diagnose `docs/diagnoses/2026-12-26-small-visible-faults-7c5e19.md`)
+- **Verified**: 2026-10-25 - by reading and a diff of two lists: `lib/core/services/badge_service.dart` has 13 `tryUnlock(BadgeId.<id>, ...)` rules and `BadgeId` has 14 values; the only value with no rule is `nutritionWeek` (`git grep -n nutritionWeek -- lib test supabase` finds only `lib/shared/models/achievement_badge.dart:11` (the enum value) and `:45` (the profile tile, "Clean Eater", description "Log meals every day for a week")). No test, provider or Edge Function mentions it.
+- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `drop-beat-my-coach`
+
+**The defect.** The Profile badge grid shows a "Clean Eater" tile that promises a reward for logging meals every day for a week, and nothing can ever unlock it: `checkAll()` computes seven inputs for `checkAndUnlock` and none of them is about food logging. It is the same defect class as `challengeWon` ("Coach Slayer"), which OI-395's removal took out in the same batch; that one was found because its only caller passed the literal `hasBeatCoach: false`, this one has no caller at all, so the unlock-rule count (13) is the only thing that shows it. `beat_my_coach_removed_test.dart` (d) pins the enum against the list, not against the unlock rules, so it cannot see this class.
+
+**Impact.** Testing phase: a locked tile that stays locked, and a Profile total (14) that includes a badge nobody can earn. Before the store launch it is a promise the app cannot keep.
+
+**Fix shape.** Either give the tile its rule (the description already defines it: a meal logged on each of 7 consecutive IST days; read it through the nutrition repository with the IST date helper, not from a widget, and decide whether a food log or a saved meal counts), or remove the tile and the enum value the way `challengeWon` was removed. Whichever is chosen, add the invariant that was missing: a contract test that every `BadgeId` value has exactly one `tryUnlock(BadgeId.<id>, ...)` rule in `badge_service.dart`, so the next never-earnable badge fails a test instead of shipping.
+
+**Done when.** The invariant test exists and is green, and (if the rule is built) a behavioural test earns the badge after 7 consecutive IST days of logs and does not earn it after 6 or after a gap.
+
+**Closed (2026-12-26).** The badge has its rule: a meal on seven IST days in a row, now or before (`BadgeService.sevenDaysInARow` over the days of the meal calendar). A test holds one rule per badge.
+
+## OI-421 — Google sign-in sends no prompt=select_account (auth_provider.dart:561): the browser silently reuses the last Google account
+
+- **Status**: CLOSED (2026-12-26, branch `small-visible-faults`, diagnose `docs/diagnoses/2026-12-26-small-visible-faults-7c5e19.md`)
+- **Verified**: 2026-10-25, by reading `lib/features/auth/providers/auth_provider.dart:561`: the `signInWithOAuth` call passes `redirectTo` only, no `queryParams`.
+- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `sync-storm-first-sweep`
+
+Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progress every 25 events, W3 postponed first sweep; diagnose `b9e4d7`, plan `docs/plans/2026-10-25-sync-storm-first-sweep.md`, ledger `docs/audit/sync-storm-first-sweep.closure.yaml`).
+
+**Scope.** Founder scope call, 2026-10-25 (AskUserQuestion answer "Smallest piece first (Recommended)"): A1 = the migrator fix + save progress every ~25 rows + skip the first full sweep on a fresh device; this item is outside it.
+
+**Evidence.** `lib/features/auth/providers/auth_provider.dart:561` starts the Google OAuth flow without `prompt=select_account`, so a browser that is signed into one Google account reuses it with no chooser; a tester switching accounts on one profile lands in the previous account.
+
+**Fix shape.** Pass `queryParams: {'prompt': 'select_account'}` to the OAuth call and test the URL it builds.
+
+**Done when.** The OAuth URL carries `prompt=select_account` (unit test) and the chooser shows on the web app.
+
+**Closed (2026-12-26).** `launchGoogleOAuth` passes `prompt=select_account`. To be seen on the web app after the merge: the chooser.
+
+## OI-758 — The sign-up name refuses a name in Hindi letters and says 'Letters only'
+
+- **Status**: CLOSED (2026-12-26, branch `small-visible-faults`, diagnose `docs/diagnoses/2026-12-26-small-visible-faults-7c5e19.md`)
+- **Verified**: 2026-12-26, read in the code
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-counted-as-seen`
+- **Found**: the search for more places that count a text wrongly (OI-756)
+- **What happens**: the sign-up asks for a name and takes Latin letters only (`identity_screen.dart` `_nameAllowed`, plan of the first APK test, D2: no digits, no emoji). A name in Devanagari is refused with "Letters only — no digits or emoji", which is not true for it. The person can write the name in Latin letters and go on. Edit Profile has no such rule.
+- **Fix**: take the letters and signs of every script (no regex lookbehind, `\p{L}` and `\p{M}` with `unicode: true`), count the length with `shownLength`, and look where the name is drawn: DM Sans has no Hindi letters, the system's font steps in. Or keep Latin letters and say so in the message.
+- **Tier**: S or M
+
+**Closed (2026-12-26).** The founder's go: "I'll leave that decision to you" (2026-12-26). `signUpNameProblem` (`lib/core/utils/name_format.dart`) takes the letters and signs of every script and counts the length as it is seen; the initial on Home is the first letter with its signs.

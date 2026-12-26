@@ -1,5 +1,6 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolContext, ToolDefinition } from "../types.ts";
+import { countLabel } from "../../count_label.ts";
 import { istDatesEnding } from "../../exercise_day.ts";
 import { numOrNull, intOrNull, bestOf, loadExerciseValues, mixedUnitsNote, type PrBest, prNameKey, type ValuedLog } from "../../pr_value.ts";
 import { prJourneyNote } from "../../pr_journey.ts";
@@ -125,8 +126,8 @@ async function handler(
           // OI-603: the app shows the journey line whatever range is picked. With a journey the exercise HAS history,
           // so the "check the spelling" advice would contradict it (B-pass F5).
           journey
-            ? `No sessions of "${args.exerciseId}" in the last ${args.weeks} weeks; it was logged before that.`
-            : `No history for "${args.exerciseId}" in the last ${args.weeks} weeks. Check the spelling against current_plan_summary.weekly_sessions[].exercises[].name or snapshot.personal_records[].exercise.`,
+            ? `No sessions of "${args.exerciseId}" in the last ${countLabel(args.weeks, "week")}; it was logged before that.`
+            : `No history for "${args.exerciseId}" in the last ${countLabel(args.weeks, "week")}. Check the spelling against current_plan_summary.weekly_sessions[].exercises[].name or snapshot.personal_records[].exercise.`,
           ...(values.valuesAvailable ? [] : [unavailableNote]),
           ...(journey ? [journey] : []),
         ],

@@ -1,12 +1,17 @@
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
+import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/core_list_selector.dart' show CoreListSelector;
 import 'package:icanbefitter/shared/repositories/plan_engine/equipment_capability.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/injury_substitutes.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart' show PlanGenerator;
 import 'package:icanbefitter/shared/repositories/plan_engine/training_history_analyzer.dart';
 
 import '../../../core/services/auto_appended_custom.dart' show isLibraryRow;
 import '../../../core/services/hive_service.dart';
-import '../../../core/services/swap_service.dart' show SwapService;
+import '../../../shared/repositories/exercise_repository.dart';
+import '../../../shared/repositories/user_repository.dart';
 
 /// One planned swap for a single date.
 class InjurySwap {
@@ -45,11 +50,11 @@ class InjuryPlan {
 /// Plans exercise swaps for a `modify_workout_for_injury` intent.
 ///
 /// Reads scheduled workouts (Hive workoutBox) + exercise library
-/// (Hive exerciseBox) to find safe substitutes that don't load the
-/// affected body part.
+/// (Hive exerciseBox). An exercise leaves the plan when it loads the affected
+/// body part or the library tags it unsafe for it; a substitute does neither.
 ///
-/// The APP picks the substitute here, so equipment is checked HERE and nowhere
-/// downstream: the swap write accepts any exercise a user asks for.
+/// The APP picks the substitute here, so equipment and level are checked HERE
+/// and nowhere downstream: the swap write accepts any exercise a user asks for.
 ///
 /// Two-phase contract with the dispatcher:
 ///   1. [InjuryModifyDiff] calls [plan] then [cacheSwaps] in initState.
@@ -76,6 +81,16 @@ class InjurySwapPlanner {
       return InjuryPlan(swaps: swaps, unplaced: unplaced);
     }
     final capability = TrainingHistoryAnalyzer.resolveCapabilityFromProfile();
+    // The library's own injury tags, by the rule the plan is built with
+    // (OI-403): the part's token decides what leaves the plan, and a substitute
+    // is safe for the injuries already in the profile too.
+    final token = InjuryVocab.coachPartToken(bodyPart);
+    final profile = UserRepository.instance.getProfile();
+    final injuries = {
+      ?token,
+      ...InjuryVocab.normalize(InjuryVocab.fromProfile(profile?['injuries'])),
+    };
+    final experience = profile?['fitness_experience']?.toString() ?? 'beginner';
 
     for (var i = 0; i < daysAhead; i++) {
       final d = today.add(Duration(days: i));
@@ -91,6 +106,10 @@ class InjurySwapPlanner {
 
       final exercisesRaw = raw['exercises'];
       if (exercisesRaw is! List) continue;
+      // The level the plan of this day was built for: it rises with the phases.
+      final phase = raw['phase'];
+      final level =
+          PlanGenerator.effectiveLevel(experience, phase is num ? phase.toInt() : 1);
 
       // OI-358: one name per day. Without this, two affected exercises of one
       // category both get the same first match. Per date: a substitute may
@@ -105,62 +124,37 @@ class InjurySwapPlanner {
         final exName = (ex['exercise_name'] ?? exId).toString();
         if (exId.isEmpty) continue;
 
-        if (_exerciseHitsMuscles(ex, affectedMuscles)) {
-          // Enrich the exercise lookup with library data — schedule entries
-          // sometimes don't have primary_muscles populated. If the library
-          // entry exists and disagrees, trust the richer library data.
-          final libEntry = _resolveLibraryEntry(exId);
-          if (libEntry != null &&
-              !_exerciseHitsMuscles(libEntry, affectedMuscles)) {
-            continue;
-          }
-
-          final sub = _findSubstitute(
-            fromId: exId,
-            category: (ex['category'] ?? libEntry?['category'])?.toString(),
-            avoidMuscles: affectedMuscles,
-            takenNames: takenNames,
-            capability: capability,
-          );
-          if (sub != null) {
-            takenNames.add(exerciseNameKey(sub.name));
-            swaps.add(InjurySwap(
-              date: dateStr,
-              fromId: exId,
-              fromName: exName,
-              toId: sub.id,
-              toName: sub.name,
-            ));
-          } else {
-            unplaced.add(InjuryUnplaced(date: dateStr, exerciseName: exName));
-          }
-        } else {
-          // Schedule entry didn't have muscle data — check the library entry.
-          final libEntry = _resolveLibraryEntry(exId);
-          if (libEntry != null &&
-              _exerciseHitsMuscles(libEntry, affectedMuscles)) {
-            final sub = _findSubstitute(
-              fromId: exId,
-              category: libEntry['category']?.toString(),
-              avoidMuscles: affectedMuscles,
-              takenNames: takenNames,
-              capability: capability,
-            );
-            if (sub != null) {
-              takenNames.add(exerciseNameKey(sub.name));
-              swaps.add(InjurySwap(
-                date: dateStr,
-                fromId: exId,
-                fromName: exName,
-                toId: sub.id,
-                toName: sub.name,
-              ));
-            } else {
-              unplaced
-                  .add(InjuryUnplaced(date: dateStr, exerciseName: exName));
-            }
-          }
+        // The library row decides when there is one: a schedule entry can lack
+        // its muscles, and never carries the injury tags.
+        final libEntry = _resolveLibraryEntry(exId) ?? _libraryRowNamed(exName);
+        final judged = libEntry ?? ex;
+        if (!_exerciseHitsMuscles(judged, affectedMuscles) &&
+            !InjuryVocab.isContraindicated(judged, {?token})) {
+          continue;
         }
+
+        final sub = _findSubstitute(
+          fromId: exId,
+          category: (ex['category'] ?? libEntry?['category'])?.toString(),
+          like: judged,
+          avoidMuscles: affectedMuscles,
+          injuries: injuries,
+          level: level,
+          takenNames: takenNames,
+          capability: capability,
+        );
+        if (sub == null) {
+          unplaced.add(InjuryUnplaced(date: dateStr, exerciseName: exName));
+          continue;
+        }
+        takenNames.add(exerciseNameKey(sub.name));
+        swaps.add(InjurySwap(
+          date: dateStr,
+          fromId: exId,
+          fromName: exName,
+          toId: sub.id,
+          toName: sub.name,
+        ));
       }
     }
     return InjuryPlan(swaps: swaps, unplaced: unplaced);
@@ -251,50 +245,127 @@ class InjurySwapPlanner {
     return lib is Map ? lib : null;
   }
 
-  /// Find an exercise in the library that:
+  /// The library row called [name], for a planned row whose id the library no
+  /// longer has; a retired name leads to the row that lists it as an alias.
+  Map? _libraryRowNamed(String name) {
+    Map? found;
+    ExerciseRepository.instance.hasExactNameWhere(name, (row) {
+      if (!isLibraryRow(row)) return false;
+      found = row;
+      return true;
+    });
+    return found;
+  }
+
+  /// The words of [row]'s list [field], in small letters.
+  Set<String> _wordsOf(Map row, String field) {
+    final v = row[field];
+    return {
+      if (v is List) ...v.map((e) => e.toString().toLowerCase())
+      else if (v is String) v.toLowerCase()
+    };
+  }
+
+  /// Mobility, cardio, prehab or strength. Lifts, jumps and skills are strength.
+  String _kindOf(Map row) => switch (row['discipline']) {
+        'mobility' || 'yoga' => 'mobility',
+        'prehab' => 'prehab',
+        'cardio' => 'cardio',
+        _ => row['category'] == 'cardio' ? 'cardio' : 'strength',
+      };
+
+  /// How much [row] asks of the whole body, 1 to 5; an unmarked row counts as 3.
+  num _demandOf(Map row) =>
+      switch (row['cns_demand']) { final num n => n, _ => 3 };
+
+  /// The best exercise of the app's own library that:
   ///   - is NOT [fromId]
   ///   - matches [category] (if provided)
   ///   - does NOT load any of [avoidMuscles]
+  ///   - is not tagged unsafe for any of [injuries]
   ///   - the user's equipment covers ([capability]; null means no rule)
+  ///   - is no skill, no olympic lift, no jump, no conditioning drill and no
+  ///     jogging on the spot: nobody with an injury is handed a Front Lever or
+  ///     a Power Clean, and no bad knee Mountain Climbers
+  ///
+  /// A community copy is never offered: it carries no injury tags, so nothing
+  /// says it is safe. Best = the first of these in which two rows differ:
+  ///   1. of the same kind as [like], the one that leaves (strength for strength)
+  ///   2. a lift the plan may give this [level] (the core lists hold lifts only)
+  ///   3. the same movement
+  ///   4. a muscle the leaving one trains first
+  ///   5. no heavy lift (`cns_demand` 4 or 5) for a lighter one
+  ///   6. the substitutes curated for the injury, in their order
+  ///      ([InjurySubstitutes])
+  ///   7. compound for compound, isolation for isolation
+  ///   8. counted in the same unit
+  ///   9. the library's order
   ({String id, String name})? _findSubstitute({
     required String fromId,
     required String? category,
+    required Map like,
     required Set<String> avoidMuscles,
+    required Set<String> injuries,
+    required String level,
     required Set<String> takenNames,
     required Set<String>? capability,
   }) {
     final box = HiveService.instance.exerciseBox;
     final wantedCat = category?.toLowerCase();
+    final curated = InjurySubstitutes.preferredFor(injuries.toList());
+    final kind = _kindOf(like);
+    final patterns = _wordsOf(like, 'movement_pattern');
+    final muscles = _wordsOf(like, 'primary_muscles');
+    final types = _wordsOf(like, 'exercise_type');
+    final demand = _demandOf(like);
+    int unless(bool met, int cost) => met ? 0 : cost;
+    ({String id, String name})? best;
+    var bestRank = -1;
     for (final key in box.keys) {
-      final ex = box.get(key);
-      if (ex is! Map) continue;
-      final id = (ex['id'] ?? key).toString();
+      final raw = box.get(key);
+      if (raw is! Map || !isLibraryRow(raw)) continue;
+      final row = Map<String, dynamic>.from(raw);
+      final id = (row['id'] ?? key).toString();
       if (id == fromId) continue;
-      // A community candidate may be a stale copy of the user's own custom,
-      // which is the row the swap would write: judge that one (e7c4a1).
-      final row = isLibraryRow(ex) ? ex : (_resolveLibraryEntry(id) ?? ex);
       final cat = row['category']?.toString().toLowerCase();
       if (wantedCat != null && cat != null && cat != wantedCat) continue;
-
-      // Skip if this candidate hits the affected muscles too.
       if (_exerciseHitsMuscles(row, avoidMuscles)) continue;
-
-      if (capability != null) {
-        // Judged on the row the swap would write, with the write's own lookup.
-        final own = isLibraryRow(ex)
-            ? null
-            : SwapService.ownCustomRow(HiveService.instance, id);
-        if (!EquipmentCapability.canOfferInPicker(
-            (own ?? ex)['equipment_needed'], capability,
-            isCustom: own != null)) {
-          continue;
-        }
+      if (InjuryVocab.isContraindicated(row, injuries)) continue;
+      final discipline = row['discipline'];
+      if (const {'calisthenics_skill', 'olympic', 'conditioning'}
+              .contains(discipline) ||
+          (discipline == 'cardio' && cat == 'warmup') ||
+          CoreListSelector.isJumpRow(row)) {
+        continue;
       }
-
+      if (capability != null &&
+          !EquipmentCapability.canOfferInPicker(
+              row['equipment_needed'], capability,
+              isCustom: false)) {
+        continue;
+      }
       final name = (row['name'] ?? id).toString();
       if (takenNames.contains(exerciseNameKey(name))) continue;
-      return (id: id, name: name);
+
+      final curatedAt = curated.indexOf(name.toLowerCase());
+      final rowKind = _kindOf(row);
+      // Each step costs more than all the steps after it together.
+      final rank = unless(rowKind == kind, 64000) +
+          unless(
+              rowKind != 'strength' ||
+                  CoreListSelector.isCoreAtOrEasier(row, level),
+              32000) +
+          unless(_wordsOf(row, 'movement_pattern').any(patterns.contains), 16000) +
+          unless(_wordsOf(row, 'primary_muscles').any(muscles.contains), 8000) +
+          unless(_demandOf(row) < 4 || _demandOf(row) <= demand, 4000) +
+          (curatedAt < 0 ? 999 : curatedAt) * 4 +
+          unless(_wordsOf(row, 'exercise_type').any(types.contains), 2) +
+          unless(row['logging_type'] == like['logging_type'], 1);
+      if (best == null || rank < bestRank) {
+        best = (id: id, name: name);
+        bestRank = rank;
+      }
     }
-    return null;
+    return best;
   }
 }

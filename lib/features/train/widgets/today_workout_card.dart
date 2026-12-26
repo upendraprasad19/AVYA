@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/train_provider.dart';
 
@@ -60,7 +61,7 @@ class TodayWorkoutCard extends StatelessWidget {
             children: [
               _metaItem(workout.estimatedDuration),
               const SizedBox(width: 14),
-              _metaItem('${workout.exerciseCount} exercises'),
+              _metaItem(countLabel(workout.exerciseCount, 'exercise')),
             ],
           ),
           const SizedBox(height: 14),
