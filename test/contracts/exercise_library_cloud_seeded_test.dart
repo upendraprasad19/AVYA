@@ -37,6 +37,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:icanbefitter/core/services/library_retired_ids.dart';
 
+import '../helpers/library_texts_v33.dart';
 import '../helpers/library_v30_rows.dart';
 import '../helpers/spawn.dart';
 
@@ -130,7 +131,7 @@ String _retagRollbackLine() {
 /// library v28, OI-523)`. The rollback text is
 /// shaped by the batch, so the checks are too; a label this test does not know is a violation, never a pass.
 String? _batchLabel(String sql) {
-  final m = RegExp(r'exercises, library v\d+, (?:Batch (C2[a-z]|S1b-[23])|Unit (1B-F2)|(OI-523|OI-443))\)').firstMatch(sql);
+  final m = RegExp(r'exercises, library v\d+, (?:Batch (C2[a-z]|S1b-[23])|Unit (1B-F2)|(OI-523|OI-443|OI-766))\)').firstMatch(sql);
   return m == null ? null : (m.group(1) ?? m.group(2) ?? m.group(3));
 }
 
@@ -335,6 +336,30 @@ List<String> _rollbackViolationsV30(String sql) {
   return out;
 }
 
+/// Library v33 (OI-766): seven texts, restored from the old values typed in test/helpers/library_texts_v33.dart (never from the
+/// generator's record); the batch inserts, removes and merges no row.
+List<String> _v33RestoreLines() => [
+      for (final e in textsV33.entries)
+        "UPDATE exercise_library SET default_reps = '${e.value.$1}' WHERE id = '${_cloudId(e.key)}';",
+    ];
+
+List<String> _rollbackViolationsV33(String sql) {
+  final out = <String>[];
+  final restores = _v33RestoreLines();
+  if (!sql.contains('-- Rollback strategy: inline   -- ${restores.join(' ')}  (')) out.add('the Rollback strategy header does not name the seven restores');
+  for (final l in restores) {
+    if (!sql.contains('--   $l')) out.add('the commented rollback block does not hold: $l');
+  }
+  if (!sql.contains('(7 carry new values) and INSERTs 0 new row(s)')) out.add('the Destructive header does not count 7 changed rows and 0 inserted');
+  if (!sql.contains('no row is added or removed (this batch owns neither)')) out.add('the Intent line does not say the batch owns no row');
+  if (sql.contains('IN ()')) out.add('an empty IN () list (a SQL syntax error)');
+  if (RegExp(r'^--   UPDATE exercise_library SET is_active = (true|false) WHERE id', multiLine: true).hasMatch(sql)) {
+    out.add('library v33 removes, merges and adds no row, so its rollback has no is_active line');
+  }
+  if (_removalEntries().any((e) => e['removed_in'] == 'v33')) out.add('the removals file has an entry removed_in v33; this batch owns none');
+  return out;
+}
+
 /// Batch C2c: the rollback restores E230's four cloud columns from the record's `before`; the batch owns no removal and no twin,
 /// so there is no reactivation or deactivation line and no empty `IN ()` list.
 List<String> _rollbackViolationsC2c(String sql) {
@@ -355,6 +380,7 @@ List<String> _rollbackViolationsC2c(String sql) {
 /// twins, C2c restores E230. The header counts what it does.
 List<String> _rollbackViolations(String sql, List<Map<String, dynamic>> rows) {
   final label = _batchLabel(sql);
+  if (label == 'OI-766') return _rollbackViolationsV33(sql);
   if (label == 'OI-443') return _rollbackViolationsV30(sql);
   if (label == 'OI-523') return _rollbackViolationsV28(sql);
   if (label == '1B-F2') return _rollbackViolationsF2(sql);
@@ -447,6 +473,47 @@ const _f2Batch = r"""const BATCH = {
 };
 """;
 
+/// The generator's BATCH as library v30 shipped it (the generation of migration 191), for the v30 guard test.
+const _v30Batch = r"""const BATCH = {
+  label: 'library v30, OI-443',
+  diagnose: '2026-11-28-media-two-new-two-retag-c41a7e',
+  // Rows the Batch C1 importer wrote carry this `source` literal: the C1 rows, the four Batch C2b twins, the S1b-2 nine
+  // and the two v30 rows.
+  newRowSource: 'exercise-gif-set',
+  // The removals file carries `removed_in` ('c2a' | 'c2b') per remove entry: ALL are deactivated (idempotent), but a batch's
+  // rollback reactivates only the ones it removed itself. Library v30 removes and merges no row (its tag matches no entry
+  // of either file).
+  batchTag: 'v30',
+  removalsFile: path.join(ROOT, 'scripts', 'data', 'library_batch_c2_removals.json'),
+  // Kept-row records ({id, before, after} rows for ONE cloud column each; one row may sit in several records, once per
+  // column): the library row must equal `after` (a record that drifted from the library would seed one thing and roll back
+  // to another); `before` is what the inline rollback restores. Library v30: E027 equipment and cues, E120 equipment. The
+  // OI-523 name_aliases record is live (migration 183) and re-seeds as an unchanged row, so it is not a record of this batch.
+  keptRowRecords: [
+    {
+      file: path.join(ROOT, 'scripts', 'data', 'library_v30_equipment.json'),
+      column: 'equipment_needed',
+      note: 'equipment_needed: E027 barbell to machines (plate-loaded T-bar station), E120 barbell to dumbbells (weight plate)',
+    },
+    {
+      file: path.join(ROOT, 'scripts', 'data', 'library_v30_t_bar_cues.json'),
+      column: 'coaching_cues',
+      note: 'coaching_cues: E027 rewritten for the standing station',
+    },
+  ],
+  // Rows this batch INSERTs. The cloud never deletes, so the rollback would deactivate them.
+  newRowIds: ['G0592', 'G0979'],
+  newRowNote: 'Machine Preacher Curl and Band Pallof Press',
+  // The importer's merges record ({id, name, into, merged_in}): rows retired INTO a kept row. The rows whose merged_in is
+  // batchTag are this batch's own: deactivated here for the first time, and reactivated (with their own cues from the
+  // previous seed) by its rollback. A missing file is a hard stop. Library v30 owns no merge; the S1b-3 merge (E053 into
+  // G1373) re-runs as an idempotent retire UPDATE.
+  mergesFile: path.join(ROOT, 'scripts', 'data', 'library_s1b3_merges.json'),
+  // The seed migration this one follows: its text is the other half of the rollback sentence.
+  previousMigration: '183',
+};
+""";
+
 /// The generator's BATCH as OI-523 shipped it (restated from the generator at d2d92832, the generation of migration 183):
 /// the v28 guard test runs the sandbox generator with this block in place of the current one, with 176 as the previous seed.
 const _v28Batch = r"""const BATCH = {
@@ -500,7 +567,7 @@ Future<void> _refused(Directory root, String why, List<String> says) async {
 }
 
 /// A temp copy of the generator and every input it reads (never the real tree): the library, the removals file, the merges
-/// record, the kept-row records (v30, v28, F2 and S1b-3) and the previous seed migration [prev].
+/// record, the kept-row records (v33, v30, v28, F2 and S1b-3) and the previous seed migration [prev].
 Future<void> _withGeneratorSandbox(String prev, Future<void> Function(Directory root, File gen, String genText) body) async {
   final root = Directory.systemTemp.createTempSync('seed_guard_');
   try {
@@ -516,6 +583,7 @@ Future<void> _withGeneratorSandbox(String prev, Future<void> Function(Directory 
       'scripts/data/library_s1b3_name_aliases.json',
       'scripts/data/library_v30_equipment.json',
       'scripts/data/library_v30_t_bar_cues.json',
+      'scripts/data/library_v33_default_reps.json',
       'assets/data/exercise_library.json',
       'supabase/migrations/${prev}_reseed_exercise_library.sql',
     ]) {
@@ -830,8 +898,8 @@ void main() {
 
     test('the generated file carries the C1 header, every row uuid and the pinned rollback', () {
       expect(plain, contains('-- Destructive?: yes'));
-      expect(plain, contains('-- Linked diagnose-doc: 2026-11-28-media-two-new-two-retag-c41a7e'));
-      expect(_batchLabel(plain), 'OI-443', reason: 'the generator names the batch the rollback checks are shaped by');
+      expect(plain, contains('-- Linked diagnose-doc: 2026-12-26-library-text-not-in-its-unit-a61f0c'));
+      expect(_batchLabel(plain), 'OI-766', reason: 'the generator names the batch the rollback checks are shaped by');
       expect(_removalViolations(plain), isEmpty);
       expect(_removalViolations(split), isEmpty);
       expect(_tupleViolations(plain, rows), isEmpty);
@@ -903,13 +971,13 @@ void main() {
     });
 
     test('an Intent line that names a batch this test has no shape for (or none) is a violation, never a pass', () {
-      final unknown = plain.replaceFirst('OI-443)', 'OI-999)');
+      final unknown = plain.replaceFirst('OI-766)', 'OI-999)');
       expect(unknown, isNot(plain), reason: 'the mutation must apply');
       expect(_rollbackViolations(unknown, rows), isNotEmpty);
-      final batchWord = plain.replaceFirst('OI-443)', 'Batch OI-443)');
+      final batchWord = plain.replaceFirst('OI-766)', 'Batch OI-766)');
       expect(batchWord, isNot(plain), reason: 'the mutation must apply');
       expect(_rollbackViolations(batchWord, rows), isNotEmpty, reason: 'an OI label spelled as a Batch is no known shape');
-      final none = plain.replaceFirst(RegExp(r'exercises, library v\d+, OI-443\)'), 'exercises)');
+      final none = plain.replaceFirst(RegExp(r'exercises, library v\d+, OI-766\)'), 'exercises)');
       expect(none, isNot(plain), reason: 'the mutation must apply');
       expect(_rollbackViolations(none, rows), isNotEmpty);
     });
@@ -1033,10 +1101,62 @@ void main() {
           reason: 'stray reactivation');
     });
 
-    // OI-523 (seed v28): the restore is what 176 seeded, and the generated file differs from 176 on exactly the G3470 tuple.
-    // Library v30: the restores are what 183 seeded, and the generated file differs from 183 on the two retagged tuples and
+    // Library v33 (OI-766): the restores are what 191 seeded, and the generated file differs from 191 on exactly the seven rows.
+    test('library v33: the restores are the texts migration 191 seeded, and the generated file differs from 191 on exactly the seven rows', () {
+      final a = _tuplesById(File('supabase/migrations/191_reseed_exercise_library.sql').readAsStringSync());
+      final b = _tuplesById(plain);
+      for (final e in textsV33.entries) {
+        expect(a[_cloudId(e.key)], contains(", '${e.value.$1}', "), reason: '${e.key}: before is what 191 seeded');
+        expect(b[_cloudId(e.key)], contains(", '${e.value.$2}', "), reason: '${e.key} changed');
+      }
+      expect(b.keys.toSet(), a.keys.toSet(), reason: 'no row added or dropped');
+      expect({for (final k in a.keys) if (a[k] != b[k]) k}, {for (final id in textsV33.keys) _cloudId(id)});
+    });
+
+    test('MUTATION (library v33): each deleted restore, a changed restore value, a wrong count and a stray is_active line are each a violation', () {
+      for (final sql in [plain, split]) {
+        expect(_rollbackViolations(sql, rows), isEmpty);
+      }
+      for (final line in _v33RestoreLines()) {
+        final gone = plain.replaceAll('--   $line', '');
+        expect(gone, isNot(plain), reason: 'the mutation must apply');
+        expect(_rollbackViolations(gone, rows), isNotEmpty, reason: 'deleted: $line');
+      }
+      final value = plain.replaceAll("SET default_reps = '8-10 each' WHERE", "SET default_reps = '30-60 sec' WHERE");
+      expect(value, isNot(plain), reason: 'the mutation must apply');
+      expect(_rollbackViolations(value, rows), isNotEmpty, reason: 'restore value changed');
+      final owns = plain.replaceAll('no row is added or removed (this batch owns neither)', 'rows are removed');
+      expect(owns, isNot(plain), reason: 'the mutation must apply');
+      expect(_rollbackViolations(owns, rows), isNotEmpty, reason: 'the Intent line says it owns rows');
+      final count = plain.replaceAll('(7 carry new values)', '(6 carry new values)');
+      expect(count, isNot(plain), reason: 'the mutation must apply');
+      expect(_rollbackViolations(count, rows), isNotEmpty, reason: 'changed-row count');
+      expect(_rollbackViolations('$plain\n--   UPDATE exercise_library SET is_active = true WHERE id = \'x\';', rows), isNotEmpty,
+          reason: 'stray reactivation');
+    });
+
+    test('the generator refuses (library v33): a missing record, a text 191 never seeded, and a library row that is not at after', () async {
+      await _withGeneratorSandbox('191', (root, gen, genText) async {
+        final recFile = File('${root.path}/scripts/data/library_v33_default_reps.json');
+        final recText = recFile.readAsStringSync();
+        final ok = await _runSandbox(root, 'seed generator with the unmodified v33 record');
+        expect(ok.exitCode, 0, reason: '${ok.stdout}${ok.stderr}');
+        expect(_rollbackViolations(_sandboxOut(root).readAsStringSync(), _rows()), isEmpty);
+        _sandboxOut(root).deleteSync();
+        recFile.deleteSync();
+        await _refused(root, 'no record', ['kept-row record not found']);
+        recFile.writeAsStringSync(recText.replaceFirst('"8-10 each"', '"8-12 each"'));
+        await _refused(root, 'a wrong before', ['E055', 'previous seed migration (191)']);
+        recFile.writeAsStringSync(recText.replaceFirst('"after": "20-30"', '"after": "20-40"'));
+        await _refused(root, 'a library row that is not at after', ['E067', 'default_reps', 'differs']);
+      });
+    });
+
+    // OI-523 (seed v28): the restore is what 176 seeded, and the applied file 183 differs from 176 on exactly the G3470 tuple.
+    // Library v30: the restores are what 183 seeded, and the applied file 191 differs from 183 on the two retagged tuples and
     // the two inserted ones only.
-    test('library v30: the restores are the values migration 183 seeded, and the generated file differs from 183 on exactly E027 and E120 plus two inserts', () {
+    test('library v30: the restores are the values migration 183 seeded, and the applied file 191 differs from 183 on exactly E027 and E120 plus two inserts', () {
+      final plain = File('supabase/migrations/191_reseed_exercise_library.sql').readAsStringSync();
       final m183 = File('supabase/migrations/183_reseed_exercise_library.sql').readAsStringSync();
       final a = _tuplesById(m183);
       final b = _tuplesById(plain);
@@ -1052,9 +1172,9 @@ void main() {
     });
 
     test('MUTATION (library v30): each deleted restore, a changed restore value, a dropped deactivation, a wrong count and a stray reactivation are each a violation', () {
-      for (final sql in [plain, split]) {
-        expect(_rollbackViolations(sql, rows), isEmpty);
-      }
+      final plain = File('supabase/migrations/191_reseed_exercise_library.sql').readAsStringSync();
+      expect(_batchLabel(plain), 'OI-443');
+      expect(_rollbackViolations(plain, rows), isEmpty);
       for (final line in [..._v30RestoreLines(), _v30DeactivateLine()]) {
         final gone = plain.replaceAll('--   $line', '');
         expect(gone, isNot(plain), reason: 'the mutation must apply');
@@ -1073,7 +1193,11 @@ void main() {
 
     // The v30 generator guard: E027 changes TWO cloud columns, held by two records.
     test('the generator refuses (library v30): a missing record, a wrong before on either E027 column, two records naming one column, and a generator that reverts one column at a time', () async {
-      await _withGeneratorSandbox('183', (root, gen, genText) async {
+      await _withGeneratorSandbox('183', (root, gen, genText0) async {
+        // Since library v33 the generator's BATCH is v33's: the sandbox is given the v30 BATCH back (restated above).
+        final genText = genText0.replaceFirst(RegExp(r'const BATCH = \{[\s\S]*?\n\};\n'), _v30Batch);
+        expect(genText, isNot(genText0), reason: 'the mutation must apply');
+        gen.writeAsStringSync(genText);
         final equipment = File('${root.path}/scripts/data/library_v30_equipment.json');
         final cues = File('${root.path}/scripts/data/library_v30_t_bar_cues.json');
         final equipmentText = equipment.readAsStringSync();
@@ -1155,7 +1279,7 @@ void main() {
     // The generator's guard for the v28 record: the sandbox holds migration 176 as the previous seed and the v28 record.
     test('the generator refuses (OI-523): a missing or drifted record, a wrong before, a library row that still carries the alias, and a generator that compares after null to undefined; the unmodified files generate the v28 shape', () async {
       await _withGeneratorSandbox('176', (root, gen, genText0) async {
-        // Since library v30 the generator's BATCH is v30's: the sandbox is given the v28 BATCH back (restated above).
+        // The generator's BATCH is a later batch's: the sandbox is given the v28 BATCH back (restated above).
         final genText = genText0.replaceFirst(RegExp(r'const BATCH = \{[\s\S]*?\n\};\n'), _v28Batch);
         expect(genText, isNot(genText0), reason: 'the mutation must apply');
         expect(genText, contains("label: 'library v28, OI-523'"));

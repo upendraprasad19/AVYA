@@ -7946,17 +7946,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
 - **Tier**: L (Edge Function, catastrophic path)
 
-## OI-761 — A record compares unlike units when an own exercise's type changed
-
-- **Status**: OPEN
-- **Blocked on**: the founder's go for the deploy of `ai-proxy`
-- **Verified**: 2026-12-26, by reading `exercise_pr_flags.dart` and `exercise_pr_series.dart`
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
-- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P2-2)
-- **What happens**: the PR rule walks all rows of one name and compares their values as plain numbers: kg of a weight row, reps of a bodyweight row, seconds of a hold. An own exercise whose rows have two types (its owner changed the type, or older rows were typed by the shape of their numbers) can show "20 kg" as a record over "15 reps", or miss one. Only cardio has a rule for its two units.
-- **Fix**: on branch `records-one-unit` (diagnose `f27c60`), app and server: a mark compares within a unit, the PR list shows the unit of the exercise's latest row. **Left**: the deploy of `ai-proxy`, with the founder's go.
-- **Tier**: L (Edge Function)
-
 ## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log, and a second phone or an app killed midway keeps a session of nobody
 
 - **Status**: OPEN
@@ -7978,17 +7967,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Who is hit**: nobody is told anything false or harmful; the card on Home stands all the same.
 - **Fix, to be planned**: with the next change of the coach's prompt, each asked ten times before and after. A second look at (4) first: the tool may need a request, not a mention.
 - **Tier**: L (Edge Function)
-
-## OI-766 — Seven exercises of the library have a text that does not fit their type
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-26, by reading all 872 rows of `assets/data/exercise_library.json`
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `swap-by-type`
-- **Found**: the first plan review of `docs/plans/swap-by-type.md` (P3-4)
-- **What happens**: six holds have a text in reps or metres, and it is read as seconds: Dead Bug "8-10 each" is a hold of 9 seconds, Cat-Cow "10-15 reps" one of 12, World's Greatest Stretch, Ankle Circles, and Bear Crawl and Crab Walk with "20 meters". Mountain Climber is counted in reps and says "30 sec".
-- **Fix, to be planned**: each row's type or its text, one by one (what a person counts there), as a reviewed library change with the seed version raised. Logs already stored keep their type.
-- **Tier**: L (library data, seed version)
 
 ## OI-768 — Home's workout card runs one pixel over its height at the START button in a debug web build
 

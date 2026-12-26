@@ -9308,6 +9308,28 @@ but the fallback should stay as the safety net it already is).
 - **Tier**: M
 - **Closed**: 2026-12-26. When the two are counted in different things the reps come from the new exercise, on a planned day and in a running workout; otherwise the slot keeps them. The sets stay the plan's, but a run is one. Found on the way: four sets of a press became four runs, and a new hold's seconds typed inside a swap were dropped.
 
+## OI-761 — A record compares unlike units when an own exercise's type changed
+
+- **Status**: CLOSED (2026-12-26, branch `records-one-unit`, diagnose `docs/diagnoses/2026-12-26-record-compares-unlike-units-f27c60.md`)
+- **Verified**: 2026-12-26, by reading `exercise_pr_flags.dart` and `exercise_pr_series.dart`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
+- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P2-2)
+- **What happens**: the PR rule walks all rows of one name and compares their values as plain numbers: kg of a weight row, reps of a bodyweight row, seconds of a hold. An own exercise whose rows have two types (its owner changed the type, or older rows were typed by the shape of their numbers) can show "20 kg" as a record over "15 reps", or miss one. Only cardio has a rule for its two units.
+- **Fix**: on branch `records-one-unit` (diagnose `f27c60`), app and server: a mark compares within a unit, the PR list shows the unit of the exercise's latest row.
+- **Tier**: L (Edge Function)
+- **Closed**: 2026-12-26. The app's half went in with pull request 685; the coach's half is live since 17:36 IST (`ai-proxy` v158, from main 29b71a895, the founder's go; live code read back and equal to main).
+
+## OI-766 — Seven exercises of the library have a text that does not fit their type
+
+- **Status**: CLOSED (2026-12-26, branch `seven-exercise-texts`, diagnose `docs/diagnoses/2026-12-26-library-text-not-in-its-unit-a61f0c.md`)
+- **Verified**: 2026-12-26, by reading all 872 rows of `assets/data/exercise_library.json`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `swap-by-type`
+- **Found**: the first plan review of `docs/plans/swap-by-type.md` (P3-4)
+- **What happens**: six holds have a text in reps or metres, and it is read as seconds: Dead Bug "8-10 each" is a hold of 9 seconds, Cat-Cow "10-15 reps" one of 12, World's Greatest Stretch, Ankle Circles, and Bear Crawl and Crab Walk with "20 meters". Mountain Climber is counted in reps and says "30 sec".
+- **Fix**: on branch `seven-exercise-texts` (diagnose `a61f0c`, library v33): the seven texts say the amount in the row's own unit; no type changes. A hold picked in a running workout comes in seconds.
+- **Tier**: L (library data, seed version)
+- **Closed**: 2026-12-26. Library v33 in the app, the same seven texts in the cloud copy (migration 226).
+
 ## OI-403 — Coach injury swap picks a substitute by muscle only and never reads injury_contraindications, so it can hand an injured user a tagged exercise
 
 - **Status**: CLOSED (2026-12-26, branch `coach-injury-tags`, diagnose `docs/diagnoses/2026-12-26-coach-injury-swap-ignores-tags-b83d17.md`)

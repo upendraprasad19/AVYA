@@ -1,5 +1,5 @@
 {
-  "_meta": "Unit 2B kill-switch fixture (plan docs/plans/2026-11-13-generator-step2b-day-floor.md §2 F5): digest|<block>|<tier> = sha256 over the newline-joined sha256 of every floor-OFF plan of the day-floor gate (recorded on 421cd2d2 with goal training and the unreserved finisher, generator-killswitch-3a3c); combo|... = one combination of disable_lead_first x disable_day_floor on a sample (both recorded on 421cd2d2). See day_floor_gate_lib.dart and day_floor_kill_switch_test.dart. Re-recorded for library v30 (OI-443, founder 2026-11-28): library data changed, no plan-engine code changed. Library v32 (2026-12-05, docs/plans/2026-12-05-media-codex-v32.md; library data only): the three bodyweight digests of pairs_p1, pairs_p4 and rep30 taken from the CI run on 923eb8b50 (E282 / E283 out of every automatic pick, E254 on the core list).",
+  "_meta": "Unit 2B kill-switch fixture (plan docs/plans/2026-11-13-generator-step2b-day-floor.md §2 F5): digest|<block>|<tier> = sha256 over the newline-joined sha256 of every floor-OFF plan of the day-floor gate (recorded on 421cd2d2 with goal training and the unreserved finisher, generator-killswitch-3a3c); combo|... = one combination of disable_lead_first x disable_day_floor on a sample (both recorded on 421cd2d2). See day_floor_gate_lib.dart and day_floor_kill_switch_test.dart. Re-recorded for library v30 (OI-443, founder 2026-11-28): library data changed, no plan-engine code changed. Library v32 (2026-12-05, docs/plans/2026-12-05-media-codex-v32.md; library data only): the three bodyweight digests of pairs_p1, pairs_p4 and rep30 taken from the CI run on 923eb8b50 (E282 / E283 out of every automatic pick, E254 on the core list). Library v33 (OI-766, docs/plans/seven-exercise-texts.md; seven reps texts): eleven digests (all but pairs_p4 full_gym) from the CI run on fb70c03f7 and 28 combo keys; with the seven old texts put back into the plans every one of them equals the recording before.",
   "combo|lf_off|fl_off|elbow+hip|basic_gym|build_muscle|advanced|5d|p1": "42bee5c28050f49ea640b9c6063e94ec0a79b131ed91308a21fe9ab7b2fddb0f",
   "combo|lf_off|fl_off|elbow+hip|basic_gym|build_muscle|beginner|5d|p1": "a2c371484b746aed65553d98ec9680a9956548cc09ccb9ef382db44346e703d2",
   "combo|lf_off|fl_off|elbow+hip|basic_gym|build_muscle|beginner|6d|p2-pinned|30min": "4c27dd8d168cb69290e44a7c08c935f0a1e1457dce0a4dd627fd5750087f3202",
@@ -144,21 +144,21 @@
   "combo|lf_off|fl_off|lower_back+wrist|basic_gym|strength|beginner|5d|p1": "c8ce0a208e365a5f8c8db5cf3556fb0ddd0757566bafcda9b946b1bac7a4bdf8",
   "combo|lf_off|fl_off|lower_back+wrist|basic_gym|strength|beginner|6d|p2-pinned|30min": "24292605641c1c341256a8a1096190e88be6f4e347efa3454c3c574827b21edc",
   "combo|lf_off|fl_off|lower_back+wrist|basic_gym|strength|intermediate|5d|p1": "58bbb772b1f6e5600b28b581cf9d043450dae76e07187c4e4028269e3c0eba9b",
-  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|build_muscle|advanced|5d|p1": "11436940094299f956198bb8f2942e21aaf14025893241cac3955676b0de71ef",
-  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|build_muscle|beginner|5d|p1": "7a7834592352938fc409b1cde9d7c2ae5352d956939db932dafbe20c8e7f7c2a",
-  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|build_muscle|beginner|6d|p2-pinned|30min": "cff2f04a04b8bf1049a1929c02777bddf253d7fc539adde590dc6645df9aee2e",
-  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|build_muscle|intermediate|5d|p1": "9c9dcfb4703d6977d66cc28e584435056c32f01fcd0e9d1fe52da11f06cb7d6c",
+  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|build_muscle|advanced|5d|p1": "a69463331007245e1fee06fcb3f276b5e9eadfd81842815990876fed479635fe",
+  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|build_muscle|beginner|5d|p1": "5ee5b77c98752641e2f312bf3d763ca47186a988c9afad3b374a448d347ae4c2",
+  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|build_muscle|beginner|6d|p2-pinned|30min": "05ed88e3d51f332590b7311aa265f2b4a4c1dbe00a21a1cf4e7e03e9a6ce4eca",
+  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|build_muscle|intermediate|5d|p1": "1f2f9e475cd73bc67724dacecafcca027c844ad4310475d686e35ac8250b80e8",
   "combo|lf_off|fl_off|shoulder+elbow|basic_gym|general_fitness|advanced|5d|p1": "101c51c7c45fdf6652af4226503ab444489ac10b32e63f8ab8b1e30f480d0af7",
   "combo|lf_off|fl_off|shoulder+elbow|basic_gym|general_fitness|beginner|5d|p1": "f36b64e2523352f3c2f284dd50d588e0d6e6c4cdedd7bda8528a5644012bfcfa",
-  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|general_fitness|beginner|6d|p2-pinned|30min": "4cfa0ad8af498804582ab733e03f856ffd96add7556dece6a84b86cc92f2e613",
+  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|general_fitness|beginner|6d|p2-pinned|30min": "5473fca0206f28c57c64a3e18b7d8917af5e35f9599ba53a0702ba5ee02ae34e",
   "combo|lf_off|fl_off|shoulder+elbow|basic_gym|general_fitness|intermediate|5d|p1": "d319c9b8d9716773145fa0dee96b61f30e87fce658757aa469fffa948d7c99e8",
   "combo|lf_off|fl_off|shoulder+elbow|basic_gym|lose_fat|advanced|5d|p1": "2ee557baf9f572117f3e40b1a3b0f75e98ce16acbb1828858abd23a2833b0eca",
   "combo|lf_off|fl_off|shoulder+elbow|basic_gym|lose_fat|beginner|5d|p1": "8b2d684ee47dcffed5df59be5f93edb34128bae35e683fc93eba73b6a2593c3a",
-  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|lose_fat|beginner|6d|p2-pinned|30min": "2c21a5695d15d5cce004247f1a4e59b97d820adb47340b30bbf393d61a4a51ce",
+  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|lose_fat|beginner|6d|p2-pinned|30min": "6a2cbbf36eb9f1f8dff18db370ad5db017f81e04b98060df9f11980f2224c8f3",
   "combo|lf_off|fl_off|shoulder+elbow|basic_gym|lose_fat|intermediate|5d|p1": "bfd09ee0db4a5b04b511995c448ad28eb970092465052e66a2adf2d7f95e1426",
   "combo|lf_off|fl_off|shoulder+elbow|basic_gym|strength|advanced|5d|p1": "38726902fb6fa87139f956621d901606f3ab222292456c7effdc2ffbf1f44a82",
   "combo|lf_off|fl_off|shoulder+elbow|basic_gym|strength|beginner|5d|p1": "04cb31129a94955ea4056eae4732d70aed945ccccb7b260742ff60f370565e18",
-  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|strength|beginner|6d|p2-pinned|30min": "4470f780e6f9807ff9cbb1ccd9afea4901c184314ef5a1f3ab3e6cde6ceddf6b",
+  "combo|lf_off|fl_off|shoulder+elbow|basic_gym|strength|beginner|6d|p2-pinned|30min": "8581cf92a9adf0698e32f558548ae6c954229a9a47ab4df064bb69920708cfe9",
   "combo|lf_off|fl_off|shoulder+elbow|basic_gym|strength|intermediate|5d|p1": "37da7bf836d2f0d890e0cbb2e7f749d5206d852305f99442ece08f4681d3b211",
   "combo|lf_off|fl_off|shoulder+hip|basic_gym|build_muscle|advanced|5d|p1": "6cce2c9730d3345dda76b2aa7aafe884dc984c08792e998f2b70e2fe8291192e",
   "combo|lf_off|fl_off|shoulder+hip|basic_gym|build_muscle|beginner|5d|p1": "5e512743da0453e0cd6f8885c7aa25506783add2c9bf54add90dfc97c0e5992a",
@@ -384,21 +384,21 @@
   "combo|lf_off|fl_on|lower_back+wrist|basic_gym|strength|beginner|5d|p1": "c8ce0a208e365a5f8c8db5cf3556fb0ddd0757566bafcda9b946b1bac7a4bdf8",
   "combo|lf_off|fl_on|lower_back+wrist|basic_gym|strength|beginner|6d|p2-pinned|30min": "24292605641c1c341256a8a1096190e88be6f4e347efa3454c3c574827b21edc",
   "combo|lf_off|fl_on|lower_back+wrist|basic_gym|strength|intermediate|5d|p1": "58bbb772b1f6e5600b28b581cf9d043450dae76e07187c4e4028269e3c0eba9b",
-  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|build_muscle|advanced|5d|p1": "11436940094299f956198bb8f2942e21aaf14025893241cac3955676b0de71ef",
-  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|build_muscle|beginner|5d|p1": "3a2b219b89280117607326521426b7744dd0fbd9f9b9eeb86685d2e5e1be22b6",
-  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|build_muscle|beginner|6d|p2-pinned|30min": "cff2f04a04b8bf1049a1929c02777bddf253d7fc539adde590dc6645df9aee2e",
-  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|build_muscle|intermediate|5d|p1": "9c9dcfb4703d6977d66cc28e584435056c32f01fcd0e9d1fe52da11f06cb7d6c",
+  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|build_muscle|advanced|5d|p1": "a69463331007245e1fee06fcb3f276b5e9eadfd81842815990876fed479635fe",
+  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|build_muscle|beginner|5d|p1": "9ce4fe6c4e7e7a7f54a0fea6284df06acaa5ce97230a13b9d6f1db070ad73b61",
+  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|build_muscle|beginner|6d|p2-pinned|30min": "05ed88e3d51f332590b7311aa265f2b4a4c1dbe00a21a1cf4e7e03e9a6ce4eca",
+  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|build_muscle|intermediate|5d|p1": "1f2f9e475cd73bc67724dacecafcca027c844ad4310475d686e35ac8250b80e8",
   "combo|lf_off|fl_on|shoulder+elbow|basic_gym|general_fitness|advanced|5d|p1": "35457d575b64e46aa6130ea4850dc027817743b4b1440b1915f3b8f41cfc2282",
   "combo|lf_off|fl_on|shoulder+elbow|basic_gym|general_fitness|beginner|5d|p1": "b8a2183c3c46b6c7df8cdcf6059c6687f75e24e96af2e05faf8390404f1cb6d8",
-  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|general_fitness|beginner|6d|p2-pinned|30min": "0c405686636025347d7b9072da20736a49ce3dbf1a63c598edba3c9c0964a6e5",
+  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|general_fitness|beginner|6d|p2-pinned|30min": "cef26045709982d7f9b863d47a90813a113bd088c59228b1b44fc81a5ec8721b",
   "combo|lf_off|fl_on|shoulder+elbow|basic_gym|general_fitness|intermediate|5d|p1": "be2d4a475bff165dfd6c2054ab8b2273271fd8cdeb25dbedfbbf309ab443532b",
   "combo|lf_off|fl_on|shoulder+elbow|basic_gym|lose_fat|advanced|5d|p1": "2ee557baf9f572117f3e40b1a3b0f75e98ce16acbb1828858abd23a2833b0eca",
   "combo|lf_off|fl_on|shoulder+elbow|basic_gym|lose_fat|beginner|5d|p1": "4ad777d1ab971e070b4179b08df9995fd3c39c6c02568fbfd51cea713048724d",
-  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|lose_fat|beginner|6d|p2-pinned|30min": "2c21a5695d15d5cce004247f1a4e59b97d820adb47340b30bbf393d61a4a51ce",
+  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|lose_fat|beginner|6d|p2-pinned|30min": "6a2cbbf36eb9f1f8dff18db370ad5db017f81e04b98060df9f11980f2224c8f3",
   "combo|lf_off|fl_on|shoulder+elbow|basic_gym|lose_fat|intermediate|5d|p1": "ab925239bd37cfc5d96dfa0e010598074d8d86509607281991a9d5581f8fbcba",
   "combo|lf_off|fl_on|shoulder+elbow|basic_gym|strength|advanced|5d|p1": "38726902fb6fa87139f956621d901606f3ab222292456c7effdc2ffbf1f44a82",
   "combo|lf_off|fl_on|shoulder+elbow|basic_gym|strength|beginner|5d|p1": "3626a53c6ae2fe3fdcbd0deaed2ebfe915dd3ef67ca46a487836794e83434bf0",
-  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|strength|beginner|6d|p2-pinned|30min": "4470f780e6f9807ff9cbb1ccd9afea4901c184314ef5a1f3ab3e6cde6ceddf6b",
+  "combo|lf_off|fl_on|shoulder+elbow|basic_gym|strength|beginner|6d|p2-pinned|30min": "8581cf92a9adf0698e32f558548ae6c954229a9a47ab4df064bb69920708cfe9",
   "combo|lf_off|fl_on|shoulder+elbow|basic_gym|strength|intermediate|5d|p1": "86eb48b3f8ba7a4fe210aa29e1f371359041fa840b78344cd288f4c4ddd98ab8",
   "combo|lf_off|fl_on|shoulder+hip|basic_gym|build_muscle|advanced|5d|p1": "6cce2c9730d3345dda76b2aa7aafe884dc984c08792e998f2b70e2fe8291192e",
   "combo|lf_off|fl_on|shoulder+hip|basic_gym|build_muscle|beginner|5d|p1": "5e512743da0453e0cd6f8885c7aa25506783add2c9bf54add90dfc97c0e5992a",
@@ -624,21 +624,21 @@
   "combo|lf_on|fl_off|lower_back+wrist|basic_gym|strength|beginner|5d|p1": "54e1a2739f0ffaed0623c39b5e8c0dbd70ff1630b9bead3d854a00014b08e750",
   "combo|lf_on|fl_off|lower_back+wrist|basic_gym|strength|beginner|6d|p2-pinned|30min": "e4720c08452bb7a8e36b3ebc91b691c5313bd580ae2f283ea4e2b7becf8b5930",
   "combo|lf_on|fl_off|lower_back+wrist|basic_gym|strength|intermediate|5d|p1": "c8a3d334d6eab3d043ccf7106e0fae9afb75b145733f8f0484ba4676cfe237d0",
-  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|build_muscle|advanced|5d|p1": "0f16eb243f03a1badb3cd35a3b785f111c606682122474f79df7095ab50df3d0",
-  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|build_muscle|beginner|5d|p1": "96eb42b07cda372fe6f9b6e12c4d5a5d079d174f0a14a7bd4149b3416d8f863b",
-  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|build_muscle|beginner|6d|p2-pinned|30min": "e09c969c0e7a495838f9dcae2175a1b0eea99ba4317a7bbef13cbcae94f23488",
-  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|build_muscle|intermediate|5d|p1": "286c33dce790f05f884a91614d650184c00669a22ca12c53709e0718f5e0d43b",
+  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|build_muscle|advanced|5d|p1": "385af1d1c5ac7f611d1ceb45963959618cbf6930c8b0e8c1f1a2559ea0730668",
+  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|build_muscle|beginner|5d|p1": "2600aec8c7be89e8353c4df018f02e4aeeac3b1aa14ea09031e84d08eb88fefe",
+  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|build_muscle|beginner|6d|p2-pinned|30min": "33c52b5c715b3c71acc4a232eae229684398e8b7a0f032b8e0b939c4ad960dd1",
+  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|build_muscle|intermediate|5d|p1": "d20c85e48cb5d2d858b2596b740a302d4c97371314f65ea2d63fbb49d13fd9f9",
   "combo|lf_on|fl_off|shoulder+elbow|basic_gym|general_fitness|advanced|5d|p1": "181a68cd351be4c0f7f697825c088246675baf007fd498d3af059f8576d7bcc8",
   "combo|lf_on|fl_off|shoulder+elbow|basic_gym|general_fitness|beginner|5d|p1": "fd0174e6a3f4fbb6182615aa9cd7fed64af5514a1f240e2cc55def82b23f51ec",
-  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|general_fitness|beginner|6d|p2-pinned|30min": "b010f8ae3f68e71189ac836746abc1c4d4a8200f33e08eafdb80d9fe5ff9837e",
+  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|general_fitness|beginner|6d|p2-pinned|30min": "bfcea988e9b33ae26792adec0b493c235e3f0d213cf75b3521fb0b8ce9dc3f7b",
   "combo|lf_on|fl_off|shoulder+elbow|basic_gym|general_fitness|intermediate|5d|p1": "ae0091f150e31bcbd06b1aa1f9e763183e27a26c4fa7ac5c1fa1dd09c3ac4054",
   "combo|lf_on|fl_off|shoulder+elbow|basic_gym|lose_fat|advanced|5d|p1": "28b62ff45c25b6ab9cfd2b92854eab5244ee14013888900a2cc552edda154f48",
   "combo|lf_on|fl_off|shoulder+elbow|basic_gym|lose_fat|beginner|5d|p1": "41a8c409ebe8b95c33cb2a86b800705af22ab72a598fa87b57a1b6d4c72fa7e0",
-  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|lose_fat|beginner|6d|p2-pinned|30min": "b16293cfca1ada3f8e5a5f48a831dfc17fa77746272c31b4f465b48adc1f4fd9",
+  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|lose_fat|beginner|6d|p2-pinned|30min": "c8b1bddfc6e87f3555687e591d7f0719d0660b3decbb5d51a479bde8220776d5",
   "combo|lf_on|fl_off|shoulder+elbow|basic_gym|lose_fat|intermediate|5d|p1": "b2593407dcb4824f42f6e90f7bf794b5812683afde5581a43d0d9f4a8c59310f",
   "combo|lf_on|fl_off|shoulder+elbow|basic_gym|strength|advanced|5d|p1": "38726902fb6fa87139f956621d901606f3ab222292456c7effdc2ffbf1f44a82",
   "combo|lf_on|fl_off|shoulder+elbow|basic_gym|strength|beginner|5d|p1": "a62c8d83c918468672c2b1fcb238a2ccfed25f69b172f0c782a74e559791f0a8",
-  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|strength|beginner|6d|p2-pinned|30min": "13cd47576621aa1fbfc8bf74af1d4257e1ada5c844d79f76532225bae1bc0123",
+  "combo|lf_on|fl_off|shoulder+elbow|basic_gym|strength|beginner|6d|p2-pinned|30min": "676c70829e83fa1277c57b8cde86166a5462dac49ddc1514ccbf66d9901c5582",
   "combo|lf_on|fl_off|shoulder+elbow|basic_gym|strength|intermediate|5d|p1": "67a3a608576255740f08ff2f778c0e61c9dae3efbf58f1c4bdf604b4b68533e3",
   "combo|lf_on|fl_off|shoulder+hip|basic_gym|build_muscle|advanced|5d|p1": "0688805972128278b10eb9de71d91ae88e698b4ef37361c5955a0ae0cb21f46b",
   "combo|lf_on|fl_off|shoulder+hip|basic_gym|build_muscle|beginner|5d|p1": "9dae5231ad0424560163af7692b88e1a7e48d8aad68f528f910ecdfa110eda9d",
@@ -864,21 +864,21 @@
   "combo|lf_on|fl_on|lower_back+wrist|basic_gym|strength|beginner|5d|p1": "54e1a2739f0ffaed0623c39b5e8c0dbd70ff1630b9bead3d854a00014b08e750",
   "combo|lf_on|fl_on|lower_back+wrist|basic_gym|strength|beginner|6d|p2-pinned|30min": "e4720c08452bb7a8e36b3ebc91b691c5313bd580ae2f283ea4e2b7becf8b5930",
   "combo|lf_on|fl_on|lower_back+wrist|basic_gym|strength|intermediate|5d|p1": "c8a3d334d6eab3d043ccf7106e0fae9afb75b145733f8f0484ba4676cfe237d0",
-  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|build_muscle|advanced|5d|p1": "0f16eb243f03a1badb3cd35a3b785f111c606682122474f79df7095ab50df3d0",
-  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|build_muscle|beginner|5d|p1": "1dc517e23fd4b5691fb43b3b4db7ac4e745df5d5c55b5c8827044a30062955a2",
-  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|build_muscle|beginner|6d|p2-pinned|30min": "e09c969c0e7a495838f9dcae2175a1b0eea99ba4317a7bbef13cbcae94f23488",
-  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|build_muscle|intermediate|5d|p1": "286c33dce790f05f884a91614d650184c00669a22ca12c53709e0718f5e0d43b",
+  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|build_muscle|advanced|5d|p1": "385af1d1c5ac7f611d1ceb45963959618cbf6930c8b0e8c1f1a2559ea0730668",
+  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|build_muscle|beginner|5d|p1": "0a256d2ba77e7faec15edb12fec170a84f621e02bd46f39f77c24de76da75b0b",
+  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|build_muscle|beginner|6d|p2-pinned|30min": "33c52b5c715b3c71acc4a232eae229684398e8b7a0f032b8e0b939c4ad960dd1",
+  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|build_muscle|intermediate|5d|p1": "d20c85e48cb5d2d858b2596b740a302d4c97371314f65ea2d63fbb49d13fd9f9",
   "combo|lf_on|fl_on|shoulder+elbow|basic_gym|general_fitness|advanced|5d|p1": "96de9faa441b3473fc8fa8ad19f516911a535d0d7b00b32c002b593ff0c0ff17",
   "combo|lf_on|fl_on|shoulder+elbow|basic_gym|general_fitness|beginner|5d|p1": "33708f5c649aed3d92804753dc04a611d7258f76a2c4d642c926630e9044896e",
-  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|general_fitness|beginner|6d|p2-pinned|30min": "048ff1cfa4425812e64bf831187b85ea7873f5d05eac73fb504bdf9637ca83fe",
+  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|general_fitness|beginner|6d|p2-pinned|30min": "0f604d44b9f349b2b60c6bad30a20bc61514a036e0aafd6fd227c40fd5515997",
   "combo|lf_on|fl_on|shoulder+elbow|basic_gym|general_fitness|intermediate|5d|p1": "e7ae6d46881eef659fa8a94a4af5bbbafc604f4e0d1f39e64819d17401fb3eda",
   "combo|lf_on|fl_on|shoulder+elbow|basic_gym|lose_fat|advanced|5d|p1": "28b62ff45c25b6ab9cfd2b92854eab5244ee14013888900a2cc552edda154f48",
   "combo|lf_on|fl_on|shoulder+elbow|basic_gym|lose_fat|beginner|5d|p1": "c01f83f68ac0ad2861ddf55890d5592bf4baaa81486959a882867513817f0038",
-  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|lose_fat|beginner|6d|p2-pinned|30min": "b16293cfca1ada3f8e5a5f48a831dfc17fa77746272c31b4f465b48adc1f4fd9",
+  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|lose_fat|beginner|6d|p2-pinned|30min": "c8b1bddfc6e87f3555687e591d7f0719d0660b3decbb5d51a479bde8220776d5",
   "combo|lf_on|fl_on|shoulder+elbow|basic_gym|lose_fat|intermediate|5d|p1": "bd51e9bbccb3315ec6df705100cda8918787de45442e84f240b91ece651c9eeb",
   "combo|lf_on|fl_on|shoulder+elbow|basic_gym|strength|advanced|5d|p1": "38726902fb6fa87139f956621d901606f3ab222292456c7effdc2ffbf1f44a82",
   "combo|lf_on|fl_on|shoulder+elbow|basic_gym|strength|beginner|5d|p1": "bf017ff75f2e05457aa9724c3a6f109bc1905c3b7ee5f5d5cb3df17b23003489",
-  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|strength|beginner|6d|p2-pinned|30min": "13cd47576621aa1fbfc8bf74af1d4257e1ada5c844d79f76532225bae1bc0123",
+  "combo|lf_on|fl_on|shoulder+elbow|basic_gym|strength|beginner|6d|p2-pinned|30min": "676c70829e83fa1277c57b8cde86166a5462dac49ddc1514ccbf66d9901c5582",
   "combo|lf_on|fl_on|shoulder+elbow|basic_gym|strength|intermediate|5d|p1": "f873c227c56f7b98946f937d2e7532444b26334877e3ebe1a295b20a70b5b3ef",
   "combo|lf_on|fl_on|shoulder+hip|basic_gym|build_muscle|advanced|5d|p1": "0688805972128278b10eb9de71d91ae88e698b4ef37361c5955a0ae0cb21f46b",
   "combo|lf_on|fl_on|shoulder+hip|basic_gym|build_muscle|beginner|5d|p1": "9dae5231ad0424560163af7692b88e1a7e48d8aad68f528f910ecdfa110eda9d",
@@ -962,27 +962,27 @@
   "combo|lf_on|fl_on|wrist+hip|basic_gym|strength|intermediate|5d|p1": "4b3e34631dd6520b92f7c03ba327ca06622465cfe8be9b39c300518bc67e1a07",
   "digest|pairs_p1|basic_gym": {
     "runs": 720,
-    "sha256": "775c2ce6f78071a1be11a710376ad9a9770df0e35ca0be85097647ec565a622a"
+    "sha256": "8dbea17db9862d60303f0b2bea48b3885a78c4f2489a4950f3ae057b288a239a"
   },
   "digest|pairs_p1|bodyweight": {
     "runs": 720,
-    "sha256": "3cca68ed41afb98052b8ebdbbf4151a735cc332ab474dbe2962933c7f401e86c"
+    "sha256": "f7c491cc13c1fbd392e9dd46d444c970b468e115ca54b391b196324bf9371550"
   },
   "digest|pairs_p1|full_gym": {
     "runs": 720,
-    "sha256": "ba62d9e23ed6153068a476ad4b1acc2b2fb2097c5a524464f76cbfd0181592d2"
+    "sha256": "bc60de166ad55a1585f64b2f1ffcd5e5a29f246bedf079b3f8af567e9f7caf47"
   },
   "digest|pairs_p1|home_dumbbells": {
     "runs": 720,
-    "sha256": "5ccdff4eadc4bf32e5c9c08615b46882bd82607718bb1a4b223b0f9a7c612eb6"
+    "sha256": "7bc3e90701b36b48734c9e1085f235add9ed573a863363c8d4d8fc7e09c2c75e"
   },
   "digest|pairs_p4|basic_gym": {
     "runs": 720,
-    "sha256": "94b79de008ae6b760423a389c537645f214412167c3f9e655c2fba349da47ddd"
+    "sha256": "98928e22839afa83cf5313841bf026334ba3870b2d2a0c39074787127cc8c29b"
   },
   "digest|pairs_p4|bodyweight": {
     "runs": 720,
-    "sha256": "2354a2807b318ef2509079efa5716d1f1460b33484926aafb9828744e89ecf6e"
+    "sha256": "3a2a12cd0671d60ced4eb2475663cec1cbb255f2ff8eaea36e0f82fc773c6799"
   },
   "digest|pairs_p4|full_gym": {
     "runs": 720,
@@ -990,22 +990,22 @@
   },
   "digest|pairs_p4|home_dumbbells": {
     "runs": 720,
-    "sha256": "b136c3478150ebef97f8a6a7ecd9a0d04f8caf4a5dc1ae526d2ee59ef7bee277"
+    "sha256": "c7fdff63495804aeef0e2d6cd0f15e891b6d15815d5ddbe6e83992909415daba"
   },
   "digest|rep30|basic_gym": {
     "runs": 240,
-    "sha256": "69ad24c80177ada489c2bff5ae55aa37ee5845a12cd6eb259334a3e505f85b30"
+    "sha256": "decea7d91d01b6f511928966da750950fd1d16b4f09ef25b6a093d0e225bf7a9"
   },
   "digest|rep30|bodyweight": {
     "runs": 240,
-    "sha256": "4db4ab37b776cb19595ec5551f0a0844fbd6176108969e6fbb260b25f570bc97"
+    "sha256": "b2e70a4512aa5301b7c3e4b4c3258abc3264d7249254669d0fb25ad063fdb7a9"
   },
   "digest|rep30|full_gym": {
     "runs": 240,
-    "sha256": "9521fbe7b7dd1cead893d610518809a8c4e5c9755857bac1e3a5bf89ec28e00d"
+    "sha256": "50fe1877585b19a6fe58f65cf0352063d71a382b7a8958aa2ef5d19784d3b9ce"
   },
   "digest|rep30|home_dumbbells": {
     "runs": 240,
-    "sha256": "6b660a2a87d40c9bf87fb64fc909cc9b36d992d1d0c6ca03521ea4af9d91cf73"
+    "sha256": "19af2137cb02138ba05fb9b80a07fd965325ed7ca42ceadb3a61b5b2cea1459d"
   }
 }

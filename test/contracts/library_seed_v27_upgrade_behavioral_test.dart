@@ -26,6 +26,7 @@ import '../helpers/library_media_codex_v32.dart';
 import '../helpers/library_v30_rows.dart';
 import '../helpers/library_lunge_alias_v28.dart';
 import '../helpers/library_overlay_v26.dart';
+import '../helpers/library_texts_v33.dart';
 
 List<Map<String, dynamic>> _bundled() =>
     (jsonDecode(File('assets/data/exercise_library.json').readAsStringSync()) as List).cast<Map<String, dynamic>>();
@@ -67,7 +68,7 @@ void main() {
   // assets/data/exercise_library.json at the branch base (main 67b536e4), computed independently with Python's compact
   // json.dumps (ensure_ascii off), the method of library_seed_v26_upgrade_behavioral_test.dart.
   test('the v27 bundle is the v26 bundle with the 27 overlays copied, and nothing else', () {
-    expect(sha256.convert(utf8.encode(jsonEncode(beforeV30(_v26Bundle()).map(withoutMediaV29).map(withoutMediaV31).map(beforeV32).toList()))).toString(),
+    expect(sha256.convert(utf8.encode(jsonEncode(beforeV30(_v26Bundle()).map(withoutMediaV29).map(withoutMediaV31).map(beforeV32).map(beforeV33).toList()))).toString(),
         '2fb9cc7377e39cd72e9e15dc5c3a6440b93d883b644b1ea06e8ce713f6858cef');
   });
 
@@ -96,18 +97,18 @@ void main() {
     expect(_asJson(hive.exerciseBox.get(lungeAliasRowIdV28)).containsKey('name_aliases'), isFalse,
         reason: 'G3470 is written as bundled, without the alias');
     expect(hive.exerciseBox.length, _bundled().length);
-    expect(hive.configBox.get('exercise_library_version') as int, 32);
+    expect(hive.configBox.get('exercise_library_version') as int, 33);
   });
 
-  test('MIRROR: a box already at the current version (v32) is not rewritten (the upgrade fires only when the stored version is older)', () async {
+  test('MIRROR: a box already at the current version (v33) is not rewritten (the upgrade fires only when the stored version is older)', () async {
     final hive = HiveService.instance;
     await _putV26Box(hive);
-    await _markSeeded(hive, 32);
+    await _markSeeded(hive, 33);
     await SeedService.instance.seedIfNeeded();
     for (final id in overlayRowIdsV27) {
       final r = _asJson(hive.exerciseBox.get(id));
       expect(r.containsKey('slot_pattern') || r.containsKey('slot_focus'), isTrue, reason: '$id keeps its v26 form');
     }
-    expect(hive.configBox.get('exercise_library_version') as int, 32);
+    expect(hive.configBox.get('exercise_library_version') as int, 33);
   });
 }

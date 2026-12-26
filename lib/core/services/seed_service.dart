@@ -207,7 +207,10 @@ class SeedService {
   //   and E283 Table Curl take the retired shape (E282 off the core list, both lose variant_family) and E254
   //   Doorframe Curl takes E282's core-list place. No cloud reseed (none of these keys is a cloud column). Without this
   //   bump an existing install keeps the old rows (library_seed_v32_upgrade_behavioral_test.dart).
-  static const int _exerciseLibraryVersion = 32;
+  //   v33 (docs/plans/seven-exercise-texts.md, OI-766): `default_reps` of seven rows says what the row is counted in (six holds
+  //   had a text in reps or metres, read as seconds; Mountain Climber, counted in reps, had one in seconds). Without this bump
+  //   an existing install keeps the old texts (library_seed_v33_upgrade_behavioral_test.dart).
+  static const int _exerciseLibraryVersion = 33;
   static const String _exerciseVersionKey = 'exercise_library_version';
 
   /// Bump this integer whenever the bundled food_database.json changes

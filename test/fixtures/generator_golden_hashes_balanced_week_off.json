@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "recorded_on": "generator-killswitch-3a3c: the base tree 421cd2d2 with disable_balanced_week set and the 3A / 3C keys unset (the world the deletion must reproduce). Delete with the flag. Re-recorded for library v30 (OI-443, founder 2026-11-28): library data changed, no plan-engine code changed. Equality with the older tree named above was last proven at seed 29. Re-recorded for library v32 (founder 2026-12-05, docs/plans/2026-12-05-media-codex-v32.md): library data only, 194 keys, every one a bodyweight persona (E254 Doorframe Curl takes E282's place in the bodyweight Biceps pools; E282 / E283 take the retired shape).",
+    "recorded_on": "generator-killswitch-3a3c: the base tree 421cd2d2 with disable_balanced_week set and the 3A / 3C keys unset (the world the deletion must reproduce). Delete with the flag. Re-recorded for library v30 (OI-443, founder 2026-11-28): library data changed, no plan-engine code changed. Equality with the older tree named above was last proven at seed 29. Re-recorded for library v32 (founder 2026-12-05, docs/plans/2026-12-05-media-codex-v32.md): library data only, 194 keys, every one a bodyweight persona (E254 Doorframe Curl takes E282's place in the bodyweight Biceps pools; E282 / E283 take the retired shape). Re-recorded for library v33 (OI-766, docs/plans/seven-exercise-texts.md): 2 keys, a bodyweight plan with a shoulder injury; with the seven old texts put back into the plans every key equals the recording before.",
     "personas": 1010
   },
   "cross|full_gym|build_muscle|4d|beginner|p2": "41ca7b76af17dc33492555f6818e8c3d609b45fc497a038c8e71c76ee8eb0068",
@@ -1001,8 +1001,8 @@
   "injury|lower_back|home_dumbbells|build_muscle|4d|intermediate|p2": "41b562d4d8a06201405b7ad96ff67c315e10a2404d041705a0592c0bc9f7ee41",
   "injury|shoulder|basic_gym|build_muscle|4d|intermediate|p1": "36bd590cdb94a191760d83b65933ced55a331466d547a9e7be88d018356e207f",
   "injury|shoulder|basic_gym|build_muscle|4d|intermediate|p2": "8d8c48985b3ddd9b00bd7ff7da76169c03aa7200db0e5d64c3df57c9c9a27557",
-  "injury|shoulder|bodyweight|build_muscle|4d|intermediate|p1": "8a66b5d68dc7a33584ef08ea2e239e3ea12c7e037a057cc86641ecb15a7f237e",
-  "injury|shoulder|bodyweight|build_muscle|4d|intermediate|p2": "c59edca849c9911c6e1903807d2d53e2717bcceb1877075298ba2f15a85f1077",
+  "injury|shoulder|bodyweight|build_muscle|4d|intermediate|p1": "34717afa515ae4927ae9bdddc393621c7b1539eb5ce2f0623bb2ea4322c265f1",
+  "injury|shoulder|bodyweight|build_muscle|4d|intermediate|p2": "cd7aa6a5251d9474708d21eaf071fb0374e41b006378339a7ff73c8053430a0f",
   "injury|shoulder|full_gym|build_muscle|4d|intermediate|p1": "2a7f5091e3861f1bd9114b8f9c31977d0abf5484b424087e5bd69f98c79fbf8c",
   "injury|shoulder|full_gym|build_muscle|4d|intermediate|p2": "07ce0be83f483098554dc0c0491e825135fa4830723233adf65eb0383bdcf500",
   "injury|shoulder|home_dumbbells|build_muscle|4d|intermediate|p1": "480a013784d4a6d0656c549a0210912ffef3156b419c7cec35807c4b1f72056f",
