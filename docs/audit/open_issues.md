@@ -8019,3 +8019,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: the sheet for an own exercise and the template builder let 60 characters in, as a person counts them (`maxLength: kCustomNameMax`). The rule behind them, `customNameError`, counts UTF-16 units, as the server's port does. A Hindi letter with its vowel sign is two units or more, an emoji with a skin tone four. So a name of some 40 Hindi letters is refused with "must be 60 characters or less", although it has 40.
 - **Fix**: one count for the field and the rule, on both sides (`custom_exercise_rules.dart`, `_shared/custom_name_rules.ts`, their fixture): the characters a person sees, with a bound on the units far above it. Check the cloud columns first: they are `text`.
 - **Tier**: M
+
+## OI-753 — A refused account deletion has already erased the user's files, and nobody hears of it
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-25, by reading `supabase/functions/delete-account/index.ts` and `delete_account_screen.dart`; live, three test accounts were refused (OI-752) and no table shows it
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `delete-account-with-meals`
+- **Found**: OI-752
+- **What happens**: the function cancels the subscriptions, unsubscribes the push and erases every file of the user (progress photos, avatar, banner, chat media, food photos) BEFORE it asks the sign-in service to delete the account. When that last step is refused, the account stays without its photos. And the refusal is silent: the server writes a log line only (`auth delete failed`), the app shows "Couldn't delete account" without an error report, and `account_deletion_log` is written after a success alone. Every try also counts against the five an hour (`consume_quota`, `delete_account`), so whoever tries again soon reads "Too many attempts". Between 23 November and 25 December nobody could have noticed OI-752.
+- **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
+- **Tier**: L (Edge Function)

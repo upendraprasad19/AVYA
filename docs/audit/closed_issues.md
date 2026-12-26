@@ -9110,6 +9110,18 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Done**: `lib/core/services` (PR 649), `nutrition`, `ai_coach`, `home` (PR 651). Measured and left whole: `supabase/migrations`, `auth`, `onboarding`, `wardroom`, `admin`, `lib`. `supabase/functions`, `profile`, `train`, `plan_engine` (branch `last-rules-by-topic`), the last of the eleven. Ledger `docs/audit/shorter-feature-rules.closure.yaml`.
 - **Tier**: L (rule files); no app code.
 
+## OI-752 — An account with logged meals cannot be deleted: the database refuses it since migration 181
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-25, live, with four test accounts deleting themselves through the app's own function: the one without a meal is gone, the three with meals got 500 `auth_delete_failed`; the database log says `42501 permission denied for table users`, raised in `nutrition_logs_tombstone_trg()`. Rebuilt on a throwaway database with the real sign-in service. 27 of 67 live accounts have a meal
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `delete-account-with-meals`
+- **Found**: the clean-up after the live check of `weekly-report` v66
+- **What happens**: "Delete account" answers with a general error, every time, for whoever ever logged a meal. Nothing of the database's data goes, and the account stays. What the function did before that step is done: OI-753.
+- **Cause and fix**: `docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md`, plan `docs/plans/delete-account-with-meals.md`
+- **Tier**: L (schema)
+- **Outcome**: closed 2026-12-26: migration 225, live since 06:55 IST on the founder's go. a meal deleted over the interface left its marker, then three test accounts with meals deleted themselves, 200 each, no row left. Their meals held no single foods, and the one food added by hand was refused for a wrong column name in the script, so the trigger on the foods is proven on the throwaway stack only (the same text, by md5).
+
 ## OI-266 — _resolveLoggingType never consults customBox/user_custom_exercises for a custom exercise's own logging_type — data-shape fallback can misclassify e.g. a custom weighted_bodyweight exercise as weight_reps
 
 - **Status**: CLOSED (2026-12-26, branch `one-type-per-exercise`, diagnose `b41e9d`): `WorkoutWriteService.loggingTypeOf` asks the library, then the own exercise, before a log looks at the shape of its numbers. Test: `test/contracts/exercise_type_one_answer_behavioral_test.dart`.

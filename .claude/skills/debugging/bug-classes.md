@@ -2599,6 +2599,15 @@ added, false of the flip being performed.
 - **Fix pattern:** clean at the DOOR where the text is stored (`pgSafeText`, `pgSafeRow`), before a key, an id, a lock or a "taken?" check sees it. Not at the push: where a key is made of the name, a cloud name that differs from the phone's comes back as a second row. Trim AFTER the cleaning. Clean inside the key rules too, so a reader that asks with the typed text finds the stored row. Cut with `cutText`.
 - **Test:** for each door a text with both kinds of character: the stored row, its key, a second save under the clean name; a clean name in another script stays the same object. `test/contracts/names_safe_to_send_behavioral_test.dart`.
 
+### 2.210 A database check run as the OWNER passes what the service's own role may not do (NEW 2026-12-25, OI-752, diagnose `c752d4`, plan `docs/plans/delete-account-with-meals.md`)
+
+- **Telltale:** an action that a platform service carries out for the app (the sign-in service deletes a user, a cron worker, the storage service) fails with 42501 for some users only: those with a row in one table. The same statement in the SQL editor works.
+- **Root-cause shape:** a trigger function with the caller's rights. In a cascade the DELETE runs with the rights of the table's owner, but the AFTER triggers of the rows run with the rights of whoever sent the first statement, and in that statement (`pg_trigger_depth()` is 1). A guard written for "we are in a cascade" by depth never fires, and its comment sounds right.
+- **Fix pattern:** let the function step aside for the service's role by name, first thing. The owner's rights for the function, or table rights for the service's role, work too and give more than the one statement needs: look first at which policies would then no longer be asked. A reason against either is measured, not argued: the first plan of OI-752 named an attack that the item's own policy already refuses.
+- **Test:** do it as the service does it, over HTTP, for a user who has signed in, with a row in EVERY table that hangs on the user (every schema, the optional columns filled too), read from the structure so that a new table is in by itself; and the other side, that the trigger still works for the user. `scripts/ci/delete_account_check.py`.
+- **Process:** a step "by hand" in a verification file is not done until its result is written down. The step that would have found this stood in the file as "L (by hand)".
+- **Prior incidents:** `c7d4f1` (a read that works for the owner and is empty for the user), `a6c4e2` (brought it in).
+
 ### 2.212 A look-up that can never hit is hidden by the guess behind it (NEW 2026-12-26, OI-759, diagnose `b41e9d`, plan `docs/plans/one-type-per-exercise.md`)
 
 - **Telltale:** a value is right for some names and absurd for others: a Cable Crunch asked for minutes and km. The code looks careful: it asks the library, then the own rows, then falls back.
