@@ -5,8 +5,8 @@ import 'package:flutter/widgets.dart';
 
 /// A title in a narrow box whose words are never broken: "RECOVERY" stood as
 /// "RECOVER" and "Y" on a phone 360 wide. When the longest word is wider than
-/// the box the whole text shrinks until it fits, and not at all otherwise. It
-/// breaks between words as before.
+/// the box the whole text shrinks until it fits, at most to half its size, and
+/// not at all otherwise. It breaks between words as before.
 ///
 /// For one [Text]. Works inside an IntrinsicHeight, where a LayoutBuilder
 /// (`WardShrinkToBox`) may not stand.
@@ -22,7 +22,7 @@ class _RenderWholeWords extends RenderProxyBox {
   double _scaleFor(double width) {
     final longest = child!.getMinIntrinsicWidth(double.infinity);
     if (longest <= width || longest <= 0 || width <= 0) return 1;
-    return width / longest;
+    return math.max(width / longest, 0.5);
   }
 
   /// A box of a fixed width stays one for the text, so that a centred title is

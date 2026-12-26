@@ -228,8 +228,8 @@ class _HeroCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              // Workout name — Fraunces 24 w600. maxLines:2 so long names
-              // like "Heavy Push · Aggressive" never truncate.
+              // Workout name — Fraunces 24 w600. Three lines, so that names
+              // like "FULL BODY + CORE" are not cut on a phone 360 wide.
               // When [workoutMode] is set (e.g. "Relaxed"), it follows the
               // workout name on the same line separated by a mid-dot with
               // italic-gold emphasis.
@@ -241,7 +241,7 @@ class _HeroCard extends StatelessWidget {
               WardWholeWords(
                 child: Text(
                   workoutName,
-                  maxLines: 2,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.titleL.copyWith(
                     fontSize: 24,

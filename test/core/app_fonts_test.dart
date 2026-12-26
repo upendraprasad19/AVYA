@@ -8,11 +8,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/theme/app_licences.dart';
 import 'package:icanbefitter/core/theme/app_theme.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/home/widgets/today_workout_card.dart';
 import 'package:yaml/yaml.dart';
 
 typedef _Face = ({String asset, int weight, bool italic});
@@ -133,16 +135,35 @@ void main() {
     expect({for (final e in entries.skip(1)) textOf(e).split('\n').first}, hasLength(3));
   });
 
-  testWidgets('a weight set with copyWith is the real one', (tester) async {
-    await tester.runAsync(() async {
-      for (final entry in declared.entries) {
-        final loader = FontLoader(entry.key);
-        for (final face in entry.value) {
-          loader.addFont(File(face.asset).readAsBytes().then(ByteData.sublistView));
+  // From here on the real letters are drawn.
+  Future<void> loadFonts(WidgetTester tester) => tester.runAsync(() async {
+        for (final entry in declared.entries) {
+          final loader = FontLoader(entry.key);
+          for (final face in entry.value) {
+            loader.addFont(File(face.asset).readAsBytes().then(ByteData.sublistView));
+          }
+          await loader.load();
         }
-        await loader.load();
-      }
-    });
+      });
+
+  testWidgets("Home's card says the whole name on a phone 360 wide", (tester) async {
+    await loadFonts(tester);
+    for (final name in ['FULL BODY + CORE', 'UPPER BODY POWER', 'SHOULDERS & ARMS', 'RECOVERY', 'ACTIVE RECOVERY']) {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 316, child: TodayWorkoutCard(workoutName: name, onStart: () {})),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
+      expect(tester.renderObject<RenderParagraph>(find.text(name)).didExceedMaxLines, isFalse, reason: name);
+    }
+  });
+
+  testWidgets('a weight set with copyWith is the real one', (tester) async {
+    await loadFonts(tester);
     double width(TextStyle style) {
       final p = TextPainter(
         text: TextSpan(text: 'Hold the line, recruit', style: style.copyWith(fontSize: 40)),

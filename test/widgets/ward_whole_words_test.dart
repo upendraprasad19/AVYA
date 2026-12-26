@@ -134,6 +134,7 @@ void main() {
     double dry(double width) => box.getDryBaseline(
         BoxConstraints(maxWidth: width), TextBaseline.alphabetic)!;
     expect(dry(96), closeTo(dry(400) / 2, 0.1));
+    expect(box.getDryLayout(const BoxConstraints(maxWidth: 96)), box.size);
   });
 
   testWidgets('no width between two whole numbers breaks the word',
@@ -143,10 +144,17 @@ void main() {
         child: Text('RECOVERY',
             maxLines: 2,
             style: TextStyle(fontSize: 23.7, height: 1, letterSpacing: 0.13)));
-    for (var w = 60.0; w < 130; w += 0.37) {
+    // Up to the width at which it no longer shrinks.
+    for (var w = 96.0; w < 200; w += 0.37) {
       await _pump(tester, word, width: w);
       expect(_lines(tester, 'RECOVERY'), 1, reason: '$w');
     }
+  });
+
+  testWidgets('a word of fifty letters is not shrunk out of sight', (tester) async {
+    await _pump(tester, _title('A' * 50));
+    expect(tester.getSize(find.byType(WardWholeWords)).height, 24,
+        reason: 'two lines at half the size');
   });
 
   testWidgets('a centred title is centred in a box of a fixed width',

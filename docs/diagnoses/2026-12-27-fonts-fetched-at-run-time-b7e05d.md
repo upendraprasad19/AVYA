@@ -10,7 +10,7 @@ symptom: >
 concept: Where the app's three font families come from.
 sot_registry_entry: typography_canonical_source
 writers:
-  - { file: lib/core/theme/typography.dart, method: "AppTypography._dmSans", line: 54 }
+  - { file: lib/core/theme/typography.dart, method: "AppTypography._dmSans", line: 57 }
   - { file: pubspec.yaml, method: "fonts", line: 142 }
 readers:
   - { file: lib/core/theme/app_theme.dart, method_or_widget: "AppTheme.dark", line: 19 }
@@ -45,7 +45,7 @@ touched_layers_checked:
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "none." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "none." }
-  - { tier: 11, name: external_services, status: verified, evidence: "no request to fonts.gstatic.com is left; the files are the ones the package named, checked by their checksums." }
+  - { tier: 11, name: external_services, status: verified, evidence: "the app asks fonts.gstatic.com for none of its three families any more (Flutter on the web still fetches Roboto there); the files are the ones the package named, checked by their checksums." }
   - { tier: 12, name: client_to_server_contract, status: not_applicable, evidence: "none." }
 impact_analysis: >
   Every text of the app. Bold text gets its real shape and is a few percent wider.
@@ -92,3 +92,5 @@ After the first plan review (four test files, 24 tests, green without a break):
 | a centred title at the left | 1 |
 
 An extra hundredth of a point of width, added against rounding, stayed green when taken out; 2,196 widths with the real letters broke no word without it, so it is gone.
+
+After the second plan review (two test files), each one test red: two lines on Home's card; no least size; the shrinking a point too late; the size before the layout without the shrinking.

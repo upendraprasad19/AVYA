@@ -14,17 +14,19 @@ Execution mode: inline. Blast radius: account by paths (`lib/core/theme`, `pubsp
 - The files of the three families are in `assets/fonts/`, declared under `fonts:` in `pubspec.yaml`: DM Sans and Fraunces from 400 to 900, JetBrains Mono from 400 to 800 (it is not drawn heavier), Fraunces italic from 400 to 700 (no other italic was asked of Google; a DM Sans italic is slanted, as before). 21 files, 1.6 MB, the same files the package fetched, each checked by its checksum.
 - `typography.dart` names the family in a plain `TextStyle`. Sizes, weights, spacing and colours do not change.
 - The licence texts (SIL OFL 1.1) are assets and stand on the licence page (`lib/core/theme/app_licences.dart`).
-- `google_fonts` is a package of the tests only: twenty-three test files name it (they warmed its cache; that does nothing now). The gate that kept DM Sans inside `typography.dart` now keeps the package out of `lib/`.
+- `google_fonts` is a package of the tests only: twenty-one test files import it (they warmed its cache; that does nothing now). The gate that kept DM Sans inside `typography.dart` now keeps the package out of `lib/`.
 
-- **Three texts on a phone 360 wide** (the width of most Android phones), seen in the web build with the real letters. Home's card broke a word: "RECOVER" and under it "Y"; `WardWholeWords` shrinks a title until its longest word fits, and never breaks one. "LOG HYDRATI…" shrinks to its button as "LOG FOOD" beside it does. A session's name in the week's list takes a second line ("FULL BODY + C…").
+- **Three texts on a phone 360 wide** (the width of most Android phones), seen in the web build with the real letters. Home's card broke a word: "RECOVER" and under it "Y"; `WardWholeWords` shrinks a title until its longest word fits, at most to half its size. The title may take three lines there: "FULL BODY + CORE" was cut after two. "LOG HYDRATI…" shrinks to its button as "LOG FOOD" beside it does. A session's name in the week's list takes a second line ("FULL BODY + C…").
 
 ## 3. What to expect
 
 - Bold text is a few percent wider than the smeared one (the regular letter's width). Every screen of the walk is looked at again in a web build, at 400 and at 320 wide.
-- The web app loads the files at its start, from its own address: 1.6 MB, once, then from the browser's store. Before, it loaded the ones it met from Google.
+- The web app loads the files at its start, from its own address: 1.6 MB (0.9 MB compressed), then from the browser's store for thirty days (`vercel.json`); its first picture waits for them. Before, it loaded the ones it met from Google. Flutter itself still fetches one font from Google on the web (Roboto), and the letters of other scripts.
 - The app grows by about 1 MB (compressed).
 - The date and time pickers keep Flutter's own font, on purpose (`responsive_picker_builder.dart`); its test knows the new family's name.
-- Hindi and other scripts: these families have no such letters; the system's font steps in, as before.
+- Hindi and other scripts: these families have no such letters; the system's font steps in on a phone, Google's on the web, as before. So does it for a rupee sign in JetBrains Mono and for a tick or a star.
+- Two places named a family that did not exist until now (the quote mark behind a coach's sentence, the size of the waving hand on Home) and get it.
+- The digits of Fraunces are not all of one width, as before; the style asks for it and the file has none.
 
 ## 4. Tests
 

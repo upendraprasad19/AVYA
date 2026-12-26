@@ -3,9 +3,9 @@ branch: own-fonts
 date: 2026-12-27
 plan: docs/plans/own-fonts.md
 blast_radius: account
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
-verdict: in_review
+verdict: converged
 ---
 
 # Plan-review record: the app's fonts are in the app
@@ -23,3 +23,16 @@ verdict: in_review
 | 5 (P3): mono 900 shows as 800, DM Sans has no italic file | Said in `typography.dart`. |
 | 6 (P3): two tight places | Both hold: the week's row has its other layout from the text size at which two lines would not fit, and "Wed 23" takes two lines without a cut. Left. |
 | 7 (P3): the gate reads `lib/` only | On purpose: tests and the device tests may name the package. |
+
+## Round 2 (2026-12-27, another context-blind seat on 6b1228470): needs-changes, 9 P3
+
+It checked all 21 files against the package's own checksums, drew 39,000 cases of the shrinking title with the real letters without a broken word, and rendered five screens at 360 wide.
+
+| Finding | Answer |
+|---|---|
+| 1, 2, 7, 9: numbers and sentences (test files, Roboto on the web, the first picture, two places that get their family now) | Corrected in the plan, the diagnosis and the type file. The files are kept thirty days by the browser (`vercel.json`). |
+| 3: the test never reached the width at which the shrinking begins, nor the layout before the layout | Both are tested. |
+| 4: a word of fifty letters is drawn out of sight | Half its size is the least. |
+| 5: no file has digits of one width | True, and so it was; the comment says it. |
+| 6: no rupee sign in JetBrains Mono | As before; said in the plan. |
+| 8: "FULL BODY + CORE" is cut on Home's card | Three lines, with a test that draws the real letters. |

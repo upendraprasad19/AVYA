@@ -3,9 +3,9 @@ import 'colors.dart';
 
 /// Wardroom type system — three families, three voices.
 ///
-/// * **Fraunces** (serif, variable opsz) — display / numeric. All screen
-///   headers, big numbers, section leads. Tabular numerals where numbers
-///   appear (weights, macros, calories, reps).
+/// * **Fraunces** (serif) — display / numeric. All screen headers, big numbers,
+///   section leads. Its digits are not all of one width (the file has no tabular
+///   ones); a number that ticks stands in JetBrains Mono.
 /// * **DM Sans** (neo-grotesque sans) — body / UI / paragraph copy.
 /// * **JetBrains Mono** (monospace) — eyebrows, status caps, timestamps.
 ///
@@ -14,7 +14,8 @@ import 'colors.dart';
 /// `copyWith` is the real one. `google_fonts` gave each style a family of ONE
 /// weight, so `body.copyWith(fontWeight: w700)` was a regular letter smeared bold.
 /// JetBrains Mono is not drawn heavier than 800 (w900 shows as 800), and DM Sans
-/// has no italic file (it is slanted).
+/// has no italic file (it is slanted). The rupee sign is in DM Sans and Fraunces,
+/// not in JetBrains Mono, where the system's own steps in.
 ///
 /// Legacy field names (`displayXL`, `titleM`, etc.) are preserved and
 /// remapped onto the Wardroom scale so existing widgets inherit the new
