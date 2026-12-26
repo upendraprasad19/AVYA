@@ -7977,17 +7977,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
 - **Tier**: L (Edge Function)
 
-## OI-760 — A carry is planned in metres and asked for in kilometres: 40 typed for 40 m is stored as 40 km
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-26, read in the code and in the library
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-sheet-as-train`
-- **Found**: the first plan review of `docs/plans/coach-sheet-as-train.md` (P3-4)
-- **What happens**: the library plans a carry in metres ("40 meters", "20-40 m"; six of its seven distance exercises), Train's card and the coach's sheet have a box KM. Whoever types the 40 they read stores 40 km; nothing refuses it (the bound is 300 km). The coach's card shows "40 km" before it is saved, Train shows it afterwards.
-- **Fix**: for a `distance` exercise ask in metres (box M, whole numbers, stored as km as now), in Train's card, the edit sheet and the coach's sheet alike; the incline treadmill, planned in km, is the one to look at. A run keeps its km.
-- **Tier**: M
-
 ## OI-758 — The sign-up name refuses a name in Hindi letters and says 'Letters only'
 
 - **Status**: OPEN

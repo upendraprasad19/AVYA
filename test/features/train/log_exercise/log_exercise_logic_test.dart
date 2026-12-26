@@ -29,9 +29,40 @@ void main() {
       expect(cardioMinutesTooLong('360'), isFalse);
       expect(cardioMinutesTooLong('360.5'), isTrue);
     });
-    test('kmTooFar: 300 ok, 300.01 too far', () {
-      expect(kmTooFar('300'), isFalse);
-      expect(kmTooFar('300.01'), isTrue);
+    test('distanceTooFar: 300 km ok, 300.01 too far; metres for a carry', () {
+      expect(distanceTooFar('cardio', '300'), isFalse);
+      expect(distanceTooFar('cardio', '300.01'), isTrue);
+      expect(distanceTooFar('distance', '300000'), isFalse);
+      expect(distanceTooFar('distance', '300001'), isTrue);
+    });
+  });
+
+  group('OI-760: a carry in metres', () {
+    test('the box to km and back', () {
+      expect(distanceBoxKm('distance', '40'), 0.04);
+      expect(distanceBoxKm('distance', ' 2000 '), 2);
+      expect(distanceBoxKm('cardio', '2.4'), 2.4);
+      expect(distanceBoxKm('distance', ''), isNull);
+      expect(metresBoxText(0.04), '40');
+      expect(metresBoxText(0.0405), '41', reason: 'whole metres');
+      expect(metresBoxText(0.0004), '1', reason: 'never 0 for a distance');
+      expect(metresBoxText(0), '');
+      for (var m = 1; m <= 300000; m += 7) {
+        expect(metresBoxText(distanceBoxKm('distance', '$m')!), '$m');
+      }
+    });
+
+    test('a distance planned in km is said in the unit of its box', () {
+      String t(String reps, [String type = 'distance']) =>
+          plannedRepsText(type, reps);
+      expect(t('2 km'), '2000 m');
+      expect(t('1.5-3 KM'), '1500-3000 m');
+      expect(t('1\u20132 km easy'), '1000-2000 m easy');
+      expect(t('40 meters'), '40 meters');
+      expect(t('30 meters each side'), '30 meters each side');
+      expect(t('20-40 m'), '20-40 m');
+      expect(t('12'), '12');
+      expect(t('2 km', 'cardio'), '2 km', reason: 'a run has a km box');
     });
   });
 

@@ -378,6 +378,15 @@ void main() {
       expect(find.textContaining('4 sets x 6'), findsOneWidget);
     });
 
+    testWidgets('a carry says its distance, not "40 meters reps" (OI-760)', (tester) async {
+      await _pump(tester, [
+        {'exercise_name': 'Zottman Carry', 'logging_type': 'distance', 'sets': 2, 'reps': '40 meters'},
+        {'exercise_name': 'Zottman Sled', 'logging_type': 'distance', 'sets': 4, 'reps': '12'},
+      ]);
+      expect(find.textContaining('2 sets x 40 meters ·'), findsOneWidget);
+      expect(find.textContaining('4 sets x 12 reps ·'), findsOneWidget);
+    });
+
     testWidgets('a String sets parses instead of throwing', (tester) async {
       await _pump(tester, [
         {'exercise_name': _bench, 'sets': '5', 'reps': 12},

@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/copy/set_log_copy.dart'
-    show kSetMinutesMaxMessage, kSetSecondsMaxMessage;
+    show kSetKmMaxMessage, kSetMinutesMaxMessage, kSetSecondsMaxMessage;
 import '../../../core/services/hive_service.dart';
 import '../../../core/services/workout_write_service.dart';
 import '../../../core/theme/colors.dart';
@@ -25,7 +25,10 @@ import '../../../shared/widgets/wardroom/ward_button.dart';
 import '../../../shared/widgets/wardroom/ward_number_input.dart';
 import '../../train/services/log_exercise_logic.dart'
     show
+        asksMetres,
         cardioMinutesToSeconds,
+        distanceBoxKm,
+        distanceMaxMessage,
         kEnterDistanceMessage,
         kEnterDurationMessage,
         logSetBoundsError,
@@ -45,6 +48,7 @@ enum _Box {
   seconds('SEC', 5, 0),
   minutes('MIN', 3, 2),
   km('KM', 3, 2),
+  metres('M', 6, 0),
   kg('KG', 4, 2);
 
   const _Box(this.label, this.ints, this.decimals);
@@ -92,7 +96,7 @@ class _ExerciseCapture {
         _Box.kg => planWeight,
         // Plan text such as "30-60 sec" or "20 min" is a range or a unit of
         // its own: a time or a distance is typed.
-        _Box.seconds || _Box.minutes || _Box.km => null,
+        _Box.seconds || _Box.minutes || _Box.km || _Box.metres => null,
       });
     }
   }
@@ -106,7 +110,7 @@ class _ExerciseCapture {
         'bodyweight_reps' => const [_Box.reps],
         'timed' => const [_Box.seconds],
         'cardio' => const [_Box.minutes, _Box.km],
-        'distance' => const [_Box.km, _Box.kg],
+        'distance' => const [_Box.metres, _Box.kg],
         _ => const [_Box.reps, _Box.kg],
       };
 
@@ -130,7 +134,12 @@ class _ExerciseCapture {
   int? get _sets => int.tryParse(sets.text.trim());
   int get _reps => _value(_Box.reps)?.toInt() ?? 0;
   double get _kg => _value(_Box.kg) ?? 0;
-  double get _km => _value(_Box.km) ?? 0;
+
+  /// Always km: a carry's box holds metres (OI-760).
+  double get _km =>
+      distanceBoxKm(
+          type, values[asksMetres(type) ? _Box.metres : _Box.km]?.text ?? '') ??
+      0;
 
   /// Whole seconds: typed as such, or minutes through Train's one parser.
   int get _seconds =>
@@ -176,6 +185,7 @@ class _ExerciseCapture {
     if (bounds == kSetSecondsMaxMessage && type == 'cardio') {
       return kSetMinutesMaxMessage;
     }
+    if (bounds == kSetKmMaxMessage) return distanceMaxMessage(type);
     // OI-693: the dispatcher's type-field check, on the same name and type.
     return bounds ??
         logSetTypeFieldError(

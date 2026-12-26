@@ -9233,3 +9233,14 @@ but the fallback should stay as the safety net it already is).
 - **Fix**: port the row rule to `_shared/` (`sleep_hours`, else `duration_hrs`, above 0 and at most 24), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; the callout reads the night with `sleepHoursReader`, which answers by the port; deploy with the founder's go.
 - **Tier**: L (an Edge Function; `platform` by its path) and a parity fixture.
 - **Outcome**: closed 2026-12-26: `i-see-you-callout` v28 is live since 08:14 IST with the port of the app's rule (`_shared/sleep_row.ts`), on the founder's go (diagnose `c727e4`). No stored row was outside the rule.
+
+## OI-760 — A carry is planned in metres and asked for in kilometres: 40 typed for 40 m is stored as 40 km
+
+- **Status**: CLOSED (2026-12-26, branch `carry-in-metres`, diagnose `docs/diagnoses/2026-12-26-carry-asked-in-km-c76a0d.md`)
+- **Verified**: 2026-12-26, read in the code and in the library
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-sheet-as-train`
+- **Found**: the first plan review of `docs/plans/coach-sheet-as-train.md` (P3-4)
+- **What happens**: the library plans a carry in metres ("40 meters", "20-40 m"; six of its seven distance exercises), Train's card and the coach's sheet have a box KM. Whoever types the 40 they read stores 40 km; nothing refuses it (the bound is 300 km). The coach's card shows "40 km" before it is saved, Train shows it afterwards.
+- **Fix**: for a `distance` exercise ask in metres (box M, whole numbers, stored as km as now), in Train's card, the edit sheet and the coach's sheet alike; the incline treadmill, planned in km, is the one to look at. A run keeps its km.
+- **Tier**: M
+- **Closed**: 2026-12-26. A `distance` exercise is asked in whole metres in Train's card, the edit sheet and the coach's sheet, stored as km as before. The incline treadmill has no exception: its plan "2 km" is said as "2000 m" on the screens.

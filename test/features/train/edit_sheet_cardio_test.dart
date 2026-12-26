@@ -108,6 +108,42 @@ void main() {
     expect(set['distance_km'], 5.0);
   });
 
+  testWidgets('OI-760: a carry is shown and saved in metres', (tester) async {
+    await ensureHive(tester);
+    await _seed(tester, [
+      ('Farmers Carry', 'distance',
+          const ExerciseSet(weightKg: 24, reps: 0, distanceKm: 0.04)),
+    ]);
+    await _pumpSheet(tester);
+    expect(find.text('DIST (M)'), findsOneWidget);
+    expect(find.textContaining('KM'), findsNothing);
+    await tester.enterText(_fieldWith('40'), '1500');
+    await tester.pump();
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    final set = (_stored('Farmers Carry')['sets'] as List).single as Map;
+    expect([set['distance_km'], set['weight_kg']], [1.5, 24]);
+  });
+
+  testWidgets('OI-760: an old carry without its sets, in metres', (tester) async {
+    await ensureHive(tester);
+    await tester.runAsync(() async {
+      await HiveService.instance.workoutBox.clear();
+      await HiveService.instance.workoutBox
+          .put(WorkoutWriteService.exlogKey(_day, 'Farmers Carry'), {
+        'exercise_name': 'Farmers Carry',
+        'date': '2026-10-20',
+        'logging_type': 'distance',
+        'set_number': 1,
+        'distance_km': 0.12,
+      });
+      await HiveService.instance.workoutBox.put('exercise_log_index_2026-10-20',
+          [WorkoutWriteService.exlogKey(_day, 'Farmers Carry')]);
+    });
+    await _pumpSheet(tester);
+    expect(find.text('DISTANCE (M)'), findsOneWidget);
+    expect(_fieldWith('120'), findsOneWidget);
+  });
+
   testWidgets('T20: a refused row keeps the sheet open with failure copy',
       (tester) async {
     await ensureHive(tester);

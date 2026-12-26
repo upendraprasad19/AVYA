@@ -326,6 +326,38 @@ void main() {
     });
   });
 
+  group('OI-760: a carry is edited in metres', () {
+    test('per set: 40 m shown for 0.04 km; 50 typed is 0.05 km', () {
+      final row = perSet('distance', [
+        {'set_number': 1, 'distance_km': 0.04, 'weight_kg': 24},
+        {'set_number': 2, 'distance_km': 0.0405, 'weight_kg': 24},
+      ]);
+      expect(row.setRows.map((r) => r.distanceCtrl.text), ['40', '41']);
+      row.setRows[0].distanceCtrl.text = '50';
+      final r = editSheetUpdatesFor(row);
+      expect(r.errorCode, isNull);
+      final sets = (r.updates['sets_detail'] as List).cast<Map>();
+      expect(sets.map((s) => s['distance_km']), [0.05, 0.0405],
+          reason: 'an untouched box keeps what is stored');
+      expect(r.updates['distance_km'], closeTo(0.0905, 1e-9));
+    });
+
+    test('an old row without its sets', () {
+      final row = EditLogExerciseRow.fromLog('exlog_x', {
+        'exercise_name': 'X',
+        'logging_type': 'distance',
+        'distance_km': 0.12,
+      });
+      expect(row.hasPerSetData, isFalse);
+      expect(row.distanceCtrl.text, '120');
+      expect(editSheetUpdatesFor(row).updates['distance_km'], 0.12);
+      row.distanceCtrl.text = '200';
+      expect(editSheetUpdatesFor(row).updates['distance_km'], 0.2);
+      row.distanceCtrl.text = '';
+      expect(editSheetUpdatesFor(row).updates['distance_km'], isNull);
+    });
+  });
+
   group('B-pass folds', () {
     test('a positive km below 5 m never shows as "0" (Nit-1)', () {
       expect(editLogDecimalPrefill(0.004), '0.004');

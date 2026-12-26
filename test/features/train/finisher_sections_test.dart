@@ -110,6 +110,15 @@ void main() {
       });
     }
 
+    // OI-760: the box of a carry asks for metres, so a plan in km says metres.
+    testWidgets('a walk planned as "2 km" says 2000 m beside its metres box', (tester) async {
+      await pumpScreen(tester, exercises: [
+        ExerciseData(name: 'Incline Walk', sets: '1', reps: '2 km', weight: '0kg', rest: '90s', loggingType: 'distance'),
+      ]);
+      expect(find.textContaining('2000 m · 90s rest'), findsOneWidget);
+      await unmountScreen(tester);
+    });
+
     testWidgets('no finisher: no section, the cool-down still shows', (tester) async {
       await pumpScreen(tester, exercises: [exercise(name: 'Bench Press')], seed: (base) {
         return ActiveWorkoutData(
@@ -313,10 +322,10 @@ void main() {
         'name': 'Upper',
         'focus_text': 'x',
         'exercises': [
-          ex('A', 'cardio', '20-40 min'), ex('B', 'cardio', '10'), ex('C', 'timed', '30-60 sec'), ex('D', 'timed', '45'), ex('E', 'distance', '40 meters'), ex('F', 'weight_reps', '8-12'),
+          ex('A', 'cardio', '20-40 min'), ex('B', 'cardio', '10'), ex('C', 'timed', '30-60 sec'), ex('D', 'timed', '45'), ex('E', 'distance', '40 meters'), ex('F', 'weight_reps', '8-12'), ex('G', 'distance', '2 km'),
         ],
       });
-      for (final line in ['20-40 min', '10 min', '30-60 sec', '45 sec', '40 meters', '8-12 reps']) {
+      for (final line in ['20-40 min', '10 min', '30-60 sec', '45 sec', '40 meters', '8-12 reps', '2000 m']) {
         expect(find.textContaining('3 sets · $line · 60s rest'), findsOneWidget, reason: line);
       }
     });
@@ -335,13 +344,13 @@ void main() {
                 'type': 'workout',
                 'status': 'planned',
                 'workout_name': 'Upper',
-                'exercises': [ex('A', 'cardio', '20-40 min'), ex('B', 'cardio', '10'), ex('C', 'timed', '30-60 sec'), ex('D', 'timed', '45')],
+                'exercises': [ex('A', 'cardio', '20-40 min'), ex('B', 'cardio', '10'), ex('C', 'timed', '30-60 sec'), ex('D', 'timed', '45'), ex('E', 'distance', '2 km')],
               }),
             ),
           ),
         ),
       ));
-      for (final line in ['20-40 MIN', '10 MIN', '3 SETS \u00B7 30-60 SEC', '3 SETS \u00B7 45 SEC']) {
+      for (final line in ['20-40 MIN', '10 MIN', '3 SETS \u00B7 30-60 SEC', '3 SETS \u00B7 45 SEC', '2000 m']) {
         expect(find.text('$line \u00B7 60S REST'), findsOneWidget, reason: line);
       }
     });

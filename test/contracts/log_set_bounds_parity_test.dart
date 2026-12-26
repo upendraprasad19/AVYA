@@ -82,9 +82,9 @@ void main() {
     expect(cardioMinutesTooLong('360'), isFalse);
     expect(cardioMinutesTooLong('360.1'), isTrue);
     expect(cardioMinutesTooLong('-5'), isFalse);
-    expect(kmTooFar('300'), isFalse);
-    expect(kmTooFar('300.1'), isTrue);
-    expect(kmTooFar('-1'), isFalse);
+    expect(distanceTooFar('cardio', '300'), isFalse);
+    expect(distanceTooFar('cardio', '300.1'), isTrue);
+    expect(distanceTooFar('cardio', '-1'), isFalse);
     // Train's own validator answers a negative km as it did: not "too far".
     final v = validateSetInputs(
         loggingType: 'cardio', durationText: '30', distanceText: '-1');

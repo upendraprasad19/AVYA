@@ -259,7 +259,7 @@ concepts:
           writes back; field names must match the WorkoutWriteService contract
           (set_number, sets[], reps_completed, weight_kg, volume_kg).
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 949-1393
+        line_range: 950-1404
         method: EditLogExerciseRow.fromLog (aggregate reads through WorkoutReadService.aggregateSetCount / aggregateDurationSeconds) and editSheetUpdatesFor (the save guards; re-cited by anchor in number-field 3c-2c, the old inner line cites were stale)
         semantic: aggregated
         fields_read: [sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, distance_km, logging_type, exercise_name]
@@ -286,7 +286,7 @@ concepts:
           Filters to `log['id'] is String` (Hive key injected by the
           repository) and constructs per-row EditLogExerciseRow models.
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 949-1079
+        line_range: 950-1082
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [exercise_name, logging_type, sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, duration_sec, distance_km]
@@ -2968,7 +2968,7 @@ concepts:
         semantic: display-only
         fields_read: [via getExerciseLogsForDate aggregator]
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 949-1079
+        line_range: 950-1082
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [sets (canonical) OR sets_detail (legacy)]
@@ -18329,16 +18329,16 @@ concepts:
         line_range: 2233-2238
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 708-802
+        line_range: 746-840
         method: LogExerciseController.reopen
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 664-692
+        line_range: 666-694
         method: _onFieldChanged
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 725-759
+        line_range: 727-761
         method: _mirrorFrom
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 791-822
+        line_range: 793-824
         method: _onLogPressed
     readers:
       - file: lib/features/train/providers/train_provider.dart
@@ -18351,28 +18351,28 @@ concepts:
         line_range: 1804-1819
         method: liveVolumeKg
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 708-802
+        line_range: 746-840
         method: LogExerciseController.log
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 837-862
+        line_range: 875-900
         method: undoRecordFor
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 868-880
+        line_range: 906-918
         method: visibleUndoRecord
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 891-924
+        line_range: 929-962
         method: logToastText
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 928-934
+        line_range: 966-972
         method: allExercisesLogged
       - file: lib/features/train/providers/train_provider.dart
         line_range: 1706-1737
         method: wouldSaveSet + saveableSetIndexes + hasSaveableSet
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 552-563
+        line_range: 590-601
         method: isFaded
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 938-1037
+        line_range: 976-1075
         method: workingSetCounts + workingProgress + finishGuard
 
   - concept: active_workout_exercise_order
@@ -22205,7 +22205,7 @@ concepts:
       rep-counting type, log_exercise_logic.dart; its sentence kRepsTooHighMessage) and kCustomExerciseDefaultBounds
       (a custom exercise's default sets 1-10, reps 1-60, duration 5-3600 s, core/services/custom_exercise_rules.dart; the coach tool's
       own numbers, rule 25, pinned by custom_exercise_bounds_parity_test.dart). Readers never copy a number: the live
-      and flag-OFF set validators call timedSecondsTooLong / cardioMinutesTooLong / kmTooFar / repsAboveCeiling, the
+      and flag-OFF set validators call timedSecondsTooLong / cardioMinutesTooLong / distanceTooFar / repsAboveCeiling, the
       edit-workout-log sheet calls repsAboveCeiling on a CHANGED per-set reps box, and the custom exercise create
       writer and sheet call customExerciseDefaultsError / customRepsTextError (changed fields only on an edit). A default's
       reps top equals kLogRepsMax (OI-689, founder call 2026-12-15; the parity test pins both).
@@ -22248,7 +22248,7 @@ concepts:
     readers:
       - file: lib/features/train/services/log_exercise_logic.dart
         line_range: 1-9999
-        method: validateSetInputs / logSetBoundsError / timedSecondsTooLong / cardioMinutesTooLong / kmTooFar / repsAboveCeiling / weightAboveCeiling
+        method: validateSetInputs / logSetBoundsError / timedSecondsTooLong / cardioMinutesTooLong / distanceTooFar / repsAboveCeiling / weightAboveCeiling
         semantic: pass-through
         fields_read: [kMaxSetDurationSec, kLogRepsMax, kLogWeightMaxKg]
       - file: lib/features/train/screens/active_workout/exercise_card.dart
@@ -25318,7 +25318,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 945-1033
+        line_range: 983-1071
         method: workingSetCounts / finishGuard
         semantic: count
         fields_read: [coachCount]
@@ -25328,7 +25328,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 1026-1315
+        line_range: 1038-1327
         method: _chatEntryIn / _chatKeptBack / _chatLoggedHeader / _entryRows / _buildLogRow (didUpdateWidget re-inits the controllers on the KEEP transition)
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]

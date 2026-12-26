@@ -232,13 +232,15 @@ void main() {
 
   testWidgets('a carry: its distance; the weight may stay blank', (tester) async {
     await open(tester, [planned('Farmers Carry', 'Farmers Carry', 'distance', sets: 2)]);
-    expect(labels(tester), ['SETS', 'KM', 'KG']);
+    expect(labels(tester), ['SETS', 'M', 'KG']);
     expect(canLog(tester), isFalse);
-    await type(tester, 'KM', '0');
+    await type(tester, 'M', '0');
     expect([canLog(tester), said(tester)], [false, 'Farmers Carry: $kEnterDistanceMessage']);
-    await type(tester, 'KM', '.');
+    await type(tester, 'M', '');
     expect(canLog(tester), isFalse, reason: 'the distance cannot be blank');
-    await type(tester, 'KM', '0.04');
+    await type(tester, 'M', '300001');
+    expect([canLog(tester), said(tester)], [false, 'Farmers Carry: $kSetMetresMaxMessage']);
+    await type(tester, 'M', '40');
     expect(canLog(tester), isTrue);
     await type(tester, 'KG', '501');
     expect([canLog(tester), said(tester)], [false, 'Farmers Carry: $kWeightTooHighMessage'], reason: 'the bound of the coach\'s door, whatever the type');

@@ -14,6 +14,9 @@ const String kSetMinutesMaxMessage = 'Up to 360 min per set.';
 const String kSetSecondsMaxMessage = 'Up to 6 hours per set.';
 const String kSetKmMaxMessage = 'Up to 300 km per set.';
 
+/// The same bound where the box asks for metres (OI-760).
+const String kSetMetresMaxMessage = 'Up to 300000 m per set.';
+
 /// A typed minutes value that rounds to 0 seconds, e.g. "0.001".
 const String kSetMinimumSecondMessage = 'At least 1 second per set.';
 
