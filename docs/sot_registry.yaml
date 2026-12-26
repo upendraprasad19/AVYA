@@ -626,17 +626,17 @@ concepts:
           against stale `completed_at` mismatching the requested date
           (Test #13 Bug 5.3 — do NOT call .toLocal() before _dateKey).
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 77-113
+        line_range: 76-112
         method: calendarWeekProvider per-day fetch
         semantic: pass-through
         fields_read: [via WorkoutScheduleService.getScheduleForDate(date)]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 559-581
+        line_range: 558-580
         method: todayWorkoutProvider
         semantic: pass-through
         fields_read: [via WorkoutScheduleService.getScheduleForDate(DateTime.now())]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 679-723
+        line_range: 678-722
         method: aiInsightProvider (next-workout consistency hint)
         semantic: pass-through
         fields_read: [via ref.watch(todayWorkoutProvider) — derives from the Today card's row (c7e3a9, test/contracts/ai_insight_follows_today_row_test.dart)]
@@ -787,7 +787,7 @@ concepts:
           Reads pre-delete log entry to stash audit row in
           'recent_deletes' bucket; falls back to legacy 'calories' key.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 743-793
+        line_range: 742-792
         method: RecentFoodLogsNotifier.build
         semantic: display-only
         fields_read: [total_calories, total_protein, total_carbs, total_fat, items[] (names via deriveMealDisplayName, 8b3d4e), meal_type, date]
@@ -1607,7 +1607,7 @@ concepts:
           razorpay_service.dart:749 (_invalidateSubscriptionProviders). Its build() MUST use proStateSnapshot(),
           never isPro() — pinned by subscription_cqrs_behavioral_test group E.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 553-556
+        line_range: 552-555
         method: subscriptionExpiryBannerProvider
         semantic: derived
         fields_read: [isPro, daysUntilExpiry, proLapsedAt]
@@ -2219,7 +2219,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2025-2527
+        line_range: 2027-2541
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 991-992
@@ -2255,7 +2255,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1493-1527
+        line_range: 1495-1529
         method: _buildDietPreferenceChips (FoodTypeChips; no Keto)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2352,7 +2352,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2025-2527
+        line_range: 2027-2541
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -2781,10 +2781,11 @@ concepts:
         fields_read: [weight_kg, date]
         notes: Slice 2b-ii PR B. The Journey card no longer reads the box; it takes the first and last entry of the shared weigh-in list (weightEntriesOf through weightHistoryProvider) and the one rule journeyChangeSoFar (lib/features/onboarding/target_weight_check.dart) gives its line.
     reader_allow_files:
+      - { file: lib/features/profile/services/weigh_in_profile_write.dart, reason: "writeWeighInToProfile hands the weight_ rows to recentWeighInKgs for the 7-day mean (read-only; moved out of WeightLogNotifier.logWeight, OI-713)" }
+      - { file: lib/core/services/imported_weigh_in.dart, reason: "asks whether a later weight_ row exists, by its key alone (OI-713)" }
       - { file: lib/core/services/sync/sync_health.dart, reason: "cloud sync writer scans healthBox weight_* prefix" }
       - { file: lib/core/services/health_read_service.dart, reason: "OI-02 canonical READ service — latestWeightKg scans healthBox weight_* prefix" }
-      - { file: lib/features/home/providers/home_provider.dart, reason: "goal-change-targets B2: WeightLogNotifier.logWeight hands the weight_ rows of the healthBox to recentWeighInKgs (READ-ONLY, inside the profile lock) for the 7-day mean that decides a target recompute" }
-      - { file: lib/features/profile/services/weigh_in_target_refresh.dart, reason: "goal-change-targets B2: recentWeighInKgs reads the weight_<IST date> rows of the last 7 days (strict: type weight_log, 0 < kg <= 500) for the 7-day mean that decides a target recompute; READ-ONLY, the box entries are handed in by WeightLogNotifier" }
+      - { file: lib/features/profile/services/weigh_in_target_refresh.dart, reason: "goal-change-targets B2: recentWeighInKgs reads the weight_<IST date> rows of the last 7 days (strict: type weight_log, 0 < kg <= 500) for the 7-day mean that decides a target recompute; READ-ONLY, the box entries are handed in by writeWeighInToProfile" }
     regression_test: test/profile/weekly_report_data_provider_test.dart
     hive:
       box: healthBox
@@ -2847,7 +2848,7 @@ concepts:
           it is prose, per CLAUDE.md §0's own warning about exactly this
           class of count.
       - file: lib/app.dart
-        line_range: 45-147
+        line_range: 46-159
         method: ICanBeFitterApp init / dispose (registers + tears down observer)
         semantic: pass-through
         fields_read: []
@@ -3341,7 +3342,7 @@ concepts:
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 743-793
+        line_range: 742-792
         method: RecentFoodLogsNotifier.build
         semantic: display-only
         fields_read: [total_calories, total_protein, total_carbs, total_fat, items[] (names via deriveMealDisplayName, 8b3d4e), meal_type, date]
@@ -6009,12 +6010,12 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 77-113
+        line_range: 76-112
         method: calendarWeekProvider per-day status check
         semantic: flag-check
         fields_read: [status, completed_at]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 559-581
+        line_range: 558-580
         method: todayWorkoutProvider
         semantic: flag-check
         fields_read: [status, completed_at, exercises]
@@ -6442,7 +6443,7 @@ concepts:
           the PR date is the first day the best was achieved. Pinned by
           test/contracts/load_all_exercise_prs_preservation_test.dart.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 1015-1031
+        line_range: 977-993
         method: AllExercisePRsNotifier.build (wraps loadAllExercisePRs)
         semantic: pass-through
         fields_read: [via loadAllExercisePRs]
@@ -7136,36 +7137,42 @@ concepts:
         method: HealthWriteService.logWeight
         canonical: true
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 871-981
+        line_range: 870-943
         method: WeightLogNotifier.logWeight
         delegate: true
         notes: |
-          Pass-through to HealthWriteService.instance.logWeight (~line 893).
+          Pass-through to HealthWriteService.instance.logWeight.
           Not the canonical writer — retained here because it is the Riverpod
           entry point UI callers fire, and it adds the companion
-          ProfileWriteService current_weight_kg update: since goal-change-targets B2
+          current_weight_kg update through writeWeighInToProfile
+          (weigh_in_profile_write.dart, shared with the health import): since goal-change-targets B2
           ONE patchProfileWith carrying the raw weight plus, past the 2 kg band on the
           7-day mean, the recomputed targets and targets_basis_weight_kg (concept
           weigh_in_target_refresh).
       - file: lib/core/services/health_sync_service.dart
-        line_range: 316-397
+        line_range: 310-373
         method: _syncToHiveLocked
         notes: |
-          Health Connect import (weight portion). Unit 3a (progress-map-
-          consolidation, 2026-07-30, OI-45 finding 4): the old public
-          syncToHive body — this write block included — was renamed private
-          (_syncToHiveLocked) and wrapped in a new public syncToHive() that
-          adds an in-flight-Future dedup guard, closing a genuine double-
-          invocation TOCTOU (launch + Settings toggle can overlap). The
-          write itself (weightKey build, existing==null guard, the put) is
-          UNCHANGED — only the enclosing method's name/visibility and the
-          new wrapper around it changed. Line range shifted from 178-185
-          purely due to the new field/wrapper/doc-comments preceding it in
-          the file, not a semantic change to this block.
+          Health Connect import (weight portion): hands the last reading of seven days to ImportedWeighIns.take. The
+          public syncToHive() joins overlapping calls (OI-45 finding 4).
+      - file: lib/core/services/imported_weigh_in.dart
+        line_range: 49-129
+        method: ImportedWeighIns.take / _store
+        notes: |
+          OI-713: the reading waits until the user's own logs are back (SyncService.ownLogsBackForCurrentUser; it hears
+          restoreCompletedTick and restoreGaveUpTick). The row goes under the IST day it was MEASURED on, unless that day
+          has one; the newest weigh-in goes into the profile too (writeWeighInToProfile); when that write fails the row is
+          taken back. Then the row and the snapshot
+          are pushed and lib/app.dart tells the screens (onStored, showImportedWeighIn).
+      - file: lib/features/profile/screens/edit_profile_screen.dart
+        line_range: 2214-2224
+        method: Edit Profile's Save (the weigh-in of a changed weight)
+        delegate: true
+        notes: "OI-713: a changed weight goes through HealthWriteService.logWeight as today's weigh-in."
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 659-674
+        line_range: 658-673
         method: WeightHistoryNotifier.build (weightHistoryProvider)
         semantic: historical-series
         fields_read: [type, weight_kg, date]
@@ -7204,9 +7211,10 @@ concepts:
         semantic: historical-series
         fields_read: [weight_kg, date]
     reader_allow_files:
+      - { file: lib/features/profile/services/weigh_in_profile_write.dart, reason: "writeWeighInToProfile hands the weight_ rows to recentWeighInKgs for the 7-day mean (read-only; OI-713)" }
       - { file: lib/core/services/sync/sync_health.dart, reason: "cloud sync writer scans healthBox weight_* prefix" }
       - { file: lib/core/services/health_read_service.dart, reason: "OI-02 canonical READ service — latestWeightKg" }
-      - { file: lib/features/profile/services/weigh_in_target_refresh.dart, reason: "goal-change-targets B2: recentWeighInKgs reads the weight_<IST date> rows of the last 7 days (strict: type weight_log, 0 < kg <= 500) for the 7-day mean that decides a target recompute; READ-ONLY, the box entries are handed in by WeightLogNotifier" }
+      - { file: lib/features/profile/services/weigh_in_target_refresh.dart, reason: "goal-change-targets B2: recentWeighInKgs reads the weight_<IST date> rows of the last 7 days (strict: type weight_log, 0 < kg <= 500) for the 7-day mean that decides a target recompute; READ-ONLY, the box entries are handed in by writeWeighInToProfile" }
     # F12 (2026-06-07): was test/sync/streaks_source_field_test.dart, which
     # tests STREAKS, not weight. Point at the weight writer⇄reader contract.
     regression_test: test/contracts/weight_logs_writer_to_reader_test.dart
@@ -7274,7 +7282,7 @@ concepts:
         line_range: 1-9999
         method: reckonStreakDecayAndPersist (D2 f9d2e7 — single gated consume site; rollover + every completion door through WorkoutCompletionBookkeeping.afterCompletion + the post-restore reckon; gated on SyncService.restoreSettledForCurrentUser (per-account marker, b4e7a1) + non-empty-schedule)
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 220-247
+        line_range: 219-246
         method: restoreCompletedTickProvider (restore-tick bridge; both chip notifiers watch it)
     reader_manifest_complete: true
     readers:
@@ -7300,14 +7308,14 @@ concepts:
           INTEND to consume a freeze should use it. Never trust a cached
           streak number for rank gates.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 280-314
+        line_range: 279-313
         method: StreakNotifier.build (streakProvider)
         semantic: pass-through
         fields_read: []
         notes: |
           Pure delegating provider. Returns WorkoutRepository.instance.currentStreak().
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 318-365
+        line_range: 317-364
         method: StreakFreezeNotifier.build (streakFreezeProvider)
         semantic: pass-through
         fields_read: [streak_freezes_available, streak_freezes_last_refill]
@@ -8385,7 +8393,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2025-2527
+        line_range: 2027-2541
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -8473,7 +8481,7 @@ concepts:
           independent getProfile() read in no invalidateOnRetry list, so it
           cached the pre-restore map for the whole session.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 119-146
+        line_range: 118-145
         method: UserGreetingNotifier.build (userGreetingProvider)
         semantic: display-only
         fields_read: [full_name]
@@ -8482,7 +8490,7 @@ concepts:
           first space; fallback "there". b3c9d4 — DERIVED from
           userProfileProvider; does not read Hive itself.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 170-202
+        line_range: 169-201
         method: UserFirstNameNotifier.build (userFirstNameProvider)
         semantic: display-only
         fields_read: [full_name]
@@ -8494,7 +8502,7 @@ concepts:
           hasProfile field reports profile.isNotEmpty (the source maps an
           absent map to {}, where getProfile() returned null).
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 206-218
+        line_range: 205-217
         method: UserInitialNotifier.build (userInitialProvider)
         semantic: display-only
         fields_read: [full_name]
@@ -8506,6 +8514,7 @@ concepts:
         notes: |
           Injected into AI snapshot's user.name; fallback empty string.
     reader_allow_files:
+      - { file: lib/core/services/imported_weigh_in.dart, reason: "reads whether the profile holds a current_weight_kg, never full_name (OI-713)" }
       - { file: lib/core/services/workout_schedule_write_service.dart, reason: "AS5b-2: the hold week reads days_per_week, never full_name" }
       - { file: lib/core/services/template_service.dart, reason: "reads profile.full_name (via userBox.get(profile)) for template attribution metadata; not a write surface" }
       - { file: lib/features/profile/services/user_data_export.dart, reason: "DPDP §17 export bundles full profile map verbatim — reads profile for export blob" }
@@ -9467,7 +9476,7 @@ concepts:
           plan-less day (total_planned == 0) — consistent with the dispatcher no
           longer vacuously auto-completing a plan-less day.
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 113-579
+        line_range: 112-578
         method: calendarWeekProvider (~132) + todayWorkoutProvider (~518)
         semantic: flag-check
         fields_read: [status, completed_at_ms]
@@ -9535,7 +9544,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 77-113
+        line_range: 76-112
         method: CalendarWeekNotifier.build
         semantic: pass-through
         fields_read: [stripWeek(getScheduleForDate, nowWall()) -> calendarDayStatusOf(row, isPast, isToday)]
@@ -9581,12 +9590,12 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 318-362
+        line_range: 317-361
         method: StreakFreezeNotifier.build
         semantic: transformed
         fields_read: [shownStreakFreezes(progress, isPro)]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 370-379
+        line_range: 369-378
         method: streakFreezeMaxProvider
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
@@ -9629,7 +9638,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 853-864
+        line_range: 852-863
         method: TodayStepsNotifier.build
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
@@ -9668,7 +9677,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 659-671
+        line_range: 658-670
         method: WeightHistoryNotifier.build
         semantic: pass-through
         fields_read: [weightEntriesOf(healthBox.toMap())]
@@ -10381,7 +10390,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/app.dart
-        line_range: 157-224
+        line_range: 169-236
         method: ErrorWidget.builder (release crash capture)
         semantic: pass-through
         fields_read: []
@@ -11301,7 +11310,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 659-1012
+        line_range: 658-974
         method: WeightHistoryNotifier + WeightLogNotifier + todayWeightLoggedProvider
         semantic: historical-series
         fields_read: [type, weight_kg, date]
@@ -13960,7 +13969,7 @@ concepts:
         method: InjuryVocab.normalize / canonicalTokens / chipTokens / toggleChip
         notes: canonical 9-token set + read-side alias (back to lower_back, free-text to token); Ship 3 added chipTokens (single chip-UI source == none ∪ canonicalTokens) + chipLabel + pure toggleChip shared by both chip screens
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1552-1617
+        line_range: 1554-1619
         method: _buildInjuriesChips + profile reader
         notes: chips emit canonical tokens (via InjuryVocab.chipTokens/toggleChip Ship 3); reader normalizes legacy stored values
       - file: lib/features/onboarding/screens/details_screen.dart
@@ -19690,7 +19699,7 @@ concepts:
         fields_read: [type]
         notes: "Task 29 (wave-3 carry item 2) re-derived this as a METHOD-SPANNING range (signature to closing brace, confirmed by direct read) rather than the previous 5-line window -- needsHeal was repointed 3 times this batch (T21, T22, T21-fix1: T22 added an import + the L2 write-only-if-differs block inside mergeScheduleBundleIntoHive; T21-fix1 shortened _mondayOfIsoWeek to delegate to DaySwapRules.mondayOf; all three land ABOVE needsHeal in the same file, so the method body itself is unchanged but every narrow line_range citing it goes stale on each shift). A method-spanning range absorbs future shifts of code ABOVE it without going stale again for this reason; only a change to needsHeal's OWN body would require re-deriving this citation."
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 105-723
+        line_range: 104-722
         method: "calendar week status classifier feeding streak-banner remaining-count / StreakWarningEligibility / AI-insight quick-text (3 sites)"
         semantic: flag-check
         fields_read: [type]
@@ -21583,7 +21592,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2220-2235
+        line_range: 2234-2249
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
@@ -25622,7 +25631,7 @@ concepts:
         semantic: flag-check
         fields_read: [showsRazorpay]
       - file: lib/features/home/providers/home_provider.dart
-        line_range: 501-518
+        line_range: 500-517
         method: SubscriptionExpiryBannerNotifier
         semantic: flag-check
         fields_read: [showsPurchaseUi]
