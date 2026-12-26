@@ -533,20 +533,22 @@ void main() {
       // other `durationMin:` sites are the completed and the rest-day cards.
       // Unit 3C (OI-396): with the finisher the user may see (one context read), the same rule as Train.
       expect(
-          RegExp(r'final estDuration = homeCardMinutes\(schedule,\s+finisher: '
-                  r'FinisherSafety\.shownOfRow\(schedule, FinisherShowContextReader\.read\(\)\)\);')
+          RegExp(r'final showContext = FinisherShowContextReader\.read\(\);\s+final estDuration = homeCardMinutes\(\s+'
+                  r'schedule == null \? null : WarmupCooldownSelector\.shownDay\(schedule, showContext\.injuries\),\s+'
+                  r'finisher: FinisherSafety\.shownOfRow\(schedule, showContext\)\);')
               .allMatches(src),
           hasLength(1));
       expect(RegExp(r'durationMin: estDuration,').allMatches(src), hasLength(1));
       expect(RegExp(r'durationMin:').allMatches(src), hasLength(3));
       final train = code('lib/features/train/providers/train_provider.dart');
       // Unit 3C: both constructors price the SHOWN finisher, read once per build.
-      expect(RegExp(r'budgetMinutes: budgetedDayMinutes\(row, finisher: shownFinisher\)').hasMatch(train), isTrue);
+      expect(RegExp(r'budgetMinutes: budgetedDayMinutes\(shownDay, finisher: shownFinisher\)').hasMatch(train), isTrue);
       expect(
-          RegExp(r'final shownFinisher = FinisherSafety\.shownOfRow\(row, FinisherShowContextReader\.read\(\)\);')
+          RegExp(r'final shownFinisher = FinisherSafety\.shownOfRow\(row, showContext\);')
               .hasMatch(train),
           isTrue);
-      expect(RegExp(r'budgetedDayMinutes\(dayMap, finisher: shownFinisher\)').hasMatch(train), isTrue);
+      expect(RegExp(r'budgetedDayMinutes\(shownDay, finisher: shownFinisher\)').allMatches(train), hasLength(2));
+      expect(RegExp(r'budgetedDayMinutes\((row|dayMap),').hasMatch(train), isFalse, reason: 'OI-770: the shown day');
       expect(RegExp(r'FinisherSafety\.shownOfRow\(dayMap, finisherContext\)').hasMatch(train), isTrue);
     });
 

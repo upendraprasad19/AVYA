@@ -39,6 +39,7 @@ import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/asked_reps_reader.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_safety.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_show_context.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/warmup_cooldown.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/progression_resolver.dart';
@@ -970,8 +971,10 @@ WorkoutDayData? workoutDayForDate(DateTime date) {
 
   final week = (row['week'] as int?) ?? 1;
   final dayOfWeek = (row['day_of_week'] as int?) ?? 0;
-  // Unit 3C (OI-396): the finisher the user may see, one context read for this build.
-  final shownFinisher = FinisherSafety.shownOfRow(row, FinisherShowContextReader.read());
+  // Unit 3C (OI-396): the finisher the user may see, one context read for this build. OI-770: the warm-up too.
+  final showContext = FinisherShowContextReader.read();
+  final shownFinisher = FinisherSafety.shownOfRow(row, showContext);
+  final shownDay = WarmupCooldownSelector.shownDay(row, showContext.injuries);
 
   return WorkoutDayData(
     dayNumber: (week - 1) * 7 + dayOfWeek + 1,
@@ -981,11 +984,11 @@ WorkoutDayData? workoutDayForDate(DateTime date) {
     isRest: false,
     isDone: (row['status'] as String?) == 'completed',
     exercises: exercises,
-    warmup: _parseExerciseMaps(row['warmup'] as List?),
-    cooldown: _parseExerciseMaps(row['cooldown'] as List?),
+    warmup: _parseExerciseMaps(shownDay['warmup'] as List?),
+    cooldown: _parseExerciseMaps(shownDay['cooldown'] as List?),
     finisher: _parseFinisherMaps(shownFinisher),
     finisherSeconds: SessionBudget.finisherSecondsOfPlanDay(shownFinisher),
-    budgetMinutes: budgetedDayMinutes(row, finisher: shownFinisher),
+    budgetMinutes: budgetedDayMinutes(shownDay, finisher: shownFinisher),
     weekMode: WorkoutScheduleService.instance.weekModeForRow(row, date),
   );
 }
@@ -1006,8 +1009,9 @@ WorkoutDayData workoutDayDataFromScheduleRow(
   final isRest = PlanEngineFlags.isRestDayConsideringLogged(type);
   final status = dayMap['status'] as String? ?? 'planned';
   final exercises = _parseExerciseMaps(dayMap['exercises'] as List?);
-  final warmup = _parseExerciseMaps(dayMap['warmup'] as List?);
-  final cooldown = _parseExerciseMaps(dayMap['cooldown'] as List?);
+  final shownDay = WarmupCooldownSelector.shownDay(dayMap, finisherContext.injuries);
+  final warmup = _parseExerciseMaps(shownDay['warmup'] as List?);
+  final cooldown = _parseExerciseMaps(shownDay['cooldown'] as List?);
   final shownFinisher =
       isRest ? const <Map<String, dynamic>>[] : FinisherSafety.shownOfRow(dayMap, finisherContext);
 
@@ -1047,7 +1051,7 @@ WorkoutDayData workoutDayDataFromScheduleRow(
     cooldown: cooldown,
     finisher: _parseFinisherMaps(shownFinisher),
     finisherSeconds: SessionBudget.finisherSecondsOfPlanDay(shownFinisher),
-    budgetMinutes: isRest ? null : budgetedDayMinutes(dayMap, finisher: shownFinisher),
+    budgetMinutes: isRest ? null : budgetedDayMinutes(shownDay, finisher: shownFinisher),
     weekMode: isRest
         ? null
         : WorkoutScheduleService.instance
