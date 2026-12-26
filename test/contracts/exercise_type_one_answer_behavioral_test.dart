@@ -28,6 +28,7 @@ import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart' show parseTimedDurationSecs;
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart' show plannedRepsText;
 
 import '../helpers/hive_test_setup.dart';
 
@@ -68,6 +69,17 @@ void main() {
     expect(res.success, isTrue);
     return HiveService.instance.workoutBox.get(res.logKey) as Map;
   }
+
+  test('a planned time says its unit, once', () {
+    expect(plannedRepsText('timed', '45'), '45 sec');
+    expect(plannedRepsText('cardio', '10'), '10 min');
+    expect(plannedRepsText('cardio', '20-30'), '20-30 min');
+    for (final (type, reps) in [
+      ('timed', '30-60 sec'), ('cardio', '20-40 min'), ('timed', ''), ('weight_reps', '10'), ('distance', '40 meters'), (null, '45'),
+    ]) {
+      expect(plannedRepsText(type, reps), reps);
+    }
+  });
 
   group('a day\'s row from a template', () {
     test('every exercise of the library has the library\'s type, with none in the template', () async {

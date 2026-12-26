@@ -32,7 +32,8 @@ The type of an exercise decides what Train asks for: weight and reps, seconds, o
 - A set that stands from earlier that day keeps its numbers when an own exercise's type has changed since. Only the library's word re-shapes a stored set.
 - The sync's repair of an own exercise without a type (`_backfillCustomEntityIds`, rows of old builds) guessed from the name as well. It now takes the type the create sheet starts on.
 - A template's row on a day asks it first, then takes what the row says, then a weight. The guess from the name is gone. The row comes second because of F4: a template that came back from the cloud heals when it is put on a day.
-- The coach's template stores the type of the exercise it was resolved to, and a planned time in `reps` as a bare number, which every reader prints with its own unit: 45 for a hold of 45 seconds, 10 for a run of ten minutes, 2 for one of 90 seconds. `time_secs` is no longer written. The confirm card asks the same function (`plannedTypeAndReps`), so it shows "3 × 45s" for a plank and not the reps the model sent beside the seconds. Seconds on any other type say nothing about its set; the reps stand, on the card too.
+- The coach's template stores the type of the exercise it was resolved to, and a planned time in `reps` as a bare number, to which Train adds its unit: 45 for a hold of 45 seconds, 10 for a run of ten minutes, 2 for one of 90 seconds. `time_secs` is no longer written. The confirm card asks the same function (`plannedTypeAndReps`), so it shows "3 × 45s" for a plank and not the reps the model sent beside the seconds. Seconds on any other type say nothing about its set; the reps stand, on the card too. The card asks by the row the save will take (`templateExerciseTypeOf`), once, and only for an exercise sent with seconds.
+- Three readers took the bare number for something else: the minutes of a written day (`SessionBudget`, 40 seconds a set for a run of ten minutes; the allocator's own numbers stay), the builder's card ("10 reps" for a run) and the coach's list of the week (a number without a unit). All three say minutes and seconds now (`plannedRepsText`).
 
 **Weighed and not taken**
 
@@ -42,7 +43,7 @@ The type of an exercise decides what Train asks for: weight and reps, seconds, o
 | Keeping the guess as the last step | It is wrong more often than "a weight" for everything but holds, and only names nobody knows reach it |
 | Asking again when a session opens | It walks 872 rows for each of up to 170 exercises when the plan is read. Days that stand already keep their type: every account is a test account, and the day is right again when the template is put on it anew |
 | The words "45 sec" and "10 min" in `reps`, as the library has them | Three readers put their own unit behind the text: "10 min min", "45 secS" |
-| A new field for the seconds, on the phone and in the cloud | `reps` is what the library uses and every reader knows |
+| A new field for the seconds, on the phone and in the cloud | `reps` is what the library uses and what every reader reads |
 
 **What this does not do**
 
@@ -51,7 +52,9 @@ The type of an exercise decides what Train asks for: weight and reps, seconds, o
 - The coach's chat now holds an own exercise to its type, as it does a library one: "30 min" for one its owner left on weight and reps is answered with "logged by reps. Give the reps." Its owner can change the type.
 - An own exercise that has a library exercise's name (made before names were checked, or its name came into the library later): the library wins, in a template's row too.
 - A carry planned in metres and asked in km: OI-760.
-- A log that stands already keeps its type until the exercise is logged again that day.
+- A log that stands already keeps its type until the exercise is logged again that day. If its owner changed the type in between, the row takes the new type and the earlier sets keep their numbers in the store; the receipt and the records read the row by the new type, so those sets show without them.
+- The type of an own exercise in a stored template, and so in the builder, is the old one until the template is put on a day.
+- Two repairs that run once at sign-in (`LoggingTypeRepairMigrator`, `_healMismatchedExerciseLogs`) still judge old rows by the shape of their numbers.
 
 ## 4. Tests
 
@@ -61,4 +64,4 @@ The type of an exercise decides what Train asks for: weight and reps, seconds, o
 
 App only: the web app at the merge, a phone with the next build. Everyone who trains a template of the coach (PRO) or logs an own exercise (free too), from the first time.
 
-**No switch (CLAUDE.md §4.6).** No payment, auth, prompt or plan generator file changes. In the sync only the default for a missing type does; what is sent keeps its fields and their meaning. Way back: revert the merge. Rows written meanwhile stay valid: every type is one of the six, every reader knows them, and `reps` holds a number.
+**No switch (CLAUDE.md §4.6).** No payment, auth or prompt file changes, and no plan: the one line in the plan engine's folder (`session_budget.dart`) is the estimate of a written day, and what the generator asks there is unchanged. In the sync only the default for a missing type does; what is sent keeps its fields and their meaning. Way back: revert the merge. Rows written meanwhile stay valid: every type is one of the six, and `reps` holds a number.

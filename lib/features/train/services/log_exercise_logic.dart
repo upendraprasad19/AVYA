@@ -212,6 +212,17 @@ bool kmTooFar(String text) =>
   return (type: t, reps: reps);
 }
 
+/// Planned [reps] with the unit a time has: "45 sec" for a hold, "10 min" for
+/// a cardio set. The library's words ("30-60 sec", "20-40 min") have theirs
+/// already; every other type's text is given back as it is.
+String plannedRepsText(String? type, String reps) {
+  final unit = switch (type) { 'timed' => 'sec', 'cardio' => 'min', _ => null };
+  if (unit == null || reps.trim().isEmpty || RegExp('[A-Za-z]').hasMatch(reps)) {
+    return reps;
+  }
+  return '$reps $unit';
+}
+
 /// OI-693: a time or rep type must carry its own field, as Train's form
 /// demands. [type] is what [name] is logged by
 /// (`WorkoutWriteService.knownLoggingTypeOf`: the library's type, else the own

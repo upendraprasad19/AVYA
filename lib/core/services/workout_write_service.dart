@@ -164,8 +164,9 @@ class WorkoutWriteService {
     /// cloud sync onConflict key (name-derived) — Hive-local id matching only.
     String? exerciseId,
     /// OI-389 U3: the logging type of the slot whose boxes the user filled
-    /// (active workout). Consulted only when the library misses AND it is
-    /// `cardio` or `distance`, so a custom cardio exercise stays cardio.
+    /// (active workout). For an own exercise in a session it is the type, any
+    /// of them (OI-759); for a name nobody knows only `cardio` and `distance`
+    /// count. The library's type stands above it.
     String? loggingTypeHint,
   }) async {
     // OI-751: every door of this service stores text the database takes, and

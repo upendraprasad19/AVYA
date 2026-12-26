@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import '../services/log_exercise_logic.dart' show plannedRepsText;
 
 /// Exercise card used in the template builder.
 class ExerciseCard extends StatelessWidget {
@@ -56,7 +57,7 @@ class ExerciseCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '$sets sets x $reps ${loggingType == 'timed' ? 'sec' : 'reps'} · ${restSeconds}s rest',
+                  '$sets sets x ${loggingType == 'timed' || loggingType == 'cardio' ? plannedRepsText(loggingType, reps) : '$reps reps'} · ${restSeconds}s rest',
                   style: AppTypography.bodySm.copyWith(
                     color: AppColors.textDim,
                   ),

@@ -3,7 +3,7 @@ branch: one-type-per-exercise
 date: 2026-12-26
 plan: docs/plans/one-type-per-exercise.md
 blast_radius: platform
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
 verdict: pending
 ---
@@ -28,3 +28,16 @@ verdict: pending
 | P3-3: three sentences of the plan | Corrected |
 | P3-4: a swap keeps the reps | True, older than this: OI-762. The rule row names the swap's own order |
 | P3-5: documents | The breaks are listed in the diagnosis; OI-759 and OI-760 are filed on `coach-sheet-as-train`; the rule row, OI-266 and the bug class are corrected |
+
+## Round 2 (2026-12-26, context-blind seat on 2109e3ea7): needs changes, 0 P0, 0 P1, 1 P2, 7 P3; no third round needed
+
+| Point | Answer |
+|---|---|
+| F1 (P2): a coach's run of 10 minutes is priced at 40 seconds a set in the day's minutes | True. A bare number of a cardio row is minutes there now. A first form changed the plan generator too (one of its tests said so); only the estimate of a written day has it |
+| F2: the builder's card prints "10 reps" for a run, the coach's snapshot no unit; the week list | True for the first two, corrected (`plannedRepsText`). `expandable_day_card.dart` is drawn nowhere |
+| F3: the confirm card asks by the typed name, the save by the resolved row | True. The card asks as the save does |
+| F4: the look-up runs in a build and in loops | The card asks once, and only for an exercise with seconds. The save of a template: the test that puts all 872 exercises on one day walks the library 872 times and takes 0.4 seconds here, so a template's 15 on 28 days take about a fifth of a second |
+| F5: a changed type leaves one row with two shapes | Written down in the plan; nothing is lost in the store |
+| F6: five comments and a rule line | Corrected |
+| F7: two more places judge a type | Written down; both run once, before a restore |
+| F8: a stored template keeps an old own type | Written down |

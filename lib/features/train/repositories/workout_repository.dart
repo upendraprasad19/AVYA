@@ -1596,8 +1596,9 @@ class WorkoutRepository {
   /// (`SwapService.coachExerciseById`: a real id always wins), then
   /// `exerciseName` as a name, then `exerciseId` as a name
   /// (`SwapService.coachExerciseByName`): the typed name wins over a library
-  /// name put in the id field. `loggingType` becomes that row's type. An exercise [plannedTemplateRows] would skip
-  /// (an empty id or name) is left as it is. Throws
+  /// name put in the id field. `loggingType` becomes that exercise's
+  /// type (`WorkoutWriteService.loggingTypeOf`), else the row's. An exercise
+  /// [plannedTemplateRows] would skip (an empty id or name) is left as it is. Throws
   /// [CreateTemplateException] `unknown_exercise` for the first that resolves
   /// to nothing. The name keys are computed once per call.
   @visibleForTesting
@@ -1619,6 +1620,19 @@ class WorkoutRepository {
             ],
         },
     ];
+  }
+
+  /// The type the row of [ex] (an exercise of the coach's template, as it was
+  /// sent) will have when it is saved: of the exercise its id or name resolves
+  /// to, as [resolveTemplateExercises]. Null when nobody knows it.
+  static String? templateExerciseTypeOf(Map<String, dynamic> ex) {
+    try {
+      return _resolveTemplateExercise(HiveService.instance, ex,
+          cachedExerciseDuplicateKey())['loggingType'] as String?;
+    } catch (_) {
+      // Unknown (the save will refuse it), or the boxes are closed.
+      return null;
+    }
   }
 
   /// The model's typed name as the refusal quotes it: one line, at most 60
