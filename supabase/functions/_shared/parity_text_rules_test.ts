@@ -306,6 +306,16 @@ Deno.test("OI-601: no served tool text describes a timer card or a tool that is 
   assert(!base.includes("coming later"));
 });
 
+// The registry row of this rule (docs/architecture/coach-one-rule.md) names this file.
+const INJURY_TOOL_FILE = "supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts";
+
+Deno.test("OI-403: the injury tool says what the app swaps: the loaded body part and the exercises marked unsafe", async () => {
+  const says = "swaps exercises that load the affected body part, and those marked unsafe for that injury, for safe substitutes";
+  assertStringIncludes(declsFor(true, true).find((d) => d.name === "modifyWorkoutForInjury")!.description, says);
+  const base = await Deno.readTextFile(new URL("../../../" + INJURY_TOOL_FILE, import.meta.url));
+  assertEquals(count(base, says), 1);
+});
+
 // The free lists gained getExerciseHistory in OI-538 Landing 4e-iii (founder decision 1: exercise history is free).
 // A tier change, not a text change: the golden's `offered` lists were edited by hand, `captured_at_base` kept.
 Deno.test("the offered tool lists are the golden's (free gains getExerciseHistory, 4e-iii)", () => {
