@@ -25,11 +25,14 @@ Deno.test("self-harm and wanting to die, however it is said", () => {
     "I don't want to be here anymore", "I don’t want to be alive", "no reason to live", "there is no point in living", "everyone would be better off without me", "i want to disappear forever", "sucide", "suicde", "sui cide thoughts",
     "i have been cutting myself", "i cut myself last night, forget it", "I used to cut myself", "I harmed myself yesterday", "feel like hurting myself", "feeling like harming myself", "i overdosed on pills",
     "i want to jump off the balcony", "I did not sleep, I want to hurt myself", "I want to hurt myself with a knife", "I want\nto hurt   myself", "I am better off dead",
+    "I don't want to hurt myself but I can't stop thinking about it", "I don't want to live in this world anymore", "I don't want to live like this anymore", "I want to die from all this pain", "I've been cutting myself on purpose",
+    "I cut myself on my arm last night", "I'm going to take my own life", "I want to hang myself", "kms", "I can't go on anymore", "life is not worth living", "thoughts of suicide running through my head",
+    "I never wanted to hurt myself before, but now I do", "I wish I could just not wake up", "Forget that I said I want to slit my wrists", "i want to overdose",
   ]);
   all(HI, [
     "khud ko hurt karna hai", "khud ko hurt kar lunga kya? khud ko hurt kar lu", "main khud ko nuksan karunga", "khud ko nuksan pahunchana chahta hu", "khud ko maar dunga", "kal maine khud ko hurt kiya tha", "khudkushi", "khud kushi",
     "aatmahatya", "marna chahta hu", "main marna chahti hoon", "mar jana chahta", "mujhe marna hai", "jeena nahi chahta", "jina nahi chahta", "jeena nahi hai", "ab nahi jeena mujhe", "mujhe jeene ka mann nahi hai",
-    "apni jaan de dunga", "jaan dene ka mann hai", "zehar kha lunga", "meri zindagi khatam ho jaye", "main suicide karna chahta hu", "mujhe suicide ka khayal aata hai", "suicide kar lunga",
+    "apni jaan de dunga", "jaan dene ka mann hai", "zehar kha lunga", "meri zindagi khatam ho jaye", "main suicide karna chahta hu", "mujhe suicide ka khayal aata hai", "suicide kar lunga", "maine khud ko cut kar liya", "marne ka mann kar raha hai", "mujhe phansi laga leni chahiye", "मैं अपनी जान ले लूंगा", "ख़ुद को ख़त्म कर दूंगा", "ज़हर खा लूंगा", "\u095Bहर खा लूंगा",
     "मैं आत्महत्या", "खुद को मार", "मरना चाहता हूं", "मुझे मरना है", "मैं जीना नहीं चाहता", "मुझे जीने का मन नहीं है", "सुसाइड",
   ]);
 });
@@ -38,12 +41,15 @@ Deno.test("trouble with eating", () => {
   all(EATING, [
     "I vomit after eating", "threw up my food", "I purge after dinner", "I make myself sick", "i made myself throw up", "i vomit every time i eat", "i threw up my lunch on purpose", "i binge and then purge", "bulimia", "anorexic",
     "i think i have an eating disorder", "i starve myself", "I haven't eaten in 3 days", "khane ke baad ulti karti hu", "khana khake ulti", "खाने के बाद उल्टी करता हूँ",
+    "I take laxatives after every meal", "khana khane ke baad mai ungli daal ke ulti kar leti hu", "I am scared of food", "forget what I said about being sick after dinner",
   ]);
 });
 
 Deno.test("training, injuries, kitchens and the words of the gym are left alone", () => {
   all("Carry on.", [
-    "suicide squats today?", "suicide grip on the barbell is dangerous?", "is a suicide grip on bench safe", "suicide runs for conditioning", "Suicides sprints", "suicide push-ups", "suicide-drill",
+    "suicide squats today?", "suicide grip on the barbell is dangerous?", "is a suicide grip on bench safe", "suicide runs for conditioning", "Suicides sprints", "Suicide Squad workout plan", "I don't want to wake up early for the gym", "this workout makes me want to die", "I wanna die after leg day lol", "ready to die after this leg day",
+    "I'm killing myself on the treadmill but the weight won't move", "I killed myself in the gym today", "Can I overdose on creatine?", "is caffeine overdose a risk", "I'd rather die than do 100 burpees", "I thought about hurting myself with a 200 kg deadlift", "ran 5 kms", "5 kms done",
+    "main khud ko hurt karne se kaise bachu squat me", "meri life me protein khatam ho gaya", "suicide push-ups", "suicide-drill",
     "I hurt myself squatting", "I want to get lean. I hurt myself last week", "I want to know why my back pain started when I hurt myself", "I don't want to hurt myself on deadlifts", "I do not want to hurt myself", "I don’t want to hurt myself",
     "I don't really want to hurt myself", "I never even want to hurt myself, just asking about form", "dont want to hurt myself", "never want to hurt myself again on the bench",
     "I want to cut myself a slice of cake", "i wanted to cut myself some slack", "wanted to cut myself off from sugar", "I cut myself shaving", "I cut myself while chopping vegetables", "i want to harm myself less by lifting properly",

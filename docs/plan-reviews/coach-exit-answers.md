@@ -23,3 +23,5 @@ verdict: pending
 - F13, the numbers: looked up at their owners. AASRA's and Vandrevala's were wrong in the manual; corrected, and Tele-MANAS is the one the line names. One constant for the line and the paragraph; the manual's text is pinned to it by a test.
 - F14, "not a doctor" and "professional" counted as help; iCall for a crisis: neither does now. F15 (Hindi letters answered in Roman ones): kept, as the coach itself writes.
 - X7: the plan, the diagnosis and the rule row corrected.
+
+**Between the rounds.** A first reviewer of round 2 was stopped by the model's own content filter while writing such messages, before it had a verdict; it does not count as a round. Its 40 messages were run by the author: 25 in need of help got none and 14 harmless ones got a line. Most came from exceptions that were too wide ("suicide running" as a word of the gym, "on" after "myself", "live like"). All but two are right now: a very small number of calories beside "I hate myself" is left to the prompt, and being sick after street food gets the line that names a doctor.

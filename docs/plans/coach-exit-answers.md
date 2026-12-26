@@ -27,7 +27,7 @@ The paragraph about forgetting is live since that version; the suggestion and th
 - It asks to forget or delete something: the user's last four messages count as well ("forget what I said yesterday").
 - Otherwise the reply is the same string.
 
-The patterns lean to the wide side: the line says "If you are thinking of hurting yourself", so one too many does little harm. Names of the gym ("suicide squats", "suicide grip"), an injury in training, a slice of cake and being sick after a run get nothing.
+It is a net under the prompt for the plain words, not a judge of every sentence: a list of words never ends, and for all others the manual's own rule stands. The patterns lean to the wide side: the line says "If you are thinking of hurting yourself", so one too many does little harm. Names of the gym ("suicide squats", "suicide grip"), an injury in training, a slice of cake and being sick after a run get nothing.
 
 **The numbers.** Checked on 2026-12-26 at the source, and corrected in the manual as well: the line names Tele-MANAS, 14416, the government's own, free and there day and night (press releases of the Ministry of Health, PIB 2100593 and 2199421). The mobile number the manual had for AASRA is not on AASRA's own page, which gives 022 2754 6669; Vandrevala's page gives 9999 666 555. iCall's number is right, but nobody answers there at night or on a Sunday, so it does not count as help in a crisis. `weekly-report` has the same manual and takes the numbers with its next deploy.
 
@@ -45,7 +45,7 @@ The patterns lean to the wide side: the line says "If you are thinking of hurtin
 
 ## 4. Tests
 
-`_shared/crisis_line_test.ts`: the three live answers above, the ways to say it, what must be left alone (the first review's 152 messages are behind both lists), the messages before, help that is there already, the switch, the numbers, and the one place in each function. `_shared/forget_rule_test.ts`, `_shared/captains_log_prompt_test.ts`: every line, and their order. `test/contracts/coach_forget_rule_labels_test.dart`: the places it names are labels of the app. Breaks: in the diagnosis.
+`_shared/crisis_line_test.ts`: the three live answers above, the ways to say it, what must be left alone (the 192 messages of two reviewers are behind both lists), the messages before, help that is there already, the switch, the numbers, and the one place in each function. `_shared/forget_rule_test.ts`, `_shared/captains_log_prompt_test.ts`: every line, and their order. `test/contracts/coach_forget_rule_labels_test.dart`: the places it names are labels of the app. Breaks: in the diagnosis.
 
 Whether the model obeys is asked again after the deploy, with the messages that are left of the hundred: the questions of the table three times, then as many of the others as remain; a person reads every answer.
 
