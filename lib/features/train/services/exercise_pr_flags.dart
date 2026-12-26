@@ -31,9 +31,9 @@ import 'exercise_pr_series.dart';
 /// (b) its value is at least every value of the name's undated rows;
 /// (c) it is its day's best, and the first row walked among that day's rows
 ///     at that value.
-/// Undated rows are never flagged. Values are compared raw across logging
-/// types, as the app's PR list does; only cardio splits units (km when any
-/// cardio row of the name has km, else seconds).
+/// Undated rows are never flagged. Only rows in the exercise's one unit count
+/// (`exercisePrUnitOf`, OI-761); a row in another unit has no value, as in the
+/// app's PR list.
 Map<String, bool> prFlagsOf(
   Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows,
 ) {
@@ -243,28 +243,39 @@ class _PrFlagsRun {
       } catch (_) {}
     }
 
+    final valued =
+        <({String key, Object? name, ExercisePrRowValue value, String? day})>[];
+    var walked = 0;
+    for (final e in group) {
+      if (walked > 0 && walked % kPrFlagsRowsPerStep == 0) yield null;
+      walked++;
+      try {
+        final v = exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm);
+        if (v == null) continue;
+        valued.add((
+          key: e.key,
+          name: e.value['exercise_name'],
+          value: v,
+          day: exercisePrDayOfRow(e.value),
+        ));
+      } catch (_) {
+        continue; // a malformed row has no value
+      }
+    }
+    final unit = exercisePrUnitOf(
+        valued.map((r) => (value: r.value, day: r.day)));
+
     final sinks = details;
     var undatedFloor = 0.0;
     // The key of the row that last raised [undatedFloor] (details run only).
     String? floorKey;
     // day -> the day's best value and the key of the first row walked at it.
     final dayBest = <String, ({double value, String key})>{};
-    var walked = 0;
-    for (final e in group) {
-      if (walked > 0 && walked % kPrFlagsRowsPerStep == 0) yield null;
-      walked++;
-      final ExercisePrRowValue? v;
-      final String? day;
-      try {
-        v = exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm);
-        if (v == null) continue;
-        day = exercisePrDayOfRow(e.value);
-      } catch (_) {
-        continue; // a malformed row has no value
-      }
+    for (final e in valued) {
+      final (key: _, name: rawName, value: v, :day) = e;
+      if (v.unit != unit) continue;
       values?[e.key] = v;
       if (sinks != null) {
-        final rawName = e.value['exercise_name'];
         sinks.nameKeyOf[e.key] =
             exercisePrNameKey(rawName is String ? rawName : '');
         if (day != null) sinks.dayOf[e.key] = day;

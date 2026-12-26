@@ -7,7 +7,7 @@ library;
 // The app side runs for real: a fresh device per case restores the fixture's `workout_log_exercises` /
 // `workout_log_sets` rows through the sync-domain restore (`restoreExerciseLogsForSyncDomain`: `selectLiveSummaries`,
 // the day from the v5 id, one Hive row per (day, name), the per-set join and its rank cut), and the app's own code
-// values what landed: `cardioExercisesWithKm` over every restored row, `exercisePrValueOfRow`,
+// values what landed: `exercisePrRowsOf` over every restored row (`exercisePrValueOfRow`, one unit per exercise),
 // `ExercisePR.formattedValue` and `WorkoutRepository.loadAllExercisePRs`.
 //
 // Expectations are hand-written in `supabase/functions/_shared/testdata/pr_value_fixture.json`
@@ -79,13 +79,16 @@ void main() {
       test('each restored log\'s value and text, and the PR, equal the fixture', () {
         final expect_ = c['expect'] as Map<String, dynamic>;
         final rows = WorkoutReadService.exlogRows(HiveService.instance.workoutBox).toList();
-        final withKm = cardioExercisesWithKm(rows);
+        // The rows that count, with their values: the app's own list (OI-761: one unit per exercise).
+        final valued = {
+          for (final r in exercisePrRowsOf(rows)) '${r.day}|${r.nameKey}': r.value,
+        };
 
         final got = <String, Object?>{};
         for (final log in rows) {
           final nameKey = exercisePrNameKey(log['exercise_name'] as String? ?? '');
           final day = exercisePrDayOfRow(log);
-          final v = exercisePrValueOfRow(log, cardioHasKm: withKm.contains(nameKey));
+          final v = valued['$day|$nameKey'];
           got['$day|$nameKey'] = v == null
               ? null
               : {

@@ -242,18 +242,19 @@ void main() {
     expect(_prDay('Bench Press'), '2026-10-12');
     _expectPeakIsPr('Bench Press');
 
-    // An equal value of another unit on an EARLIER day takes the PR (and its
-    // unit) with it: raw numbers are compared, as before.
+    // A row in another unit on an EARLIER day does not count, whatever its
+    // number (OI-761).
     await box.put('exlog_2026-10-05_bench', {
       'exercise_name': 'Bench Press', 'date': '2026-10-05',
       'logging_type': 'bodyweight_reps',
       'sets': [
-        {'weight_kg': 0.0, 'reps': 80},
+        {'weight_kg': 0.0, 'reps': 95},
       ],
-      'reps_completed': 80, 'set_number': 1,
+      'reps_completed': 95, 'set_number': 1,
     });
-    expect(_pr('Bench Press').unit, 'reps');
-    expect(_series('Bench Press'), ['2026-10-05=80.0']);
+    expect(_pr('Bench Press').unit, 'kg');
+    expect(_pr('Bench Press').bestValue, 80.0);
+    expect(_series('Bench Press'), ['2026-10-12=80.0x3', '2026-10-20=80.0x2']);
 
     // A dated row never loses a tie to an undated one, in either order.
     await box.clear();

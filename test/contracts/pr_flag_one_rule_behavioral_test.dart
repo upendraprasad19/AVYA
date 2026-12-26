@@ -88,7 +88,7 @@ void main() {
       () async {
     final rnd = Random(4021);
     final box = HiveService.instance.workoutBox;
-    var datedPrs = 0, undatedPrs = 0, flaggedRows = 0;
+    var datedPrs = 0, undatedPrs = 0, flaggedRows = 0, mixedNames = 0;
     for (var h = 0; h < _histories; h++) {
       await box.clear();
       final rows = 4 + rnd.nextInt(18);
@@ -125,12 +125,30 @@ void main() {
         final cardioHasKm = cardioWithKm.contains(name);
 
         // The app's PR row, BY KEY, with the app's own walk.
+        // OI-761: the name's one unit, worked out here by sorting: the latest
+        // day, then the unit's name.
+        final unitRows = [
+          for (final e in group)
+            if (exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm)
+                case final v?)
+              (day: exercisePrDayOfRow(e.value) ?? '', unit: v.unit),
+        ]..sort((a, b) {
+            final c = b.day.compareTo(a.day);
+            return c != 0 ? c : a.unit.compareTo(b.unit);
+          });
+        final unit = unitRows.isEmpty ? null : unitRows.first.unit;
+        if (unitRows.any((r) => r.unit != unit)) mixedNames++;
+        for (final e in group) {
+          final v = exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm);
+          expect(details[e.key]!.value?.value, v?.unit == unit ? v?.value : null,
+              reason: 'history $h, "$name": only rows in its unit have a value');
+        }
         MapEntry<String, Map<String, dynamic>>? appRow;
         double? appValue;
         String? appDay;
         for (final e in group) {
           final v = exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm);
-          if (v == null) continue;
+          if (v == null || v.unit != unit) continue;
           final day = exercisePrDayOfRow(e.value);
           if (appRow == null ||
               exercisePrRowReplaces(
@@ -187,6 +205,7 @@ void main() {
       }
     }
     // The generator must actually reach both branches.
+    expect(mixedNames, greaterThan(200));
     expect(datedPrs, greaterThan(200));
     expect(undatedPrs, greaterThan(5));
     expect(flaggedRows, greaterThan(datedPrs));

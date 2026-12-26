@@ -11,6 +11,7 @@
 //   `sets` and `sets_detail`; a restored row carries `sets` only), `aggregateDistanceKm` (the sum of the POSITIVE
 //   per-set km when above 0, else the top level, to 0.001).
 // - `exercise_pr_series.dart`: `cardioExercisesWithKm` (exercise-wide: any cardio log of the name with km),
+//   `exercisePrUnitOf` (one unit per exercise, that of its latest valued row; a row in another unit has no value),
 //   `exercisePrValueOfRow`, `exercisePrRowReplaces` (strictly greater wins; on an equal value a resolved day beats an
 //   unresolved one and the earlier day wins).
 // - `workout_repository.dart`: `ExercisePR.defaultUnitFor`, `ExercisePR.formattedValue` (switches on the UNIT),
@@ -287,13 +288,39 @@ export interface PrBest {
   day: string;
 }
 
-/** Values every log (`cardioHasKm` over all of them, as the app's box). */
+/** `exercisePrUnitOf` (OI-761): the unit of the latest dated row with a value (two units on that day, or only undated
+ * rows: the first by name, so the order of the rows never decides); null when none. */
+export function prUnitOf(valued: Iterable<{ value: PrRowValue; day: string | null }>): string | null {
+  let unit: string | null = null;
+  let unitDay = "";
+  for (const { value, day: d } of valued) {
+    const day = d ?? "";
+    if (unit === null || day > unitDay || (day === unitDay && value.unit < unit)) {
+      unit = value.unit;
+      unitDay = day;
+    }
+  }
+  return unit;
+}
+
+/** Values every log (`cardioHasKm` over all of them, as the app's box). A log in another unit than its exercise's one
+ * unit has no value (`exercisePrRowsOf`). Give it EVERY log of the exercise, never a window. */
 export function valueLogs(logs: RestoredLog[]): ValuedLog[] {
   const withKm = cardioExercisesWithKm(logs as unknown as LogLike[]);
-  return logs.map((log) => {
-    const l = log as unknown as LogLike;
+  const raw = logs.map((log) => {
     const nameKey = prNameKey(log.exercise_name);
-    const value = prValueOfRow(l, { cardioHasKm: withKm.has(nameKey) });
+    return { log, nameKey, value: prValueOfRow(log as unknown as LogLike, { cardioHasKm: withKm.has(nameKey) }) };
+  });
+  const byName = new Map<string, { value: PrRowValue; day: string | null }[]>();
+  for (const { log, nameKey, value } of raw) {
+    if (value === null) continue;
+    const rows = byName.get(nameKey) ?? [];
+    rows.push({ value, day: log.date });
+    byName.set(nameKey, rows);
+  }
+  const unitOf = new Map([...byName].map(([k, rows]) => [k, prUnitOf(rows)]));
+  return raw.map(({ log, nameKey, value: v }) => {
+    const value = v !== null && v.unit === unitOf.get(nameKey) ? v : null;
     return {
       day: log.date,
       nameKey,

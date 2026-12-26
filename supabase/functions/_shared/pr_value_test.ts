@@ -22,6 +22,7 @@ import {
   intOrNull,
   perSetList,
   prRowReplaces,
+  prUnitOf,
   prValueOfRow,
   valueLogs,
 } from "./pr_value.ts";
@@ -143,4 +144,17 @@ Deno.test("prRowReplaces: strictly greater; on a tie a resolved day beats none a
   assert(prRowReplaces({ value: 1, day: "2026-01-01" }, { value: 1, day: "2026-01-02" }));
   assert(!prRowReplaces({ value: 1, day: "2026-01-02" }, { value: 1, day: "2026-01-01" }));
   assertEquals(bestOf([]), null);
+});
+
+Deno.test("prUnitOf: the latest day decides; the order of the rows never does; undated rows only without a dated one", () => {
+  const row = (unit: string, day: string | null) => ({ value: { value: 1, unit, loggingType: "x", statedUnit: null }, day });
+  assertEquals(prUnitOf([]), null);
+  const rows = [row("reps", "2026-01-02"), row("kg", "2026-01-09"), row("sec", null)];
+  assertEquals(prUnitOf(rows), "kg");
+  assertEquals(prUnitOf([...rows].reverse()), "kg");
+  // Two units on the latest day, and only undated rows: the first by name.
+  for (const day of ["2026-01-09", null]) {
+    assertEquals(prUnitOf([row("reps", day), row("kg", day)]), "kg");
+    assertEquals(prUnitOf([row("kg", day), row("reps", day)]), "kg");
+  }
 });

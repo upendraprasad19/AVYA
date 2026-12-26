@@ -64,8 +64,8 @@ List<String> finishPrLines({
     final name = row.name.trim();
     final earlier = a.earlierBest;
     final earlierText = a.earlierBestText;
-    // Values compare raw across types (as the PR list does); the "was" part
-    // is printed only when both are in one unit and it can be printed.
+    // The rule compares within the exercise's one unit (OI-761); the "was"
+    // part is printed only when it can be printed.
     final was = earlier != null && earlier.unit == av.unit && earlierText.isNotEmpty
         ? ' (was $earlierText)'
         : '';

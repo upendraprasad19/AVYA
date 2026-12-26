@@ -1041,15 +1041,12 @@ class WorkoutRepository {
     // The one exlog key predicate; same key order as the box.
     final rows = WorkoutReadService.exlogRows(_hive.workoutBox).toList();
 
-    // OI-389 pass 1: which cardio exercises have ANY km logged. Their PR is
-    // in km; the rest in seconds. One unit per exercise, so a 5 km log and a
-    // later 1800 s log are never compared (1800 > 5).
-    final cardioWithKm = cardioExercisesWithKm(rows);
-
-    for (final log in rows) {
-      final name = (log['exercise_name'] as String? ?? '').trim();
-      if (name.isEmpty) continue;
-      final nameKey = name.toLowerCase();
+    // The ONE per-row value rule and the ONE unit per exercise, shared with
+    // the PR series (`exercise_pr_series.dart`): per-set MAX through
+    // WorkoutReadService; km or seconds for cardio (OI-389); a row in another
+    // unit than the exercise's latest one does not count (OI-761).
+    for (final (:log, :nameKey, value: v, :day) in exercisePrRowsOf(rows)) {
+      final name = (log['exercise_name'] as String).trim();
 
       // U2 (plan coach-history-correctness-client): the PR's date is the
       // workout DAY (`date`, then `created_at`) through the canonical reader.
@@ -1058,17 +1055,9 @@ class WorkoutRepository {
       final dayKey = WorkoutReadService.istDateForExlogRow(log) ?? '';
       final date = DateTime.tryParse(dayKey) ?? DateTime(2020);
 
-      // The ONE per-row value rule, shared with the PR series
-      // (`exercise_pr_series.dart`): per-set MAX through WorkoutReadService,
-      // km or seconds for cardio by pass 1.
-      final v = exercisePrValueOfRow(log,
-          cardioHasKm: cardioWithKm.contains(nameKey));
-      if (v == null) continue;
-
       // Strictly greater wins; on an equal value the EARLIER resolved day
       // wins, so the PR's date is the first day the best was achieved
       // whatever order the keys sort in.
-      final day = exercisePrDayOfRow(log);
       final existing = bestMap[nameKey];
       if (existing == null ||
           exercisePrRowReplaces(
