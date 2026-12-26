@@ -472,6 +472,31 @@ void main() {
       });
     }
 
+    test('the food entry holds 500 characters, not 499; beside the chat row the nearer one is taken', () async {
+      final turn = now.subtract(const Duration(hours: 5));
+      final text = 'x' * 600;
+      h.server.pagedTables['ai_coach_interactions'] = [
+        _row(_u1, turn.add(const Duration(seconds: 60)), text: 'x' * 500, channel: 'food_text_analysis'),
+        _row(_u2, turn, text: 'x' * 499, channel: 'food_text_analysis'),
+        _row(_u3, turn.add(const Duration(seconds: 90)), text: text),
+      ];
+      await seed(_keyAt(turn), text: text);
+      await push();
+      expect(writes(), isEmpty);
+      expect((box().get(_keyAt(turn)) as Map)['id'], _u1);
+    });
+
+    test('the stand-in reads a star as PostgREST does: as any text, behind a backslash as a percent sign', () async {
+      h.server.pagedTables['ai_coach_interactions'] = [
+        for (final (id, text) in [(_u1, 'aXb'), (_u2, 'a*b'), (_u3, 'a%b')]) _row(id, now, text: text),
+      ];
+      Future<List<Object?>> ids(String pattern) async => [
+            for (final r in await h.server.client().from('ai_coach_interactions').select('id').like('user_message', pattern)) r['id'],
+          ];
+      expect(await ids('a*b'), [_u1, _u2, _u3]);
+      expect(await ids(r'a\*b'), [_u3]);
+    });
+
     test('both look-ups fail: the message waits, nothing goes up', () async {
       final turn = now.subtract(const Duration(minutes: 1));
       h.server.readReplies['ai_coach_interactions'] = const StubReadReply(500, {'message': 'down', 'code': 'XX000'});

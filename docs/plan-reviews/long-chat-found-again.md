@@ -3,9 +3,9 @@ branch: long-chat-found-again
 date: 2026-12-26
 plan: docs/plans/long-chat-found-again.md
 blast_radius: platform
-review_rounds: 2
+review_rounds: 3
 ground_truth_verified: true
-verdict: pending
+verdict: converged
 ---
 
 # Plan-review record: a chat message over 500 characters is found again
@@ -40,3 +40,13 @@ verdict: pending
 | F8: the stand-in server read `\*` as a star; PostgREST turns every `*` into `%` first | True. It does the same now, and a break that escapes the star is in the list |
 | Its breaks | B1, B2, B3 have a test each. B4 is held by the tests of OI-503, as the seat expected. B5 changes the stand-in server, not the app |
 | A third round, short, on what changed here | Follows, on the finished change |
+
+## Round 3 (2026-12-26, context-blind seat on 7097e5259, only what changed since round 2): converged, 0 P0, 0 P1, 0 P2, 4 P3
+
+| Point | Answer |
+|---|---|
+| F1: a cut at 499 would turn no test red | A test with a row of 500 and one of 499 plain letters |
+| F2: the stand-in server's star is held by no test | A test of its own |
+| F3: no test has both rows of one turn, and the plan does not say which is taken | The test of F1 has both; one sentence in the plan |
+| F4: "every row the old look-up found" leaves out the limit of ten rows; the diagnosis' breaks are those of the first state | Both reworded |
+| Its breaks | The first two have a test now. `trimRight` for `trim` changes nothing a server row can show: the phone and the server store a message without blanks before it. The fourth deletes a row of a test |
