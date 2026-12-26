@@ -4727,6 +4727,9 @@ concepts:
       - file: supabase/migrations/181_nutrition_slot_sync.sql
         line_range: 91-421
         method: nutrition_slot_put / nutrition_slot_delete (CAS on rev, tombstone upsert / delete)
+      - file: supabase/migrations/225_account_delete_with_meals.sql
+        line_range: 23-84
+        method: nutrition_log_items_rev_trg / nutrition_logs_tombstone_trg (the live bodies; both return at once for supabase_auth_admin, the sign-in service deleting an account; OI-752, c752d4)
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/nutrition_slot_engine.dart
