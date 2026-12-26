@@ -44,6 +44,13 @@ void main() {
     );
   }
 
+  test('who asked is remembered until an answer says that the account is there', () {
+    expect([null, 'cleanup', 'generic'].where(accountStillThere), isEmpty);
+    for (final code in [...deletionSettledByUser, 'refused', 'storage_failed']) {
+      expect(accountStillThere(code), isTrue, reason: code);
+    }
+  });
+
   test('gone: the device is unbound first, then cleared and signed out; nobody is asked', () async {
     expect(await run({'success': true}), isNull);
     expect(ran, ['pushes', 'identity', 'clear', 'sign out']);

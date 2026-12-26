@@ -68,6 +68,11 @@ const deletionSettledByUser = {
   'session_expired', 'rate_limited', 'confirmation_token_mismatch', //
 };
 
+/// Whether [code], the end of a deletion, says that the account is still there.
+/// With `generic` nobody knows; without a code, and with `cleanup`, it is gone.
+bool accountStillThere(String? code) =>
+    code != null && code != 'generic' && code != 'cleanup';
+
 /// Whether the sign-in service says that the signed-in user does not exist any
 /// more. Everything else, no answer included, is a no.
 Future<bool> accountIsGone(Future<void> Function() askWhoIAm) async {

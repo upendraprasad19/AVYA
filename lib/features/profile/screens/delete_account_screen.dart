@@ -29,6 +29,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SignOutScope;
 
+import 'package:icanbefitter/core/services/deleted_account_watch.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
@@ -110,7 +111,14 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     // Taken now: after the sign-out the router may have left this screen.
     final messenger = ScaffoldMessenger.of(context);
     final code = await runAccountDeletion(
-      askServer: () => invokeDeleteFunction(token),
+      askServer: () async {
+        // Remembered only while the session is good: one that is refused before
+        // the request says nothing about a deletion (OI-763).
+        if (await SupabaseService.instance.ensureFreshToken() != null) {
+          await DeletionAsked.remember(userId);
+        }
+        return invokeDeleteFunction(token);
+      },
       askWhoIAm: () => SupabaseService.instance.client.auth.getUser(),
       release: [
         () async => SyncService.instance.cancelDelayedPushes(),
@@ -135,6 +143,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       report: (e, st, reason) =>
           unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: reason)),
     );
+    if (accountStillThere(code)) await DeletionAsked.forget();
     if (mounted) {
       if (code == null || code == 'cleanup') {
         context.go('/sign-in');

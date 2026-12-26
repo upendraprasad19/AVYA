@@ -1,0 +1,57 @@
+---
+bug_id: c4a96e
+date: 2026-12-26
+batch: second-phone-sign-out
+tier: l_fix
+status: fixed
+blast_radius: account
+symptom: >
+  After an account deletion a second phone goes on showing the data and keeps its files, and so does the phone itself when the app was closed while the server was deleting (OI-763, part 2).
+concept: account_deletion_asked_by
+sot_registry_entry: account_deletion_asked_by
+writers:
+  - { file: lib/features/profile/screens/delete_account_screen.dart, method: "_onConfirmDelete (DeletionAsked.remember / forget)", line: 118 }
+  - { file: lib/core/services/deleted_account_watch.dart, method: "DeletedAccountWatch.attach (forget at a renewed session)", line: 75 }
+readers:
+  - { file: lib/core/services/deleted_account_watch.dart, method_or_widget: "DeletedAccountWatch._look", line: 109 }
+  - { file: lib/features/auth/services/leave_deleted_account.dart, method_or_widget: "leaveDeletedAccount", line: 11 }
+hive_key_prefix: "configBox account_deletion_asked_by, disable_deleted_account_watch"
+hive_key_formula: "fixed keys; the value is the user id"
+sync_methods: []
+restore_methods: []
+cloud_table: null
+cloud_columns: []
+contract_test_path: test/contracts/deleted_account_clears_the_other_phone_behavioral_test.dart
+related_bugs: [c753b1, c8f1d3, a8d3f5]
+recurrence: >
+  Not the same bug again. The same fact as c8f1d3: nothing in the native app reacts to the end of a session. c753b1 taught the delete screen to understand `user_not_found`; here the rest of the app learns it. The clearing goes through the gate of a8d3f5.
+ist_handling: "none: no day is involved."
+cross_account_guard: "leaveDeletedAccount leaves a user who signed in meanwhile alone, and the sign-out's own TeardownGate asks again before each step."
+provider_invalidations: "as after every sign-out: the owner of the open boxes changes."
+telemetry_op_types: "failure only: deleted_account_watch, deleted_account_watch_attach, deletion_asked_write (recordNonFatal)."
+forbidden_patterns_checked: >
+  No clearing on `signedOut` alone: a session ended elsewhere must keep unsent data. No second sign-out: AuthNotifier.signOut does it.
+proposed_fix: >
+  Listen for a refused renewal, ask the sign-in service whose the last token is, clear on user_not_found or when this phone asked for the deletion itself.
+regression_test_planned: >
+  test/contracts/deleted_account_clears_the_other_phone_behavioral_test.dart, test/features/profile/account_deletion_test.dart, test/features/profile/delete_account_screen_test.dart
+touched_layers_checked:
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "a new watch, a new clearing step, three lines in the delete screen, the web reload waits." }
+  - { tier: 2, name: hive_local_state, status: verified, evidence: "the test looks at the box files on the disk before and after." }
+  - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "none." }
+  - { tier: 4, name: postgres_data, status: not_applicable, evidence: "none." }
+  - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "none." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "none." }
+  - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none." }
+  - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none." }
+  - { tier: 9, name: storage, status: not_applicable, evidence: "none." }
+  - { tier: 10, name: secrets, status: not_applicable, evidence: "none." }
+  - { tier: 11, name: external_services, status: verified, evidence: "GoTrue v2.195.0, run locally: a deleted user's renewal is 400 refresh_token_not_found and their token 403 user_not_found; an ended session 400 refresh_token_not_found and 403 session_not_found; a token that ran out 403 bad_jwt." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the same answers, fed to the real sign-in library in the test." }
+impact_analysis: >
+  Only a phone whose session is refused is touched, and it is cleared only for an account that is gone. An ordinary ended session costs one more question to the sign-in service.
+---
+
+# A second phone keeps the data of a deleted account
+
+See the front matter and `docs/plans/second-phone-sign-out.md`.

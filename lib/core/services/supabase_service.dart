@@ -14,6 +14,7 @@ import 'coach_call_budget.dart';
 import 'function_call_timeout.dart';
 import 'auth_session_epoch.dart';
 import 'cross_tab_sign_out.dart';
+import 'deleted_account_watch.dart';
 import 'error_telemetry.dart';
 import 'progress_photo_files/progress_photo_file_sweep.dart';
 
@@ -122,6 +123,7 @@ class SupabaseService {
       postgrestOptions: PostgrestClientOptions(retryEnabled: gate == null),
     );
     _initialized = true;
+    _attachDeletedAccountWatch();
     _attachCrossTabSignOutReload();
     _attachAuthSessionEpoch();
     _attachProgressPhotoFileSweep();
@@ -164,6 +166,24 @@ class SupabaseService {
     }
   }
 
+  /// OI-763: a session the service ends because the account is deleted clears
+  /// this phone (`deleted_account_watch.dart`). Never fails initialisation.
+  void _attachDeletedAccountWatch() {
+    try {
+      final auth = Supabase.instance.client.auth;
+      DeletedAccountWatch.attach(
+        auth.onAuthStateChange,
+        initial: auth.currentSession,
+        ownSignOutRunning: () => AuthNotifier.signOutInProgress,
+        askWhoIAm: auth.getUser,
+      );
+    } catch (e, st) {
+      debugPrint('[SupabaseService] deleted account watch attach failed: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'deleted_account_watch_attach'));
+    }
+  }
+
   /// OI-526, web: a tab that loses its sign-in to another tab reloads itself
   /// (`cross_tab_sign_out.dart`). Never fails initialisation.
   void _attachCrossTabSignOutReload() {
@@ -174,7 +194,9 @@ class SupabaseService {
         initiallyHeld: auth.currentSession != null,
         isWeb: kIsWeb,
         ownSignOutRunning: () => AuthNotifier.signOutInProgress,
-        reload: reloadCurrentPage,
+        // A deleted account is cleared first (OI-763).
+        reload: () => unawaited(
+            DeletedAccountWatch.settled.whenComplete(reloadCurrentPage)),
       );
     } catch (e, st) {
       debugPrint('[SupabaseService] cross-tab sign-out attach failed: $e');

@@ -34,6 +34,10 @@ class SignOutCopy {
   static const String unrecovered =
       'Signed out. Some device settings may take a moment to clear.';
 
+  /// The account was deleted, on another phone or from this one (OI-763).
+  static const String accountDeleted =
+      'This account was deleted. Its data has been cleared from this device.';
+
   /// The user is, or may still be, signed in: a ceiling or throw before the
   /// session was ended, or a sign-in that arrived while the sign-out ran.
   static const String notSignedOut =
