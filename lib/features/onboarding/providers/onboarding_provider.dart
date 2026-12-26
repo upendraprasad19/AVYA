@@ -271,10 +271,11 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
   /// opening the Hive session: the open can rebuild this notifier and empty
   /// `state.answers` (onboarding-fuse-commit), which used to turn a chosen
   /// start date back into the 'this_monday' default.
-  DateTime resolveStartDate([Map<String, dynamic>? answers]) {
+  /// [now]: the joining day, read once by [completeOnboarding].
+  DateTime resolveStartDate([Map<String, dynamic>? answers, DateTime? now]) {
     final choice = (answers ?? state.answers)['start_date'] as String? ??
         'this_monday';
-    final today = istMidnight(nowWall());
+    final today = now ?? istMidnight(nowWall());
 
     switch (choice) {
       case 'start_today':
@@ -629,13 +630,14 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       }
 
       // Generate plan AND schedule to calendar dates via WorkoutScheduleService
-      final startDate = resolveStartDate(a);
+      final joinedOn = istMidnight(nowWall());
+      final startDate = resolveStartDate(a, joinedOn);
       final phase = await WorkoutScheduleService.instance.generateAndSchedule(
         goal: primaryGoal,
         equipment: equipmentAccess,
         daysPerWeek: daysPerWeek,
         startDate: startDate,
-        joinedOn: istMidnight(nowWall()),
+        joinedOn: joinedOn,
         experienceLevel: fitnessExperience,
         phase: 1,
         injuries: injuries, // U4: thread collected injuries (normalized in generateV4)

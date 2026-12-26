@@ -557,6 +557,13 @@ final subscriptionExpiryBannerProvider = NotifierProvider<
 // ── Today's Workout ──────────────────────────────────────────────
 
 class TodayWorkoutNotifier extends Notifier<Map<String, dynamic>?> {
+  /// Every refresh reaches what follows this row, also when today has none before and after: a change of a coming day
+  /// changes the next session (OI-769).
+  @override
+  bool updateShouldNotify(
+          Map<String, dynamic>? previous, Map<String, dynamic>? next) =>
+      true;
+
   @override
   Map<String, dynamic>? build() {
     final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change

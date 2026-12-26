@@ -22,6 +22,7 @@ import 'package:icanbefitter/core/utils/phase_completion.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/home/services/rest_day_line.dart';
 import 'package:icanbefitter/core/services/template_assign_copy.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import '../../repositories/workout_repository.dart';
@@ -142,9 +143,11 @@ class _TrainScreenState extends ConsumerState<TrainScreen>
     // so every branch keyed on `isHolding` below is inert for them.
     final holdStatus = ref.watch(holdStatusProvider);
     // Date-keyed today row: the ONLY way to reach a hold week's workout, since
-    // hold rows sit at week 5+ and `plan.weeks` stops at the phase's 4.
-    final holdTodayDay =
-        holdStatus.isHolding ? workoutDayForDate(nowWall()) : null;
+    // hold rows sit at week 5+ and `plan.weeks` stops at the phase's 4. The same
+    // for a session somebody planned before their plan begins (OI-769).
+    final offPlanToday = holdStatus.isHolding || plan.startsLater
+        ? workoutDayForDate(nowWall())
+        : null;
     // REG-1 (a4e2d9): PRO users get a one-tap regenerate on expiry instead of
     // the free PlanExpiredCard. Watched reactively (H-1) so a mid-session
     // upgrade flips the surface without a manual refresh.
@@ -227,7 +230,7 @@ class _TrainScreenState extends ConsumerState<TrainScreen>
                               context,
                               plan,
                               todayWorkout,
-                              holdDay: holdTodayDay,
+                              offPlanDay: offPlanToday,
                               isHolding: holdStatus.isHolding,
                             ))
                     else if (!(isFutureUngeneratedPhase(selectedWeek) &&

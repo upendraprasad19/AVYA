@@ -6,6 +6,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/phase_progress_reconciler.dart';
+import 'package:icanbefitter/core/services/template_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
@@ -14,6 +16,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/schedule_day_eligibility.dart';
 import 'package:icanbefitter/features/home/services/rest_day_line.dart';
 import 'package:icanbefitter/features/onboarding/providers/onboarding_provider.dart';
+import 'package:icanbefitter/features/train/providers/train_provider.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -112,12 +115,65 @@ void main() {
 
   test('a phase repeated by somebody who joined mid-week pins the session their first week had not', () async {
     await join(9);
+    final pins = service.buildRepeatPinsForAdvance(
+        goal: 'lose_fat', equipment: 'basic_gym', daysPerWeek: 3, experienceLevel: 'beginner', newPhase: 2);
+    expect(pins![0]!.a, [for (final e in row(19)!['exercises'] as List) '${(e as Map)['exercise_name']}'],
+        reason: 'the repeat asks for the Monday session too');
     final names = service.previousPhaseNamesByDay();
     final monday = [
       for (final e in row(19)!['exercises'] as List) '${(e as Map)['exercise_name']}'.toLowerCase(),
     ];
     expect(monday, isNotEmpty);
     expect(names[0]!.a, monday, reason: 'week 3 holds the same exercises as week 1');
+  });
+
+  test('who trains at the weekend before the plan begins has finished no phase; Train shows that day', () async {
+    await join(10);
+    CurrentPlanData train() {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      return c.read(currentPlanProvider);
+    }
+
+    expect(train().startsLater, isTrue);
+    expect(train().todayWorkout, isNull, reason: "Monday's session is not today's");
+    await HiveService.instance.workoutBox.put('tmpl_a', {
+      'id': 'tmpl_a',
+      'type': 'template',
+      'name': 'Mine',
+      'exercises': [
+        {'exercise_name': 'Push Up', 'sets': 3, 'reps': '10'},
+      ],
+    });
+    await TemplateService.instance.assignTemplateToDate('tmpl_a', july(10));
+    expect(row(10)!['workout_name'], 'Mine');
+    expect(service.pastPhaseBlocks(), isEmpty);
+    expect(PhaseProgressReconciler.reconciledPhase(1, service.pastPhaseBlocks().length), isNull);
+    expect(workoutDayForDate(nowWall())!.name, 'MINE');
+    nowIs(12);
+    expect(service.pastPhaseBlocks(), isEmpty, reason: 'nor once the plan runs');
+    expect(train().startsLater, isFalse);
+    expect(train().todayWorkout!.date, july(12));
+  });
+
+  test('a row eight days before the plan is a phase behind it, as before', () async {
+    await join(10);
+    await HiveService.instance.workoutBox.put(
+        'schedule_2032-07-04', {'date': '2032-07-04', 'type': 'workout', 'workout_name': 'Old', 'status': 'completed'});
+    expect(service.pastPhaseBlocks(), hasLength(1));
+  });
+
+  test('the wirings (source): one reading of the joining day, and the next session on both cards', () {
+    String src(String p) => File(p).readAsStringSync();
+    expect(src('lib/features/onboarding/providers/onboarding_provider.dart'), allOf(
+        contains('final joinedOn = istMidnight(nowWall());\n      final startDate = resolveStartDate(a, joinedOn);'),
+        contains('        joinedOn: joinedOn,\n')));
+    expect(src('lib/features/home/screens/home_screen.dart'),
+        contains('nextSession: nextSessionLabel(\n            istMidnight(nowWall()), ref.watch(nextSessionProvider)),'));
+    expect(src('lib/features/train/screens/train/screen.dart'), contains('holdStatus.isHolding || plan.startsLater\n        ? workoutDayForDate(nowWall())'));
+    expect(src('lib/features/train/screens/train/hero_cards.dart'), allOf(
+        contains('if (isHolding || plan.startsLater) {'),
+        contains('starts: plan.startsLater && !isHolding\n                      ? nextSessionLabel(')));
   });
 
   group('the words', () {

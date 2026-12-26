@@ -104,6 +104,27 @@ void main() {
     });
   });
 
+  test('a coming day changed while today has no row: the next session follows', () async {
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    Future<void> put(String name) => HiveService.instance.workoutBox.put(
+        'schedule_${formatDateKey(tomorrow)}', {
+          'date': formatDateKey(tomorrow),
+          'workout_name': name,
+          'type': 'workout',
+          'status': 'planned',
+          'exercises': threeExercises(),
+        });
+    await put('Full Body A');
+    final c = newContainer();
+    expect(c.read(aiInsightProvider), contains('Full Body A'));
+    expect(c.read(nextSessionProvider)!.name, 'Full Body A');
+    await put('Full Body B');
+    c.invalidate(todayWorkoutProvider);
+    expect(c.read(nextSessionProvider)!.name, 'Full Body B',
+        reason: 'no row before and after is still a refresh');
+    expect(c.read(aiInsightProvider), contains('Full Body B'));
+  });
+
   group('the sentences', () {
     test('planned workout', () async {
       await putToday({
@@ -184,6 +205,14 @@ void main() {
       });
       expect(newContainer().read(aiInsightProvider),
           'No workout planned for today.');
+    });
+
+    test('no row, for somebody who has trained: no rest was earned today',
+        () async {
+      await HiveService.instance.workoutBox.put('wlog_2026-01-05',
+          {'type': 'workout_log', 'date': '2026-01-05'});
+      expect(newContainer().read(aiInsightProvider),
+          'No workout scheduled for today. A good day for active recovery!');
     });
 
     test('no row', () async {

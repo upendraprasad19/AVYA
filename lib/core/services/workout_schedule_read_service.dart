@@ -1932,8 +1932,20 @@ class WorkoutScheduleReadService {
   /// (≤~200 keys typical). Used by the week selector (display) and
   /// `PhaseProgressReconciler` (current_phase invariant) — single bucketing
   /// SoT, no drift. Fix 2026-06-02 (two-Phase-1 bug).
-  List<PastPhaseBlock> pastPhaseBlocks() =>
-      bucketPastRows(_scheduleRowsBefore(getPlanStartDate()));
+  ///
+  /// Rows of the last seven days before the plan alone are no phase: a new
+  /// user whose plan begins next Monday can train at the weekend with a
+  /// template or the coach (OI-769). The reconciler would raise their phase
+  /// for good.
+  List<PastPhaseBlock> pastPhaseBlocks() {
+    final start = getPlanStartDate();
+    final rows = _scheduleRowsBefore(start);
+    if (start != null) {
+      final weekBefore = DateTime(start.year, start.month, start.day - 7);
+      if (rows.every((r) => !r.$1.isBefore(weekBefore))) return const [];
+    }
+    return bucketPastRows(rows);
+  }
 
   /// Every `schedule_*` row, clipped to those strictly before [cutoff] when it
   /// is non-null. ONE walk, shared by [pastPhaseBlocks] and
