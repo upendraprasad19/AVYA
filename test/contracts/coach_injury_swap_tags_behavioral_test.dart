@@ -106,6 +106,56 @@ void main() {
     expect([for (final u in p.unplaced) u.exerciseName], ['Good Morning']);
   });
 
+  test('the best one of several: what the plan may give this level, then the same movement, then the curated list', () async {
+    await HiveService.instance.userBox.put('profile', <String, dynamic>{'equipment_access': 'full_gym', 'experience_level': 'beginner'});
+    Map<String, dynamic> push(String name, {List<String>? levels, String pattern = 'horizontal_push', String discipline = 'strength'}) => {
+          ..._row(name, 'triceps'),
+          'category': 'push',
+          'movement_pattern': [pattern],
+          'core_levels': levels ?? ['beginner'],
+          'discipline': discipline,
+        };
+    Future<String?> pick(List<Map<String, dynamic>> rows) async {
+      await HiveService.instance.exerciseBox.clear();
+      await library([
+        {...push('Bench'), 'injury_contraindications': ['shoulder']},
+        ...rows,
+      ]);
+      await day(['Bench']);
+      return (await plan('shoulder')).swaps.singleOrNull?.toName;
+    }
+
+    final curated = push('Floor Press'); // the fourth name in the order of the box
+    final other = push('Close Push');
+    final elsewhere = push('Arm Move', pattern: 'elbow_extension');
+    final tooHard = push('Advanced Push', levels: ['advanced']);
+    expect(await pick([curated, other, elsewhere, tooHard]), 'Floor Press');
+    expect(await pick([other, elsewhere, tooHard]), 'Close Push');
+    expect(await pick([elsewhere, tooHard]), 'Arm Move');
+    expect(await pick([tooHard]), 'Advanced Push', reason: 'a last resort, not refused');
+    expect(await pick([push('A Clean', discipline: 'olympic'), push('A Lever', discipline: 'calisthenics_skill'), push('A Jump', discipline: 'plyometric')]), isNull);
+  });
+
+  test('a planned exercise whose id the library no longer has is judged by the row of its name', () async {
+    await library([
+      {..._row('E500', 'quads', ['lower_back']), 'name': 'Front Squat'},
+      _row('Leg Extension', 'quads'),
+    ]);
+    await HiveService.instance.workoutBox.put('schedule_$today', {
+      'date': today,
+      'type': 'workout',
+      'status': 'planned',
+      'exercises': [{'exercise_id': 'E001_old', 'exercise_name': 'Front Squat', 'category': 'legs'}],
+    });
+    expect([for (final s in (await plan('lower_back')).swaps) s.toName], ['Leg Extension']);
+  });
+
+  test('a tag counts however it is written', () {
+    expect(InjuryVocab.isContraindicated({'injury_contraindications': ['Lower_Back']}, ['lower_back']), isTrue);
+    expect(InjuryVocab.isContraindicated({'injury_contraindications': ['lower_back']}, ['LOWER_BACK']), isTrue);
+    expect(InjuryVocab.isContraindicated({'injury_contraindications': 'knee'}, ['knee']), isFalse, reason: 'not a list');
+  });
+
   test('the shipped library: for every part, what is unsafe leaves the day and nothing unsafe comes in', () async {
     final rows = (jsonDecode(File('assets/data/exercise_library.json').readAsStringSync()) as List).cast<Map<String, dynamic>>();
     await library(rows);
@@ -127,6 +177,7 @@ void main() {
       final p = await plan(part);
       swapped += p.swaps.length;
       expect([for (final s in p.swaps) if (unsafe(byId[s.toId]!)) '$part: ${s.toName}'], isEmpty);
+      expect([for (final s in p.swaps) if (const {'olympic', 'calisthenics_skill', 'plyometric'}.contains(byId[s.toId]!['discipline'])) s.toName], isEmpty);
       final gone = {for (final s in p.swaps) s.fromName, for (final u in p.unplaced) u.exerciseName};
       expect([for (final r in planned) if (unsafe(r) && !gone.contains(r['name'])) '$part: ${r['name']}'], isEmpty, reason: 'stays in the plan unnamed');
     }

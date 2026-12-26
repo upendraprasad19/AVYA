@@ -9322,6 +9322,6 @@ but the fallback should stay as the safety net it already is).
 
 **Done when.** `_findSubstitute` skips any candidate whose `injury_contraindications` contains a canonical token for the injury (`InjuryVocab.normalize` of the body part, with the muscle test kept as a second filter). A behavioural test builds a library where the first muscle-safe candidate is tagged for the injury and asserts the planner returns the next untagged row, plus a positive control with no tag. The Edge Function tool's own description of what it swaps is checked for the same claim. Mutation: remove the tag check and the test reddens.
 
-**Equipment check (noted here 2026-11-28): done.** The planner now filters its candidates by equipment and names what it cannot replace (diagnose 81a2dd). The injury-tag defect above is unchanged and still open.
+**Equipment check (noted here 2026-11-28): done.** The planner now filters its candidates by equipment and names what it cannot replace (diagnose 81a2dd). The injury-tag defect above was still open then.
 
-**Closed (2026-12-26).** The planner applies the plan's own rule to what leaves the day and to every substitute. The replay above holds: lower back gave Front Squat. A tagged exercise that names no muscle of the part leaves the day too.
+**Closed (2026-12-26).** The planner applies the plan's own rule to what leaves the day and to every substitute. The replay above holds: lower back gave Front Squat. A tagged exercise that names no muscle of the part leaves the day too. The substitute is no longer the first row that fits but the best one by the plan's own preferences, and never a community copy.

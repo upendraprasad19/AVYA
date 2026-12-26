@@ -11859,8 +11859,8 @@ concepts:
         semantic: filter
         fields_read: [id, type, name, name_aliases, source, equipment_needed]
         notes: |
-          A customBox reader shared by the swap write, InjurySwapPlanner's
-          equipment check and the coach's two swap cards. Matches by id, Hive
+          A customBox reader shared by the swap write and the coach's two swap
+          cards. Matches by id, Hive
           key or name, and returns a row stored with no id value with its key
           as the id (the first create sheet, cloud restores). Since OI-538
           Landing 3d-ii (d7a3e9) targetRow is resolveCoachExercise: the three
@@ -13986,7 +13986,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/repositories/exercise_repository.dart
-        line_range: 444-454
+        line_range: 500-504
         method: queryV4 injury match
         semantic: flag-check
         fields_read: [injury_contraindications]
@@ -16101,7 +16101,7 @@ concepts:
       - file: lib/features/ai_coach/services/injury_swap_planner.dart
         method: _findSubstitute
         semantic: hard-filter
-        notes: the one caller of the swap write where the APP picks the exercise. canOfferInPicker on the row the write would use (SwapService.ownCustomRow); what it cannot replace is returned as `unplaced` and named in the preview. The swap write itself has no equipment check (founder 2026-11-28)
+        notes: the one caller of the swap write where the APP picks the exercise. canOfferInPicker on a row of the app's own library (a community copy is never offered, OI-403); what it cannot replace is returned as `unplaced` and named in the preview. The swap write itself has no equipment check (founder 2026-11-28)
       - file: lib/shared/repositories/picker_rows.dart
         method: PickerRows.arrange (the swap sheet, the mid-workout picker, the template builder and the coach's swap list)
         semantic: ordering

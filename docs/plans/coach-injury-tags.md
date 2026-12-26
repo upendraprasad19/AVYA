@@ -1,6 +1,6 @@
 # The coach's injury swap reads the library's injury tags (OI-403)
 
-Execution mode: inline. Blast radius: platform (the plan engine's file is touched, without a change of behaviour). App code only: no Edge Function, no migration, no change of `plan_generator.dart`.
+Execution mode: inline. Blast radius: platform (the plan engine's file is touched, without a change of behaviour). App code and one sentence of a coach tool's text (live with the next deploy of `ai-proxy`, which needs its own go). No migration, no change of `plan_generator.dart`.
 
 ## 1. What is wrong
 
@@ -17,19 +17,34 @@ In the planner:
 
 - The injury is `InjuryVocab.coachPartToken(bodyPart)`, the token the same card saves to the profile (chest and upper back: shoulder; quad: knee; calf: ankle).
 - **Out of the plan** goes a planned exercise that loads the part (as before) **or is tagged for it**. The library row decides when there is one.
-- **A substitute** loads the part no more than before **and is tagged neither for this injury nor for one already in the profile**. An injury already in the profile swaps nothing by itself: the plan was built around it, or the user put the exercise there.
+- **A substitute** loads none of the part's muscles (as before) **and is tagged neither for this injury nor for one already in the profile**. An injury already in the profile swaps nothing by itself: the plan was built around it, or the user put the exercise there.
 - Nothing safe left: the exercise is named on the card as before ("No substitute found for these. They stay in your plan").
 
-An own exercise and a community copy carry no tags. They are judged by their muscles, as before: nobody has said they are unsafe, and the user chose them.
+A planned row whose id the library no longer has is judged by the library row of its name. A planned own exercise carries no tags and is judged by its muscles, as before: the user chose it.
+
+**Which substitute.** The first row of the box won: a Bench Press became whatever stood first, and 27 of 100 substitutes were rows the plan would never pick (review 1: Front Lever Hold, Pistol Squat, Power Clean). Now the candidates are ranked by rules the app already has:
+
+1. never a skill, an olympic lift or a jump, and never a community copy: it carries no tags, so nothing says it is safe;
+2. first a core row for the user's level (`CoreListSelector.isCoreAtOrEasier`), then the rest of the library;
+3. among those the same movement as the exercise that leaves;
+4. among those the substitutes curated for the injury (`InjurySubstitutes`), then the library's order.
 
 ## 3. What it costs
 
-Substitutes left in the whole library, worst cases: 6 of 32 full-body rows and 20 of 112 core rows for a lower back, 24 of 217 push rows for a chest. No part and category is left with none. For somebody with bodyweight only, six pairs have none (push for a shoulder; full body for shoulder, wrist, lower back, upper back and chest) and some have one; those exercises are named on the card.
+Rows left by muscles and tags in the whole library, among the smallest: 4 of 32 full-body rows for an upper back, 6 of 32 for a lower back, 16 of 217 push rows for a shoulder, 20 of 112 core rows for a lower back. No part and category is left with none. For somebody with bodyweight only, six pairs have none (push for a shoulder; full body for shoulder, wrist, lower back, upper back and chest) and some have one; those exercises are named on the card. Measured over the 136 beginner rows, one at a time: with a gym nothing is left without a substitute; with dumbbells one to three rows for shoulder, wrist, upper back and chest; with bodyweight 27 push rows for a shoulder and one to three for wrist, upper back and chest.
+
+Chest and upper back are saved as `shoulder`, which tags 339 of 872 rows, so more of a day leaves for them than for the other parts: review 1 counted, over 24 plans, 20 of 96 days for an upper back and 10 of 96 for a chest where four of five exercises go (0 before). The plans made after the injury is saved do the same, and the card lists every exchange before the user confirms.
 
 ## 4. Not changed
 
-The card's words, the tool's text (`modifyWorkoutForInjury.ts`: "swaps exercises that load the affected body part for safe substitutes"), the equipment rule, one name per day, the travel workout (it goes through the generator and already read the injuries).
+The card's words, the equipment rule, one name per day, the travel workout (it goes through the generator and already read the injuries).
 
-## 5. Tests
+## 5. The coach's sentence
 
-`test/contracts/coach_injury_swap_tags_behavioral_test.dart`, six, the last over the shipped library for all 13 parts. Breaks run, all red: the substitute's tags not read; the planned row's tags not read; the profile not read; the profile's injuries swapping by themselves; a part without a token of its own.
+`modifyWorkoutForInjury.ts` said that exercises "that load the affected body part" are swapped. It now adds "and those marked unsafe for that injury". The old words stay behind the switch of the parity texts (`parity_text_legacy.ts`).
+
+## 6. Tests
+
+`test/contracts/coach_injury_swap_tags_behavioral_test.dart`, nine: the tags of the planned row and of the substitute, the parts without a token, the profile, nothing safe left, the ranking, a planned row found by its name, the rule's letters, and the shipped library for all 13 parts. `exercise_name_unique_in_day_behavioral_test.dart`: a community copy is never offered. Deno: the pair of texts.
+
+Breaks run by the author in the first version, all red: the substitute's tags not read; the planned row's tags not read; the profile not read; the profile's injuries swapping by themselves; a part without a token of its own. For the ranking they are in the diagnosis.

@@ -12,9 +12,10 @@ sot_registry_entry: exercise_injury_tags
 writers:
   - { file: assets/data/exercise_library.json, method: "injury_contraindications of each row", line: 1 }
 readers:
-  - { file: lib/features/ai_coach/services/injury_swap_planner.dart, method_or_widget: "InjurySwapPlanner.plan, _findSubstitute", line: 74 }
+  - { file: lib/features/ai_coach/services/injury_swap_planner.dart, method_or_widget: "InjurySwapPlanner.plan (planned row)", line: 126 }
+  - { file: lib/features/ai_coach/services/injury_swap_planner.dart, method_or_widget: "_findSubstitute", line: 298 }
   - { file: lib/shared/repositories/plan_engine/exercise_selector.dart, method_or_widget: "_isContraindicated", line: 1027 }
-  - { file: lib/shared/repositories/exercise_repository.dart, method_or_widget: "queryV4", line: 500 }
+  - { file: lib/shared/repositories/exercise_repository.dart, method_or_widget: "queryV4", line: 502 }
 hive_key_prefix: "exerciseBox (library id), schedule_, profile"
 hive_key_formula: "unchanged"
 sync_methods: []
@@ -32,7 +33,7 @@ telemetry_op_types: none.
 forbidden_patterns_checked: >
   No second copy of the rule: two old copies were folded into one function. plan_generator.dart is untouched.
 proposed_fix: >
-  InjuryVocab.isContraindicated is the one rule; the planner uses it for what leaves the plan (the part's token) and for a substitute (the token and the injuries in the profile).
+  InjuryVocab.isContraindicated is the one rule; the planner uses it for what leaves the plan (the part's token) and for a substitute (the token and the injuries in the profile). The substitute is the best row by the plan's own preferences (core list for the level, same movement, curated list), from the app's own library only.
 regression_test_planned: >
   test/contracts/coach_injury_swap_tags_behavioral_test.dart
 touched_layers_checked:
@@ -41,7 +42,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "none." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "none." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "none." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "the tool's text stays true: what loads the part goes out, for safe substitutes." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "the tool's sentence names the marked exercises too; live with the next ai-proxy deploy, which needs its own go." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "none." }
@@ -55,3 +56,5 @@ impact_analysis: >
 # The coach's injury swap ignored the injury tags
 
 See the front matter and `docs/plans/coach-injury-tags.md`.
+
+Breaks of the ranking, each run alone in a copy, all red (one or two tests): skills allowed, jumps allowed, the level ignored, the movement ignored, the movement before the level, the curated list ignored, a community copy offered, no look-up by name, the last of equals instead of the first. The unbroken copy: 50 green.

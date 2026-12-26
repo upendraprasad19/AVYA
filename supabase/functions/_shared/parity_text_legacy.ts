@@ -106,6 +106,8 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
   "getFormCues.description":
     "Returns coaching cues, common mistakes, instructions, target muscles, difficulty level, and logging type for a named exercise. Call when the user asks how to do an exercise, requests a form check, asks 'what should I focus on for X', or asks about technique, breathing, or mistakes to avoid. When matched_via is 'partial' or 'alias', tell the user which exercise's cues you are giving (exercise_name).",
   // OI-600: the severity text before the fix (it promised three behaviours).
+  "modifyWorkoutForInjury.description":
+    "swaps exercises that load the affected body part for safe substitutes",
   "modifyWorkoutForInjury.severity":
     "mild = work around it (avoid heavy direct loading); moderate = swap most affected exercises; severe = drop direct loading entirely + recommend rest.",
   "getFormCues.exercise_name":
