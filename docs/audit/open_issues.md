@@ -4305,34 +4305,6 @@ on which fields are non-zero.
 `workout_log_exercises` showing the same `reps_completed == duration_seconds` duplication shape for
 an account that logged before 2026-09-28.
 
-## OI-266 — _resolveLoggingType never consults customBox/user_custom_exercises for a custom exercise's own logging_type — data-shape fallback can misclassify e.g. a custom weighted_bodyweight exercise as weight_reps
-
-- **Status**: OPEN
-- **Blocked on**: none — fixable any time by whoever's own batch next touches `_resolveLoggingType` or the custom-exercise creation path
-- **Verified**: never
-- **Identified**: 2026-09-28 · filed via mint_oi.sh from branch `reps-secs-invalidation-fixes`, surfaced by the B-pass on diagnose `e8f95e`'s fix (`docs/reviews/b6f1837bf486-review.md` P1 — same missing-filing gap as OI-265; see that OI's note)
-
-`WorkoutWriteService._resolveLoggingType` (`workout_write_service.dart`) resolves a custom
-exercise's `logging_type` purely from data-shape inference (`hasDur`/`hasWeight` on the logged
-sets) — it never consults `HiveService.instance.customBox`/`user_custom_exercises`, where the
-exercise's OWN `logging_type` was already stamped at creation time (confirmed live during the
-e8f95e investigation: `user_custom_exercises.logging_type = "bodyweight_reps"` for the founder's
-"Single Leg Front Lever" exercise, never read here). For bug e8f95e itself this didn't matter — once
-the duration-controller leak stops, the data-shape fallback resolves correctly on its own
-(`hasDur` becomes `false`). But data-shape inference is structurally unable to distinguish some
-type pairs: a custom `weighted_bodyweight` exercise (added weight + reps) has `hasWeight=true` just
-like `weight_reps`, so it would resolve to the wrong type even with a perfectly clean input — no
-duration-controller leak required.
-
-**Fix, when picked up:** in `_resolveLoggingType`, look up the exercise's own `logging_type` from
-`customBox`/`user_custom_exercises` FIRST (mirroring how the seeded library lookup already takes
-priority over data-shape inference), falling back to data-shape inference only when the exercise is
-in neither the seeded library nor `customBox` (a shape that should be rare/impossible in practice,
-but the fallback should stay as the safety net it already is).
-
-**Reopen when:** picked up as a dedicated fix, or resurfaced by a founder report of a custom
-`weighted_bodyweight` (or similarly data-shape-ambiguous) exercise logging with the wrong type.
-
 ## OI-267 — weeklyReportDataProvider has no write-time invalidation across weight/meal/workout logs (3 domains, 15+ raw call sites) — only day-rollover invalidation was added; the sparkline can still show a just-logged entry's absence until the next unrelated rebuild
 
 - **Status**: OPEN

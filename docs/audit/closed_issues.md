@@ -9109,3 +9109,31 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Fix**: changed on 2026-12-24 (`docs/plans/shorter-feature-rules.md`): shortening the text saved 6%, so the rules load BY TOPIC from `<folder>/.claude/rules/<topic>.md`, words unchanged, except names that were false (listed in the plan).
 - **Done**: `lib/core/services` (PR 649), `nutrition`, `ai_coach`, `home` (PR 651). Measured and left whole: `supabase/migrations`, `auth`, `onboarding`, `wardroom`, `admin`, `lib`. `supabase/functions`, `profile`, `train`, `plan_engine` (branch `last-rules-by-topic`), the last of the eleven. Ledger `docs/audit/shorter-feature-rules.closure.yaml`.
 - **Tier**: L (rule files); no app code.
+
+## OI-266 — _resolveLoggingType never consults customBox/user_custom_exercises for a custom exercise's own logging_type — data-shape fallback can misclassify e.g. a custom weighted_bodyweight exercise as weight_reps
+
+- **Status**: CLOSED (2026-12-26, branch `one-type-per-exercise`, diagnose `b41e9d`): `WorkoutWriteService.loggingTypeOf` asks the library, then the own exercise, before a log looks at the shape of its numbers. Test: `test/contracts/exercise_type_one_answer_behavioral_test.dart`.
+- **Blocked on**: none — fixable any time by whoever's own batch next touches `_resolveLoggingType` or the custom-exercise creation path
+- **Verified**: 2026-12-26
+- **Identified**: 2026-09-28 · filed via mint_oi.sh from branch `reps-secs-invalidation-fixes`, surfaced by the B-pass on diagnose `e8f95e`'s fix (`docs/reviews/b6f1837bf486-review.md` P1 — same missing-filing gap as OI-265; see that OI's note)
+
+`WorkoutWriteService._resolveLoggingType` (`workout_write_service.dart`) resolves a custom
+exercise's `logging_type` purely from data-shape inference (`hasDur`/`hasWeight` on the logged
+sets) — it never consults `HiveService.instance.customBox`/`user_custom_exercises`, where the
+exercise's OWN `logging_type` was already stamped at creation time (confirmed live during the
+e8f95e investigation: `user_custom_exercises.logging_type = "bodyweight_reps"` for the founder's
+"Single Leg Front Lever" exercise, never read here). For bug e8f95e itself this didn't matter — once
+the duration-controller leak stops, the data-shape fallback resolves correctly on its own
+(`hasDur` becomes `false`). But data-shape inference is structurally unable to distinguish some
+type pairs: a custom `weighted_bodyweight` exercise (added weight + reps) has `hasWeight=true` just
+like `weight_reps`, so it would resolve to the wrong type even with a perfectly clean input — no
+duration-controller leak required.
+
+**Fix, when picked up:** in `_resolveLoggingType`, look up the exercise's own `logging_type` from
+`customBox`/`user_custom_exercises` FIRST (mirroring how the seeded library lookup already takes
+priority over data-shape inference), falling back to data-shape inference only when the exercise is
+in neither the seeded library nor `customBox` (a shape that should be rare/impossible in practice,
+but the fallback should stay as the safety net it already is).
+
+**Reopen when:** picked up as a dedicated fix, or resurfaced by a founder report of a custom
+`weighted_bodyweight` (or similarly data-shape-ambiguous) exercise logging with the wrong type.

@@ -415,9 +415,8 @@ class WorkoutWriteService {
   /// The bundled library's logging type for [exerciseName], or null when the
   /// library does not know the name (or its row carries no type, or the box
   /// is not open): the first row whose trimmed name matches, case ignored.
-  /// The first step of [_resolveLoggingType], public so the coach's doors ask
-  /// the SAME question before a write (OI-693: `logSetTypeFieldError`). It
-  /// reads `exerciseBox` only, never the custom box.
+  /// The first step of [loggingTypeOf]. It reads `exerciseBox` only, never the
+  /// custom box.
   static String? libraryLoggingTypeOf(String exerciseName) {
     // Tolerate a missing / uninitialized exerciseBox: unknown, never a throw.
     try {
@@ -439,15 +438,43 @@ class WorkoutWriteService {
     return null;
   }
 
+  /// The type the user gave their own exercise named [exerciseName], or null:
+  /// the first row the pickers would show (`isCustomExerciseRow`) whose name
+  /// matches, compared as [libraryLoggingTypeOf] compares.
+  static String? _ownLoggingTypeOf(String exerciseName) {
+    try {
+      final box = HiveService.instance.customBox;
+      final asked = exerciseNameKey(exerciseName);
+      for (final k in box.keys) {
+        final v = box.get(k);
+        if (v is! Map || !ExerciseRepository.isCustomExerciseRow(k, v)) continue;
+        final name = v['name'];
+        if (name is! String || exerciseNameKey(name) != asked) continue;
+        final lt = v['logging_type'];
+        if (lt is String && lt.isNotEmpty) return lt;
+      }
+    } catch (_) {
+      // No user session / box closed: no own exercises.
+    }
+    return null;
+  }
+
+  /// What type [exerciseName] IS (OI-759, OI-266), or null when nobody knows
+  /// the name: the library's, else the user's own exercise's. The one answer
+  /// for a log, a template's row and the coach's doors. Whatever a row or a
+  /// caller says beside it is only asked after it.
+  static String? loggingTypeOf(String exerciseName) =>
+      libraryLoggingTypeOf(exerciseName) ?? _ownLoggingTypeOf(exerciseName);
+
   /// The logging type a log of [exerciseName] on [date]'s IST day will be
-  /// judged by before a coach write: the library's ([libraryLoggingTypeOf]),
+  /// judged by before a coach write: the exercise's own ([loggingTypeOf]),
   /// else the `logging_type` of the row that day already holds for the name,
   /// else null (nothing knows the name yet). [logExercise] resolves the type
   /// over the stored and the incoming sets and re-shapes ALL of them by it,
   /// so a coach door must not add a set of another shape to a stored row.
   static String? knownLoggingTypeOf(String exerciseName, DateTime date) {
-    final library = libraryLoggingTypeOf(exerciseName);
-    if (library != null) return library;
+    final known = loggingTypeOf(exerciseName);
+    if (known != null) return known;
     try {
       final row =
           HiveService.instance.workoutBox.get(exlogKey(date, exerciseName));
@@ -469,16 +496,17 @@ class WorkoutWriteService {
   /// corrupt (swap-state retention, controller bleed) and the library
   /// is the canonical truth.
   ///
-  /// Custom exercises (not in the library) fall back to data-shape
-  /// inference — same logic the old `_inferLoggingType` used.
+  /// An own exercise has the type its owner gave it (OI-266: a weighted
+  /// bodyweight set looks like any weight set). Data-shape inference is left
+  /// for a name neither knows, e.g. an own exercise deleted since.
   String _resolveLoggingType(
     String exerciseName,
     List<ExerciseSet> sets, {
     String? hint,
     String? storedType,
   }) {
-    final libraryType = libraryLoggingTypeOf(exerciseName);
-    if (libraryType != null) return libraryType;
+    final known = loggingTypeOf(exerciseName);
+    if (known != null) return known;
 
     // OI-389 U3: the slot the user filled, then the row already stored —
     // cardio / distance only. A data-shape guess cannot tell a custom cardio
@@ -486,7 +514,7 @@ class WorkoutWriteService {
     if (hint == 'cardio' || hint == 'distance') return hint!;
     if (storedType == 'cardio' || storedType == 'distance') return storedType!;
 
-    // Data-shape inference (custom exercise path).
+    // Data-shape inference (a name nobody knows).
     final hasDur = sets.any((s) => s.durationSec != null && s.durationSec! > 0);
     final hasWeight = sets.any((s) => s.weightKg > 0);
     if (hasDur && !hasWeight) return 'timed';

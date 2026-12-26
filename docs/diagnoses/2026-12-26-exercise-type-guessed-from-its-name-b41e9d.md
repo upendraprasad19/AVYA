@@ -1,0 +1,58 @@
+---
+bug_id: b41e9d
+date: 2026-12-26
+batch: one-type-per-exercise
+tier: l_fix
+status: fixed
+blast_radius: platform
+symptom: >
+  Found by a review, not reported. In a template the coach made, Train asks a Cable Crunch for minutes and km and a push-up for a weight; a plank planned for 45 seconds shows the number from its reps. An own exercise of the type weighted_bodyweight is logged as weight_reps.
+concept: What type an exercise is (OI-759, OI-266), for a template's row, a log and the coach's doors.
+sot_registry_entry: workout_templates
+writers:
+  - { file: lib/features/train/repositories/workout_repository.dart, method: "createTemplate through plannedTemplateRows: rows without logging_type, seconds as time_secs", line: 1532 }
+  - { file: lib/core/services/template_service.dart, method: "_normalizeExercises / _resolveLoggingType: exerciseBox.get(name) in a box keyed by id, then a guess from the name", line: 375 }
+  - { file: lib/core/services/workout_write_service.dart, method: "logExercise / _resolveLoggingType: the library, then the shape of the numbers", line: 474 }
+readers:
+  - { file: lib/features/train/providers/train_provider.dart, method_or_widget: "_parseExerciseMaps and parseTimedDurationSecs: what Train asks for and shows", line: 543 }
+  - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method_or_widget: "_executeLogSet through knownLoggingTypeOf", line: 458 }
+hive_key_prefix: schedule_
+hive_key_formula: "schedule_<IST date>, exercises[].logging_type and reps; tmpl_<uuid>; exlog_<IST date>_<name>: all unchanged"
+sync_methods: [_syncWorkoutTemplates, _syncExerciseLogs]
+restore_methods: [_restoreWorkoutTemplates]
+cloud_table: template_exercises
+cloud_columns: [exercise_name, logging_type, prescribed_reps]
+contract_test_path: test/contracts/exercise_type_one_answer_behavioral_test.dart
+related_bugs: [e7240a, e8f95e, 9b1e7a]
+recurrence: >
+  The type of an exercise decided in several places is an old source of faults: 9b1e7a (a swap kept the type of the exercise before), e8f95e (a leaked duration turned reps into a hold; its review named OI-266), e7240a (cardio's minutes cleared). Each mended its own place. This gives the question one function.
+ist_handling: "unchanged: the day's keys come from istDateStr."
+cross_account_guard: "unchanged: the own exercises are read from the open user's box; no session means none."
+provider_invalidations: none.
+telemetry_op_types: unchanged.
+forbidden_patterns_checked: >
+  No guess from a name is left in template_service.dart. No writer of time_secs is left in lib/. No key, no box and no cloud column changes. plan_generator.dart is untouched.
+proposed_fix: >
+  WorkoutWriteService.loggingTypeOf (the library by name, else the own exercise) asked first by the log, the coach's doors and a template's row; the coach's template stores the type and plans a time in the words of reps.
+regression_test_planned: >
+  test/contracts/exercise_type_one_answer_behavioral_test.dart over the real library. Breaks: see the end of this file.
+touched_layers_checked:
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "workout_write_service.dart, template_service.dart, workout_repository.dart; dart analyze without an error or a warning." }
+  - { tier: 2, name: hive_local_state, status: verified, evidence: "the test reads the stored template, the day's row and the log from Hive." }
+  - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no column changes." }
+  - { tier: 4, name: postgres_data, status: not_applicable, evidence: "rows of test accounts stay; a template heals when it is put on a day." }
+  - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "no server code changes." }
+  - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none involved." }
+  - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table is read or written in a new way." }
+  - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }
+  - { tier: 10, name: secrets, status: not_applicable, evidence: "no secret involved." }
+  - { tier: 11, name: external_services, status: not_applicable, evidence: "none involved." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "read: the coach's tool sends names, reps and seconds; the push sends logging_type and prescribed_reps, the two fields the restore reads back." }
+impact_analysis: >
+  Whoever trains a template of the coach: 399 of 872 exercises were asked for the wrong thing. Own exercises: the log now has the owner's type; numbers the type does not hold are cleared as for a library exercise.
+---
+
+# The type of an exercise was guessed from its name
+
+See the front matter and `docs/plans/one-type-per-exercise.md`.

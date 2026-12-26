@@ -1562,10 +1562,16 @@ class WorkoutRepository {
           'reps': ex['reps']?.toString() ?? '10',
           'rest_seconds': (ex['restSeconds'] as num?)?.toInt() ?? 60,
         };
-        final dur = (ex['durationSeconds'] as num?)?.toInt();
-        if (dur != null && dur > 0) {
-          mapped['time_secs'] = dur;
-          mapped['logging_type'] = 'timed';
+        // The type of the row the exercise was resolved to (OI-759): the
+        // cloud's copy of a template would say `weight_reps` for none.
+        final dur = (ex['durationSeconds'] as num?)?.toInt() ?? 0;
+        final type = ex['loggingType'] as String? ?? (dur > 0 ? 'timed' : null);
+        if (type != null) mapped['logging_type'] = type;
+        // A time is planned in the words of `reps`, as the library plans one:
+        // the only field every reader and the cloud's copy have.
+        if (dur > 0 && type == 'timed') mapped['reps'] = '$dur sec';
+        if (dur > 0 && type == 'cardio') {
+          mapped['reps'] = dur % 60 == 0 ? '${dur ~/ 60} min' : '$dur sec';
         }
         exercises.add(mapped);
       }
@@ -1591,7 +1597,7 @@ class WorkoutRepository {
   /// (`SwapService.coachExerciseById`: a real id always wins), then
   /// `exerciseName` as a name, then `exerciseId` as a name
   /// (`SwapService.coachExerciseByName`): the typed name wins over a library
-  /// name put in the id field. An exercise [plannedTemplateRows] would skip
+  /// name put in the id field. `loggingType` becomes that row's type. An exercise [plannedTemplateRows] would skip
   /// (an empty id or name) is left as it is. Throws
   /// [CreateTemplateException] `unknown_exercise` for the first that resolves
   /// to nothing. The name keys are computed once per call.
@@ -1650,8 +1656,10 @@ class WorkoutRepository {
     }
     final id = row['id']?.toString() ?? '';
     final name = row['name']?.toString() ?? '';
+    final type = row['logging_type'];
     return {
       ...ex,
+      'loggingType': type is String && type.isNotEmpty ? type : null,
       'exerciseId': id.isEmpty ? exerciseId : id,
       'exerciseName': name.trim().isEmpty ? exerciseName : name,
     };

@@ -2598,3 +2598,10 @@ added, false of the flip being performed.
 - **Root-cause shape:** the phone's store takes any string, the database does not, and nothing stands between the two. Each time only the sender that failed was mended.
 - **Fix pattern:** clean at the DOOR where the text is stored (`pgSafeText`, `pgSafeRow`), before a key, an id, a lock or a "taken?" check sees it. Not at the push: where a key is made of the name, a cloud name that differs from the phone's comes back as a second row. Trim AFTER the cleaning. Clean inside the key rules too, so a reader that asks with the typed text finds the stored row. Cut with `cutText`.
 - **Test:** for each door a text with both kinds of character: the stored row, its key, a second save under the clean name; a clean name in another script stays the same object. `test/contracts/names_safe_to_send_behavioral_test.dart`.
+
+### 2.212 A look-up that can never hit is hidden by the guess behind it (NEW 2026-12-26, OI-759, diagnose `b41e9d`, plan `docs/plans/one-type-per-exercise.md`)
+
+- **Telltale:** a value is right for some names and absurd for others: a Cable Crunch asked for minutes and km. The code looks careful: it asks the library, then the own rows, then falls back.
+- **Root-cause shape:** the first step asks a box by NAME that is keyed by ID, so it answers nothing for every input, and a `contains()` guess from the name ("c-run-ch", "Barbell Row") takes over without a word.
+- **Fix pattern:** one function for the question, asked by every writer; behind it what the row itself says, then a neutral default. No guess from a name.
+- **Test:** the REAL bundled data through the real writer, every row of it: a fixture with the reader's own key hides the miss. `test/contracts/exercise_type_one_answer_behavioral_test.dart`.
