@@ -21,7 +21,7 @@ The same happens by turns to a name the app does not know (told to the coach in 
 
 ## 3. The change
 
-1. **A mark compares within a unit.** A row is a record when it beats the earlier rows in ITS unit (`prFlagsOf`). A mark never depends on what is logged later in another unit: receipts, the PR count and the cloud's `is_pr` stay as they were.
+1. **A mark compares within a unit.** A row is a record when it beats the earlier rows in ITS unit (`prFlagsOf`). A mark never depends on what is logged later in another unit: receipts, the PR count and the cloud's `is_pr` stay as they were. (Cardio keeps its own rule: the first km turn all its rows to km, OI-389.)
 2. **The PR list and the chart show one unit per exercise: that of its latest dated row with a value** (`exercisePrUnitOf`, `exercisePrRowsOf`). Two units on that day, or only rows without a day: the first by name, so the order of the rows never decides.
 3. The server's port: each log keeps its own value and unit; the best of a list is in its latest unit (`bestOf` through `prUnitOf`).
 4. The coach's history tool counts a rise in weight only between sessions with a load, and both tools tell the coach when the sessions are in different units (`mixedUnitsNote`).
@@ -36,13 +36,15 @@ The same happens by turns to a name the app does not know (told to the coach in 
 | The exercise's type in the library instead of the latest row's | The server does not have own exercises' types beside the logs, and a deleted own exercise has none |
 | The unit most rows have | After a change the new unit would count only after as many workouts as before |
 
-**What this does not do.** No stored row changes. For dips by turns the PR card shows kilos after a day with the belt and reps after a day without. A row the coach logs for a day to come holds the list's unit until that day. The first row in a new unit is a record as the first row of an exercise is (receipt, `is_pr`, a possible message from `pr-detection`); the finish line stays quiet, as nothing was beaten.
+**What this does not do.** No stored row changes. For dips by turns the PR card shows kilos after a day with the belt and reps after a day without. A row the coach logs for a day to come turns the list to its unit at once, until a later day is logged. A change made on a day that has rows in both units shows by the unit's name that day (kilos before reps), and for certain from the next workout. The first row in a new unit is a record as the first row of an exercise is (receipt, `is_pr`, a possible message from `pr-detection`); the finish line stays quiet, as nothing was beaten.
 
-**The server** uses the rule in the coach's `getPRTimeline` and `getExerciseHistory` (`ai-proxy`), in `pr-detection` and in `i-see-you-callout`. Each needs a deploy with the founder's go; until then only an exercise with two units reads differently there. OI-761 stays open until then.
+**A PR count is one per name and day**, in the app (`countPrDays`: the coach's snapshot, the badges) as on the server (`countPrRows`). A day has two rows of one exercise only where an old key stands beside the present one.
+
+**The server** uses the new rule in the coach's `getPRTimeline` and `getExerciseHistory`, so `ai-proxy` needs a deploy with the founder's go; until then only an exercise with two units reads differently there. `pr-detection` and `i-see-you-callout` read each log's own value, which is as before. OI-761 stays open until then.
 
 ## 4. Who sees what
 
-From day 1, free and PRO, on the PR card, the receipt, the finish line and the PR count: only people with an exercise that has rows in two units. Nobody else sees a difference. The PR count can rise once: records that the other unit's bigger number had hidden now count.
+From day 1, free and PRO, on the PR card, the receipt, the finish line and the PR count: only people with an exercise that has rows in two units. Nobody else sees a difference. The PR count can change once: records that the other unit's bigger number had hidden now count, and 30 reps that "beat" 20 kg no longer do.
 
 ## 5. Tests
 

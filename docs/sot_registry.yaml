@@ -2769,7 +2769,7 @@ concepts:
           made TODAY without waiting for tomorrow's rollover) is still
           NOT wired — filed as OI-267, not silently dropped.
       - file: lib/core/services/badge_service.dart
-        line_range: 136-139
+        line_range: 137-140
         method: BadgeService weight-log counter
         semantic: aggregated
         fields_read: [healthBox.keys with prefix weight_]
@@ -3191,7 +3191,7 @@ concepts:
           captainsLogProvider (AS2b1) and trainingDaysCandidateProvider (AS5b-2). Tests test/features/train/training_pattern_rows_test.dart (the real box),
           test/features/train/training_pattern_test.dart, test/contracts/training_pattern_zone_probe_test.dart.
       - file: lib/core/services/badge_service.dart
-        line_range: 111-114
+        line_range: 112-115
         method: totalWorkouts
         semantic: count
         fields_read: [type]
@@ -6552,7 +6552,7 @@ concepts:
       inside the 7 days ending yesterday.
     writers:
       - file: lib/features/train/services/exercise_pr_flags.dart
-        line_range: 73-191
+        line_range: 83-201
         method: PrFlag / prFlagDetailsOf (the details sink of the one walk)
       - file: lib/features/home/providers/device_pr_flags_provider.dart
         line_range: 27-103
@@ -6617,17 +6617,17 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1872-1936
+        line_range: 1872-1937
         method: _prTimelineSummary / _rulePrTimelineSummary (pr_timeline_summary; unavailable or a throw = null, keys omitted)
         semantic: derived
         fields_read: [exercise_name, date, sets, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1946-2018
+        line_range: 1947-2024
         method: _ruleExerciseHistory (exercise_history, called from enrichContextForQuery)
         semantic: derived
         fields_read: [exercise_name, date, sets, weight_kg]
       - file: lib/features/train/services/exercise_pr_flags.dart
-        line_range: 328-361
+        line_range: 338-371
         method: exercisePrRepsAtValue (the reps of a weighted PR at its value)
         semantic: derived
         fields_read: [logging_type, sets, reps_completed, set_number]
@@ -7189,7 +7189,7 @@ concepts:
           Forward-filled across 7-day window (last-known value carries
           on un-weighed days). Skipping is a bug — gap should not show 0.
       - file: lib/core/services/badge_service.dart
-        line_range: 136-139
+        line_range: 137-140
         method: BadgeService weight-log count
         semantic: aggregated
         fields_read: [healthBox.keys with prefix weight_]
@@ -8162,7 +8162,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/badge_service.dart
-        line_range: 108-152
+        line_range: 109-153
         method: checkAll
         semantic: pass-through
         fields_read: [current_streak_weeks]
@@ -22155,7 +22155,7 @@ concepts:
         line_range: 3348-3407
         method: _maybeFireExlogFollowUp / _runExlogFollowUp (the follow-up pass)
       - file: lib/features/train/services/exercise_pr_flags.dart
-        line_range: 25-326
+        line_range: 26-336
         method: prFlagsOf / prFlagsOfYielding (the rule, one body _PrFlagsRun)
       - file: lib/core/services/sync/exlog_push_rules.dart
         line_range: 53-116
@@ -25271,12 +25271,12 @@ concepts:
         semantic: max
         fields_read: [PrFlag isPr, beaten, value, earlierBest, nameKey, day]
       - file: lib/core/services/badge_service.dart
-        line_range: 92-104
+        line_range: 92-105
         method: countBeatenPrs
         semantic: count
         fields_read: [via prFlagDetailsOf - PrFlag.beaten]
       - file: lib/core/services/badge_service.dart
-        line_range: 108-152
+        line_range: 109-153
         method: checkAll (totalPrs)
         semantic: count
         fields_read: [via countBeatenPrs]

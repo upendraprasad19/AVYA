@@ -4,7 +4,7 @@
 //
 // `WorkoutRepository.loadAllExercisePRs` ranks rows with [exercisePrValueOfRow];
 // [buildExercisePrSeries] values the same rows with the same function, for the
-// exercises and in the unit of the PR list it is given. The chart can therefore
+// exercises of the PR list it is given, in the same one unit. The chart can therefore
 // never peak above the PR, and peaks AT it whenever the PR's own row has a day.
 //
 // Pure but for one switch (`isAssistedLift`): no box of rows, no Riverpod. Aggregate reads go through the

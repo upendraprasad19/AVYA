@@ -359,7 +359,8 @@ Deno.test("getExerciseHistory: an assisted lift has no best and no change, and s
 
 // OI-761: an own exercise whose type was changed. Kilos are never compared with reps.
 Deno.test("getExerciseHistory — reps first, kilos later: no rise from 0 kg, the best in the latest unit, and a note", async () => {
-  const reps = { logging_type: "bodyweight_reps", weight_kg: 0, set_number: 1, reps: 30 };
+  // A stray load on a reps row is no weight lifted.
+  const reps = { logging_type: "bodyweight_reps", weight_kg: 90, set_number: 1, reps: 30 };
   const kilos = { logging_type: "weight_reps", set_number: 1, reps: 8 };
   const { sb } = fakeSb({
     workout_log_exercises: [
@@ -373,7 +374,7 @@ Deno.test("getExerciseHistory — reps first, kilos later: no rise from 0 kg, th
   assertEquals(r.best_weight_kg, 22.5);
   assertEquals([r.best_in_window_text, r.pr_text], ["22.5 kg", "22.5 kg"]);
   assertEquals(r.history.map((h) => h.text), ["30 reps", "20 kg", "22.5 kg"]);
-  assertEquals(r.notes.filter((n) => n.includes("different units (kg, reps)") && n.includes("latest one, kg")).length, 1);
+  assertEquals(r.notes.filter((n) => n.includes("different units (kg, reps)") && n.includes("in the latest one, kg")).length, 1);
 
   // Kilos first, reps last: no load to speak of now, and the best is in reps.
   const back = fakeSb({
@@ -384,8 +385,8 @@ Deno.test("getExerciseHistory — reps first, kilos later: no rise from 0 kg, th
   assertEquals(b.best_in_window_text, "30 reps");
 });
 
-Deno.test("getExerciseHistory — one unit: no note about units", async () => {
-  const { sb } = fakeSb({ workout_log_exercises: [await row(W[20], { id: 1 }), await row(W[27], { id: 2, weight_kg: 65 })] });
+Deno.test("getExerciseHistory — one unit in the window: no note about units, whatever came before it", async () => {
+  const { sb } = fakeSb({ workout_log_exercises: [await row("2025-01-05", { id: 9, logging_type: "bodyweight_reps", set_number: 1, reps: 30 }), await row(W[20], { id: 1 }), await row(W[27], { id: 2, weight_kg: 65 })] });
   const r = await getExerciseHistory(sb);
   assertEquals(r.weight_change_kg, 5);
   assertEquals(r.notes.some((n) => n.includes("different units")), false);

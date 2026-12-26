@@ -7,9 +7,10 @@
 // by `exercisePrNameKey`, and on an equal value the earlier resolved day wins,
 // a resolved day beats an unresolved one, and on the same day the first row
 // walked wins (`exercisePrRowReplaces`). So for every name:
-//   (i)  when the app's PR has a resolved day, the flagged row with the latest
-//        day IS the app's PR row;
-//   (ii) when it has none (or the name has no PR), no row is flagged.
+// and in every unit it was logged in (OI-761: kilos are compared with kilos):
+//   (i)  when the unit's best has a resolved day, the flagged row with the
+//        latest day IS that row; in the unit the PR list shows, the app's PR;
+//   (ii) when it has none, no row of the unit is flagged.
 // Pinned by test/contracts/pr_flag_one_rule_behavioral_test.dart.
 //
 // Pure: no Hive access, no Riverpod. Never throws on a malformed row: a row
@@ -33,8 +34,9 @@ import 'exercise_pr_series.dart';
 ///     at that value.
 /// Undated rows are never flagged. "Every row" is every row in the SAME unit
 /// (OI-761): kilos are never compared with reps, and a mark stays when the
-/// exercise's type changes later. The PR list shows the latest unit only
-/// (`exercisePrUnitOf`); (i) above holds for that unit's rows.
+/// exercise's type changes later (cardio alone turns from seconds to km for all
+/// its rows at once, OI-389). The PR list shows the latest unit only
+/// (`exercisePrUnitOf`).
 Map<String, bool> prFlagsOf(
   Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows,
 ) {
@@ -44,6 +46,14 @@ Map<String, bool> prFlagsOf(
   }
   return run.out;
 }
+
+/// How many PRs [flags] hold, one per name and day (rule 25: the server's
+/// `countPrRows` counts so). Two marked rows of one name and day exist only
+/// where a day has two rows of one exercise (an old key beside the present one).
+int countPrDays(Iterable<PrFlag> flags) => {
+      for (final f in flags)
+        if (f.isPr) (f.nameKey, f.day),
+    }.length;
 
 /// Rows of one name group walked between two pauses of [prFlagsOfYielding].
 const int kPrFlagsRowsPerStep = 250;

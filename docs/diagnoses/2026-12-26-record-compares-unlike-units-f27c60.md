@@ -41,7 +41,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "no column changes." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "is_pr of an exercise with two units changes with the phone's next push." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: deferred, evidence: "the server's half is written and tested; ai-proxy, pr-detection and i-see-you-callout get it with their next deploy, each with the founder's go. OI-761 stays open until then." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: deferred, evidence: "the server's half is written and tested; ai-proxy gets it with its next deploy, with the founder's go; pr-detection and i-see-you-callout read each log's own value, which is unchanged. OI-761 stays open until then." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "no schedule changes." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no table access changes." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }
@@ -59,4 +59,6 @@ See the front matter and `docs/plans/records-one-unit.md`.
 
 Server, in a copy (`pr_value_test.ts` and the tests of both coach tools): 15. Six on the listed unit (the earliest day, the last row walked, the tie by name off, turned round or on every day, the day not kept), the best over all units, the note always, never, or over all history instead of the range, the note left out of either tool, the load of every session, a load of any type, the rise from the first session. All 15 reddened.
 
-App, on GitHub, each alone: 17 (the rule of the listed unit, the list and the chart, one ladder for all units, only the first unit, a malformed row, the finish line without its unit). Each reddened at least one of the six test files.
+App, on GitHub, each alone (runs 51930734338 and 51932172034 list them): 17 (the rule of the listed unit, the list and the chart, one ladder for all units, only the first unit, a malformed row, the finish line without its unit). Each reddened at least one of the six test files.
+
+After the second plan review: 3 on the server (the best weight over every session, the note over all history, the note naming the first unit) and 7 in the app (the count per unit, per name, of rows without a mark, of marks that raised nothing; the day of the coach's history across units), each caught.

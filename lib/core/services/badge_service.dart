@@ -100,7 +100,8 @@ class BadgeService {
   /// `WorkoutReadService.keyedExlogRows` (Hive key, row).
   static int countBeatenPrs(
       Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows) {
-    return prFlagDetailsOf(keyedRows).values.where((f) => f.beaten).length;
+    return countPrDays(
+        prFlagDetailsOf(keyedRows).values.where((f) => f.beaten));
   }
 
   /// Convenience: gathers all stats from Hive and checks all badge conditions.

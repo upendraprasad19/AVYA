@@ -342,7 +342,7 @@ export function bestOf(logs: ValuedLog[]): PrBest | null {
 export function mixedUnitsNote(logs: ValuedLog[]): string | null {
   const units = new Set(logs.flatMap((l) => l.value === null ? [] : [l.value.unit]));
   if (units.size < 2) return null;
-  return `These sessions are in different units (${[...units].sort().join(", ")}): never compare one unit with another. The best is of the latest one, ${prUnitOf(logs)}; a PR is one among the sessions in its own unit.`;
+  return `These sessions are in different units (${[...units].sort().join(", ")}): never compare one unit with another. The best of these is given in the latest one, ${prUnitOf(logs)}; a PR is one among the sessions in its own unit.`;
 }
 
 /** `loadAllExercisePRs` for one name key: every log of the key valued, the best kept (an empty key: none). */

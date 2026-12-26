@@ -277,4 +277,17 @@ Deno.test("getPRTimeline — PRs in reps and in kilos: each its own value, the b
   const early = await getPRTimelineTool.handler!(mkCtx(sb), { exerciseId: "Deadlift", to: "2026-09-02" });
   assertEquals([early.best_in_range_text, early.pr_text], ["30 reps", "20 kg"]);
   assertEquals(early.notes.some((n) => n.includes("different units")), false);
+
+  // The latest session is lighter and no PR: the app's PR is in kilos, the best of the listed ones in reps, and the
+  // note speaks of the listed ones only.
+  const later = fakeSb({
+    workout_log_exercises: [
+      await row("2026-09-01", { logging_type: "weight_reps", set_number: 1, reps: 8, weight_kg: 20 }),
+      await row("2026-09-05", { ...reps }),
+      await row("2026-09-09", { logging_type: "weight_reps", set_number: 1, reps: 8, weight_kg: 15, is_pr: false }),
+    ],
+  });
+  const l = await getPRTimelineTool.handler!(mkCtx(later.sb), { exerciseId: "Deadlift" });
+  assertEquals([l.pr_text, l.best_in_range_text], ["20 kg", "30 reps"]);
+  assertEquals(l.notes.filter((n) => n.includes("The best of these is given in the latest one, reps")).length, 1);
 });
