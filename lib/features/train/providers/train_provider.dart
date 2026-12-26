@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/assisted_lift.dart';
@@ -988,7 +989,7 @@ WorkoutDayData? workoutDayForDate(DateTime date) {
   return WorkoutDayData(
     dayNumber: (week - 1) * 7 + dayOfWeek + 1,
     name: (row['workout_name'] as String? ?? 'Workout').toUpperCase(),
-    subtitle: '${row['workout_focus'] ?? ''} · ${exercises.length} exercises',
+    subtitle: '${row['workout_focus'] ?? ''} · ${countLabel(exercises.length, 'exercise')}',
     date: date,
     isRest: false,
     isDone: (row['status'] as String?) == 'completed',
@@ -1049,7 +1050,7 @@ WorkoutDayData workoutDayDataFromScheduleRow(
         .toUpperCase(),
     subtitle: isRest
         ? 'Recovery & mobility'
-        : '${dayMap['workout_focus'] ?? ''} \u00b7 ${exercises.length} exercises',
+        : '${dayMap['workout_focus'] ?? ''} \u00b7 ${countLabel(exercises.length, 'exercise')}',
     dateLabel: dateLabel,
     date: parsedDate,
     isRest: isRest,

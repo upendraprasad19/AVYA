@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/constants/fitness_goals.dart';
 import '../../../../core/services/error_telemetry.dart';
@@ -171,7 +172,7 @@ class _RegeneratePlanDiffState extends State<RegeneratePlanDiff> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              '+ ${plan.additionalDaysCount} more workouts across '
+              '+ ${countLabel(plan.additionalDaysCount, 'more workout')} across '
               'weeks 2-${plan.totalWeeks}',
               style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary, fontStyle: FontStyle.italic),
             ),

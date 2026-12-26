@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/assisted_lift.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
 
 import '../../providers/train_provider.dart';
@@ -68,7 +69,7 @@ class ExerciseLastTryLines extends ConsumerWidget {
             // overflowed (flip R4A-03).
             Flexible(
               child: Text(
-                'LAST: ${topWeight.toStringAsFixed(1)}KG × ${lastPerf.topReps ?? '?'} REPS',
+                'LAST: ${topWeight.toStringAsFixed(1)}KG × ${countLabel(lastPerf.topReps ?? '?', 'REP')}',
                 maxLines: lastMaxLines,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.monoXs.copyWith(

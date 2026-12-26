@@ -202,8 +202,8 @@ Home          (/home)                   (/coach/muster and /coach/induction
   `lib/shared/widgets/wardroom/`.
 - **Identity screen name field auto-focuses with inline validation** (APK-test-1-batch).
   `autofocus: true` pops the keyboard immediately, `textCapitalization.words` title-cases as
-  you type, `_nameError` state + `_nameAllowed` regex (letters/spaces/`.-'`) enforce min 2 /
-  max 40 chars on CONTINUE tap. Error clears automatically when the user resumes typing.
+  you type, `_nameError` state + `signUpNameProblem` (`core/utils/name_format.dart`: letters of every
+  script with their signs, spaces, `.-'`; OI-758) enforce min 2 / max 40 chars on CONTINUE tap. Error clears automatically when the user resumes typing.
   DOB still uses a snackbar for missing-field feedback (no inline error surface on the date
   tile).
 

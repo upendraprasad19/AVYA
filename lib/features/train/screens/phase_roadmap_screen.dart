@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -66,7 +67,7 @@ String roadmapYouAreHereLabel(String displayName) =>
 /// detail sheet uses ("N days to go"); `NEXT RANK` when weeks and streak are met.
 String roadmapNextTag(int? daysUntilEligible) => daysUntilEligible == null
     ? 'NEXT RANK'
-    : 'NEXT · $daysUntilEligible DAYS TO GO';
+    : 'NEXT · ${countLabel(daysUntilEligible, 'DAY')} TO GO';
 
 /// [roadmapNextTag] over a read that may throw (`RankService.getNextRank` has
 /// no catch and walks Hive and the streak): a throw is reported and the tag is
@@ -719,7 +720,7 @@ class _PromotionMarker extends StatelessWidget {
         ? 'Earned'
         : (next != null && next.entry.code == entry.code
             ? (next.daysUntilEligible != null
-                ? '${next.daysUntilEligible} days to go'
+                ? '${countLabel(next.daysUntilEligible, 'day')} to go'
                 : 'Working toward this rank')
             : 'Locked');
 
@@ -750,7 +751,7 @@ class _PromotionMarker extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${entry.minWeeks} weeks since signup minimum',
+                        '${countLabel(entry.minWeeks, 'week')} since signup minimum',
                         style: AppTypography.bodyS.copyWith(
                           color: AppColors.textDim,
                         ),

@@ -145,7 +145,7 @@ cases.append({
             "2026-10-01|push up": V(15, "reps", "15 reps"),
             "2026-10-02|push up": None,
             "2026-10-03|push up": V(18, "reps", "18 reps"),
-            "2026-10-04|push up": V(1, "reps", "1 reps"),
+            "2026-10-04|push up": V(1, "reps", "1 rep"),
             "2026-10-05|push up": V(7, "reps", "7 reps"),
             "2026-10-06|push up": V(9, "reps", "9 reps"),
             "2026-10-07|push up": V(11, "reps", "11 reps"),

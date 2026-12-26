@@ -20,6 +20,8 @@ import 'package:icanbefitter/core/services/streak_progress_service.dart'
 // and is now invoked from DayRolloverObserver / splash, not from
 // StreakFreezeNotifier.build().
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
+import 'package:icanbefitter/core/utils/name_format.dart' show nameInitial;
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart';
 import 'package:icanbefitter/core/services/badge_service.dart';
@@ -210,7 +212,7 @@ class UserInitialNotifier extends Notifier<String> {
     // b3c9d4 — derived, not an independent Hive read. See above.
     final profile = ref.watch(userProfileProvider);
     final name = profile['full_name'] as String? ?? 'U';
-    return name.isNotEmpty ? name[0].toUpperCase() : 'U';
+    return nameInitial(name);
   }
 }
 
@@ -725,9 +727,9 @@ class AiInsightNotifier extends Notifier<String?> {
       final name = schedule['workout_name'] as String? ?? 'Workout';
       final exercises = schedule['exercises'] as List? ?? [];
       if (status == 'completed') {
-        return '$name completed today — ${exercises.length} exercises. Great work 💪';
+        return '$name completed today — ${countLabel(exercises.length, 'exercise')}. Great work 💪';
       } else if (!PlanEngineFlags.isRestDayConsideringLogged(type)) {
-        return '$name is scheduled for today — ${exercises.length} exercises. Ready when you are!';
+        return '$name is scheduled for today — ${countLabel(exercises.length, 'exercise')}. Ready when you are!';
       }
     }
     return restDayLine(

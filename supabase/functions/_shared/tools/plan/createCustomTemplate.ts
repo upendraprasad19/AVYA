@@ -2,6 +2,7 @@ import { z } from "npm:zod@3.25.76";
 import type { ToolDefinition } from "../types.ts";
 import { customNameError } from "../../custom_name_rules.ts";
 import { dartTrim } from "../../exercise_cues.ts";
+import { countLabel } from "../../count_label.ts";
 
 const exerciseSchema = z.object({
   exerciseId: z.string().min(1).describe(
@@ -112,10 +113,8 @@ export const createCustomTemplateTool: ToolDefinition<Args> = {
       // A split is saved as one template per day (Landing 2b), so the card
       // says how many templates it makes (B-pass seat C finding 4).
       previewSummary: dayCount === 1
-        ? `Create template: ${args.name} (${exerciseCount} exercise${
-          exerciseCount === 1 ? "" : "s"
-        })`
-        : `Create ${dayCount} templates: ${args.name} (one per day, ${exerciseCount} exercises total)`,
+        ? `Create template: ${args.name} (${countLabel(exerciseCount, "exercise")})`
+        : `Create ${dayCount} templates: ${args.name} (one per day, ${countLabel(exerciseCount, "exercise")} total)`,
     };
   },
 };
