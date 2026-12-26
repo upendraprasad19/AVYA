@@ -9330,6 +9330,24 @@ but the fallback should stay as the safety net it already is).
 - **Tier**: L (library data, seed version)
 - **Closed**: 2026-12-26. Library v33 in the app, the same seven texts in the cloud copy (migration 226).
 
+## OI-403 — Coach injury swap picks a substitute by muscle only and never reads injury_contraindications, so it can hand an injured user a tagged exercise
+
+- **Status**: CLOSED (2026-12-26, branch `coach-injury-tags`, diagnose `docs/diagnoses/2026-12-26-coach-injury-swap-ignores-tags-b83d17.md`)
+- **Verified**: 2026-10-24 - read `lib/features/ai_coach/services/injury_swap_planner.dart` `_findSubstitute` (:211-233): it returns the FIRST library row (Hive key order) whose `category` matches and that does not load the affected muscles. A grep over `lib/` for `injury_contraindications` lists seed_service, injury_vocab, exercise_repository and the plan_engine files only; this planner is not among them.
+- **Identified**: 2026-10-24 · filed via mint_oi.sh from branch `library-injury-recheck`
+
+**The defect.** The coach tool `modify_workout_for_injury` (UI: `InjuryModifyDiff`, executed through `tool_dispatcher.dart`, server schema `supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts`) swaps upcoming exercises for an injury through `InjurySwapPlanner.plan`. It maps a free-text `bodyPart` to muscles and avoids exercises that load them, then takes the first match. It never consults the exercise's `injury_contraindications`, the one field the generator, the warm-up picker and the curated substitutes all filter on. So a candidate that passes the muscle test is offered even when its tags name the user's injury.
+
+**Reviewer's replay (UNVERIFIED by me; re-run before relying on it).** The d30de7 B-pass replayed the rule over the library: `lower_back` with a `legs` exercise returned Front Squat (tagged `lower_back`), and `shoulder` or `wrist` with a `full_body` exercise returned Surya Namaskar (untagged before the v14 retag, tagged shoulder, wrist and lower_back now). The result depends on Hive key order.
+
+**Why it surfaced now.** The v14 injury re-check (d30de7) made the tags the single source of truth for injury safety (104 rows gained 148 tags, and 33 low-load rows stay untagged on purpose). This planner is the one consumer that still ignores them. It was already this way before v14 and is outside that diff.
+
+**Done when.** `_findSubstitute` skips any candidate whose `injury_contraindications` contains a canonical token for the injury (`InjuryVocab.normalize` of the body part, with the muscle test kept as a second filter). A behavioural test builds a library where the first muscle-safe candidate is tagged for the injury and asserts the planner returns the next untagged row, plus a positive control with no tag. The Edge Function tool's own description of what it swaps is checked for the same claim. Mutation: remove the tag check and the test reddens.
+
+**Equipment check (noted here 2026-11-28): done.** The planner now filters its candidates by equipment and names what it cannot replace (diagnose 81a2dd). The injury-tag defect above was still open then.
+
+**Closed (2026-12-26).** The planner applies the plan's own rule to what leaves the day and to every substitute. The replay above holds: lower back gave Front Squat. A tagged exercise that names no muscle of the part leaves the day too. The substitute is no longer the first row that fits but the best one by the plan's own preferences, and never a community copy.
+
 ## OI-352 — Active Workout meta line prints hard-coded '0kg' for every scheduled lift
 
 - **Status**: CLOSED (2026-12-26, branch `small-visible-faults`, diagnose `docs/diagnoses/2026-12-26-small-visible-faults-7c5e19.md`)

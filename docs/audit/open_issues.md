@@ -5593,23 +5593,6 @@ Past `user_daily_snapshots` stay (nothing reads a past day's `coach_notices`). D
 
 **Done when.** `retire_worktree_lib_test.dart` covers both sides: the dartdev-only shape is regenerable, and a `.dart_tool/` with any other file, or one next to a `pubspec.yaml`, is still kept.
 
-## OI-403 — Coach injury swap picks a substitute by muscle only and never reads injury_contraindications, so it can hand an injured user a tagged exercise
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-10-24 - read `lib/features/ai_coach/services/injury_swap_planner.dart` `_findSubstitute` (:211-233): it returns the FIRST library row (Hive key order) whose `category` matches and that does not load the affected muscles. A grep over `lib/` for `injury_contraindications` lists seed_service, injury_vocab, exercise_repository and the plan_engine files only; this planner is not among them.
-- **Identified**: 2026-10-24 · filed via mint_oi.sh from branch `library-injury-recheck`
-
-**The defect.** The coach tool `modify_workout_for_injury` (UI: `InjuryModifyDiff`, executed through `tool_dispatcher.dart`, server schema `supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts`) swaps upcoming exercises for an injury through `InjurySwapPlanner.plan`. It maps a free-text `bodyPart` to muscles and avoids exercises that load them, then takes the first match. It never consults the exercise's `injury_contraindications`, the one field the generator, the warm-up picker and the curated substitutes all filter on. So a candidate that passes the muscle test is offered even when its tags name the user's injury.
-
-**Reviewer's replay (UNVERIFIED by me; re-run before relying on it).** The d30de7 B-pass replayed the rule over the library: `lower_back` with a `legs` exercise returned Front Squat (tagged `lower_back`), and `shoulder` or `wrist` with a `full_body` exercise returned Surya Namaskar (untagged before the v14 retag, tagged shoulder, wrist and lower_back now). The result depends on Hive key order.
-
-**Why it surfaced now.** The v14 injury re-check (d30de7) made the tags the single source of truth for injury safety (104 rows gained 148 tags, and 33 low-load rows stay untagged on purpose). This planner is the one consumer that still ignores them. It was already this way before v14 and is outside that diff.
-
-**Done when.** `_findSubstitute` skips any candidate whose `injury_contraindications` contains a canonical token for the injury (`InjuryVocab.normalize` of the body part, with the muscle test kept as a second filter). A behavioural test builds a library where the first muscle-safe candidate is tagged for the injury and asserts the planner returns the next untagged row, plus a positive control with no tag. The Edge Function tool's own description of what it swaps is checked for the same claim. Mutation: remove the tag check and the test reddens.
-
-**Equipment check (noted here 2026-11-28): done.** The planner now filters its candidates by equipment and names what it cannot replace (diagnose 81a2dd). The injury-tag defect above is unchanged and still open.
-
 ## OI-405 — deploy_via_api.js leaves a dirty tree after EVERY deploy: the payload-archive prune deletes tracked files and adds untracked ones, and the archive policy contradicts itself (disposable per the tool header, deploy record per OI-142)
 
 - **Status**: OPEN
@@ -7927,3 +7910,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Who is hit**: nobody sees it in a release build; one pixel of empty padding is cut.
 - **Fix, to be planned**: look at it in a web build with the real fonts, with the next change of this card.
 - **Tier**: S
+
+## OI-770 — After an injury report the days already planned keep warm-up moves that load it
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code at `0d75e2cf5`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-injury-tags`
+- **What happens**: the coach's card "work around an injury" swaps the exercises of the coming days. The warm-up, cool-down and finisher of those days stay: Jumping Jacks for a knee. `WarmupCooldownSelector` leaves such moves out of every plan made afterwards, because the injury is saved to the profile.
+- **Writer**: `lib/features/ai_coach/services/injury_swap_planner.dart` (`raw['exercises']` only). **Reader**: `lib/features/train/providers/train_provider.dart` (`warmup`, `cooldown`, `finisher` of the row).
+- **Fix, to be planned**: leave the moves out where the day is read, by the rule `WarmupCooldownSelector` has, so the days already planned follow the profile without a write.
+- **Tier**: M
