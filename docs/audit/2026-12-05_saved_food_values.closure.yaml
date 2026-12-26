@@ -1,0 +1,206 @@
+# Closure ledger - saved-food-values (programme step 7: the AI food log and the Coach use the user's saved food values, OI-558 item 4).
+# Gate 40. One terminal_state per finding; no `deferred:` key. The code and records land in `saved-food-values@branch`.
+# The ai-proxy deploy and the device check are founder-owned actions (a live deploy needs the founder's own go), not leftovers of this step.
+
+batch: saved-food-values
+plan_review_record: docs/plan-reviews/saved-food-values.md
+bpass_review: docs/reviews/saved-food-values-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-05-saved-food-values-e7b3d2.md
+total_findings: 34
+closed_count: 34
+
+findings:
+  - id: U1-RULE
+    title: "ONE server rule _shared/saved_foods.ts (candidates, prompt block, resolver) shared by both doors"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "supabase/functions/_shared/saved_foods_test.ts (30) and test/contracts/saved_food_parity_test.dart over one fixture; mutants S2 to S7, F1 to F6 red; self-attested"
+
+  - id: U2-AIPROXY
+    title: "ai-proxy food_text_analysis: opt-in read after the reservation, prompt addendum, output limit, resolver behind its own try for every reply"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "test/contracts/saved_food_values_ai_proxy_wiring_test.dart (5, presence); mutants S10 to S14, F2 red; deno check ok; self-attested"
+
+  - id: U3-COACH
+    title: "Coach logMealByText / parseFoodText: buildLogMealIntent, applySavedFoods (totals recomputed), 1200-token limit with candidates"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "supabase/functions/_shared/food_parser_saved_foods_test.ts (9, incl. the REAL intent builder end to end); golden food_parser_prompt_pre_step7.json; mutants S1, S8, S9, F7, F10 red; self-attested"
+
+  - id: U4-CLIENT
+    title: "Client reads the extras through savedFoodExtrasOf; AiFoodItem, analyse (use_saved_foods true), updateItem (stated), _saveMealOnce (real grams, marker)"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "test/contracts/saved_food_values_behavioral_test.dart (6, real HTTP and real Hive) and saved_food_item_rules_test.dart (12); mutants M1 to M11 red; self-attested"
+
+  - id: U5-CARD
+    title: "AI breakdown card caption and ? columns, edit sheet blank prefill, hint ?, digits-only fields; coach card view"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "test/widgets/saved_food_unknown_card_test.dart (7); mutants W1 to W10 red; self-attested"
+
+  - id: U6-RULE25
+    title: "coach-one-rule registry rows for tool:logMealByText and fn:ai-proxy (two pinned rows and one own: row each) and the OI-623 row for tool:suggestMeal"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "test/contracts/coach_one_rule_registry_test.dart passes; the name key is read on both sides (Deno and Dart over name_key)"
+
+  - id: U7-SOT
+    title: "SoT concept saved_food_resolution (writers, readers incl. the card and the coach view) and the 26 shifted line_range cites of the changed files"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "dart run scripts/check_sot_registry_parity.dart and check_reader_manifest_complete.dart pass"
+
+  - id: U8-DOCS
+    title: "Corrections of every 'step 7 writes the unit' promise (programme file, 6d plan, SoT registry, nutrition CLAUDE.md, OI-558 item 3, OI-587); nested CLAUDE.md rows; naming conventions; bug class 2.191"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "grep of docs and lib CLAUDE.md for the old wording; check_bug_class_numbers_unique passes; diagnose doc e7b3d2 validates"
+
+  - id: U9-PINS
+    title: "Two source-grep pins repointed, not loosened (counter_increment_on_analyse_test M4), bounded by the method body"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "test/features/nutrition/counter_increment_on_analyse_test.dart passes; the 100.0 sentinel and the no-quantityG-0 rule are still asserted"
+
+  - id: U10-GATE
+    title: "check_unbounded_cron_reads: the read uses a literal .limit(200), pinned equal to MAX_SAVED_FOOD_ROWS"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "dart run scripts/check_unbounded_cron_reads.dart passes; the Deno test reads the literal from the source"
+
+  - id: P1-R1
+    title: "Plan round 1 (2 seats): 3 P1 (prompt left fallbacks with no numbers; coach totals stored as overrides; persisted unit with no reader), 7 P2 on the server, 5 P2 on the client"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "folded in plan v2: the model keeps its own estimate, totals recomputed, no persisted unit; docs/plans/saved-food-values.md section 7"
+
+  - id: P1-R2
+    title: "Plan round 2 (2 seats): no P0 or P1, 11 + 3 P2 (short refs, strays, matching pipeline, caps, the _std rule, resolver ordering, fail-open read, registry shape, doc corrections)"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "folded in plan v3; each one has a test or a pin named in plan section 4"
+
+  - id: B-A1
+    title: "B-pass seat A P2-1: stray keys reached the client with no candidate listed"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "resolver strips with no candidates, ai-proxy runs it for every reply, applySavedFoods no longer returns early; saved_foods_test.ts, food_parser_saved_foods_test.ts, wiring pin; mutants F1, F2, F7 red; self-attested"
+
+  - id: B-A2
+    title: "B-pass seat A P2-2: the resolved item took the prompt-sanitised name"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "candidate shownName; test 'a resolved item is called by the name as the user saved it'; mutant F3 red"
+
+  - id: B-A3
+    title: "B-pass seat A P2-3: a 0.04 g amount resolved to an all-zero item; Number() accepted 0x10 and 1e2"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "MIN_GRAMS 0.1 and a strict decimal pattern; test 'a tiny amount and a hex or exponent amount string'; mutants F4, F5 red"
+
+  - id: B-A4
+    title: "B-pass seat A P2-4: ai-proxy has no Deno test (presence-only Dart pin; one extra read up to 1500 ms before the model call on every AI-tab log)"
+    terminal_state: verified_clean
+    evidence: "stated and accepted: ai-proxy/index.ts is not importable without the Edge runtime, the pins are labelled presence and order, the new always-runs pin was added; the read is bounded and fail-open (saved_foods_test.ts deadline tests)"
+
+  - id: B-A5
+    title: "B-pass seat A P3-5: the serving description was not JSON-escaped in the prompt line"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "sanitizeJsonForPrompt on it; test 'a serving description cannot forge a second prompt segment'; mutant F6 red"
+
+  - id: B-A6
+    title: "B-pass seat A P3-6: a second item for the same ref stays the model estimate"
+    terminal_state: verified_clean
+    evidence: "stated in plan decision 5 and tested in saved_foods_test.ts ('a second item for one ref stay the model's')"
+
+  - id: B-A7
+    title: "B-pass seat A P3-7: tests that would not catch a dropped .order('id'), a changed default deadline, a lost lower-case ref, the block cut, a stubbed intent builder"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "five tests added to saved_foods_test.ts and the end-to-end intent builder test; mutants F8, F9, F10 red"
+
+  - id: B-B1
+    title: "B-pass seat B P2-1: a padded number would clear the marker while Save stores 0 (claim about int.tryParse)"
+    terminal_state: verified_clean
+    evidence: "FALSE ALARM: dart run probe shows int.tryParse(' 5') is 5 (Dart ignores the padding), so Save and statedByWholeNumber agree; the digits-only formatter was added anyway because '-5', '+5' and '0x10' do parse; test 'a statement is exactly what Save would store'"
+
+  - id: B-B2
+    title: "B-pass seat B P2-2: the 'unknown' hint is wider than a fifth of the sheet at 360 px"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "the hint is '?'; widget test 'starts an unknown macro BLANK with the hint ?'; mutant W4 red"
+
+  - id: B-B3
+    title: "B-pass seat B P2-3: no test touched any widget change"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "test/widgets/saved_food_unknown_card_test.dart (7); mutants W1 to W10 red"
+
+  - id: B-B4
+    title: "B-pass seat B P2-4: the match-key registry rows were not read on both sides"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "the Deno test runs the name_key cases through matchKey (the Dart test reads the same cases through customFoodNameKey)"
+
+  - id: B-B5
+    title: "B-pass seat B P2-5: two OI board lines still said step 7 must write the unit"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "open_issues.md OI-558 item 3 and OI-587 reworded; grep shows no other stale line outside the historical diagnose docs"
+
+  - id: B-B6
+    title: "B-pass seat B P2-6: the diagnose doc counted 12 tests for saved_food_item_rules_test.dart (it had 11)"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "counts recomputed from the files (12 after this fold); diagnose doc validates"
+
+  - id: B-B7
+    title: "B-pass seat B P3: SoT readers for the card and coach view, and the 1600-character window pin"
+    terminal_state: closed_in_commit
+    commit: "saved-food-values@branch"
+    verification: "three readers added; the pin is bounded by the method body; parity and reader-manifest gates pass"
+
+  - id: B-B8
+    title: "B-pass seat B P3: the coach card total line does not mark an unknown"
+    terminal_state: verified_clean
+    evidence: "stated: the caption and ? on the item row mark it; the stored total counts the 0 by design (6d-i)"
+
+  - id: V1-NO-UNIT
+    title: "No logged-item unit is stored"
+    terminal_state: verified_clean
+    evidence: "plan rounds 1 and 2 grepped every reader of a stored item grams or unit (food_item_tile has no caller; coach view shows grams only for tag items); reopen_when a screen prints a stored amount"
+
+  - id: V2-SLOTSYNC
+    title: "The slot sync is not touched (the 6d-ii carry already moves unknown_fields)"
+    terminal_state: verified_clean
+    evidence: "git diff touches no file under lib/core/services/sync; the behavioral test saves through the real logMeal"
+
+  - id: V3-6C-EXCLUDED
+    title: "The custom food sheet estimate call (6c) never looks a saved food up"
+    terminal_state: verified_clean
+    evidence: "custom_food_estimator_behavioral_test.dart pins the body {type, text}; the AI tab test asserts use_saved_foods true; S10 mutant (truthy opt-in) red"
+
+  - id: F1-DEPLOY
+    title: "ai-proxy deploy (carries this step and the merged 6d-iii manual sentence)"
+    terminal_state: blocked_on_user
+    reason: "a live Edge Function deploy needs the founder's own per-action go (CLAUDE.md 4.3); until then the live ai-proxy ignores use_saved_foods and the app's reading of the extras is inert; also needs the whole-tree Deno run on the merged tree"
+
+  - id: F2-DEVICE
+    title: "Device check of the step (log 'amul shake' on the AI tab and through the coach; a food with a blank protein shows the caption and ?, a typed number clears only that field)"
+    terminal_state: blocked_on_user
+    reason: "device checks are bunched at the end of the programme and need the founder on a build"
+
+  - id: F3-SUGGEST
+    title: "OI-623: should suggestMeal offer the user's own saved foods?"
+    terminal_state: blocked_on_user
+    reason: "a product decision for the founder; filed as OI-623 with a registry row"
+
+  - id: F4-SWITCH
+    title: "OI-622: remove DISABLE_SAVED_FOOD_LOOKUP and its two reads"
+    terminal_state: upstream_blocked
+    blocker: "the founder's ai-proxy deploy and device checks of the step"
+    reopen_when: "the device checks pass"

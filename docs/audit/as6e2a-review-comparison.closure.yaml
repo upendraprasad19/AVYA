@@ -1,0 +1,45 @@
+# Closure ledger - as6e2a-review-comparison, step 6e-2a of the Captain's Log programme (OI-300). The plan is
+# docs/plans/athlete-state-as6e2a-review-comparison.md, its record docs/plan-reviews/as6e2a-review-comparison.md.
+batch: as6e2a-review-comparison
+plan_review_record: docs/plan-reviews/as6e2a-review-comparison.md
+diagnose_docs: []
+total_findings: 8
+closed_count: 8
+
+findings:
+  - id: SERVER-COMPARISON
+    title: "S1 to S4: what changed since an earlier review, the other words, the ask list, several"
+    terminal_state: closed_in_commit
+    commit: ccc29ae41
+    verification: "supabase/functions/progress-review/since_test.ts, contract_test.ts, compose_test.ts, index_test.ts"
+  - id: SERVER-SWITCH
+    title: "S5: DISABLE_REVIEW_COMPARISON turns off this alone, stored comparisons included"
+    terminal_state: closed_in_commit
+    commit: ccc29ae41
+    verification: "index_test.ts, the switch; the stored ones since the commit that answers review 2 (plan section 9, P2-2)"
+  - id: APP-CARD-AND-PAGE
+    title: "A1 to A5: the card in a review, the button, the page with all stored reviews"
+    terminal_state: closed_in_commit
+    commit: ccc29ae41
+    verification: "test/profile/progress_review_answer_test.dart, progress_review_text_test.dart, progress_review_view_test.dart, progress_review_screen_test.dart, test/contracts/progress_review_app_behavioral_test.dart"
+  - id: SENT-AGAIN
+    title: "OI-300: a 503 the function wrote is not sent again"
+    terminal_state: verified_clean
+    evidence: "isHandlerAnswered in lib/core/services/supabase_service.dart; test 'sent again, but not when the function itself said later'"
+  - id: FOUNDER-READS-THE-SENTENCES
+    title: "the new sentences are stored for good, the founder reads them before the deploy"
+    terminal_state: blocked_on_user
+    reason: "a page with every new sentence goes to the founder"
+  - id: DEPLOY
+    title: "the deploy of progress-review from the merged main and the check with a throwaway account"
+    terminal_state: blocked_on_user
+    reason: "every deploy needs its own go; steps in the plan's section 6"
+  - id: AS6E-2B
+    title: "a setting that turns goal, weight and food talk off"
+    terminal_state: blocked_on_user
+    reason: "the founder decides whether it comes and where it stands; on the board under OI-300"
+  - id: AS6E-2C
+    title: "a button from the review to the coach"
+    terminal_state: upstream_blocked
+    blocker: "the coach has to know the review first (docs/plans/flip-coach-reads-log.md)"
+    reopen_when: "that plan is live; on the board under OI-300"

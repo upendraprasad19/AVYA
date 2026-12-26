@@ -1,0 +1,112 @@
+# Closure ledger - coach/app one rule, Landing 2b B-pass (three context-blind Sonnet seats), PR 374.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 72ed8add (CI-green); review file
+# docs/reviews/coach-parity-l2b-bpass.md.
+
+batch: coach-parity-l2b-bpass
+plan_review_record: docs/plan-reviews/coach-parity-l2b.md
+total_findings: 21
+closed_count: 21
+
+findings:
+  - id: A1-TITLE-ONE-OF-TWO
+    title: "Planner title for two named ids, one missing, was pinned by no test (the code is right: it needs one id named AND found)"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "coach_template_one_rule_behavioral_test.dart 'the title: one found template by name; two named, one missing'; mutant g01 red"
+  - id: A2-SKIP-ORDER
+    title: "Skip order past > template_missing > completed was half pinned (no row carried two reasons)"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "three-row test (past+missing, past+completed, missing+completed) with the three counts; mutants g02, g03 red"
+  - id: A3-PAIRS-BRANCHES
+    title: "Three payload branches unpinned: empty new list with old keys, non-List new key with old keys, the templateId spelling"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "three tests in schedule_template_pairs_test.dart stating each decision; mutants g04, g05 red"
+  - id: A4-ID-FIELD-LOOKUP-GUARD
+    title: "The planner's lookup by id field took any row in no test"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "a schedule row carrying the named id field reads as not found; mutant g06 red"
+  - id: A5-HEADER-PLURAL
+    title: "The preview header's plural could follow the written count instead of the dates"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "widget test '1 of 3 dates will be scheduled'; mutant g07 red"
+  - id: A6-APPLY-RESULT-OMITS-PREVIEW-GAPS
+    title: "APPLY's result does not repeat the rows the preview already left out"
+    terminal_state: verified_clean
+    notes: "By design: the preview showed each left-out row with its reason before APPLY, and preview and result agree on what was written. A row that becomes unwritable AFTER the preview (past at midnight, completed, a refused write) is in not_applied with its reason."
+  - id: A7-DIFF-COMPUTE-INIT-ONLY
+    title: "ScheduleTemplateDiff computes in initState only"
+    terminal_state: verified_clean
+    notes: "One mount site (destructive_intent.dart:120), one sheet per intent; a State is never handed a different intent. Same intent never recomputes, so the preview cannot change under the user."
+  - id: B1-LANDED-THEN-FAILED-ROW
+    title: "createTemplate's rollback left a row whose put landed before its write reported a failure; its name blocked the retry"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "the rollback also deletes this call's failed id when its row exists; test with a seam that writes then fails, then a clean retry; mutant g09 red"
+  - id: B2-TOMBSTONE-INSERT-NOT-RENAMED
+    title: "Seat claim: a tombstone for a never-pushed row is INSERTED under its original name (rename trigger BEFORE UPDATE only)"
+    terminal_state: verified_clean
+    evidence: "False alarm: migration 146 replaced 145's trigger with BEFORE INSERT OR UPDATE and renames on the insert path (`tg_op` branch). Live, read only, project dedsavbjuwgarrhphgnl, 2026-12-01: workout_templates_delete_final_rename fires on insert and update and its body holds the insert branch; 146 is in backups/applied_migrations.json. The seat read 145 only (the 'last CREATE OR REPLACE wins' pitfall)."
+  - id: B3A-TWO-ROW-ROLLBACK
+    title: "The rollback test rolled back one row only"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "a failure on day 3 removes both earlier days and queues both; mutant g08 red"
+  - id: B3B-EXERCISE-COUNT
+    title: "exercise_count was not asserted"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "asserted per created row; mutant g10 red"
+  - id: B3C-ASSIGNED-DAYS-SORT
+    title: "Assigned weekdays were tested only with sorted input"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "input [5, 1] gives [1] then [5]; mutant g11 red"
+  - id: B3D-SNAPSHOT-ID-FALLBACK
+    title: "saved_templates id fallback to the Hive key was untested"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "templates_order_test.dart 'a template row with no id field is listed under its key'; mutant g12 red"
+  - id: B4-NAMING-TRIM-SWEEP-DELETE-RESULT
+    title: "P3s: duplicate_exercise message skipped the Day N rule; the dispatcher result name was untrimmed; the group-field sweep missed camelCase; the rollback ignored a failed delete"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "templateDayName is the one day-name rule (mutant g13 red); the result carries name.trim() (test, mutant g14 red); the sweep adds whole-word camelCase spellings (self-test: matches groupId, not groupIdx); a failed rollback delete logs create_template_rollback_delete_failed (the retry's 'name taken' is then true)"
+  - id: C1-SUMMARY-COUNTS-DATES
+    title: "scheduleTemplate's preview summary with one template on two dates was untested"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "Deno 'intentBuilder counts dates, not templates'; server mutant s1 red"
+  - id: C2-REAL-CALENDAR-DATE
+    title: "scheduleTemplate accepted trailing text (anchor unpinned) and impossible days; the client then dropped them silently"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "_shared/tools/iso_date.ts is the one real-date rule (moved out of swapWorkoutDays.ts, which now imports it); scheduleTemplate's date uses it; Deno test refuses T10:00, junk, 02-31, 13-01, 00-10 and accepts 2028-02-29; server mutants s2, s3 red. The other nine tools that check a date's shape only go to Landing 3d (the server tools landing), recorded on the board."
+  - id: C3-C6-TOOL-TEXT-AND-CARD
+    title: "Tool texts pinned only by two banned words; the create card said '3 days' for 3 templates; a repeated day name passed the schema; the model was not told a new template's id comes from saved_templates on a later turn"
+    terminal_state: closed_in_commit
+    commit: "e851c1bd"
+    verification: "meaning tests on both tools' texts (positive phrases + banned phrasings), 'Create 3 templates: ...' preview, superRefine refusing a repeated day name (trim, any case) with the day named, the later-turn sentence; server mutants s4 to s8 red. C5 (duplicate message only after shape errors) is a round-trip cost, not a defect: no change. saved_templates[].days_count is the count of assigned weekdays (else 1), unchanged; the manual's wording for it is Landing 3d's."
+  - id: D1-DAY-NAME-KEY-WEAKER-THAN-APP
+    title: "Delta seat: the server's repeated-day-name key (trim, lowercase) was weaker than the app's (exerciseDuplicateKey over the saved name; a blank day saved as Day N): 'Push  Day', a curly apostrophe, and a blank beside a literal 'Day 1' passed the server and were refused at APPLY"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2b@l2b-delta-folds"
+    verification: "createCustomTemplate.ts builds the key the app's way; four Deno tests (double space, curly apostrophe, blank vs Day 1, two blanks accepted); server mutants s9 to s12 red"
+  - id: D2-ROLLBACK-TELEMETRY-UNPINNED
+    title: "Delta seat: create_template_rollback_delete_failed was logged in no test (disabling it left 24 tests green)"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2b@l2b-delta-folds"
+    verification: "coach_template_one_rule_behavioral_test.dart: a clean rollback logs no event; an unreadable box logs one event '2 of 2 rows'; mutants d1, d4 red"
+  - id: D3-ROLLBACK-PROBE-THROWS
+    title: "Delta seat: the rollback's probe of this call's row read the box outside any try; an unavailable box threw a raw error past write_failed and skipped the deletes"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2b@l2b-delta-folds"
+    verification: "the probe is in a try; unknown is treated as landed (the delete is tried and reports its own failure); test 'an unreadable box during the rollback'; mutants d2, d3 red"
+  - id: D4-WORDING-UNPINNED
+    title: "Delta seat: scheduleTemplate's 'never guess it' and 'has no id until the user APPLIES that card' were unpinned"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2b@l2b-delta-folds"
+    verification: "scheduleTemplate_test.ts pins both phrases; mutant s13 red"

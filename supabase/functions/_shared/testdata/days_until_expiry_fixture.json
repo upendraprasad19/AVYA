@@ -1,0 +1,96 @@
+{
+  "_comment": "OI-597 (rule 25): the app's days-left rule (lib/core/utils/days_until_expiry.dart) and its port (supabase/functions/_shared/days_until_expiry.ts). Whole days truncated, never negative; the words are the Home banner's.",
+  "cases": [
+    {
+      "note": "0 h",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-16T06:00:00.000+05:30",
+      "days": 0,
+      "text": "in 0 days"
+    },
+    {
+      "note": "+1 ms",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-16T06:00:00.001+05:30",
+      "days": 0,
+      "text": "in 0 days"
+    },
+    {
+      "note": "23:59:59.999",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-17T05:59:59.999+05:30",
+      "days": 0,
+      "text": "in 0 days"
+    },
+    {
+      "note": "24 h",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-17T06:00:00.000+05:30",
+      "days": 1,
+      "text": "in 1 day"
+    },
+    {
+      "note": "36 h",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-17T18:00:00.000+05:30",
+      "days": 1,
+      "text": "in 1 day"
+    },
+    {
+      "note": "47:59:59.999",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-18T05:59:59.999+05:30",
+      "days": 1,
+      "text": "in 1 day"
+    },
+    {
+      "note": "48 h",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-18T06:00:00.000+05:30",
+      "days": 2,
+      "text": "in 2 days"
+    },
+    {
+      "note": "60 h",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-18T18:00:00.000+05:30",
+      "days": 2,
+      "text": "in 2 days"
+    },
+    {
+      "note": "72 h",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-19T06:00:00.000+05:30",
+      "days": 3,
+      "text": "in 3 days"
+    },
+    {
+      "note": "-1 h",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-16T05:00:00.000+05:30",
+      "days": 0,
+      "text": "in 0 days"
+    },
+    {
+      "note": "-49 h",
+      "now_iso": "2026-12-16T06:00:00.000+05:30",
+      "end_iso": "2026-12-14T05:00:00.000+05:30",
+      "days": 0,
+      "text": "in 0 days"
+    },
+    {
+      "note": "across IST midnight, 1 h",
+      "now_iso": "2026-12-16T23:30:00.000+05:30",
+      "end_iso": "2026-12-17T00:30:00.000+05:30",
+      "days": 0,
+      "text": "in 0 days"
+    },
+    {
+      "note": "UTC strings, 49 h",
+      "now_iso": "2026-12-16T18:00:00.000Z",
+      "end_iso": "2026-12-18T19:00:00.000Z",
+      "days": 2,
+      "text": "in 2 days"
+    }
+  ]
+}

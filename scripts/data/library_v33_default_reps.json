@@ -1,0 +1,40 @@
+{
+  "_note": "Library v33 (OI-766, plan docs/plans/seven-exercise-texts.md): default_reps of seven rows says what the row is counted in. Read by the default-reps stage of scripts/add_library_batch_c_v15.js (a kept row at before takes after, a row at after is a no-op, anything else stops the run; G1368 is built from library_batch_c_source.json, which must already hold after) and by scripts/seed_exercise_library.js, whose inline rollback restores before.",
+  "rows": [
+    {
+      "id": "E055",
+      "before": "8-10 each",
+      "after": "30-60 sec"
+    },
+    {
+      "id": "E067",
+      "before": "30 sec",
+      "after": "20-30"
+    },
+    {
+      "id": "E083",
+      "before": "5-8 reps each side",
+      "after": "30-60 sec each"
+    },
+    {
+      "id": "E085",
+      "before": "10-15 reps",
+      "after": "30-60 sec"
+    },
+    {
+      "id": "E135",
+      "before": "20 meters",
+      "after": "30-60 sec"
+    },
+    {
+      "id": "E136",
+      "before": "20 meters",
+      "after": "30-60 sec"
+    },
+    {
+      "id": "G1368",
+      "before": "10 each direction each foot",
+      "after": "20-30 sec each"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+# Closure ledger - coach-unknown-marker (programme step 6d-iii: the coach reads a logged meal's unknown marker).
+# Gate 40. One terminal_state per finding; no `deferred:` key. The code and records land in `coach-unknown-marker@branch`.
+# The rows P-UNIT-STEP-7, OI-617 and the deploy / device rows are numbered programme steps or founder-owned actions with
+# their own owner, not leftovers of this step.
+
+batch: coach-unknown-marker
+plan_review_record: docs/plan-reviews/coach-unknown-marker.md
+bpass_review: docs/reviews/coach-unknown-marker-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-05-coach-meals-today-unknown-marker-c3f7d1.md
+total_findings: 16
+closed_count: 16
+
+findings:
+  - id: W0-CLIENT-ROW-KEY
+    title: "AiSnapshotBuilder._getMealsToday adds unknown_fields (the ENTRY set, through normalizeUnknownFields, only when non-empty) to a meals_today row"
+    terminal_state: closed_in_commit
+    commit: "coach-unknown-marker@branch"
+    verification: "test/contracts/coach_meals_today_unknown_marker_test.dart (10 tests); 18 mutants red (M5 survived its first test and was fixed with an absolute key set; self-attested, helper scripts in the session scratchpad); 12 other test files that read ai_snapshot_builder.dart green together (217 tests)"
+
+  - id: W1-MANUAL-SENTENCE
+    title: "PARITY_MANUAL_NEW.unknownValues: one sentence in Today's nutrition, a pure-addition parity pair (empty OFF text), one string literal with its own newlines"
+    terminal_state: closed_in_commit
+    commit: "coach-unknown-marker@branch"
+    verification: "captain_manual_unknown_values_test.ts (5 tests, phrases hard-coded); parity_text_rules_test.ts (pair count 16, the ON golden gains exactly one key, the OFF golden is untouched and green in all 8 variants); M7-M11 and M15 red, M10 red only through the ON order test"
+
+  - id: W2-REGISTRY-AND-FIXTURE
+    title: "the fn:ai-proxy row in coach-one-rule.md, the marked-lunch fixture in server_text_snapshot_paths_test.dart, the weekly-report no-meals_today pin"
+    terminal_state: closed_in_commit
+    commit: "coach-unknown-marker@branch"
+    verification: "coach_one_rule_registry_test (32), server_text_snapshot_paths_test (20), weekly-report/index_test.ts green"
+
+  - id: W3-DOCS-REGISTRY
+    title: "diagnose c3f7d1, bug class 2.190 third instance, SoT concept nutrition_logged_unknown (+ behavioral_test_path_coach and the coach reader), snapshot_contract.yaml, nested CLAUDE.md rows, naming conventions, OI-587 re-worded, programme row and device-check line"
+    terminal_state: closed_in_commit
+    commit: "coach-unknown-marker@branch"
+    verification: "validate_diagnose_doc OK; check_sot_registry_parity, Gate 42, check_sot_registry_citations and check_snapshot_contract PASS"
+
+  - id: R-WEEKLY-REPORT-AND-MEDIA-PROXY-BUNDLES
+    title: "weekly-report (the manual gains ~480 characters, inert: no snapshot, never reads meals_today) and ai-media-proxy (imports the edited parity_text_legacy.ts for isChatSuffixDisabled and MEDIA_REPLY_LEAD_OLD only, reads no manual) pick the change up at their next deploy"
+    terminal_state: verified_clean
+    evidence: "grep over supabase/functions/*/index.ts: only ai-proxy and weekly-report import the manual; weekly-report/index_test.ts pins that its source never mentions meals_today; the repo and deployed bundles of the two differ in bytes (not behaviour) until their next deploy, said plainly in the diagnose impact_analysis"
+
+  - id: B-SEAT2-P2-1-HEDGE
+    title: "B-pass seat 2 P2-1 and P2-2: the sentence's last clause hedged every total unconditionally, though a tool answer carries no marker, and said nothing of a day's status"
+    terminal_state: closed_in_commit
+    commit: "coach-unknown-marker@branch"
+    verification: "the caveat is scoped to a row that carries unknown_fields (today_nutrition and the slot totals) and the sentence says a past-date tool answer (totals and status) is not caveated; the hard-coded phrases, the ON golden and two new mutants (M9b delete the caveat, M17 delete the tool-answer clause) are red"
+
+  - id: B-SEAT1-P2-SPLIT-REMARK
+    title: "B-pass seat 1 P2: after Edit Macros states a total (clearing only the entry key) and the entry is split, splitMealRows re-derives each row's key from its own items, so a row can carry the key again beside the user's own number"
+    terminal_state: closed_in_commit
+    commit: "coach-unknown-marker@branch"
+    verification: "6d-i's reviewed split semantics (each row remembers what ITS items remember), read identically by the Edit Macros sheet and the coach; the tenth test pins that each coach row equals the stored entry key of its row; stated in the diagnose impact (7) and not changed in this reader"
+
+  - id: B-SEAT1-P3-MEALS-TODAY-UNCAPPED
+    title: "B-pass seat 1 P3: meals_today has no row cap and is in the never-trim set, so a marked row adds bytes (about 29 to 43 characters) nothing can trim"
+    terminal_state: verified_clean
+    evidence: "the same unboundedness as before the marker (rows are one per logged meal), the marker is the only growth here, capKeptSessionExercises measures the kept set after meals_today is built so the bytes are counted, the server cap is 10K over the sanitised JSON, and the fixture's whole snapshot stays under the 8500 test cap"
+
+  - id: B-SEAT1-P3-WEEKLY-INERT-GREP
+    title: "B-pass seat 1 P3: weekly-report's inertness rests on a source grep (it serves a sentence naming meals_today while it has no snapshot)"
+    terminal_state: verified_clean
+    evidence: "the manual already names many snapshot keys that weekly-report never receives (an accepted class); the pin fails if the function ever mentions meals_today; the model cannot ground a row there"
+
+  - id: B-SEAT1-P4-NO-RESTORE-E2E
+    title: "B-pass seat 1 P3: no test builds a meals_today row from a slot-sync or restore row"
+    terminal_state: verified_clean
+    evidence: "the reader reads one stored key; test/sync/nutrition_slot_unknown_marker_test.dart (6d-ii) pins that toLocalEntries writes that key, and the legacy merge derives it (nutritionMergedSlotRow)"
+
+  - id: B-SEAT2-P3-STALE-ENTRY-KEY
+    title: "B-pass seat 2 P3: appendItemsToMeal and editLog(items:) write the entry key as a union with what the entry held, so a removed unknown food can leave a stale key and the coach says 'may be higher' for a complete meal"
+    terminal_state: verified_clean
+    evidence: "6d-i's documented design, the conservative direction, read identically by the Edit Macros sheet; not introduced by this reader; stated in the diagnose impact (6)"
+
+  - id: B-SEAT2-P4-DENO-ADDRINUSE
+    title: "B-pass seat 2 P3: two Deno suites (future-prediction, re-engagement) fail locally with AddrInUse on port 8000"
+    terminal_state: verified_clean
+    evidence: "the known VPS port clash (neither file is touched by the diff); the touched areas (_shared, weekly-report, ai-proxy) ran 1561 passed, 0 failed, and CI is green on the head"
+
+  - id: P-UNIT-STEP-7
+    title: "the logged item's unit (ml)"
+    terminal_state: upstream_blocked
+    blocker: "no screen prints a stored item's unit, so a unit written now has no reader; step 7 (AI food log and Coach use saved values) reads AND writes it"
+    reopen_when: "step 7 starts"
+
+  - id: OI-617-SWITCH-REMOVAL
+    title: "remove disable_logged_unknown_marker once verified on a device"
+    terminal_state: upstream_blocked
+    blocker: "the founder's device check of 6a to 6d-iii"
+    reopen_when: "the device check has passed"
+
+  - id: DEPLOY-AI-PROXY
+    title: "the live deploy of ai-proxy carrying the manual sentence of 6d-iii (the only behavioural deploy of this step)"
+    terminal_state: blocked_on_user
+    reason: "a live Edge Function deploy needs the founder's own explicit go; nothing is deployed in this step; boot-verify with the anon-key Bearer and smoke after; the narrow rollback is the previous ai-proxy payload in backups/edge_function_payloads"
+
+  - id: DEVICE-CHECK-6D-III
+    title: "the device check of the coach reading a marked meal"
+    terminal_state: blocked_on_user
+    reason: "on the programme's end-of-run device list (docs/plans/2026-12-01-signout-foodlog-followups.md, 'Step 6d-iii'): needs the ai-proxy deploy and the app build that sends the key; log an own food with a blank protein, ask the Coach about today's protein, it must say the number counts only the foods with a known value and may be higher"

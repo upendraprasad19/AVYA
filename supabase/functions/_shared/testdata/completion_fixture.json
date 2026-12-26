@@ -1,0 +1,170 @@
+{
+  "_comment": "OI-538 Landing 4c: the app's rank completion rule (WorkoutRepository.completionRateOverWindow) over one user's schedule rows. Read by _shared/schedule_completion_test.ts (the port; bounds = min/max of the listed rows, as public.schedule_day_bounds returns them) and test/contracts/server_completion_parity_test.dart (the app: rows written by WorkoutWriteService.upsertScheduled, the rate read by WorkoutRepository). Expectations are hand-written as completed / scheduled.",
+  "today": "2026-12-02",
+  "window_weeks": 4,
+  "cases": [
+    {
+      "name": "rest, moved, dropped and pre_onboarding rows are skipped; a rest-type planned row and a logged-type row count; today's row counts",
+      "rows": {
+        "2026-11-05": {
+          "type": "workout",
+          "status": "completed"
+        },
+        "2026-11-06": {
+          "type": "rest",
+          "status": "rest"
+        },
+        "2026-11-07": {
+          "type": "workout",
+          "status": "moved"
+        },
+        "2026-11-08": {
+          "type": "workout",
+          "status": "dropped"
+        },
+        "2026-11-09": {
+          "type": "workout",
+          "status": "completed",
+          "reason": "pre_onboarding"
+        },
+        "2026-11-10": {
+          "type": "rest",
+          "status": "planned"
+        },
+        "2026-11-11": {
+          "type": "logged",
+          "status": "planned"
+        },
+        "2026-11-12": {
+          "type": "workout",
+          "status": "completed"
+        },
+        "2026-12-02": {
+          "type": "workout",
+          "status": "planned"
+        },
+        "2026-12-10": {
+          "type": "workout",
+          "status": "planned"
+        }
+      },
+      "lapse_on": [
+        2,
+        24
+      ],
+      "lapse_off": [
+        2,
+        5
+      ]
+    },
+    {
+      "name": "blank days count only between the first and the last row; the days before the first row do not",
+      "rows": {
+        "2026-11-20": {
+          "type": "workout",
+          "status": "completed"
+        },
+        "2026-11-25": {
+          "type": "workout",
+          "status": "completed"
+        }
+      },
+      "lapse_on": [
+        2,
+        6
+      ],
+      "lapse_off": [
+        2,
+        2
+      ]
+    },
+    {
+      "name": "a first row before the window makes every blank window day before the last row a miss",
+      "rows": {
+        "2026-10-01": {
+          "type": "workout",
+          "status": "planned"
+        },
+        "2026-11-20": {
+          "type": "workout",
+          "status": "completed"
+        },
+        "2026-11-25": {
+          "type": "workout",
+          "status": "completed"
+        }
+      },
+      "lapse_on": [
+        2,
+        22
+      ],
+      "lapse_off": [
+        2,
+        2
+      ]
+    },
+    {
+      "name": "the last row is today: the blank day before it is a miss, today's blank never is",
+      "rows": {
+        "2026-11-30": {
+          "type": "workout",
+          "status": "completed"
+        },
+        "2026-12-02": {
+          "type": "workout",
+          "status": "planned"
+        }
+      },
+      "lapse_on": [
+        1,
+        3
+      ],
+      "lapse_off": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "only rest and moved rows: nothing scheduled",
+      "rows": {
+        "2026-11-28": {
+          "type": "rest",
+          "status": "rest"
+        },
+        "2026-11-30": {
+          "type": "workout",
+          "status": "moved"
+        }
+      },
+      "lapse_on": [
+        0,
+        1
+      ],
+      "lapse_off": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "a row after today never counts, and today's blank day before a later row is not a miss",
+      "rows": {
+        "2026-11-30": {
+          "type": "workout",
+          "status": "completed"
+        },
+        "2026-12-04": {
+          "type": "workout",
+          "status": "planned"
+        }
+      },
+      "lapse_on": [
+        1,
+        2
+      ],
+      "lapse_off": [
+        1,
+        1
+      ]
+    }
+  ]
+}
