@@ -64,15 +64,18 @@ void main() {
       // prescribed_time_secs, notes (column on template_exercises specifically).
       final upsertIdx =
           syncWorkout.indexOf("from('template_exercises').upsert(");
-      // template_exercises upsert is buried deep; find via prescribed_sets
-      // which is a unique projection key in that block.
-      final blockIdx = syncWorkout.indexOf("'prescribed_sets'");
-      expect(blockIdx, isNot(-1),
+      expect(upsertIdx, isNot(-1),
           reason: 'template_exercises upsert block must exist');
-      // Look ~400 chars around it.
-      final start = (blockIdx - 400).clamp(0, syncWorkout.length);
-      final end = (blockIdx + 400).clamp(0, syncWorkout.length);
-      final block = syncWorkout.substring(start, end);
+      // The columns stand in one place since OI-771, which the mark of a
+      // planned day reads too.
+      final upsert = syncWorkout.substring(
+          upsertIdx, syncWorkout.indexOf('onConflict:', upsertIdx));
+      expect(upsert, contains('...templateExerciseToCloud(ex)'));
+      final rows = File('lib/core/services/sync/template_exercise_rows.dart')
+          .readAsStringSync();
+      final from = rows.indexOf('templateExerciseToCloud(');
+      final block = '$upsert${rows.substring(from, rows.indexOf('\n}\n', from))}';
+      expect(block, contains("'prescribed_sets'"));
       for (final col in [
         "'rest_seconds':",
         "'prescribed_weight':",

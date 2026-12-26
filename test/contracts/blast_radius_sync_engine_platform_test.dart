@@ -234,6 +234,12 @@ const _declined = <String, String>{
       'a full pipeline run. If the push or the merge ever recomputes an entry '
       'through this file, it stops being declined-eligible',
   // --- lib/core/services/ ---
+  '${_services}auto_appended_custom.dart':
+      'the rules on which library rows are the app\'s own: '
+      'template_exercise_rows.dart calls only isLibraryRow (a pure test of a '
+      'row\'s source), so that a restored template takes its rest time from the '
+      'app\'s library before a community row (OI-771); no copy is chosen, '
+      'merged or pushed by it',
   '${_services}completed_title_healer.dart':
       'a computation applied to the winners AFTER the restore merge (OI-284): '
       'SyncService.healCompletedTitlesAfterRestore calls CompletedTitleHealer.'
@@ -315,8 +321,11 @@ const _declined = <String, String>{
   '${_services}template_service.dart':
       'custom-template CRUD and scheduling: the engine delegates ONE cleanup to '
       'it (cleanSyncTemplateSchedule, from _cleanScheduleReferencesToTemplate in '
-      'sync_workout.dart) and decides what to clean and when itself; 5 commits '
-      'touch it, 1 would be newly platform',
+      'sync_workout.dart) and decides what to clean and when itself, after the '
+      'last row of the restore. What a cleaned day becomes (the workout that '
+      'stood there before, else a rest day, OI-771) is decided there and '
+      'written through WorkoutWriteService like any change of the user; no copy '
+      'is chosen. 5 commits touch it, 1 would be newly platform',
   '${_services}workout_schedule_read_service.dart':
       'domain reader the engine consults for isTerminalScheduleRow (in the '
       'scheduled-workout restore merge) and currentWeekColumnProjection (in the '
@@ -358,6 +367,12 @@ const _declined = <String, String>{
       'pulled community exercise row through EquipmentVocab.'
       'normalizedEquipmentRow before storing it; it rewrites spelling, it does '
       'not choose between copies',
+  'lib/core/utils/exercise_name_identity.dart':
+      'exercise names compared by their one key (case, spaces, apostrophes): '
+      'template_exercise_rows.'
+      'dart finds the exercise of a restored template in the library, and in '
+      'the row already on the phone, by it (OI-771). It chooses no copy: that '
+      'is decided in sync_workout.dart',
   'lib/core/utils/ist_date.dart':
       'IST date keys and the dev-clock seam: the engine formats and compares '
       'dates through istDateStr, mondayOfIst and nowWall (sync_service.dart, '
@@ -425,6 +440,11 @@ const _declined = <String, String>{
       'so platform would turn them all into full pipeline runs; it keeps its '
       'feature-tier rule. If the engine ever calls anything else from it, or it '
       'starts writing cloud rows, it stops being declined-eligible',
+  'lib/shared/repositories/exercise_repository.dart':
+      'reads of the exercise library: template_exercise_rows.dart calls '
+      'firstExactNameWhere and isCustomExerciseRow for the rest time, category '
+      'and type the cloud does not hold of a template (OI-771); a lookup, '
+      'nothing is merged or pushed by it',
   'lib/features/profile/services/proposal_catalogue.dart':
       'the closed list of proposals and which may be raised: '
       'proposal_decision_store.dart (engine file) uses only its ProposalCode '

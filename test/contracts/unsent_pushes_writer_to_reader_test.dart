@@ -24,10 +24,10 @@ void main() {
   });
 
   test('every restore that replaces a local row asks, and marks before it fetches', () {
-    expect(_uses('UnsentPushes.protects('), {'sync_workout.dart': 2, 'sync_nutrition.dart': 1});
-    expect(_uses('mark ?? UnsentPushes.fetchMark()'), {'sync_workout.dart': 2, 'sync_nutrition.dart': 1});
+    expect(_uses('UnsentPushes.protects('), {'sync_workout.dart': 3, 'sync_nutrition.dart': 1});
+    expect(_uses('mark ?? UnsentPushes.fetchMark()'), {'sync_workout.dart': 3, 'sync_nutrition.dart': 1});
     final sync = _code('lib/core/services/sync_service.dart');
-    expect('mark: unsentMark'.allMatches(sync), hasLength(3));
+    expect('mark: unsentMark'.allMatches(sync), hasLength(4));
     expect(sync.indexOf('final unsentMark = UnsentPushes.fetchMark();'),
         lessThan(sync.indexOf(".callFunction('restore-user-snapshot'")));
   });

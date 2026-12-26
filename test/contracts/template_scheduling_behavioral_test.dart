@@ -354,9 +354,9 @@ void main() {
     },
   );
 
-  // ── Test 3: unschedule with no displaced → schedule_ deleted ────────────
+  // ── Test 3: unschedule with no displaced → a rest day (OI-771) ──────────
   test(
-    'unscheduleTemplateFromDate deletes schedule_<date> when no displaced backup exists',
+    'unscheduleTemplateFromDate writes a rest day when no displaced backup exists',
     () async {
       await _seedTemplate();
 
@@ -377,19 +377,14 @@ void main() {
         await HiveService.instance.workoutBox.delete('displaced_$dateKey');
       }
 
-      // Unschedule — no displaced, so the schedule_ itself should be deleted.
+      // Unschedule — no displaced: a rest day, as a missing row would come back
+      // from the cloud at the next start.
       await TemplateService.instance.unscheduleTemplateFromDate(_testDate);
 
       final entry = WorkoutScheduleReadService.instance
           .getScheduleForDate(_testDate);
-      expect(
-        entry,
-        isNull,
-        reason:
-            'When no displaced_ backup exists, unscheduleTemplateFromDate must '
-            'delete schedule_<date> entirely. Non-null result means the '
-            '_hive.workoutBox.delete(scheduleKey) branch is broken.',
-      );
+      expect((entry?['type'], entry?['status'], entry?['template_id']),
+          ('rest', 'rest', null));
     },
   );
 }

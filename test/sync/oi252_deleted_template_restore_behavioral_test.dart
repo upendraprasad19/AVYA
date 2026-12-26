@@ -115,7 +115,8 @@ void main() {
         ],
       );
 
-      expect(scheduleRow(date), isNull,
+      expect((scheduleRow(date)?['type'], scheduleRow(date)?['template_id']),
+          ('rest', null),
           reason: 'the pre-existing local schedule reference to the deleted '
               'template must be cleaned, not left pointing at a tombstone — '
               'pre-fix this local row survived untouched');

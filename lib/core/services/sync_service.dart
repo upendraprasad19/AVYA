@@ -63,6 +63,7 @@ import 'package:icanbefitter/core/services/sync/sched_week_rows.dart';
 import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 import 'package:icanbefitter/core/services/sync/own_logs_back_marks.dart';
 import 'package:icanbefitter/core/services/sync/sched_unpushed_swaps.dart';
+import 'package:icanbefitter/core/services/sync/template_exercise_rows.dart';
 import 'package:icanbefitter/core/services/target_history_service.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_engine.dart';
 import 'package:icanbefitter/core/services/sync/nutrition_slot_remote.dart';
@@ -3247,7 +3248,8 @@ class SyncService {
           'scheduled_workouts',
           _restoreScheduledWorkouts(userId, since,
               preFetched: row('scheduled_workouts'),
-              fetchMark: schedFetchMark));
+              fetchMark: schedFetchMark,
+              mark: unsentMark));
       await _safeRestoreOp(
           'schedule_completions',
           _restoreScheduleCompletions(userId, since,

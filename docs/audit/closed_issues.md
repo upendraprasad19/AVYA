@@ -9438,3 +9438,14 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `first-week`
 - **What happened**: the first plan began on the Monday of the week of the sign-up, with ordinary workouts on the days before it. A sign-up on Saturday (three days a week) showed Monday, Wednesday and Friday in red as missed, Home said "Rest day! You have earned it!", and the first session a beginner did was in the plan's second, harder week.
 - **Fix**: the plan begins next Monday when no training day is left in the week; the days before the sign-up are "Joined later", neither workout nor miss; Home names the next session on a day without one.
+
+## OI-771 — A template's exercise rests 60 seconds after a restart, whatever the library says
+
+- **Status**: CLOSED (2026-12-26, branch `template-rest`, diagnose `docs/diagnoses/2026-12-26-template-forgets-its-rest-at-a-start-6d2f94.md`)
+- **Verified**: 2026-12-26, in a local web build with a new account, and by the two tests
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `template-rest`
+- **Found**: the walk through every screen as a new user (rest 60 seconds for a bench press whose library row says 90)
+- **What happens**: the cloud holds four things of a template's exercise. The restore of every app start wrote those four over the phone's own template and over every day planned with it: the rest time was lost, a swap or a superset made for that day was undone, the template forgot its days of the week. Editing it then also took it off dates it was planned on one by one.
+- **Fix**: the restore keeps what the cloud does not hold; a day follows its template only when that was changed on another phone; saving an edit keeps the single dates.
+- **Tier**: L (sync restore)
+- **Closed**: 2026-12-26.
