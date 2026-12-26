@@ -277,11 +277,18 @@ void main() {
           previewSummary: 'Mix',
           createdAt: DateTime.now(),
         );
-    await _pump(tester, CustomTemplateDiff(intent: intent('L_r', 600)));
-    expect(find.textContaining('My warm-up', findRichText: true), findsOneWidget);
-    expect(find.textContaining('3 \u00d7 10 min', findRichText: true), findsOneWidget);
     await _pump(tester, CustomTemplateDiff(intent: intent('L_p', 50)));
+    expect(find.textContaining('My warm-up', findRichText: true), findsOneWidget);
     expect(find.textContaining('3 \u00d7 50s', findRichText: true), findsOneWidget);
+    // A run after a hold: with the answers of the first card it would show 100 seconds.
+    await _pump(tester, CustomTemplateDiff(intent: intent('L_r', 100)));
+    expect(find.textContaining('3 \u00d7 2 min', findRichText: true), findsOneWidget);
+    // One name, two exercises: each has its own type.
+    final both = intent('L_p', 40);
+    ((both.payload['days'] as List).first['exercises'] as List).add({'exerciseId': 'L_r', 'exerciseName': 'My warm-up', 'sets': 3, 'durationSeconds': 480});
+    await _pump(tester, CustomTemplateDiff(intent: both));
+    expect(find.textContaining('3 \u00d7 40s', findRichText: true), findsOneWidget);
+    expect(find.textContaining('3 \u00d7 8 min', findRichText: true), findsOneWidget);
     await tester.runAsync(() => tearDownHiveForTests(dir));
   });
 
