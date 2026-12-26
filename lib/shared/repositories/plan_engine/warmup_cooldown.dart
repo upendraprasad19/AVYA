@@ -58,10 +58,17 @@ class WarmupCooldownSelector {
     'Ankle Circles': {'ankle'}, // Batch C2b: E211 Ankle Rotations left; G1368 Ankle Circles replaces it
   };
 
+  /// Moves of plans made before 4 November 2026 (a PRO plan runs up to twelve weeks): no plan gets them any more, the
+  /// stored days still hold them (OI-770). No library row carries them, so they stand apart from [_moveInjuries].
+  static const _formerMoves = <String, Set<String>>{
+    'Side Bend Stretch': {'lower_back'},
+    'Wrist Rotations': {'wrist'},
+  };
+
   /// True when [name] loads any of the user's [injuries] (already lowercased).
   static bool _moveIsContra(String name, Set<String> injuries) {
     if (injuries.isEmpty) return false;
-    final contra = _moveInjuries[name];
+    final contra = _moveInjuries[name] ?? _formerMoves[name];
     if (contra == null || contra.isEmpty) return false;
     return contra.any(injuries.contains);
   }

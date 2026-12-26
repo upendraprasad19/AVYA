@@ -4,7 +4,7 @@ Execution mode: inline. App code only: no Edge Function, no migration, no write.
 
 ## 1. What is wrong, for a person
 
-Somebody tells the coach that their knee hurts. The coach swaps the exercises of the coming days. The same days still open with Jumping Jacks and High Knees and close with a quad stretch, until the next plan is made (up to four weeks). The same after an injury is ticked in Edit Profile for the days that are not planned again.
+Somebody tells the coach that their knee hurts. The coach swaps the exercises of the coming days. The same days still open with Jumping Jacks and High Knees and close with a quad stretch, until the next plan is made (up to four weeks, for PRO up to twelve). The same after an injury is ticked in Edit Profile for the days that are not planned again.
 
 ## 2. Facts (read 2026-12-27, `main` at eaafe3596)
 
@@ -25,17 +25,18 @@ Somebody tells the coach that their knee hurts. The coach swaps the exercises of
 
 ## 4. What a user sees
 
-Free and PRO alike, from day 1: after an injury is reported, the next look at Train shows the warm-up without the moves that load it, and the day reads a minute or two shorter, up to about five with several injuries. The same after a tick in Edit Profile, also when the user keeps the current plan. Without an injury nothing changes, but for the seconds in which a new phone has the days and not yet the profile: then the day shows only the moves that load nothing, and a workout started in those seconds keeps that warm-up.
+Free and PRO alike, from day 1: after an injury is reported, the next look at Train shows the warm-up without the moves that load it, and the day reads a minute or two shorter, about four at most (258 seconds, over every set of injuries). The same after a tick in Edit Profile, also when the user keeps the current plan. Without an injury nothing changes, but for the seconds in which a new phone has the days and not yet the profile: then the day shows only the moves that load nothing, and a workout started in those seconds keeps that warm-up.
 
 ## 5. Looked at and left
 
 - A new plan picks another safe cardio move for the lead-in (it also knows the equipment); the shown day takes the walk. Both are safe.
 - A session that is running keeps the day it was started with.
 - Finished and past days are shown by the same rule, as their finisher is.
-- A move whose name the map does not know stays. The list lost two names in November 2026 (Wrist Rotations, Ankle Rotations); no day still to come holds them.
+- A move whose name no map knows stays. Two names left the plans on 4 November 2026 (Side Bend Stretch, Wrist Rotations) and still stand in days planned before; `_formerMoves` holds what they load.
+- Two tags of the library read thin beside their neighbours (Spot Jogging without the hip, Push Up without the elbow). A new plan follows the same tags; OI-774 holds it, for a library change needs a migration.
 - A day the coach shortened while an injury was set is up to those minutes longer once the injury is over: the moves come back.
 - The preview of a locked week builds a new plan from the profile and needs nothing.
 
 ## 6. Tests
 
-`test/contracts/warmup_shown_after_injury_behavioral_test.dart`: the rule, the same moves as a new plan leaves out for every injury, kind of day and level; the readers over real boxes. `session_estimate_display_test.dart` pins Home's and Train's calls.
+`test/contracts/warmup_shown_after_injury_behavioral_test.dart`: the rule, the same moves as a new plan leaves out for every injury, kind of day and level; the readers over real boxes. `session_estimate_display_test.dart` pins Home's and Train's calls by their source: for Home that is the only guard (Train's also run).

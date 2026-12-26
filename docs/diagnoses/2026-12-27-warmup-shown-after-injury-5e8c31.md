@@ -90,3 +90,5 @@ Seven after the first plan review (the first of the three files, 11 tests). The 
 | blanks of a name kept | 1 |
 | Deep Breathing always a warm-up | 1 |
 | five minutes are five seconds | 1 |
+
+Three after the second plan review (12 tests in the first file): the older moves are not asked for, Side Bend Stretch is not in their list, Wrist Rotations loads something else. Each turns one test red.

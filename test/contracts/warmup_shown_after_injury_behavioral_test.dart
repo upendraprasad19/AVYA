@@ -154,6 +154,19 @@ void main() {
           ['My Own Drill', 'odd']);
     });
 
+    test('two moves that only older plans hold go as well', () {
+      final row = {
+        'warmup': [_move('Jump Rope', 300), _move('Arm Circles', 30), _move('Wrist Rotations', 30)],
+        'cooldown': [_move('Slow Walking', 300), _move('Standing Toe Touch', 30), _move('Side Bend Stretch', 30)],
+      };
+      final wrist = WarmupCooldownSelector.shownDay(row, {'wrist'});
+      expect(_names(wrist['warmup']), ['Slow Walking', 'Arm Circles']);
+      expect(_names(wrist['cooldown']), ['Slow Walking', 'Standing Toe Touch', 'Side Bend Stretch']);
+      final back = WarmupCooldownSelector.shownDay(row, {'lower_back'});
+      expect(_names(back['warmup']), ['Jump Rope', 'Arm Circles', 'Wrist Rotations']);
+      expect(_names(back['cooldown']), ['Slow Walking']);
+    });
+
     test('switched off, every move is shown', () async {
       await HiveService.instance.configBox.put('disable_warmup_injury_filter', true);
       final row = _row();
