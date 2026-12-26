@@ -11,11 +11,11 @@ concept: The restore writes only what the app sends to the cloud.
 sot_registry_entry: workout_templates
 writers:
   - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreWorkoutTemplates", line: 2181 }
-  - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreScheduledWorkouts", line: 2685 }
+  - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreScheduledWorkouts", line: 2695 }
   - { file: lib/features/train/screens/template_builder_screen.dart, method: "_saveTemplate", line: 385 }
 readers:
   - { file: lib/features/train/screens/template_builder_screen.dart, method_or_widget: "initState (assigned_days)", line: 69 }
-  - { file: lib/core/services/template_service.dart, method_or_widget: "_normalizeExercises (60 where the rest is missing)", line: 432 }
+  - { file: lib/core/services/template_service.dart, method_or_widget: "_normalizeExercises (60 where the rest is missing)", line: 434 }
 hive_key_prefix: "workoutBox tmpl_, schedule_"
 hive_key_formula: "unchanged; schedule rows get template_mark"
 sync_methods: [syncWorkoutData]
@@ -27,7 +27,7 @@ related_bugs: [9d4e1b, 9e2c1a]
 recurrence: >
   The class of 9d4e1b (a field that lives on the phone is dropped by the next template restore); there the field was removed, here it is needed. 9e2c1a brought the mapping of a template day into the restore.
 ist_handling: "none new; plannedDatesOf and datesForSave walk the same local dates as before."
-cross_account_guard: "unchanged: both restores write only while the account is the one that asked."
+cross_account_guard: "unchanged: the account is looked at between the steps of a reload (restoreAbortedFor), not inside one; neither restore has a check of its own."
 provider_invalidations: "unchanged."
 telemetry_op_types: none
 forbidden_patterns_checked: >
@@ -116,3 +116,5 @@ After the second plan review, seven more (30 green tests in the two files withou
 | the community before the library | 1 |
 | an exercise without a name is looked for | 1 |
 | a single date answers for the picked days | 1 |
+
+After the code review, thirteen more (38 green tests in the two files without a break), each one test red: a dropped day is planned again; a moved day of the week is planned again; a day picked anew stays off; a save takes the day off first; the rest day of a held week has no stamps; a deleted template goes at once, in the restore of the templates and in that of the days; it is not taken off at all; the mark leaves the type out; the mark has the name as written; a day by the cloud's id is another day; one field is enough; the push names the old exercise. The two on "at once" stayed green at first: the test had switched the push off, and with it the count of unsent writes.

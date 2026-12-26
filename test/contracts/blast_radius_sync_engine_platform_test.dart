@@ -321,8 +321,11 @@ const _declined = <String, String>{
   '${_services}template_service.dart':
       'custom-template CRUD and scheduling: the engine delegates ONE cleanup to '
       'it (cleanSyncTemplateSchedule, from _cleanScheduleReferencesToTemplate in '
-      'sync_workout.dart) and decides what to clean and when itself; 5 commits '
-      'touch it, 1 would be newly platform',
+      'sync_workout.dart) and decides what to clean and when itself, after the '
+      'last row of the restore. What a cleaned day becomes (the workout that '
+      'stood there before, else a rest day, OI-771) is decided there and '
+      'written through WorkoutWriteService like any change of the user; no copy '
+      'is chosen. 5 commits touch it, 1 would be newly platform',
   '${_services}workout_schedule_read_service.dart':
       'domain reader the engine consults for isTerminalScheduleRow (in the '
       'scheduled-workout restore merge) and currentWeekColumnProjection (in the '

@@ -153,6 +153,35 @@ void main() {
         [weekly.weekday]);
   });
 
+  testWidgets('a day the coach moved or dropped stays so, also on a day of the week it has', (tester) async {
+    for (final status in ['moved', 'dropped']) {
+      final off = _ahead(2);
+      await open(tester, assignedDays: [off.weekday], plannedOn: [off, _ahead(9)]);
+      final box = HiveService.instance.workoutBox;
+      await tester.runAsync(() => box.put('schedule_${_dateKey(off)}', {..._row(off), 'status': status}));
+      expect(TemplateService.instance.datesForSave(_id, daysBefore: {}, days: {}), [_ahead(9)], reason: status);
+      await save(tester);
+      expect((_row(off)['status'], _row(off)['workout_name']), (status, 'Saturday quick'));
+      expect(_row(_ahead(9))['workout_name'], 'Saturday long');
+      // Picked anew by the user, it is planned.
+      expect(TemplateService.instance.datesForSave(_id, daysBefore: {}, days: {off.weekday}), contains(off));
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a save writes over a planned day in place: what stood there before stays kept', (tester) async {
+    final bare = _ahead(2), over = _ahead(3);
+    await open(tester, assignedDays: null, plannedOn: [bare, over]);
+    final box = HiveService.instance.workoutBox;
+    final before = {'date': _dateKey(over), 'type': 'workout', 'workout_name': 'Full Body A', 'status': 'planned', 'exercises': _exercises};
+    await tester.runAsync(() => box.put('displaced_${_dateKey(over)}', before));
+    await save(tester);
+    expect(box.get('displaced_${_dateKey(bare)}'), isNull, reason: 'no rest day that only this save made');
+    expect(box.get('displaced_${_dateKey(over)}'), before);
+    await tester.runAsync(() => TemplateService.instance.cleanSyncTemplateSchedule(_id));
+    expect((_row(bare)['type'], _row(over)['workout_name']), ('rest', 'Full Body A'));
+  });
+
   testWidgets('a day that was moved away is left as it is', (tester) async {
     final moved = _ahead(2);
     await open(tester, assignedDays: null, plannedOn: [moved]);

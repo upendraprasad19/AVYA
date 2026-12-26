@@ -13,6 +13,7 @@ import 'package:icanbefitter/core/services/sync/template_exercise_rows.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/template_identity.dart';
 import 'package:icanbefitter/core/services/template_service.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -120,6 +121,68 @@ void main() {
       expect(exercisesOf(day()).single['sets'], 5);
     });
 
+    test('another way of logging on another phone reaches the day', () async {
+      await plannedHere([bench()]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0, type: 'timed')]);
+      expect(exercisesOf(day()).single['logging_type'], 'timed');
+    });
+
+    test('a day that still names the template by the cloud\'s own id keeps its rest', () async {
+      await plannedHere([bench(rest: 120)]);
+      await box.workoutBox.put('schedule_$_date', {...day(), 'template_id': _cloudId});
+      await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+      expect(exercisesOf(day()).single['rest_seconds'], 120);
+    });
+
+    test('a row that has its rest still gets what else it lacks', () async {
+      await plannedHere([{...bench(rest: 120), 'category': null}]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+      final e = exercisesOf(day()).single;
+      expect([e['rest_seconds'], e['category'], e['equipment_needed']], [120, 'push', ['dumbbells']]);
+    });
+
+    test('the push names a swapped-in exercise by what the day shows', () {
+      expect(templateExerciseToCloud({'exercise_name': 'Cable Fly', 'name': 'Lateral Raise'})['exercise_name'], 'Cable Fly');
+    });
+
+    test('a template deleted elsewhere is taken off after the last row, so a change beside it lands in the same start', () async {
+      const goneId = 'ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee';
+      final gone = DateTime.now().add(const Duration(days: 1));
+      final goneDate = formatDateKey(gone);
+      await plannedHere([bench(rest: 120)]);
+      await start([_cloudExercise('Dumbbell Bench Press', 0)]);
+      Future<void> planGone() => box.workoutBox.put('schedule_$goneDate', {
+            'date': goneDate, 'type': 'custom_template', 'template_id': templateKeyFor(goneId), 'workout_name': 'Gone', 'status': 'planned', 'exercises': [bench()],
+            'phase': 2, 'week': 3, 'week_character': 'hold', 'is_hold': true, 'hold_ordinal': 1,
+          });
+      await planGone();
+      Map<String, dynamic> planned(String date, String id, Map<String, dynamic> template) =>
+          {'scheduled_date': date, 'status': 'planned', 'completed_at': null, 'week_number': 1, 'day_of_week': 5, 'template_id': id, 'template': template};
+      final tombstone = {..._template([]), 'id': goneId, 'deleted_at': '2032-07-05T00:00:00Z'};
+      // As in the app: a write counts as not sent until its push is done.
+      SyncService.pausedForSimulation = false;
+      final before = UnsentPushes.lastWriteOf(UnsentKind.workout);
+      await SyncService.instance.restoreScheduledWorkoutsForTest(kTestUserId, preFetched: [
+        planned(goneDate, goneId, tombstone),
+        planned(_date, _cloudId, _template([_cloudExercise('Dumbbell Bench Press', 0, sets: 5)])),
+      ]);
+      final off = box.workoutBox.get('schedule_$goneDate') as Map;
+      expect([off['type'], off['phase'], off['week'], off['week_character'], off['is_hold'], off['hold_ordinal']], ['rest', 2, 3, 'hold', true, 1]);
+      expect(exercisesOf(day()).single['sets'], 5);
+      expect(UnsentPushes.lastWriteOf(UnsentKind.workout), isNot(before), reason: 'the rest day is still to be sent');
+
+      // The same in the restore of the templates.
+      await UnsentPushes.confirm(UnsentKind.workout, UnsentPushes.lastWriteOf(UnsentKind.workout));
+      await planGone();
+      await SyncService.instance.restoreWorkoutTemplatesForTest(kTestUserId, preFetched: [
+        tombstone,
+        _template([_cloudExercise('Dumbbell Bench Press', 0, sets: 6)]),
+      ]);
+      expect((box.workoutBox.get('schedule_$goneDate') as Map)['type'], 'rest');
+      expect(exercisesOf(box.workoutBox.get(_key) as Map).single['sets'], 6);
+    });
+
     test('two rows of one name: the first one is what the phone holds', () async {
       await plannedHere([bench(rest: 120), bench(rest: 30)]);
       await start([_cloudExercise('Dumbbell Bench Press', 0)]);
@@ -183,6 +246,17 @@ void main() {
       mine[1] = {...mine[1], 'exercise_name': 'Cable Fly', 'swapped_from': 'Lateral Raise'};
       await box.workoutBox.put('schedule_$_date', {...day(), 'exercises': mine});
       await start(sent(builder));
+      expect(exercisesOf(day())[1]['exercise_name'], 'Cable Fly');
+    });
+
+    test('a name written another way in the cloud is no change: the day keeps its swap', () async {
+      await assigned(builder);
+      final mine = [for (final e in exercisesOf(day())) {...e}];
+      mine[1] = {...mine[1], 'exercise_name': 'Cable Fly', 'swapped_from': 'Lateral Raise'};
+      await box.workoutBox.put('schedule_$_date', {...day(), 'exercises': mine});
+      final cloud = sent(builder);
+      cloud[1]['exercise_name'] = ' LATERAL raise';
+      await start(cloud);
       expect(exercisesOf(day())[1]['exercise_name'], 'Cable Fly');
     });
 

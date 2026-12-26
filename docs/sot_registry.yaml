@@ -4943,7 +4943,7 @@ concepts:
           Pure. Behavioural test test/sync/restore_readiness_prefetch_test.dart (also
           pins the call site's order and the shared _fetchReadinessRows read).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2658-3077
+        line_range: 2668-3086
         method: _restoreScheduledWorkouts
         semantic: pass-through
         fields_read: [template]
@@ -5944,7 +5944,7 @@ concepts:
           — see SyncService._restoreScheduledWorkouts below, whose guard
           assumed that field would be present.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2658-3077
+        line_range: 2668-3086
         method: _restoreScheduledWorkouts
         notes: |
           Timestamp-aware MERGE writer (deliberate design, not redundant with
@@ -6334,7 +6334,7 @@ concepts:
           (legacy-key rekey gate, scoped to this function only — never
           `_restoreIfNeeded` as a whole) then `_drainPendingTemplateDeletes`.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2149-2324
+        line_range: 2149-2325
         method: _restoreWorkoutTemplates
         semantic: pass-through
         fields_read: [id, name, workout_type, deleted_at, template_exercises]
@@ -6362,7 +6362,7 @@ concepts:
           this concept's delete semantics leaking into a sibling concept's
           restore path.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2658-3077
+        line_range: 2668-3086
         method: _restoreScheduledWorkouts
         semantic: cross-concept ghost-day filter
         fields_read: [template_id, template.deleted_at (embed)]
@@ -13941,7 +13941,7 @@ concepts:
       utility used by SwapService.swapExerciseInDay.
     writers:
       - file: lib/core/services/template_service.dart
-        line_range: 60-453
+        line_range: 60-477
         method: TemplateService
     reader_manifest_complete: false
     readers: []  # current callers reach via shim; migration tracked under @Deprecated
@@ -16901,7 +16901,7 @@ concepts:
       read gives no hold and today's text. Stated limits: a stale current_phase is read as it is; rows of a failed or
       crash-partial hold that already synced can name a hold the app does not show until the next generation's sweep.
     writers:
-      - { file: lib/core/services/sync/sync_workout.dart, line: 2461, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
+      - { file: lib/core/services/sync/sync_workout.dart, line: 2471, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
     reader_manifest_complete: true
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
@@ -21748,7 +21748,7 @@ concepts:
         method: afterCompletion (step 4)
         notes: current_streak_days (only once the restore settled) and last_workout_date (later-wins), the two values the freshness guard compares.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2368-2466
+        line_range: 2378-2476
         method: _syncScheduledWorkouts
         notes: scheduled_workouts.status = the local row's own status (planned when absent), pushed at once by the fan-out; read by the vetoes (hermes folds H-1 / H-2b).
     reader_manifest_complete: true
@@ -22014,7 +22014,7 @@ concepts:
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (read through schedule_day_rows).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2438-2467
+        line_range: 2448-2477
         method: _syncScheduledWorkouts (payload)
         notes: The fan-out's scheduled_workouts status and completed_at (from completed_at_ms), read by the overlay.
     reader_manifest_complete: true
@@ -22216,7 +22216,7 @@ concepts:
         line_range: 325-556
         method: _buildExlogPushBundle (sends 'is_pr' from its required isPr argument)
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 3373-3432
+        line_range: 3382-3441
         method: _maybeFireExlogFollowUp / _runExlogFollowUp (the follow-up pass)
       - file: lib/features/train/services/exercise_pr_flags.dart
         line_range: 26-336

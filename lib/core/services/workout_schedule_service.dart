@@ -256,6 +256,8 @@ class WorkoutScheduleService {
   Future<bool> unscheduleTemplateFromDate(DateTime date) =>
       tmpl.TemplateService.instance.unscheduleTemplateFromDate(date);
 
-  Future<void> cleanSyncTemplateSchedule(String templateId) =>
-      tmpl.TemplateService.instance.cleanSyncTemplateSchedule(templateId);
+  Future<void> cleanSyncTemplateSchedule(String templateId,
+          {Iterable<DateTime> except = const []}) =>
+      tmpl.TemplateService.instance
+          .cleanSyncTemplateSchedule(templateId, except: except);
 }

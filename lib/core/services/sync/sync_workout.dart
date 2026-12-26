@@ -2200,6 +2200,7 @@ extension SyncServiceWorkout on SyncService {
           .toSet();
 
       final lookup = ExerciseLookup();
+      final deleted = <String, String>{};
       for (final row in rows) {
         final map = Map<String, dynamic>.from(row as Map);
         final id = map['id'] as String? ?? '';
@@ -2219,8 +2220,7 @@ extension SyncServiceWorkout on SyncService {
           if (hadLocalCopy) {
             await _hive.workoutBox.delete(hiveKey);
           }
-          await _cleanScheduleReferencesToTemplate(
-              hiveKey: hiveKey, cloudId: id);
+          deleted[hiveKey] = id;
           if (hadLocalCopy) {
             unawaited(ErrorTelemetry.logEvent(
               'deleted_template_removed_during_restore',
@@ -2312,6 +2312,7 @@ extension SyncServiceWorkout on SyncService {
         }
         await _hive.workoutBox.put(hiveKey, restored);
       }
+      await _cleanScheduleReferencesTo(deleted);
     } catch (e, st) {
       debugPrint('[SyncService._restoreWorkoutTemplates] $e');
       // audit-2026-05-11 H-42 — telemetry pair.
@@ -2320,6 +2321,15 @@ extension SyncServiceWorkout on SyncService {
       try {
         await _reportSyncFailure(opType: 'restore_workout_templates', error: e);
       } catch (_) {}
+    }
+  }
+
+  /// The deleted templates of one restore, Hive key to cloud id, after its last
+  /// row (OI-771): a day taken off is a change of this phone that is not sent
+  /// yet, and the rows after it would all count as older than that.
+  Future<void> _cleanScheduleReferencesTo(Map<String, String> deleted) async {
+    for (final e in deleted.entries) {
+      await _cleanScheduleReferencesToTemplate(hiveKey: e.key, cloudId: e.value);
     }
   }
 
@@ -2729,6 +2739,7 @@ extension SyncServiceWorkout on SyncService {
           deletedTemplateIdsCache ??= await _deletedTemplateCloudIds(userId);
 
       final lookup = ExerciseLookup();
+      final deleted = <String, String>{};
       for (final row in rows) {
         final map = Map<String, dynamic>.from(row as Map);
         final date = map['scheduled_date'] as String? ?? '';
@@ -2948,10 +2959,7 @@ extension SyncServiceWorkout on SyncService {
           // entirely. Independent of Future-ordering: this runs whether or
           // not `_restoreWorkoutTemplates` has processed the delete yet.
           if (rawCloudTemplateId != null && hiveTemplateKey != null) {
-            await _cleanScheduleReferencesToTemplate(
-              hiveKey: hiveTemplateKey,
-              cloudId: rawCloudTemplateId,
-            );
+            deleted[hiveTemplateKey] = rawCloudTemplateId;
           }
           continue;
         }
@@ -3065,6 +3073,7 @@ extension SyncServiceWorkout on SyncService {
         }
         await _hive.workoutBox.put(key, merged);
       }
+      await _cleanScheduleReferencesTo(deleted);
     } catch (e, st) {
       debugPrint('[SyncService._restoreScheduledWorkouts] $e');
       // audit-2026-05-11 H-42 — telemetry pair.

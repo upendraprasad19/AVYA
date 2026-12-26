@@ -439,8 +439,8 @@ class _TemplateBuilderScreenState
       // Sync assigned_days to calendar schedule entries.
       //
       // Flow:
-      //   1. Clean-sync: wipe this template's future non-completed
-      //      entries and restore their displaced originals.
+      //   1. Clean-sync: take this template off the dates it no longer
+      //      has and restore their displaced originals.
       //   2. Clamp writes to the real plan_end_date from configBox.
       //   3. If zero writable days, show the "Phase ends soon"
       //      snackbar and stop (template is still saved).
@@ -449,7 +449,7 @@ class _TemplateBuilderScreenState
       final scheduleService = WorkoutScheduleService.instance;
       final targets = TemplateService.instance.datesForSave(templateId,
           daysBefore: _openedDays, days: _selectedDays);
-      await scheduleService.cleanSyncTemplateSchedule(templateId);
+      await scheduleService.cleanSyncTemplateSchedule(templateId, except: targets);
 
       int writtenCount = 0, writtenOnPicked = 0;
       // 7c2e91: why each attempted day was not written, by reason.

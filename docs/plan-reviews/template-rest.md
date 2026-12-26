@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/57ff07b86-review.md
 ---
 
 # Plan-review record: a template keeps what the cloud does not hold
@@ -36,4 +38,4 @@ verdict: converged
 | 4: no test says which of two rows of one name wins | It does now: the first. |
 | 5: the lookup asks the library before the user's own exercise, the swap picker the other way round; an exercise without a name could find an own one without a name | Right, both. One order now: own, library, community; no name finds nothing. |
 | 6: three statements wider than the code, and `sync.md` silent on what the restore keeps | Corrected. |
-| 7: three edges (a rest day for a moment during a save; an exercise without sets; one the cloud refuses) | Said in the plan, §3. |
+| 7: three edges (a rest day for a moment during a save; an exercise without sets; one the cloud refuses) | Said in the plan, §3. The first is gone since the code review: a save writes the day over in place. |
