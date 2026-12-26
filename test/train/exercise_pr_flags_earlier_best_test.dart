@@ -79,34 +79,53 @@ void main() {
   });
 
   // OI-761: an own exercise whose type was changed from reps to kilos.
-  test('a row in another unit is no record and no "was"', () {
-    Map<String, dynamic> reps(String? date, int n) => {
-          'exercise_name': 'My Row',
-          'date': ?date,
-          'logging_type': 'bodyweight_reps',
-          'sets': [
-            {'reps': n},
-          ],
-        };
+  Map<String, dynamic> reps(String? date, int n) => {
+        'exercise_name': 'My Row',
+        'date': ?date,
+        'logging_type': 'bodyweight_reps',
+        'sets': [
+          {'reps': n},
+        ],
+      };
+
+  test('kilos are never compared with reps, and the old marks stay', () {
     final before = details([reps('2026-03-01', 15), reps('2026-03-02', 30)]);
     expect(before['k1']!.beaten, isTrue);
 
     final d = details([
       reps('2026-03-01', 15),
       reps('2026-03-02', 30),
-      reps(null, 99),
+      kg('My Row', null, 10),
       kg('My Row', '2026-03-05', 20),
       kg('My Row', '2026-03-08', 22.5),
     ]);
-    for (final k in ['k0', 'k1', 'k2']) {
-      expect(d[k]!.isPr, isFalse, reason: k);
-      expect(d[k]!.value, isNull, reason: k);
+    for (final k in ['k0', 'k1']) {
+      expect(d[k]!.isPr, isTrue, reason: k);
+      expect(d[k]!.beaten, before[k]!.beaten, reason: k);
+      expect(d[k]!.text, before[k]!.text, reason: k);
+      expect(d[k]!.earlierBestText, before[k]!.earlierBestText, reason: k);
     }
     expect(d['k3']!.isPr, isTrue, reason: 'the first in kilos');
-    expect(d['k3']!.earlierBest, isNull);
-    expect(d['k3']!.beaten, isFalse, reason: 'it raised no earlier record');
+    expect(d['k3']!.earlierBestText, '10 kg',
+        reason: 'the undated row in kilos, not the 30 reps');
     expect(d['k4']!.beaten, isTrue);
     expect(d['k4']!.earlierBestText, '20 kg');
+  });
+
+  test('dips with and without a belt, by turns: each kind has its records', () {
+    final d = details([
+      kg('My Row', '2026-03-01', 10),
+      reps('2026-03-02', 12),
+      kg('My Row', '2026-03-03', 12.5),
+      reps('2026-03-04', 11),
+      reps('2026-03-05', 14),
+      kg('My Row', '2026-03-05', 12.5),
+    ]);
+    expect([for (final f in d.values) f.isPr],
+        [true, true, true, false, true, false]);
+    expect(d['k2']!.earlierBestText, '10 kg');
+    expect(d['k4']!.earlierBestText, '12 reps');
+    expect(d['k1']!.beaten, isFalse, reason: 'the first in reps');
   });
 
   test('the unit: the latest day, never the order of the rows; undated rows '

@@ -104,12 +104,12 @@ ExercisePrRowValue? exercisePrValueOfRow(
   );
 }
 
-/// The ONE unit an exercise's record is kept in (OI-761): that of its latest
-/// dated row with a value. Two units that day, or only undated rows: the first
+/// The ONE unit the PR list and the chart show an exercise in (OI-761): that
+/// of its latest dated row with a value. Two units that day, or only undated rows: the first
 /// by name, so the order walked never decides. An own exercise whose type was
-/// changed has rows in kg and in reps, and 20 kg is no record over 15 reps: a
-/// row in another unit has no value, as a cardio row without km has none once
-/// the exercise has km. Null when [valued] is empty.
+/// changed has rows in kg and in reps, and so has a name the app does not know
+/// (its rows are typed by their numbers); 20 kg is no record over 15 reps. A
+/// mark (`prFlagsOf`) is kept per unit and does not depend on this. Null when [valued] is empty.
 String? exercisePrUnitOf(
     Iterable<({ExercisePrRowValue value, String? day})> valued) {
   String? unit;
@@ -241,9 +241,8 @@ int? _repsAtWeight(Map<String, dynamic> log, double weight) {
 
 /// name key -> series, for the exercises in [prs].
 ///
-/// A row joins the series of the PR with its name key only when its value is
-/// in THAT PR's unit, so one chart has one unit and the PR's own row is always
-/// eligible. Rows with no resolved day are skipped (a chart cannot place
+/// The rows are the PR list's own ([exercisePrRowsOf]), so one chart has one
+/// unit, the PR's, and the PR's own row is always eligible. Rows with no resolved day are skipped (a chart cannot place
 /// them). Per day the greatest value; on an equal value the first row walked.
 Map<String, ExercisePrSeries> buildExercisePrSeries(
   Iterable<Map<String, dynamic>> rows,
@@ -251,14 +250,12 @@ Map<String, ExercisePrSeries> buildExercisePrSeries(
 ) {
   if (prs.isEmpty) return const {};
   final all = rows is List<Map<String, dynamic>> ? rows : rows.toList();
-  final unitOf = <String, String>{
-    for (final pr in prs) exercisePrNameKey(pr.exerciseName): pr.unit,
-  };
+  final wanted = {for (final pr in prs) exercisePrNameKey(pr.exerciseName)};
   final byName = <String, Map<String, PrSeriesPoint>>{};
 
   for (final row in exercisePrRowsOf(all)) {
     final (:log, :nameKey, value: v, :day) = row;
-    if (v.unit != unitOf[nameKey] || day == null) continue;
+    if (!wanted.contains(nameKey) || day == null) continue;
 
     final days = byName[nameKey] ??= <String, PrSeriesPoint>{};
     final existing = days[day];

@@ -217,7 +217,7 @@ cases.append({
 })
 
 # G. seconds-only cardio: decimal minutes; multi-set without sets (null). A distance-typed row with km under the same
-#    name does not make it a km exercise (only cardio rows count), and has no value beside the later seconds (OI-761).
+#    name does not make it a km exercise (only cardio rows count); the PR is in the latest row's unit (OI-761).
 cases.append({
     "name": "G seconds-only cardio and a distance row of the same name",
     "summaries": [
@@ -236,7 +236,7 @@ cases.append({
     "expect": {
         "logs": {
             "2026-08-01|rower": V(750, "sec", "12.5 min"),
-            "2026-08-02|rower": None,
+            "2026-08-02|rower": V(2, "km", "2.0 km"),
             "2026-08-03|rower": V(735, "sec", "12.3 min"),
             "2026-08-04|rower": V(3597, "sec", "60 min"),
             "2026-08-05|rower": V(45, "sec", "45s"),
@@ -325,8 +325,8 @@ cases.append({
     },
 })
 
-# L. OI-761: an own exercise whose type was changed. The latest row's unit is the exercise's; a row in another unit has
-#    no value, even with the greater number. The rows are read newest first here.
+# L. OI-761: an own exercise whose type was changed. The PR is in the latest row's unit; a row in another unit is
+#    none, even with the greater number. The rows are read newest first here.
 cases.append({
     "name": "L a changed type: the latest unit counts",
     "summaries": [
@@ -340,8 +340,8 @@ cases.append({
         "logs": {
             "2026-03-20|my row": V(22.5, "kg", "22.5 kg"),
             "2026-03-15|my row": V(20, "kg", "20 kg"),
-            "2026-03-08|my row": None,
-            "2026-03-01|my row": None,
+            "2026-03-08|my row": V(30, "reps", "30 reps"),
+            "2026-03-01|my row": V(15, "reps", "15 reps"),
         },
         "pr": {"my row": {**V(22.5, "kg", "22.5 kg"), "day": "2026-03-20"}},
     },
@@ -363,7 +363,7 @@ cases.append({
     "expect": {
         "logs": {
             "2026-02-01|my hold": V(40, "sec", "40s"),
-            "2026-02-05|my hold": None,
+            "2026-02-05|my hold": V(90, "reps", "90 reps"),
             "2026-02-09|my hold": V(35, "sec", "35s"),
             "2026-02-12|my hold": None,
             "2026-02-02|my dip": V(15, "kg", "15 kg"),

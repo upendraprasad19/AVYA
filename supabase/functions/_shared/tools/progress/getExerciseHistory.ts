@@ -1,7 +1,7 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { istDatesEnding } from "../../exercise_day.ts";
-import { numOrNull, intOrNull, bestOf, loadExerciseValues, type PrBest, prNameKey } from "../../pr_value.ts";
+import { numOrNull, intOrNull, bestOf, loadExerciseValues, mixedUnitsNote, type PrBest, prNameKey, type ValuedLog } from "../../pr_value.ts";
 import { prJourneyNote } from "../../pr_journey.ts";
 import { appPrFields } from "./getPRTimeline.ts";
 import { volumeOfLog } from "../../set_rows.ts";
@@ -66,6 +66,11 @@ const ASSISTED_NOTE =
 
 const WEIGHT_TYPES = new Set(["weight_reps", "weighted_bodyweight"]);
 
+function isLoad(l: ValuedLog): boolean {
+  const type = l.log.logging_type;
+  return typeof type === "string" && WEIGHT_TYPES.has(type);
+}
+
 function windowBest(b: PrBest | null) {
   return {
     best_in_window_value: b?.value ?? null,
@@ -128,8 +133,7 @@ async function handler(
     };
   }
 
-  const newestType = data[data.length - 1].log.logging_type;
-  const loadType = typeof newestType === "string" && WEIGHT_TYPES.has(newestType);
+  const loadType = isLoad(data[data.length - 1]);
   // OI-731: the kilos of an assisted machine are its help, so neither the most nor a rise is progress.
   const assisted = loadType && isAssistedLift(args.exerciseId);
   const weighted = loadType && !assisted;
@@ -152,11 +156,13 @@ async function handler(
   });
 
   const prCount = history.filter((h) => h.is_pr).length;
-  const bestWeight = Math.max(...history.map((h) => h.weight_kg ?? 0));
+  // OI-761: a session of another type (reps, a hold) has no load, and its 0 kg is no start to count a rise from.
+  const loads = history.filter((_, i) => isLoad(data[i]));
+  const bestWeight = Math.max(...loads.map((h) => h.weight_kg ?? 0));
   const volumes = history.map((h) => h.total_volume_kg).filter((v): v is number => v !== null);
   const bestVolume = volumes.length > 0 ? Math.max(...volumes) : null;
   const currentWeight = history[history.length - 1].weight_kg;
-  const weightChange = Number(((currentWeight ?? 0) - (history[0].weight_kg ?? 0)).toFixed(2));
+  const weightChange = Number(((currentWeight ?? 0) - (loads[0]?.weight_kg ?? 0)).toFixed(2));
   const best = bestOf(data);
 
   const notes: string[] = [];
@@ -169,6 +175,8 @@ async function handler(
       `Only one logged session for "${args.exerciseId}" in this window — limited progression signal.`,
     );
   }
+  const mixed = mixedUnitsNote(data);
+  if (mixed) notes.push(mixed);
   if (journey) notes.push(journey);
   if (assisted) notes.push(ASSISTED_NOTE);
 

@@ -25,15 +25,15 @@ List<String> finishPrLines({
   required Map<String, PrFlag> after,
   required Iterable<FinishSavedRow> saved,
 }) {
-  // (name key, day) -> the flagged row of that day, in each map. The rule
-  // flags at most one row per name per day.
+  // (name key, day, unit) -> the flagged row of that day, in each map. The
+  // rule flags at most one row per name, day and unit (OI-761).
   Map<String, PrFlag> flaggedByNameDay(Map<String, PrFlag> flags) {
     final out = <String, PrFlag>{};
     for (final f in flags.values) {
       final nameKey = f.nameKey;
       final day = f.day;
       if (!f.isPr || nameKey == null || day == null) continue;
-      out['$nameKey|$day'] = f;
+      out['$nameKey|$day|${f.value?.unit}'] = f;
     }
     return out;
   }
@@ -47,16 +47,16 @@ List<String> finishPrLines({
     final nameKey = savedFlag?.nameKey;
     final day = savedFlag?.day;
     if (nameKey == null || day == null) continue;
-    final dk = '$nameKey|$day';
+    final dk = '$nameKey|$day|${savedFlag?.value?.unit}';
     if (!handled.add(dk)) continue;
     final a = afterFlagged[dk];
     final av = a?.value;
     if (a == null || av == null || !a.beaten) continue;
     final b = beforeFlagged[dk];
     final bv = b?.value;
-    // P4: the day's record was already there, in the same unit, at the same
+    // P4: the day's record in this unit was already there, at the same
     // or a higher value: this session did not raise it.
-    if (bv != null && bv.unit == av.unit && av.value <= bv.value) continue;
+    if (bv != null && av.value <= bv.value) continue;
     // A value the PR list cannot print (a non-finite coach value) gives no
     // line rather than a broken one.
     final text = a.text;
@@ -64,9 +64,8 @@ List<String> finishPrLines({
     final name = row.name.trim();
     final earlier = a.earlierBest;
     final earlierText = a.earlierBestText;
-    // The rule compares within the exercise's one unit (OI-761); the "was"
-    // part is printed only when it can be printed.
-    final was = earlier != null && earlier.unit == av.unit && earlierText.isNotEmpty
+    // The rule compares within one unit (OI-761), so the "was" is in it.
+    final was = earlier != null && earlierText.isNotEmpty
         ? ' (was $earlierText)'
         : '';
     lines.add('$name: $text$was');

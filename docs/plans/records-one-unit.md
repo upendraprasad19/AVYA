@@ -6,6 +6,8 @@ Branch `records-one-unit` · tier L (Edge Function code) · execution mode: inli
 
 Somebody made an own exercise "My Row" counted in reps and did 30. They change it to kilos and lift 20 kg. The app compares 20 with 30 as plain numbers: the record stays "30 reps", and no lift under 30 kg is ever a record. The other way round, 30 reps "beat" a lift of 20 kg and the coach congratulates.
 
+The same happens by turns to a name the app does not know (told to the coach in free words, or an own exercise deleted since): its rows are typed by their numbers (`_resolveLoggingType`), so dips with a belt are kilos and dips without one are reps.
+
 ## 2. Facts (read 2026-12-26, `main` at 0fa7b5456)
 
 | # | Fact | Where |
@@ -19,28 +21,29 @@ Somebody made an own exercise "My Row" counted in reps and did 30. They change i
 
 ## 3. The change
 
-1. **An exercise's record is kept in the unit of its latest dated row that has a value** (`exercisePrUnitOf`). Two units on that day, or only rows without a day: the first by name, so the order of the rows never decides.
-2. **A row in another unit has no value**, as a cardio row without km has none (F2). It is no record, not the "was" of one, and not on the chart.
-3. The PR list and the chart walk one list of rows (`exercisePrRowsOf`); the PR marks use the same function for the unit.
-4. The server's port does the same (`prUnitOf` in `valueLogs`).
+1. **A mark compares within a unit.** A row is a record when it beats the earlier rows in ITS unit (`prFlagsOf`). A mark never depends on what is logged later in another unit: receipts, the PR count and the cloud's `is_pr` stay as they were.
+2. **The PR list and the chart show one unit per exercise: that of its latest dated row with a value** (`exercisePrUnitOf`, `exercisePrRowsOf`). Two units on that day, or only rows without a day: the first by name, so the order of the rows never decides.
+3. The server's port: each log keeps its own value and unit; the best of a list is in its latest unit (`bestOf` through `prUnitOf`).
+4. The coach's history tool counts a rise in weight only between sessions with a load, and both tools tell the coach when the sessions are in different units (`mixedUnitsNote`).
 
 **Weighed and not taken**
 
 | Instead | Why not |
 |---|---|
 | A record in each unit | The list has one line per exercise, and the chart one unit. The older unit is one the owner has left |
-| Keep the marks of the old unit's rows | The PR count would then count records that the PR list does not know |
+| Marks in the latest unit only (this plan before review 1) | A record of March would vanish from its receipt and the PR count in June, and come back in July; every turn would send the exercise's rows to the cloud again |
+| A steadier unit for the list (the last two rows agree; most weight) | A second rule to explain. The list says what the exercise was last counted in; nothing is lost, the marks and the coach's history hold both |
 | The exercise's type in the library instead of the latest row's | The server does not have own exercises' types beside the logs, and a deleted own exercise has none |
 | The unit most rows have | After a change the new unit would count only after as many workouts as before |
 
-**What this does not do.** No stored row changes. Whoever changes a type back gets the old records back.
+**What this does not do.** No stored row changes. For dips by turns the PR card shows kilos after a day with the belt and reps after a day without. A row the coach logs for a day to come holds the list's unit until that day. The first row in a new unit is a record as the first row of an exercise is (receipt, `is_pr`, a possible message from `pr-detection`); the finish line stays quiet, as nothing was beaten.
 
 **The server** uses the rule in the coach's `getPRTimeline` and `getExerciseHistory` (`ai-proxy`), in `pr-detection` and in `i-see-you-callout`. Each needs a deploy with the founder's go; until then only an exercise with two units reads differently there. OI-761 stays open until then.
 
 ## 4. Who sees what
 
-From day 1, free and PRO, on the PR card, the receipt, the finish line and the PR count: only people with an exercise that has rows in two units. Nobody else sees a difference.
+From day 1, free and PRO, on the PR card, the receipt, the finish line and the PR count: only people with an exercise that has rows in two units. Nobody else sees a difference. The PR count can rise once: records that the other unit's bigger number had hidden now count.
 
 ## 5. Tests
 
-`test/train/exercise_pr_flags_earlier_best_test.dart` (a changed type; the unit's rule), `test/contracts/pr_flag_one_rule_behavioral_test.dart` (300 generated histories with mixed units, the unit worked out a second way), `test/contracts/exercise_pr_series_writer_to_reader_test.dart` (list and chart), fixture cases G, L and M for both sides (`server_pr_value_parity_test.dart`, `pr_value_test.ts`). Breaks: in the diagnose doc.
+`test/train/exercise_pr_flags_earlier_best_test.dart` (a changed type, two units by turns; the unit's rule), `test/train/finish_pr_lines_test.dart`, `test/contracts/pr_flag_one_rule_behavioral_test.dart` (300 generated histories with mixed units, each unit against its own rows), `test/contracts/exercise_pr_series_writer_to_reader_test.dart` (list and chart through a change of the latest row's unit), fixture cases G, L and M for both sides (`server_pr_value_parity_test.dart`, `pr_value_test.ts`), and both coach tools over two units (`getExerciseHistory_test.ts`, `getPRTimeline_test.ts`). Breaks: in the diagnose doc.

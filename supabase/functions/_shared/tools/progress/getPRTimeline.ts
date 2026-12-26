@@ -10,7 +10,7 @@ import { z } from "npm:zod@3.25.76";
 import { ISO_DATE, isRealCalendarDate, REAL_DATE_MESSAGE } from "../iso_date.ts";
 import type { ToolContext, ToolDefinition } from "../types.ts";
 import { istDateStr } from "../../ist_date.ts";
-import { bestOf, loadExerciseValues, type PrBest, prNameKey, type ValuedLog } from "../../pr_value.ts";
+import { bestOf, loadExerciseValues, mixedUnitsNote, type PrBest, prNameKey, type ValuedLog } from "../../pr_value.ts";
 import { prJourneyNote } from "../../pr_journey.ts";
 
 /** PRs returned at most; `pr_count` still counts every live PR in range. */
@@ -160,6 +160,8 @@ async function handler(
   if (allCount === 1) {
     notes.push(`Only one PR on record for "${name}".`);
   }
+  const mixed = mixedUnitsNote(live);
+  if (mixed) notes.push(mixed);
   if (journey) notes.push(journey);
 
   return {

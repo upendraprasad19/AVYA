@@ -290,10 +290,11 @@ export interface PrBest {
 
 /** `exercisePrUnitOf` (OI-761): the unit of the latest dated row with a value (two units on that day, or only undated
  * rows: the first by name, so the order of the rows never decides); null when none. */
-export function prUnitOf(valued: Iterable<{ value: PrRowValue; day: string | null }>): string | null {
+export function prUnitOf(valued: Iterable<{ value: PrRowValue | null; day: string | null }>): string | null {
   let unit: string | null = null;
   let unitDay = "";
   for (const { value, day: d } of valued) {
+    if (value === null) continue;
     const day = d ?? "";
     if (unit === null || day > unitDay || (day === unitDay && value.unit < unit)) {
       unit = value.unit;
@@ -303,24 +304,12 @@ export function prUnitOf(valued: Iterable<{ value: PrRowValue; day: string | nul
   return unit;
 }
 
-/** Values every log (`cardioHasKm` over all of them, as the app's box). A log in another unit than its exercise's one
- * unit has no value (`exercisePrRowsOf`). Give it EVERY log of the exercise, never a window. */
+/** Values every log (`cardioHasKm` over all of them, as the app's box), each in its own unit. */
 export function valueLogs(logs: RestoredLog[]): ValuedLog[] {
   const withKm = cardioExercisesWithKm(logs as unknown as LogLike[]);
-  const raw = logs.map((log) => {
+  return logs.map((log) => {
     const nameKey = prNameKey(log.exercise_name);
-    return { log, nameKey, value: prValueOfRow(log as unknown as LogLike, { cardioHasKm: withKm.has(nameKey) }) };
-  });
-  const byName = new Map<string, { value: PrRowValue; day: string | null }[]>();
-  for (const { log, nameKey, value } of raw) {
-    if (value === null) continue;
-    const rows = byName.get(nameKey) ?? [];
-    rows.push({ value, day: log.date });
-    byName.set(nameKey, rows);
-  }
-  const unitOf = new Map([...byName].map(([k, rows]) => [k, prUnitOf(rows)]));
-  return raw.map(({ log, nameKey, value: v }) => {
-    const value = v !== null && v.unit === unitOf.get(nameKey) ? v : null;
+    const value = prValueOfRow(log as unknown as LogLike, { cardioHasKm: withKm.has(nameKey) });
     return {
       day: log.date,
       nameKey,
@@ -334,17 +323,26 @@ export function valueLogs(logs: RestoredLog[]): ValuedLog[] {
   });
 }
 
-/** The best of `logs` by `exercisePrRowReplaces` (the first log in order wins a full tie). */
+/** The best of ONE exercise's `logs` in their latest unit (`prUnitOf`: kilos are never compared with reps), by
+ * `exercisePrRowReplaces` (the first log in order wins a full tie). */
 export function bestOf(logs: ValuedLog[]): PrBest | null {
+  const unit = prUnitOf(logs);
   let best: ValuedLog | null = null;
   for (const l of logs) {
-    if (l.value === null) continue;
+    if (l.value === null || l.value.unit !== unit) continue;
     if (best === null || prRowReplaces({ value: l.value.value, day: l.day }, { value: best.value!.value, day: best.day })) {
       best = l;
     }
   }
   if (best === null || best.value === null) return null;
   return { value: best.value.value, unit: best.value.unit, loggingType: best.value.loggingType, text: best.text!, day: best.day };
+}
+
+/** A note for the coach when `logs` (one exercise) are counted in more than one unit; null otherwise. */
+export function mixedUnitsNote(logs: ValuedLog[]): string | null {
+  const units = new Set(logs.flatMap((l) => l.value === null ? [] : [l.value.unit]));
+  if (units.size < 2) return null;
+  return `These sessions are in different units (${[...units].sort().join(", ")}): never compare one unit with another. The best is of the latest one, ${prUnitOf(logs)}; a PR is one among the sessions in its own unit.`;
 }
 
 /** `loadAllExercisePRs` for one name key: every log of the key valued, the best kept (an empty key: none). */

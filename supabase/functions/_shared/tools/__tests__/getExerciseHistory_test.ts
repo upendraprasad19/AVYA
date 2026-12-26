@@ -356,3 +356,37 @@ Deno.test("getExerciseHistory: an assisted lift has no best and no change, and s
   assertEquals(p.best_weight_kg, 60);
   assertEquals(p.notes.filter((n) => n.includes("less help")).length, 0);
 });
+
+// OI-761: an own exercise whose type was changed. Kilos are never compared with reps.
+Deno.test("getExerciseHistory — reps first, kilos later: no rise from 0 kg, the best in the latest unit, and a note", async () => {
+  const reps = { logging_type: "bodyweight_reps", weight_kg: 0, set_number: 1, reps: 30 };
+  const kilos = { logging_type: "weight_reps", set_number: 1, reps: 8 };
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await row(W[18], { id: 1, ...reps, is_pr: true }),
+      await row(W[22], { id: 2, ...kilos, weight_kg: 20 }),
+      await row(W[27], { id: 3, ...kilos, weight_kg: 22.5 }),
+    ],
+  });
+  const r = await getExerciseHistory(sb);
+  assertEquals(r.weight_change_kg, 2.5);
+  assertEquals(r.best_weight_kg, 22.5);
+  assertEquals([r.best_in_window_text, r.pr_text], ["22.5 kg", "22.5 kg"]);
+  assertEquals(r.history.map((h) => h.text), ["30 reps", "20 kg", "22.5 kg"]);
+  assertEquals(r.notes.filter((n) => n.includes("different units (kg, reps)") && n.includes("latest one, kg")).length, 1);
+
+  // Kilos first, reps last: no load to speak of now, and the best is in reps.
+  const back = fakeSb({
+    workout_log_exercises: [await row(W[18], { id: 1, ...kilos, weight_kg: 40 }), await row(W[27], { id: 2, ...reps })],
+  });
+  const b = await getExerciseHistory(back.sb);
+  assertEquals([b.weight_change_kg, b.best_weight_kg, b.current_weight_kg], [null, null, null]);
+  assertEquals(b.best_in_window_text, "30 reps");
+});
+
+Deno.test("getExerciseHistory — one unit: no note about units", async () => {
+  const { sb } = fakeSb({ workout_log_exercises: [await row(W[20], { id: 1 }), await row(W[27], { id: 2, weight_kg: 65 })] });
+  const r = await getExerciseHistory(sb);
+  assertEquals(r.weight_change_kg, 5);
+  assertEquals(r.notes.some((n) => n.includes("different units")), false);
+});

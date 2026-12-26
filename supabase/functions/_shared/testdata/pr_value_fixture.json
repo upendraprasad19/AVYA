@@ -1569,7 +1569,11 @@
       "unit": "sec",
       "text": "12.5 min"
      },
-     "2026-08-02|rower": null,
+     "2026-08-02|rower": {
+      "value": 2,
+      "unit": "km",
+      "text": "2.0 km"
+     },
      "2026-08-03|rower": {
       "value": 735,
       "unit": "sec",
@@ -2214,8 +2218,16 @@
       "unit": "kg",
       "text": "20 kg"
      },
-     "2026-03-08|my row": null,
-     "2026-03-01|my row": null
+     "2026-03-08|my row": {
+      "value": 30,
+      "unit": "reps",
+      "text": "30 reps"
+     },
+     "2026-03-01|my row": {
+      "value": 15,
+      "unit": "reps",
+      "text": "15 reps"
+     }
     },
     "pr": {
      "my row": {
@@ -2363,7 +2375,11 @@
       "unit": "sec",
       "text": "40s"
      },
-     "2026-02-05|my hold": null,
+     "2026-02-05|my hold": {
+      "value": 90,
+      "unit": "reps",
+      "text": "90 reps"
+     },
      "2026-02-09|my hold": {
       "value": 35,
       "unit": "sec",

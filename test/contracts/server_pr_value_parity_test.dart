@@ -7,7 +7,7 @@ library;
 // The app side runs for real: a fresh device per case restores the fixture's `workout_log_exercises` /
 // `workout_log_sets` rows through the sync-domain restore (`restoreExerciseLogsForSyncDomain`: `selectLiveSummaries`,
 // the day from the v5 id, one Hive row per (day, name), the per-set join and its rank cut), and the app's own code
-// values what landed: `exercisePrRowsOf` over every restored row (`exercisePrValueOfRow`, one unit per exercise),
+// values what landed: `cardioExercisesWithKm` over every restored row, `exercisePrValueOfRow`,
 // `ExercisePR.formattedValue` and `WorkoutRepository.loadAllExercisePRs`.
 //
 // Expectations are hand-written in `supabase/functions/_shared/testdata/pr_value_fixture.json`
@@ -79,16 +79,13 @@ void main() {
       test('each restored log\'s value and text, and the PR, equal the fixture', () {
         final expect_ = c['expect'] as Map<String, dynamic>;
         final rows = WorkoutReadService.exlogRows(HiveService.instance.workoutBox).toList();
-        // The rows that count, with their values: the app's own list (OI-761: one unit per exercise).
-        final valued = {
-          for (final r in exercisePrRowsOf(rows)) '${r.day}|${r.nameKey}': r.value,
-        };
+        final withKm = cardioExercisesWithKm(rows);
 
         final got = <String, Object?>{};
         for (final log in rows) {
           final nameKey = exercisePrNameKey(log['exercise_name'] as String? ?? '');
           final day = exercisePrDayOfRow(log);
-          final v = valued['$day|$nameKey'];
+          final v = exercisePrValueOfRow(log, cardioHasKm: withKm.contains(nameKey));
           got['$day|$nameKey'] = v == null
               ? null
               : {
@@ -126,6 +123,12 @@ void main() {
         for (final log in rows) {
           expect(log.containsKey('is_pr'), isFalse,
               reason: 'the restore stores no PR flag (4e-i-b3-ii-b): ${log['exercise_name']}');
+        }
+
+        // OI-761: the rows the PR list and the chart walk are those in the record's unit.
+        for (final r in exercisePrRowsOf(rows)) {
+          final want = (expect_['pr'] as Map<String, dynamic>)[r.nameKey] as Map<String, dynamic>?;
+          if (want != null) expect(r.value.unit, want['unit'], reason: '${r.day} ${r.nameKey}');
         }
 
         final prs = {for (final p in WorkoutRepository.instance.loadAllExercisePRs()) p.exerciseName.toLowerCase(): p};

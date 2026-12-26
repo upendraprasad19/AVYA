@@ -259,3 +259,22 @@ Deno.test("getPRTimeline — B-pass B4: a cut read with no PR in what it read ne
   assertEquals(r.notes[0].startsWith('The read limit was reached before every log of "Deadlift" was read'), true);
   assertEquals(r.notes.some((x) => x.startsWith("No PR records")), false);
 });
+
+// OI-761: the marks of the older unit stay, each with its own value; the best is in the latest unit of the range.
+Deno.test("getPRTimeline — PRs in reps and in kilos: each its own value, the best in the latest unit, and a note", async () => {
+  const reps = { logging_type: "bodyweight_reps", weight_kg: 0, set_number: 1, reps: 30 };
+  const { sb } = fakeSb({
+    workout_log_exercises: [
+      await row("2026-09-01", { ...reps }),
+      await row("2026-09-05", { logging_type: "weight_reps", set_number: 1, reps: 8, weight_kg: 20 }),
+    ],
+  });
+  const r = await getPRTimelineTool.handler!(mkCtx(sb), { exerciseId: "Deadlift" });
+  assertEquals(r.prs.map((p) => p.text), ["20 kg", "30 reps"]);
+  assertEquals([r.best_in_range_text, r.pr_text], ["20 kg", "20 kg"]);
+  assertEquals(r.notes.filter((n) => n.includes("different units (kg, reps)")).length, 1);
+
+  const early = await getPRTimelineTool.handler!(mkCtx(sb), { exerciseId: "Deadlift", to: "2026-09-02" });
+  assertEquals([early.best_in_range_text, early.pr_text], ["30 reps", "20 kg"]);
+  assertEquals(early.notes.some((n) => n.includes("different units")), false);
+});

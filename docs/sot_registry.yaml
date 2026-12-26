@@ -6435,9 +6435,9 @@ concepts:
           + timed. Closes-diagnose: 2026-05-16-pr-cumulative-bug
           2026-11-25 (pr-strength-charts): the per-row value switch lives in
           lib/features/train/services/exercise_pr_series.dart
-          (exercisePrValueOfRow, shared with the PR series), and only rows in
-          the exercise's one unit count (exercisePrUnitOf, exercisePrRowsOf,
-          OI-761: the latest dated row's unit); on an EQUAL
+          (exercisePrValueOfRow, shared with the PR series), in the unit of
+          the latest dated row (exercisePrUnitOf, exercisePrRowsOf, OI-761;
+          the marks compare within each unit); on an EQUAL
           value the earlier resolved day wins (exercisePrRowReplaces), so
           the PR date is the first day the best was achieved. Pinned by
           test/contracts/load_all_exercise_prs_preservation_test.dart.
@@ -6552,7 +6552,7 @@ concepts:
       inside the 7 days ending yesterday.
     writers:
       - file: lib/features/train/services/exercise_pr_flags.dart
-        line_range: 72-190
+        line_range: 73-191
         method: PrFlag / prFlagDetailsOf (the details sink of the one walk)
       - file: lib/features/home/providers/device_pr_flags_provider.dart
         line_range: 27-103
@@ -6627,7 +6627,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, sets, weight_kg]
       - file: lib/features/train/services/exercise_pr_flags.dart
-        line_range: 324-357
+        line_range: 328-361
         method: exercisePrRepsAtValue (the reps of a weighted PR at its value)
         semantic: derived
         fields_read: [logging_type, sets, reps_completed, set_number]
@@ -22155,7 +22155,7 @@ concepts:
         line_range: 3348-3407
         method: _maybeFireExlogFollowUp / _runExlogFollowUp (the follow-up pass)
       - file: lib/features/train/services/exercise_pr_flags.dart
-        line_range: 25-322
+        line_range: 25-326
         method: prFlagsOf / prFlagsOfYielding (the rule, one body _PrFlagsRun)
       - file: lib/core/services/sync/exlog_push_rules.dart
         line_range: 53-116
@@ -22190,7 +22190,7 @@ concepts:
         semantic: latest
         fields_read: [is_pr, logging_type, weight_kg]
       - file: supabase/functions/_shared/tools/progress/getExerciseHistory.ts
-        line_range: 84-191
+        line_range: 89-199
         method: handler (prCount)
         semantic: derived
         fields_read: [is_pr]
@@ -22200,7 +22200,7 @@ concepts:
         semantic: derived
         fields_read: [is_pr]
       - file: supabase/functions/_shared/pr_value.ts
-        line_range: 308-337
+        line_range: 308-324
         method: valueLogs (each valued log's isPr)
         semantic: derived
         fields_read: [is_pr]
@@ -22503,7 +22503,7 @@ concepts:
       founder ruling (c): one rule for coach, pushes and app). Every server PR number is the app's: the exercise's logs
       as the app holds them after a sync-domain restore (_shared/plateau_scan.ts restoredExerciseLogs / restoredLogOf,
       shared with server_plateau_scan), valued by _shared/pr_value.ts, a port of exercisePrValueOfRow (best set weight /
-      reps / time, km or seconds for cardio by cardioExercisesWithKm, distance; none for an assisted lift, OI-731), exercisePrUnitOf (one unit per exercise, OI-761), exercisePrRowReplaces,
+      reps / time, km or seconds for cardio by cardioExercisesWithKm, distance; none for an assisted lift, OI-731), exercisePrUnitOf (the best is in the latest unit, OI-761), exercisePrRowReplaces,
       loadAllExercisePRs for one name and ExercisePR.formattedValue. loadExerciseValues reads one exercise's summary
       rows (completed_at >= 2020-01-01, the restore bound) and their set rows by distinct workout_log_id; a cut or
       failed set read is valuesAvailable false, never a weight fallback. ONE fixture
@@ -22521,7 +22521,7 @@ concepts:
     readers:
       - file: supabase/functions/_shared/pr_value.ts
         line_range: 1-9999
-        method: prValueOfRow / prUnitOf / prRowReplaces / formatPrValue / valueLogs / exercisePr / loadExerciseValues
+        method: prValueOfRow / prUnitOf / prRowReplaces / formatPrValue / valueLogs / bestOf / mixedUnitsNote / exercisePr / loadExerciseValues
         semantic: per-set
         fields_read: [id, workout_log_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at, created_at, deleted_at, logging_type, duration_seconds, distance_km, is_pr, duration_secs]
         notes: The port; exercise_pr_series.dart, workout_repository.dart loadAllExercisePRs / formattedValue, workout_read_service.dart best-per-set reads.

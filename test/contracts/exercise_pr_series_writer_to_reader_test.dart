@@ -256,6 +256,26 @@ void main() {
     expect(_pr('Bench Press').bestValue, 80.0);
     expect(_series('Bench Press'), ['2026-10-12=80.0x3', '2026-10-20=80.0x2']);
 
+    // A LATER row in reps turns the list and the chart to reps together.
+    await box.put('exlog_2026-10-25_bench', {
+      'exercise_name': 'Bench Press', 'date': '2026-10-25',
+      'logging_type': 'bodyweight_reps',
+      'sets': [
+        {'weight_kg': 0.0, 'reps': 40},
+      ],
+      'reps_completed': 40, 'set_number': 1,
+    });
+    expect(_pr('Bench Press').unit, 'reps');
+    expect(_pr('Bench Press').bestValue, 95.0);
+    expect(_series('Bench Press'), ['2026-10-05=95.0', '2026-10-25=40.0']);
+
+    // A row without a name belongs to no exercise.
+    await box.put('exlog_2026-10-26_none', {
+      'exercise_name': '  ', 'date': '2026-10-26',
+      'logging_type': 'weight_reps', 'weight_kg': 200.0,
+    });
+    expect(WorkoutRepository.instance.loadAllExercisePRs(), hasLength(1));
+
     // A dated row never loses a tie to an undated one, in either order.
     await box.clear();
     await box.put('exlog_aaa', {

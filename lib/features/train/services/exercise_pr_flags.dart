@@ -31,9 +31,10 @@ import 'exercise_pr_series.dart';
 /// (b) its value is at least every value of the name's undated rows;
 /// (c) it is its day's best, and the first row walked among that day's rows
 ///     at that value.
-/// Undated rows are never flagged. Only rows in the exercise's one unit count
-/// (`exercisePrUnitOf`, OI-761); a row in another unit has no value, as in the
-/// app's PR list.
+/// Undated rows are never flagged. "Every row" is every row in the SAME unit
+/// (OI-761): kilos are never compared with reps, and a mark stays when the
+/// exercise's type changes later. The PR list shows the latest unit only
+/// (`exercisePrUnitOf`); (i) above holds for that unit's rows.
 Map<String, bool> prFlagsOf(
   Iterable<MapEntry<String, Map<String, dynamic>>> keyedRows,
 ) {
@@ -189,6 +190,17 @@ Map<String, PrFlag> _detailsOf(_PrFlagsRun run) {
   };
 }
 
+/// What one name's rows in one unit come to.
+class _UnitRows {
+  var undatedFloor = 0.0;
+
+  /// The key of the row that last raised [undatedFloor].
+  String? floorKey;
+
+  /// day -> the day's best value and the key of the first row walked at it.
+  final dayBest = <String, ({double value, String key})>{};
+}
+
 /// The details run's extra sinks (OI-538 4e-i-b3-i). Null for the push.
 class _PrDetailSinks {
   final nameKeyOf = <String, String>{};
@@ -243,56 +255,48 @@ class _PrFlagsRun {
       } catch (_) {}
     }
 
-    final valued =
-        <({String key, Object? name, ExercisePrRowValue value, String? day})>[];
+    final sinks = details;
+    final units = <String, _UnitRows>{};
     var walked = 0;
     for (final e in group) {
       if (walked > 0 && walked % kPrFlagsRowsPerStep == 0) yield null;
       walked++;
+      final ExercisePrRowValue? v;
+      final String? day;
       try {
-        final v = exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm);
+        v = exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm);
         if (v == null) continue;
-        valued.add((
-          key: e.key,
-          name: e.value['exercise_name'],
-          value: v,
-          day: exercisePrDayOfRow(e.value),
-        ));
+        day = exercisePrDayOfRow(e.value);
       } catch (_) {
         continue; // a malformed row has no value
       }
-    }
-    final unit = exercisePrUnitOf(
-        valued.map((r) => (value: r.value, day: r.day)));
-
-    final sinks = details;
-    var undatedFloor = 0.0;
-    // The key of the row that last raised [undatedFloor] (details run only).
-    String? floorKey;
-    // day -> the day's best value and the key of the first row walked at it.
-    final dayBest = <String, ({double value, String key})>{};
-    for (final e in valued) {
-      final (key: _, name: rawName, value: v, :day) = e;
-      if (v.unit != unit) continue;
       values?[e.key] = v;
       if (sinks != null) {
+        final rawName = e.value['exercise_name'];
         sinks.nameKeyOf[e.key] =
             exercisePrNameKey(rawName is String ? rawName : '');
         if (day != null) sinks.dayOf[e.key] = day;
       }
+      final unit = units[v.unit] ??= _UnitRows();
       if (day == null) {
-        if (v.value > undatedFloor) {
-          undatedFloor = v.value;
-          floorKey = e.key;
+        if (v.value > unit.undatedFloor) {
+          unit.undatedFloor = v.value;
+          unit.floorKey = e.key;
         }
         continue;
       }
-      final cur = dayBest[day];
+      final cur = unit.dayBest[day];
       if (cur == null || v.value > cur.value) {
-        dayBest[day] = (value: v.value, key: e.key);
+        unit.dayBest[day] = (value: v.value, key: e.key);
       }
     }
+    units.values.forEach(_flagUnit);
+  }
 
+  /// Flags the records of one name in one unit.
+  void _flagUnit(_UnitRows unit) {
+    final _UnitRows(:dayBest, :undatedFloor, :floorKey) = unit;
+    final sinks = details;
     // Walk the days oldest first; a day's best row is flagged when it beats
     // every earlier day and reaches the undated floor.
     final days = dayBest.keys.toList()..sort();
