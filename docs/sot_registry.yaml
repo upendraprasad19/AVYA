@@ -2769,7 +2769,7 @@ concepts:
           made TODAY without waiting for tomorrow's rollover) is still
           NOT wired — filed as OI-267, not silently dropped.
       - file: lib/core/services/badge_service.dart
-        line_range: 169-172
+        line_range: 170-173
         method: BadgeService weight-log counter
         semantic: aggregated
         fields_read: [healthBox.keys with prefix weight_]
@@ -3191,7 +3191,7 @@ concepts:
           captainsLogProvider (AS2b1) and trainingDaysCandidateProvider (AS5b-2). Tests test/features/train/training_pattern_rows_test.dart (the real box),
           test/features/train/training_pattern_test.dart, test/contracts/training_pattern_zone_probe_test.dart.
       - file: lib/core/services/badge_service.dart
-        line_range: 144-147
+        line_range: 145-148
         method: totalWorkouts
         semantic: count
         fields_read: [type]
@@ -6732,6 +6732,10 @@ concepts:
         method: mealDaysProvider / pastDayProvider / mealsViewDayProvider
         semantic: historical-day
         fields_read: [via buildPastDay, target_history]
+      - file: lib/core/services/badge_service.dart
+        line_range: 183-188
+        method: _checkAll (BadgeService, the Clean Eater week)
+        semantic: aggregated
       - file: lib/features/nutrition/widgets/meals_by_day_section.dart
         line_range: 1-9999
         method: MealsByDaySection / MealsDayResetWhenHidden
@@ -7189,7 +7193,7 @@ concepts:
           Forward-filled across 7-day window (last-known value carries
           on un-weighed days). Skipping is a bug — gap should not show 0.
       - file: lib/core/services/badge_service.dart
-        line_range: 169-172
+        line_range: 170-173
         method: BadgeService weight-log count
         semantic: aggregated
         fields_read: [healthBox.keys with prefix weight_]
@@ -8162,7 +8166,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/badge_service.dart
-        line_range: 132-195
+        line_range: 133-200
         method: checkAll
         semantic: pass-through
         fields_read: [current_streak_weeks]
@@ -22205,7 +22209,7 @@ concepts:
         semantic: derived
         fields_read: [is_pr]
       - file: supabase/functions/_shared/pr_value.ts
-        line_range: 310-326
+        line_range: 309-325
         method: valueLogs (each valued log's isPr)
         semantic: derived
         fields_read: [is_pr]
@@ -25285,12 +25289,12 @@ concepts:
         semantic: max
         fields_read: [PrFlag isPr, beaten, value, earlierBest, nameKey, day]
       - file: lib/core/services/badge_service.dart
-        line_range: 102-115
+        line_range: 103-116
         method: countBeatenPrs
         semantic: count
         fields_read: [via prFlagDetailsOf - PrFlag.beaten]
       - file: lib/core/services/badge_service.dart
-        line_range: 132-195
+        line_range: 133-200
         method: checkAll (totalPrs)
         semantic: count
         fields_read: [via countBeatenPrs]

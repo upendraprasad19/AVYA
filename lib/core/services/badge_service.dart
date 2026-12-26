@@ -5,6 +5,7 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/ai_coach/repositories/coach_interaction_repository.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart' show kHistoryMaxDays;
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart' show dayKeyOf, parseDayKey;
@@ -171,9 +172,13 @@ class BadgeService {
       if (key is String && key.startsWith('weight_')) weightLogCount++;
     }
 
-    // A message of the user, not just any row: the sign-up writes its commitment into the same box.
-    final hasChattedWithAI = hive.coachBox.values
-        .any((v) => v is Map && '${v['user_message'] ?? ''}'.trim().isNotEmpty);
+    // A message of the user, not just any row: the sign-up writes its commitment into the same box, and a restore brings
+    // the rows of a food scan and of app events, which are no chat.
+    final hasChattedWithAI = hive.coachBox.values.any((v) =>
+        v is Map &&
+        '${v['user_message'] ?? ''}'.trim().isNotEmpty &&
+        !CoachInteractionRepository.nonChatAnalysisChannels
+            .contains(v['channel']));
 
     // The days with a dot in the meal calendar; read only while the badge is still open.
     final hasFoodWeek = !_getUnlocked().containsKey(BadgeId.nutritionWeek.name) &&

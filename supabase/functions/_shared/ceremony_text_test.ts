@@ -185,3 +185,18 @@ Deno.test("rankDisplayFor: every rung of rank_ladder_fixture.json; an unknown co
   for (const r of ladder.rungs) assertEquals(rankDisplayFor(r.code), r.display_name, r.code);
   assertEquals(rankDisplayFor("ZZZ"), "ZZZ");
 });
+
+Deno.test("formatPromotionCeremony: one week is one week in every form", () => {
+  for (const [from, to] of [["SD2", "SD1"], ["PO", "SubLt"], ["SubLt", "Lt"], ["Lt", "LtCdr"]]) {
+    const out = formatPromotionCeremony({
+      oldRankAddress: rankAddressFor(from),
+      oldRankCode: from,
+      newRankCode: to,
+      newRankDisplay: rankDisplayFor(to),
+      newRankAddress: rankAddressFor(to),
+      totalWorkouts: 7,
+      weeksHeld: 1,
+    });
+    assertEquals([out.includes("1 week"), out.includes("1 weeks")], [true, false], out);
+  }
+});

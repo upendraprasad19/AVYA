@@ -8,13 +8,13 @@ blast_radius: platform
 symptom: >
   Five small faults a new user sees: "1 sets" and "NEXT IN 1 DAYS" (OI-381), "0kg" on a planned lift with the one-LOG card off (OI-352), a Clean Eater badge nobody can earn (OI-427), Google signs in with the last account without asking (OI-421), and a Hindi name refused with "Letters only" (OI-758).
 concept: Texts and small rules the user reads on the main screens.
-sot_registry_entry: weight_logs
+sot_registry_entry: meals_by_day
 writers:
   - { file: lib/core/utils/count_label.dart, method: "countLabel", line: 3 }
-  - { file: supabase/functions/_shared/pr_value.ts, method: "formatPrValue", line: 243 }
+  - { file: supabase/functions/_shared/pr_value.ts, method: "formatPrValue", line: 244 }
   - { file: supabase/functions/_shared/ceremony_text.ts, method: "formatPromotionCeremony", line: 44 }
-  - { file: lib/core/services/badge_service.dart, method: "BadgeService.checkAll / checkAndUnlock", line: 64 }
-  - { file: lib/core/utils/name_format.dart, method: "signUpNameProblem", line: 29 }
+  - { file: lib/core/services/badge_service.dart, method: "BadgeService.checkAll", line: 133 }
+  - { file: lib/core/utils/name_format.dart, method: "signUpNameProblem", line: 39 }
   - { file: lib/features/auth/providers/auth_provider.dart, method: "launchGoogleOAuth", line: 597 }
 readers:
   - { file: lib/features/train/screens/active_workout/exercise_card.dart, method_or_widget: "_metaText", line: 1002 }
@@ -41,12 +41,12 @@ proposed_fix: >
 regression_test_planned: >
   test/contracts/count_label_one_or_many_behavioral_test.dart, test/contracts/badge_every_tile_can_be_earned_behavioral_test.dart, test/core/sign_up_name_rule_test.dart, test/contracts/google_oauth_redirect_flow_test.dart, test/features/train/log_exercise/log_exercise_card_test.dart, test/contracts/hold_week_labels_test.dart
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "35 files of lib/, most of them one label." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "39 Dart files of lib/, most of them one label." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "the badge is earned over real nutrition rows in a real box, and once only." }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "users.full_name is text; the push passes pgSafeRow as before." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "none." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "none." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "two texts of _shared (pr_value.ts, ceremony_text.ts); live only after a deploy of ai-proxy, pr-detection, i-see-you-callout and evaluate-rank-promotions, on the founder's go." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "texts of _shared (pr_value.ts, ceremony_text.ts, five tools, count_label.ts); live only after a deploy of ai-proxy, pr-detection, i-see-you-callout and evaluate-rank-promotions, on the founder's go." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "none." }
@@ -92,3 +92,27 @@ After the first plan review, eight more breaks against the four changed test fil
 | a typographic apostrophe is kept | 2 |
 | direction marks are kept | 1 |
 | the Google account prompt is commented out | 1 |
+
+After the second plan review, nineteen more breaks against four test files of the app (54 green tests without a break) and two of the server (16):
+
+| Broken | Tests red |
+|---|---|
+| a scan and an app event count as chat | 1 |
+| 8 weeks at 9 | 1 |
+| 4 weeks at 3 | 1 |
+| only the last seven days | 1 |
+| the minimum in code units | 1 |
+| some direction marks stay | 1 |
+| signs without end | 1 |
+| no dot inside a name | 1 |
+| the typed confirmation is not made plain | 1 |
+| the stored name is not made plain | 1 |
+| delete in any case | 3 |
+| the screen has a Latin rule of its own | 1 |
+| server: many for one | 4 |
+| server: the Lt promotion by hand | 1 |
+| server: a log card by hand | 1 |
+| server: the injury card by hand | 1 |
+| server: the plan card by hand | 1 |
+| server: the goal card by hand | 1 |
+| server: the split card by hand | 1 |

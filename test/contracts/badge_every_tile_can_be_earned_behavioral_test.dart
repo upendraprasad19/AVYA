@@ -10,11 +10,38 @@ import 'package:icanbefitter/shared/models/achievement_badge.dart';
 
 import '../helpers/hive_test_setup.dart';
 
+List<BadgeId> _check({required int weeks}) => BadgeService.instance.checkAndUnlock(
+      totalWorkouts: 0,
+      totalPrs: 0,
+      currentStreakWeeks: weeks,
+      weightLogCount: 0,
+      phase1Complete: false,
+      hasChattedWithAI: false,
+      hasCustomExercise: false,
+      hasFoodWeek: false,
+    );
+
 void main() {
   test('every badge has exactly one rule', () {
     final src = File('lib/core/services/badge_service.dart').readAsStringSync();
     for (final id in BadgeId.values) {
       expect(RegExp('tryUnlock\\(BadgeId\\.${id.name},').allMatches(src).length, 1, reason: id.name);
+    }
+  });
+
+  test('a tile that names a number is earned at that number', () async {
+    final dir = await setUpHiveForTests();
+    addTearDown(() => tearDownHiveForTests(dir));
+    // Below the number: nothing. At it: the tile, whose words hold the same number.
+    for (final (id, number, words, at) in <(BadgeId, int, String, List<BadgeId> Function(int))>[
+      (BadgeId.streak4Weeks, 4, 'for 4 weeks', (n) => _check(weeks: n)),
+      (BadgeId.streak8Weeks, 8, 'for 8 weeks', (n) => _check(weeks: n)),
+      (BadgeId.streak12Weeks, 12, 'for 12 weeks', (n) => _check(weeks: n)),
+    ]) {
+      expect(at(number - 1), isNot(contains(id)), reason: '${id.name} at ${number - 1}');
+      expect(at(number), contains(id), reason: '${id.name} at $number');
+      final tile = BadgeService.instance.getAllWithStatus().firstWhere((b) => b.id == id);
+      expect(tile.description, contains(words));
     }
   });
 
@@ -73,8 +100,20 @@ void main() {
       await coach.put('coaching_notes', {'notes': 'x'});
       await coach.put('greeting', {'user_message': '', 'ai_response': 'Bridge here.'});
       expect(pet(), isFalse);
+      // What a restore brings back beside the chat.
+      for (final channel in ['app_event', 'food_text_analysis', 'scan_meal', 'cart_auditor', 'weekly_report']) {
+        await coach.put('r_$channel', {'user_message': '2 rotis and dal', 'ai_response': '', 'channel': channel, 'source': 'cloud_restore'});
+      }
+      expect(pet(), isFalse, reason: 'a scan and an app event are no chat');
       await coach.put('m1', {'user_message': 'Hello', 'ai_response': ''});
       expect(pet(), isTrue);
+    });
+
+    test('a week long ago earns it too', () async {
+      for (var i = 66; i >= 60; i--) {
+        await meal(i);
+      }
+      expect(earned(), isTrue);
     });
 
     test('a check that cannot read its data says nothing and throws nothing', () async {

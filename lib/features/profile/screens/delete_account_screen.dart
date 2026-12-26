@@ -36,6 +36,7 @@ import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/name_format.dart' show deleteConfirmationMatches;
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_play_body.dart'
@@ -63,22 +64,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   bool get _confirmValid {
     final profile = ref.read(userProfileProvider);
     final fullName = (profile['full_name'] as String?) ?? '';
-    final firstName = fullName.split(' ').first;
-    if (firstName.isEmpty) return false;
-
-    final text = _controller.text.trim();
-    // Split on first space only — anything after first word is the suffix
-    final spaceIdx = text.indexOf(' ');
-    if (spaceIdx < 0) return false;
-    final enteredFirst = text.substring(0, spaceIdx);
-    final enteredSuffix = text.substring(spaceIdx + 1);
-
-    // First name: case-insensitive match
-    final firstNameOk =
-        enteredFirst.toLowerCase() == firstName.toLowerCase();
-    // DELETE: case-sensitive (must be uppercase)
-    final deleteSuffixOk = enteredSuffix == 'DELETE';
-    return firstNameOk && deleteSuffixOk;
+    return deleteConfirmationMatches(_controller.text, fullName);
   }
 
   // ── Placeholder for tests — overridable ──────────────────────────

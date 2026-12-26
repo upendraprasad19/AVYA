@@ -4,7 +4,7 @@ import 'package:icanbefitter/core/utils/name_format.dart';
 
 void main() {
   test('names of every script are taken', () {
-    for (final name in ['Upendra', "O'Brien", 'O\u2019Brien', 'Anne-Marie', 'J. R. Rao', 'José', 'राम', 'श्रीनिवास राव', 'प्रिया', 'தமிழ்செல்வி', 'বিশ্বজিৎ', 'محمد', 'क्\u200dष']) {
+    for (final name in ['Upendra', "O'Brien", 'O\u2019Brien', 'Anne-Marie', 'J. R. Rao', 'José', 'राम', 'श्रीनिवास राव', 'प्रिया', 'தமிழ்செல்வி', 'বিশ্বজিৎ', 'محمد', 'क्\u200dष', '王·明', 'ヴィクトル・ユーゴー', 'བསྟན་འཛིན', 'ג׳ורג׳']) {
       expect(signUpNameProblem(name), isNull, reason: name);
       expect(titleCaseName(name), isNotEmpty);
     }
@@ -17,6 +17,9 @@ void main() {
     }
     expect(signUpNameProblem('Asha\u00A0Rao'), isNull);
     expect(titleCaseName('asha\u00A0rao'), 'Asha Rao');
+    for (final mark in ['\u200E', '\u061C', '\u2066', '\u2069', '\u202A', '\u202E', '\uFEFF']) {
+      expect(titleCaseName('${mark}Asha$mark'), 'Asha', reason: mark.codeUnits.toString());
+    }
     expect(signUpNameProblem('\u200Fعلی خان\u200E'), isNull);
     expect(titleCaseName('\u200Fعلی خان\u200E'), 'علی خان');
   });
@@ -41,6 +44,24 @@ void main() {
     expect(signUpNameProblem('A' * 41), 'Name is too long (max 40 characters).');
     expect(signUpNameProblem('कि' * 40), isNull, reason: '40 letters with their signs, 80 code units');
     expect(signUpNameProblem('कि' * 41), 'Name is too long (max 40 characters).');
+  });
+
+  test('two letters outside the first plane are two; signs without end are refused', () {
+    expect(signUpNameProblem('\u{1E900}'), 'Name must be at least 2 characters.', reason: 'one letter, two code units');
+    expect(signUpNameProblem('\u{1E900}\u{1E901}'), isNull);
+    expect(signUpNameProblem('a${'\u0301' * 119}'), isNull);
+    expect(signUpNameProblem('a${'\u0301' * 120}'), 'Name is too long (max 40 characters).');
+  });
+
+  test('the confirmation of a deletion: the first name in any case and with any apostrophe, and DELETE', () {
+    for (final typed in ["D'Souza DELETE", 'd\u2019souza DELETE', ' D\u2018Souza\u00A0DELETE ']) {
+      expect(deleteConfirmationMatches(typed, "D'Souza Rao"), isTrue, reason: typed);
+    }
+    expect(deleteConfirmationMatches('D\u2019Souza DELETE', 'D\u2019Souza Rao'), isTrue, reason: 'stored before the plain signs');
+    for (final typed in ["D'Souza delete", "D'Souza", 'DELETE', "D'Souza Rao DELETE", 'Rao DELETE', ' DELETE', '']) {
+      expect(deleteConfirmationMatches(typed, "D'Souza Rao"), isFalse, reason: typed);
+    }
+    expect(deleteConfirmationMatches(' DELETE', ''), isFalse);
   });
 
   test('a Hindi name stays as it was typed', () => expect(titleCaseName('राम कुमार'), 'राम कुमार'));

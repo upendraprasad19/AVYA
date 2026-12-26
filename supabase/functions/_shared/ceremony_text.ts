@@ -8,6 +8,7 @@
 // (rankDisplayName, OI-615); only the forms of address live here.
 
 import { rankDisplayName } from "./rank_engine.ts";
+import { countLabel } from "./count_label.ts";
 
 export interface CeremonyInput {
   oldRankAddress: string; // e.g., "Recruit", "Sailor", "Petty Officer"
@@ -51,7 +52,7 @@ export function formatPromotionCeremony(input: CeremonyInput): string {
     totalWorkouts,
     weeksHeld,
   } = input;
-  const weeks = weeksHeld === 1 ? "1 week" : `${weeksHeld} weeks`;
+  const weeks = countLabel(weeksHeld, "week");
 
   // Officer-track entry: Sub Lieutenant promotion from any enlisted rank.
   // The gate is 2 years of service + 80% completion (rolling 26 weeks) — NOT a

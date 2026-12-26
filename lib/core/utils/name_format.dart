@@ -19,6 +19,9 @@ String titleCaseName(String input) => plainNameSigns(input)
 
 const int kSignUpNameMax = 40;
 
+// A letter may carry signs without end; this many characters in all, signs included.
+const int _kNameCodePointsMax = 3 * kSignUpNameMax;
+
 /// [name] with the signs a keyboard or a paste puts in place of the plain ones: any apostrophe is `'`, a hard space is a
 /// space, and the unseen marks for the writing direction are left out.
 String plainNameSigns(String name) => name
@@ -26,8 +29,9 @@ String plainNameSigns(String name) => name
     .replaceAll(RegExp('[\u00A0\u202F]'), ' ')
     .replaceAll(RegExp('[\u200E\u200F\u061C\u2066-\u2069\u202A-\u202E\uFEFF]'), '');
 
-// The two joiners (U+200C, U+200D) are part of how some Indian names are written.
-final RegExp _nameAllowed = RegExp(r"^\p{L}[\p{L}\p{M}\u200C\u200D .'\-]*$", unicode: true);
+// The two joiners (U+200C, U+200D) are part of how some Indian names are written. The dots and the stroke stand inside
+// Chinese, Japanese, Tibetan and Hebrew names.
+final RegExp _nameAllowed = RegExp(r"^\p{L}[\p{L}\p{M}\u200C\u200D\u00B7\u30FB\u0F0B\u05F3 .'\-]*$", unicode: true);
 
 /// Why the sign-up cannot take the name [typed], or null: letters of every script with their signs (OI-758: a Hindi name was
 /// refused), spaces, `.`, `-` and an apostrophe; no digit, no emoji (APK-test-1-batch plan, D2); a letter comes first.
@@ -36,7 +40,17 @@ String? signUpNameProblem(String typed) {
   final name = plainNameSigns(typed).trim();
   if (name.isEmpty) return 'Tell us your name first.';
   if (name.runes.length < 2) return 'Name must be at least 2 characters.';
-  if (name.characters.length > kSignUpNameMax) return 'Name is too long (max $kSignUpNameMax characters).';
+  if (name.characters.length > kSignUpNameMax || name.runes.length > _kNameCodePointsMax) return 'Name is too long (max $kSignUpNameMax characters).';
   if (!_nameAllowed.hasMatch(name)) return 'Letters only \u2014 no digits or emoji.';
   return null;
+}
+
+/// Whether [typed] is the first name of [fullName] and `DELETE`: the confirmation before an account is deleted. The name in
+/// any case and with any apostrophe a keyboard writes; `DELETE` as it stands.
+bool deleteConfirmationMatches(String typed, String fullName) {
+  final first = plainNameSigns(fullName).trim().split(RegExp(r'\s+')).first;
+  final text = plainNameSigns(typed).trim();
+  final space = text.indexOf(' ');
+  if (first.isEmpty || space < 0) return false;
+  return text.substring(0, space).toLowerCase() == first.toLowerCase() && text.substring(space + 1) == 'DELETE';
 }

@@ -815,7 +815,7 @@ class AuthSessionBootstrapper {
               : null;
           final looksReal = localName != null &&
               localName.isNotEmpty &&
-              RegExp(r'[A-Za-z]').hasMatch(localName) &&
+              RegExp(r'\p{L}', unicode: true).hasMatch(localName) &&
               localName != emailPrefix;
           if (looksReal) {
             await _supabase.client

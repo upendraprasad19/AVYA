@@ -30,6 +30,7 @@
 // on a restored device.
 
 import { isAssistedLift } from "./assisted_lift.ts";
+import { countLabel } from "./count_label.ts";
 import { buildDayMap, chunkIds } from "./exercise_day.ts";
 import { istDateStr } from "./ist_date.ts";
 import { escapeLike } from "./like_escape.ts";
@@ -242,10 +243,8 @@ export function formatDistance(km: number, space = " "): string {
 /** `ExercisePR.formattedValue`. */
 export function formatPrValue(v: { value: number; loggingType: string; unit: string }): string {
   switch (v.unit) {
-    case "reps": {
-      const n = Math.trunc(v.value);
-      return `${n} ${n === 1 ? "rep" : "reps"}`; // countLabel
-    }
+    case "reps":
+      return countLabel(Math.trunc(v.value), "rep");
     case "sec": {
       const secs = Math.trunc(v.value);
       if (v.loggingType === "cardio" || v.loggingType === "distance") return formatSetDuration(secs);
