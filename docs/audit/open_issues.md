@@ -7744,16 +7744,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What's wrong**: found while closing OI-607, read in the code. The workout badges (10 and 50 workouts) are checked against `WorkoutReadService.completedWorkoutDayCount()`, the completed days this DEVICE holds (the stored total is used only when that count is 0, `badge_service.dart` `checkAll`). The stored `total_workouts_done` is a monotonic lifetime counter (`max(stored + 1, days)` at completion, never lowered by a delete or a restore; floored by `weekly-recalc`), and it is what the rank rule, the Profile count and the morning push's 10 / 50 / 100 moments read. After a deleted workout, or on a device whose restore holds fewer days than the account's history, the two numbers differ: a push can celebrate workout 50 while the badge is not unlocked (or the badge can wait for days the device no longer holds). Two app numbers for one moment; a push cannot close it (its registry rows are `own:`).
 - **Fix shape**: one decision: the badge reads the stored lifetime total (as the rank does), or keeps the device count and the push moments are documented as the lifetime count. If the badge moves, a behavioural test with a stored total above the device's day count.
 
-## OI-697 — Coach Log workout sheet: a planned cardio or distance exercise has no minutes or distance box, so it is logged by reps and kg
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b5`
-- **Surfaces**: `lib/features/ai_coach/widgets/log_workout_sheet.dart` (`_ExerciseCapture`, `_buildRow`), `lib/features/ai_coach/services/tool_dispatcher.dart` (`_executeLogSet`)
-- **What's wrong**: found while building OI-693 (plan review round 4, read in the code). The coach's Log workout sheet shows SETS, REPS and KG for every planned exercise; since OI-693 a library `timed` row shows SEC instead. A planned library `cardio` or `distance` exercise (15 library names, e.g. a treadmill run or a farmers carry) still gets REPS and KG: the user cannot type minutes or a distance there, and what they type is stored as a set of reps and kg (the writer keeps those for a cardio or distance set that has no duration and no km). Train's own card asks such an exercise for minutes and km. Nothing is lost that the user typed; the row just cannot say what Train's card can. The `log_set` payload and the dispatcher already take `durationSeconds` and `distanceKm` (OI-693), so only the sheet's boxes are missing.
-- **Fix shape**: for a row whose library type is `cardio` the sheet shows MIN and KM boxes (the Train card's limits: MIN 3.2, KM 3.2; `cardioMinutesToSeconds`), for `distance` KG and KM; the row's `boundsError` passes them to `logSetBoundsError`; the payload carries `durationSeconds` / `distanceKm`. Not a registry row: the server states nothing here.
-
 ## OI-698 — Remove the two OI-650 kill switches (DISABLE_SUGGESTMEAL_OWN_FOOD_REACH, DISABLE_SUGGEST_MEAL_FORCE), the old Indian-only branch and note of suggestMeal, and decide whether the forced-function refusal flag in gemini.ts stays
 
 - **Status**: OPEN
@@ -8005,7 +7995,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-751 — A broken character in a name or a note keeps a workout, an exercise or a template from being backed up
 
 - **Status**: OPEN
-- **Blocked on**: the merge of branch `names-safe-to-send` (the app), then the deploys of `ai-proxy` and `ai-media-proxy`, each with the founder's go
+- **Blocked on**: the deploys of `ai-proxy` and `ai-media-proxy`, each needs the founder's go (the app's half is merged: PR 676, `c8f5f34fc`)
 - **Verified**: 2026-12-25, on a throwaway PostgREST 12.2 and Postgres 17 of this machine: `\ud83d` alone is refused with PGRST102 ("Empty or invalid json"), `\u0000` with 22P05, in a `text` and in a `jsonb` column; one such row in a list refuses the whole list. Live: 0 of the 10,021 error reports since 2026-11-25 are of this kind, so it has not happened to anybody yet
 - **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `meal-sync-lost-answer`
 - **Found**: the second plan review of `docs/plans/meal-sync-lost-answer.md` (P3-6)

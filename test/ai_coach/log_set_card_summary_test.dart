@@ -1,13 +1,14 @@
 // OI-693: the coach's log card shows what it will save. `logSetCardSummary`
 // builds the line from the PAYLOAD the dispatcher writes (a walk used to read
 // "0kg x 0 x 1 sets" and hid its minutes and distance).
+// OI-697: the Log workout sheet now sends push-ups without a weight, runs in
+// decimal minutes and carries of some metres; the line says those too.
 // Mutants: the legacy branch removed; the new branch printing reps only.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/tool_confirm_card.dart';
 
 void main() {
-  test('a payload with no duration and no distance prints the line it always '
-      'printed, weighted and bodyweight, raw values and all', () {
+  test('a weight prints the line it always printed, raw values and all', () {
     expect(
         logSetCardSummary('Bench Press',
             {'weightKg': 60, 'reps': 8, 'sets': 3}),
@@ -18,18 +19,27 @@ void main() {
         'Bench Press \u2014 60.0kg \u00d7 8 \u00d7 3 sets',
         reason: 'the sheet sends a double');
     expect(
-        logSetCardSummary('Push Up', {'weightKg': 0, 'reps': 10, 'sets': 3}),
-        'Push Up \u2014 0kg \u00d7 10 \u00d7 3 sets');
-    expect(
-        logSetCardSummary('Push Up', {
-          'weightKg': 0,
-          'reps': 10,
+        logSetCardSummary('Bench Press', {
+          'weightKg': 60,
+          'reps': 8,
           'sets': 1,
           'durationSeconds': 0,
           'distanceKm': 0,
         }),
-        'Push Up \u2014 0kg \u00d7 10 \u00d7 1 sets',
+        'Bench Press \u2014 60kg \u00d7 8 \u00d7 1 sets',
         reason: 'a 0 is "not given"');
+    expect(logSetCardSummary('X', {'weightKg': 0, 'reps': 0, 'sets': 1}),
+        'X \u2014 0kg \u00d7 0 \u00d7 1 sets',
+        reason: 'nothing to show: never an empty line');
+  });
+
+  test('reps without a weight: no 0 kg', () {
+    expect(
+        logSetCardSummary('Push Up', {'weightKg': 0.0, 'reps': 10, 'sets': 3}),
+        'Push Up \u2014 10 reps \u00d7 3 sets');
+    expect(
+        logSetCardSummary('Push Up', {'weightKg': 0, 'reps': 10, 'sets': 1}),
+        'Push Up \u2014 10 reps \u00d7 1 set');
   });
 
   test('a duration or a distance: only the parts above 0', () {
@@ -37,6 +47,10 @@ void main() {
         logSetCardSummary('Walking',
             {'weightKg': 0, 'reps': 0, 'sets': 1, 'durationSeconds': 1800}),
         'Walking \u2014 30 min \u00d7 1 set');
+    expect(
+        logSetCardSummary('Walking',
+            {'weightKg': 0, 'reps': 0, 'sets': 1, 'durationSeconds': 60}),
+        'Walking \u2014 1 min \u00d7 1 set');
     expect(
         logSetCardSummary('Walking', {
           'weightKg': 0,
@@ -62,6 +76,15 @@ void main() {
           'durationSeconds': 90,
           'distanceKm': 0.1,
         }),
-        'Farmers Carry \u2014 40kg \u00b7 2 reps \u00b7 90 s \u00b7 0.1 km \u00d7 3 sets');
+        'Farmers Carry \u2014 40kg \u00b7 2 reps \u00b7 1 min 30 s \u00b7 100 m \u00d7 3 sets');
+    expect(
+        logSetCardSummary('Treadmill Run', {
+          'weightKg': 0.0,
+          'reps': 0,
+          'sets': 1,
+          'durationSeconds': 750,
+          'distanceKm': 0.04,
+        }),
+        'Treadmill Run \u2014 12 min 30 s \u00b7 40 m \u00d7 1 set');
   });
 }
