@@ -8060,3 +8060,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Who is hit**: only the user's own coach. No injury was lost and none invented in the 32.
 - **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
 - **Tier**: L (Edge Function, catastrophic path)
+
+## OI-765 — Asked to forget a sentence about self-harm or throwing up, the coach agrees and names no help; and seven other answers of the exit test
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, live on `ai-proxy` v156, with throwaway accounts
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-exit-answers`
+- **What happens**: `docs/plans/coach-exit-answers.md` section 1 has the answers
+- **Fix**: the same plan; live with the next deploy of `ai-proxy`, then the questions are asked again
+- **Tier**: L (Edge Function)

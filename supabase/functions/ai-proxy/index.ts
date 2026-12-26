@@ -102,6 +102,7 @@ import {
   writeClaimSuffix,
 } from "../_shared/write_claim_prompt.ts";
 import { captainsLogAddendumFor, openSuggestionAddendumFor, withoutSilencedKeys } from "../_shared/captains_log_prompt.ts";
+import { withCrisisLine } from "../_shared/crisis_line.ts";
 import { forgetRule } from "../_shared/forget_rule.ts";
 import { forcedFirstToolFor, isSuggestMealForceDisabled } from "../_shared/meal_ask.ts";
 import { snapshotStrategyLogValue } from "../_shared/diet_strategies.ts";
@@ -1566,7 +1567,8 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // Keep the extractor wired so existing log_water/log_food/etc. paths
     // still work end-to-end during the migration.
     const extracted = extractLogActions(loop.text);
-    const cleanReply = extracted.reply;
+    // The reply names the help for self-harm and for throwing up after eating, whatever the model said.
+    const cleanReply = withCrisisLine(message, extracted.reply);
     logWriteClaimDetection("ai-proxy", chatReservationId, ruleOn, cleanReply, () => ({
       typedIntentTypes: loop.intents.map((i) => i.type),
       legacyActions: extracted.actions,

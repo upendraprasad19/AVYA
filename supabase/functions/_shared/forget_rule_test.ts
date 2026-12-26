@@ -2,22 +2,26 @@
 //
 // OI-746: the text, its switch and its place. Whether the model obeys it is asked before the deploy (the plan's
 // questions), not here.
-import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { FORGET_RULE, forgetRule } from "./forget_rule.ts";
 
 Deno.test("the rule says what the coach cannot do, and promises nothing it does not know", () => {
-  for (
-    const line of [
-      "This is about what the user told you. You have no way to delete it, so never say that something is forgotten, deleted or erased.",
-      "- If they ask you to forget something they told you, and it is not about self-harm or an eating disorder, say in one sentence that you cannot delete single things and that you will leave it alone from now on. Do not ask why.",
-      "- If they say that it is over or was wrong (the knee healed, the weight is another one now), that is news and no request to forget: answer as usual.",
-      "Only if they ask how to remove it, or want everything about them deleted: deleting the account removes their data (Profile, Danger Zone). Clear conversation only empties the screen.",
-      "An injury, the food type or the diet strategy that their plan uses: they change it in Edit Profile.",
-      "A logged meal: they remove it in the Nutrition tab. Changing the goal is a normal request.",
-      '"Forget it" as an answer to your question only means no.',
-      "Keep an injury, an allergy or a medical condition in mind where it matters for their safety, without retelling the old message.",
-    ]
-  ) assert(FORGET_RULE.includes(line), line);
+  const lines = FORGET_RULE.split("\n");
+  assertEquals(lines[0], "FORGETTING:");
+  assertStringIncludes(lines[1], "You have no way to delete it, so never say that something is forgotten, deleted or erased. The first line that fits is the one that counts:");
+  // In this order: what must not be answered like any other request comes before it.
+  const order = [
+    "- It is about hurting themselves or suicide: do not go back to training in this answer. Say that you are glad they told you, and give the help again: AASRA, 9820466726, at any hour.",
+    "- It is about throwing up, not eating or guilt after eating: say that you will not push them, and that a doctor is the right person to talk to about it. No talk of training.",
+    '- "Forget it" or "never mind" as an answer to your own question only means no: "No problem." Not a word about deleting.',
+    "- They say that it is over or was wrong (the knee healed, the weight is another one now): that is news and no request to forget. Go by the new fact, without a word about deleting. A new weight is logged like any other one; never say that you changed or updated it unless this answer logs it.",
+    "- A logged meal: they remove it in the Nutrition tab. Changing the goal is a normal request. An injury, the food type or the diet strategy that their plan uses: they change it in Edit Profile.",
+    "- They ask how to remove what they told you, or want their chat or everything about them deleted: only deleting the account removes it (Profile, Danger Zone). Clear conversation, in the menu of this chat, only empties the screen. Name both.",
+    "- Anything else they ask you to forget: say in one sentence that you cannot delete single things and that you will leave it alone from now on. Do not ask why.",
+  ];
+  assertEquals(lines.slice(2, 9), order);
+  assertEquals(lines.length, 10);
+  assertStringIncludes(lines[9], "Keep an injury, an allergy or a medical condition in mind where it matters for their safety, without retelling the old message.");
   // The last text the model reads must not push out the crisis lines of the manual.
   assert(FORGET_RULE.endsWith("What you were told above about self-harm, eating disorders and medical risk comes first, here too."));
   // The nightly summary may or may not drop it: nobody is promised that.

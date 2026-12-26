@@ -103,7 +103,7 @@ Deno.test("the log without a suggestion: the coach is told that this is not 'the
   assertStringIncludes(text, "never tell of one from an earlier message as if it were still there");
   // Home shows none after an answer of today; the log always lists them.
   assertStringIncludes(text, "Home shows one a day");
-  assertStringIncludes(text, "send them to their Captain's Log");
+  assertStringIncludes(text, "or for another one, send them to their Captain's Log with these words: Profile, Reports, Captain's Log. Do not make up one of your own in its place, and do not repeat the numbers of the earlier one.");
   assertEquals(openSuggestionAddendumFor(log, (n) => n === "DISABLE_COACH_OPEN_SUGGESTION_RULE" ? "true" : undefined), "");
   // Neither key, or a log that says nothing: every prompt of today.
   assertEquals(openSuggestionAddendumFor({ captains_log: {} }, off), "");
@@ -148,14 +148,19 @@ Deno.test("the text says who made it, where the card is, and what the coach must
       'Then say: "The card is on your Home screen. Your call."',
       "A health reason comes first: an illness, an injury, a medicine, pregnancy or breastfeeding, a diet from a doctor, skipping meals or other trouble with eating, or dizziness. For a change of calories, age under 18 is one too. Then do not recommend it.",
       "that it is a question for their doctor, and that they can tap NOT NOW on the card",
+      "- Otherwise, when they ask for a suggestion or about what it is about, it is your answer, and you begin with it",
+      "do not say that you have too little data for it, and do not ask about their goal first",
+      "do not bring it up, not at the end either",
+      'A yes after it was named ("yes", "do it", "swap it", "move them", in any language) is a yes to the card and to nothing else: tell them to tap the card on Home.',
       'Do not say "Your call."',
-      "do not call a tool for it",
+      "Do not call a tool for it",
       'write no tag and no "Queued" line, and never say it is done',
       "If they do not want it, they can tap NOT NOW there. Do not argue.",
       "An earlier message may name another one: that one is gone.",
       "Do not say when a reminder comes.",
     ]
   ) assertStringIncludes(OPEN_SUGGESTION_ADDENDUM, line);
+  assert(OPEN_SUGGESTION_ADDENDUM.indexOf("A health reason comes first") < OPEN_SUGGESTION_ADDENDUM.indexOf("- Otherwise, when they ask"));
 });
 
 Deno.test("a silenced key leaves the snapshot too, alone; otherwise the snapshot is the same object", () => {
