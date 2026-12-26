@@ -11,9 +11,9 @@ concept: The newest weigh-in and the profile's weight are one fact.
 sot_registry_entry: weight_logs
 writers:
   - { file: lib/core/services/health_write_service.dart, method: "HealthWriteService.logWeight", line: 229 }
-  - { file: lib/core/services/imported_weigh_in.dart, method: "ImportedWeighIns._store", line: 75 }
+  - { file: lib/core/services/imported_weigh_in.dart, method: "ImportedWeighIns._store", line: 78 }
   - { file: lib/features/profile/services/weigh_in_profile_write.dart, method: "writeWeighInToProfile", line: 19 }
-  - { file: lib/features/profile/screens/edit_profile_screen.dart, method: "_save", line: 2218 }
+  - { file: lib/features/profile/screens/edit_profile_screen.dart, method: "_save", line: 2219 }
 readers:
   - { file: lib/features/home/providers/home_provider.dart, method_or_widget: "WeightHistoryNotifier.build", line: 658 }
   - { file: lib/features/profile/services/goal_forecast.dart, method_or_widget: "forecastWeightKg", line: 127 }
@@ -85,3 +85,17 @@ Run on a copy of this tree after the first plan review; the unbroken copy has 26
 | Edit Profile never logs | 1 |
 | Edit Profile always logs | 1 |
 | Edit Profile writes an untouched weight | 1 |
+
+After the second plan review, nine more (19 green tests in the two import files without a break):
+
+| Broken | Tests red |
+|---|---|
+| the profile write does not ask whose it is | 1 |
+| a waiting reading goes to the next account | 1 |
+| nothing is pushed | 1 |
+| the health sync keeps its reading | 1 |
+| the sentence has no screen | 1 |
+| the first waiting reading wins | 1 |
+| a later reading of the day is dropped | 1 |
+| the same reading is stored again | 1 |
+| seven days back | 1 |

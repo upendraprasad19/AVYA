@@ -3,7 +3,7 @@ branch: one-weight-two-stores
 date: 2026-12-26
 plan: docs/plans/one-weight-two-stores.md
 blast_radius: account
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
 verdict: in_review
 ---
@@ -19,10 +19,22 @@ verdict: in_review
 | 1 (P2): a profile on the phone does not say that the weigh-ins came back, nor that it is not weeks old; the import ran before the restore and could put its row over the account's own, and push an old profile | Right. The reading now waits in memory until this start's restore is over and every part of the user's own logs came back within seven days (`ownLogsBackForCurrentUser`, OI-744). It hears both ends of a restore. |
 | 2 (P3): the instant of the sync's start, not of the read | The clock is read when the reading is stored. |
 | 3 (P3): a throw of the profile write skipped the rest of the sync | `ImportedWeighIns.take` never throws; the weigh-in stands and the screens hear of it. |
-| 4a (P3): Edit Profile drops the result of `logWeight` | Kept: the failure is reported there (`health_write_service_log_weight`), the profile WAS saved, and the forecast's rule takes the profile's weight when no weigh-in is newer than 27 days. Named in `athlete-state.md`. |
+| 4a (P3): Edit Profile drops the result of `logWeight` | Kept: the failure is reported there (`health_write_service_log_weight`), the profile WAS saved, and the next weigh-in puts the forecast right. Named in `athlete-state.md`. |
 | 4b (P3): an open form writes an old weight back | An untouched weight is not written at all. |
 | 4c (P3): the form replaces a weigh-in of the same day | Kept and said in the plan: the last word of the day counts, as with two weigh-ins on Home. |
 | 5 (P3): the import's change is silent | One callback in the app widget: charts, profile and targets read again from every path, moved targets said with their numbers; snapshot pushed, badges counted. Home's own refresh is gone. |
-| 6 (P3): breaks that stay green | The day in India, tomorrow, the owner and the typed weigh-in, the moment of measuring (`newestWeightOf`), the refresh: each has a test now. Edit Profile's two invalidations stay without one; they are the ones `weight_log_sheet` makes. |
+| 6 (P3): breaks that stay green | The day in India, tomorrow, the typed weigh-in, the moment of measuring (`newestWeightOf`), the refresh: each has a test now. Edit Profile's two invalidations stay without one; they are the ones `weight_log_sheet` makes. |
 | 7 (P3): no lock against a weigh-in typed meanwhile | The profile patch asks under its lock whether the row is still the import's and still the newest. |
 | 8 (P3): small false statements | Corrected. |
+
+## Round 2 (2026-12-26, a second context-blind seat on 47097b900): needs-changes, 1 P2, 6 P3
+
+| Finding | Answer |
+|---|---|
+| 1 (P2): round 1 said the owner has a test, and it had none; five more guards stay green | Right, corrected above. Tests: the next account on the phone (the waiting reading and the profile write), two readings that wait, the hand-over in the health sync, the pushes, the context of the sentence. |
+| 2 (P3): an older reading over a profile weight changed before this version | Named in the plan. |
+| 3 (P3): a reading seven days old moves the targets alone | Right. The import asks for six days. |
+| 4 (P3): another phone's weigh-in after a start without a network; a second reading of one day | The first is named in the plan. The second is changed: a later reading of the same day replaces the import's own. |
+| 5 (P3): a restore that ends without all parts sends no signal | Named in the plan. |
+| 6 (P3): the health app belongs to the phone | Named in the plan. |
+| 7 (P3): loose statements; Edit Profile counts no badges | Corrected. Edit Profile counts none: it is opened from Profile, whose badge row counts whenever it is shown. |

@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/services/imported_weigh_in.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/sleep_nights.dart';
 import 'package:icanbefitter/core/services/steps_reread.dart';
+import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart' show kWeighInWindowDays;
 
 /// Wraps the `health` package to sync data from Google Fit / Health Connect
 /// (Android) or Apple HealthKit (iOS) into local Hive storage.
@@ -219,17 +220,18 @@ class HealthSyncService {
     }
   }
 
-  /// The latest weight of the last 7 days, with the moment it was measured.
+  /// The latest weight of the days whose mean the targets follow, with the moment it was measured. An older one would
+  /// stand outside that mean and move the targets alone.
   Future<ImportedWeight?> fetchLatestWeight() async {
     if (kIsWeb) return null; // Unit 3 obs 2b — native-only
     if (_health == null || !_permissionsGranted) return null;
     try {
       final now = DateTime.now();
-      final weekAgo = now.subtract(const Duration(days: 7));
+      final from = now.subtract(const Duration(days: kWeighInWindowDays - 1));
 
       final data = await _health!.getHealthDataFromTypes(
         types: [HealthDataType.WEIGHT],
-        startTime: weekAgo,
+        startTime: from,
         endTime: now,
       );
 

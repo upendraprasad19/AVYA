@@ -40,6 +40,8 @@ class ImportedWeighIns {
   ({String owner, ImportedWeight reading})? _waiting;
   bool _listening = false;
 
+  static const String _source = 'health_connect';
+
   /// Never throws. Completes when the reading is stored, refused, or waiting.
   Future<void> take(ImportedWeight reading) async {
     final owner = HiveUserSession.currentOwnerFullId;
@@ -69,7 +71,8 @@ class ImportedWeighIns {
     }
   }
 
-  /// The reading becomes the weigh-in of the day it was MEASURED on, unless that day has one, and the profile's weight
+  /// The reading becomes the weigh-in of the day it was MEASURED on, unless that day has one (an earlier reading of the
+  /// same day is replaced: [newestWeightOf] never gives an older one later), and the profile's weight
   /// too when no later weigh-in exists. Until then the last reading of seven days was stored as today's weigh-in, every
   /// day again, and the profile never heard of it.
   Future<void> _store(ImportedWeight reading, String owner) async {
@@ -84,12 +87,13 @@ class ImportedWeighIns {
 
     final box = HiveService.instance.healthBox;
     final key = 'weight_$day';
-    if (box.get(key) != null) return;
+    final held = box.get(key);
+    if (held != null && !(held is Map && held['source'] == _source && held['weight_kg'] != kg)) return;
     final row = {
       'type': 'weight_log',
       'date': day,
       'weight_kg': kg,
-      'source': 'health_connect',
+      'source': _source,
       'created_at': now.toUtc().toIso8601String(),
     };
     await box.put(key, row);

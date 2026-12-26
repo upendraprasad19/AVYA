@@ -7146,13 +7146,13 @@ concepts:
           7-day mean, the recomputed targets and targets_basis_weight_kg (concept
           weigh_in_target_refresh).
       - file: lib/core/services/health_sync_service.dart
-        line_range: 309-372
+        line_range: 311-374
         method: _syncToHiveLocked
         notes: |
           Health Connect import (weight portion): hands the last reading of seven days to ImportedWeighIns.take. The
           public syncToHive() joins overlapping calls (OI-45 finding 4).
       - file: lib/core/services/imported_weigh_in.dart
-        line_range: 44-113
+        line_range: 46-117
         method: ImportedWeighIns.take / _store
         notes: |
           OI-713: the reading waits until the user's own logs are back (SyncService.ownLogsBackForCurrentUser; it hears

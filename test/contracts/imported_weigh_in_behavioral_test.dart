@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
+import 'package:icanbefitter/features/profile/services/weigh_in_profile_write.dart';
 import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -112,6 +113,47 @@ void main() {
     expect((box.healthBox.get(key(0)) as Map)['weight_kg'], 77.0);
     expect(profileNow()['current_weight_kg'], 80.0);
     expect(stored, isEmpty);
+  });
+
+  test('a later reading of the same day takes the place of the earlier one, and the profile follows', () async {
+    await profile();
+    await import(0, 79.0);
+    await import(0, 78.6);
+    expect((box.healthBox.get(key(0)) as Map)['weight_kg'], 78.6);
+    expect(profileNow()['current_weight_kg'], 78.6);
+    expect(stored, hasLength(2));
+  });
+
+  test('of two readings that wait, the newer one is stored', () async {
+    await profile();
+    sync.debugSetRestoreSettledUserIdForTest(null);
+    await import(2, 79.0);
+    await import(1, 78.4);
+    sync.debugSetRestoreSettledUserIdForTest(kTestUserId);
+    sync.restoreCompletedTick.value++;
+    await pumpEventQueue();
+    expect(weighIns(), [key(1)]);
+  });
+
+  test('a reading that waits is not given to the next account on this phone', () async {
+    const other = '11111111-aaaa-bbbb-cccc-dddddddddddd';
+    await profile();
+    sync.debugSetRestoreSettledUserIdForTest(null);
+    await import(1, 76.0);
+
+    HiveUserSession.debugCurrentUidResolverForTests = () => other;
+    await HiveUserSession.openForUser(other);
+    await profile({'current_weight_kg': 60.0});
+    sync.debugSetRestoreSettledUserIdForTest(other);
+    sync.restoreCompletedTick.value++;
+    await pumpEventQueue();
+    expect(weighIns(), isEmpty);
+    expect(profileNow()['current_weight_kg'], 60.0);
+
+    // The profile write asks too: the account can change between the row and the profile.
+    final result = await writeWeighInToProfile(76.0, owner: kTestUserId);
+    expect(result.wrote, isFalse);
+    expect(profileNow()['current_weight_kg'], 60.0);
   });
 
   test('past the band the targets follow, as after a weigh-in in the app', () async {
@@ -226,7 +268,16 @@ void main() {
 
   test('the app tells the screens, and takes the callback back', () {
     final app = File('lib/app.dart').readAsStringSync();
-    expect(app, contains('showImportedWeighIn(ref.invalidate, refresh'));
+    expect(app, contains('showImportedWeighIn(ref.invalidate, refresh,\n            context: AppRouter.navigatorKey.currentContext);'));
     expect(app, contains('ImportedWeighIns.onStored = null;'));
+  });
+
+  test('the wirings (source): the health sync hands its reading over; the row and the snapshot are pushed', () {
+    final health = File('lib/core/services/health_sync_service.dart').readAsStringSync();
+    expect(health, contains('    final weight = await fetchLatestWeight();\n    if (weight != null) await ImportedWeighIns.instance.take(weight);'));
+    expect(health, contains('now.subtract(const Duration(days: kWeighInWindowDays - 1));'),
+        reason: 'an older reading stands outside the mean the targets follow');
+    final own = File('lib/core/services/imported_weigh_in.dart').readAsStringSync();
+    expect(own, contains('    unawaited(SyncService.instance.syncWeightNow());\n    unawaited(SyncService.instance.pushSnapshot());\n'));
   });
 }
