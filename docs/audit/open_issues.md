@@ -7843,15 +7843,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
 - **Tier**: L (Edge Function, catastrophic path)
 
-## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log, and a second phone or an app killed midway keeps a session of nobody
+## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log
 
 - **Status**: OPEN
 - **Blocked on**: none
 - **Verified**: 2026-12-26, by reading the function, the two tables' writers and the delete screen
 - **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `delete-account-refusal-heard`
 - **Found**: the two deep reviews of `docs/plans/delete-account-refusal-heard.md`
-- **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) An app that is killed between the server's answer and the clearing of the phone, and a second phone of the same account, keep a session of a user who no longer exists: `user_not_found` is understood in the delete screen only.
-- **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch. (2) Understand `user_not_found` where the app refreshes its token: clear the device and sign out. Read on 2026-12-26: the sign-in library (gotrue 2.27.1, `_doRefresh`) already drops a session whose refresh is refused for good and says `signedOut`; left are the move to the sign-in screen at that moment (nothing listens, `c8f1d3`) and the local data, which stays until the next sign-in.
+- **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) DONE 2026-12-26 (branch `second-phone-sign-out`, diagnose `c4a96e`): a second phone, or this one when the app was closed midway, clears itself, while the app runs or is opened before its last token runs out (at most an hour). A phone opened later cannot know why it is refused: it shows the sign-in screen and its files stay, which nobody can open any more.
+- **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch.
 - **Tier**: L (auth, a cron job)
 
 ## OI-767 — The coach's smaller misses in the exit test: a suggestion not named, a no taken twice, an injury action nobody asked for

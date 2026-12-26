@@ -8,17 +8,22 @@ import 'core/theme/colors.dart';
 import 'core/router/app_router.dart';
 import 'core/services/ai_service.dart';
 import 'core/services/day_rollover_service.dart';
+import 'core/services/deleted_account_watch.dart';
 import 'core/services/error_telemetry.dart';
 import 'core/services/nutrition_write_service.dart';
 import 'core/services/rank_service.dart';
 import 'core/services/razorpay_service.dart';
 import 'core/services/restore_health.dart';
 import 'core/services/subscription_service.dart';
+import 'core/services/supabase_service.dart';
 import 'core/services/sync_service.dart';
 import 'core/utils/crashlytics_guard.dart';
 import 'package:flutter/foundation.dart';
 import 'features/ai_coach/providers/ai_coach_provider.dart';
+import 'features/auth/models/sign_out_outcome.dart';
+import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/restoring_screen.dart' show restoreAndHealForRetry;
+import 'features/auth/services/leave_deleted_account.dart';
 import 'features/home/providers/home_provider.dart';
 import 'features/nutrition/providers/nutrition_provider.dart';
 import 'features/profile/providers/profile_provider.dart';
@@ -50,6 +55,35 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     _resumeListener = AppLifecycleListener(
         onResume: () => unawaited(RestoreHealth.instance.onResumed()));
     RazorpayService.navigatorKey = AppRouter.navigatorKey;
+    // OI-763: the account was deleted on another phone.
+    DeletedAccountWatch.onGone = (uid) async {
+      await leaveDeletedAccount(
+        uid,
+        signedInNow: () => SupabaseService.instance.currentUser?.id,
+        signOut: () async {
+          try {
+            final outcome =
+                await ref.read(authNotifierProvider.notifier).signOut();
+            return outcome;
+          } catch (e, st) {
+            unawaited(ErrorTelemetry.recordNonFatal(e, st,
+                reason: 'leave_deleted_account_sign_out'));
+            // As Profile's sign-out: it may have thrown before the release.
+            // Not under somebody who signed in meanwhile.
+            if (SupabaseService.instance.currentUser == null) {
+              await releaseDeviceSessionIdentity();
+            }
+            return SignOutOutcome.unrecovered;
+          }
+        },
+        showSignIn: () => AppRouter.router.go('/sign-in'),
+        say: (outcome, {required cleared}) => showDeletedAccountNotice(
+            AppRouter.navigatorKey.currentContext, outcome,
+            cleared: cleared),
+      );
+      // The page reloads next: leave time to read why.
+      if (kIsWeb) await Future<void>.delayed(const Duration(seconds: 4));
+    };
     // APK Test #12.2 — invalidate subscription-related providers
     // whenever SubscriptionService writes new state to Hive. Without
     // this, `refreshFromSupabase` (fire-and-forget on splash) would
@@ -108,6 +142,7 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     // but never cleared here, so its closure outlived every teardown. The set
     // and the clear must stay symmetric: one entry above, one entry here.
     RankService.onStateChanged = null;
+    DeletedAccountWatch.onGone = null;
     super.dispose();
   }
 
