@@ -25,6 +25,7 @@ import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart';
 import 'package:icanbefitter/core/services/badge_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
@@ -37,6 +38,7 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/features/train/services/training_hour.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
+import 'package:icanbefitter/features/home/services/rest_day_line.dart';
 import 'package:icanbefitter/core/utils/today_steps.dart';
 import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:icanbefitter/core/utils/streak_freezes.dart';
@@ -674,10 +676,18 @@ final weightHistoryProvider =
 
 // ── Latest AI Coach Insight ──────────────────────────────────────
 
+/// The next session after today, for a rest day. It follows today's row, which every writer of the schedule refreshes.
+final nextSessionProvider = Provider<NextSession?>((ref) {
+  if (ref.watch(authUserIdTokenProvider) == '<anon>') return null;
+  ref.watch(todayWorkoutProvider);
+  return ref.read(workoutScheduleReadServiceProvider).nextPlannedSession();
+});
+
 class AiInsightNotifier extends Notifier<String?> {
   @override
   String? build() {
-    ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
+    // a2d9f4: '<anon>' = no session to read.
+    if (ref.watch(authUserIdTokenProvider) == '<anon>') return null;
 
     // Computed from LOCAL schedule data (source of truth).
     // Diagnose c7e3a9 (recurrence of b3c9d4) — WATCH today's row instead of
@@ -694,12 +704,14 @@ class AiInsightNotifier extends Notifier<String?> {
     if (ref.watch(phaseBuildRunningProvider)) {
       return 'Your next phase is being prepared.';
     }
-    return _computeScheduleInsight(ref.watch(todayWorkoutProvider));
+    return _computeScheduleInsight(
+        ref.watch(todayWorkoutProvider), ref.watch(nextSessionProvider));
   }
 
   /// Build insight from today's schedule row (as read by todayWorkoutProvider,
   /// the A7 / B5 D9-D10 canonical provider path).
-  String _computeScheduleInsight(Map<String, dynamic>? schedule) {
+  String _computeScheduleInsight(
+      Map<String, dynamic>? schedule, NextSession? next) {
     if (schedule != null) {
       final type = schedule['type'] as String? ?? 'rest';
       final status = schedule['status'] as String? ?? 'planned';
@@ -709,11 +721,14 @@ class AiInsightNotifier extends Notifier<String?> {
         return '$name completed today — ${exercises.length} exercises. Great work 💪';
       } else if (!PlanEngineFlags.isRestDayConsideringLogged(type)) {
         return '$name is scheduled for today — ${exercises.length} exercises. Ready when you are!';
-      } else if (type == 'rest') {
-        return 'Rest day! You have earned it! 🎉';
       }
     }
-    return 'No workout scheduled for today. A good day for active recovery!';
+    return restDayLine(
+      today: istMidnight(nowWall()),
+      hasTrained: WorkoutReadService.instance.completedWorkoutDayCount() > 0,
+      planned: schedule?['type'] == 'rest',
+      next: next,
+    );
   }
 }
 

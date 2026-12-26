@@ -1,0 +1,158 @@
+// A new user's plan began on the Monday of the week they joined in, with ordinary workouts on the days before it. Somebody
+// who signed up on a Saturday saw three missed workouts in red, and their first session was in the second week of the plan.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
+import 'package:icanbefitter/core/services/workout_schedule_service.dart';
+import 'package:icanbefitter/core/utils/calendar_day_status.dart';
+import 'package:icanbefitter/core/utils/day_key.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/schedule_day_eligibility.dart';
+import 'package:icanbefitter/features/home/services/rest_day_line.dart';
+import 'package:icanbefitter/features/onboarding/providers/onboarding_provider.dart';
+
+import '../helpers/hive_test_setup.dart';
+
+void main() {
+  late Directory dir;
+  final service = WorkoutScheduleReadService.instance;
+
+  // The week of Monday 5 July 2032: 5 Mon, 7 Wed, 8 Thu, 9 Fri, 10 Sat, 11 Sun.
+  DateTime july(int d) => DateTime(2032, 7, d);
+  void nowIs(int d) => setTestClockTo(DateTime(2032, 7, d, 11));
+
+  setUp(() async {
+    dir = await setUpHiveForTests();
+    final rows = jsonDecode(File('assets/data/exercise_library.json').readAsStringSync()) as List;
+    await HiveService.instance.exerciseBox.putAll({
+      for (final r in rows.whereType<Map>()) '${r['id'] ?? r['name']}': Map<String, dynamic>.from(r),
+    });
+  });
+  tearDown(() async {
+    resetTestClock();
+    await tearDownHiveForTests(dir);
+  });
+
+  /// What onboarding does with its answers.
+  Future<void> join(int day, {int daysPerWeek = 3}) async {
+    nowIs(day);
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    await WorkoutScheduleService.instance.generateAndSchedule(
+      goal: 'lose_fat',
+      equipment: 'basic_gym',
+      daysPerWeek: daysPerWeek,
+      startDate: c
+          .read(onboardingProvider.notifier)
+          .resolveStartDate({'start_date': 'this_monday', 'days_per_week': '$daysPerWeek'}),
+      joinedOn: istMidnight(nowWall()),
+    );
+  }
+
+  Map<String, dynamic>? row(int d) => service.getScheduleForDate(july(d));
+  List<CalendarDayStatus> strip() => [for (final d in stripWeek(service.getScheduleForDate, nowWall())) d.status];
+
+  test('joined on Saturday, trains Monday, Wednesday, Friday: nothing is missed, week 1 begins on Monday', () async {
+    await join(10);
+    expect(service.getPlanStartDate(), july(12));
+    expect(service.getPlanEndDate(), DateTime(2032, 8, 8));
+    expect(strip(), everyElement(CalendarDayStatus.none));
+    expect(row(12)!['type'], 'workout');
+    expect(row(12)!['week'], 1);
+    expect(service.getCurrentWeekNumber(), 1);
+    expect(service.isPhaseExpired(), isFalse);
+    expect(service.pastPhaseBlocks(), isEmpty);
+    expect(service.lapseFacts(), (blankGapBeforePlan: 0, missedInPhase: 0));
+    final next = service.nextPlannedSession()!;
+    expect(next.date, july(12));
+    expect(next.name, row(12)!['workout_name']);
+  });
+
+  test('joined on Wednesday: Monday is a day before they came, Wednesday keeps its session', () async {
+    await join(7);
+    expect(service.getPlanStartDate(), july(5));
+    expect(row(5)!['reason'], 'pre_onboarding');
+    expect(row(6)!['reason'], 'pre_onboarding');
+    expect(classifyScheduleDay(row(5)), ScheduleDayKind.excluded);
+    expect(strip().take(5), [
+      CalendarDayStatus.rest,
+      CalendarDayStatus.rest,
+      CalendarDayStatus.planned,
+      CalendarDayStatus.rest,
+      CalendarDayStatus.planned,
+    ]);
+    expect(row(7)!['workout_day_index'], 1);
+    expect(row(7)!['workout_name'], row(14)!['workout_name'], reason: 'the same session every Wednesday');
+    expect(service.lapseFacts().missedInPhase, 0);
+  });
+
+  test('the last training day of the week still starts this week, the day after does not', () async {
+    expect(WorkoutScheduleReadService.firstPlanStart(july(9), 3), july(5));
+    expect(WorkoutScheduleReadService.firstPlanStart(july(10), 3), july(12));
+    // Four, five and six days a week train on Saturday.
+    for (final days in [4, 5, 6]) {
+      expect(WorkoutScheduleReadService.firstPlanStart(july(10), days), july(5), reason: '$days');
+      expect(WorkoutScheduleReadService.firstPlanStart(july(11), days), july(12), reason: '$days');
+    }
+    expect(WorkoutScheduleReadService.firstPlanStart(DateTime(2032, 12, 31), 3), DateTime(2032, 12, 27));
+    expect(WorkoutScheduleReadService.firstPlanStart(DateTime(2033, 1, 1), 3), DateTime(2033, 1, 3));
+  });
+
+  test('a later phase is written as before: without a joining day every session has its row', () async {
+    nowIs(8);
+    await WorkoutScheduleService.instance.generateAndSchedule(
+        goal: 'lose_fat', equipment: 'basic_gym', daysPerWeek: 3, startDate: july(5), phase: 2);
+    expect(row(5)!['type'], 'workout');
+    expect(row(7)!['type'], 'workout');
+  });
+
+  test('a phase repeated by somebody who joined mid-week pins the session their first week had not', () async {
+    await join(9);
+    final names = service.previousPhaseNamesByDay();
+    final monday = [
+      for (final e in row(19)!['exercises'] as List) '${(e as Map)['exercise_name']}'.toLowerCase(),
+    ];
+    expect(monday, isNotEmpty);
+    expect(names[0]!.a, monday, reason: 'week 3 holds the same exercises as week 1');
+  });
+
+  group('the words', () {
+    NextSession on(int d) => (date: july(d), name: 'Full Body A');
+    String line({bool trained = false, bool planned = false, NextSession? next}) =>
+        restDayLine(today: july(10), hasTrained: trained, planned: planned, next: next);
+
+    test('nobody is praised for a rest before the first workout', () {
+      expect(line(next: on(12)), 'Your first workout is on Monday: Full Body A.');
+      expect(line(planned: true, next: on(11)), 'Your first workout is tomorrow: Full Body A.');
+      expect(line(), 'No workout planned for today.');
+    });
+
+    test('after it the rest day is earned, and says what comes', () {
+      expect(line(trained: true, planned: true, next: on(12)),
+          'Rest day! You have earned it! 🎉 Next: Full Body A, on Monday.');
+      expect(line(trained: true, planned: true), 'Rest day! You have earned it! 🎉');
+      expect(line(trained: true), 'No workout scheduled for today. A good day for active recovery!');
+      expect(line(trained: true, next: on(17)),
+          'No workout scheduled for today. A good day for active recovery! Next: Full Body A, on Saturday, 17 July.');
+    });
+
+    test('the card', () {
+      expect(nextSessionLabel(july(10), on(12)), 'NEXT · MON · FULL BODY A');
+      expect(nextSessionLabel(july(10), on(11)), 'NEXT · TOMORROW · FULL BODY A');
+      expect(nextSessionLabel(july(10), on(17)), 'NEXT · SAT 17 JUL · FULL BODY A');
+      expect(nextSessionLabel(july(10), null), isNull);
+    });
+  });
+
+  test('a moved session is not the next one; a rest day is skipped', () async {
+    await join(7);
+    final key = 'schedule_${dayKeyOf(DateTime.utc(2032, 7, 9))}';
+    await HiveService.instance.workoutBox
+        .put(key, {...HiveService.instance.workoutBox.get(key) as Map, 'status': 'moved'});
+    expect(service.nextPlannedSession()!.date, july(12));
+  });
+}

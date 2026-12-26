@@ -32,6 +32,7 @@ import 'write_result.dart';
 import '../utils/date_utils.dart';
 import '../utils/gap_policy.dart';
 import '../utils/hold_week_labels.dart';
+import '../utils/calendar_day_status.dart';
 import '../utils/ist_date.dart';
 import '../utils/phase_completion.dart';
 import '../utils/week_mode_label.dart';
@@ -214,6 +215,8 @@ class WorkoutScheduleReadService {
     // restore then mirrors back. The facade does not forward this flag, so
     // those callers cannot opt in by accident. Do NOT "fix" :742 by opting in.
     bool pushPlanWindow = false,
+    // OI-NEW: the day a new user joined. Their first week runs from there: a day before it is no missed workout.
+    DateTime? joinedOn,
   }) async {
     final exerciseBox = _hive.exerciseBox;
     if (exerciseBox.isEmpty) {
@@ -292,7 +295,17 @@ class WorkoutScheduleReadService {
         final dateKey = _dateKey(date);
         final isWorkoutDay = dayPattern.contains(dayOfWeek);
 
-        if (isWorkoutDay && workoutDayIndex < weekPlan.workoutDays.length) {
+        if (joinedOn != null && dateKey.compareTo(_dateKey(joinedOn)) < 0) {
+          // The session keeps its weekday: Wednesday is the second one in every week.
+          if (isWorkoutDay && workoutDayIndex < weekPlan.workoutDays.length) {
+            workoutDayIndex++;
+          }
+          await WorkoutWriteService.instance.upsertScheduled(
+            date: date,
+            entry: _joinedLaterRow(date, phase),
+            source: WriteSource.planGenerator,
+          );
+        } else if (isWorkoutDay && workoutDayIndex < weekPlan.workoutDays.length) {
           final workoutDay = weekPlan.workoutDays[workoutDayIndex];
           await WorkoutWriteService.instance.upsertScheduled(
             date: date,
@@ -517,22 +530,7 @@ class WorkoutScheduleReadService {
         if (workoutBox.get(scheduleKey) == null) {
           await WorkoutWriteService.instance.upsertScheduled(
             date: d,
-            entry: {
-              'date': dateKey,
-              'phase': phase,
-              'week': 1,
-              'day_of_week': d.weekday - 1,
-              'type': 'rest',
-              'workout_name': 'Joined later',
-              'workout_focus': 'You joined AVYA mid-week',
-              'exercises': <Map<String, dynamic>>[],
-              'week_character': '',
-              'status': 'rest',
-              'reason': 'pre_onboarding',
-              'completed_at': null,
-              'is_swapped': false,
-              'original_date': null,
-            },
+            entry: _joinedLaterRow(d, phase),
             source: WriteSource.planGenerator,
           );
         }
@@ -772,7 +770,7 @@ class WorkoutScheduleReadService {
   }) {
     if (!PlanEngineFlags.adherenceGateEnabled) return null;
     final stored = MigratedKey.read<Map>('last_phase_profile');
-    final weeks = _withoutAutoAppendedCustoms(getWeek(1), getWeek(2));
+    final weeks = _withoutAutoAppendedCustoms(_variantAWeek(), getWeek(2));
     return repeatPinsFrom(
       stored: stored, // user-scoped (userBox); null (absent) → fresh
       week1: weeks.week1, // just-finished phase, variant A (weeks 1/3)
@@ -791,6 +789,18 @@ class WorkoutScheduleReadService {
             profileValue: TrainingHistoryAnalyzer.sessionMinutesFromProfile()),
       ),
     );
+  }
+
+  /// The sessions of variant A: week 1, and from week 3 (the same exercises) those that week 1 does not hold. Somebody
+  /// who joined on a Wednesday has no Monday session in their first week.
+  List<Map<String, dynamic>> _variantAWeek() {
+    final week1 = getWeek(1);
+    final held = {for (final r in week1) r['workout_day_index']};
+    return [
+      ...week1,
+      for (final r in getWeek(3))
+        if (r['workout_day_index'] is int && !held.contains(r['workout_day_index'])) r,
+    ];
   }
 
   /// Unit 2C-a (plan S1, "Repeat-phase pins"): the day names of the OTHER split family that the new phase does not
@@ -977,7 +987,7 @@ class WorkoutScheduleReadService {
     // Ship-dark, service-layer gate: flag OFF → no getWeek reads, empty avoid-set
     // → the picker is byte-identical. The callers pass this only when pins==null.
     if (!PlanEngineFlags.crossPhaseVarietyEnabled) return const {};
-    return previousPhaseNamesFrom(week1: getWeek(1), week2: getWeek(2));
+    return previousPhaseNamesFrom(week1: _variantAWeek(), week2: getWeek(2));
   }
 
   /// PURE core of [previousPhaseNamesByDay] (visible for testing — no Hive/clock/
@@ -2424,7 +2434,49 @@ class WorkoutScheduleReadService {
 
   // ── Helpers ─────────────────────────────────────────────────────
 
-  List<int> _getDayPattern(int daysPerWeek) {
+  /// The next session after today, as the week strip would draw it: planned, not moved away, not a rest day. Null when
+  /// none stands in the coming two weeks.
+  ({DateTime date, String name})? nextPlannedSession() {
+    final today = istMidnight(nowWall());
+    for (var i = 1; i <= 14; i++) {
+      final date = DateTime(today.year, today.month, today.day + i);
+      final row = getScheduleForDate(date);
+      if (calendarDayStatusOf(row, isPast: false, isToday: false) != CalendarDayStatus.planned) continue;
+      final name = row?['workout_name'];
+      if (name is String && name.trim().isNotEmpty) return (date: date, name: name.trim());
+    }
+    return null;
+  }
+
+  /// The row of a day of the first week that lies before the user joined: neither a workout nor a miss.
+  Map<String, dynamic> _joinedLaterRow(DateTime date, int phase) => {
+        'date': _dateKey(date),
+        'phase': phase,
+        'week': 1,
+        'day_of_week': date.weekday - 1,
+        'type': 'rest',
+        'workout_name': 'Joined later',
+        'workout_focus': 'You joined AVYA mid-week',
+        'exercises': <Map<String, dynamic>>[],
+        'week_character': '',
+        'status': 'rest',
+        'reason': 'pre_onboarding',
+        'completed_at': null,
+        'is_swapped': false,
+        'original_date': null,
+      };
+
+  /// Where the first plan of somebody who joins on [today] starts: this week's Monday while a training day is left in
+  /// this week, else next Monday. A plan that began on a Monday they were not here for would skip its lightest week.
+  static DateTime firstPlanStart(DateTime today, int daysPerWeek) {
+    final monday = DateTime(today.year, today.month, today.day - (today.weekday - 1));
+    final trainingLeft = _dayPatternOf(daysPerWeek).any((d) => d >= today.weekday - 1);
+    return trainingLeft ? monday : DateTime(monday.year, monday.month, monday.day + 7);
+  }
+
+  List<int> _getDayPattern(int daysPerWeek) => _dayPatternOf(daysPerWeek);
+
+  static List<int> _dayPatternOf(int daysPerWeek) {
     switch (daysPerWeek) {
       case 3:
         return [0, 2, 4];

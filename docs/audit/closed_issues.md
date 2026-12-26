@@ -9329,3 +9329,11 @@ but the fallback should stay as the safety net it already is).
 - **Fix**: on branch `seven-exercise-texts` (diagnose `a61f0c`, library v33): the seven texts say the amount in the row's own unit; no type changes. A hold picked in a running workout comes in seconds.
 - **Tier**: L (library data, seed version)
 - **Closed**: 2026-12-26. Library v33 in the app, the same seven texts in the cloud copy (migration 226).
+
+## OI-769 — A new user's first week shows workouts missed before they joined
+
+- **Status**: CLOSED 2026-12-26 (branch `first-week`, diagnose `8e2f51`)
+- **Verified**: 2026-12-26, in a local web build with a new account made on a Saturday
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `first-week`
+- **What happened**: the first plan began on the Monday of the week of the sign-up, with ordinary workouts on the days before it. A sign-up on Saturday (three days a week) showed Monday, Wednesday and Friday in red as missed, Home said "Rest day! You have earned it!", and the first session a beginner did was in the plan's second, harder week.
+- **Fix**: the plan begins next Monday when no training day is left in the week; the days before the sign-up are "Joined later", neither workout nor miss; Home names the next session on a day without one.

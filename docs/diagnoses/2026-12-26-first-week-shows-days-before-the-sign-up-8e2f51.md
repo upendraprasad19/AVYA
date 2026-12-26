@@ -1,0 +1,81 @@
+---
+bug_id: 8e2f51
+date: 2026-12-26
+batch: first-week
+tier: l_fix
+status: fixed
+blast_radius: account
+symptom: >
+  A new account made on a Saturday shows three missed workouts in red for the days before it existed, Home says "Rest day! You have earned it!", and the first session is in the second week of the plan (OI-769).
+concept: A new user's plan begins with the first training day they are here for.
+sot_registry_entry: scheduled_workouts_mutations
+writers:
+  - { file: lib/features/onboarding/providers/onboarding_provider.dart, method: "OnboardingNotifier.resolveStartDate", line: 274 }
+  - { file: lib/core/services/workout_schedule_read_service.dart, method: "generateAndSchedule", line: 179 }
+  - { file: lib/core/services/workout_schedule_read_service.dart, method: "firstPlanStart", line: 2471 }
+readers:
+  - { file: lib/core/utils/calendar_day_status.dart, method_or_widget: "calendarDayStatusOf (the week strip)", line: 43 }
+  - { file: lib/core/utils/schedule_day_eligibility.dart, method_or_widget: "classifyScheduleDay (completion rate, streak, coach)", line: 41 }
+  - { file: lib/features/home/providers/home_provider.dart, method_or_widget: "nextSessionProvider, AiInsightNotifier", line: 680 }
+hive_key_prefix: "workoutBox schedule_, userBox plan_start_date"
+hive_key_formula: "schedule_${formatDateKey(date)}"
+sync_methods: [syncWorkoutData]
+restore_methods: [_restoreScheduleWeeks]
+cloud_table: scheduled_workouts
+cloud_columns: [scheduled_date, status]
+contract_test_path: test/contracts/first_week_of_a_new_user_behavioral_test.dart
+related_bugs: []
+recurrence: >
+  Yes, by commit and not by a diagnosis: 890ad22d4 and 1a01332b3 (2026-05-01, APK Test 6, observation 7) repaired the same for somebody who joined on a Wednesday, in generateAndScheduleFromDate. Onboarding calls the other writer, generateAndSchedule, so a new user never got it. The rule now stands in the writer onboarding uses, and one function builds the row for both.
+ist_handling: "The joining day is istMidnight(nowWall()), the day the week strip calls today."
+cross_account_guard: "unchanged: the rows go into the open user's box."
+provider_invalidations: "nextSessionProvider watches todayWorkoutProvider, which every writer of the schedule refreshes."
+telemetry_op_types: none
+forbidden_patterns_checked: >
+  No row before plan_start_date (a past phase to every reader). No second list of training days: _dayPatternOf serves both. No copy of the "Joined later" row.
+proposed_fix: >
+  The plan starts next Monday when no training day is left in the week; the days before the sign-up are "Joined later"; Home names the next session.
+regression_test_planned: >
+  test/contracts/first_week_of_a_new_user_behavioral_test.dart, test/contracts/ai_insight_follows_today_row_test.dart, test/widgets/today_workout_card_next_session_test.dart
+touched_layers_checked:
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "workout_schedule_read_service.dart, workout_schedule_service.dart, onboarding_provider.dart, home_provider.dart, home_screen.dart, today_workout_card.dart, rest_day_line.dart." }
+  - { tier: 2, name: hive_local_state, status: verified, evidence: "the test writes a plan from the real library into real boxes and reads the strip, the week, the lapse facts and the past phases." }
+  - { tier: 3, name: postgres_schema, status: verified, evidence: "no column; type rest / status rest rows go up as any rest day." }
+  - { tier: 4, name: postgres_data, status: not_applicable, evidence: "accounts that exist keep their rows; all are test accounts." }
+  - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "none." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "none." }
+  - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none." }
+  - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none." }
+  - { tier: 9, name: storage, status: not_applicable, evidence: "none." }
+  - { tier: 10, name: secrets, status: not_applicable, evidence: "none." }
+  - { tier: 11, name: external_services, status: not_applicable, evidence: "none." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the row's shape is the one generateAndScheduleFromDate has written since 2026-05-01." }
+impact_analysis: >
+  Nobody begins with missed workouts or in the plan's second week. The phase of a weekend joiner ends a week later than it did. Later phases are written as before.
+---
+
+# The first week of a new user
+
+See the front matter and `docs/plans/first-week.md`.
+
+## Breaks
+
+Fifteen breaks on a copy; without a break the three test files are green (20 tests).
+
+| Broken | Tests red |
+|---|---|
+| always this Monday | 2 |
+| today does not count | 1 |
+| no joined-later rows | 1 |
+| the joining day too | 1 |
+| the first session moves to the joining day | 1 |
+| the facade drops it | 1 |
+| no reason on the row | 1 |
+| week 3 does not stand in | 1 |
+| today is the next session | 1 |
+| any day is the next session | 1 |
+| resolver ignores the days a week | 1 |
+| praise before the first workout | 5 |
+| insight never counts workouts | 1 |
+| the line on a training day too | 1 |
+| the line not drawn | 1 |

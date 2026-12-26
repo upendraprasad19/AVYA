@@ -13,8 +13,8 @@
 // ALSO remembered to invalidate aiInsightProvider. The fix derives the
 // insight from todayWorkoutProvider instead of adding one more list entry.
 //
-// Group 1 fails on the pre-fix code; group 2 passes on both (byte-identical
-// sentences) and reads real Hive rows with NO todayWorkoutProvider override,
+// Group 1 fails on the pre-fix code; group 2 pins the sentences (the ones of a rest
+// day are of OI-769) and reads real Hive rows with NO todayWorkoutProvider override,
 // because the pre-fix insight ignores such an override.
 import 'dart:io';
 
@@ -104,7 +104,7 @@ void main() {
     });
   });
 
-  group('sentences unchanged (byte-identical on main and on the fix)', () {
+  group('the sentences', () {
     test('planned workout', () async {
       await putToday({
         'workout_name': 'Leg Day',
@@ -127,10 +127,28 @@ void main() {
           'Leg Day completed today — 3 exercises. Great work 💪');
     });
 
-    test('rest day', () async {
+    test('rest day, for somebody who has trained', () async {
+      await HiveService.instance.workoutBox.put('wlog_2026-01-05',
+          {'type': 'workout_log', 'date': '2026-01-05'});
       await putToday({'workout_name': 'Rest', 'type': 'rest', 'status': 'rest'});
       expect(newContainer().read(aiInsightProvider),
           'Rest day! You have earned it! 🎉');
+    });
+
+    test('rest day before the first workout: no praise, the day it starts',
+        () async {
+      await putToday({'workout_name': 'Rest', 'type': 'rest', 'status': 'rest'});
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      await HiveService.instance.workoutBox.put(
+          'schedule_${formatDateKey(tomorrow)}', {
+        'date': formatDateKey(tomorrow),
+        'workout_name': 'Full Body A',
+        'type': 'workout',
+        'status': 'planned',
+        'exercises': threeExercises(),
+      });
+      expect(newContainer().read(aiInsightProvider),
+          'Your first workout is tomorrow: Full Body A.');
     });
 
     test('logged row, OI-126 flag OFF', () async {
@@ -141,7 +159,7 @@ void main() {
         'exercises': threeExercises(),
       });
       expect(newContainer().read(aiInsightProvider),
-          'No workout scheduled for today. A good day for active recovery!');
+          'No workout planned for today.');
     });
 
     test('logged row, OI-126 flag ON', () async {
@@ -165,12 +183,12 @@ void main() {
         'exercises': threeExercises(),
       });
       expect(newContainer().read(aiInsightProvider),
-          'No workout scheduled for today. A good day for active recovery!');
+          'No workout planned for today.');
     });
 
     test('no row', () async {
       expect(newContainer().read(aiInsightProvider),
-          'No workout scheduled for today. A good day for active recovery!');
+          'No workout planned for today.');
     });
   });
 }
