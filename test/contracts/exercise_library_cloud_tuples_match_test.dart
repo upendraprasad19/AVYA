@@ -90,8 +90,8 @@ class _Sandbox {
     // The previous seed migration (183 since library v30; 176 for OI-523; 175 for Unit 1B-F2; 174 for Library Batch S1b-3): the generator checks
     // each kept-row record's `before` against its tuple there, and reads a merged row's own cues from it for the rollback.
     Directory('${dir.path}/supabase/migrations').createSync(recursive: true);
-    File('${dir.path}/supabase/migrations/183_reseed_exercise_library.sql')
-        .writeAsStringSync(File('supabase/migrations/183_reseed_exercise_library.sql').readAsStringSync());
+    File('${dir.path}/supabase/migrations/191_reseed_exercise_library.sql')
+        .writeAsStringSync(File('supabase/migrations/191_reseed_exercise_library.sql').readAsStringSync());
     File(script).writeAsStringSync(File(_generatorRel).readAsStringSync());
     File(libPath).writeAsStringSync(File(_libRel).readAsStringSync());
   }
