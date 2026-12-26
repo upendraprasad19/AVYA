@@ -367,7 +367,18 @@ class SyncStubServer {
     (pagedServed[table] ??= []).add([
       for (final row in page) row.containsKey('id') ? row['id'] : row['date'],
     ]);
-    return page;
+    // Only what was asked for comes back (OI-755): a reader of a column it did
+    // not select finds nothing, as in production. `*`, an embed or a cast in
+    // the list: the whole row.
+    final columns = (r.query['select'] ?? '*').split(',').toSet();
+    if (!columns.every(RegExp(r'^\w+$').hasMatch)) return page;
+    return [
+      for (final row in page)
+        {
+          for (final e in row.entries)
+            if (columns.contains(e.key)) e.key: e.value,
+        },
+    ];
   }
 
   bool _passesFilters(
@@ -408,6 +419,30 @@ class SyncStubServer {
                   : v)
               .toSet();
           if (!members.contains(row[e.key]?.toString())) return false;
+          continue;
+        }
+        if (op == 'like') {
+          // `like.` (OI-755): `%` stands for any text, `_` for one character, a
+          // backslash takes the next sign as it is. PostgREST first turns every
+          // `*` into `%`, one behind a backslash too.
+          final pattern = operand.replaceAll('*', '%');
+          final re = StringBuffer('^');
+          for (var i = 0; i < pattern.length; i++) {
+            final ch = pattern[i];
+            if (ch == r'\' && i + 1 < pattern.length) {
+              re.write(RegExp.escape(pattern[++i]));
+            } else {
+              re.write(switch (ch) {
+                '%' => '.*',
+                '_' => '.',
+                _ => RegExp.escape(ch),
+              });
+            }
+          }
+          if (!RegExp('$re\$', dotAll: true)
+              .hasMatch(row[e.key]?.toString() ?? '')) {
+            return false;
+          }
           continue;
         }
         final c = _compareValue(row[e.key], operand);

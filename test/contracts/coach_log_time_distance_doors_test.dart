@@ -91,6 +91,7 @@ void main() {
     int sets = 1,
     num? durationSeconds,
     num? distanceKm,
+    String? loggingTypeHint,
   }) {
     final c = ProviderContainer();
     addTearDown(c.dispose);
@@ -106,6 +107,7 @@ void main() {
             'sets': sets,
             'durationSeconds': ?durationSeconds,
             'distanceKm': ?distanceKm,
+            'loggingTypeHint': ?loggingTypeHint,
             'date': istDateStr(nowWall()),
           },
           confirmationClass: ConfirmationClass.trivial,
@@ -172,6 +174,22 @@ void main() {
       row = onlyRow();
       expect(row['logging_type'], 'timed');
       expect(setsOf(row).single['duration_sec'], 1800);
+    });
+
+    test('the hint of the app\'s sheet: "cardio" beside a duration, and '
+        'nothing else (OI-697)', () async {
+      for (final (hint, reps, secs, want) in [
+        ('cardio', 0, 600, 'cardio'),
+        ('distance', 0, 600, 'timed'),
+        ('weight_reps', 0, 600, 'timed'),
+        (null, 0, 600, 'timed'),
+        ('cardio', 10, null, 'bodyweight_reps'),
+      ]) {
+        final res = await logSet('Stair Sprint', reps: reps, durationSeconds: secs, loggingTypeHint: hint);
+        expect(res.success, isTrue, reason: '$hint: ${res.errorMessage}');
+        expect(onlyRow()['logging_type'], want, reason: '$hint');
+        await clearLogs();
+      }
     });
 
     test('a name the library does not know, a duration and 20 kg: stored as '
