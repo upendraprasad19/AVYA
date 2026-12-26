@@ -2222,7 +2222,7 @@ concepts:
         line_range: 2026-2528
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 998-999
+        line_range: 1001-1002
         method: resolveOnboardingDietPreference (non_veg when absent)
       - file: lib/features/onboarding/screens/plan_screen.dart
         line_range: 578-593
@@ -2275,7 +2275,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 913-959
+        line_range: 916-962
         method: _syncOnboardingToSupabase (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -7651,6 +7651,11 @@ concepts:
         method: initState
         semantic: pass-through
         notes: binds the probe, the restore and the workout check; `onResumed` on every return to the app.
+      - file: lib/features/onboarding/providers/onboarding_provider.dart
+        line_range: 1-9999
+        method: _firstReload
+        semantic: pass-through
+        notes: a new account's first reload (`firstReload`, 2f7b90), once its rows are in the cloud.
     behavioral_test_path: test/sync/restore_honest_result_test.dart
     additional_tests:
       - test/sync/restore_health_test.dart  # what a run may say, gaps, latch, probe first, switches
@@ -7853,6 +7858,12 @@ concepts:
         semantic: flag-check
         fields_read: [ownLogsBackForCurrentUser]
         notes: AS6a, nothing of the log and no suggestion goes with a message before the user's logs are back.
+      - file: lib/features/onboarding/providers/onboarding_provider.dart
+        line_range: 1-9999
+        method: _firstReload
+        semantic: flag-check
+        fields_read: [ownLogsBackForCurrentUser]
+        notes: 2f7b90, no first reload when the logs are back.
       - file: lib/core/services/rank_service.dart
         line_range: 535-599
         method: rankEvaluationInputs (the write path of evaluateAndPromote)
@@ -8381,7 +8392,7 @@ concepts:
       APK Test #12.8 / Bug #2 root cause.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 276-768
+        line_range: 276-774
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
@@ -8649,7 +8660,7 @@ concepts:
           screen, a false positive would block every genuine new signup.
           Kill-switch disable_onboarding_overwrite_guard.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 749-823
+        line_range: 756-826
         method: _syncOnboardingAndPostActions
         notes: |
           Background cloud catch-up (a1f9c4) — syncs the profile (incl.
@@ -12027,7 +12038,7 @@ concepts:
           at sign-in, which ran before the users row existed and never ran
           when email confirmation returned no session.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 749-823
+        line_range: 756-826
         method: _syncOnboardingAndPostActions
         notes: |
           The one client redeem point for new users, AFTER the users upsert.

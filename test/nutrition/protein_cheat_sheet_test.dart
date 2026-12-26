@@ -31,6 +31,10 @@ void main() {
         expect(e.protein,
             ((food!['protein_per_100g'] as num) * e.grams / 100).round(),
             reason: e.label);
+        // "2 eggs" and "200g paneer" mean the grams the number is made of.
+        final said = RegExp(r'^(\d+)(g)? ').firstMatch(e.label)!;
+        final unit = said[2] == 'g' ? 1 : food['standard_serving_g'] as num;
+        expect(int.parse(said[1]!) * unit, e.grams, reason: e.label);
         if (type == FoodType.vegan) {
           expect(food['is_vegan'], isTrue, reason: e.label);
         } else if (type == FoodType.veg) {

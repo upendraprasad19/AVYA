@@ -102,6 +102,24 @@ void main() {
         AppColors.textPrimary);
   });
 
+  testWidgets('a hint without a colour is dimmer than what is typed',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark,
+        home: const Scaffold(
+            body: TextField(decoration: InputDecoration(hintText: 'hint')))));
+    expect(tester.widget<Text>(find.text('hint')).style!.color,
+        AppColors.textDim);
+  });
+
+  test('the Template Builder moves a card by the long press everywhere (source)',
+      () {
+    final src = File('lib/features/train/screens/template_builder_screen.dart')
+        .readAsStringSync();
+    expect(src, contains('buildDefaultDragHandles: false,'));
+    expect(src, contains('return ReorderableDelayedDragStartListener('));
+  });
+
   group('the bar on top of a sheet stands in the middle', () {
     Future<void> check(WidgetTester tester, Widget sheet, String title) async {
       await tester.pumpWidget(ProviderScope(

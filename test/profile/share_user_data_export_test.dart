@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,22 @@ void main() {
     final text = await tester.runAsync(
         () async => utf8.decode(await shared.single.readAsBytes()));
     expect(jsonDecode(text!), {'name': 'Asha', 'note': 'नमस्ते'});
+    expect(find.text(failed), findsNothing);
+  });
+
+  testWidgets('on a phone the file is written, then shared', (tester) async {
+    final context = await page(tester);
+    final dir = Directory.systemTemp.createTempSync('export_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final texts = <String>[];
+    await tester.runAsync(() => shareUserDataExport(context,
+        data: () => {'name': 'Asha'},
+        at: at,
+        web: false,
+        folder: () async => dir,
+        share: (file) async => texts.add(File(file.path).readAsStringSync())));
+    await tester.pump();
+    expect(jsonDecode(texts.single), {'name': 'Asha'});
     expect(find.text(failed), findsNothing);
   });
 

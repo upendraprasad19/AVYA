@@ -9428,4 +9428,4 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **What happened**: a sign-up that waits for the link in the mail said so for four seconds only; "Export My Data" did nothing in a browser; the Progress Review and the Captain's Log said "still loading" until the next start of the app; fields drew a second frame inside their box; and some twenty texts and distances were wrong. The list stands in `docs/plans/new-user-walk.md`.
 - **Tier**: M
 
-**Closed (2026-12-26).** All of them are repaired, with a test for each that can have one. Two are units of their own: the fonts that the app fetches at run time (OI-773), and a template's rest times (OI-771).
+**Closed (2026-12-26).** All of them are repaired. The texts, the fields, the sheets, the reload and the export have tests; the closed-up edges on Profile, the open Danger Zone's lines and the two-line names on Train and on a badge were looked at only. Two are units of their own: the fonts that the app fetches at run time (OI-773), and a template's rest times (OI-771).

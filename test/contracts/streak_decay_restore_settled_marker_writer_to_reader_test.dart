@@ -148,7 +148,7 @@ void main() {
         // Home's word that a Progress Review can be written (AS6e-3b).
         'lib/features/profile/providers/progress_review_news_provider.dart',
         // A new account's one reload after onboarding: not when it is back.
-        'lib/features/onboarding/services/first_restore.dart',
+        'lib/features/onboarding/providers/onboarding_provider.dart',
       }, reason: 'a new reader is added here on purpose');
       // one writer, behind the end of the restore and the account it was for
       final writers = {

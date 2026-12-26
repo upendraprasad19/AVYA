@@ -87,6 +87,89 @@ void main() {
   void rig(String name, void Function(_Rig r) body) =>
       test(name, () => fakeAsync((async) => body(_Rig(async))));
 
+  group('a first reload', () {
+    void first(_Rig r) {
+      unawaited(r.health.firstReload());
+      r.async.flushMicrotasks();
+    }
+
+    rig('runs at once, also right after the one that was stopped, and only once', (r) {
+      r
+        ..run(RestoreOutcome.cancelled, ops: {})
+        ..ending(RestoreOutcome.success);
+      first(r);
+      expect((r.probes, r.restores), (1, 1));
+      expect(events.last, 'restore_retry trigger=first result=restored');
+      r
+        ..wait(const Duration(hours: 7))
+        ..resume();
+      expect(r.restores, 1);
+    });
+    rig('waits for an open workout, and comes when the app comes back', (r) {
+      r.busy = true;
+      first(r);
+      expect((r.probes, r.restores), (0, 0));
+      r
+        ..busy = false
+        ..ending(RestoreOutcome.success)
+        ..resume();
+      expect(r.restores, 1);
+    });
+    rig('not beside a reload that runs; that one is enough when it ends well', (r) {
+      final running = r.health.begin(_a);
+      first(r);
+      expect(r.probes, 0);
+      r.health.end(running, liveUid: _a, ownerUid: _a, outcome: RestoreOutcome.success);
+      r
+        ..wait(const Duration(hours: 7))
+        ..resume();
+      expect(r.restores, 0);
+    });
+    rig('no server: it is tried again, no sooner than a retry', (r) {
+      r.probe = () async => false;
+      first(r);
+      r.probe = () async => true;
+      r.resume();
+      expect(r.restores, 0);
+      r
+        ..wait(const Duration(minutes: 10))
+        ..resume();
+      expect(r.restores, 1);
+    });
+    rig('one that lost a part is an issue like any other', (r) {
+      r.ending(RestoreOutcome.partial);
+      first(r);
+      expect(r.status.issue!.failedOps, _ops);
+    });
+    rig('is not owed by the next account', (r) {
+      r.busy = true;
+      first(r);
+      r
+        ..busy = false
+        ..health.ownerChanged('user-b', liveUid: 'user-b')
+        ..resume();
+      expect(r.restores, 0);
+    });
+    rig('a tap on nothing starts none', (r) {
+      r.busy = true;
+      first(r);
+      r
+        ..busy = false
+        ..tap();
+      expect(r.restores, 0);
+    });
+    for (final key in ['disable_restore_honest_result', 'disable_restore_auto_retry']) {
+      test('off with $key', () async {
+        await HiveService.instance.configBox.put(key, true);
+        fakeAsync((async) {
+          final r = _Rig(async);
+          first(r);
+          expect(r.probes, 0);
+        });
+      });
+    }
+  });
+
   group('what a run may say', () {
     rig('partial sets the issue, success clears it and keeps the time', (r) {
       r.run(RestoreOutcome.partial);

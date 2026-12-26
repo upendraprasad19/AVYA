@@ -13,13 +13,14 @@ import 'package:icanbefitter/core/theme/typography.dart';
 /// Hands the user their own data as one JSON file, and says so when it could
 /// not: in a browser there is no folder for a temporary file, so the tap did
 /// nothing at all.
-/// [web] and [share] are test seams.
+/// [web], [share] and [folder] are test seams.
 Future<void> shareUserDataExport(
   BuildContext context, {
   required Map<String, dynamic> Function() data,
   required DateTime at,
   bool web = kIsWeb,
   Future<void> Function(XFile file) share = _share,
+  Future<Directory> Function() folder = getTemporaryDirectory,
 }) async {
   try {
     final json = const JsonEncoder.withIndent('  ').convert(data());
@@ -31,7 +32,7 @@ Future<void> shareUserDataExport(
       return;
     }
     // Write to a temp file to avoid OOM on large exports
-    final dir = await getTemporaryDirectory();
+    final dir = await folder();
     final file = File('${dir.path}/$name');
     await file.writeAsString(json);
     await share(XFile(file.path));

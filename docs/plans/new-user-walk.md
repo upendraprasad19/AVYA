@@ -8,7 +8,7 @@ On 2026-12-26 a new account went through every screen of the web app at 400 by 8
 
 1. **A sign-up that waits for the link in the mail.** A bar of four seconds was the only word of it, over a form that still said CREATE ACCOUNT. Now the sign-in step takes its place, with a line that stays: "We sent a confirmation link to …. Open it (look in spam too), then come back and sign in here", and the link to send it again. Only an `info` answer on the sign-up step does this; an error keeps the form, and "change email" starts clean.
 2. **"Export My Data" in a browser** did nothing and said nothing: it wrote a temporary file, and a browser has no folder for one. The file comes from memory there (`XFile.fromData`), as the diet plan's PDF does. A failure is said and reported, on the phone too. What is exported does not change.
-3. **"Your logs have not finished loading"** on the Progress Review, for the whole first run of the app. `restoring_screen.dart` stops the reload of a new account on the way to onboarding, so no reload ever ended, and all that waits for `ownLogsBackForCurrentUser` waited until the next start. After the account's rows are in the cloud and the new plan is uploaded, one reload runs (`reloadOnceAfterOnboarding`), the same one as behind Home's Retry. Not when one ended or runs. The second attempt after ten seconds ends in it too. When both attempts fail, the next start does it, as before.
+3. **"Your logs have not finished loading"** on the Progress Review, for the whole first run of the app. `restoring_screen.dart` stops the reload of a new account on the way to onboarding, so no reload ever ended, and all that waits for `ownLogsBackForCurrentUser` waited until the next start. Once the account's rows are in the cloud, one reload runs (`RestoreHealth.firstReload`): the one behind Home's Retry, with all its guards. It asks the server with one request first, does not start beside another reload or while a workout is open, and one that could not run is tried when the app comes back. Before it reads, the reload sends what this phone still owes, for at most eight seconds; a new account has nothing in the cloud that could come back over the plan. (An account that is onboarded a second time and still has an old plan there gets the two merged, as at every start before; only a test reset makes such an account.) The second attempt after ten seconds ends in it too. When both fail, the next start does it, as before. Off: the two switches of the retry, `disable_restore_auto_retry` and `disable_restore_honest_result`.
 
 ## Looks
 
@@ -37,8 +37,10 @@ A start with nobody signed in threw inside `MessageLimitNotifier.pruneOld`: no b
 
 ## Not here
 
+A change made in Edit Profile in the very seconds of this reload can be put back by the cloud's older row, as at every start: the profile has no mark for what is not sent yet. Meals, workouts and weigh-ins have one.
+
 The fonts from Google (OI-773). A template's rest times (OI-771, its own branch). The version line on Profile stays until the store launch.
 
 ## Tests
 
-`sign_up_confirmation_notice_test`, `reload_after_onboarding_test`, `share_user_data_export_test`, `protein_cheat_sheet_test`, `new_user_walk_details_test`, one case in `message_limit_cache_test`. On 2026-12-27 a second new account went from the sign-up to the Progress Review in a web build of this branch: the lasting line, the export as a file, one reload right after I COMMIT, and the review asked the server in the first run.
+`sign_up_confirmation_notice_test`, `restore_health_test` ("a first reload"), `reload_after_onboarding_test`, `share_user_data_export_test`, `protein_cheat_sheet_test`, `new_user_walk_details_test`, one case in `message_limit_cache_test`. On 2026-12-27 a second new account went from the sign-up to the Progress Review in a web build of this branch: the lasting line, the export as a file, one reload right after I COMMIT, and the review asked the server in the first run. (That build started the reload without the retry's guards; they came with the first plan review.)
