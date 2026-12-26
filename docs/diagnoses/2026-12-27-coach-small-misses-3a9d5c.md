@@ -60,4 +60,8 @@ See the front matter and `docs/plans/coach-small-misses.md`.
 
 ## Breaks after the second plan review
 
-On a copy, over `crisis_line_test.ts` and `forget_rule_test.ts` (20 tests, green without a break); each turned one test red: `nvm` unknown; the polite Latin forms unknown; `nhi` and `nai` unknown; "skip it" anywhere in a sentence; "leave it" only at the end of a message; the Hindi words inside others; the polite Hindi forms unknown; the line for training or food only; what else is asked is not answered.
+On a copy, over `crisis_line_test.ts` and `forget_rule_test.ts` (20 tests, green without a break); each turned one test red: `nvm` unknown; the polite Latin forms unknown; `nhi` and `nai` unknown; "skip it" anywhere in a sentence; "leave it" only at the end of a message; the Hindi words inside others; the polite Hindi forms unknown; the line for training or food only (a wording that round 2 took back); what else is asked is not answered.
+
+## Breaks after the code review
+
+The same two files (20 tests, green without a break), ten breaks, each one test red: the Hindi full stop counts as a letter (after "rahne do", after "chhodo"); no look at the next letter; a picture is no end of "leave it", or of "delete that"; blanks as they are written; a bare word about harm needs "forget" itself; `rahne`, `chhodie` and `bhai` unknown.

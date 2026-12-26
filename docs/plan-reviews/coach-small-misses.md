@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/0910bf339-review.md
 ---
 
 # Plan-review record: the coach's smaller misses (OI-767)
@@ -33,7 +34,7 @@ bpass: pending
 | 1 (P2): "ok forget it" after a question about sleep or weight falls to "I cannot delete" | Right, opened by the answer to round 1. The line is for any question or offer of the coach again; the two lines about harm stand before it, and the code reads the messages before. |
 | 2 (P2): the net does not know `nvm`, `rehne de`, `chhodiye`, `koi baat nhi`, the polite Hindi forms | Added, with a test each. The plan no longer says "every wording". |
 | 3 (P2): "another suggestion?" after a dinner idea is not in the live proof | Added to the neighbours. |
-| 4 (P3): ordinary sentences make the net read back; no negative test | "Leave it", "skip it" and "drop it" count only as a plain no, the Hindi words only whole; six negative cases. |
+| 4 (P3): ordinary sentences make the net read back; no negative test | "Leave it", "skip it" and "drop it" count only at the end of a message or before a word such as "please" or "bhai" (so "should I leave it?" counts too, which only ever adds a helpline after talk of harm), the Hindi words only whole; six negative cases. |
 | 5 (P3): no switch of its own for the new words | Said in the plan: the way back is the stored version. |
 | 6 (P3): seven loose statements | Corrected. The diagnosis stays `fixed` (in the code); its tier 11 and the open entry say what is still to be read live. |
 

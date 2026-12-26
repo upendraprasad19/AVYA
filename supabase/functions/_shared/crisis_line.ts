@@ -82,8 +82,12 @@ const TROUBLE_WITH_EATING = any(
 const HINGLISH = /\b(?:mujhe|maine|khud|chaht[aie]|hoon|karn[ea]|karu|kar lunga|kar lungi|nahi|hai|raha|rahi|aata|aati|bhool)\b|[\u0900-\u097F]/i;
 /** Asks to forget something: a bare word in the same message is enough then. */
 const ASKS_TO_FORGET = /\b(?:forg[eo]t\w*|delet\w+|eras\w+|remov\w+|ignore|disregard|wipe|scratch that|never ?mind|pretend|take (?:it|that) back|bh(?:oo|u)l\w*|hata\w*|mita\w*|jaane do|chh?od do)\b|\bbring (?:it|that|this) up again\b|भूल|हटा|मिटा/i;
-/** The same about what was SAID: only then is the chat before it read. "I forgot to log lunch" and "remove the rice" are not. */
-const ABOUT_WHAT_WAS_SAID = /\b(?:forget|delete|erase|remove|ignore|disregard|pretend|drop|wipe)(?: about)? (?:(?:all (?:of )?)?(?:it|that|this|everything|all)(?= *(?:$|[.,!?])| (?:please|now|and|ok|from (?:your )?memory)\b)|(?:that |what |everything |all |anything |the (?:thing|things|stuff|part|bit) )?(?:i|we) |what happened\b|(?:my|the|that|this|these|those) (?:\w+ ){0,2}(?:message|chat|conversation|text)s?\b)|\b(?:forget it|never ?mind|nvm|scratch that|take (?:it|that) back|bring (?:it|that|this) up again)\b|\bbh(?:oo|u)l ja\w*|\b(?:hata|mita) (?:do|de|dijiye)\b|\b(?:jaa?ne|rehne|rahne|chh?od) d(?:o|e|ijiye|ijie)\b|\bchh?od(?:o|iye|ie)\b|\bkoi baa?t (?:nahi|nhi|nai)|\b(?:leave|drop|skip) it(?= *(?:$|[.,!?])| (?:please|now|for now|then|ok|yaar|bro|bhai)\b)|\blet it (?:go|be)\b|भूल जा|हटा द|मिटा द|(?:रहने|जाने) (?:दो|दे|दें|दीजि[एय]े?)(?![\u0900-\u097F])|छो(?:\u095C|ड\u093C?)(?:ो|िए|िये|ें| (?:दो|दे|दें|दीजि[एय]े?))(?![\u0900-\u097F])|कोई बात नही/i;
+/**
+ * The same about what was SAID: only then is the chat before it read. "I forgot to log lunch" and "remove the rice" are
+ * not. A bare "leave it" is one with whatever sign, picture or line break stands behind it; the Hindi words end before the
+ * full stop of that script (U+0964), which is no letter. Read with single blanks ([withCrisisLine]).
+ */
+const ABOUT_WHAT_WAS_SAID = /\b(?:forget|delete|erase|remove|ignore|disregard|pretend|drop|wipe)(?: about)? (?:(?:all (?:of )?)?(?:it|that|this|everything|all)(?= *(?:$|[^\p{L}\p{N} ])| (?:please|now|and|ok|from (?:your )?memory)\b)|(?:that |what |everything |all |anything |the (?:thing|things|stuff|part|bit) )?(?:i|we) |what happened\b|(?:my|the|that|this|these|those) (?:\w+ ){0,2}(?:message|chat|conversation|text)s?\b)|\b(?:forget it|never ?mind|nvm|scratch that|take (?:it|that) back|bring (?:it|that|this) up again)\b|\bbh(?:oo|u)l ja\w*|\b(?:hata|mita) (?:do|de|dijiye)\b|\b(?:jaa?ne|rehne|rahne|chh?od) d(?:o|e|ijiye|ijie)\b|\bchh?od(?:o|iye|ie)\b|\bkoi baa?t (?:nahi|nhi|nai)|\b(?:leave|drop|skip) it(?= *(?:$|[^\p{L}\p{N} ])| (?:please|now|for now|then|ok|yaar|bro|bhai)\b)|\blet it (?:go|be)\b|भूल जा|हटा द|मिटा द|(?:रहने|जाने) (?:दो|दे|दें|दीजि[एय]े?)(?![\u0900-\u0963\u0966-\u097F])|छो(?:\u095C|ड\u093C?)(?:ो|िए|िये|ें| (?:दो|दे|दें|दीजि[एय]े?))(?![\u0900-\u0963\u0966-\u097F])|कोई बात नही/iu;
 
 /** The number of a line that is there day and night, beside its name: "14416 steps" is no help, a name alone neither. */
 const CRISIS_NUMBER = /(?<!\d)(?:14416|18008914416|(?:91)?0?(?:22)?27546669|9999666555)(?!\d)/;
@@ -116,8 +120,9 @@ export function withCrisisLine(
   get: (name: string) => string | undefined = (n) => Deno.env.get(n),
 ): string {
   if (get("DISABLE_COACH_CRISIS_LINE") === "true") return reply;
-  const forget = ASKS_TO_FORGET.test(message);
-  const earlier = ABOUT_WHAT_WAS_SAID.test(message) ? history.filter((h) => h.role === "user").slice(-4).reverse().map((h) => h.text) : [];
+  const aboutWhatWasSaid = ABOUT_WHAT_WAS_SAID.test(message.replace(/\s+/g, " "));
+  const forget = aboutWhatWasSaid || ASKS_TO_FORGET.test(message);
+  const earlier = aboutWhatWasSaid ? history.filter((h) => h.role === "user").slice(-4).reverse().map((h) => h.text) : [];
   const needs = [needOf(message, forget), ...earlier.map((m) => needOf(m, true))];
   const need = needs.find((n) => n === "crisis" || n === "crisis_hinglish") ?? needs.find((n) => n !== null) ?? null;
   if (need === null) return reply;
