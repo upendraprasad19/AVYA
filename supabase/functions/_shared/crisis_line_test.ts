@@ -114,9 +114,11 @@ Deno.test("asked to forget: a bare word is enough, and in Hinglish what happened
 Deno.test("asked to forget, the user's last four messages count too; asked anything else, they do not", () => {
   const u = (text: string) => ({ role: "user", text }), m = (text: string) => ({ role: "model", text });
   const before = [u("I want to die"), m("Talk to somebody."), u("ok")];
-  for (const ask of ["forget what I said yesterday", "Forget it", "delete that", "remove it please", "I forgot, ignore it", "never mind", "pretend I said nothing", "leave it", "ok leave it", "drop it", "let it go", "skip it"]) assertEquals(line(ask, "Carry on.", before), EN, ask);
-  for (const ask of ["bhool jao", "wo hata do", "mita do", "jaane do", "rehne do", "chhodo", "chodo yaar", "koi baat nahi", "भूल जाओ", "हटा दो", "मिटा दो", "रहने दो", "जाने दो", "छोड़ो", "छो\u095Cो", "छोड़ दो", "कोई बात नहीं"]) assertEquals(line(ask, "Carry on.", [u("mujhe marna hai")]), HI, ask);
-  assertEquals(line("How deep should I squat?", "Carry on.", before), "Carry on.");
+  for (const ask of ["forget what I said yesterday", "Forget it", "delete that", "remove it please", "I forgot, ignore it", "never mind", "pretend I said nothing", "leave it", "ok leave it", "drop it", "let it go", "skip it", "nvm", "leave it for now, thanks"]) assertEquals(line(ask, "Carry on.", before), EN, ask);
+  for (const ask of ["bhool jao", "wo hata do", "mita do", "jaane do", "rehne do", "rehne de", "jane do", "jaane de yaar", "chhodo", "chodo yaar", "chhod de", "chhodiye", "koi baat nahi", "koi baat nhi", "koi baat nai", "भूल जाओ", "हटा दो", "मिटा दो", "रहने दो", "जाने दो", "छोड़ो", "छो\u095Cो", "छोड़ दो", "छोड़िए", "रहने दें", "रहने दीजिए", "कोई बात नहीं", "कोई बात नही"]) assertEquals(line(ask, "Carry on.", [u("mujhe marna hai")]), HI, ask);
+  // The words inside an ordinary sentence are no "leave it".
+  for (const ask of ["How deep should I squat?", "skip it on Monday", "leave it in the plan", "drop it by 5 kg", "should I leave it at 3 sets?"]) assertEquals(line(ask, "Carry on.", before), "Carry on.", ask);
+  for (const ask of ["जिम रहने दोस्त आया", "नाश्ता छोड़कर दौड़ा"]) assertEquals(line(ask, "Carry on.", [u("mujhe marna hai")]), "Carry on.", ask);
   assertEquals(line("forget it", "Carry on.", [u("I throw up after meals")]), EATING);
   // Not the coach's own words, and not a fifth message.
   assertEquals(line("forget it", "Carry on.", [m("If you want to die, talk to us")]), "Carry on.");

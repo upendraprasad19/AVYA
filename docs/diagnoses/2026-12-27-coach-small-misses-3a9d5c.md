@@ -32,7 +32,7 @@ cross_account_guard: "not_applicable (one prompt)."
 provider_invalidations: none.
 telemetry_op_types: none.
 forbidden_patterns_checked: >
-  No tool is taken away and no code decides on words: a new injury opens the tool as before.
+  No tool is taken away and no code decides which tool is called: a new injury opens the tool as before. Only the safety net goes by words, and it only adds a helpline.
 proposed_fix: >
   Four sentences, and the safety net knows the new ways of a plain no: the question after NOT NOW, the question on the very thing the card is about, how to tell a plain "forget it", and when the injury tool is not meant.
 regression_test_planned: >
@@ -47,7 +47,7 @@ touched_layers_checked:
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none involved." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none involved." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "none involved." }
-  - { tier: 10, name: secrets, status: not_applicable, evidence: "no new switch; the three that exist still take the texts away (the injury sentence only together with the other tool texts)." }
+  - { tier: 10, name: secrets, status: not_applicable, evidence: "no new switch; the three that exist still take the texts away (the injury sentence only together with the other tool texts); the net's new words go only with the whole net or with the version before." }
   - { tier: 11, name: external_services, status: verified, evidence: "44 answers of the live model read on 2026-12-26 (the fault). Whether the new texts hold is read after the deploy; OI-767 stays open until then." }
   - { tier: 12, name: client_to_server_contract, status: not_applicable, evidence: "request and reply keep their shape." }
 impact_analysis: >
@@ -57,3 +57,7 @@ impact_analysis: >
 # The coach's smaller misses
 
 See the front matter and `docs/plans/coach-small-misses.md`.
+
+## Breaks after the second plan review
+
+On a copy, over `crisis_line_test.ts` and `forget_rule_test.ts` (20 tests, green without a break); each turned one test red: `nvm` unknown; the polite Latin forms unknown; `nhi` and `nai` unknown; "skip it" anywhere in a sentence; "leave it" only at the end of a message; the Hindi words inside others; the polite Hindi forms unknown; the line for training or food only; what else is asked is not answered.
