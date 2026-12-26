@@ -29,7 +29,7 @@ recurrence: >
   The same cause as the finisher before f3c9a6: a rule applied when the plan is made, and a stored day that is older than the fact it depends on. The finisher got a rule for the reader; the warm-up and cool-down did not.
 ist_handling: "none: no day is computed."
 cross_account_guard: "unchanged: the profile and the row come from the open user's boxes."
-provider_invalidations: "unchanged: the coach refreshes Train after it wrote the profile (invalidateWorkoutSurfaces); Edit Profile refreshes it after a new plan."
+provider_invalidations: "unchanged: the coach refreshes Train after it wrote the profile (invalidateWorkoutSurfaces); Edit Profile refreshes it on every save, also after Keep Current Plan."
 telemetry_op_types: none
 forbidden_patterns_checked: >
   No second map of moves: the reader asks the one attach uses. No reader of a stored warmup or cooldown is left that skips the rule (grep over lib and supabase/functions).
@@ -60,7 +60,7 @@ See the front matter and `docs/plans/warmup-after-injury.md`.
 
 ## Breaks
 
-On a copy, over three test files (51 tests; all green without a break).
+On a copy, over three test files (`warmup_shown_after_injury_behavioral_test`, `finisher_display_behavioral_test`, `session_estimate_display_test`; 51 tests, all green without a break).
 
 | Broken | Tests red |
 |---|---|
@@ -78,3 +78,15 @@ On a copy, over three test files (51 tests; all green without a break).
 | the coach counts the stored day | 1 |
 | no profile counts as no injury | 2 |
 | the words of the profile as they stand | 5 |
+
+Seven after the first plan review (the first of the three files, 11 tests). The one on what `shortenDay` drops stayed green at first: the row had three exercises, and two are always kept. It has four now.
+
+| Broken | Tests red |
+|---|---|
+| a profile that cannot be read is one injury | 1 |
+| what is dropped counts the stored day | 1 |
+| the kept day counts the stored one | 1 |
+| one key of a move's name only | 1 |
+| blanks of a name kept | 1 |
+| Deep Breathing always a warm-up | 1 |
+| five minutes are five seconds | 1 |

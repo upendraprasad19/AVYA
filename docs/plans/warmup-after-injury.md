@@ -25,13 +25,15 @@ Somebody tells the coach that their knee hurts. The coach swaps the exercises of
 
 ## 4. What a user sees
 
-Free and PRO alike, from day 1: after an injury is reported, the next look at Train shows the warm-up without the moves that load it, and the day may read one or two minutes shorter. Without an injury nothing changes.
+Free and PRO alike, from day 1: after an injury is reported, the next look at Train shows the warm-up without the moves that load it, and the day reads a minute or two shorter, up to about five with several injuries. The same after a tick in Edit Profile, also when the user keeps the current plan. Without an injury nothing changes, but for the seconds in which a new phone has the days and not yet the profile: then the day shows only the moves that load nothing, and a workout started in those seconds keeps that warm-up.
 
 ## 5. Looked at and left
 
 - A new plan picks another safe cardio move for the lead-in (it also knows the equipment); the shown day takes the walk. Both are safe.
 - A session that is running keeps the day it was started with.
 - Finished and past days are shown by the same rule, as their finisher is.
+- A move whose name the map does not know stays. The list lost two names in November 2026 (Wrist Rotations, Ankle Rotations); no day still to come holds them.
+- A day the coach shortened while an injury was set is up to those minutes longer once the injury is over: the moves come back.
 - The preview of a locked week builds a new plan from the profile and needs nothing.
 
 ## 6. Tests

@@ -129,6 +129,21 @@ void main() {
       final day = WarmupCooldownSelector.shownDay(row, {'knee'});
       expect(_names(day['warmup']), ['Cycling (Stationary)', 'Deep Breathing']);
       expect(_names(day['cooldown']), ['Deep Breathing']);
+      expect(((day['warmup'] as List).last as Map)['category'], 'warmup');
+      expect(((day['cooldown'] as List).last as Map)['category'], 'cooldown');
+    });
+
+    test('a move is known by either key of its name; the walk takes the time the minutes count', () {
+      final row = {
+        'warmup': [
+          {..._move('Jumping Jacks', 0), 'reps': '5 min'},
+          {'name': ' High Knees ', 'reps': '60s'},
+          _move('Arm Circles', 60),
+        ],
+      };
+      final day = WarmupCooldownSelector.shownDay(row, {'knee'});
+      expect(_names(day['warmup']), ['Slow Walking', 'Arm Circles']);
+      expect(((day['warmup'] as List).first as Map)['reps'], '300s');
     });
 
     test('a move it does not know, and an entry it cannot read, stay', () {
@@ -225,9 +240,23 @@ void main() {
       expect(fits.droppedExerciseNames, isEmpty, reason: 'the day already fits');
       expect(fits.estimatedOriginalMinutes, inInclusiveRange(seen, seen + 1));
 
-      final res = await WorkoutScheduleService.instance.shortenDay(date: _date, targetMinutes: seen - 5);
-      expect(res.droppedExerciseNames, isNotEmpty);
+      // Four exercises; one less fits exactly on the day they see. With the moves they do not see, two would go.
+      final row = _row()..['exercises'] = [..._row()['exercises'] as List, _lift('X4', 'Test Raise D')];
+      await HiveService.instance.workoutBox.put('schedule_$_date', row);
+      int minutesOfThree(Map<String, dynamic> r) =>
+          (budgetedDaySeconds({...r, 'exercises': (r['exercises'] as List).take(3).toList()}, finisher: const [])! / 60)
+              .ceil();
+      final target = minutesOfThree(WarmupCooldownSelector.shownDay(row, {'knee'}));
+      expect(minutesOfThree(row), greaterThan(target));
+      final res = await WorkoutScheduleService.instance.shortenDay(date: _date, targetMinutes: target);
+      expect(res.droppedExerciseNames, ['Test Raise D']);
+      expect(res.estimatedTrimmedMinutes, target);
       expect(_names(stored()['warmup']), _names(_row()['warmup']));
+    });
+
+    test('a profile that cannot be read counts as every injury', () async {
+      await HiveUserSession.closeAll();
+      expect(FinisherShowContextReader.read().injuries, InjuryVocab.canonicalTokens);
     });
   });
 }

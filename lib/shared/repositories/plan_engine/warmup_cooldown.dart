@@ -342,8 +342,7 @@ class WarmupCooldownSelector {
       if (!loads(e)) {
         out.add(e);
       } else if (leadIn && i == 0) {
-        final seconds = RegExp(r'^\d+').stringMatch('${(e as Map)['reps'] ?? ''}'.trim()) ?? '60';
-        out.add(_timedExercise('Slow Walking', seconds, 'warmup').toMap());
+        out.add(_timedExercise('Slow Walking', '${SessionBudget.timedItemSeconds(e as Map)}', 'warmup').toMap());
       }
     }
     if (out.length < (leadIn ? 2 : 1)) {

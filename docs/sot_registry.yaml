@@ -14152,6 +14152,10 @@ concepts:
     writers:
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
         method: _saveCoachInjuryToProfile (profile['injuries'], d77)
+      - file: lib/features/profile/screens/edit_profile_screen.dart
+        method: the Save (profile['injuries'])
+      - file: lib/features/onboarding/providers/onboarding_provider.dart
+        method: completeOnboarding (profile['injuries'])
       - file: lib/core/services/workout_schedule_read_service.dart
         method: generateAndSchedule / generateAndScheduleFromDate (the `warmup` and `cooldown` keys)
     reader_manifest_complete: true
@@ -14167,6 +14171,9 @@ concepts:
         semantic: render
       - file: lib/core/services/swap_service.dart
         method_or_widget: shortenDay (the day's minutes before and after)
+        semantic: derived
+      - file: lib/shared/repositories/plan_engine/session_budget.dart
+        method_or_widget: estimateDaySecondsFromPlanDay (prices the day it is given; its callers give the shown one)
         semantic: derived
     contract_test_path: test/contracts/warmup_shown_after_injury_behavioral_test.dart
 
@@ -19661,7 +19668,7 @@ concepts:
         fields_read: [type]
         notes: the single wrapper every whitelist-shaped call site below delegates to
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 887-1150
+        line_range: 963-1062
         method: "workoutDayForDate / week builder"
         semantic: flag-check
         fields_read: [type]
