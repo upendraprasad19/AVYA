@@ -58,10 +58,17 @@ class WarmupCooldownSelector {
     'Ankle Circles': {'ankle'}, // Batch C2b: E211 Ankle Rotations left; G1368 Ankle Circles replaces it
   };
 
+  /// Moves of plans made before 4 November 2026 (a PRO plan runs up to twelve weeks): no plan gets them any more, the
+  /// stored days still hold them (OI-770). No library row carries them, so they stand apart from [_moveInjuries].
+  static const _formerMoves = <String, Set<String>>{
+    'Side Bend Stretch': {'lower_back'},
+    'Wrist Rotations': {'wrist'},
+  };
+
   /// True when [name] loads any of the user's [injuries] (already lowercased).
   static bool _moveIsContra(String name, Set<String> injuries) {
     if (injuries.isEmpty) return false;
-    final contra = _moveInjuries[name];
+    final contra = _moveInjuries[name] ?? _formerMoves[name];
     if (contra == null || contra.isEmpty) return false;
     return contra.any(injuries.contains);
   }
@@ -307,6 +314,48 @@ class WarmupCooldownSelector {
         workoutDays: days,
       );
     }).toList();
+  }
+
+  /// OI-770: the stored day [row] as a user with [injuries] (`InjuryVocab` tokens) is shown it. A move of its
+  /// `warmup` or `cooldown` that loads one of them is left out, by the rule [attach] has, so a day planned before the
+  /// injury was reported follows the profile without a write. Slow Walking takes the place of a cardio lead-in that
+  /// goes, for the same time, and Deep Breathing stands where nothing else is left. The row itself comes back when
+  /// there is nothing to change.
+  static Map<K, dynamic> shownDay<K>(Map<K, dynamic> row, Set<String> injuries) {
+    if (injuries.isEmpty || !PlanEngineFlags.warmupInjuryFilterEnabled) return row;
+    final warmup = _shownMoves(row['warmup'], injuries, leadIn: true);
+    final cooldown = _shownMoves(row['cooldown'], injuries, leadIn: false);
+    if (warmup == null && cooldown == null) return row;
+    return {
+      ...row,
+      if (warmup != null) 'warmup' as K: warmup,
+      if (cooldown != null) 'cooldown' as K: cooldown,
+    };
+  }
+
+  /// The moves of [raw] that load none of [injuries], or null when every one may stay.
+  static List<dynamic>? _shownMoves(Object? raw, Set<String> injuries, {required bool leadIn}) {
+    if (raw is! List) return null;
+    bool loads(Object? e) {
+      if (e is! Map) return false;
+      final name = e['exercise_name'] ?? e['name'];
+      return name is String && _moveIsContra(name.trim(), injuries);
+    }
+
+    if (!raw.any(loads)) return null;
+    final out = <dynamic>[];
+    for (var i = 0; i < raw.length; i++) {
+      final e = raw[i];
+      if (!loads(e)) {
+        out.add(e);
+      } else if (leadIn && i == 0) {
+        out.add(_timedExercise('Slow Walking', '${SessionBudget.timedItemSeconds(e as Map)}', 'warmup').toMap());
+      }
+    }
+    if (out.length < (leadIn ? 2 : 1)) {
+      out.add(_timedExercise('Deep Breathing', '60', leadIn ? 'warmup' : 'cooldown').toMap());
+    }
+    return out;
   }
 
   static PlannedExercise _timedExercise(String name, String duration, String category) {
