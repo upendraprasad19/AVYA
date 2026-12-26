@@ -285,7 +285,7 @@ void main() {
     expect(find.textContaining('3 \u00d7 2 min', findRichText: true), findsOneWidget);
     // One name, two exercises: each has its own type.
     final both = intent('L_p', 40);
-    ((both.payload['days'] as List).first['exercises'] as List).add({'exerciseId': 'L_r', 'exerciseName': 'My warm-up', 'sets': 3, 'durationSeconds': 480});
+    (((both.payload['days'] as List).first as Map)['exercises'] as List).add({'exerciseId': 'L_r', 'exerciseName': 'My warm-up', 'sets': 3, 'durationSeconds': 480});
     await _pump(tester, CustomTemplateDiff(intent: both));
     expect(find.textContaining('3 \u00d7 40s', findRichText: true), findsOneWidget);
     expect(find.textContaining('3 \u00d7 8 min', findRichText: true), findsOneWidget);
