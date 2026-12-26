@@ -476,12 +476,14 @@ class SwapExerciseData {
   /// weight and rest while both are counted in the same thing, else it brings
   /// its own (OI-762: 45 seconds of a plank became 45 push-ups).
   ExerciseData inSlotOf(ExerciseData current) {
-    final own = SwapService.sameMeasure(current.loggingType, loggingType)
+    final numbers = SwapService.ownPrescription(row, loggingType ?? 'weight_reps',
+        slotType: current.loggingType,
+        slotSets: current.sets,
+        slotReps: current.reps);
+    final own = SwapService.sameMeasure(
+            current.loggingType, current.reps, loggingType, numbers.reps)
         ? null
-        : SwapService.ownPrescription(row, loggingType ?? 'weight_reps',
-            slotType: current.loggingType,
-            slotSets: current.sets,
-            slotReps: current.reps);
+        : numbers;
     return ExerciseData(
       name: name,
       sets: own == null ? current.sets : '${own.sets}',
@@ -509,11 +511,12 @@ class SwapExerciseData {
 /// the form left out, while both are counted in the same thing.
 ExerciseData createdInSlotOf(Map<String, dynamic> created, ExerciseData slot) {
   final type = (created['logging_type'] as String?) ?? 'weight_reps';
-  final same = SwapService.sameMeasure(slot.loggingType, type);
   final own = SwapService.ownPrescription(created, type,
       slotType: slot.loggingType,
       slotSets: created['default_sets'] ?? slot.sets,
       slotReps: slot.reps);
+  final same =
+      SwapService.sameMeasure(slot.loggingType, slot.reps, type, own.reps);
   final namesReps = created['default_reps'] != null ||
       created['default_duration_seconds'] != null;
   final namesRest = created['default_rest_secs'] != null;

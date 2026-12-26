@@ -5,7 +5,9 @@ plan: docs/plans/swap-by-type.md
 blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
-verdict: pending
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/31d2dd22a-review.md
 ---
 
 # Plan-review record: a swap to another measure brings its own numbers
@@ -22,3 +24,5 @@ verdict: pending
 - P2-1, on a planned day the slot's rest stayed between a run, a hold and a carry (four carries with a rest of 0): true. Only a hold for a hold and a run for a run keep it now.
 - P3-1 and P3-5, three readings of "a run": one now (`isRun`), by the text in km, however written. P3-2, there and back: said in the plan. P3-3, sets taken away in a swapped slot: said in the plan; the wrong answer there is a missing offer, never one too many. P3-4, "3 min rounds": the text stays on a planned day. P3-6: the sentences corrected, the breaks listed in the diagnosis.
 - Its six breaks: a test for each.
+
+**Code review** (at 31d2dd22a; 0 P0, 0 P1, 1 P2, 5 P3): every finding answered, see `docs/reviews/31d2dd22a-review.md`. It takes back one answer of round 1 (P3-5): a carry swapped for a carry keeps the plan. Accepted by the author under the founder's delegation.

@@ -10,10 +10,10 @@ symptom: >
 concept: A swapped-in exercise's sets and reps, on a planned day and in a running workout.
 sot_registry_entry: session_set_budget
 writers:
-  - { file: lib/core/services/swap_service.dart, method: "SwapService.swapExerciseInDay: the replacement row", line: 904 }
+  - { file: lib/core/services/swap_service.dart, method: "SwapService.swapExerciseInDay: the replacement row", line: 918 }
   - { file: lib/features/train/providers/train_provider.dart, method: "SwapExerciseData.inSlotOf: the picked exercise in the session's slot", line: 478 }
 readers:
-  - { file: lib/features/train/providers/train_provider.dart, method_or_widget: "_parseExerciseMaps: a day's row into the session's ExerciseData", line: 608 }
+  - { file: lib/features/train/providers/train_provider.dart, method_or_widget: "_parseExerciseMaps: a day's row into the session's ExerciseData", line: 611 }
 hive_key_prefix: schedule_
 hive_key_formula: "schedule_<date>, unchanged"
 sync_methods: [syncWorkoutData]
@@ -58,4 +58,5 @@ See the front matter and `docs/plans/swap-by-type.md`.
 **Breaks on GitHub, each applied alone**; every one reddened at least one test.
 
 - Before the reviews: 25. After the first review (d8c783b1b): 26 on the sets of the plan, the run, the rest of 0, the slot's type, the new exercise's door and planned against done.
-- After the second: 16 on what counts as a run (without km, without cardio, upper case, no space), the rest of a planned day (always the slot's, never the slot's), the superset, rounds in minutes, the slot's reps left out at each door, a row without a type, the re-opened walk.
+- After the second: 16 on what counts as a run (without km, without cardio, upper case, no space), the rest of a planned day (always the slot's, never the slot's), the superset, rounds in minutes, the slot's reps left out at each door, a row without a type (caught after its example was sharpened), the re-opened walk.
+- After the code review: 14 on the measures (km and metres, rounds and holds, the limit of two minutes), one-set exercises in both directions, the sets of three runs, a row without a type, a re-opened press for a walk.

@@ -20,11 +20,11 @@ A plank of 45 seconds, swapped for a push-up, becomes 45 push-ups. Ten push-ups,
 
 ## 3. The change
 
-1. **`SwapService.sameMeasure(a, b)`**: does a planned "10" mean the same for both? Yes when both are counted in reps, in seconds, or in minutes. Never for a distance: 40 m of a carry are not 40 m on a treadmill.
+1. **`SwapService.sameMeasure`**: does the planned number mean the same for both? Yes when both are counted in reps, in the minutes of a run, in the seconds of a hold, in metres, or in km. A walk of 2 km is no carry of 40 m, and rounds of three minutes (a timed set over two minutes) are no plank.
 2. **The same measure: nothing changes.** The slot keeps its sets and reps.
-3. **Another measure: the reps come from the new exercise, the sets stay the plan's** (`SwapService.ownPrescription`). The rest comes with it (an exercise counted in reps keeps the rule of OI-456 on a planned day), and in a running workout the planned weight goes. **A run is one set** (`SwapService.isRun`: minutes, or kilometres), whatever the slot had; and what follows a run takes its own number of sets, else three. A hold is a bare number of seconds, as the card reads it; only rounds in minutes ("3 min rounds") stay a text on a planned day, for the time estimate. An own exercise without reps gets plain ones: 8-12, 30 seconds, 20 minutes, 40 m. A rest of 0 stands.
+3. **Another measure: the reps come from the new exercise, the sets stay the plan's** (`SwapService.ownPrescription`). The rest comes with it (an exercise counted in reps keeps the rule of OI-456 on a planned day), and in a running workout the planned weight goes. **A run is one set** (`SwapService.isRun`: minutes, or kilometres), whatever the slot had; and what follows a run takes its own number of sets, else three. A timed exercise the library plans as one set without rest (300 seconds of Spot Jogging, a Dead Hang) is one set too, in both directions. A hold is a bare number of seconds, as the card reads it; only rounds in minutes ("3 min rounds") stay a text on a planned day, for the time estimate. An own exercise without reps gets plain ones: 8-12, 30 seconds, 20 minutes, 40 m. A rest of 0 stands.
 4. **A new exercise made from inside a swap** goes through the same function (`createdInSlotOf`): the sets and reps of the form, which the user has just seen; the slot's for what the form left out, only for the same measure.
-5. **A re-opened slot** hands its number of sets over, but not to a run nor from one.
+5. **A re-opened slot** hands its number of sets over, but not between a run and anything else. (To a one-set timed exercise it still does.)
 6. **Planned against done** (the offer of a shorter workout): four sets of a press swapped for one run are not three left open.
 
 **The slot's type** is the stored row's own (its numbers were written for it), and only without one the exercise's. In a session a row without a type is shown, and so judged, as a weight row.

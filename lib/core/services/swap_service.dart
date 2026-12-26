@@ -138,15 +138,25 @@ class SwapService {
     return null;
   }
 
-  /// Whether a planned "10" of [a] means the same for [b] (OI-762): both are
-  /// counted in reps, or both in seconds, or both in minutes. Never for a
-  /// distance: 40 m of a carry are not 40 m on a treadmill. A null type is a
-  /// weight row, as everywhere.
-  static bool sameMeasure(String? a, String? b) =>
-      a != 'distance' && _measure(a) == _measure(b);
+  /// Whether the planned [aReps] of type [a] mean the same for [bReps] of type
+  /// [b] (OI-762): both counted in reps, in minutes of a run, in seconds of a
+  /// hold, in minutes of a longer effort (three-minute rounds are no plank), in
+  /// metres, or in km. A null type is a weight row, as everywhere.
+  static bool sameMeasure(String? a, Object? aReps, String? b, Object? bReps) =>
+      _measure(a, aReps) == _measure(b, bReps);
 
-  static String _measure(String? type) =>
-      type == 'timed' || type == 'cardio' || type == 'distance' ? type! : 'reps';
+  static String _measure(String? type, Object? reps) => switch (type) {
+        'cardio' => 'minutes',
+        'distance' => _inKm.hasMatch('$reps') ? 'km' : 'metres',
+        'timed' => SessionBudget.timedItemSeconds({'reps': '$reps'}) >
+                _longestHoldSeconds
+            ? 'rounds'
+            : 'seconds',
+        _ => 'reps',
+      };
+
+  /// No hold of the library is longer; its efforts of minutes are three and up.
+  static const int _longestHoldSeconds = 120;
 
   /// Whether an exercise of [type] with [reps] is a run, which is one set:
   /// minutes, or a distance in km (a walk of 2 km; not a carry of 40 m).
@@ -159,33 +169,37 @@ class SwapService {
   /// of [slotReps] of a [slotType] counted in something else (45 seconds
   /// of a plank are not 45 push-ups). Reps and rest are the exercise's own; the
   /// sets stay the plan's (a week or a day that asks for fewer still does), but
-  /// a run is one ([isRun]), and the one of a run is no plan for a press. A
-  /// hold is a bare number of seconds, as Train's card reads it.
+  /// a run is one ([isRun]), as is a timed exercise the library plans as one set
+  /// without rest (five minutes of jogging on the spot), and the one of either is
+  /// no plan for a press. A hold is a bare number of seconds, as Train's card
+  /// reads it.
   static ({int sets, String reps, int restSeconds}) ownPrescription(
-      Map<dynamic, dynamic> row, String type,
+      Map<dynamic, dynamic> exercise, String type,
       {required String? slotType,
       required Object? slotSets,
       required Object? slotReps}) {
     int? whole(Object? v, {int min = 1}) =>
         v is num && v.isFinite && v >= min ? v.toInt() : null;
-    final text = '${row['default_reps'] ?? ''}'.trim();
-    final seconds = whole(row['default_duration_secs']) ??
-        whole(row['default_duration_seconds']);
+    final text = '${exercise['default_reps'] ?? ''}'.trim();
+    final seconds = whole(exercise['default_duration_secs']) ??
+        whole(exercise['default_duration_seconds']);
     final planned = whole(int.tryParse('$slotSets'));
+    final ownSets = whole(exercise['default_sets']);
+    final rest = whole(exercise['default_rest_secs'], min: 0) ?? 60;
+    final toOne =
+        isRun(type, text) || type == 'timed' && ownSets == 1 && rest == 0;
+    final fromOne =
+        isRun(slotType, slotReps) || slotType == 'timed' && planned == 1;
     return (
-      sets: isRun(type, text)
-          ? 1
-          : (isRun(slotType, slotReps) ? null : planned) ??
-              whole(row['default_sets']) ??
-              3,
+      sets: toOne ? 1 : (fromOne ? null : planned) ?? ownSets ?? 3,
       reps: switch (type) {
-        'timed' => '${SessionBudget.timedItemSeconds(row)}',
+        'timed' => '${SessionBudget.timedItemSeconds(exercise)}',
         'cardio' when text.isEmpty =>
           '${seconds == null ? 20 : (seconds / 60).ceil()} min',
         'distance' when text.isEmpty => '40 m',
         _ => text.isEmpty ? '8-12' : text,
       },
-      restSeconds: whole(row['default_rest_secs'], min: 0) ?? 60,
+      restSeconds: rest,
     );
   }
 
@@ -874,15 +888,16 @@ class SwapService {
     final slotType = (original['logging_type'] as String?) ??
         WorkoutWriteService.loggingTypeOf(
             exerciseRowName(original) ?? fromExerciseId);
-    final keepsNumbers = sameMeasure(slotType, resolvedLoggingType);
     final own = ownPrescription(newLib, resolvedLoggingType,
         slotType: slotType,
         slotSets: original['sets'],
         slotReps: original['reps']);
+    final keepsNumbers = sameMeasure(slotType,
+        original['reps'] ?? own.reps, resolvedLoggingType, own.reps);
     // OI-456: a rep-based exercise's rest follows ITS archetype, not the outgoing
     // slot's (every slot of a day used to share one rest; they no longer do). A
-    // hold for a hold and a run for a run keep the slot's rest; any other brings
-    // its own (OI-762: four carries after a run had none).
+    // hold for a hold, a carry for a carry and a run for a run keep the slot's
+    // rest; any other brings its own (OI-762: four carries after a run had none).
     final restSeconds = SessionBudget.isRepBased(resolvedLoggingType)
         // Unit 3A (d60): the Strength focus's +30 s on a main lift, as the generator stamped it.
         ? SessionBudget.restForGoal(
