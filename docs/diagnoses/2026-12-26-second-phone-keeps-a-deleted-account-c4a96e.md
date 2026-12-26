@@ -32,7 +32,7 @@ telemetry_op_types: "failure only: deleted_account_watch, deleted_account_watch_
 forbidden_patterns_checked: >
   No clearing on `signedOut` alone: a session ended elsewhere must keep unsent data. No second sign-out: AuthNotifier.signOut does it.
 proposed_fix: >
-  Listen for a refused renewal, ask the sign-in service whose the last token is, clear on user_not_found or when this phone asked for the deletion itself.
+  Listen for a refused renewal, ask the sign-in service whose the last token is, clear on user_not_found, or when the token has run out and this phone asked for the deletion itself.
 regression_test_planned: >
   test/contracts/deleted_account_clears_the_other_phone_behavioral_test.dart, test/features/profile/account_deletion_test.dart, test/features/profile/delete_account_screen_test.dart
 touched_layers_checked:
@@ -55,3 +55,28 @@ impact_analysis: >
 # A second phone keeps the data of a deleted account
 
 See the front matter and `docs/plans/second-phone-sign-out.md`.
+
+## Breaks
+
+Seventeen breaks on a copy; without a break the two test files are green (40 tests). One stayed green at first (the clearing after a recovery): the sign-out of that test left the files in place, a real one empties them. It does so now.
+
+| Broken | Tests red |
+|---|---|
+| the note is enough without an answer | 5 |
+| a token that ran out is enough without the note | 2 |
+| the note says nothing | 1 |
+| an answer that the account is there leaves the note | 2 |
+| an ended session is an unknown answer | 1 |
+| the switch in the box a sign-out empties | 2 |
+| the switch not read again | 1 |
+| no limit for the waiting page | 1 |
+| cleared after any finished sign-out | 1 |
+| cleared after a recovery | 1 |
+| a failed web wipe not noted | 1 |
+| the failures of an earlier wipe stay | 1 |
+| the outcome not passed on | 1 |
+| nobody is asked who signed in | 1 |
+| no sign-in screen | 1 |
+| the own sign-out not looked at | 1 |
+| the identity let go under a new user | 1 |
+

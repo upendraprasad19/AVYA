@@ -73,18 +73,41 @@ const deletionSettledByUser = {
 bool accountStillThere(String? code) =>
     code != null && code != 'generic' && code != 'cleanup';
 
-/// Whether the sign-in service says that the signed-in user does not exist any
-/// more. Everything else, no answer included, is a no.
-Future<bool> accountIsGone(Future<void> Function() askWhoIAm) async {
+/// What the sign-in service says when it is asked whose a token is.
+enum AccountAnswer {
+  /// No such user.
+  gone,
+
+  /// The user, or a session of theirs that was ended.
+  there,
+
+  /// The token has run out, so the service does not look the user up.
+  tokenRanOut,
+
+  /// Any other answer, or none in ten seconds.
+  unknown,
+}
+
+Future<AccountAnswer> askForAccount(Future<void> Function() askWhoIAm) async {
   try {
     await askWhoIAm().timeout(const Duration(seconds: 10));
-    return false;
+    return AccountAnswer.there;
   } on AuthException catch (e) {
-    return e.code == 'user_not_found';
+    return switch (e.code) {
+      'user_not_found' => AccountAnswer.gone,
+      'session_not_found' => AccountAnswer.there,
+      'bad_jwt' => AccountAnswer.tokenRanOut,
+      _ => AccountAnswer.unknown,
+    };
   } catch (_) {
-    return false;
+    return AccountAnswer.unknown;
   }
 }
+
+/// Whether the sign-in service says that the signed-in user does not exist any
+/// more. Everything else, no answer included, is a no.
+Future<bool> accountIsGone(Future<void> Function() askWhoIAm) async =>
+    await askForAccount(askWhoIAm) == AccountAnswer.gone;
 
 /// Runs the deletion. Null: the account is gone and the device is clear.
 /// `cleanup`: the account is gone, [clearDevice] failed. Any other code: the

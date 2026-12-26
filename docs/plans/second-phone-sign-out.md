@@ -19,11 +19,11 @@ Somebody deletes their account on their phone. Their tablet, still signed in, go
 
 ## 3. What changes
 
-1. `DeletedAccountWatch` listens to the sign-in library. After a refused renewal it asks the service whose the last token is. Only `user_not_found` clears the phone. Every other answer, and none, changes nothing: what is on the phone and not sent yet stays.
-2. Clearing is the app's own sign-out (`leaveDeletedAccount`). The sign-in screen comes first, then the data goes, and when it is gone a line says "This account was deleted. Its data has been cleared from this device." A sign-out that did not end well has the words it has today. Somebody who signed in meanwhile is left alone.
-3. The delete screen notes who asked for the deletion (`account_deletion_asked_by`), after the session was found good and before the request. While the note stands, a refused session of that user is proof enough, also with a token that has run out. An answer that the account is there, or a renewed session, takes the note away.
-4. On the web the page reloads only when this is done.
-5. Off switch: `configBox['disable_deleted_account_watch']`.
+1. `DeletedAccountWatch` listens to the sign-in library. After a refused renewal it asks the service whose the last token is. Only `user_not_found` clears the phone. Every other answer, and none, changes nothing: what is on the phone and not sent yet stays. (The files of progress photos go at every end of a session, as before; they are copies of what the cloud holds.)
+2. Clearing is the app's own sign-out (`leaveDeletedAccount`). The sign-in screen comes first, then the data goes, and when it is gone a line says "This account was deleted. Its data has been cleared from this device." When the sign-out did not finish, or a box could not be wiped, it says that some data may still be on the device and how to remove it. Somebody who signed in meanwhile is left alone.
+3. The delete screen notes who asked for the deletion (`account_deletion_asked_by`), after the session was found good and before the request. The service is asked all the same. While the note stands, the answer that the token has run out (`bad_jwt`: nobody can look) is enough; a busy service, too many questions or a page that is not the service is not. An answer that the account is there, or a renewed session, takes the note away.
+4. On the web the page reloads only when this is done, or after 40 seconds.
+5. Off switch: `migrationBox['disable_deleted_account_watch']` (a sign-out empties `configBox`), read again before the clearing.
 
 ## 4. What stays
 

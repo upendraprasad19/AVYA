@@ -38,6 +38,11 @@ class SignOutCopy {
   static const String accountDeleted =
       'This account was deleted. Its data has been cleared from this device.';
 
+  /// The same, when the clearing did not end well.
+  static const String accountDeletedDataLeft =
+      'This account was deleted. Some of its data may still be on this device: '
+      'clear the data of this app or website to remove it.';
+
   /// The user is, or may still be, signed in: a ceiling or throw before the
   /// session was ended, or a sign-in that arrived while the sign-out ran.
   static const String notSignedOut =

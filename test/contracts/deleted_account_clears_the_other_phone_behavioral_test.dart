@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -184,10 +185,22 @@ void main() {
     });
 
     test('switched off: nothing', () async {
-      await HiveService.instance.configBox
+      // The box a sign-out does not empty.
+      await HiveService.instance.migrationBox
           .put(DeletedAccountWatch.disableKey, true);
       await renew();
       expect(askedWith, isEmpty);
+      expect(gone, isEmpty);
+    });
+
+    test('switched off while the service was asked: nothing', () async {
+      whoAmI = () {
+        unawaited(HiveService.instance.migrationBox
+            .put(DeletedAccountWatch.disableKey, true));
+        return _refused('user_not_found');
+      };
+      await renew();
+      expect(askedWith, hasLength(1));
       expect(gone, isEmpty);
     });
   });
@@ -210,13 +223,32 @@ void main() {
   });
 
   group('the app was closed in the middle of its own deletion', () {
-    test('a refused session is enough, with no question asked', () async {
+    test('the last token has run out, so nobody can look: that is enough',
+        () async {
       whoAmI = () => _refused('bad_jwt');
       await DeletionAsked.remember(_a);
       await renew();
-      expect(askedWith, isEmpty);
+      expect(askedWith, hasLength(1), reason: 'the service is always asked');
       expect(gone, [_a]);
     });
+
+    // The deletion had failed, and the session ended for another reason.
+    for (final (name, answer, noteStays) in [
+      ('the session was ended elsewhere', () => _refused('session_not_found'), false),
+      ('the user is there', session, false),
+      ('the service is down', () => http.Response('busy', 503), true),
+      ('too many questions', () => _refused('over_request_rate_limit', 429), true),
+      ('a page that is not the service', () => http.Response('<html>', 200), true),
+    ]) {
+      test('$name: the account may live, nothing is cleared', () async {
+        whoAmI = answer;
+        await DeletionAsked.remember(_a);
+        await renew();
+        expect(askedWith, hasLength(1));
+        expect(gone, isEmpty);
+        expect(DeletionAsked.uid, noteStays ? _a : isNull);
+      });
+    }
 
     test('somebody else asked: the service is asked', () async {
       whoAmI = () => _refused('bad_jwt');
@@ -259,7 +291,8 @@ void main() {
             },
             showSignIn: () => steps.add(
                 'sign-in, guard ${AuthNotifier.signOutInProgress ? 'up' : 'down'}'),
-            say: (outcome) => steps.add(outcome.name),
+            say: (outcome, {required cleared}) =>
+                steps.add('${outcome.name}, ${cleared ? 'cleared' : 'data left'}'),
           );
     }
 
@@ -274,6 +307,8 @@ void main() {
     test('everything of that account goes, and the screen goes first', () async {
       await fill(_a);
       await HiveService.instance.configBox.put('something', 1);
+      // As on a phone: with nobody signed in the boxes refuse to be emptied.
+      GuardedBox.testBypassOwnership = false;
       for (final r in _roots) {
         expect(file(r, _a).existsSync(), isTrue, reason: r);
       }
@@ -282,12 +317,49 @@ void main() {
       // The push identity on this phone is let go too.
       expect((container.read(authNotifierProvider.notifier) as _Quiet).unbinds,
           1);
-      expect(steps, ['sign-in, guard up', 'cleared', 'completed']);
+      expect(steps, ['sign-in, guard up', 'cleared', 'completed, cleared']);
       expect(HiveUserSession.currentOwnerFullId, isNull);
       for (final r in _roots) {
         expect(file(r, _a).existsSync(), isFalse, reason: r);
       }
       expect(HiveService.instance.configBox.get('something'), isNull);
+    });
+
+    test('a box that cannot be wiped: the phone does not say it is clear',
+        () async {
+      await fill(_a);
+      HiveUserSession.debugIsWebForTests = true;
+      HiveUserSession.debugBeforeWebWipeClear = (root) async {
+        if (root == _roots.last) throw StateError('no');
+      };
+      addTearDown(() {
+        HiveUserSession.debugIsWebForTests = null;
+        HiveUserSession.debugBeforeWebWipeClear = null;
+      });
+      wire();
+      await renew();
+      expect(steps.last, 'completed, data left');
+      expect(HiveUserSession.lastWipeFailures, {_roots.last});
+
+      // The next one starts afresh.
+      HiveUserSession.debugBeforeWebWipeClear = null;
+      await fill(_b);
+      await HiveUserSession.deleteAllFilesForCurrentUser();
+      expect(HiveUserSession.lastWipeFailures, isEmpty);
+    });
+
+    test('a sign-out that ended another way is said as it was', () async {
+      final heard = <String>[];
+      await leaveDeletedAccount(_a,
+          signedInNow: () => null,
+          signOut: () async {
+            await HiveUserSession.deleteAllFilesForCurrentUser();
+            return SignOutOutcome.recovered;
+          },
+          showSignIn: () {},
+          say: (outcome, {required cleared}) =>
+              heard.add('${outcome.name} $cleared'));
+      expect(heard, ['recovered false']);
     });
 
     test('at a start nobody is open yet: that account\'s files go too',
@@ -333,24 +405,74 @@ void main() {
     final key = GlobalKey<NavigatorState>();
     await tester.pumpWidget(MaterialApp(
         navigatorKey: key, home: const Scaffold(body: Text('SIGN IN'))));
-    Future<void> say(SignOutOutcome outcome) async {
+    Future<void> say(SignOutOutcome outcome, bool cleared) async {
       ScaffoldMessenger.of(key.currentContext!).removeCurrentSnackBar();
-      showDeletedAccountNotice(key.currentContext, outcome);
+      showDeletedAccountNotice(key.currentContext, outcome, cleared: cleared);
       await tester.pump();
     }
 
+    await say(SignOutOutcome.completed, true);
+    expect(find.text(SignOutCopy.accountDeleted), findsOneWidget);
     for (final outcome in SignOutOutcome.values) {
-      await say(outcome);
-      final gone = outcome == SignOutOutcome.completed ||
-          outcome == SignOutOutcome.recovered;
-      expect(find.text(SignOutCopy.accountDeleted),
-          gone ? findsOneWidget : findsNothing,
-          reason: outcome.name);
-      expect(find.byType(SnackBar),
+      await say(outcome, false);
+      expect(find.text(SignOutCopy.accountDeleted), findsNothing);
+      expect(find.text(SignOutCopy.accountDeletedDataLeft),
           outcome == SignOutOutcome.superseded ? findsNothing : findsOneWidget,
           reason: outcome.name);
     }
-    showDeletedAccountNotice(null, SignOutOutcome.completed);
+    showDeletedAccountNotice(null, SignOutOutcome.completed, cleared: true);
+  });
+
+  testWidgets('a dialog that is open goes with the screen under it',
+      (tester) async {
+    final key = GlobalKey<NavigatorState>();
+    final router = GoRouter(navigatorKey: key, initialLocation: '/home', routes: [
+      GoRoute(path: '/home', builder: (_, _) => const Scaffold(body: Text('HOME'))),
+      GoRoute(path: '/sign-in', builder: (_, _) => const Scaffold(body: Text('SIGN IN'))),
+    ]);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    unawaited(showDialog<void>(
+        context: key.currentContext!, builder: (_) => const Text('A QUESTION')));
+    await tester.pumpAndSettle();
+    expect(find.text('A QUESTION'), findsOneWidget);
+    router.go('/sign-in');
+    await tester.pumpAndSettle();
+    expect(find.text('SIGN IN'), findsOneWidget);
+    expect(find.text('A QUESTION'), findsNothing);
+    router.dispose();
+  });
+
+  testWidgets('the page does not wait for ever for the clearing',
+      (tester) async {
+    DeletedAccountWatch.onGone = (_) => Completer<void>().future;
+    final states = StreamController<AuthState>();
+    final session = Session(
+        accessToken: 'token',
+        tokenType: 'bearer',
+        user: const User(
+            id: _a,
+            appMetadata: {},
+            userMetadata: {},
+            aud: 'authenticated',
+            createdAt: '2026-01-01T00:00:00Z'));
+    final sub = DeletedAccountWatch.attach(
+      states.stream,
+      initial: session,
+      ownSignOutRunning: () => false,
+      askWhoIAm: (_) async =>
+          throw const AuthException('gone', code: 'user_not_found'),
+    );
+    states.add(const AuthState(AuthChangeEvent.signedOut, null,
+        signOutReason: SignOutReason.sessionExpired));
+    await tester.pump();
+    var settled = false;
+    unawaited(DeletedAccountWatch.settled.whenComplete(() => settled = true));
+    await tester.pump(const Duration(seconds: 39));
+    expect(settled, isFalse);
+    await tester.pump(const Duration(seconds: 2));
+    expect(settled, isTrue);
+    unawaited(sub.cancel());
+    unawaited(states.close());
   });
 
   // `_doInitialize` needs a device; what it hands in is read.
@@ -367,9 +489,27 @@ void main() {
     expect(
         service,
         contains(
-            'DeletedAccountWatch.settled.whenComplete(reloadCurrentPage)'));
+            'DeletedAccountWatch.settled .whenComplete(reloadCurrentPage) .catchError('));
+    final watch = service.substring(service.indexOf('DeletedAccountWatch.attach('));
+    expect(
+        watch.substring(0, watch.indexOf(');')),
+        contains('auth.onAuthStateChange, initial: auth.currentSession, '
+            'ownSignOutRunning: () => AuthNotifier.signOutInProgress, '
+            'askWhoIAm: auth.getUser,'));
     final app = flat('lib/app.dart');
     expect(app, contains('DeletedAccountWatch.onGone = (uid) =>'));
     expect(app, contains('DeletedAccountWatch.onGone = null;'));
+    expect(
+        app,
+        contains('leaveDeletedAccount( uid, '
+            'signedInNow: () => SupabaseService.instance.currentUser?.id, '
+            'signOut: () async { try { final outcome = '
+            'await ref.read(authNotifierProvider.notifier).signOut(); '
+            'return outcome; }'));
+    expect(
+        app,
+        contains('if (SupabaseService.instance.currentUser == null) { '
+            'await releaseDeviceSessionIdentity(); }'));
+    expect(app, contains("showSignIn: () => AppRouter.router.go('/sign-in'),"));
   });
 }

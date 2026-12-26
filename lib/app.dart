@@ -68,13 +68,17 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
               unawaited(ErrorTelemetry.recordNonFatal(e, st,
                   reason: 'leave_deleted_account_sign_out'));
               // As Profile's sign-out: it may have thrown before the release.
-              await releaseDeviceSessionIdentity();
+              // Not under somebody who signed in meanwhile.
+              if (SupabaseService.instance.currentUser == null) {
+                await releaseDeviceSessionIdentity();
+              }
               return SignOutOutcome.unrecovered;
             }
           },
           showSignIn: () => AppRouter.router.go('/sign-in'),
-          say: (outcome) => showDeletedAccountNotice(
-              AppRouter.navigatorKey.currentContext, outcome),
+          say: (outcome, {required cleared}) => showDeletedAccountNotice(
+              AppRouter.navigatorKey.currentContext, outcome,
+              cleared: cleared),
         );
     // APK Test #12.2 — invalidate subscription-related providers
     // whenever SubscriptionService writes new state to Hive. Without

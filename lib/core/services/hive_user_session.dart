@@ -76,6 +76,10 @@ class HiveUserSession {
 
   static bool _sessionWipeRunning = false;
 
+  /// The box roots the last [deleteAllFilesForCurrentUser] could not wipe.
+  static Set<String> get lastWipeFailures => Set.unmodifiable(_wipeFailures);
+  static final Set<String> _wipeFailures = {};
+
   /// True while [deleteAllFilesForCurrentUser] is wiping the session (owner
   /// already cleared, boxes closing). NOT `@visibleForTesting`: production
   /// readers (`wrapUserScopedBox`, `MigratedKey`, the router) consult it.
@@ -651,6 +655,7 @@ class HiveUserSession {
     }
     final id = _currentOwnerFullId!;
     final wipeInPlace = _isWeb;
+    _wipeFailures.clear();
     // OI-526 gap 1: clear the owner, the hash and the listenable BEFORE the
     // first close, and mark the wipe, so no reader sees "owner set, box gone"
     // (Box not found; the token-guarded providers only flip to '<anon>' when
@@ -681,6 +686,7 @@ class HiveUserSession {
           }
           await Hive.deleteBoxFromDisk(boxName);
         } catch (e, st) {
+          _wipeFailures.add(root);
           // audit-2026-05-11 H-42 — telemetry pair.
           debugPrint('[HiveUserSession] failed to delete $boxName: $e');
           unawaited(ErrorTelemetry.recordNonFatal(e, st,
@@ -736,6 +742,7 @@ class HiveUserSession {
         lastStack = st;
       }
     }
+    _wipeFailures.add(root);
     debugPrint('[HiveUserSession] could not wipe $boxName: $lastError');
     unawaited(ErrorTelemetry.recordNonFatal(lastError!, lastStack,
         reason: 'hive_user_session_web_wipe_box'));

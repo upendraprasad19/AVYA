@@ -6,7 +6,8 @@
 /// `signedOut`. That alone proves nothing: a password changed elsewhere ends a
 /// session too, and then what is on the phone and not sent yet must stay. So
 /// the phone is cleared only when the sign-in service says that the user does
-/// not exist, or when this phone asked for the deletion itself.
+/// not exist, or cannot look because the last token has run out and this phone
+/// asked for the deletion itself.
 library;
 
 import 'dart:async';
@@ -56,16 +57,21 @@ class DeletedAccountWatch {
   /// Clears the phone and shows the sign-in screen. Set by `app.dart`.
   static Future<void> Function(String uid)? onGone;
 
-  /// Ends when the last refused session has been looked at, and the phone
-  /// cleared if it had to be. The web build reloads its page only after it.
+  /// Ends when every refused session has been looked at, and the phone cleared
+  /// if it had to be, or after [settledAtMost]. The web build reloads its page
+  /// only after it.
   static Future<void> get settled => _settled;
   static Future<void> _settled = Future.value();
 
+  /// The question (10 s) and the sign-out with its recovery (23 s).
+  static const Duration settledAtMost = Duration(seconds: 40);
+
   static const String disableKey = 'disable_deleted_account_watch';
 
+  /// Read from `migrationBox`: a sign-out empties `configBox`.
   static bool get enabled {
     try {
-      return HiveService.instance.configBox.get(disableKey) != true;
+      return HiveService.instance.migrationBox.get(disableKey) != true;
     } catch (_) {
       return true;
     }
@@ -99,7 +105,8 @@ class DeletedAccountWatch {
             !enabled) {
           return;
         }
-        _settled = _look(ended, askWhoIAm);
+        _settled = Future.wait([_settled, _look(ended, askWhoIAm)])
+            .timeout(settledAtMost, onTimeout: () => const []);
       },
       // A renewal that found no network is not a sign-out.
       onError: (Object _) {},
@@ -110,11 +117,14 @@ class DeletedAccountWatch {
       Session ended, Future<void> Function(String token) askWhoIAm) async {
     try {
       final uid = ended.user.id;
-      if (DeletionAsked.uid != uid &&
-          !await accountIsGone(() => askWhoIAm(ended.accessToken))) {
-        return;
+      final askedHere = DeletionAsked.uid == uid;
+      final answer = await askForAccount(() => askWhoIAm(ended.accessToken));
+      if (answer == AccountAnswer.there && askedHere) {
+        await DeletionAsked.forget();
       }
-      await onGone?.call(uid);
+      final gone = answer == AccountAnswer.gone ||
+          (answer == AccountAnswer.tokenRanOut && askedHere);
+      if (gone && enabled) await onGone?.call(uid);
     } catch (e, st) {
       debugPrint('[DeletedAccountWatch] clearing failed: $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,

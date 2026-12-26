@@ -195,8 +195,11 @@ class SupabaseService {
         isWeb: kIsWeb,
         ownSignOutRunning: () => AuthNotifier.signOutInProgress,
         // A deleted account is cleared first (OI-763).
-        reload: () => unawaited(
-            DeletedAccountWatch.settled.whenComplete(reloadCurrentPage)),
+        reload: () => unawaited(DeletedAccountWatch.settled
+            .whenComplete(reloadCurrentPage)
+            .catchError((Object e, StackTrace st) => unawaited(
+                ErrorTelemetry.recordNonFatal(e, st,
+                    reason: 'cross_tab_sign_out_reload')))),
       );
     } catch (e, st) {
       debugPrint('[SupabaseService] cross-tab sign-out attach failed: $e');
