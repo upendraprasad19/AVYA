@@ -51,6 +51,7 @@ export function formatPromotionCeremony(input: CeremonyInput): string {
     totalWorkouts,
     weeksHeld,
   } = input;
+  const weeks = weeksHeld === 1 ? "1 week" : `${weeksHeld} weeks`;
 
   // Officer-track entry: Sub Lieutenant promotion from any enlisted rank.
   // The gate is 2 years of service + 80% completion (rolling 26 weeks) — NOT a
@@ -67,7 +68,7 @@ export function formatPromotionCeremony(input: CeremonyInput): string {
 
   if (officerCrossing) {
     return (
-      `${oldRankAddress}, ${weeksHeld} weeks on the line, ${totalWorkouts} ` +
+      `${oldRankAddress}, ${weeks} on the line, ${totalWorkouts} ` +
       `sessions logged straight. You've crossed onto the officer track. ` +
       `Promotion: ${newRankDisplay}. Carry on.`
     );
@@ -77,7 +78,7 @@ export function formatPromotionCeremony(input: CeremonyInput): string {
   // completion (rolling 52 weeks), NOT a session count (OBS-1 / diagnose f1a9d3).
   if (newRankCode === "LtCdr") {
     return (
-      `${oldRankAddress}, ${weeksHeld} weeks on the line, ${totalWorkouts} ` +
+      `${oldRankAddress}, ${weeks} on the line, ${totalWorkouts} ` +
       `sessions logged honest. The contract is met. ` +
       `Promotion: ${newRankDisplay}. Address change: ${newRankAddress}. Carry on.`
     );
@@ -88,7 +89,7 @@ export function formatPromotionCeremony(input: CeremonyInput): string {
   if (newRankCode === "Lt" && oldRankAddress === newRankAddress) {
     return (
       `${oldRankAddress}, you've completed ${totalWorkouts} sessions and ` +
-      `held the line ${weeksHeld} weeks. ` +
+      `held the line ${weeks}. ` +
       `Promotion: ${newRankDisplay}. Carry on.`
     );
   }
@@ -96,7 +97,7 @@ export function formatPromotionCeremony(input: CeremonyInput): string {
   // Standard format for all other promotions.
   return (
     `${oldRankAddress}, you've completed ${totalWorkouts} sessions and ` +
-    `held the line ${weeksHeld} weeks. ` +
+    `held the line ${weeks}. ` +
     `Promotion: ${newRankDisplay}. ` +
     `Address change: ${newRankAddress}. Carry on.`
   );

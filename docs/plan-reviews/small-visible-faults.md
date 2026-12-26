@@ -2,7 +2,7 @@
 branch: small-visible-faults
 date: 2026-12-26
 plan: docs/plans/small-visible-faults.md
-blast_radius: account
+blast_radius: platform
 review_rounds: 0
 ground_truth_verified: true
 verdict: in_review

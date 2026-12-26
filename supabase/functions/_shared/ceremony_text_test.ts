@@ -40,7 +40,7 @@ Deno.test("formatPromotionCeremony — SD2 → SD1 standard", () => {
   });
   assertEquals(
     out,
-    "Recruit, you've completed 7 sessions and held the line 1 weeks. " +
+    "Recruit, you've completed 7 sessions and held the line 1 week. " +
     "Promotion: Seaman 1st Class. Address change: Sailor. Carry on.",
   );
 });

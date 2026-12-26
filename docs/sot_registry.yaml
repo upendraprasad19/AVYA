@@ -22200,7 +22200,7 @@ concepts:
         semantic: derived
         fields_read: [is_pr]
       - file: supabase/functions/_shared/pr_value.ts
-        line_range: 308-324
+        line_range: 310-326
         method: valueLogs (each valued log's isPr)
         semantic: derived
         fields_read: [is_pr]

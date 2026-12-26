@@ -242,8 +242,10 @@ export function formatDistance(km: number, space = " "): string {
 /** `ExercisePR.formattedValue`. */
 export function formatPrValue(v: { value: number; loggingType: string; unit: string }): string {
   switch (v.unit) {
-    case "reps":
-      return `${Math.trunc(v.value)} reps`;
+    case "reps": {
+      const n = Math.trunc(v.value);
+      return `${n} ${n === 1 ? "rep" : "reps"}`; // countLabel
+    }
     case "sec": {
       const secs = Math.trunc(v.value);
       if (v.loggingType === "cardio" || v.loggingType === "distance") return formatSetDuration(secs);

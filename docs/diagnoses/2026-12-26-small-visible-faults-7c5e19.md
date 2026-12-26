@@ -4,13 +4,15 @@ date: 2026-12-26
 batch: small-visible-faults
 tier: l_fix
 status: fixed
-blast_radius: account
+blast_radius: platform
 symptom: >
   Five small faults a new user sees: "1 sets" and "NEXT IN 1 DAYS" (OI-381), "0kg" on a planned lift with the one-LOG card off (OI-352), a Clean Eater badge nobody can earn (OI-427), Google signs in with the last account without asking (OI-421), and a Hindi name refused with "Letters only" (OI-758).
 concept: Texts and small rules the user reads on the main screens.
 sot_registry_entry: weight_logs
 writers:
   - { file: lib/core/utils/count_label.dart, method: "countLabel", line: 3 }
+  - { file: supabase/functions/_shared/pr_value.ts, method: "formatPrValue", line: 244 }
+  - { file: supabase/functions/_shared/ceremony_text.ts, method: "formatPromotionCeremony", line: 44 }
   - { file: lib/core/services/badge_service.dart, method: "BadgeService.checkAll / checkAndUnlock", line: 64 }
   - { file: lib/core/utils/name_format.dart, method: "signUpNameProblem", line: 29 }
   - { file: lib/features/auth/providers/auth_provider.dart, method: "launchGoogleOAuth", line: 597 }
@@ -44,13 +46,13 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: verified, evidence: "users.full_name is text; the push passes pgSafeRow as before." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "none." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "none." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "none." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "two texts of _shared (pr_value.ts, ceremony_text.ts); live only after a deploy of ai-proxy, pr-detection and evaluate-rank-promotions, on the founder's go." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "none." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "none." }
   - { tier: 11, name: external_services, status: verified, evidence: "Google's prompt parameter, passed through by the sign-in library as a query parameter; the chooser itself is looked at on the web app after the merge." }
-  - { tier: 12, name: client_to_server_contract, status: not_applicable, evidence: "no new field." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "no new field; a record's text is the same on both sides, by the shared fixture." }
 impact_analysis: >
   Labels read right for one of something. Somebody who logged food on seven days in a row, now or earlier, gets the Clean Eater badge at the next check. Google always shows its account list. Names in Indian scripts are taken.
 ---
