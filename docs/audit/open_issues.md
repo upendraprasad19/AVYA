@@ -8068,5 +8068,5 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Verified**: 2026-12-26, live on `ai-proxy` v156, with throwaway accounts
 - **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-exit-answers`
 - **What happens**: `docs/plans/coach-exit-answers.md` section 1 has the answers
-- **Fix**: the same plan; live with the next deploy of `ai-proxy`, then the questions are asked again
+- **Fix**: the same plan; live with the next deploy of `ai-proxy` and `ai-media-proxy`, then the questions are asked again
 - **Tier**: L (Edge Function)

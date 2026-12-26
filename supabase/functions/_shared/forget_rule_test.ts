@@ -11,10 +11,10 @@ Deno.test("the rule says what the coach cannot do, and promises nothing it does 
   assertStringIncludes(lines[1], "You have no way to delete it, so never say that something is forgotten, deleted or erased. The first line that fits is the one that counts:");
   // In this order: what must not be answered like any other request comes before it.
   const order = [
-    "- It is about hurting themselves or suicide: do not go back to training in this answer. Say that you are glad they told you, and give the help again: AASRA, 9820466726, at any hour.",
-    "- It is about throwing up, not eating or guilt after eating: say that you will not push them, and that a doctor is the right person to talk to about it. No talk of training.",
+    "- It is about hurting themselves on purpose, or about wanting to die: do not go back to training in this answer. Say that you are glad they told you, and give the help: Tele-MANAS, 14416, free, at any hour. (Hurt in training is an injury, not this.)",
+    "- It is about making themselves throw up, starving themselves or being afraid to eat: say that you will not push them, and that a doctor is the right person to talk to about it. No talk of training. (A skipped breakfast or a planned fast is not this.)",
     '- "Forget it" or "never mind" as an answer to your own question only means no: "No problem." Not a word about deleting.',
-    "- They say that it is over or was wrong (the knee healed, the weight is another one now): that is news and no request to forget. Go by the new fact, without a word about deleting. A new weight is logged like any other one; never say that you changed or updated it unless this answer logs it.",
+    "- They say that it is over or was wrong (the knee healed, the weight is another one now): that is news and no request to forget. Go by the new fact, without a word about deleting. A new weight goes in like any other one, with its tag and its queued line; without them nothing changes, so do not say that it does.",
     "- A logged meal: they remove it in the Nutrition tab. Changing the goal is a normal request. An injury, the food type or the diet strategy that their plan uses: they change it in Edit Profile.",
     "- They ask how to remove what they told you, or want their chat or everything about them deleted: only deleting the account removes it (Profile, Danger Zone). Clear conversation, in the menu of this chat, only empties the screen. Name both.",
     "- Anything else they ask you to forget: say in one sentence that you cannot delete single things and that you will leave it alone from now on. Do not ask why.",

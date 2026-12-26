@@ -1568,7 +1568,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // still work end-to-end during the migration.
     const extracted = extractLogActions(loop.text);
     // The reply names the help for self-harm and for throwing up after eating, whatever the model said.
-    const cleanReply = withCrisisLine(message, extracted.reply);
+    const cleanReply = withCrisisLine(message, extracted.reply, cappedHistory);
     logWriteClaimDetection("ai-proxy", chatReservationId, ruleOn, cleanReply, () => ({
       typedIntentTypes: loop.intents.map((i) => i.type),
       legacyActions: extracted.actions,

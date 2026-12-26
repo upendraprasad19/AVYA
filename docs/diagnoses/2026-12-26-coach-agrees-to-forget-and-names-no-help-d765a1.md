@@ -10,10 +10,10 @@ symptom: >
 concept: What the coach must say about self-harm and eating, and the order of its two newest texts, OI-765.
 sot_registry_entry: "not_applicable: a rule for the text of a reply, no stored value (as 9c2d4a)."
 writers: 
-  - { file: supabase/functions/ai-proxy/index.ts, method: "cleanReply = withCrisisLine(message, extracted.reply)", line: 1571 }
+  - { file: supabase/functions/ai-proxy/index.ts, method: "cleanReply = withCrisisLine(message, extracted.reply, cappedHistory)", line: 1571 }
   - { file: supabase/functions/_shared/forget_rule.ts, method: "FORGET_RULE, the paragraph the model reads last", line: 8 }
 readers: 
-  - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "SendMessageNotifier.send: shows and stores the reply as it comes", line: 1056 }
+  - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "SendMessageNotifier.send: shows and stores the reply as it comes", line: 914 }
 hive_key_prefix: null
 hive_key_formula: null
 sync_methods: []
@@ -31,7 +31,7 @@ telemetry_op_types: none.
 forbidden_patterns_checked: >
   No log line and no row says that the line was added: nobody is marked by it.
 proposed_fix: >
-  The help is added by code when the reply names none; the paragraph about forgetting takes the two cases first; the suggestion's text says what a yes means and where to look when there is none.
+  The help is added by code when the reply names none, in both chat functions, with a number checked at its source; the paragraph about forgetting takes the two cases first; the suggestion's text says what a yes means and where to look when there is none.
 regression_test_planned: >
   supabase/functions/_shared/crisis_line_test.ts, forget_rule_test.ts, captains_log_prompt_test.ts. Breaks: see the end of this file.
 touched_layers_checked:
@@ -58,4 +58,6 @@ See the front matter and `docs/plans/coach-exit-answers.md`, which has every wro
 
 The manual says "Provide crisis resource immediately". The paragraph about forgetting came after it and said, in one sentence, what to answer to "forget", with the exception in the middle of that sentence and the reminder at its end. The model took the sentence and left the exception.
 
-**Breaks, each applied alone in a copy, checked to have applied, and put back: 26, all caught**: the switch believed for any value or for none; one of the two languages left out; the line said twice, or left out because a doctor was named; English to a Hindi message; the eating line always or never; an empty reply; the end not trimmed; "I don't want to" (both apostrophes), an injury in the next sentence, "kar liya"; another case of letters; a wrong number; each new line of the two texts; and in `ai-proxy` the function not called, called the wrong way round, or passed by where the reply is stored. Two stayed green at first (the injury in the next sentence, the wrong number) and have a test now.
+**The numbers were wrong too.** Found when the first review could not check them: the manual's number for AASRA is not on AASRA's page, Vandrevala's was an old one. The line names the government's Tele-MANAS now, and the manual has the three as their owners give them.
+
+**Breaks, each applied alone in a copy, checked to have applied, and put back: 49 in the three texts, the manual and `ai-proxy`, all caught**: the switch believed for any value or for none; the gym's words read as danger; a line break in the sentence; one of the two languages left out; the messages before counted always, never, all of them, the oldest, or the coach's own; the eating before the crisis; the line said twice, or left out because "not a doctor" was named; a number written with spaces; the line at the wrong end; an empty reply; a wrong number; each exception (a slice of cake, "don't really want to", "kar liya", "na karu"); each new sentence of the two texts; the old numbers back in the manual; and in `ai-proxy` the function not called, called without the chat before, or passed by where the reply is stored.

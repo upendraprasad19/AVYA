@@ -108,7 +108,7 @@ void main() {
           count(proxy,
               'logWriteClaimDetection("ai-proxy", chatReservationId, ruleOn, cleanReply, () => ({'),
           1);
-      expect(count(proxy, 'const cleanReply = withCrisisLine(message, extracted.reply);'), 1);
+      expect(count(proxy, 'const cleanReply = withCrisisLine(message, extracted.reply, cappedHistory);'), 1);
     });
 
     test('the dedup read selects id as its own column', () {
@@ -155,10 +155,10 @@ void main() {
       expect(media.indexOf('logWriteClaimDetection('), greaterThan(ext));
       expect(
           count(media,
-              'logWriteClaimDetection("ai-media-proxy", null, ruleOn, extracted.reply, () => ({'),
+              'logWriteClaimDetection("ai-media-proxy", null, ruleOn, cleanReply, () => ({'),
           1);
-      expect(count(media, 'ai_response: extracted.reply,'), 1);
-      expect(count(media, 'let finalReply = extracted.reply;'), 1);
+      expect(count(media, 'ai_response: cleanReply,'), 1);
+      expect(count(media, 'let finalReply = cleanReply;'), 1);
     });
   });
 

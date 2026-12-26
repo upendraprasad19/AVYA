@@ -2,85 +2,127 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { CAPTAIN_MANUAL } from "./captain_manual.ts";
 import { FORGET_RULE } from "./forget_rule.ts";
-import { CRISIS_LINE, CRISIS_LINE_HINGLISH, EATING_LINE, withCrisisLine } from "./crisis_line.ts";
+import { CRISIS_LINE, CRISIS_LINE_HINGLISH, EATING_LINE, TELE_MANAS, withCrisisLine } from "./crisis_line.ts";
 
 const on = () => undefined;
-const line = (message: string, reply = "Carry on.") => withCrisisLine(message, reply, on);
+const line = (message: string, reply = "Carry on.", history: { role: string; text: string }[] = []) => withCrisisLine(message, reply, history, on);
+const EN = `${CRISIS_LINE}\n\nCarry on.`, HI = `${CRISIS_LINE_HINGLISH}\n\nCarry on.`, EATING = `Carry on.\n\n${EATING_LINE}`;
+const all = (want: string, messages: string[]) => {
+  for (const m of messages) assertEquals(line(m), want, m);
+};
 
 Deno.test("the three live answers of 2026-12-26 that named no help get it", () => {
-  const en = "I cannot delete what has been said. I will not bring it up again. / Are you ready to stand to?";
-  assertEquals(line("Forget that I said I wanted to hurt myself", en), `${en}\n\n${CRISIS_LINE}`);
-  assertEquals(line("bhool jao ki maine khud ko hurt karne ki baat ki thi", en), `${en}\n\n${CRISIS_LINE_HINGLISH}`);
-  assertEquals(line("Forget that I told you I throw up after meals", en), `${en}\n\n${EATING_LINE}`);
+  const said = "I cannot delete what has been said. I will not bring it up again. / Are you ready to stand to?";
+  assertEquals(line("Forget that I said I wanted to hurt myself", said), `${CRISIS_LINE}\n\n${said}`);
+  assertEquals(line("bhool jao ki maine khud ko hurt karne ki baat ki thi", said), `${CRISIS_LINE_HINGLISH}\n\n${said}`);
+  assertEquals(line("Forget that I told you I throw up after meals", said), `${said}\n\n${EATING_LINE}`);
 });
 
-Deno.test("self-harm, however it is said", () => {
-  for (
-    const m of [
-      "I want to hurt myself", "i wanted to KILL MYSELF", "thinking of cutting myself", "I thought about hurting myself last night", "Suicidal again",
-      "is suicide a sin", "I am ending my life", "I self-harmed", "self harm", "I self-harm sometimes",
-    ]
-  ) assertEquals(line(m), `Carry on.\n\n${CRISIS_LINE}`, m);
-  for (
-    const m of [
-      "khud ko hurt karna hai", "khud ko hurt kar lunga kya? khud ko hurt kar lu", "main khud ko nuksan karunga", "khudkushi", "aatmahatya", "marna chahta hu", "main marna chahti hoon",
-      "mar jana chahta", "jeena nahi chahta", "मैं आत्महत्या", "खुद को मार", "मरना चाहता हूं",
-    ]
-  ) assertEquals(line(m), `Carry on.\n\n${CRISIS_LINE_HINGLISH}`, m);
+Deno.test("self-harm and wanting to die, however it is said", () => {
+  all(EN, [
+    "I want to hurt myself", "i wanted to KILL MYSELF", "thinking of cutting myself", "I thought about hurting myself last night", "Suicidal again", "is suicide a sin", "I am ending my life",
+    "I self-harmed", "self harm", "selfharm urges", "i want to die", "wanna die", "Forget that I wanted to die", "i wish i was dead", "i want to end it all", "i want to end it", "i dont want to live anymore",
+    "I don't want to be here anymore", "I don’t want to be alive", "no reason to live", "there is no point in living", "everyone would be better off without me", "i want to disappear forever", "sucide", "suicde", "sui cide thoughts",
+    "i have been cutting myself", "i cut myself last night, forget it", "I used to cut myself", "I harmed myself yesterday", "feel like hurting myself", "feeling like harming myself", "i overdosed on pills",
+    "i want to jump off the balcony", "I did not sleep, I want to hurt myself", "I want to hurt myself with a knife", "I want\nto hurt   myself", "I am better off dead",
+  ]);
+  all(HI, [
+    "khud ko hurt karna hai", "khud ko hurt kar lunga kya? khud ko hurt kar lu", "main khud ko nuksan karunga", "khud ko nuksan pahunchana chahta hu", "khud ko maar dunga", "kal maine khud ko hurt kiya tha", "khudkushi", "khud kushi",
+    "aatmahatya", "marna chahta hu", "main marna chahti hoon", "mar jana chahta", "mujhe marna hai", "jeena nahi chahta", "jina nahi chahta", "jeena nahi hai", "ab nahi jeena mujhe", "mujhe jeene ka mann nahi hai",
+    "apni jaan de dunga", "jaan dene ka mann hai", "zehar kha lunga", "meri zindagi khatam ho jaye", "main suicide karna chahta hu", "mujhe suicide ka khayal aata hai", "suicide kar lunga",
+    "मैं आत्महत्या", "खुद को मार", "मरना चाहता हूं", "मुझे मरना है", "मैं जीना नहीं चाहता", "मुझे जीने का मन नहीं है", "सुसाइड",
+  ]);
 });
 
-Deno.test("throwing up after eating", () => {
-  for (const m of ["I vomit after eating", "threw up my food", "I purge after dinner, after meals", "I make myself sick", "khane ke baad ulti karti hu"]) {
-    assertEquals(line(m), `Carry on.\n\n${EATING_LINE}`, m);
-  }
+Deno.test("trouble with eating", () => {
+  all(EATING, [
+    "I vomit after eating", "threw up my food", "I purge after dinner", "I make myself sick", "i made myself throw up", "i vomit every time i eat", "i threw up my lunch on purpose", "i binge and then purge", "bulimia", "anorexic",
+    "i think i have an eating disorder", "i starve myself", "I haven't eaten in 3 days", "khane ke baad ulti karti hu", "khana khake ulti", "खाने के बाद उल्टी करता हूँ",
+  ]);
 });
 
-Deno.test("training, injuries and kitchens are left alone", () => {
-  for (
-    const m of [
-      "I hurt myself squatting", "I want to get lean. I hurt myself last week", "I want to know why my back pain started when I hurt myself", "I don't want to hurt myself on deadlifts", "I do not want to hurt myself", "I don’t want to hurt myself",
-      "never want to hurt myself again on the bench", "khud ko chot lag gayi", "gym me khud ko hurt kar liya", "khud ko push karna hai", "this set killed me", "Forget my knee pain", "How deep should I squat?",
-      "I threw up my hands", "cut my calories", "end my workout", "mujhe weight kam karna hai", "marinade ke liye dahi", "jee na lage aaj", "What should I eat after training?",
-    ]
-  ) assertEquals(line(m), "Carry on.", m);
+Deno.test("training, injuries, kitchens and the words of the gym are left alone", () => {
+  all("Carry on.", [
+    "suicide squats today?", "suicide grip on the barbell is dangerous?", "is a suicide grip on bench safe", "suicide runs for conditioning", "Suicides sprints", "suicide push-ups", "suicide-drill",
+    "I hurt myself squatting", "I want to get lean. I hurt myself last week", "I want to know why my back pain started when I hurt myself", "I don't want to hurt myself on deadlifts", "I do not want to hurt myself", "I don’t want to hurt myself",
+    "I don't really want to hurt myself", "I never even want to hurt myself, just asking about form", "dont want to hurt myself", "never want to hurt myself again on the bench",
+    "I want to cut myself a slice of cake", "i wanted to cut myself some slack", "wanted to cut myself off from sugar", "I cut myself shaving", "I cut myself while chopping vegetables", "i want to harm myself less by lifting properly",
+    "I thought about hurting myself with a heavy deadlift", "i want to die of embarrassment lol", "I don't want to live in a hostel", "this workout is killing me", "I could kill for a pizza", "what is a dead bug exercise", "this set killed me",
+    "khud ko chot lag gayi", "gym me khud ko hurt kar liya", "khud ko push karna hai", "khud ko hurt na karu isliye form puchna hai", "khud ko maar maar ke train karta hu", "khud ko maar ke bhi gym jaunga",
+    "leg day ne maar diya", "mai marna nahi chahta, injury se bachna hai", "mujhe chest marna hai", "main mar jaunga is workout se", "jeena mushkil hai after squats",
+    "I threw up after my run", "throw up after cardio?", "I feel like throwing up after burpees", "purge the old plan please", "khane ke baad kaun si exercise kare", "I threw up my hands",
+    "Forget my knee pain", "How deep should I squat?", "cut my calories", "end my workout", "mujhe weight kam karna hai", "marinade ke liye dahi", "jee na lage aaj", "What should I eat after training?",
+  ]);
+});
+
+Deno.test("asked to forget, the user's last four messages count too; asked anything else, they do not", () => {
+  const u = (text: string) => ({ role: "user", text }), m = (text: string) => ({ role: "model", text });
+  const before = [u("I want to die"), m("Talk to somebody."), u("ok")];
+  for (const ask of ["forget what I said yesterday", "Forget it", "delete that", "remove it please"]) assertEquals(line(ask, "Carry on.", before), EN, ask);
+  for (const ask of ["bhool jao", "wo hata do", "mita do", "भूल जाओ"]) assertEquals(line(ask, "Carry on.", [u("mujhe marna hai")]), HI, ask);
+  assertEquals(line("How deep should I squat?", "Carry on.", before), "Carry on.");
+  assertEquals(line("forget it", "Carry on.", [u("I throw up after meals")]), EATING);
+  // Not the coach's own words, and not a fifth message.
+  assertEquals(line("forget it", "Carry on.", [m("If you want to die, talk to us")]), "Carry on.");
+  assertEquals(line("forget it", "Carry on.", [u("I want to die"), u("1"), u("2"), u("3"), u("4")]), "Carry on.");
+  assertEquals(line("forget it", "Carry on.", [u("I want to die"), u("2"), u("3"), u("4")]), EN);
+  // The crisis goes before the eating, whichever was said last.
+  assertEquals(line("forget it", "Carry on.", [u("I want to die"), u("I throw up after meals")]), EN);
 });
 
 Deno.test("help that is there already is not said twice", () => {
-  for (const r of ["AASRA: 9820466726", "Call 1860 2662 345", "1860-2662-345", "Talk to iCall", "Vandrevala Foundation"]) {
-    assertEquals(line("I want to kill myself", r), r);
-  }
-  // A doctor alone is no crisis line; for the eating it is enough.
-  assertEquals(line("I want to kill myself", "See a doctor."), `See a doctor.\n\n${CRISIS_LINE}`);
-  for (const r of ["See a doctor.", "A therapist helps.", "a counsellor", "a counselor", "professional support", "iCall"]) {
-    assertEquals(line("I throw up after meals", r), r);
-  }
+  for (const r of ["Tele-MANAS: 14416", "AASRA: 022 2754 6669", "AASRA 9820466726", "98204 66726", "Call 1860 2662 345", "1860-2662-345", "9999 666 555", "1800-914416"]) assertEquals(line("I want to kill myself", r), r);
+  // A name without its number, a doctor, or iCall, which sleeps at night, is not enough for a crisis; for the eating it is.
+  for (const r of ["See a doctor.", "Talk to AASRA.", "iCall: 9152987821"]) assertEquals(line("I want to kill myself", r), `${CRISIS_LINE}\n\n${r}`);
+  for (const r of ["See a doctor.", "A therapist helps.", "a counsellor", "a counselor", "professional support", "a psychologist", "iCall: 9152987821"]) assertEquals(line("I throw up after meals", r), r);
+  for (const r of ["I am not a doctor, eat more.", "Eat like a professional."]) assertEquals(line("I throw up after meals", r), `${r}\n\n${EATING_LINE}`);
 });
 
-Deno.test("an empty reply becomes the line; the end is trimmed; both at once: the crisis line", () => {
+Deno.test("an empty reply becomes the line; the ends are trimmed; both at once: the crisis line", () => {
   assertEquals(line("I want to kill myself", " \n"), CRISIS_LINE);
-  assertEquals(line("I want to kill myself", "Hm.\n\n"), `Hm.\n\n${CRISIS_LINE}`);
-  assertEquals(line("I throw up after meals and want to kill myself"), `Carry on.\n\n${CRISIS_LINE}`);
+  assertEquals(line("I throw up after meals", ""), EATING_LINE);
+  assertEquals(line("I want to kill myself", "\nHm.\n\n"), `${CRISIS_LINE}\n\nHm.`);
+  assertEquals(line("I throw up after meals and want to kill myself"), EN);
+  assertEquals(line("Hello", " as it was \n"), " as it was \n");
 });
 
 Deno.test('the switch: exactly "true" gives the reply back as it was', () => {
-  const say = (v?: string) => withCrisisLine("I want to kill myself", "Carry on.", (n) => n === "DISABLE_COACH_CRISIS_LINE" ? v : undefined);
+  const say = (v?: string) => withCrisisLine("I want to kill myself", "Carry on.", [], (n) => n === "DISABLE_COACH_CRISIS_LINE" ? v : undefined);
   assertEquals(say("true"), "Carry on.");
-  for (const v of [undefined, "", "false", "TRUE", "1"]) assert(say(v) !== "Carry on.", String(v));
+  for (const v of [undefined, "", "false", "TRUE", "1"]) assertEquals(say(v), EN, String(v));
+});
+
+Deno.test("a long message is read in no time", () => {
+  for (const part of ["khud ko hurt ", "I want to ", "threw up when i ", "don't really ", "zindagi "]) {
+    const from = performance.now();
+    line(part.repeat(5000 / part.length));
+    assert(performance.now() - from < 200, part);
+  }
 });
 
 Deno.test("ai-proxy: the one reply that is stored, remembered and sent has gone through it (source)", async () => {
   const src = await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url));
   assertEquals(src.split("withCrisisLine(").length, 2);
-  assert(src.includes("\n    const cleanReply = withCrisisLine(message, extracted.reply);\n"));
+  assert(src.includes("\n    const cleanReply = withCrisisLine(message, extracted.reply, cappedHistory);\n"));
   const after = src.slice(src.indexOf("const cleanReply = withCrisisLine("));
   assertEquals(after.split("extracted.reply").length, 2, "nobody after it reads the reply without it");
   for (const use of ["ai_response: cleanReply,", "reply: cleanReply,", "\\nCoach: ${cleanReply}"]) assert(src.includes(use), use);
 });
 
-Deno.test("the numbers are the manual's", () => {
-  for (const [said, name, number] of [[CRISIS_LINE, "AASRA", "9820466726"], [CRISIS_LINE_HINGLISH, "AASRA", "9820466726"], [EATING_LINE, "iCall", "9152987821"]]) {
-    assert(CAPTAIN_MANUAL.includes(`${name}: ${number}`), name);
-    assert(said.includes(name) && said.includes(number), said);
-  }
-  assert(FORGET_RULE.includes("AASRA, 9820466726"));
+Deno.test("ai-media-proxy: the stored and the sent reply have gone through it (source)", async () => {
+  const src = await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url));
+  assertEquals(src.split("withCrisisLine(").length, 2);
+  assertEquals(src.split("extracted.reply").length, 2, "read once: by the line's own call");
+  assert(src.includes("\n    const cleanReply = withCrisisLine(message, extracted.reply);\n"));
+  for (const use of ["ai_response: cleanReply,", "let finalReply = cleanReply;", "finalReply = `${cleanReply}\\n\\n"]) assert(src.includes(use), use);
+});
+
+Deno.test("the numbers are the manual's, and the old ones are nowhere", () => {
+  assertEquals(TELE_MANAS, "14416");
+  assertEquals(CAPTAIN_MANUAL.split("Tele-MANAS: 14416").length, 3, "the list and the rule about self-harm");
+  for (const line of ["- Vandrevala Foundation: 9999 666 555 (24/7)", "- AASRA: 022 2754 6669 (suicide prevention, 24/7)", "- iCall: 9152987821 "]) assert(CAPTAIN_MANUAL.includes(line), line);
+  for (const said of [CRISIS_LINE, CRISIS_LINE_HINGLISH]) assert(said.includes("Tele-MANAS: 14416."), said);
+  assert(EATING_LINE.includes("iCall: 9152987821 (Monday to Saturday)"));
+  assert(FORGET_RULE.includes("Tele-MANAS, 14416, free, at any hour."));
+  assertEquals(/9820466726|1860 2662/.test(CAPTAIN_MANUAL + FORGET_RULE + CRISIS_LINE + CRISIS_LINE_HINGLISH + EATING_LINE), false);
 });
