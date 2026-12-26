@@ -260,7 +260,8 @@ void main() {
           weightLogCount: 0,
           phase1Complete: false,
           hasChattedWithAI: false,
-          hasCustomExercise: false);
+          hasCustomExercise: false,
+          hasFoodWeek: false);
       expect(check(1), contains(BadgeId.firstPr));
       final before = badges.unlockedCount;
       check(0);

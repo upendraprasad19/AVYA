@@ -1,6 +1,7 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolDefinition } from "../types.ts";
 import { logSetBoundsError, REPS_TOO_HIGH_MESSAGE } from "../../log_set_bounds.ts";
+import { countLabel } from "../../count_label.ts";
 
 /** Appended to the reps refusal the model reads; never shown by the app. */
 export const LOG_SET_REPS_HINT =
@@ -54,14 +55,14 @@ const durationText = (sec: number): string => (sec % 60 === 0 ? `${sec / 60} min
  */
 export function logSetPreview(args: LogSetArgs): string {
   if (!given(args.durationSeconds) && !given(args.distanceKm)) {
-    return `Log: ${args.exerciseId} ${args.weightKg}kg × ${args.reps ?? 0} × ${args.sets} sets`;
+    return `Log: ${args.exerciseId} ${args.weightKg}kg × ${args.reps ?? 0} × ${countLabel(args.sets, "set")}`;
   }
   const parts: string[] = [];
   if (given(args.weightKg)) parts.push(`${args.weightKg}kg`);
-  if (given(args.reps)) parts.push(`${args.reps} reps`);
+  if (given(args.reps)) parts.push(countLabel(args.reps, "rep"));
   if (given(args.durationSeconds)) parts.push(durationText(args.durationSeconds));
   if (given(args.distanceKm)) parts.push(`${args.distanceKm} km`);
-  return `Log: ${args.exerciseId} ${parts.join(" · ")} × ${args.sets} ${args.sets === 1 ? "set" : "sets"}`;
+  return `Log: ${args.exerciseId} ${parts.join(" · ")} × ${countLabel(args.sets, "set")}`;
 }
 
 type LogSetArgs = z.infer<typeof schema>;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/constants/fitness_goals.dart';
 import '../../../../core/services/error_telemetry.dart';
@@ -244,7 +245,7 @@ class _SwitchGoalDiffState extends State<SwitchGoalDiff> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              '+ ${_plan!.additionalDaysCount} more workouts across '
+              '+ ${countLabel(_plan!.additionalDaysCount, 'more workout')} across '
               'weeks 2-${_plan!.totalWeeks}',
               style: AppTypography.bodySm.copyWith(color: AppColors.textSecondary, fontStyle: FontStyle.italic),
             ),

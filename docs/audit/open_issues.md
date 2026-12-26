@@ -5221,19 +5221,6 @@ Impact: a user with the largest accessibility font on a short phone may see clip
 - **Update 2026-10-24 (payment-hardening U2, diagnose a9e2f7)**: correction: this runs on the NORMAL flow, not only after a failed insert: `create-razorpay-order` sets `payment_capture: 1`, so Razorpay auto-captures and a later `payment.authorized` delivery has its manual capture refused (502 today) while `payment.captured` records the row. How often is not evidenced (no real payment since the live keys). The 24 h claim holds only if Razorpay re-stamps `created_at` on retries; otherwise retries past 300 s already get 400. Fixed in code: a refused capture re-reads the payment once (1.5 s) and records the row when it is captured for the same id and amount; kill switch `DISABLE_WEBHOOK_CAPTURE_RECOVERY` (removal OI-407). Stays OPEN until the webhook deploy and the first real payment's logs.
 - **Update 2026-10-20 (OI-341 Piece B1)**: once `ENABLE_SUBSCRIPTION_STACKING` is set, a failed `record_paid_subscription` call (for example a 5 s lock timeout, 55P03) after an auto-capture enters the same 502 loop as a failed insert does today. It now also writes a `payment_record_failed` alert (critical on the first failure of that payment), so the loop is visible; the fix above is unchanged.
 
-## OI-352 — Active Workout meta line prints hard-coded '0kg' for every scheduled lift
-
-- **Status**: OPEN
-- **Blocked on**: none (pick up after the `active-workout-log-exercise` batch, founder 2026-10-18)
-- **Verified**: 2026-10-18 - by code read only, NOT on device: `lib/features/train/providers/train_provider.dart` `_parseExerciseMaps` (~:421-435) sets `weight: '0kg'` on every scheduled `ExerciseData`; `lib/features/train/screens/active_workout/exercise_card.dart` `_metaText()` (~:323-338) prints `${widget.exercise.weight}` for weight_reps and weighted_bodyweight. The prefill at `exercise_card.dart:99-109` already treats "0" as "no weight", so only the header label is suspect.
-- **Identified**: 2026-10-18 · filed via mint_oi.sh from branch `active-workout-log-exercise`
-
-Source: found while planning the one-LOG-per-exercise Active Workout redesign (`docs/plans/active-workout-log-exercise.md`). That redesign drops the weight from the meta line, which hides but does not fix the hard-coded value; swap flows (`swap_sheets.dart:64,179`) also copy `weight` through.
-
-Impact: the header likely reads "... 0kg ..." for every scheduled weight lift, a meaningless number on the screen used mid-set.
-
-Fix options (to be planned): show the real prescribed or last weight, or drop the weight segment from `_metaText()` for weight lifts. Confirm on device first. Needs a regression test per §4.4 rule 21.
-
 ## OI-355 — Active Workout _persistActiveState reads the build-time widget.data, so the coach snapshot completed-set count lags one toggle
 
 - **Status**: OPEN
@@ -5462,17 +5449,6 @@ To do: make it delegate (or delete it and call the read service), with a writer-
 Debug-only Riverpod assertion `actualPausedCount == expectedPausedCount`, raised when a provider watched by an offstage subtree (paused listeners, e.g. the Train tab under `Offstage` + `TickerMode(false)`) is invalidated and the subtree resumes. Reproduced in pure Riverpod with no app code (about 25 lines, round-1 ground-truth review of `docs/plans/train-coach-log-refresh.md`), so it is upstream. Riverpod reports it through `Zone.current.handleUncaughtError` captured when the container is built (`provider_container.dart:679-688,753`). Release builds are unaffected (asserts are stripped). The coach tool path raises it today; the coach chat path will too once it invalidates `currentPlanProvider` (OI-370 fix).
 
 The `train-coach-log-refresh` behavioural test collects exactly this error in a zone and asserts it fires on the offstage tool path: a tripwire that turns red when a Riverpod upgrade fixes it, which is when this OI closes (delete the collector then).
-
-## OI-381 — Set counts read '1 sets' in the remaining renderers (prescriptions, workout receipt, preview screen, tool confirm card)
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-10-21 · filed via mint_oi.sh from branch `observations-a12-web`
-
-Batch `train-coach-log-refresh` adds `setCountLabel` / `repCountLabel` (`1 set` / `N sets`, `1 rep` / `N reps`) and uses them in the Train expanded day row and the exercise preview sheet's logged history. These renderers still print `1 sets` for a single set: `lib/features/train/screens/active_workout/exercise_card.dart:753-772`, `lib/features/train/widgets/workout_receipt_card.dart:813-828`, `lib/features/train/screens/preview_workout_screen.dart:400`, `lib/features/train/widgets/exercise_card.dart:59`, `lib/features/train/screens/train/exercise_preview_sheet.dart:336`, `lib/features/ai_coach/widgets/tool_confirm_card.dart:285`, `lib/features/ai_coach/widgets/diff_preview/custom_template_diff.dart:198`.
-
-To do: route each through the helper; one widget test per renderer family for `1 set`.
 
 ## OI-383 — Razorpay Android SDK is pinned (checkout 1.6.41, standard-core 1.7.19) and nothing tells us when Razorpay ships a new or security release: review and bump deliberately with a device payment test
 
@@ -5794,24 +5770,6 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 **Lead, 2026-10-25 (not a measurement of the phone).** The gateway shows `Dart/3.11 (dart:io)` bursts (the HTTP stack of the Flutter app, so most likely the Android app on the OLD build) of 274, 273 and 205 requests at 18:54, 21:22 and 21:55 IST, up to 241 of them writes, with token and logout calls in them. Which device made them is unconfirmed. If it is the phone app, the old build pushes heavily on every launch, which A15 will show on the AAB.
 
 
-## OI-421 — Google sign-in sends no prompt=select_account (auth_provider.dart:561): the browser silently reuses the last Google account
-
-- **Status**: OPEN
-- **Blocked on**: blocked_on_user (found during the A1 investigation; outside the quoted scope call; founder to schedule)
-- **Verified**: 2026-10-25, by reading `lib/features/auth/providers/auth_provider.dart:561`: the `signInWithOAuth` call passes `redirectTo` only, no `queryParams`.
-- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `sync-storm-first-sweep`
-
-Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progress every 25 events, W3 postponed first sweep; diagnose `b9e4d7`, plan `docs/plans/2026-10-25-sync-storm-first-sweep.md`, ledger `docs/audit/sync-storm-first-sweep.closure.yaml`).
-
-**Scope.** Founder scope call, 2026-10-25 (AskUserQuestion answer "Smallest piece first (Recommended)"): A1 = the migrator fix + save progress every ~25 rows + skip the first full sweep on a fresh device; this item is outside it.
-
-**Evidence.** `lib/features/auth/providers/auth_provider.dart:561` starts the Google OAuth flow without `prompt=select_account`, so a browser that is signed into one Google account reuses it with no chooser; a tester switching accounts on one profile lands in the previous account.
-
-**Fix shape.** Pass `queryParams: {'prompt': 'select_account'}` to the OAuth call and test the URL it builds.
-
-**Done when.** The OAuth URL carries `prompt=select_account` (unit test) and the chooser shows on the web app.
-
-
 ## OI-422 — Two full restores run concurrently on a fresh device by design (checkAndSync -> legacy restoreFromCloud, and restoring_screen.dart:116): confirm they explain the doubled table reads, then choose one
 
 - **Status**: OPEN
@@ -5896,22 +5854,6 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 **Input.** The section 9 reload-mid-restore count (how many exercise rows push after one reload mid-restore).
 
 **Done when.** The count is recorded and either chunked recording lands with a deterministic seam or the cost is accepted in writing.
-
-## OI-427 — The Clean Eater badge (BadgeId.nutritionWeek) has a profile tile but no unlock rule, so it can never be earned
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-10-25 - by reading and a diff of two lists: `lib/core/services/badge_service.dart` has 13 `tryUnlock(BadgeId.<id>, ...)` rules and `BadgeId` has 14 values; the only value with no rule is `nutritionWeek` (`git grep -n nutritionWeek -- lib test supabase` finds only `lib/shared/models/achievement_badge.dart:11` (the enum value) and `:45` (the profile tile, "Clean Eater", description "Log meals every day for a week")). No test, provider or Edge Function mentions it.
-- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `drop-beat-my-coach`
-
-**The defect.** The Profile badge grid shows a "Clean Eater" tile that promises a reward for logging meals every day for a week, and nothing can ever unlock it: `checkAll()` computes seven inputs for `checkAndUnlock` and none of them is about food logging. It is the same defect class as `challengeWon` ("Coach Slayer"), which OI-395's removal took out in the same batch; that one was found because its only caller passed the literal `hasBeatCoach: false`, this one has no caller at all, so the unlock-rule count (13) is the only thing that shows it. `beat_my_coach_removed_test.dart` (d) pins the enum against the list, not against the unlock rules, so it cannot see this class.
-
-**Impact.** Testing phase: a locked tile that stays locked, and a Profile total (14) that includes a badge nobody can earn. Before the store launch it is a promise the app cannot keep.
-
-**Fix shape.** Either give the tile its rule (the description already defines it: a meal logged on each of 7 consecutive IST days; read it through the nutrition repository with the IST date helper, not from a widget, and decide whether a food log or a saved meal counts), or remove the tile and the enum value the way `challengeWon` was removed. Whichever is chosen, add the invariant that was missing: a contract test that every `BadgeId` value has exactly one `tryUnlock(BadgeId.<id>, ...)` rule in `badge_service.dart`, so the next never-earnable badge fails a test instead of shipping.
-
-**Done when.** The invariant test exists and is green, and (if the rule is built) a behavioural test earns the badge after 7 consecutive IST days of logs and does not earn it after 6 or after a gap.
-
 
 ## OI-428 — ai-proxy scan_meal, cart_auditor and food_text_analysis are re-sent after a gateway 502/503/504 and spend a free-tier unit per send (OI-414 census)
 
@@ -7924,17 +7866,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
 - **Tier**: L (Edge Function)
 
-## OI-758 — The sign-up name refuses a name in Hindi letters and says 'Letters only'
-
-- **Status**: OPEN
-- **Blocked on**: the founder: may the name at sign-up be written in Hindi and other Indian scripts?
-- **Verified**: 2026-12-26, read in the code
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-counted-as-seen`
-- **Found**: the search for more places that count a text wrongly (OI-756)
-- **What happens**: the sign-up asks for a name and takes Latin letters only (`identity_screen.dart` `_nameAllowed`, plan of the first APK test, D2: no digits, no emoji). A name in Devanagari is refused with "Letters only — no digits or emoji", which is not true for it. The person can write the name in Latin letters and go on. Edit Profile has no such rule.
-- **Fix**: take the letters and signs of every script (no regex lookbehind, `\p{L}` and `\p{M}` with `unicode: true`), count the length with `shownLength`, and look where the name is drawn: DM Sans has no Hindi letters, the system's font steps in. Or keep Latin letters and say so in the message.
-- **Tier**: S or M
-
 ## OI-764 — The nightly chat summary still alludes to a fact it was asked to forget, and takes over a planted line about the user
 
 - **Status**: OPEN
@@ -7946,15 +7877,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
 - **Tier**: L (Edge Function, catastrophic path)
 
-## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log, and a second phone or an app killed midway keeps a session of nobody
+## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log
 
 - **Status**: OPEN
 - **Blocked on**: none
 - **Verified**: 2026-12-26, by reading the function, the two tables' writers and the delete screen
 - **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `delete-account-refusal-heard`
 - **Found**: the two deep reviews of `docs/plans/delete-account-refusal-heard.md`
-- **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) An app that is killed between the server's answer and the clearing of the phone, and a second phone of the same account, keep a session of a user who no longer exists: `user_not_found` is understood in the delete screen only.
-- **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch. (2) Understand `user_not_found` where the app refreshes its token: clear the device and sign out. Read on 2026-12-26: the sign-in library (gotrue 2.27.1, `_doRefresh`) already drops a session whose refresh is refused for good and says `signedOut`; left are the move to the sign-in screen at that moment (nothing listens, `c8f1d3`) and the local data, which stays until the next sign-in.
+- **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) DONE 2026-12-26 (branch `second-phone-sign-out`, diagnose `c4a96e`): a second phone, or this one when the app was closed midway, clears itself, while the app runs or is opened before its last token runs out (at most an hour). A phone opened later cannot know why it is refused: it shows the sign-in screen and its files stay, which nobody can open any more.
+- **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch.
 - **Tier**: L (auth, a cron job)
 
 ## OI-767 — The coach's smaller misses in the exit test: a suggestion not named, a no taken twice, an injury action nobody asked for

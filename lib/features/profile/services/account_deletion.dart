@@ -68,23 +68,50 @@ const deletionSettledByUser = {
   'session_expired', 'rate_limited', 'confirmation_token_mismatch', //
 };
 
-/// Whether the sign-in service says that the signed-in user does not exist any
-/// more. Everything else, no answer included, is a no.
-Future<bool> accountIsGone(Future<void> Function() askWhoIAm) async {
+/// Whether [code], the end of a deletion, says that the account is still there.
+/// With `generic` nobody knows, and with `session_expired` neither: a second try
+/// after a deletion that worked is answered the same. Without a code, and with
+/// `cleanup`, it is gone.
+bool accountStillThere(String? code) => !const {
+      null, 'generic', 'session_expired', 'cleanup', //
+    }.contains(code);
+
+/// What the sign-in service says when it is asked whose a token is.
+enum AccountAnswer {
+  /// No such user.
+  gone,
+
+  /// The user, or a session of theirs that was ended.
+  there,
+
+  /// The token has run out, so the service does not look the user up.
+  tokenRanOut,
+
+  /// Any other answer, or none in ten seconds.
+  unknown,
+}
+
+Future<AccountAnswer> askForAccount(Future<void> Function() askWhoIAm) async {
   try {
     await askWhoIAm().timeout(const Duration(seconds: 10));
-    return false;
+    return AccountAnswer.there;
   } on AuthException catch (e) {
-    return e.code == 'user_not_found';
+    return switch (e.code) {
+      'user_not_found' => AccountAnswer.gone,
+      'session_not_found' => AccountAnswer.there,
+      'bad_jwt' => AccountAnswer.tokenRanOut,
+      _ => AccountAnswer.unknown,
+    };
   } catch (_) {
-    return false;
+    return AccountAnswer.unknown;
   }
 }
 
 /// Runs the deletion. Null: the account is gone and the device is clear.
 /// `cleanup`: the account is gone, [clearDevice] failed. Any other code: the
 /// account is still there, or nobody knows, and nothing on the device was
-/// touched. Never throws.
+/// touched. Never throws. [stillThere] hears that the account lives: the server
+/// or the sign-in service said so.
 ///
 /// Once the account is gone each step of [release], [clearDevice] and [leave]
 /// runs whatever happened to the one before: a sign-out that finds no network
@@ -96,6 +123,7 @@ Future<bool> accountIsGone(Future<void> Function() askWhoIAm) async {
 Future<String?> runAccountDeletion({
   required Future<Map<String, dynamic>> Function() askServer,
   required Future<void> Function() askWhoIAm,
+  required Future<void> Function() stillThere,
   required List<Future<void> Function()> release,
   required Future<void> Function() clearDevice,
   required List<Future<void> Function()> leave,
@@ -107,7 +135,11 @@ Future<String?> runAccountDeletion({
     if (error != null && error != '') throw DeletionError('$error');
   } catch (e, st) {
     final code = deleteAccountErrorCode(e);
-    if (!await accountIsGone(askWhoIAm)) {
+    final answer = await askForAccount(askWhoIAm);
+    if (answer != AccountAnswer.gone) {
+      if (answer == AccountAnswer.there || accountStillThere(code)) {
+        await stillThere();
+      }
       if (!deletionSettledByUser.contains(code)) {
         report(e, st, 'delete_account_failed');
       }
