@@ -5,7 +5,8 @@
 // Writer: SyncService._syncCoachInteractions (lib/core/services/sync/sync_coach.dart)
 //   — the key lookup, then step 1 (`_lookupCoachTurnWindowRow`, a created_at
 //   RANGE around the turn instant read from the key), then step 2 (the old
-//   `now - 5 min` text lookup, kept verbatim), then the keyed orphan upsert.
+//   `now - 5 min` text lookup, its request unchanged up to 500 characters),
+//   then the keyed orphan upsert.
 // Reader: the cloud ai_coach_interactions row (and the restore, L10).
 //
 // Which tests discriminate (fail on the pre-OI-505 code) and which are
@@ -26,6 +27,8 @@ import 'sync_domain_skip_harness.dart';
 
 const _u1 = 'aaaaaaaa-0000-4000-8000-000000000001';
 const _u2 = 'aaaaaaaa-0000-4000-8000-000000000002';
+const _u3 = 'aaaaaaaa-0000-4000-8000-000000000003';
+const _u4 = 'aaaaaaaa-0000-4000-8000-000000000004';
 const _text = "tell me about today's workout";
 
 String _keyAt(DateTime t) => 'coach_${t.millisecondsSinceEpoch}';
@@ -418,7 +421,8 @@ void main() {
     test('step 1 finds its row, not the nearer one that only begins the same', () async {
       final turn = now.subtract(const Duration(hours: 5));
       h.server.pagedTables['ai_coach_interactions'] = [
-        _row(_u1, turn.add(const Duration(seconds: 30)), text: long),
+        // The server keeps what was sent: here with a line break at the end.
+        _row(_u1, turn.add(const Duration(seconds: 30)), text: '$long\n'),
         _row(_u2, turn.add(const Duration(seconds: 1)), text: sibling),
       ];
       await seed(_keyAt(turn), text: long);
@@ -428,17 +432,34 @@ void main() {
       final asked = reads().where(isStep1).single.query['user_message']!;
       expect(asked, startsWith(r'like.100\% \_sure\_ '));
       expect(asked.length, lessThan(520));
+      expect(reads().where(isStep1).single.query['limit'], '10');
     });
 
     test('step 2 (a key without an instant) finds it behind the sibling', () async {
       h.server.pagedTables['ai_coach_interactions'] = [
         _row(_u2, now.subtract(const Duration(minutes: 2)), text: sibling),
         _row(_u1, now.subtract(const Duration(minutes: 1)), text: long),
+        // The same words again: the older of the two is taken.
+        _row(_u3, now.subtract(const Duration(seconds: 30)), text: long),
+        // Older than the five minutes step 2 looks back.
+        _row(_u4, now.subtract(const Duration(minutes: 6)), text: long),
       ];
       await seed('coach_1a2b3c', text: long);
       await push();
       expect(reads().where(isStep2), hasLength(1));
       expect(writes(), isEmpty);
+      expect((box().get('coach_1a2b3c') as Map)['id'], _u1);
+    });
+
+    test('step 2 asks for a short text as it always did: one row, no order', () async {
+      h.server.pagedTables['ai_coach_interactions'] = [
+        _row(_u1, now.subtract(const Duration(minutes: 1))),
+      ];
+      await seed('coach_1a2b3c');
+      await push();
+      final query = reads().where(isStep2).single.query;
+      expect(query['limit'], '1');
+      expect(query, isNot(contains('order')));
       expect((box().get('coach_1a2b3c') as Map)['id'], _u1);
     });
 

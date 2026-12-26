@@ -122,8 +122,9 @@ final RegExp kCoachClientKeyPattern = RegExp(r'^coach_[0-9]{10,16}$');
 // tab closed right after sending, a long outage) found nothing and was
 // uploaded again as a second, keyed `in_app_orphan` row. Step 1 anchors the
 // window to the turn's own instant (read from its key) instead; step 2 is the
-// old query, kept verbatim, so nothing the old window caught is lost (a phone
-// clock skewed by minutes, a turn the server received late).
+// old query, the same request for a text of up to 500 characters (a longer one:
+// OI-755), so nothing the old window caught is lost (a phone clock skewed by
+// minutes, a turn the server received late).
 
 /// configBox kill switch: `true` skips step 1 (the old window only).
 const String kDisableCoachTurnTimeWindow = 'disable_coach_turn_time_window';
@@ -523,6 +524,7 @@ extension SyncServiceCoach on SyncService {
                 : 'id, channel, created_at',
             (query) => query.gte('created_at', cutoff.toIso8601String()),
             limit: 1,
+            oldestFirst: false,
           );
           final existing = hits.firstOrNull;
           // OI-503 B-pass A-F1: a text hit that carries ANOTHER turn's key
@@ -621,6 +623,7 @@ extension SyncServiceCoach on SyncService {
             : inWindow.isFilter('client_key', null);
       },
       limit: kCoachTurnWindowLimit,
+      oldestFirst: true,
     );
     return nearestRowToInstant(
       rows,
@@ -632,12 +635,13 @@ extension SyncServiceCoach on SyncService {
     );
   }
 
-  /// This user's cloud rows whose text is [userMsg], oldest first, at most
-  /// [limit]. The server compares a text of up to [kCoachLookupTextMax]
-  /// itself; of a longer one it gets the beginning only, and the phone keeps
-  /// the rows that hold the whole of it. (Until OI-755 the beginning was
-  /// compared with the whole stored text, so a long message was never found
-  /// and went up a second time.)
+  /// This user's cloud rows whose text is [userMsg]. Up to
+  /// [kCoachLookupTextMax] the server compares it, and the request is the one
+  /// it always was ([limit], [oldestFirst]). Of a longer text the server gets
+  /// the beginning only; the phone keeps the rows that hold the whole of it,
+  /// of the ten oldest that begin so. (Until OI-755 the beginning was compared
+  /// with the whole stored text, so a long message was never found and went up
+  /// a second time.)
   Future<List<Map<String, dynamic>>> _coachRowsByText(
     String userId,
     String userMsg,
@@ -646,21 +650,24 @@ extension SyncServiceCoach on SyncService {
             PostgrestFilterBuilder<PostgrestList> query)
         narrow, {
     required int limit,
+    required bool oldestFirst,
   }) async {
     final long = userMsg.length > kCoachLookupTextMax;
     final mine = _supabase.client
         .from('ai_coach_interactions')
         .select(long ? '$columns, user_message' : columns)
         .eq('user_id', userId);
-    final rows = await narrow(long
-            ? mine.like('user_message', coachLikePrefix(userMsg))
-            : mine.eq('user_message', userMsg))
-        .order('created_at', ascending: true)
+    final asked = narrow(long
+        ? mine.like('user_message', coachLikePrefix(userMsg))
+        : mine.eq('user_message', userMsg));
+    final rows = await (long || oldestFirst
+            ? asked.order('created_at', ascending: true)
+            : asked)
         .limit(long ? kCoachTurnWindowLimit : limit);
     if (!long) return rows;
     return [
       for (final row in rows)
-        if ((row['user_message'] as String? ?? '').trim() == userMsg) row,
+        if ((row['user_message'] as String?)?.trim() == userMsg) row,
     ];
   }
 

@@ -8999,7 +8999,7 @@ concepts:
           label is what dedupDecision reads on the next request):
           supabase/functions/_shared/row_model_label_test.ts.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 766-965
+        line_range: 773-972
         method: "`_restoreCoachInteractions` (SyncServiceCoach extension)"
         notes: |
           Plan-review round 1 finding, same diagnose — the RESTORE-path twin
@@ -9266,7 +9266,7 @@ concepts:
           Nightly walks of coachBox.values to extract facts +
           patterns into coaching_notes singleton + memory_embeddings.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 381-965
+        line_range: 382-972
         method: _syncCoachInteractions (push) + _restoreCoachInteractions (pull)
         semantic: pass-through
         fields_read: [<all interaction fields>]
@@ -9957,7 +9957,7 @@ concepts:
           cap. Never truncate in the writer — truncation is the trimmer's
           job so the on-disk corpus stays complete.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 345-346
+        line_range: 346-347
         method: syncCoachMemoryNow upward projection
         semantic: pass-through
         fields_read: [coaching_notes]
@@ -9966,7 +9966,7 @@ concepts:
           cloud column 'coach_notes' (different word). Before this
           projection the column was 100% NULL across all users.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 979-1035
+        line_range: 986-1042
         method: _restoreCoachMemory downward sync
         semantic: pass-through
         fields_read: [coach_notes]
@@ -11109,7 +11109,7 @@ concepts:
       reader drift instance).
     writers:
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 318-363
+        line_range: 319-364
         method: syncCoachMemoryNow
         notes: |
           The Hive read uses 'coaching_notes' (singular Hive key); the
@@ -11136,7 +11136,7 @@ concepts:
           Server-side reader. Pulls coach_memory.coach_notes for the
           nightly summary prompt context.
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 979-1035
+        line_range: 986-1042
         method: _restoreCoachMemory (downward pull)
         semantic: pass-through
         fields_read: [coach_notes]
@@ -11463,7 +11463,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 381-587
+        line_range: 382-589
         method: _syncCoachInteractions (push side cross-channel dedup)
         semantic: flag-check
         fields_read: [id, channel, user_message, created_at]
@@ -19450,7 +19450,7 @@ concepts:
       proactive channel can't repeat the same silent drop.
     writers:
       - file: lib/core/services/sync/sync_coach.dart
-        line_range: 766-965
+        line_range: 773-972
         method: _restoreCoachInteractions
         notes: pulls ALL ai_coach_interactions rows for the user, no channel filter of its own — the filter lives entirely on the render side.
     readers:

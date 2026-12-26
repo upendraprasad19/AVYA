@@ -8036,12 +8036,12 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: one count for the field and the rule, on both sides (`custom_exercise_rules.dart`, `_shared/custom_name_rules.ts`, their fixture): the characters a person sees, with a bound on the units far above it. Check the cloud columns first: they are `text`.
 - **Tier**: M
 
-## OI-757 — ai-proxy looks a repeated message up by its whole text in the request's address: over some 3,000 Hindi letters the look-up is refused and a double send is answered twice
+## OI-757 — ai-proxy looks a repeated message up by its whole text in the request's address: from some 2,000 Hindi letters up the look-up can be refused and a double send is answered twice
 
 - **Status**: OPEN
 - **Blocked on**: none
 - **Verified**: 2026-12-26: the code read, and the live interface asked with seven addresses of growing length (read only): 17,000 characters are taken, 33,000 are refused with 400
-- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `long-chat-found-again`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `long-chat-found-again`
 - **Found**: while OI-755 was built (`docs/plans/long-chat-found-again.md`)
 - **What happens**: before a chat turn runs, `ai-proxy/index.ts` asks for a row of the same words in the last 75 seconds (`.eq("user_message", message)`), so that a message sent twice is answered once. The text travels in the address of that request. A Hindi letter takes nine characters there, so a message of some 2,000 to 3,500 letters or more is refused, the error is not looked at, and the message counts as new: both sends run and both count against the day's messages.
 - **Who is hit**: a very long message in Hindi or another non-Latin script, sent twice within 75 seconds. Texts in Latin letters fit (5,000 characters at most).
