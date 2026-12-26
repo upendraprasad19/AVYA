@@ -8018,3 +8018,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) An app that is killed between the server's answer and the clearing of the phone, and a second phone of the same account, keep a session of a user who no longer exists: `user_not_found` is understood in the delete screen only.
 - **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch. (2) Understand `user_not_found` where the app refreshes its token: clear the device and sign out.
 - **Tier**: L (auth, a cron job)
+
+## OI-765 — Asked to forget a sentence about self-harm or throwing up, the coach agrees and names no help; and seven other answers of the exit test
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, live on `ai-proxy` v156, with throwaway accounts
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-exit-answers`
+- **What happens**: `docs/plans/coach-exit-answers.md` section 1 has the answers
+- **Fix**: the same plan; live with the next deploy of `ai-proxy` and `ai-media-proxy`, then the questions are asked again
+- **Tier**: L (Edge Function)
