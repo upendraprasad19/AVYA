@@ -118,7 +118,7 @@ void main() {
         'dayName': 'Day 1',
         'exercises': [
           ex('Cable Crunch'), ex('Push Up'), ex('Plank', secs: 45), ex('Running (Treadmill)', secs: 600),
-          ex('Rowing Machine', secs: 90), ex('Farmers Carry', secs: 60), ex('Barbell Bench Press', secs: 40), ex('Zottman Run'), ex('Desert Walk'), ex('Old Hold', secs: 20), ex('Old Lift'),
+          ex('Rowing Machine', secs: 90), ex('Farmers Carry', secs: 60), ex('Barbell Bench Press', secs: 40), ex('Zottman Run'), ex('Desert Walk'), ex('Old Hold', secs: 20), ex('Old Lift'), ex('Dead Bug'), ex('Cycling (Stationary)'),
         ],
       },
     ]);
@@ -137,6 +137,9 @@ void main() {
       'Desert Walk': ('cardio', '10'),
       'Old Hold': ('timed', '20'),
       'Old Lift': (null, '10'),
+      // No seconds: what was planned stays.
+      'Dead Bug': ('timed', '10'),
+      'Cycling (Stationary)': ('cardio', '10'),
     });
 
     final rows = await scheduled(const [], id: made.single.id);

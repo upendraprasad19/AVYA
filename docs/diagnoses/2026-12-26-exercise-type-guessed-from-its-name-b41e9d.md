@@ -57,3 +57,5 @@ impact_analysis: >
 
 See the front matter and `docs/plans/one-type-per-exercise.md`.
 
+
+**Breaks (GitHub, each alone on the pushed branch):** 31, of which 30 were caught at once by the two test files: the own type never asked, asked first, by another spelling, of any row, with an empty type; the session's type ignored, taken when empty, taken from the coach, set over the library's; the earlier set of the day re-shaped, never re-shaped, kept against the library's word; the coach's row without a type or a time; the hold nobody knows; seconds and minutes left out or cut; the card's time, its unit, its type; the template's row first, never, empty, the old guess put back. One was not: a hold planned WITHOUT seconds became "0". A hold and a run without seconds are in the test now, and that break is caught too.
