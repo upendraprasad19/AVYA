@@ -2881,9 +2881,8 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         exerciseId: exercise.exerciseId, // W3.3 (Batch 11-A) forward-only id
         sets: exerciseSets,
         source: WriteSource.activeWorkout,
-        // OI-389 U3: the slot's type, so a custom cardio exercise stays cardio
-        // (the writer consults it only when the library misses, and only for
-        // cardio / distance).
+        // OI-389 U3, OI-759: the slot's type. An own exercise is stored by the
+        // type whose boxes were filled; the library's stands above it.
         loggingTypeHint: exercise.loggingType,
         // Don't pass ref here — we trigger our own provider invalidations
         // at the end of completeWorkout (broader than the service default).

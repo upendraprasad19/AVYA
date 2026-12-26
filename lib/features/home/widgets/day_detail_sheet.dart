@@ -7,6 +7,8 @@ import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart'
     show DevicePrFlags;
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
+    show plannedRepsText;
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -554,9 +556,9 @@ class DayDetailSheet extends StatelessWidget {
   }) {
     switch (loggingType) {
       case 'timed':
-        return '$sets SETS \u00B7 ${reps}S \u00B7 ${restSecs}S REST';
+        return '$sets SETS \u00B7 ${plannedRepsText(loggingType, reps).toUpperCase()} \u00B7 ${restSecs}S REST';
       case 'cardio':
-        return '$reps MIN \u00B7 ${restSecs}S REST';
+        return '${plannedRepsText(loggingType, reps).toUpperCase()} \u00B7 ${restSecs}S REST';
       case 'distance':
         return '$reps \u00B7 ${restSecs}S REST';
       default:

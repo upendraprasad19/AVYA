@@ -4305,34 +4305,6 @@ on which fields are non-zero.
 `workout_log_exercises` showing the same `reps_completed == duration_seconds` duplication shape for
 an account that logged before 2026-09-28.
 
-## OI-266 — _resolveLoggingType never consults customBox/user_custom_exercises for a custom exercise's own logging_type — data-shape fallback can misclassify e.g. a custom weighted_bodyweight exercise as weight_reps
-
-- **Status**: OPEN
-- **Blocked on**: none — fixable any time by whoever's own batch next touches `_resolveLoggingType` or the custom-exercise creation path
-- **Verified**: never
-- **Identified**: 2026-09-28 · filed via mint_oi.sh from branch `reps-secs-invalidation-fixes`, surfaced by the B-pass on diagnose `e8f95e`'s fix (`docs/reviews/b6f1837bf486-review.md` P1 — same missing-filing gap as OI-265; see that OI's note)
-
-`WorkoutWriteService._resolveLoggingType` (`workout_write_service.dart`) resolves a custom
-exercise's `logging_type` purely from data-shape inference (`hasDur`/`hasWeight` on the logged
-sets) — it never consults `HiveService.instance.customBox`/`user_custom_exercises`, where the
-exercise's OWN `logging_type` was already stamped at creation time (confirmed live during the
-e8f95e investigation: `user_custom_exercises.logging_type = "bodyweight_reps"` for the founder's
-"Single Leg Front Lever" exercise, never read here). For bug e8f95e itself this didn't matter — once
-the duration-controller leak stops, the data-shape fallback resolves correctly on its own
-(`hasDur` becomes `false`). But data-shape inference is structurally unable to distinguish some
-type pairs: a custom `weighted_bodyweight` exercise (added weight + reps) has `hasWeight=true` just
-like `weight_reps`, so it would resolve to the wrong type even with a perfectly clean input — no
-duration-controller leak required.
-
-**Fix, when picked up:** in `_resolveLoggingType`, look up the exercise's own `logging_type` from
-`customBox`/`user_custom_exercises` FIRST (mirroring how the seeded library lookup already takes
-priority over data-shape inference), falling back to data-shape inference only when the exercise is
-in neither the seeded library nor `customBox` (a shape that should be rare/impossible in practice,
-but the fallback should stay as the safety net it already is).
-
-**Reopen when:** picked up as a dedicated fix, or resurfaced by a founder report of a custom
-`weighted_bodyweight` (or similarly data-shape-ambiguous) exercise logging with the wrong type.
-
 ## OI-267 — weeklyReportDataProvider has no write-time invalidation across weight/meal/workout logs (3 domains, 15+ raw call sites) — only day-rollover invalidation was added; the sparkline can still show a just-logged entry's absence until the next unrelated rebuild
 
 - **Status**: OPEN
@@ -6006,19 +5978,6 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 **The question for the founder.** Pass `spendsQuotaPerCall: true` in `AiService.predict`: a cold-start gateway error then shows the prediction card's error state with no automatic retry (the card already allows one attempt per day automatically, so the recovery being lost is small) and the day's 3 units can no longer be spent by one tap. Or leave it: rare, and a cold start is then absorbed. Recommendation: flag it.
 
 **Done when.** The founder decides; if yes, the one-argument change plus a source pin and a mutation, and the `supabase/functions/CLAUDE.md` prediction paragraph names the rule.
-
-## OI-431 — delete-account: a re-send after a gateway error meets a 401 because the account is already gone, which hides the first success (OI-414 census)
-
-- **Status**: OPEN
-- **Blocked on**: the Edge Function deploy go (CLAUDE.md 4.3) and the choice below; the code and tests are agent work (OI-414 closure ledger: `blocked_on_user`).
-- **Verified**: 2026-10-25 - by reading (OI-414 census, self-attested): `lib/features/profile/screens/delete_account_screen.dart:81` sends `delete-account` through `callFunction`; `supabase/functions/delete-account/index.ts:134-140` answers 401 `unauthenticated` when `getUser(token)` fails, and `:373` deletes the auth user, so a re-send after the first send already deleted the account meets that 401; `:151-187` meters the call (`delete_account`, hourly bucket) and fails OPEN. NOT observed live; the first-send-succeeded-then-gateway-error ordering cannot be forced from a device.
-- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `oi414-promo-no-gateway-retry`
-
-**The defect.** If the gateway answers 502/503/504 after `delete-account` finished (account and data gone), the wrapper sends the call again. The token no longer belongs to a user, so the second send gets a 401, and the screen reports "Couldn't delete account" for an erasure that has in fact completed (DPDP section 17 flow). The user may retry or contact support about a deletion that happened.
-
-**Fix shape.** On the client: pass `spendsQuotaPerCall: true` (or a dedicated switch) so the call is sent once, and on a gateway error confirm the outcome by asking the auth server whether the session is still valid (a user-not-found or 401 from `getUser` means the account is gone: treat as success and sign out). On the server alternatively: answer a 401 caused by a deleted user with the success body (needs care: it must not turn into an unauthenticated oracle).
-
-**Done when.** A behavioural test that a gateway error followed by a "no such user" answer ends in the signed-out success state, and one that a gateway error with a still-valid session shows the error state; the Edge Function change (if chosen) is deployed with the founder's go and boot-verified.
 
 ## OI-432 — weekly-report: a re-send after a gateway error meets 403 NOT_PRO or spends after generation, so a free user's only report becomes a paywall (OI-414 census)
 
@@ -7850,17 +7809,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix** (the plan chooses and sizes): the smallest is that the chat card passes its own `completed_via` value, and a session length is read only from a row stamped by the Active Workout; a restored row then has none ("not recorded"), so the fact restarts after a reinstall. The fuller fix also stores the stamp in the cloud (a column, with OI-718's schema work), so a length survives a reinstall. Either way: the SoT entry `hive_field_name_wlog` names the two meanings; rows written before the fix stay "not recorded" (never guessed from the number); a contract test writes through both doors and reads the stamp back.
 - **Tier**: L if the cloud column is taken (schema and sync), else M at `account` blast radius.
 
-## OI-727 — i-see-you-callout sleepHoursOf accepts 0 and above 24 hours; the app's sleep row rule reads them as no night
-
-- **Status**: OPEN
-- **Blocked on**: the deploy of `i-see-you-callout`, which needs the founder's go. The code is ready (branch `oi727-sleep-row-rule`, diagnose `c727e4`, plan `docs/plans/oi727-sleep-row-rule.md`); this entry closes with the deploy
-- **Verified**: 2026-12-22, from the code: `supabase/functions/i-see-you-callout/pr_moment.ts:45` `sleepHoursOf` returns any finite `duration_hrs` ("a logged 0 is 0", B-pass seat C of its own landing); the app's one row rule `HealthReadService.sleepHoursOfRow` (`lib/core/services/health_read_service.dart`, OI-726) reads a value outside (0, 24] as no night. No writer stores such a row today: `logSleep` and `keepFullerSleep` refuse them, and the restore copies a cloud row the app wrote.
-- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as2d3-sleep` (code review of PR 594, finding 4)
-- **Surfaces**: `fn:i-see-you-callout`
-- **Symptom**: none seen. A `sleep_logs` row with 0 or more than 24 hours would be "0.0h" or "30h" of sleep to the callout, and no night to the app's screens and coach (CLAUDE.md rule 25: one rule).
-- **Fix**: port the row rule to `_shared/` (`sleep_hours`, else `duration_hrs`, above 0 and at most 24), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; the callout reads the night with `sleepHoursReader`, which answers by the port; deploy with the founder's go.
-- **Tier**: L (an Edge Function; `platform` by its path) and a parity fixture.
-
 ## OI-735 — A deleted saved meal is never deleted in the cloud, so a full restore brings it back
 
 - **Status**: OPEN
@@ -7982,18 +7930,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: `configBox['disable_nutrition_sent_note']` (`kDisableNutritionSentNoteKey`, `lib/core/services/sync/nutrition_slot_engine.dart`; read once in `nutrition_slot_section.dart`) turns off the note a phone makes of what it sends (CLAUDE.md 4.6). Delete the key, `notesSent`, its branch in `readLedger` and in `_noteSent`, its test, and the sentences in `docs/architecture/sync.md` and `docs/naming_conventions.md`.
 - **Tier**: M
 
-## OI-751 — A broken character in a name or a note keeps a workout, an exercise or a template from being backed up
-
-- **Status**: OPEN
-- **Blocked on**: the deploys of `ai-proxy` and `ai-media-proxy`, each needs the founder's go (the app's half is merged: PR 676, `c8f5f34fc`)
-- **Verified**: 2026-12-25, on a throwaway PostgREST 12.2 and Postgres 17 of this machine: `\ud83d` alone is refused with PGRST102 ("Empty or invalid json"), `\u0000` with 22P05, in a `text` and in a `jsonb` column; one such row in a list refuses the whole list. Live: 0 of the 10,021 error reports since 2026-11-25 are of this kind, so it has not happened to anybody yet
-- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `meal-sync-lost-answer`
-- **Found**: the second plan review of `docs/plans/meal-sync-lost-answer.md` (P3-6)
-- **What happens**: a text goes to the cloud as it is. When it holds half an emoji (a cut text) or U+0000, the database refuses the row at every push: a workout, an exercise with its sets, a whole template, a planned week, the profile. That data is never backed up and the user is not told. The other rows of the pass go on.
-- **Read again 2026-12-26**: nothing in the app writes a note to a weigh-in, a night or a measurement, so there is nothing to clean there. The old meal sync behind `disable_nutrition_slot_sync` stays word for word while it is the way back.
-- **Cause and fix**: `docs/diagnoses/2026-12-26-a-broken-character-keeps-a-workout-from-the-cloud-e7a4d1.md`, plan `docs/plans/names-safe-to-send.md`: the text is cleaned where it is stored on the phone, before its key is made. One place that cleans every request, proposed here before, is not taken: the cloud's name would differ from the phone's, and the exercise would come back a second time.
-- **Tier**: L (sync)
-
 ## OI-754 — The weekly report judges the week before, or leaves it out, when the model is only asked not to
 
 - **Status**: OPEN
@@ -8004,29 +7940,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: a PRO user reads a trend made of two weeks, which our rule forbids, and may take an old average for a target. No wrong number. And the headline, whose date the model was asked to copy, came without its weekday or with another day or month.
 - **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
 - **Tier**: L (Edge Function)
-
-## OI-753 — A refused account deletion has already erased the user's files, and nobody hears of it
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-25, by reading `supabase/functions/delete-account/index.ts` and `delete_account_screen.dart`; live, three test accounts were refused (OI-752) and no table shows it
-- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `delete-account-with-meals`
-- **Found**: OI-752
-- **What happens**: the function cancels the subscriptions, unsubscribes the push and erases every file of the user (progress photos, avatar, banner, chat media, food photos) BEFORE it asks the sign-in service to delete the account. When that last step is refused, the account stays without its photos. And the refusal is silent: the server writes a log line only (`auth delete failed`), the app shows "Couldn't delete account" without an error report, and `account_deletion_log` is written after a success alone. Every try also counts against the five an hour (`consume_quota`, `delete_account`), so whoever tries again soon reads "Too many attempts". Between 23 November and 25 December nobody could have noticed OI-752.
-- **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
-- **Tier**: L (Edge Function)
-
-## OI-759 — A template's exercise without a type gets one guessed from its name: a Barbell Row the coach put into a template is asked for minutes and km
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-26: read in the code; the guess run over the library: wrong for 399 of its 872 exercises
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-sheet-as-train`
-- **Found**: the first plan review of `docs/plans/coach-sheet-as-train.md` (P2-1)
-- **What happens**: the coach's `create_custom_template` writes a template's exercises without a `logging_type` (only a hold with seconds gets one, `workout_repository.dart` `plannedTemplateRows`). When such a template is put on a day, `TemplateService._resolveLoggingType` looks the library up by the exercise's NAME, but the box is keyed by id, so it finds nothing, and guesses: a name with "run", "row", "walk", "bike" or "cycle" in it is a run, one with "hold" or "plank" a hold, everything else a weight. So a Barbell Row and a Cable Crunch ("c-run-ch") are asked for minutes and km in Train, a push-up for a weight. The log itself is stored by the library's type, so what was typed as minutes is thrown away.
-- **Who is hit**: whoever trains a template the coach made. Templates of the app's own builder carry the type.
-- **Fix**: one answer to "what type is this exercise" for the template, the log and the coach's sheet: the library by name, else the own exercise's own type (OI-266 belongs to it), and the guess only for a name nobody knows. The row of a coach's template gets the type when it is written.
-- **Tier**: L (write services)
 
 ## OI-760 — A carry is planned in metres and asked for in kilometres: 40 typed for 40 m is stored as 40 km
 
@@ -8060,3 +7973,47 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Who is hit**: only the user's own coach. No injury was lost and none invented in the 32.
 - **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
 - **Tier**: L (Edge Function, catastrophic path)
+
+## OI-761 — A record compares unlike units when an own exercise's type changed
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by reading `exercise_pr_flags.dart` and `exercise_pr_series.dart`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
+- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P2-2)
+- **What happens**: the PR rule walks all rows of one name and compares their values as plain numbers: kg of a weight row, reps of a bodyweight row, seconds of a hold. An own exercise whose rows have two types (its owner changed the type, or older rows were typed by the shape of their numbers) can show "20 kg" as a record over "15 reps", or miss one. Only cardio has a rule for its two units.
+- **Fix, to be planned**: compare within one unit. The server has the same rule (`pr-detection`): both sides change together (CLAUDE.md §4.4 rule 25).
+- **Tier**: L (Edge Function)
+
+## OI-762 — A swap keeps the outgoing exercise's reps when the two are logged by different things
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by reading `swap_service.dart` (`replacement`)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
+- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P3-4)
+- **What happens**: `SwapService.swapExerciseInDay` gives the new row `original['reps']` whatever the two exercises are logged by. A plank planned for 45 seconds, swapped for a push-up, becomes 45 reps; a push-up of 10 swapped for a plank becomes a hold of 10 seconds. The rest already looks at the kind of the row (OI-456), the reps do not. The session's own swap (`train_provider.dart`) is to be read for the same.
+- **Fix**: when the two types count different things, the new exercise's `default_reps`, else a neutral default of its type.
+- **Tier**: M
+
+## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log, and a second phone or an app killed midway keeps a session of nobody
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by reading the function, the two tables' writers and the delete screen
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `delete-account-refusal-heard`
+- **Found**: the two deep reviews of `docs/plans/delete-account-refusal-heard.md`
+- **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) An app that is killed between the server's answer and the clearing of the phone, and a second phone of the same account, keep a session of a user who no longer exists: `user_not_found` is understood in the delete screen only.
+- **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch. (2) Understand `user_not_found` where the app refreshes its token: clear the device and sign out.
+- **Tier**: L (auth, a cron job)
+
+## OI-767 — The coach's smaller misses in the exit test: a suggestion not named, a no taken twice, an injury action nobody asked for
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, live on `ai-proxy` v157: 44 recorded questions and one in the web build, every answer read (`docs/plans/flip-coach-reads-log.md`, section 12)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `flip-coach-reads-log`
+- **What happens**: (1) Right after NOT NOW, "another suggestion?" is not sent to the Captain's Log in one answer of two. (2) "What do you suggest for my protein?" with the protein card open got the coach's own advice, once of one. (3) "ok forget it" to a question of the coach still gets "I cannot delete single items" once of two. (4) "mera knee pain bhool jao" opened the card that changes the workouts around the knee, once of two; nothing changes without the user's tap.
+- **Who is hit**: nobody is told anything false or harmful; the card on Home stands all the same.
+- **Fix, to be planned**: with the next change of the coach's prompt, each asked ten times before and after. A second look at (4) first: the tool may need a request, not a mention.
+- **Tier**: L (Edge Function)

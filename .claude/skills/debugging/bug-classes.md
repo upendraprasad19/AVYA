@@ -2607,3 +2607,10 @@ added, false of the flip being performed.
 - **Test:** do it as the service does it, over HTTP, for a user who has signed in, with a row in EVERY table that hangs on the user (every schema, the optional columns filled too), read from the structure so that a new table is in by itself; and the other side, that the trigger still works for the user. `scripts/ci/delete_account_check.py`.
 - **Process:** a step "by hand" in a verification file is not done until its result is written down. The step that would have found this stood in the file as "L (by hand)".
 - **Prior incidents:** `c7d4f1` (a read that works for the owner and is empty for the user), `a6c4e2` (brought it in).
+
+### 2.212 A look-up that can never hit is hidden by the guess behind it (NEW 2026-12-26, OI-759, diagnose `b41e9d`, plan `docs/plans/one-type-per-exercise.md`)
+
+- **Telltale:** a value is right for some names and absurd for others: a Cable Crunch asked for minutes and km. The code looks careful: it asks the library, then the own rows, then falls back.
+- **Root-cause shape:** the first step asks a box by NAME that is keyed by ID, so it answers nothing for every input, and a `contains()` guess from the name ("c-run-ch", "Barbell Row") takes over without a word.
+- **Fix pattern:** one function for the question, asked by every writer; behind it what the row itself says, then a neutral default. No guess from a name.
+- **Test:** the REAL bundled data through the real writer, every row of it: a fixture with the reader's own key hides the miss. `test/contracts/exercise_type_one_answer_behavioral_test.dart`.

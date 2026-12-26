@@ -401,7 +401,12 @@ extension _ExercisePreviewSheet on _TrainScreenState {
       }
     } else {
       final restSecs = ex.rest.replaceAll('s', '');
-      detail = '${ex.sets} sets · ${ex.reps} reps · ${restSecs}s rest';
+      // As Train's card says it: a run by its minutes, a carry by its distance.
+      detail = switch (ex.loggingType) {
+        'cardio' || 'distance' =>
+          '${plannedRepsText(ex.loggingType, ex.reps)} · ${restSecs}s rest',
+        _ => '${ex.sets} sets · ${ex.reps} reps · ${restSecs}s rest',
+      };
     }
 
     return Padding(

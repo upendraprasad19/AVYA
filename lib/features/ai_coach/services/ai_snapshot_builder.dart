@@ -57,6 +57,8 @@ import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart';
 import 'package:icanbefitter/features/train/services/coach_day_completion.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
+    show plannedRepsText;
 import 'package:icanbefitter/core/services/swap_service.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_allowance.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
@@ -1593,7 +1595,13 @@ class AiSnapshotBuilder {
                 // the template service reads it.
                 'name': ex['exercise_name'] ?? ex['name'],
                 'sets': ex['sets'],
-                'reps': ex['reps'],
+                // A time says its unit: the coach's template stores "45" for a
+                // hold and "10" for a run (OI-759).
+                'reps': switch (ex['logging_type']) {
+                  'timed' || 'cardio' => plannedRepsText(
+                      ex['logging_type'] as String, '${ex['reps'] ?? ''}'),
+                  _ => ex['reps'],
+                },
               })
           .toList();
       final key = jsonEncode([name, exercises]);

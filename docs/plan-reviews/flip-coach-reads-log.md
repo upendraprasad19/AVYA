@@ -6,7 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/0aaffbb37-review.md
 ---
 
 # Plan-review record: the coach reads the Captain's Log and the open suggestion (`enable_coach_athlete_state`)
@@ -17,4 +18,4 @@ bpass: pending
 
 **The founder's answers.** The page "Captain's Log Switch-On" with its ten decisions: approved on 2026-12-25. On the same day at 15:56 IST, "Ok" to: "May I switch on the suggestion cards, and then the calorie cards, the coach reading the log and the Progress Review one after the other, in the web app without waiting for your look on the phone?"
 
-**Still open before the merge** (section "Goes in only after" of the plan): the deploy of `ai-proxy` from the merged server's half, with the live version and the two texts it must hold, and the exit test on that version, with its requests and its answers. Both need the founder's go of their own. This line goes when they stand here.
+**The conditions.** `ai-proxy` is live from the merged server's half since 2026-12-26 10:19 IST (v156) and with the correction since 14:24 (v157); read back, both texts are in it. The exit test: plan, section 12. The founder's go for both: 2026-12-26 08:48 IST ("all 7 is approved").

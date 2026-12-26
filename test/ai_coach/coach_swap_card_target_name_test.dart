@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/features/train/widgets/exercise_card.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
@@ -66,6 +67,15 @@ void main() {
       ),
     ));
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the template builder\'s card: seconds, minutes, reps', (tester) async {
+    for (final (type, reps, line) in [
+      ('timed', '45', '3 sets x 45 sec'), ('cardio', '10', '3 sets x 10 min'), ('timed', '30-60 sec', '3 sets x 30-60 sec'), ('weight_reps', '8-12', '3 sets x 8-12 reps'),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: ExerciseCard(name: 'X', loggingType: type, reps: reps, restSeconds: 60))));
+      expect(find.text('$line · 60s rest'), findsOneWidget);
+    }
   });
 
   testWidgets('both cards name the own row the swap writes, not its community copy',
@@ -203,6 +213,82 @@ void main() {
     expect(find.textContaining('\u2192 L_nameless'), findsOneWidget);
     expect(find.textContaining('Not in your exercise library'), findsNothing);
 
+    await tester.runAsync(() => tearDownHiveForTests(dir));
+  });
+
+  // OI-759: the card says what will be stored: seconds of a hold, minutes of a
+  // cardio exercise, reps for the rest even when seconds came with them.
+  testWidgets('the template card shows the time a hold is planned for', (tester) async {
+    final dir = (await tester.runAsync(() async {
+      final d = await _seed();
+      for (final (id, name, type) in [('L_p', 'Plank', 'timed'), ('L_r', 'Rowing Machine', 'cardio'), ('L_c', 'Curl', 'weight_reps')]) {
+        await HiveService.instance.exerciseBox.put(id, <String, dynamic>{'id': id, 'name': name, 'logging_type': type});
+      }
+      return d;
+    }))!;
+    Map<String, dynamic> ex(String name, {String? reps, int? secs}) =>
+        {'exerciseId': name, 'exerciseName': name, 'sets': 3, 'reps': ?reps, 'durationSeconds': ?secs};
+    await _pump(
+        tester,
+        CustomTemplateDiff(
+            intent: ToolIntent(
+          id: 'tpl',
+          type: 'create_custom_template',
+          payload: {
+            'name': 'Mix',
+            'days': [
+              {
+                'dayName': 'A',
+                'exercises': [
+                  ex('Plank', reps: '10', secs: 45), ex('Rowing Machine', secs: 90), ex('Curl', reps: '12', secs: 40),
+                  ex('Nobody Knows', secs: 20), ex('Curl'),
+                ],
+              },
+            ],
+          },
+          confirmationClass: ConfirmationClass.destructive,
+          previewSummary: 'Mix',
+          createdAt: DateTime.now(),
+        )));
+    for (final line in ['3 \u00d7 45s', '3 \u00d7 2 min', '3 \u00d7 12', '3 \u00d7 20s', '3 sets']) {
+      expect(find.textContaining(line, findRichText: true), findsOneWidget, reason: line);
+    }
+    await tester.runAsync(() => tearDownHiveForTests(dir));
+  });
+
+  testWidgets('a hold or run named another way: the card has the type the save will take, also after a new intent', (tester) async {
+    final dir = (await tester.runAsync(() async {
+      final d = await _seed();
+      for (final (id, name, type) in [('L_p', 'Plank', 'timed'), ('L_r', 'Rowing Machine', 'cardio')]) {
+        await HiveService.instance.exerciseBox.put(id, <String, dynamic>{'id': id, 'name': name, 'logging_type': type});
+      }
+      return d;
+    }))!;
+    ToolIntent intent(String id, int secs) => ToolIntent(
+          id: 'tpl$secs',
+          type: 'create_custom_template',
+          payload: {
+            'name': 'Mix',
+            'days': [
+              {'dayName': 'A', 'exercises': [{'exerciseId': id, 'exerciseName': 'My warm-up', 'sets': 3, 'durationSeconds': secs}]},
+            ],
+          },
+          confirmationClass: ConfirmationClass.destructive,
+          previewSummary: 'Mix',
+          createdAt: DateTime.now(),
+        );
+    await _pump(tester, CustomTemplateDiff(intent: intent('L_p', 50)));
+    expect(find.textContaining('My warm-up', findRichText: true), findsOneWidget);
+    expect(find.textContaining('3 \u00d7 50s', findRichText: true), findsOneWidget);
+    // A run after a hold: with the answers of the first card it would show 100 seconds.
+    await _pump(tester, CustomTemplateDiff(intent: intent('L_r', 100)));
+    expect(find.textContaining('3 \u00d7 2 min', findRichText: true), findsOneWidget);
+    // One name, two exercises: each has its own type.
+    final both = intent('L_p', 40);
+    (((both.payload['days'] as List).first as Map)['exercises'] as List).add({'exerciseId': 'L_r', 'exerciseName': 'My warm-up', 'sets': 3, 'durationSeconds': 480});
+    await _pump(tester, CustomTemplateDiff(intent: both));
+    expect(find.textContaining('3 \u00d7 40s', findRichText: true), findsOneWidget);
+    expect(find.textContaining('3 \u00d7 8 min', findRichText: true), findsOneWidget);
     await tester.runAsync(() => tearDownHiveForTests(dir));
   });
 

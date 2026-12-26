@@ -26,7 +26,7 @@ const schema = z.object({
     "Seconds per set, for a timed hold or a cardio session. A walk, run or ride is ONE set: sets 1, weightKg 0, no reps.",
   ),
   distanceKm: z.number().nonnegative().optional().describe(
-    "Kilometres per set, for a walk, run or ride. Omit when there is none.",
+    "Kilometres per set, for a walk, run, ride or carry (40 metres is 0.04). Omit when there is none.",
   ),
   sets: z.number().int().min(1).describe(
     "Number of sets completed at this weight × reps.",

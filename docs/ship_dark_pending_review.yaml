@@ -223,7 +223,7 @@ resolved:
     branch: flip-coach-reads-log
     build_commit: 4067ed195
     build_date: 2026-12-24
-    flip_reviewed: false
+    flip_reviewed: true
     flip_commit: null
     flip_review_record: docs/plan-reviews/flip-coach-reads-log.md
     note: >
