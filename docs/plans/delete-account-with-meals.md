@@ -81,6 +81,8 @@ FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('
 5. The question again: both md5 of the right column, everything else as kept in step 3. **Otherwise the way back.** Then the three test accounts of 2026-12-25 that were refused (their names and sign-ins are not in the repository). The first one, over the app's own interface: a food added raises the meal's revision by one, a meal taken away leaves its marker; it logs a meal again, so that it still is an account with meals, and deletes itself through the app's function: 200, no row left. **A refusal: stop**; the other two are not tried, for every try erases files and counts against the five an hour (OI-753). Then the second and the third.
 6. Same commit: the migration, `backups/applied_migrations.json` (its `cloud_version` read with `list_migrations`), the draft deleted, the migration's row in `docs/sot_registry.yaml` (concept `nutrition_slot_sync`), the diagnosis `fixed`, OI-752 closed. `supabase/local/live_structure.sql` stays: the local database applies this migration after it.
 
+**Done** 2026-12-26, 06:55 IST, after the founder's "Ok": migration 225. Live since 2026-12-26 06:55 IST (migration 225): a meal deleted over the interface left its marker, then three test accounts with meals deleted themselves, 200 each, no row left. Their meals held no single foods, and the one food added by hand was refused for a wrong column name in the script, so the trigger on the foods is proven on the throwaway stack only (the same text, by md5).
+
 **Way back:** the text at the end of the file. It brings the fault back and nothing else; only on the founder's word.
 
 ## 6. What this does not do

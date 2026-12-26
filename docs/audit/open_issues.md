@@ -8048,17 +8048,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: one count for the field and the rule, on both sides (`custom_exercise_rules.dart`, `_shared/custom_name_rules.ts`, their fixture): the characters a person sees, with a bound on the units far above it. Check the cloud columns first: they are `text`.
 - **Tier**: M
 
-## OI-752 — An account with logged meals cannot be deleted: the database refuses it since migration 181
-
-- **Status**: OPEN
-- **Blocked on**: the founder's go for the live apply of the small database change (branch `delete-account-with-meals`)
-- **Verified**: 2026-12-25, live, with four test accounts deleting themselves through the app's own function: the one without a meal is gone, the three with meals got 500 `auth_delete_failed`; the database log says `42501 permission denied for table users`, raised in `nutrition_logs_tombstone_trg()`. Rebuilt on a throwaway database with the real sign-in service. 27 of 67 live accounts have a meal
-- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `delete-account-with-meals`
-- **Found**: the clean-up after the live check of `weekly-report` v66
-- **What happens**: "Delete account" answers with a general error, every time, for whoever ever logged a meal. Nothing of the database's data goes, and the account stays. What the function did before that step is done: OI-753.
-- **Cause and fix**: `docs/diagnoses/2026-12-25-account-with-meals-cannot-be-deleted-c752d4.md`, plan `docs/plans/delete-account-with-meals.md`
-- **Tier**: L (schema)
-
 ## OI-753 — A refused account deletion has already erased the user's files, and nobody hears of it
 
 - **Status**: OPEN

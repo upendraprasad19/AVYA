@@ -3,7 +3,7 @@ bug_id: c752d4
 date: 2026-12-25
 batch: delete-account-with-meals
 tier: l_fix
-status: fixed_in_code
+status: fixed
 blast_radius: platform
 symptom: >
   "Delete account" fails for every account that has ever logged a meal: the app shows its general error, delete-account answers 500 auth_delete_failed, the account stays. An account without a meal is deleted.
@@ -37,16 +37,16 @@ regression_test_planned: >
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "delete_account_screen.dart shows a general error for the 500 and changes nothing locally; no app code is changed. That it reports nothing is OI-753." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "server only; the app clears its boxes after a success alone." }
-  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "two function bodies, proven on Postgres 17.6 with the live structure and GoTrue v2.195.0; live apply after the founder's go." }
-  - { tier: 4, name: postgres_data, status: verified, evidence: "live 2026-12-25: 27 of 67 accounts have a meal; three refused test accounts still stand and are deleted after the apply." }
-  - { tier: 5, name: migrations_applied, status: verified, evidence: "live holds 181 as the repository does (the deployed function's text named the failing line)." }
+  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "two function bodies, proven on Postgres 17.6 with the live structure and GoTrue v2.195.0; live since migration 225 (2026-12-26), both bodies read back by md5." }
+  - { tier: 4, name: postgres_data, status: verified, evidence: "live 2026-12-25: 27 of 67 accounts have a meal; the three refused test accounts deleted themselves after the apply, no row left." }
+  - { tier: 5, name: migrations_applied, status: verified, evidence: "live holds 225, its stored text equal to the file (md5)." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: verified, evidence: "delete-account is unchanged; its order of steps is OI-753." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "no job deletes a user." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "unchanged; both functions keep the caller's rights." }
   - { tier: 9, name: storage, status: verified, evidence: "a refused deletion has already erased the user's files: OI-753." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "none." }
   - { tier: 11, name: external_services, status: verified, evidence: "the sign-in service itself, in the version live runs, is part of the check." }
-  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "live before: 200 without a meal, 500 with one; the same two answers rebuilt on the throwaway stack, 200 for both with the fix." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "live before: 200 without a meal, 500 with one; the same two answers rebuilt on the throwaway stack, 200 for both with the fix; live after it: 200 for three accounts with meals." }
 impact_analysis: >
   Everybody who logged a meal, from 23 November 2026 to the live apply, and only in the moment they want to leave. No data of anybody else was touched. Every account is a test account, the app is in no store.
 ---
@@ -60,3 +60,5 @@ The front matter holds the facts, `docs/plans/delete-account-with-meals.md` the 
 **Why nothing had shown it.** The migration was checked as the owner of the database, who may read and write everything. The one step that would have found it, a throwaway user deleted through the sign-in service, stood in the check's file as a step "by hand", and nobody wrote down that it was done. The guard for the cascade had a comment that sounded right and was never true.
 
 **Breaks, each applied alone on the throwaway stack, checked to have applied, and put back:** the live text; each half of the fix alone; each guard for everybody; each guard for all but the app; the question about a missing user gone; a new table that refuses by a link to the user, and by a link to a template; a trigger that asks for a column which may stay empty; a table in another schema; a trigger on a session of the sign-in service; one for a column that is empty; one for an optional link that is set; a table that goes on naming the user; a partitioned table that refuses; a column that names a user without a link, as an id and as text. Nineteen, all red. Four tables stop the check with what to do: one that takes one row for all users, a closed list of values, no primary key, a link of the user's over two columns. Ten harmless new ones stay green: a parent with a text key, two links that need a person, two people who must differ, a row that stays without a name, a child of such a row, a parent that stays by one link and goes by another, a needed link to an empty list, names that need quotes, a partitioned table, a link over two columns far from any user. The thirty-fourth is the unbroken structure. Ten more in a copy, of the check's own end, of its look at the addresses and of the step that calls it: each makes a test red.
+
+**Live.** Live since 2026-12-26 06:55 IST (migration 225): a meal deleted over the interface left its marker, then three test accounts with meals deleted themselves, 200 each, no row left. Their meals held no single foods, and the one food added by hand was refused for a wrong column name in the script, so the trigger on the foods is proven on the throwaway stack only (the same text, by md5).
