@@ -291,34 +291,43 @@ void main() {
           ['Lift A', 'Lift B', 'Lift C', 'Lift D', 'Lift E']);
     });
 
-    test('OI-761: kilos and reps of one name: each its unit, one count a day, '
-        'and no day is judged across units', () async {
-      Map<String, dynamic> reps(String day, int n) => {
-            ..._weighted('Dips', day, 0, storedPr: false, reps: n),
-            'logging_type': 'bodyweight_reps',
-          };
-      await _put('exlog_2026-11-20_a',
-          _weighted('Dips', '2026-11-20', 10, storedPr: false));
-      await _put('exlog_2026-11-22_a',
-          _weighted('Dips', '2026-11-22', 12, storedPr: false));
-      await _put('exlog_2026-11-22_b', reps('2026-11-22', 14));
-      final s = _b.buildAiContext()['pr_timeline_summary'] as Map;
-      expect(s['total_prs'], 2, reason: 'two marks of one day count once');
-      expect(BadgeService.countBeatenPrs(WorkoutReadService.keyedExlogRows(
-          HiveService.instance.workoutBox)), 1);
-      expect([
-        for (final r in _b.ruleExerciseHistoryForTest('dips'))
-          (r['date'], r['text'], r['is_pr'])
-      ], [
-        ('2026-11-22', '12 kg', true),
-        ('2026-11-20', '10 kg', true),
-      ], reason: '14 reps are not more than 12 kg');
-      await _put('exlog_2026-11-24_a', reps('2026-11-24', 20));
-      await _put('exlog_2026-11-24_b', reps('2026-11-24', 25));
-      final last = _b.buildAiContext()['pr_timeline_summary'] as Map;
-      expect(((last['recent_prs'] as List).single as Map)['text'], '25 reps');
-      expect(_b.ruleExerciseHistoryForTest('dips').first['text'], '25 reps');
-    });
+    for (final (kg, reps) in [('a', 'b'), ('b', 'a')]) {
+      test('OI-761: kilos (row $kg) and reps (row $reps) of one name: one count '
+          'a day, and the coach names what the PR list does', () async {
+        Map<String, dynamic> repsRow(String day, int n) => {
+              ..._weighted('Dips', day, 0, storedPr: false, reps: n),
+              'logging_type': 'bodyweight_reps',
+            };
+        await _put('exlog_2026-11-20_$kg',
+            _weighted('Dips', '2026-11-20', 10, storedPr: false));
+        await _put('exlog_2026-11-21_$reps', repsRow('2026-11-21', 11));
+        await _put('exlog_2026-11-22_$kg',
+            _weighted('Dips', '2026-11-22', 12, storedPr: false));
+        await _put('exlog_2026-11-22_$reps', repsRow('2026-11-22', 14));
+        final s = _b.buildAiContext()['pr_timeline_summary'] as Map;
+        expect(s['total_prs'], 3, reason: 'two marks of one day count once');
+        expect(BadgeService.countBeatenPrs(WorkoutReadService.keyedExlogRows(
+            HiveService.instance.workoutBox)), 1,
+            reason: 'both raised their own record, on one day');
+        expect(WorkoutRepository.instance.loadAllExercisePRs().single
+            .formattedValue, '12 kg');
+        expect(((s['recent_prs'] as List).single as Map)['text'], '12 kg');
+        expect([
+          for (final r in _b.ruleExerciseHistoryForTest('dips'))
+            (r['date'], r['text'], r['is_pr'])
+        ], [
+          ('2026-11-22', '12 kg', true),
+          ('2026-11-21', '11 reps', true),
+          ('2026-11-20', '10 kg', true),
+        ], reason: '14 reps are not more than 12 kg');
+        await _put('exlog_2026-11-24_a', repsRow('2026-11-24', 20));
+        await _put('exlog_2026-11-24_b', repsRow('2026-11-24', 25));
+        final last = _b.buildAiContext()['pr_timeline_summary'] as Map;
+        expect(((last['recent_prs'] as List).single as Map)['text'], '25 reps');
+        expect(
+            _b.ruleExerciseHistoryForTest('dips').first['text'], '25 reps');
+      });
+    }
 
     test('ON: per name the newest flagged day (an older PR day loses)',
         () async {

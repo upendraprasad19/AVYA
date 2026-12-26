@@ -21,7 +21,7 @@ The same happens by turns to a name the app does not know (told to the coach in 
 
 ## 3. The change
 
-1. **A mark compares within a unit.** A row is a record when it beats the earlier rows in ITS unit (`prFlagsOf`). A mark never depends on what is logged later in another unit: receipts, the PR count and the cloud's `is_pr` stay as they were. (Cardio keeps its own rule: the first km turn all its rows to km, OI-389.)
+1. **A mark compares within a unit.** A row is a record when it beats the earlier rows in ITS unit (`prFlagsOf`). A mark never depends on what is logged later in another unit: a later change of the type takes no receipt, no count and no `is_pr` back. (Cardio keeps its own rule: the first km turn all its rows to km, OI-389.)
 2. **The PR list and the chart show one unit per exercise: that of its latest dated row with a value** (`exercisePrUnitOf`, `exercisePrRowsOf`). Two units on that day, or only rows without a day: the first by name, so the order of the rows never decides.
 3. The server's port: each log keeps its own value and unit; the best of a list is in its latest unit (`bestOf` through `prUnitOf`).
 4. The coach's history tool counts a rise in weight only between sessions with a load, and both tools tell the coach when the sessions are in different units (`mixedUnitsNote`).

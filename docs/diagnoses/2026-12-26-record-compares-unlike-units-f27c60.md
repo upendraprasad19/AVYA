@@ -13,7 +13,7 @@ writers:
   - { file: lib/core/services/workout_write_service.dart, method: "logExercise: a row with its logging_type and sets", line: 147 }
 readers:
   - { file: lib/features/train/repositories/workout_repository.dart, method_or_widget: "loadAllExercisePRs", line: 1035 }
-  - { file: lib/features/train/services/exercise_pr_flags.dart, method_or_widget: "_PrFlagsRun.flagGroupSteps", line: 244 }
+  - { file: lib/features/train/services/exercise_pr_flags.dart, method_or_widget: "_PrFlagsRun.flagGroupSteps", line: 254 }
   - { file: supabase/functions/_shared/pr_value.ts, method_or_widget: "valueLogs, bestOf", line: 308 }
 hive_key_prefix: exlog_
 hive_key_formula: "unchanged"
@@ -62,3 +62,5 @@ Server, in a copy (`pr_value_test.ts` and the tests of both coach tools): 15. Si
 App, on GitHub, each alone (runs 51930734338 and 51932172034 list them): 17 (the rule of the listed unit, the list and the chart, one ladder for all units, only the first unit, a malformed row, the finish line without its unit). Each reddened at least one of the six test files.
 
 After the second plan review: 3 on the server (the best weight over every session, the note over all history, the note naming the first unit) and 7 in the app (the count per unit, per name, of rows without a mark, of marks that raised nothing; the day of the coach's history across units), each caught.
+
+After the code review: 5 in the app (the coach's recent record and day history by the order of the rows or by the last unit, the badge count per mark), each caught.
