@@ -362,19 +362,17 @@ class WorkoutScheduleReadService {
       }
     }
 
-    // OI-769: a sign-up that failed after its plan was written, tried again later in the week, may have left sessions
-    // before the start. Nobody missed them.
+    // OI-769: a sign-up that failed after its plan was written, tried again later, leaves the first try's days before
+    // the start. Nobody missed them, and they are no phase behind this one. (The writer leaves a trained day alone.)
     if (joinedOn != null) {
-      for (var i = 1; i <= 7; i++) {
-        final date = DateTime(monday.year, monday.month, monday.day - i);
-        final left = getScheduleRowForDate(date);
-        if (left?['workout_day_index'] is int && left?['status'] == 'planned') {
-          await WorkoutWriteService.instance.upsertScheduled(
-            date: date,
-            entry: _joinedLaterRow(date, phase),
-            source: WriteSource.planGenerator,
-          );
-        }
+      for (final (date, left) in _scheduleRowsBefore(monday)) {
+        final ofThePlan = left['workout_day_index'] is int || left['type'] == 'rest';
+        if (!ofThePlan || left['reason'] == 'pre_onboarding') continue;
+        await WorkoutWriteService.instance.upsertScheduled(
+          date: date,
+          entry: _joinedLaterRow(date, phase),
+          source: WriteSource.planGenerator,
+        );
       }
     }
 
@@ -1957,6 +1955,8 @@ class WorkoutScheduleReadService {
   List<PastPhaseBlock> pastPhaseBlocks() {
     final start = getPlanStartDate();
     final rows = _scheduleRowsBefore(start);
+    // Days before the user joined, all of them: a sign-up tried again (OI-769).
+    if (rows.every((r) => r.$2['reason'] == 'pre_onboarding')) return const [];
     if (start != null) {
       final weekBefore = DateTime(start.year, start.month, start.day - 7);
       if (rows.every((r) => !r.$1.isBefore(weekBefore))) return const [];

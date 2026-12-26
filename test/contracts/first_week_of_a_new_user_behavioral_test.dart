@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/phase_progress_reconciler.dart';
+import 'package:icanbefitter/core/services/plan_integrity_reconciler.dart';
 import 'package:icanbefitter/core/services/template_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
@@ -202,6 +203,71 @@ void main() {
     }
     expect(strip(), isNot(contains(CalendarDayStatus.missed)));
     expect(service.pastPhaseBlocks(), isEmpty);
+  });
+
+  test('tried again two weeks later: the first try is no phase and nothing missed', () async {
+    await join(7);
+    await join(21);
+    expect(service.getPlanStartDate(), july(19));
+    for (var d = 5; d < 19; d++) {
+      expect(row(d)!['reason'], 'pre_onboarding', reason: '$d');
+    }
+    expect(service.pastPhaseBlocks(), isEmpty);
+    // A day that was trained stays what it is, and so does one of a template.
+    final box = HiveService.instance.workoutBox;
+    await box.put('schedule_2032-07-07', {...box.get('schedule_2032-07-07') as Map, 'status': 'completed', 'reason': null});
+    await box.put('schedule_2032-07-08',
+        {'date': '2032-07-08', 'type': 'workout', 'workout_name': 'Mine', 'status': 'planned', 'template_id': 't'});
+    await join(21);
+    expect(row(7)!['status'], 'completed');
+    expect(row(8)!['workout_name'], 'Mine');
+  });
+
+  test('a second phone takes the days before the user joined from the first', () async {
+    await join(7);
+    final box = HiveService.instance.workoutBox;
+    final keys = [for (var d = 5; d < 12; d++) 'schedule_2032-07-${'$d'.padLeft(2, '0')}'];
+    final cloud = {for (final k in keys) k: Map<String, dynamic>.from(box.get(k) as Map)};
+    // The sign-in on the second phone writes the plan anew, from the start of the phase.
+    await box.deleteAll(keys);
+    await WorkoutScheduleService.instance.generateAndSchedule(
+        goal: 'lose_fat', equipment: 'basic_gym', daysPerWeek: 3, startDate: july(5));
+    expect(strip().first, CalendarDayStatus.missed, reason: 'what it knows by itself');
+    await PlanIntegrityReconciler.mergeScheduleBundleIntoHive(cloud);
+    expect(strip(), isNot(contains(CalendarDayStatus.missed)));
+    expect(row(5)!['reason'], 'pre_onboarding');
+    expect(row(7)!['status'], 'planned');
+
+    // What the user did or put there themselves stays.
+    final before = cloud['schedule_2032-07-05']!;
+    final session = {'date': '2032-07-05', 'type': 'workout', 'exercises': [{'exercise_name': 'Squat'}]};
+    for (final own in [
+      {...session, 'status': 'completed', 'workout_day_index': 0},
+      {...session, 'status': 'planned', 'workout_day_index': 0, 'is_swapped': true},
+      {...session, 'status': 'planned', 'template_id': 't'},
+    ]) {
+      expect(PlanIntegrityReconciler.mergeScheduleEntry(own, before)['exercises'], isNotEmpty, reason: '$own');
+    }
+  });
+
+  test('the next session is found up to two weeks ahead', () async {
+    await join(5);
+    final box = HiveService.instance.workoutBox;
+    for (var d = 5; d < 19; d++) {
+      final k = 'schedule_2032-07-${'$d'.padLeft(2, '0')}';
+      await box.put(k, {...box.get(k) as Map, 'type': 'rest', 'status': 'rest'});
+    }
+    expect(service.nextPlannedSession()?.date, july(19));
+  });
+
+  test('a week without days does not start later', () {
+    expect(const CurrentPlanData(weeks: [[]]).startsLater, isFalse);
+  });
+
+  test('next Monday, asked on a Monday, is the one after', () {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    expect(c.read(onboardingProvider.notifier).resolveStartDate({'start_date': 'next_monday'}, july(5)), july(12));
   });
 
   test('a session that was moved out of week 1 has no stand-in: the repeat fills that day fresh, as before', () async {

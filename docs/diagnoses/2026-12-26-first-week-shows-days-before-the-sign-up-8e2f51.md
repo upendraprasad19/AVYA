@@ -13,6 +13,7 @@ writers:
   - { file: lib/features/onboarding/providers/onboarding_provider.dart, method: "OnboardingNotifier.resolveStartDate", line: 275 }
   - { file: lib/core/services/workout_schedule_read_service.dart, method: "generateAndSchedule", line: 179 }
   - { file: lib/core/services/workout_schedule_read_service.dart, method: "firstPlanStart", line: 2505 }
+  - { file: lib/core/services/plan_integrity_reconciler.dart, method: "mergeScheduleEntry (a second phone)", line: 104 }
 readers:
   - { file: lib/core/utils/calendar_day_status.dart, method_or_widget: "calendarDayStatusOf (the week strip)", line: 43 }
   - { file: lib/core/utils/schedule_day_eligibility.dart, method_or_widget: "classifyScheduleDay (completion rate, streak, coach)", line: 41 }
@@ -21,8 +22,8 @@ hive_key_prefix: "workoutBox schedule_, userBox plan_start_date"
 hive_key_formula: "schedule_${formatDateKey(date)}"
 sync_methods: [syncWorkoutData]
 restore_methods: [_restoreScheduleWeeks]
-cloud_table: scheduled_workouts
-cloud_columns: [scheduled_date, status]
+cloud_table: user_schedule_weeks
+cloud_columns: [week_start, days]
 contract_test_path: test/contracts/first_week_of_a_new_user_behavioral_test.dart
 related_bugs: []
 recurrence: >
@@ -116,3 +117,18 @@ Fourteen more after the second plan review (three test files, 27 tests; all gree
 | the rest sheet opens before the plan | 1 |
 | the rest sheet never opens | 1 |
 | the next session at most two days ahead | 1 |
+
+Ten after the code review (one test file, 21 tests; all green without a break). The one that stayed green was a condition the writer already keeps; it is gone.
+
+| Broken | Tests red |
+|---|---|
+| the second phone keeps its own session | 1 |
+| a completed or template day given up | 1 |
+| a swapped day given up | 1 |
+| the cleanup reaches seven days | 1 |
+| the cleanup names trained days itself | 0 |
+| the cleanup takes a day of a template | 1 |
+| "Joined later" days count as a phase | 1 |
+| the next session one week ahead only | 1 |
+| an empty week starts later | 1 |
+| next Monday, asked on a Monday, is today | 1 |
