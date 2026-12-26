@@ -46,8 +46,9 @@ void main() {
 
     test('delete_account_screen decodes a 401 to a distinct session-expired message',
         () {
+      // The cases moved there with OI-753; account_deletion_test.dart runs them.
       final src = _strip(File(
-              'lib/features/profile/screens/delete_account_screen.dart')
+              'lib/features/profile/services/account_deletion.dart')
           .readAsStringSync());
       expect(src.contains('e.status == 401'), isTrue,
           reason: 'a stale-token 401 must be decoded, not lumped into generic');

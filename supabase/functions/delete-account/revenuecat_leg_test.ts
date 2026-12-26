@@ -180,7 +180,7 @@ Deno.test("index.ts: the leg runs after the Razorpay leg, reads non-refunded Pla
   const razor = src.indexOf("razorpayStatus = `cancel_failed:");
   const leg = src.indexOf("const play = await cancelPlayRows(userId, playDeps);");
   const authDel = src.indexOf("admin.auth.admin.deleteUser(userId)");
-  const authFail = src.indexOf('return jsonError(500, "auth_delete_failed", requestId);');
+  const authFail = src.indexOf('return jsonError(500, refused ? "auth_delete_failed" : "internal_error", requestId);');
   const custDel = src.indexOf("if (play.deleteCustomer) { try { const customer = await deletePlayCustomer(userId, playDeps);");
   // cancels before the auth delete; the customer DELETE only after it succeeded (never before: a cancel's webhook
   // would re-create the customer while the users row exists).

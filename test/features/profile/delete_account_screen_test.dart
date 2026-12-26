@@ -189,64 +189,33 @@ void main() {
     });
 
     // ── Error code handling ───────────────────────────────────────────────
-    test('Handles razorpay_cancel_failed error code', () {
-      expect(
-        src,
-        contains('razorpay_cancel_failed'),
-        reason: 'Must surface Razorpay cancel failure with support contact copy',
-      );
-    });
-
-    test('Handles confirmation_token_mismatch error code', () {
-      expect(
-        src,
-        contains('confirmation_token_mismatch'),
-      );
-    });
-
-    test('Support email present in error copy', () {
-      // A7 (diagnose a1e6f2, 2026-09-21) moved the canonical support address
-      // from support@icanbefitter.com (unmonitored) to the founder's real
-      // inbox — this pre-existing assertion was never swept when that fix
-      // landed, so it kept pinning the old, now-wrong address.
-      expect(src, contains('upendra@icanbefitter.com'));
-    });
-
-    // ── 429 rate-limit handling (OI-162 slice 4, f2c8d5) ─────────────────
-    // The delete-account rate limit (5/hour, consume_quota) was structurally
-    // inert before this batch, so a 429 branch was previously unreachable —
-    // Hermes L29 F1. Membership alone ("rate_limited" appears somewhere) is
-    // not enough (see feedback_mistake_guard_without_its_mirror.md #26):
-    // pin that the STATUS-429 CHECK itself leads to the rate_limited code,
-    // not that the string exists anywhere in the file.
-    test('FunctionException status 429 maps to rate_limited, not a sibling branch', () {
-      final checkIdx = src.indexOf('e.status == 429');
-      expect(checkIdx, isNot(-1),
-          reason: 'catch block must check FunctionException.status == 429');
-      final nextBranchIdx = src.indexOf("msg.contains('razorpay_cancel_failed')");
-      expect(nextBranchIdx, greaterThan(checkIdx),
-          reason: 'razorpay_cancel_failed branch must come after the 429 check');
-      final window = src.substring(checkIdx, nextBranchIdx);
-      expect(
-        window,
-        contains("_showError('rate_limited')"),
-        reason: 'the 429 status check must lead to _showError(\'rate_limited\'), '
-            'not fall through to a sibling branch',
-      );
-    });
-
-    test('rate_limited switch case has its own distinct message', () {
-      expect(src, contains("case 'rate_limited':"));
-      final caseIdx = src.indexOf("case 'rate_limited':");
-      final defaultIdx = src.indexOf('default:');
-      expect(defaultIdx, greaterThan(caseIdx));
-      final window = src.substring(caseIdx, defaultIdx);
-      expect(
-        window,
-        isNot(contains("Couldn't delete account. Try again or contact support.")),
-        reason: 'rate_limited must not silently reuse the generic message — '
-            'a transient rate-limit reads as a hard failure otherwise',
-      );
+    // The cases, their sentences and the course itself are run in
+    // account_deletion_test.dart since OI-753 (the 429 case of OI-162 slice 4
+    // and the 401 case with them); here is what the screen hands in.
+    test('the screen hands in the real server, sign-in service and device, and follows the answer (source)', () {
+      final flat = src.replaceAll(RegExp(r'//.*'), '').replaceAll(RegExp(r'\s+'), ' ');
+      final order = [
+        for (final s in [
+          'final messenger = ScaffoldMessenger.of(context);',
+          'askServer: () => invokeDeleteFunction(token),',
+          'askWhoIAm: () => SupabaseService.instance.client.auth.getUser(),',
+          'release: [ () async => SyncService.instance.cancelDelayedPushes(),',
+          'await releaseDeviceSessionIdentity();',
+          'clearDevice: () async {',
+          r"if (left.hasFailures) throw StateError('$left');",
+          'await SupabaseService.instance.client.auth .signOut(scope: SignOutScope.global);',
+          'ErrorTelemetry.recordNonFatal(e, st, reason: reason)',
+          "if (code == null || code == 'cleanup') { context.go('/sign-in'); } else { setState(() => _loading = false); }",
+          'if (code != null && messenger.mounted) _showError(messenger, code);',
+          'Text(deleteAccountErrorText(code), style: AppTypography.body)',
+          'Duration(seconds: deletionSettledByUser.contains(code) ? 4 : 10)',
+        ])
+          () {
+            expect(s.allMatches(flat), hasLength(1), reason: s);
+            return flat.indexOf(s);
+          }()
+      ];
+      expect(order, [...order]..sort());
     });
 
     // ── Hive + signOut on success ─────────────────────────────────────────

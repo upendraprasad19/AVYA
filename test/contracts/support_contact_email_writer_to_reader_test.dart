@@ -27,13 +27,13 @@ void main() {
           reason: 'profile screen must display $_canonical');
     });
 
-    test('delete-account cancel-failure message shows the canonical address',
+    test('the sentences of a failed account deletion show the canonical address',
         () {
       final content = _strip(
-          File('lib/features/profile/screens/delete_account_screen.dart')
+          File('lib/features/profile/services/account_deletion.dart')
               .readAsStringSync());
       expect(content.contains(_canonical), isTrue,
-          reason: 'delete-account screen must reference $_canonical');
+          reason: 'a refused deletion must reference $_canonical');
     });
 
     test('no stale support-email variant remains under lib/features/profile/',

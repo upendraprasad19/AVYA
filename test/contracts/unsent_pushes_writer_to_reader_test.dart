@@ -59,6 +59,6 @@ void main() {
     expect(_uses('SyncService.instance.flushWaiting('), {'train_provider.dart': 1, 'onboarding_provider.dart': 1});
     expect(_uses('SyncService.instance.flushPendingSyncs('), isEmpty);
     expect(_uses('_checkAndRollover(spread: true)'), {'day_rollover_service.dart': 1});
-    expect(_code('lib/features/profile/screens/delete_account_screen.dart'), contains('SyncService.instance.cancelDelayedPushes();'));
+    expect(_code('lib/features/profile/screens/delete_account_screen.dart'), contains('() async => SyncService.instance.cancelDelayedPushes(),'));
   });
 }
