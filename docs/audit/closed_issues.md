@@ -9122,6 +9122,19 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Tier**: L (schema)
 - **Outcome**: closed 2026-12-26: migration 225, live since 06:55 IST on the founder's go. a meal deleted over the interface left its marker, then three test accounts with meals deleted themselves, 200 each, no row left. Their meals held no single foods, and the one food added by hand was refused for a wrong column name in the script, so the trigger on the foods is proven on the throwaway stack only (the same text, by md5).
 
+## OI-755 — A chat message over 500 characters is never found again by its text, and an unkeyed turn gets a second cloud row
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code of `main` (not seen live)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
+- **Found**: the first plan review of `docs/plans/names-safe-to-send.md` (P2-1)
+- **What happens**: `ai-proxy/index.ts` stores a chat message whole (up to 5,000 characters). The phone looks its turn up in the cloud by the first 500 characters of the text and an exact comparison (`sync_coach.dart`, `_syncCoachInteractions` and `_lookupCoachTurnWindowRow`), so a longer message is never found that way, and the push that follows writes a second row for it (channel `in_app_orphan`).
+- **Who is hit**: only a turn whose cloud row carries no `client_key` (sent before OI-503, or with a key of another form). A turn with a key is found by the key, before the text is asked.
+- **Fix**: the 500 belongs to the text of a food entry, which the phone never looks up. Not simply the whole text in the comparison: it travels in the address of the request, and 5,000 Hindi characters make it some 45,000 long, which the server may refuse; then the turn would not go up at all. For a longer message, ask for the rows that begin with its first 500 characters and compare the whole on the phone. With a test of a longer message on both look-ups.
+- **Tier**: L (sync)
+- **Outcome**: closed 2026-12-26 on branch `long-chat-found-again` (diagnose `8d40ea`, plan `docs/plans/long-chat-found-again.md`): both look-ups ask through one reader; of a text over 500 characters the server gets the beginning as a `like` pattern, the phone compares the whole. App code only.
+
 ## OI-697 — Coach Log workout sheet: a planned cardio or distance exercise has no minutes or distance box, so it is logged by reps and kg
 
 - **Status**: CLOSED
