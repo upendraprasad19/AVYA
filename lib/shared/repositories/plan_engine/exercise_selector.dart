@@ -11,6 +11,7 @@ import 'same_movement.dart';
 import 'plan_engine_flags.dart';
 import 'thin_day_topup.dart';
 import 'training_history_analyzer.dart';
+import '../../../core/utils/injury_vocab.dart';
 
 /// Stage 2: the exercise picker. Every generation picks from the core lists ([pickV4] -> `_pickCoreList`, then the
 /// thin-day top-up [topUpDays]); a repeat phase pins the previous phase's names ([buildPinnedDays]). Unit 1B-F
@@ -1021,21 +1022,13 @@ class ExerciseSelector {
   }
 
   /// True when [ex]'s `injury_contraindications` intersects [injuries].
-  /// Mirrors the queryV4 injury match (exercise_repository.dart:288-294): exact
-  /// lowercase equality on canonical tokens. Callers pass an already-canonical
+  /// The rule is `InjuryVocab.isContraindicated`, as in queryV4. Callers pass an already-canonical
   /// injury list (InjuryVocab.normalize upstream).
   static bool _isContraindicated(
     Map<String, dynamic> ex,
     List<String> injuries,
   ) {
-    if (injuries.isEmpty) return false;
-    final contra = ex['injury_contraindications'];
-    if (contra is! List || contra.isEmpty) return false;
-    for (final injury in injuries) {
-      final inj = injury.toLowerCase();
-      if (contra.any((c) => c.toString().toLowerCase() == inj)) return true;
-    }
-    return false;
+    return InjuryVocab.isContraindicated(ex, injuries);
   }
 
   /// Build a PlannedExercise from an exercise map.

@@ -1,4 +1,5 @@
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
+import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/equipment_capability.dart';
@@ -6,6 +7,7 @@ import 'package:icanbefitter/shared/repositories/plan_engine/training_history_an
 
 import '../../../core/services/auto_appended_custom.dart' show isLibraryRow;
 import '../../../core/services/hive_service.dart';
+import '../../../shared/repositories/user_repository.dart';
 import '../../../core/services/swap_service.dart' show SwapService;
 
 /// One planned swap for a single date.
@@ -45,8 +47,8 @@ class InjuryPlan {
 /// Plans exercise swaps for a `modify_workout_for_injury` intent.
 ///
 /// Reads scheduled workouts (Hive workoutBox) + exercise library
-/// (Hive exerciseBox) to find safe substitutes that don't load the
-/// affected body part.
+/// (Hive exerciseBox). An exercise leaves the plan when it loads the affected
+/// body part or the library tags it unsafe for it; a substitute does neither.
 ///
 /// The APP picks the substitute here, so equipment is checked HERE and nowhere
 /// downstream: the swap write accepts any exercise a user asks for.
@@ -76,6 +78,15 @@ class InjurySwapPlanner {
       return InjuryPlan(swaps: swaps, unplaced: unplaced);
     }
     final capability = TrainingHistoryAnalyzer.resolveCapabilityFromProfile();
+    // The library's own injury tags, by the rule the plan is built with
+    // (OI-403): the part's token decides what leaves the plan, and a substitute
+    // is safe for the injuries already in the profile too.
+    final token = InjuryVocab.coachPartToken(bodyPart);
+    final injuries = {
+      ?token,
+      ...InjuryVocab.normalize(InjuryVocab.fromProfile(
+          UserRepository.instance.getProfile()?['injuries'])),
+    };
 
     for (var i = 0; i < daysAhead; i++) {
       final d = today.add(Duration(days: i));
@@ -105,62 +116,35 @@ class InjurySwapPlanner {
         final exName = (ex['exercise_name'] ?? exId).toString();
         if (exId.isEmpty) continue;
 
-        if (_exerciseHitsMuscles(ex, affectedMuscles)) {
-          // Enrich the exercise lookup with library data — schedule entries
-          // sometimes don't have primary_muscles populated. If the library
-          // entry exists and disagrees, trust the richer library data.
-          final libEntry = _resolveLibraryEntry(exId);
-          if (libEntry != null &&
-              !_exerciseHitsMuscles(libEntry, affectedMuscles)) {
-            continue;
-          }
-
-          final sub = _findSubstitute(
-            fromId: exId,
-            category: (ex['category'] ?? libEntry?['category'])?.toString(),
-            avoidMuscles: affectedMuscles,
-            takenNames: takenNames,
-            capability: capability,
-          );
-          if (sub != null) {
-            takenNames.add(exerciseNameKey(sub.name));
-            swaps.add(InjurySwap(
-              date: dateStr,
-              fromId: exId,
-              fromName: exName,
-              toId: sub.id,
-              toName: sub.name,
-            ));
-          } else {
-            unplaced.add(InjuryUnplaced(date: dateStr, exerciseName: exName));
-          }
-        } else {
-          // Schedule entry didn't have muscle data — check the library entry.
-          final libEntry = _resolveLibraryEntry(exId);
-          if (libEntry != null &&
-              _exerciseHitsMuscles(libEntry, affectedMuscles)) {
-            final sub = _findSubstitute(
-              fromId: exId,
-              category: libEntry['category']?.toString(),
-              avoidMuscles: affectedMuscles,
-              takenNames: takenNames,
-              capability: capability,
-            );
-            if (sub != null) {
-              takenNames.add(exerciseNameKey(sub.name));
-              swaps.add(InjurySwap(
-                date: dateStr,
-                fromId: exId,
-                fromName: exName,
-                toId: sub.id,
-                toName: sub.name,
-              ));
-            } else {
-              unplaced
-                  .add(InjuryUnplaced(date: dateStr, exerciseName: exName));
-            }
-          }
+        // The library row decides when there is one: a schedule entry can lack
+        // its muscles, and never carries the injury tags.
+        final libEntry = _resolveLibraryEntry(exId);
+        final judged = libEntry ?? ex;
+        if (!_exerciseHitsMuscles(judged, affectedMuscles) &&
+            !InjuryVocab.isContraindicated(judged, {?token})) {
+          continue;
         }
+
+        final sub = _findSubstitute(
+          fromId: exId,
+          category: (ex['category'] ?? libEntry?['category'])?.toString(),
+          avoidMuscles: affectedMuscles,
+          injuries: injuries,
+          takenNames: takenNames,
+          capability: capability,
+        );
+        if (sub == null) {
+          unplaced.add(InjuryUnplaced(date: dateStr, exerciseName: exName));
+          continue;
+        }
+        takenNames.add(exerciseNameKey(sub.name));
+        swaps.add(InjurySwap(
+          date: dateStr,
+          fromId: exId,
+          fromName: exName,
+          toId: sub.id,
+          toName: sub.name,
+        ));
       }
     }
     return InjuryPlan(swaps: swaps, unplaced: unplaced);
@@ -255,11 +239,13 @@ class InjurySwapPlanner {
   ///   - is NOT [fromId]
   ///   - matches [category] (if provided)
   ///   - does NOT load any of [avoidMuscles]
+  ///   - is not tagged unsafe for any of [injuries]
   ///   - the user's equipment covers ([capability]; null means no rule)
   ({String id, String name})? _findSubstitute({
     required String fromId,
     required String? category,
     required Set<String> avoidMuscles,
+    required Set<String> injuries,
     required Set<String> takenNames,
     required Set<String>? capability,
   }) {
@@ -278,6 +264,7 @@ class InjurySwapPlanner {
 
       // Skip if this candidate hits the affected muscles too.
       if (_exerciseHitsMuscles(row, avoidMuscles)) continue;
+      if (InjuryVocab.isContraindicated(row, injuries)) continue;
 
       if (capability != null) {
         // Judged on the row the swap would write, with the write's own lookup.

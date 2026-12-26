@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/utils/equipment_vocab.dart';
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/equipment_capability.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/same_movement.dart';
+import '../../core/utils/injury_vocab.dart';
 
 /// Queries the exerciseBox (seeded from bundled JSON).
 ///
@@ -497,15 +498,9 @@ class ExerciseRepository {
       }
 
       // 8. Injury exclusion
-      if (injuryLower != null) {
-        final contra = e['injury_contraindications'];
-        if (contra is List && contra.isNotEmpty) {
-          for (final injury in injuryLower) {
-            if (contra.any((c) => c.toString().toLowerCase() == injury)) {
-              return false;
-            }
-          }
-        }
+      if (injuryLower != null &&
+          InjuryVocab.isContraindicated(e, injuryLower)) {
+        return false;
       }
 
       return true;
