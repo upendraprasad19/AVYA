@@ -13,8 +13,8 @@ Execution mode: inline. Blast radius: account by paths (`lib/core/theme`, `pubsp
 
 - The files of the three families are in `assets/fonts/`, declared under `fonts:` in `pubspec.yaml`: DM Sans and Fraunces from 400 to 900, JetBrains Mono from 400 to 800 (it is not drawn heavier), Fraunces italic from 400 to 700 (no other italic was asked of Google; a DM Sans italic is slanted, as before). 21 files, 1.6 MB, the same files the package fetched, each checked by its checksum.
 - `typography.dart` names the family in a plain `TextStyle`. Sizes, weights, spacing and colours do not change.
-- The licence texts (SIL OFL 1.1) are assets and stand on the licence page.
-- `google_fonts` is a package of the tests only: about forty of them warm its cache first. The gate that kept DM Sans inside `typography.dart` now keeps the package out of `lib/`.
+- The licence texts (SIL OFL 1.1) are assets and stand on the licence page (`lib/core/theme/app_licences.dart`).
+- `google_fonts` is a package of the tests only: twenty-three test files name it (they warmed its cache; that does nothing now). The gate that kept DM Sans inside `typography.dart` now keeps the package out of `lib/`.
 
 - **Three texts on a phone 360 wide** (the width of most Android phones), seen in the web build with the real letters. Home's card broke a word: "RECOVER" and under it "Y"; `WardWholeWords` shrinks a title until its longest word fits, and never breaks one. "LOG HYDRATI…" shrinks to its button as "LOG FOOD" beside it does. A session's name in the week's list takes a second line ("FULL BODY + C…").
 
@@ -28,4 +28,4 @@ Execution mode: inline. Blast radius: account by paths (`lib/core/theme`, `pubsp
 
 ## 4. Tests
 
-`test/core/app_fonts_test.dart`: a file for each weight the app writes, each file is of the weight and slant the list says (read from the file), nothing undeclared, a licence each, and bold text measured wider than regular with the real files. `no_raw_google_fonts_test.dart`: a planted file fails the gate. `test/widgets/ward_whole_words_test.dart`: the three texts, and the new title inside an IntrinsicHeight and under a tap.
+`test/core/app_fonts_test.dart`: a file for each weight the app writes, each file is of the weight and slant the list says (read from the file), nothing undeclared, the licence page's own texts, the families of the theme's styles, and bold text measured wider than regular with the real files. `no_raw_google_fonts_test.dart`: a planted file fails the gate. `test/widgets/ward_whole_words_test.dart`: the three texts, and the new title inside an IntrinsicHeight, under a tap, on the line of its neighbour, centred, and at widths between whole numbers.

@@ -25,9 +25,11 @@ class _RenderWholeWords extends RenderProxyBox {
     return width / longest;
   }
 
-  /// A hair wider than needed: rounding must not break the word after all.
-  BoxConstraints _inner(BoxConstraints box, double scale) => BoxConstraints(
-      maxWidth: scale == 1 ? box.maxWidth : box.maxWidth / scale + 0.01);
+  /// A box of a fixed width stays one for the text, so that a centred title is
+  /// centred in it.
+  BoxConstraints _inner(BoxConstraints box, double scale) => scale == 1
+      ? BoxConstraints(minWidth: box.minWidth, maxWidth: box.maxWidth)
+      : BoxConstraints(maxWidth: box.maxWidth / scale);
 
   Size _sizeOf(BoxConstraints box, Size inner, double scale) => box
       .constrain(Size(math.min(inner.width * scale, box.maxWidth), inner.height * scale));
@@ -63,7 +65,7 @@ class _RenderWholeWords extends RenderProxyBox {
 
   double _heightAt(double width, double Function(double) ofChild) {
     final scale = _scaleFor(width);
-    return ofChild(scale == 1 ? width : width / scale + 0.01) * scale;
+    return ofChild(scale == 1 ? width : width / scale) * scale;
   }
 
   @override

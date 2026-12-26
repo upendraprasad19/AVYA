@@ -2,6 +2,7 @@
 // "RECOVER" and, under it, "Y" on a phone 360 wide (OI-773).
 library;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,6 +86,78 @@ void main() {
         closeTo(48 * 120 / 216, 0.1));
     await tester.tapAt(const Offset(110, 5));
     expect(taps, 1);
+  });
+
+  testWidgets('what is tapped is what is drawn', (tester) async {
+    // Two words of a shrunk text, each with its own tap: the second line is
+    // drawn at half its place.
+    final taps = <String>[];
+    TapGestureRecognizer on(String w) {
+      final r = TapGestureRecognizer()..onTap = () => taps.add(w);
+      addTearDown(r.dispose);
+      return r;
+    }
+
+    await _pump(
+        tester,
+        WardWholeWords(
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(text: 'ABCDEFGHIJ ', recognizer: on('first')),
+              TextSpan(text: 'KLMNOPQRST', recognizer: on('second')),
+            ]),
+            style: const TextStyle(fontSize: 24, height: 1, letterSpacing: 0),
+          ),
+        ));
+    // 240 wide in 120: each line is 12 high.
+    await tester.tapAt(const Offset(60, 6));
+    await tester.tapAt(const Offset(60, 18));
+    expect(taps, ['first', 'second']);
+  });
+
+  testWidgets('it stands on the line of the text beside it', (tester) async {
+    await _pump(
+        tester,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            SizedBox(width: 96, child: _title('RECOVERY')),
+            const Text('A', style: TextStyle(fontSize: 12, height: 1, letterSpacing: 0)),
+          ],
+        ));
+    // Half its size is the size of its neighbour: both begin at the same height.
+    expect(tester.getRect(find.text('RECOVERY')).top,
+        closeTo(tester.getRect(find.text('A')).top, 0.6));
+    // Before it is laid out, too.
+    final box = tester.renderObject<RenderBox>(find.byType(WardWholeWords));
+    double dry(double width) => box.getDryBaseline(
+        BoxConstraints(maxWidth: width), TextBaseline.alphabetic)!;
+    expect(dry(96), closeTo(dry(400) / 2, 0.1));
+  });
+
+  testWidgets('no width between two whole numbers breaks the word',
+      (tester) async {
+    // A size whose letters are no whole number wide either.
+    const word = WardWholeWords(
+        child: Text('RECOVERY',
+            maxLines: 2,
+            style: TextStyle(fontSize: 23.7, height: 1, letterSpacing: 0.13)));
+    for (var w = 60.0; w < 130; w += 0.37) {
+      await _pump(tester, word, width: w);
+      expect(_lines(tester, 'RECOVERY'), 1, reason: '$w');
+    }
+  });
+
+  testWidgets('a centred title is centred in a box of a fixed width',
+      (tester) async {
+    await _pump(
+        tester,
+        const WardWholeWords(
+            child: Text('HI',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 24, height: 1, letterSpacing: 0))));
+    expect(tester.getRect(find.text('HI')).width, 120);
   });
 
   testWidgets("Home's card on a phone 360 wide", (tester) async {

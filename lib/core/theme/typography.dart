@@ -13,6 +13,8 @@ import 'colors.dart';
 /// is fetched, a first start without a network looks right, and a weight set with
 /// `copyWith` is the real one. `google_fonts` gave each style a family of ONE
 /// weight, so `body.copyWith(fontWeight: w700)` was a regular letter smeared bold.
+/// JetBrains Mono is not drawn heavier than 800 (w900 shows as 800), and DM Sans
+/// has no italic file (it is slanted).
 ///
 /// Legacy field names (`displayXL`, `titleM`, etc.) are preserved and
 /// remapped onto the Wardroom scale so existing widgets inherit the new

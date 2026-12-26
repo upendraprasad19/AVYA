@@ -6,9 +6,12 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/theme/app_licences.dart';
+import 'package:icanbefitter/core/theme/app_theme.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:yaml/yaml.dart';
 
@@ -71,6 +74,22 @@ void main() {
       expect(upright,
           family == AppTypography.jetBrainsMono ? ({...used}..remove(900)) : used,
           reason: family);
+      // Only Fraunces has a drawn italic, in the weights a title takes.
+      expect({
+        for (final f in declared[family]!)
+          if (f.italic) f.weight,
+      }, family == AppTypography.fraunces ? {400, 500, 600, 700} : isEmpty,
+          reason: '$family italic');
+    }
+  });
+
+  test("the theme's own text styles name the app's families", () {
+    final t = AppTheme.dark.textTheme;
+    for (final s in [t.displayLarge, t.headlineMedium, t.titleLarge, t.titleMedium]) {
+      expect(s!.fontFamily, AppTypography.fraunces);
+    }
+    for (final s in [t.titleSmall, t.bodyLarge, t.bodyMedium, t.bodySmall, t.labelLarge, t.labelSmall]) {
+      expect(s!.fontFamily, AppTypography.dmSans);
     }
   });
 
@@ -95,17 +114,23 @@ void main() {
         for (final f in faces) f.asset,
       ...licences,
     });
-    final pubspec = File('pubspec.yaml').readAsStringSync();
-    final main = File('lib/main.dart').readAsStringSync();
-    expect(main, contains(r"'assets/fonts/OFL-$file.txt'"));
-    // The loop there names the family as the licence page shows it, and the file.
-    for (final row in const ["('DM Sans', 'DMSans')", "('Fraunces', 'Fraunces')", "('JetBrains Mono', 'JetBrainsMono')"]) {
-      expect(main, contains(row));
+  });
+
+  testWidgets('the licence page gets the text of each', (tester) async {
+    final entries =
+        (await tester.runAsync(() => appLicences().toList()))!;
+    String textOf(LicenseEntry e) =>
+        e.paragraphs.map((p) => p.text).join('\n');
+    expect([for (final e in entries) e.packages.single], [
+      'Exercise plate artwork',
+      for (final f in families) '$f (font)',
+    ]);
+    expect(textOf(entries.first), contains('CC BY-SA 4.0'));
+    for (final e in entries.skip(1)) {
+      expect(textOf(e), contains('SIL OPEN FONT LICENSE'), reason: e.packages.single);
     }
-    for (final l in licences) {
-      expect(File(l).readAsStringSync(), contains('SIL OPEN FONT LICENSE'));
-      expect(pubspec, contains('- $l'), reason: 'an asset, or the licence page is empty');
-    }
+    // Each its own: the copyright line names the family's project.
+    expect({for (final e in entries.skip(1)) textOf(e).split('\n').first}, hasLength(3));
   });
 
   testWidgets('a weight set with copyWith is the real one', (tester) async {

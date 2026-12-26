@@ -36,7 +36,7 @@ const StrutStyle kDictationStrut = StrutStyle(
 /// `preferredLineHeight * maxLines`). Measured, not `scale(14) * 1.4 * 6`: the
 /// engine rounds a line's height (19.6 lays out as 20), so the formula was
 /// 2.4dp short of the field (build finding, OI-348 Landing 3e T3c). The strut
-/// is forced, so the font (loaded late by google_fonts) does not change it.
+/// is forced, so the font does not change it.
 double dictationMaxHeight(BuildContext context) {
   final painter = TextPainter(
     text: const TextSpan(text: ' ', style: TextStyle(fontSize: 14)),

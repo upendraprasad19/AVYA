@@ -214,7 +214,7 @@ Full rows (incident, measurements, second-order traps): `docs/playbook/common-pi
 | `safe_commit.sh` was given a flag, and the flag became the message | `git log -1 --format=%s`; repair with `git reset --soft HEAD~1` |
 | Audit surveys report false findings | Read the cited file:line AND the live `information_schema` first |
 | `/tmp` is two different directories on Windows | Use the session scratchpad by absolute path |
-| A widget test that mocks `path_provider` makes GoogleFonts fail loudly | Open Hive lazily; the first test renders every font family |
+| A test that imports `google_fonts` itself and mocks `path_provider` fails loudly | The app does not use the package (OI-773); drop the import |
 | Real disk I/O awaited inside `testWidgets` hangs | `await tester.runAsync(...)` or `setUpAll` |
 | Moving code or prose breaks source-grep contracts elsewhere | `grep -rn "<old-literal>" test/` before any move or rename; REPOINT, never loosen |
 | `flutter analyze <FILE>` is CLEAN on a library with `part` files that does not compile | `flutter analyze lib/` |

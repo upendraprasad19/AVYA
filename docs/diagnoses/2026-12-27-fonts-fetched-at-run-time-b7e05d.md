@@ -75,3 +75,20 @@ On a copy, over four test files (17 tests; all green without a break). The licen
 | Home's card without it | 1 |
 | LOG HYDRATION cut | 1 |
 | one line for a session | 1 |
+
+After the first plan review (four test files, 24 tests, green without a break):
+
+| Broken | Tests red |
+|---|---|
+| a licence page without the fonts | 1 |
+| one licence for all three | 1 |
+| nothing registered | 1 |
+| the theme's body text without a family | 1 |
+| the theme's titles without a family | 1 |
+| an italic face missing | 2 |
+| a tap not turned with the drawing | 1 |
+| its line not shrunk with it | 1 |
+| its line before layout not shrunk | 1 |
+| a centred title at the left | 1 |
+
+An extra hundredth of a point of width, added against rounding, stayed green when taken out; 2,196 widths with the real letters broke no word without it, so it is gone.

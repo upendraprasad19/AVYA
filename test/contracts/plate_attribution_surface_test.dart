@@ -15,9 +15,12 @@ String _strip(String s) => s
 void main() {
   test('the plate artwork licence is registered at startup', () {
     final src = _strip(File('lib/main.dart').readAsStringSync());
-    expect(src.contains('LicenseRegistry.addLicense'), isTrue,
+    expect(src.contains('LicenseRegistry.addLicense(appLicences)'), isTrue,
         reason: 'CC BY-SA artwork ships with no licence registered');
-    expect(src.contains('workout-guide') || src.contains('exercise_plates'),
+    // What it yields is read in test/core/app_fonts_test.dart.
+    expect(
+        _strip(File('lib/core/theme/app_licences.dart').readAsStringSync())
+            .contains('exercise_plates'),
         isTrue,
         reason: 'the registered licence does not name its source');
   });

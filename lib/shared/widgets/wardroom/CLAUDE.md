@@ -49,7 +49,7 @@ class AppColors {
 > **source of truth** and is what `colors.dart` tracks. PRs K–Q used README hex values and
 > were reconciled to the JSX map in PR R (commit `174ff21`).
 
-## Typography (DM Sans via GoogleFonts)
+## Typography (DM Sans; the font files are in the app)
 ```
 Display XL    40px / w900 / tracking +1
 Display L     32px / w900 / tracking +0.5

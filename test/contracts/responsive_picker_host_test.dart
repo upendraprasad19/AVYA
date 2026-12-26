@@ -239,7 +239,8 @@ void main() {
             '(only present in a real browser, never in flutter test) are '
             'what actually caused the live wrap, not just an oversized '
             'fontSize');
-    expect(style?.fontFamilyFallback, isNot(contains(RegExp('DM ?Sans'))),
+    expect((style?.fontFamilyFallback ?? const []).where(RegExp('DM ?Sans').hasMatch),
+        isEmpty,
         reason: 'DM Sans must not be reachable via a fallback list either');
 
     final dayParagraph = tester.renderObject<RenderParagraph>(dayFinder.first);

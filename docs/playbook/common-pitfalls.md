@@ -106,6 +106,8 @@ the box it reads is empty; or a provider assertion that reads a DIFFERENT contai
 the widget wrote to. All four have one worked reference implementation:
 `test/widgets/compass_redesign_test.dart`. Read the CODE there, not this summary, when in doubt.
 
+> **1 is history since OI-773 (2026-12-27):** the app's fonts are files of the app and `lib/` does not use the package. A test that still imports `google_fonts` can drop it.
+
 **1. GoogleFonts warms up BEFORE any `path_provider` mock exists** (`:14-20` header, `_FontWarmup`
 `:40-63`, warmup test `:66-74`). The repo bundles no fonts, so every `AppTypography` style is fetched
 at runtime and quietly degrades in the harness — UNTIL a test mocks `path_provider`
@@ -247,6 +249,8 @@ A spawned `dart` that exits 254 with `File not formatted as yaml: .` (and, when 
 | **`safe_commit.sh` takes ONE POSITIONAL argument and no flags — a flag becomes the MESSAGE.** (`safe_push.sh` is DIFFERENT — its real signature is `[remote] [branch] [extra args...]`, `scripts/safe_push.sh:23`, and it accepts flags like `-u` as trailing extra args; this row does not apply to it. Corrected 2026-09-26 — the row previously lumped both scripts under the same "no flags" claim, which was wrong for `safe_push.sh`.) | `sh scripts/safe_commit.sh -F msg.txt` commits with the subject **`-F`** and drops the file. The wrapper reports `OK -- HEAD advanced` and is *right*: it verifies a commit HAPPENED, never that it says what you meant. Second-order and worse: the `commit-msg` gates key on the SUBJECT, so a `fix:` prefix reduced to `-F` no longer matches and **`closes-diagnose:` is never demanded** — the gate that exists to catch a malformed commit is silent when the message is destroyed. Repair: `git reset --soft HEAD~1` (the safety hook guards `commit`/`push`, not `reset`), then `safe_commit.sh "$(cat msg.txt)"` — command substitution keeps the newlines and `-m` accepts them. General form: a wrapper that reads `"$1"` as data cannot reject a flag. Read the usage line, and `git log -1 --format=%s` after any commit whose message matters. | 2026-08-28 (OI-89 batch; `memory/feedback_git_landing_verification.md`) |
 
 ### A widget test that mocks `path_provider` makes GoogleFonts fail LOUDLY instead of degrading
+
+> **History since OI-773 (2026-12-27):** the fonts are files of the app (`assets/fonts/`); only a test that imports `google_fonts` itself can still meet this.
 
 | Pitfall | How to avoid | Source |
 |---|---|---|
