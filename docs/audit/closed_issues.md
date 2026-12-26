@@ -9109,3 +9109,19 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Fix**: changed on 2026-12-24 (`docs/plans/shorter-feature-rules.md`): shortening the text saved 6%, so the rules load BY TOPIC from `<folder>/.claude/rules/<topic>.md`, words unchanged, except names that were false (listed in the plan).
 - **Done**: `lib/core/services` (PR 649), `nutrition`, `ai_coach`, `home` (PR 651). Measured and left whole: `supabase/migrations`, `auth`, `onboarding`, `wardroom`, `admin`, `lib`. `supabase/functions`, `profile`, `train`, `plan_engine` (branch `last-rules-by-topic`), the last of the eleven. Ledger `docs/audit/shorter-feature-rules.closure.yaml`.
 - **Tier**: L (rule files); no app code.
+
+## OI-431 — delete-account: a re-send after a gateway error meets a 401 because the account is already gone, which hides the first success (OI-414 census)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Closed**: 2026-12-26 on branch `delete-account-refusal-heard` (diagnose `c753b1`): the app asks the sign-in service who it is; `user_not_found` means the deletion went through. A browser can read the header that names the error's version (live, `access-control-expose-headers`, 2026-12-26). Test: `test/features/profile/account_deletion_test.dart`.
+- **Verified**: 2026-10-25 - by reading (OI-414 census, self-attested): `lib/features/profile/screens/delete_account_screen.dart:81` sends `delete-account` through `callFunction`; `supabase/functions/delete-account/index.ts:134-140` answers 401 `unauthenticated` when `getUser(token)` fails, and `:373` deletes the auth user, so a re-send after the first send already deleted the account meets that 401; `:151-187` meters the call (`delete_account`, hourly bucket) and fails OPEN. NOT observed live; the first-send-succeeded-then-gateway-error ordering cannot be forced from a device.
+- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `oi414-promo-no-gateway-retry`
+
+**The defect.** If the gateway answers 502/503/504 after `delete-account` finished (account and data gone), the wrapper sends the call again. The token no longer belongs to a user, so the second send gets a 401, and the screen reports "Couldn't delete account" for an erasure that has in fact completed (DPDP section 17 flow). The user may retry or contact support about a deletion that happened.
+
+**Fix shape.** On the client: pass `spendsQuotaPerCall: true` (or a dedicated switch) so the call is sent once, and on a gateway error confirm the outcome by asking the auth server whether the session is still valid (a user-not-found or 401 from `getUser` means the account is gone: treat as success and sign out). On the server alternatively: answer a 401 caused by a deleted user with the success body (needs care: it must not turn into an unauthenticated oracle).
+
+**Done when.** A behavioural test that a gateway error followed by a "no such user" answer ends in the signed-out success state, and one that a gateway error with a still-valid session shows the error state; the Edge Function change (if chosen) is deployed with the founder's go and boot-verified.
+
+- **Outcome**: closed 2026-12-26 on branch `delete-account-refusal-heard` (diagnose `c753b1`), on the phone alone: after any failure the app asks the sign-in service who it is, and `user_not_found` (tried on GoTrue v2.195.0: 403 for a deleted user's own token) counts as deleted: the device is cleared, the user signed out. The call was already sent only once (unless `disable_gentle_function_retry` is set). Test `test/features/profile/account_deletion_test.dart`. Left: a try more than an hour after a deletion that went through still reads "Your session expired", because its token is too old to ask.

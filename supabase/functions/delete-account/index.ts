@@ -16,7 +16,9 @@
 //   5. OneSignal player unsub — best-effort, non-fatal
 //   6. Storage purge (every USER_OWNED_BUCKETS bucket) — best-effort, per-bucket errors logged
 //   7. auth.users delete (service-role) — CASCADE through public.users + all FKs
-//      (5 community surfaces get user_id = NULL per migration 049, not deleted)
+//      (5 community surfaces get user_id = NULL per migration 049, not deleted).
+//      Refused, or any fault after the user confirmed, or a subscription or files left behind: a critical alert
+//      (refused.ts, OI-753)
 //   8. Audit insert to account_deletion_log (no FK, survives auth delete)
 //
 // verify_jwt: true at deploy (user must be authenticated).
@@ -32,6 +34,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { purgeUserStorage } from "../_shared/purge_user_storage.ts";
 import { USER_OWNED_BUCKETS } from "../_shared/user_owned_buckets.ts";
 import { cancelPlayRows, deletePlayCustomer, PLAY_DELETE_ALERT_SOURCE, type PlayDeleteDeps } from "./revenuecat_leg.ts";
+import { codeOf, countsOf, type DeletionWatch, errorOf, watchDeletion, whereIsUser } from "./refused.ts";
 
 // ── CORS headers (inline — no cors.ts in _shared for this project) ────────────
 const corsHeaders = {
@@ -114,6 +117,8 @@ serve(async (req: Request) => {
   }
 
   const requestId = crypto.randomUUID().split("-")[0];
+  // From the user's confirmation until the account is gone: a fault in between must be heard of (OI-753).
+  let watch: DeletionWatch | null = null;
 
   try {
     // ── 1. JWT AUTH ──────────────────────────────────────────────────────────
@@ -229,6 +234,8 @@ serve(async (req: Request) => {
     console.log(
       `[delete-account] request_id=${requestId} user=${userId} confirmed — starting erasure`,
     );
+    watch = watchDeletion(admin, { userId, requestId });
+    watch.at("razorpay");
 
     // ── 4. RAZORPAY CANCEL — best-effort, NON-FATAL (a2c8e6) ─────────────────
     // DPDP §17 erasure is a legal RIGHT that must NOT be indefinitely blocked by
@@ -343,6 +350,7 @@ serve(async (req: Request) => {
         }
       },
     };
+    watch.at("google_play", { subscription: razorpayStatus });
     const play = await cancelPlayRows(userId, playDeps);
     console.log(`[delete-account] request_id=${requestId} play=${play.status}`);
 
@@ -350,6 +358,7 @@ serve(async (req: Request) => {
     // Unsubscribe the device so it stops receiving pushes after account deletion.
     // If this fails, the device just keeps receiving pushes until OS uninstall —
     // annoying but not a data integrity risk.
+    watch.at("push", { google_play: play.status });
     try {
       const { data: progress, error: progressErr } = await admin
         .from("user_progress")
@@ -400,6 +409,7 @@ serve(async (req: Request) => {
     // (USER_OWNED_BUCKETS — single-owner audit 2026-09-26, P0 #6: avatars and
     // banners were missed). Recursive (OI-32); errors are accumulated in
     // purgeStats and logged but never block the delete.
+    watch.at("files");
     const purgeStats = await purgeUserStorage(
       admin.storage,
       userId,
@@ -416,15 +426,25 @@ serve(async (req: Request) => {
     //   community_reviews, food_corrections, promo_code_uses) get user_id = NULL
     //   via ON DELETE SET NULL per migration 049.
     //   account_deletion_log has NO FK — survives the delete.
-    const { error: delErr } = await admin.auth.admin.deleteUser(userId);
+    watch.at("account", { files: countsOf(purgeStats) });
+    const delErr = await errorOf(() => admin.auth.admin.deleteUser(userId));
 
+    // An error can also be a dropped line after the deletion went through: ask.
     if (delErr) {
+      const user = await whereIsUser(delErr, () => admin.auth.admin.getUserById(userId));
       console.error(
-        `[delete-account] request_id=${requestId} auth delete failed:`,
-        delErr.message,
+        `[delete-account] request_id=${requestId} auth delete failed code=${codeOf(delErr)} user=${user}:`,
+        (delErr as Error).message,
       );
-      return jsonError(500, "auth_delete_failed", requestId);
+      if (user !== "gone") {
+        // Only a user who is known to be there was refused; the app says no more than that either.
+        const refused = user === "there";
+        await watch.report(refused ? "refused" : "fault", delErr);
+        return jsonError(500, refused ? "auth_delete_failed" : "internal_error", requestId);
+      }
     }
+    // Beside what follows, not before it: the log row does not wait for an alert.
+    const settled = watch.gone(razorpayStatus, purgeStats);
 
     console.log(
       `[delete-account] request_id=${requestId} user=${userId} auth.users deleted`,
@@ -491,6 +511,7 @@ serve(async (req: Request) => {
       `[delete-account] request_id=${requestId} erasure complete — razorpay=${razorpayStatus}` +
         ` storage=${JSON.stringify(purgeStats)}`,
     );
+    await settled;
 
     return new Response(
       JSON.stringify({ success: true, request_id: requestId }),
@@ -505,6 +526,7 @@ serve(async (req: Request) => {
       `[delete-account] request_id=${requestId} unhandled exception:`,
       err,
     );
+    await watch?.report("fault", err);
     return jsonError(500, "internal_error", requestId);
   }
 });
