@@ -2,6 +2,7 @@
 paths:
   - "workout_read_service.dart"
   - "workout_write_service.dart"
+  - "template_service.dart"
   - "exlog_key_migrator.dart"
   - "pending_exlog_deletes.dart"
   - "badge_service.dart"
