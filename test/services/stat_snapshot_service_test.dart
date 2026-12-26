@@ -130,7 +130,7 @@ void main() {
         source: 'manual',
       );
       final d = StatSnapshotService.instance.diff(base, later);
-      expect(d.shortDescription(), '1 weeks');
+      expect(d.shortDescription(), '1 week');
     });
   });
 }

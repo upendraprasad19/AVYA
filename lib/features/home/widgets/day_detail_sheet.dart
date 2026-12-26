@@ -3,6 +3,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart'
@@ -556,13 +557,13 @@ class DayDetailSheet extends StatelessWidget {
   }) {
     switch (loggingType) {
       case 'timed':
-        return '$sets SETS \u00B7 ${plannedRepsText(loggingType, reps).toUpperCase()} \u00B7 ${restSecs}S REST';
+        return '${countLabel(sets, 'SET')} \u00B7 ${plannedRepsText(loggingType, reps).toUpperCase()} \u00B7 ${restSecs}S REST';
       case 'cardio':
         return '${plannedRepsText(loggingType, reps).toUpperCase()} \u00B7 ${restSecs}S REST';
       case 'distance':
         return '${plannedRepsText(loggingType, reps)} \u00B7 ${restSecs}S REST';
       default:
-        return '$sets SETS \u00D7 $reps REPS \u00B7 ${restSecs}S REST';
+        return '${countLabel(sets, 'SET')} \u00D7 ${countLabel(reps, 'REP')} \u00B7 ${restSecs}S REST';
     }
   }
 }

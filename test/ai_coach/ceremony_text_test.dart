@@ -16,12 +16,12 @@ void main() {
   group('promotion ceremony format — standard track', () {
     test('SD2 → SD1 (Recruit → Sailor)', () {
       const text =
-          "Recruit, you've completed 7 sessions and held the line 1 weeks. "
+          "Recruit, you've completed 7 sessions and held the line 1 week. "
           "Promotion: Seaman 1st Class. Address change: Sailor. Carry on.";
 
       expect(text, contains('Recruit'));
       expect(text, contains('7 sessions'));
-      expect(text, contains('1 weeks'));
+      expect(text, contains('1 week'));
       expect(text, contains('Promotion: Seaman 1st Class'));
       expect(text, contains('Address change: Sailor'));
       expect(text, contains('Carry on'));
@@ -93,7 +93,7 @@ void main() {
     });
 
     test('celebrates the real gate dimensions (weeks + sessions as stats)', () {
-      expect(ts.contains('weeks on the line'), isTrue);
+      expect(r'${weeks} on the line'.allMatches(ts), hasLength(2));
       expect(ts.contains('sessions logged'), isTrue);
     });
   });
@@ -113,7 +113,7 @@ void main() {
       const row = {
         'channel': 'promotion_ceremony',
         'user_message': '',
-        'ai_response': "Recruit, you've completed 7 sessions and held the line 1 weeks. "
+        'ai_response': "Recruit, you've completed 7 sessions and held the line 1 week. "
             "Promotion: Seaman 1st Class. Address change: Sailor. Carry on.",
         'model_used': 'ceremony_template',
       };

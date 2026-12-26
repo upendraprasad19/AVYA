@@ -29,6 +29,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SignOutScope;
 
+import 'package:icanbefitter/core/services/deleted_account_watch.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
@@ -36,6 +37,7 @@ import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/name_format.dart' show deleteConfirmationMatches, firstNameOf;
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_play_body.dart'
@@ -63,22 +65,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   bool get _confirmValid {
     final profile = ref.read(userProfileProvider);
     final fullName = (profile['full_name'] as String?) ?? '';
-    final firstName = fullName.split(' ').first;
-    if (firstName.isEmpty) return false;
-
-    final text = _controller.text.trim();
-    // Split on first space only — anything after first word is the suffix
-    final spaceIdx = text.indexOf(' ');
-    if (spaceIdx < 0) return false;
-    final enteredFirst = text.substring(0, spaceIdx);
-    final enteredSuffix = text.substring(spaceIdx + 1);
-
-    // First name: case-insensitive match
-    final firstNameOk =
-        enteredFirst.toLowerCase() == firstName.toLowerCase();
-    // DELETE: case-sensitive (must be uppercase)
-    final deleteSuffixOk = enteredSuffix == 'DELETE';
-    return firstNameOk && deleteSuffixOk;
+    return deleteConfirmationMatches(_controller.text, fullName);
   }
 
   // ── Placeholder for tests — overridable ──────────────────────────
@@ -109,9 +96,23 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
     // Taken now: after the sign-out the router may have left this screen.
     final messenger = ScaffoldMessenger.of(context);
+    // What a session refused meanwhile means is found out below (OI-763).
+    DeletedAccountWatch.ownDeletionStarted();
+    String? asked;
     final code = await runAccountDeletion(
-      askServer: () => invokeDeleteFunction(token),
-      askWhoIAm: () => SupabaseService.instance.client.auth.getUser(),
+      askServer: () async {
+        // Remembered only while the session is good: one that is refused before
+        // the request says nothing about a deletion (OI-763).
+        asked = await SupabaseService.instance.ensureFreshToken();
+        if (asked != null) await DeletionAsked.remember(userId);
+        return invokeDeleteFunction(token);
+      },
+      // A session that was dropped meanwhile leaves its last token.
+      askWhoIAm: () {
+        final auth = SupabaseService.instance.client.auth;
+        return auth.getUser(auth.currentSession?.accessToken ?? asked);
+      },
+      stillThere: DeletionAsked.forget,
       release: [
         () async => SyncService.instance.cancelDelayedPushes(),
         // OI-51 round 1: account DELETION is the sharpest case of the scenario
@@ -135,6 +136,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       report: (e, st, reason) =>
           unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: reason)),
     );
+    DeletedAccountWatch.ownDeletionEnded(
+        accountGone: code == null || code == 'cleanup');
     if (mounted) {
       if (code == null || code == 'cleanup') {
         context.go('/sign-in');
@@ -415,7 +418,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   Widget _buildStep2() {
     final profile = ref.watch(userProfileProvider);
     final fullName = (profile['full_name'] as String?) ?? '';
-    final firstName = fullName.split(' ').first;
+    final firstName = firstNameOf(fullName);
     final hintName = firstName.isNotEmpty ? firstName : 'Avyaansh';
 
     return SingleChildScrollView(

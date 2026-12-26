@@ -30,10 +30,10 @@ void main() {
           'durationSeconds': 0,
           'distanceKm': 0,
         }),
-        'Bench Press \u2014 60kg \u00d7 8 \u00d7 1 sets',
+        'Bench Press \u2014 60kg \u00d7 8 \u00d7 1 set',
         reason: 'a 0 is "not given"');
     expect(logSetCardSummary('X', {'weightKg': 0, 'reps': 0, 'sets': 1}),
-        'X \u2014 0kg \u00d7 0 \u00d7 1 sets',
+        'X \u2014 0kg \u00d7 0 \u00d7 1 set',
         reason: 'nothing to show: never an empty line');
   });
 

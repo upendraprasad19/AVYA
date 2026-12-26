@@ -21,6 +21,7 @@ import 'coach_meal_items_view.dart';
 import 'diff_preview/swap_target_label.dart';
 import '../../train/providers/day_swap_provider.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 
 /// Inline confirmation card for an AI coach tool intent.
 ///
@@ -500,14 +501,13 @@ String logSetCardSummary(String name, Map<String, dynamic> payload) {
   final kg = w is double ? formatWeightDisplayValue(w) : w;
   final hasReps = reps is num && reps > 0;
   if (durationSec <= 0 && distanceKm <= 0 && (hasWeight || !hasReps)) {
-    return '$name \u2014 ${kg}kg \u00d7 $reps \u00d7 $sets sets';
+    return '$name \u2014 ${kg}kg \u00d7 $reps \u00d7 ${countLabel(sets, 'set')}';
   }
   final parts = <String>[
     if (hasWeight) '${kg}kg',
-    if (hasReps) '$reps reps',
+    if (hasReps) countLabel(reps, 'rep'),
     if (durationSec > 0) formatExactDuration(durationSec),
     if (distanceKm > 0) formatExactDistance(distanceKm),
   ];
-  final setWord = sets == 1 ? 'set' : 'sets';
-  return '$name \u2014 ${parts.join(' \u00b7 ')} \u00d7 $sets $setWord';
+  return '$name \u2014 ${parts.join(' \u00b7 ')} \u00d7 ${countLabel(sets, 'set')}';
 }

@@ -58,8 +58,8 @@ class HiveUserSession {
   @visibleForTesting
   static Future<void> Function(String root)? debugTeardownStepHookForTests;
 
-  /// Test-only: awaited INSIDE the per-box try of [_closeAllLocked], before
-  /// the close, so a test can make one close throw (a VM cannot make a real
+  /// Test-only: awaited INSIDE the per-box try of [_closeAllLocked] and of the
+  /// native [deleteAllFilesForCurrentUser], before the close, so a test can make one close throw (a VM cannot make a real
   /// `Box.close()` throw: closing a closed Hive box is a no-op).
   @visibleForTesting
   static Future<void> Function(String boxName)? debugCloseBoxForTests;
@@ -75,6 +75,12 @@ class HiveUserSession {
   static const String hardeningSwitchKey = 'disable_signout_teardown_hardening';
 
   static bool _sessionWipeRunning = false;
+
+  /// The box roots of [uid] that their last [deleteAllFilesForCurrentUser]
+  /// could not wipe. Kept by user: a wipe of somebody else changes nothing here.
+  static Set<String> wipeFailuresOf(String uid) =>
+      Set.unmodifiable(_wipeFailures[uid] ?? const {});
+  static final Map<String, Set<String>> _wipeFailures = {};
 
   /// True while [deleteAllFilesForCurrentUser] is wiping the session (owner
   /// already cleared, boxes closing). NOT `@visibleForTesting`: production
@@ -650,6 +656,7 @@ class HiveUserSession {
       }
     }
     final id = _currentOwnerFullId!;
+    final failures = _wipeFailures[id] = {};
     final wipeInPlace = _isWeb;
     // OI-526 gap 1: clear the owner, the hash and the listenable BEFORE the
     // first close, and mark the wipe, so no reader sees "owner set, box gone"
@@ -672,15 +679,17 @@ class HiveUserSession {
         await debugTeardownStepHookForTests?.call(root);
         final boxName = namespacedBoxName(root, id);
         if (wipeInPlace) {
-          await _wipeBoxWithoutDelete(root, boxName);
+          if (!await _wipeBoxWithoutDelete(root, boxName)) failures.add(root);
           continue;
         }
         try {
+          await debugCloseBoxForTests?.call(boxName);
           if (Hive.isBoxOpen(boxName)) {
             await Hive.box(boxName).close();
           }
           await Hive.deleteBoxFromDisk(boxName);
         } catch (e, st) {
+          failures.add(root);
           // audit-2026-05-11 H-42 — telemetry pair.
           debugPrint('[HiveUserSession] failed to delete $boxName: $e');
           unawaited(ErrorTelemetry.recordNonFatal(e, st,
@@ -714,8 +723,9 @@ class HiveUserSession {
   /// A box that is not open is opened first, so it is emptied too. The second
   /// attempt runs only when the first threw; it reopens the box, so it gets a
   /// new database connection. When both throw, that box KEEPS its data and the
-  /// caller carries on. A delete is never the fallback: it is what blocks.
-  static Future<void> _wipeBoxWithoutDelete(String root, String boxName) async {
+  /// caller carries on, told by false. A delete is never the fallback: it is
+  /// what blocks.
+  static Future<bool> _wipeBoxWithoutDelete(String root, String boxName) async {
     Object? lastError;
     StackTrace? lastStack;
     for (var attempt = 1; attempt <= 2; attempt++) {
@@ -729,7 +739,7 @@ class HiveUserSession {
         } finally {
           await box.close();
         }
-        return;
+        return true;
       } catch (e, st) {
         // Reported once, below, and only when both attempts failed.
         lastError = e;
@@ -739,5 +749,6 @@ class HiveUserSession {
     debugPrint('[HiveUserSession] could not wipe $boxName: $lastError');
     unawaited(ErrorTelemetry.recordNonFatal(lastError!, lastStack,
         reason: 'hive_user_session_web_wipe_box'));
+    return false;
   }
 }

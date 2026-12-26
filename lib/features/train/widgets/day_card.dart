@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Workout day card showing workout name, muscle groups, exercise count, and status.
@@ -92,7 +93,7 @@ class DayCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      '$exerciseCount exercises',
+                      countLabel(exerciseCount, 'exercise'),
                       style: AppTypography.bodySm.copyWith(
                         color: AppColors.textDim,
                       ),
