@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/features/home/widgets/pr_snapshot.dart';
@@ -220,6 +221,20 @@ void main() {
     });
     expect(_pr('Combo').unit, 'reps');
     expect(_series('Combo'), ['2026-10-13=50.0']);
+  });
+
+  test('a series for the asked exercises only', () async {
+    await _log('Bench Press', 12, [_set(w: 80, r: 3)]);
+    await _log('Squat', 12, [_set(w: 100, r: 3)]);
+    final prs = WorkoutRepository.instance.loadAllExercisePRs();
+    expect(prs, hasLength(2));
+    expect(
+        buildExercisePrSeries(
+                WorkoutReadService.exlogRows(HiveService.instance.workoutBox)
+                    .toList(),
+                [prs.firstWhere((p) => p.exerciseName == 'Squat')])
+            .keys,
+        ['squat']);
   });
 
   test('B8: a km-ranked cardio exercise gets no point for a duration-only day', () async {

@@ -8017,3 +8017,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Who is hit**: nobody is told anything false or harmful; the card on Home stands all the same.
 - **Fix, to be planned**: with the next change of the coach's prompt, each asked ten times before and after. A second look at (4) first: the tool may need a request, not a mention.
 - **Tier**: L (Edge Function)
+
+## OI-768 — Home's workout card runs one pixel over its height at the START button in a debug web build
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, seen once in a debug web build at width 400: "BOTTOM OVERFLOWED BY 1.00 PIXELS"
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `records-one-unit`
+- **Where**: `today_workout_card.dart`, the left card's column under `IntrinsicHeight`, START state
+- **Tried**: the card at 25 widths from 300 to 480, three text sizes, three names, planned and done, in the VM and in Chrome with the test fonts: no overflow. The real web fonts are the difference left.
+- **Who is hit**: nobody sees it in a release build; one pixel of empty padding is cut.
+- **Fix, to be planned**: look at it in a web build with the real fonts, with the next change of this card.
+- **Tier**: S
