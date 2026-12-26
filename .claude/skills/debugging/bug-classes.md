@@ -2614,3 +2614,10 @@ added, false of the flip being performed.
 - **Root-cause shape:** the first step asks a box by NAME that is keyed by ID, so it answers nothing for every input, and a `contains()` guess from the name ("c-run-ch", "Barbell Row") takes over without a word.
 - **Fix pattern:** one function for the question, asked by every writer; behind it what the row itself says, then a neutral default. No guess from a name.
 - **Test:** the REAL bundled data through the real writer, every row of it: a fixture with the reader's own key hides the miss. `test/contracts/exercise_type_one_answer_behavioral_test.dart`.
+
+### 2.213 A replacement copies the outgoing row's fields without asking whether they fit the new one (NEW 2026-12-26, OI-762, diagnose `e41d80`, plan `docs/plans/swap-by-type.md`; third time after the type in September 2026 and the rest, OI-456)
+
+- **Telltale:** after a swap one field makes no sense for the new thing: 45 push-ups after a plank of 45 seconds, four runs after four sets of a press, a carry with a rest of 0 after a run.
+- **Root-cause shape:** the replacement is built as "the old row with another name". Each field was written for the old exercise; each repair so far mended the one field that was reported and left the next.
+- **Fix pattern:** list EVERY field of the replacement and say for each where it comes from: the plan (the number of sets), the new thing (type, reps, rest, id), or the slot (superset, planned slot). One function for all doors that replace.
+- **Test:** pairs across every kind in both directions, all fields asserted, not only the reported one: `test/contracts/swap_brings_its_own_numbers_behavioral_test.dart`.

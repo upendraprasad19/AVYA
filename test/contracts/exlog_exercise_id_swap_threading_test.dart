@@ -48,14 +48,18 @@ void main() {
     });
 
     test('swap path threads the swapped-in id', () {
-      expect(swapSheets.contains('exerciseId: swapEx.id'), isTrue,
-          reason: '_showSwapSheet must thread SwapExerciseData.id');
+      expect(swapSheets.contains('swapEx.inSlotOf(currentExercise)'), isTrue,
+          reason: '_showSwapSheet builds the row in one place');
+      const picked = SwapExerciseData(name: 'Bench', detail: 'd', id: 'E009');
+      expect(picked.inSlotOf(const ExerciseData(name: 'Row')).exerciseId, 'E009');
     });
 
     test('create-and-auto-swap path threads the created id (null-safe)', () {
-      expect(swapSheets.contains("exerciseId: newExercise['id'] as String?"),
-          isTrue,
-          reason: '_openCreateAndAutoSwap must thread the created exercise id');
+      expect(swapSheets.contains('createdInSlotOf(newExercise, original)'), isTrue,
+          reason: '_openCreateAndAutoSwap builds the row in one place');
+      const slot = ExerciseData(name: 'Row');
+      expect(createdInSlotOf({'name': 'Mine', 'id': 'O1'}, slot).exerciseId, 'O1');
+      expect(createdInSlotOf({'name': 'Mine'}, slot).exerciseId, isNull);
     });
 
     test('ExerciseSwapSheet populates SwapExerciseData.id from the row', () {

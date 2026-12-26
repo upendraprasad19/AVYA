@@ -9296,3 +9296,14 @@ but the fallback should stay as the safety net it already is).
 - **Fix**: for a `distance` exercise ask in metres (box M, whole numbers, stored as km as now), in Train's card, the edit sheet and the coach's sheet alike; the incline treadmill, planned in km, is the one to look at. A run keeps its km.
 - **Tier**: M
 - **Closed**: 2026-12-26. A `distance` exercise is asked in whole metres in Train's card, the edit sheet and the coach's sheet, stored as km as before. The incline treadmill has no exception: its plan "2 km" is said as "2000 m" on the screens.
+
+## OI-762 — A swap keeps the outgoing exercise's reps when the two are logged by different things
+
+- **Status**: CLOSED (2026-12-26, branch `swap-by-type`, diagnose `docs/diagnoses/2026-12-26-swap-keeps-another-measures-numbers-e41d80.md`)
+- **Verified**: 2026-12-26, by reading `swap_service.dart` (`replacement`)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
+- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P3-4)
+- **What happens**: `SwapService.swapExerciseInDay` gives the new row `original['reps']` whatever the two exercises are logged by. A plank planned for 45 seconds, swapped for a push-up, becomes 45 reps; a push-up of 10 swapped for a plank becomes a hold of 10 seconds. The rest already looks at the kind of the row (OI-456), the reps do not. The session's own swap (`train_provider.dart`) is to be read for the same.
+- **Fix**: when the two types count different things, the new exercise's `default_reps`, else a neutral default of its type.
+- **Tier**: M
+- **Closed**: 2026-12-26. When the two are counted in different things the reps come from the new exercise, on a planned day and in a running workout; otherwise the slot keeps them. The sets stay the plan's, but a run is one. Found on the way: four sets of a press became four runs, and a new hold's seconds typed inside a swap were dropped.

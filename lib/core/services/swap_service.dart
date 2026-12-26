@@ -138,6 +138,71 @@ class SwapService {
     return null;
   }
 
+  /// Whether the planned [aReps] of type [a] mean the same for [bReps] of type
+  /// [b] (OI-762): both counted in reps, in minutes of a run, in seconds of a
+  /// hold, in minutes of a longer effort (three-minute rounds are no plank), in
+  /// metres, or in km. A null type is a weight row, as everywhere.
+  static bool sameMeasure(String? a, Object? aReps, String? b, Object? bReps) =>
+      _measure(a, aReps) == _measure(b, bReps);
+
+  static String _measure(String? type, Object? reps) => switch (type) {
+        'cardio' => 'minutes',
+        'distance' => _inKm.hasMatch('$reps') ? 'km' : 'metres',
+        'timed' => SessionBudget.timedItemSeconds({'reps': '$reps'}) >
+                _longestHoldSeconds
+            ? 'rounds'
+            : 'seconds',
+        _ => 'reps',
+      };
+
+  /// No hold of the library is longer; its efforts of minutes are three and up.
+  static const int _longestHoldSeconds = 120;
+
+  /// Whether an exercise of [type] with [reps] is a run, which is one set:
+  /// minutes, or a distance in km (a walk of 2 km; not a carry of 40 m).
+  static bool isRun(String? type, Object? reps) =>
+      type == 'cardio' || type == 'distance' && _inKm.hasMatch('$reps');
+
+  static final RegExp _inKm = RegExp(r'\d\s*km\b', caseSensitive: false);
+
+  /// The numbers of [row], an exercise of [type], in a slot of [slotSets] sets
+  /// of [slotReps] of a [slotType] counted in something else (45 seconds
+  /// of a plank are not 45 push-ups). Reps and rest are the exercise's own; the
+  /// sets stay the plan's (a week or a day that asks for fewer still does), but
+  /// a run is one ([isRun]), as is a timed exercise the library plans as one set
+  /// without rest (five minutes of jogging on the spot), and the one of either is
+  /// no plan for a press. A hold is a bare number of seconds, as Train's card
+  /// reads it.
+  static ({int sets, String reps, int restSeconds}) ownPrescription(
+      Map<dynamic, dynamic> exercise, String type,
+      {required String? slotType,
+      required Object? slotSets,
+      required Object? slotReps}) {
+    int? whole(Object? v, {int min = 1}) =>
+        v is num && v.isFinite && v >= min ? v.toInt() : null;
+    final text = '${exercise['default_reps'] ?? ''}'.trim();
+    final seconds = whole(exercise['default_duration_secs']) ??
+        whole(exercise['default_duration_seconds']);
+    final planned = whole(int.tryParse('$slotSets'));
+    final ownSets = whole(exercise['default_sets']);
+    final rest = whole(exercise['default_rest_secs'], min: 0) ?? 60;
+    final toOne =
+        isRun(type, text) || type == 'timed' && ownSets == 1 && rest == 0;
+    final fromOne =
+        isRun(slotType, slotReps) || slotType == 'timed' && planned == 1;
+    return (
+      sets: toOne ? 1 : (fromOne ? null : planned) ?? ownSets ?? 3,
+      reps: switch (type) {
+        'timed' => '${SessionBudget.timedItemSeconds(exercise)}',
+        'cardio' when text.isEmpty =>
+          '${seconds == null ? 20 : (seconds / 60).ceil()} min',
+        'distance' when text.isEmpty => '40 m',
+        _ => text.isEmpty ? '8-12' : text,
+      },
+      restSeconds: rest,
+    );
+  }
+
   /// The row a swap onto [idOrName] writes, or null: [resolveCoachExercise].
   /// The coach's swap cards name their target through this, so the card the
   /// user approves matches the write.
@@ -818,9 +883,21 @@ class SwapService {
         ) ??
         (original['logging_type'] as String?) ??
         'weight_reps';
+    // OI-762: the slot's numbers stay only while they count the same thing.
+    // The row's own type first: its numbers were written for it.
+    final slotType = (original['logging_type'] as String?) ??
+        WorkoutWriteService.loggingTypeOf(
+            exerciseRowName(original) ?? fromExerciseId);
+    final own = ownPrescription(newLib, resolvedLoggingType,
+        slotType: slotType,
+        slotSets: original['sets'],
+        slotReps: original['reps']);
+    final keepsNumbers = sameMeasure(slotType,
+        original['reps'] ?? own.reps, resolvedLoggingType, own.reps);
     // OI-456: a rep-based exercise's rest follows ITS archetype, not the outgoing
     // slot's (every slot of a day used to share one rest; they no longer do). A
-    // timed / cardio / distance row keeps the inherited value.
+    // hold for a hold, a carry for a carry and a run for a run keep the slot's
+    // rest; any other brings its own (OI-762: four carries after a run had none).
     final restSeconds = SessionBudget.isRepBased(resolvedLoggingType)
         // Unit 3A (d60): the Strength focus's +30 s on a main lift, as the generator stamped it.
         ? SessionBudget.restForGoal(
@@ -830,19 +907,20 @@ class SwapService {
             }),
             TrainingHistoryAnalyzer.goalTrainingFromProfile(),
             minutes: SessionBudget.resolveMinutes(profileValue: TrainingHistoryAnalyzer.sessionMinutesFromProfile()))
-        : (SessionBudget.isRepBased('${original['logging_type'] ?? 'weight_reps'}')
-            // A timed / cardio / distance row replacing a REP-BASED slot must not inherit that
-            // slot's 150 / 120 / 75 s (B-pass OI-456, P2): its own default, else the B rest.
-            ? (newLib['default_rest_secs'] ?? SessionBudget.restForArchetype('B'))
-            // Timed replacing timed: the slot's own rest still describes this kind of row.
-            : (original['rest_seconds'] ?? newLib['default_rest_secs'] ?? 60));
+        : (keepsNumbers ? original['rest_seconds'] : null) ?? own.restSeconds;
+    // "3 min rounds" stays a text on a stored day: the time estimate counts its
+    // minutes, and Train reads the seconds from it.
+    final inMinutes = resolvedLoggingType == 'timed' &&
+        SessionBudget.longEffortWorkSeconds(
+                loggingType: 'timed', reps: '${newLib['default_reps'] ?? ''}') !=
+            null;
+    final ownReps = inMinutes ? '${newLib['default_reps']}' : own.reps;
     final replacement = <String, dynamic>{
       'exercise_id': (newLib['id'] as String?) ?? toExerciseId,
       'exercise_name': (newLib['name'] as String?) ?? toExerciseId,
       'logging_type': resolvedLoggingType,
-      'sets': original['sets'] ?? newLib['default_sets'] ?? 3,
-      'reps': (original['reps'] ?? newLib['default_reps'] ?? '8-12')
-          .toString(),
+      'sets': keepsNumbers ? original['sets'] ?? own.sets : own.sets,
+      'reps': keepsNumbers ? '${original['reps'] ?? ownReps}' : ownReps,
       'rest_seconds': restSeconds,
       if (original['superset_group'] != null)
         'superset_group': original['superset_group'],

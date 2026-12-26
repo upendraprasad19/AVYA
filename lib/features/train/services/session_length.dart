@@ -58,9 +58,14 @@ SessionSets? sessionSetsOf(Map<String, dynamic> session) {
   int? before;
   for (final p in planned) {
     if (p is! Map) return null;
-    final slot = p['slot'], due = p['sets'];
+    final slot = p['slot'];
+    var due = p['sets'];
     if (slot is! int || due is! int) return null;
     final f = bySlot[slot];
+    // Another exercise in the slot can have fewer sets by itself: four of a
+    // press swapped for one run are not three left open (OI-762).
+    final rows = f?['sets'];
+    if (f?['name'] != p['name'] && rows is int && rows < due) due = rows;
     final done = f == null ? 0 : doneOfPlanned(f, due);
     if (done == null) return null;
     if (f == null) {

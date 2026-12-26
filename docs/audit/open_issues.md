@@ -7974,17 +7974,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix, to be planned**: compare within one unit. The server has the same rule (`pr-detection`): both sides change together (CLAUDE.md §4.4 rule 25).
 - **Tier**: L (Edge Function)
 
-## OI-762 — A swap keeps the outgoing exercise's reps when the two are logged by different things
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-26, by reading `swap_service.dart` (`replacement`)
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
-- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P3-4)
-- **What happens**: `SwapService.swapExerciseInDay` gives the new row `original['reps']` whatever the two exercises are logged by. A plank planned for 45 seconds, swapped for a push-up, becomes 45 reps; a push-up of 10 swapped for a plank becomes a hold of 10 seconds. The rest already looks at the kind of the row (OI-456), the reps do not. The session's own swap (`train_provider.dart`) is to be read for the same.
-- **Fix**: when the two types count different things, the new exercise's `default_reps`, else a neutral default of its type.
-- **Tier**: M
-
 ## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log, and a second phone or an app killed midway keeps a session of nobody
 
 - **Status**: OPEN
@@ -8006,3 +7995,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Who is hit**: nobody is told anything false or harmful; the card on Home stands all the same.
 - **Fix, to be planned**: with the next change of the coach's prompt, each asked ten times before and after. A second look at (4) first: the tool may need a request, not a mention.
 - **Tier**: L (Edge Function)
+
+## OI-766 — Seven exercises of the library have a text that does not fit their type
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by reading all 872 rows of `assets/data/exercise_library.json`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `swap-by-type`
+- **Found**: the first plan review of `docs/plans/swap-by-type.md` (P3-4)
+- **What happens**: six holds have a text in reps or metres, and it is read as seconds: Dead Bug "8-10 each" is a hold of 9 seconds, Cat-Cow "10-15 reps" one of 12, World's Greatest Stretch, Ankle Circles, and Bear Crawl and Crab Walk with "20 meters". Mountain Climber is counted in reps and says "30 sec".
+- **Fix, to be planned**: each row's type or its text, one by one (what a person counts there), as a reviewed library change with the seed version raised. Logs already stored keep their type.
+- **Tier**: L (library data, seed version)
