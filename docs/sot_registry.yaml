@@ -1799,7 +1799,7 @@ concepts:
         semantic: aggregated
         fields_read: [plan, store]
       - file: supabase/functions/delete-account/index.ts
-        line_range: 314-347
+        line_range: 321-355
         method: cancelPlayRows via playDeps.readPlayTxns (section 4b; cancel each non-refunded Play subscription; the RevenueCat customer is deleted after the auth delete, section 6b)
         semantic: pass-through
         fields_read: [store_original_transaction_id, store, status]
@@ -19501,23 +19501,52 @@ concepts:
     behavioral_test_path: test/contracts/support_contact_email_writer_to_reader_test.dart
     description: |
       The canonical founder support address shown to users, on the Profile
-      screen's contact card and in the delete-account subscription-cancel
-      error message. Canonical value (founder decision, 2026-09-21):
+      screen's contact card and in the delete-account messages for a
+      deletion that did not go through. Canonical value (founder decision, 2026-09-21):
       upendra@icanbefitter.com.
     writers:
       - file: lib/features/profile/screens/profile/screen.dart
         line_range: 363
         method: build (contact card)
         semantic: display-only
-      - file: lib/features/profile/screens/delete_account_screen.dart
-        line_range: 173
-        method: razorpay_cancel_failed error branch
+      - file: lib/features/profile/services/account_deletion.dart
+        line_range: 1-9999
+        method: deleteAccountErrorText (every case the user cannot settle alone)
         semantic: display-only
     readers: []
     forbidden_legacy_patterns:
       - "support@avya.app"
       - "support@icanbefitter.com (old variant — canonical is upendra@icanbefitter.com)"
     contract_test_path: test/contracts/support_contact_email_writer_to_reader_test.dart
+
+  - concept: account_delete_refused
+    domain: profile
+    behavioral_test_path: supabase/functions/delete-account/refused_test.ts
+    additional_tests:
+      - test/features/profile/account_deletion_test.dart
+    description: |
+      A deletion the user confirmed and that did not happen (OI-753, diagnose
+      c753b1). The server writes one critical `alerts` row for it (source
+      account_delete_refused); the app says what is known, asks the sign-in
+      service when the answer says nothing (OI-431), and reports what the user
+      cannot settle alone.
+    writers:
+      - file: supabase/functions/delete-account/refused.ts
+        line_range: 1-9999
+        method: watchDeletion (at / report / gone), started by index.ts after the confirmation
+        notes: "alerts.context_json = {user_id, request_id, step, how (refused / fault / not_finished / left_behind), code, subscription, google_play, files (numbers)}; a second of the same how for a user in 24 h is a warn"
+    readers:
+      - file: supabase/functions/alert-critical-notify/index.ts
+        line_range: 1-9999
+        method: reads source, summary, detected_at, suggested_action of a critical row (not context_json)
+        semantic: pass-through
+        fields_read: [source, summary, suggested_action]
+      - file: lib/features/profile/services/account_deletion.dart
+        line_range: 1-9999
+        method: runAccountDeletion / deleteAccountErrorCode (the function's answer, not the alert)
+        semantic: pass-through
+        fields_read: [error]
+    contract_test_path: supabase/functions/delete-account/refused_test.ts
 
   - concept: training_day_predicate_logged_agreement
     domain: workout

@@ -15,17 +15,21 @@
 // On confirm:
 //   1. Invokes delete-account Edge Function with confirmation token
 //      'DELETE-MY-ACCOUNT-<userId.substring(0,8)>'.
-//   2. On 200: UserRepository.instance.clearAllData() + auth.signOut()
-//              + navigate to '/sign-in'.
-//   3. On error: error-code-aware snackbar, no Hive wipe.
+//   2. The account is gone (200, or the sign-in service knows no such user):
+//      UserRepository.instance.clearAllData() + auth.signOut() + '/sign-in'.
+//   3. Anything else: a sentence for the case, no Hive wipe. A deletion that
+//      did not happen is reported (OI-753): the user cannot do more about it.
+//   The course of 2 and 3 is services/account_deletion.dart.
+
+import 'dart:async';
 
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'
-    show SignOutScope, FunctionException;
+import 'package:supabase_flutter/supabase_flutter.dart' show SignOutScope;
 
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
@@ -37,6 +41,7 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_play_body.dart'
     show playManageOpenerProvider;
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/services/account_deletion.dart';
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {
   const DeleteAccountScreen({super.key});
@@ -102,93 +107,52 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final token =
         'DELETE-MY-ACCOUNT-${userId.substring(0, userId.length >= 8 ? 8 : userId.length)}';
 
-    try {
-      final result = await invokeDeleteFunction(token);
-      // Treat an explicit 'error' field as failure even if no exception
-      if (result.containsKey('error') &&
-          result['error'] != null &&
-          result['error'] != '') {
-        throw _DeleteAccountException(
-            code: result['error'] as String? ?? 'unknown');
-      }
-
-      // ── Success path ──────────────────────────────────────────────
-      // Clear all local Hive data, then sign out server-side.
-      SyncService.instance.cancelDelayedPushes();
-      await UserRepository.instance.clearAllData();
-      await SupabaseService.instance.client.auth
-          .signOut(scope: SignOutScope.global);
-      // OI-51 round 1: account DELETION is the sharpest case of the scenario
-      // this fix exists for -- the user is gone, but the handset kept
-      // external_id and the Crashlytics id pointing at them. Bypassed the
-      // notifier entirely, so it never reached the unbind.
-      await releaseDeviceSessionIdentity();
-
-      if (mounted) {
+    // Taken now: after the sign-out the router may have left this screen.
+    final messenger = ScaffoldMessenger.of(context);
+    final code = await runAccountDeletion(
+      askServer: () => invokeDeleteFunction(token),
+      askWhoIAm: () => SupabaseService.instance.client.auth.getUser(),
+      release: [
+        () async => SyncService.instance.cancelDelayedPushes(),
+        // OI-51 round 1: account DELETION is the sharpest case of the scenario
+        // this fix exists for -- the user is gone, but the handset kept
+        // external_id and the Crashlytics id pointing at them. Bypassed the
+        // notifier entirely, so it never reached the unbind.
+        () async {
+          await releaseDeviceSessionIdentity();
+        },
+      ],
+      clearDevice: () async {
+        final left = await UserRepository.instance.clearAllData();
+        if (left.hasFailures) throw StateError('$left');
+      },
+      leave: [
+        () async {
+          await SupabaseService.instance.client.auth
+              .signOut(scope: SignOutScope.global);
+        },
+      ],
+      report: (e, st, reason) =>
+          unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: reason)),
+    );
+    if (mounted) {
+      if (code == null || code == 'cleanup') {
         context.go('/sign-in');
-      }
-    } on _DeleteAccountException catch (e) {
-      if (mounted) {
+      } else {
         setState(() => _loading = false);
-        _showError(e.code);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        // Attempt to decode a structured error from FunctionException.
-        final msg = e.toString();
-        if ((e is FunctionException && e.status == 401) ||
-            msg.contains('No active session')) {
-          // Stale/expired session token — either the EF returned 401, OR
-          // callFunction's hard-refresh threw "No active session" because the
-          // refresh token was dead (the common backgrounded-web logged-out case
-          // the Hermes E-pass flagged — a plain Exception, not a
-          // FunctionException). Obs#9: used to fall through to the opaque generic.
-          _showError('session_expired');
-        } else if (e is FunctionException && e.status == 429) {
-          // OI-162 slice 4 (f2c8d5): the delete_account rate limit (5/hour)
-          // is now live via consume_quota — previously always inert, so this
-          // branch was unreachable until this batch. Without it, a genuine
-          // 429 fell through to the generic "try again" message, which reads
-          // as a real failure rather than a wait-and-retry.
-          _showError('rate_limited');
-        } else if (msg.contains('razorpay_cancel_failed')) {
-          _showError('razorpay_cancel_failed');
-        } else if (msg.contains('confirmation_token_mismatch')) {
-          _showError('confirmation_token_mismatch');
-        } else {
-          _showError('generic');
-        }
       }
     }
+    if (code != null && messenger.mounted) _showError(messenger, code);
   }
 
-  void _showError(String code) {
-    String message;
-    switch (code) {
-      case 'session_expired':
-        message =
-            "Your session expired. Sign out, sign back in, then try again.";
-        break;
-      case 'razorpay_cancel_failed':
-        message =
-            "Couldn't cancel your subscription. Contact upendra@icanbefitter.com.";
-        break;
-      case 'confirmation_token_mismatch':
-        message = "Confirmation didn't match. Please try again.";
-        break;
-      case 'rate_limited':
-        message = "Too many attempts. Please wait a while and try again.";
-        break;
-      default:
-        message =
-            "Couldn't delete account. Try again or contact support.";
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
+  void _showError(ScaffoldMessengerState messenger, String code) {
+    messenger.showSnackBar(
       SnackBar(
-        content: Text(message, style: AppTypography.body),
+        content: Text(deleteAccountErrorText(code), style: AppTypography.body),
         backgroundColor: AppColors.bad,
-        duration: const Duration(seconds: 4),
+        // Long enough to read an address.
+        duration:
+            Duration(seconds: deletionSettledByUser.contains(code) ? 4 : 10),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -651,11 +615,4 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         )
         .toList();
   }
-}
-
-// ── Internal exception type ───────────────────────────────────────────
-
-class _DeleteAccountException implements Exception {
-  const _DeleteAccountException({required this.code});
-  final String code;
 }
