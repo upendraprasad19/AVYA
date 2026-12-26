@@ -5,7 +5,8 @@
 // Writer: SyncService._syncCoachInteractions (lib/core/services/sync/sync_coach.dart)
 //   — the key lookup, then step 1 (`_lookupCoachTurnWindowRow`, a created_at
 //   RANGE around the turn instant read from the key), then step 2 (the old
-//   `now - 5 min` text lookup, kept verbatim), then the keyed orphan upsert.
+//   `now - 5 min` text lookup, its request unchanged up to 500 characters),
+//   then the keyed orphan upsert.
 // Reader: the cloud ai_coach_interactions row (and the restore, L10).
 //
 // Which tests discriminate (fail on the pre-OI-505 code) and which are
@@ -26,6 +27,8 @@ import 'sync_domain_skip_harness.dart';
 
 const _u1 = 'aaaaaaaa-0000-4000-8000-000000000001';
 const _u2 = 'aaaaaaaa-0000-4000-8000-000000000002';
+const _u3 = 'aaaaaaaa-0000-4000-8000-000000000003';
+const _u4 = 'aaaaaaaa-0000-4000-8000-000000000004';
 const _text = "tell me about today's workout";
 
 String _keyAt(DateTime t) => 'coach_${t.millisecondsSinceEpoch}';
@@ -70,6 +73,7 @@ void main() {
     h.server.pagedTables.clear();
     h.server.pagedErrors.clear();
     h.server.getResponders.clear();
+    h.server.readReplies.clear();
   });
   tearDown(h.tearDown);
 
@@ -396,5 +400,161 @@ void main() {
     expect(step1.query['select'], isNot(contains('client_key')));
     expect((box().get(key) as Map)['id'], _u1, reason: 'a hit stamps even on a database without the column');
     expect(writes(), isEmpty);
+  });
+
+  // OI-755: a message over 500 characters. The server keeps it whole, and the
+  // look-ups compared its first 500 characters with the whole of it: never
+  // found, sent up a second time.
+  group('a long message', () {
+    // Every sign a LIKE pattern reads, a line break, Hindi, and an emoji whose
+    // two halves stand at 499 and 500.
+    final start = '${'100% _sure_ \\ *yes*\nकोच, '.padRight(499, 'क')}\u{1F600}';
+    final long = '$start and this is how it ended.';
+    // As long as the other, so its length tells nothing.
+    final sibling = '$start and this is how it began.';
+
+    test('coachLikePrefix: 500 units at most, no half emoji, the signs escaped', () {
+      expect(coachLikePrefix('a%b_c\\d'), r'a\%b\_c\\d%');
+      expect(coachLikePrefix('x' * 501), '${'x' * 500}%');
+      expect(coachLikePrefix('${'x' * 499}\u{1F600}'), '${'x' * 499}%');
+    });
+
+    test('step 1 finds its row, not the nearer one that only begins the same', () async {
+      final turn = now.subtract(const Duration(hours: 5));
+      h.server.pagedTables['ai_coach_interactions'] = [
+        // The server keeps what was sent: here with a line break at the end.
+        _row(_u1, turn.add(const Duration(seconds: 30)), text: '$long\n'),
+        _row(_u2, turn.add(const Duration(seconds: 1)), text: sibling),
+        // It begins with the whole of this one, and goes on.
+        _row(_u3, turn, text: '$long And more.'),
+      ];
+      await seed(_keyAt(turn), text: long);
+      await push();
+      expect(writes(), isEmpty);
+      expect(reads().where(isStep1).single.query['select'], 'id,created_at,user_message');
+      expect((box().get(_keyAt(turn)) as Map)['id'], _u1);
+      final asked = reads().where(isStep1).single.query['user_message']!;
+      expect(asked, startsWith(r'like.100\% \_sure\_ '));
+      expect(asked.length, lessThan(520));
+      expect(reads().where(isStep1).single.query['limit'], '10');
+    });
+
+    test('step 2 (a key without an instant) finds it behind the sibling', () async {
+      h.server.pagedTables['ai_coach_interactions'] = [
+        // The same words again: the older of the two is taken.
+        _row(_u3, now.subtract(const Duration(seconds: 30)), text: long),
+        _row(_u2, now.subtract(const Duration(minutes: 2)), text: sibling),
+        _row(_u1, now.subtract(const Duration(minutes: 1)), text: long),
+        // Older than the five minutes step 2 looks back.
+        _row(_u4, now.subtract(const Duration(minutes: 6)), text: long),
+      ];
+      await seed('coach_1a2b3c', text: long);
+      await push();
+      expect(reads().where(isStep2), hasLength(1));
+      expect(writes(), isEmpty);
+      expect((box().get('coach_1a2b3c') as Map)['id'], _u1);
+    });
+
+    test('step 2 passes over another turn\'s row and one another local turn holds', () async {
+      Map<String, dynamic> at(String id, int minutes) => _row(id, now.subtract(Duration(minutes: minutes)), text: long);
+      h.server.pagedTables['ai_coach_interactions'] = [
+        {...at(_u1, 4), 'client_key': _keyAt(now.subtract(const Duration(minutes: 4)))},
+        at(_u2, 3),
+        at(_u3, 2),
+      ];
+      // Keys the push sends, of no instant step 1 can use. Two turns with the
+      // same words in one pass, then a third: no row is left to it alone, and
+      // it still does not go up again.
+      final keys = [for (final end in ['7', '8', '9']) 'coach_999999999999999$end'];
+      for (final key in keys) {
+        await seed(key, text: long);
+      }
+      await push();
+      expect(writes(), isEmpty);
+      expect([for (final key in keys) (box().get(key) as Map)['id']], [_u2, _u3, _u2]);
+    });
+
+    // The server stores 500 characters of a food text, cut as the phone cuts.
+    for (final (step, key) in [('step 1', _keyAt(now.subtract(const Duration(hours: 5)))), ('step 2', 'coach_1a2b3c')]) {
+      test('$step finds the food entry of a long meal text, not one of another meal', () async {
+        final turn = step == 'step 1' ? now.subtract(const Duration(hours: 5)) : now.subtract(const Duration(minutes: 1));
+        final beginning = '$start.'.substring(0, 499);
+        h.server.pagedTables['ai_coach_interactions'] = [
+          _row(_u1, turn.add(const Duration(seconds: 60)), text: beginning, channel: 'food_text_analysis'),
+          _row(_u2, turn, text: '$beginning ', channel: 'food_text_analysis'),
+          _row(_u3, turn, text: beginning.substring(0, 498), channel: 'food_text_analysis'),
+        ];
+        await seed(key, text: long);
+        await push();
+        expect(writes(), isEmpty);
+        expect((box().get(key) as Map)['id'], _u1);
+      });
+    }
+
+    test('the food entry holds 500 characters, not 499; beside the chat row the nearer one is taken', () async {
+      final turn = now.subtract(const Duration(hours: 5));
+      final text = 'x' * 600;
+      h.server.pagedTables['ai_coach_interactions'] = [
+        _row(_u1, turn.add(const Duration(seconds: 60)), text: 'x' * 500, channel: 'food_text_analysis'),
+        _row(_u2, turn, text: 'x' * 499, channel: 'food_text_analysis'),
+        _row(_u3, turn.add(const Duration(seconds: 90)), text: text),
+      ];
+      await seed(_keyAt(turn), text: text);
+      await push();
+      expect(writes(), isEmpty);
+      expect((box().get(_keyAt(turn)) as Map)['id'], _u1);
+    });
+
+    test('the stand-in reads a star as PostgREST does: as any text, behind a backslash as a percent sign', () async {
+      h.server.pagedTables['ai_coach_interactions'] = [
+        for (final (id, text) in [(_u1, 'aXb'), (_u2, 'a*b'), (_u3, 'a%b')]) _row(id, now, text: text),
+      ];
+      Future<List<Object?>> ids(String pattern) async => [
+            for (final r in await h.server.client().from('ai_coach_interactions').select('id').like('user_message', pattern)) r['id'],
+          ];
+      expect(await ids('a*b'), [_u1, _u2, _u3]);
+      expect(await ids(r'a\*b'), [_u3]);
+    });
+
+    test('both look-ups fail: the message waits, nothing goes up', () async {
+      final turn = now.subtract(const Duration(minutes: 1));
+      h.server.readReplies['ai_coach_interactions'] = const StubReadReply(500, {'message': 'down', 'code': 'XX000'});
+      await seed(_keyAt(turn), text: long);
+      await push();
+      expect(writes(), isEmpty);
+      expect(reads().where(isStep1), hasLength(1));
+      expect(reads().where(isStep2), hasLength(1));
+    });
+
+    test('step 2 asks for a short text as it always did: one row, no order', () async {
+      h.server.pagedTables['ai_coach_interactions'] = [
+        _row(_u1, now.subtract(const Duration(minutes: 1))),
+      ];
+      await seed('coach_1a2b3c');
+      await push();
+      final query = reads().where(isStep2).single.query;
+      expect(query['limit'], '1');
+      expect(query, isNot(contains('order')));
+      expect((box().get('coach_1a2b3c') as Map)['id'], _u1);
+    });
+
+    test('only the sibling is there: the message goes up, whole', () async {
+      final turn = now.subtract(const Duration(minutes: 1));
+      h.server.pagedTables['ai_coach_interactions'] = [_row(_u2, turn, text: sibling)];
+      await seed(_keyAt(turn), text: long);
+      await push();
+      expect(_bodyRow(writes().single.body)['user_message'], long);
+    });
+
+    test('500 characters: compared by the server, as before', () async {
+      final turn = now.subtract(const Duration(hours: 5));
+      final text = 'y' * 500;
+      h.server.pagedTables['ai_coach_interactions'] = [_row(_u1, turn, text: text)];
+      await seed(_keyAt(turn), text: text);
+      await push();
+      expect(writes(), isEmpty);
+      expect(reads().where(isStep1).single.query['user_message'], 'eq.$text');
+      expect(reads().where(isStep1).single.query['select'], isNot(contains('user_message')));
+    });
   });
 }

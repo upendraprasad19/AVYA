@@ -9122,6 +9122,30 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Tier**: L (schema)
 - **Outcome**: closed 2026-12-26: migration 225, live since 06:55 IST on the founder's go. a meal deleted over the interface left its marker, then three test accounts with meals deleted themselves, 200 each, no row left. Their meals held no single foods, and the one food added by hand was refused for a wrong column name in the script, so the trigger on the foods is proven on the throwaway stack only (the same text, by md5).
 
+## OI-755 — A chat message over 500 characters is never found again by its text, and an unkeyed turn gets a second cloud row
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code of `main` (not seen live)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
+- **Found**: the first plan review of `docs/plans/names-safe-to-send.md` (P2-1)
+- **What happens**: `ai-proxy/index.ts` stores a chat message whole (up to 5,000 characters). The phone looks its turn up in the cloud by the first 500 characters of the text and an exact comparison (`sync_coach.dart`, `_syncCoachInteractions` and `_lookupCoachTurnWindowRow`), so a longer message is never found that way, and the push that follows writes a second row for it (channel `in_app_orphan`).
+- **Who is hit**: only a turn whose cloud row carries no `client_key` (sent before OI-503, or with a key of another form). A turn with a key is found by the key, before the text is asked.
+- **Fix**: the 500 belongs to the text of a food entry, which the phone never looks up. Not simply the whole text in the comparison: it travels in the address of the request, and 5,000 Hindi characters make it some 45,000 long, which the server may refuse; then the turn would not go up at all. For a longer message, ask for the rows that begin with its first 500 characters and compare the whole on the phone. With a test of a longer message on both look-ups.
+- **Tier**: L (sync)
+- **Outcome**: closed 2026-12-26 on branch `long-chat-found-again` (diagnose `8d40ea`, plan `docs/plans/long-chat-found-again.md`): both look-ups ask through one reader; of a text over 500 characters the server gets the beginning as a `like` pattern, the phone compares the whole. App code only.
+
+## OI-697 — Coach Log workout sheet: a planned cardio or distance exercise has no minutes or distance box, so it is logged by reps and kg
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b5`
+- **Surfaces**: `lib/features/ai_coach/widgets/log_workout_sheet.dart` (`_ExerciseCapture`, `_buildRow`), `lib/features/ai_coach/services/tool_dispatcher.dart` (`_executeLogSet`)
+- **What's wrong**: found while building OI-693 (plan review round 4, read in the code). The coach's Log workout sheet shows SETS, REPS and KG for every planned exercise; since OI-693 a library `timed` row shows SEC instead. A planned library `cardio` or `distance` exercise (15 library names, e.g. a treadmill run or a farmers carry) still gets REPS and KG: the user cannot type minutes or a distance there, and what they type is stored as a set of reps and kg (the writer keeps those for a cardio or distance set that has no duration and no km). Train's own card asks such an exercise for minutes and km. Nothing is lost that the user typed; the row just cannot say what Train's card can. The `log_set` payload and the dispatcher already take `durationSeconds` and `distanceKm` (OI-693), so only the sheet's boxes are missing.
+- **Fix shape**: for a row whose library type is `cardio` the sheet shows MIN and KM boxes (the Train card's limits: MIN 3.2, KM 3.2; `cardioMinutesToSeconds`), for `distance` KG and KM; the row's `boundsError` passes them to `logSetBoundsError`; the payload carries `durationSeconds` / `distanceKm`. Not a registry row: the server states nothing here.
+- **Outcome**: closed 2026-12-26 on branch `coach-sheet-as-train` (diagnose `6d97b2`). Wider than filed: a row now shows the boxes Train's card shows for its type, all six, the type taken from the library or, for an own exercise, from the planned row; so a push-up no longer waits for a typed 0 kg (239 of the library's 872 exercises have no weight, and one of them kept LOG WORKOUT grey). A run of an own exercise with minutes only is stored as a run (`loggingTypeHint`, the sheet's alone). The confirm card's line follows: no "0.0kg", metres for a short carry, a time and a distance as they are stored. Found on the way: OI-759, OI-760. Test `test/ai_coach/log_workout_sheet_boxes_test.dart` compares the boxes with a pumped `SetInputRow` and reads the stored row back.
+
 ## OI-266 — _resolveLoggingType never consults customBox/user_custom_exercises for a custom exercise's own logging_type — data-shape fallback can misclassify e.g. a custom weighted_bodyweight exercise as weight_reps
 
 - **Status**: CLOSED (2026-12-26, branch `one-type-per-exercise`, diagnose `b41e9d`): `WorkoutWriteService.loggingTypeOf` asks the library, then the own exercise, before a log looks at the shape of its numbers. Test: `test/contracts/exercise_type_one_answer_behavioral_test.dart`.

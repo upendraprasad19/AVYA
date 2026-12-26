@@ -819,7 +819,8 @@ void main() {
       expect(button().onPressed, isNull,
           reason: '0 seconds is nothing to log: the dispatcher would refuse it');
       expect(find.textContaining('logged by time'), findsNothing,
-          reason: 'a 0 is an incomplete row, like a blank one: no message');
+          reason: 'the row has its box; the 0 in it is what is wrong');
+      expect(find.text('Plank: Enter duration before marking complete'), findsOneWidget);
 
       await tester.enterText(sec, '21601');
       await tester.pump();
@@ -847,13 +848,13 @@ void main() {
         'durationSeconds': 45,
         'date': todayKey,
       });
-      expect(plank.previewSummary, 'Log Plank — 3×45s');
+      expect(plank.previewSummary, 'Log Plank — 45 s × 3 sets');
       final bench =
           intents.firstWhere((i) => i.payload['exerciseId'] == 'ex_bench');
       expect(bench.payload.keys.toList(),
           ['exerciseId', 'weightKg', 'reps', 'sets', 'date']);
       expect(bench.payload['reps'], 8);
-      expect(bench.previewSummary, 'Log Bench Press — 4×8 @ 60kg');
+      expect(bench.previewSummary, 'Log Bench Press — 60kg × 8 × 4 sets');
       await tester.runAsync(tearDownHive);
     });
 
