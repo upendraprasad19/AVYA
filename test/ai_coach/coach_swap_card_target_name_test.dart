@@ -241,7 +241,7 @@ void main() {
           createdAt: DateTime.now(),
         )));
     for (final line in ['3 \u00d7 45s', '3 \u00d7 2 min', '3 \u00d7 12', '3 \u00d7 20s', '3 sets']) {
-      expect(find.textContaining(line), findsOneWidget, reason: line);
+      expect(find.textContaining(line, findRichText: true), findsOneWidget, reason: line);
     }
     await tester.runAsync(() => tearDownHiveForTests(dir));
   });
