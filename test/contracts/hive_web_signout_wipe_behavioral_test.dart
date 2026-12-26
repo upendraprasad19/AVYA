@@ -486,7 +486,7 @@ void main() {
         'initiallyHeld: auth.currentSession != null,',
         'isWeb: kIsWeb,',
         'ownSignOutRunning: () => AuthNotifier.signOutInProgress,',
-        'reload: reloadCurrentPage,',
+        'reload: () => unawaited(DeletedAccountWatch.settled .whenComplete(reloadCurrentPage) .catchError(',
         '} catch (e, st) {',
       ]) {
         expect(body, contains(wiring));
