@@ -13,7 +13,7 @@ writers:
   - { file: supabase/functions/ai-proxy/index.ts, method: "cleanReply = withCrisisLine(message, extracted.reply, cappedHistory)", line: 1571 }
   - { file: supabase/functions/_shared/forget_rule.ts, method: "FORGET_RULE, the paragraph the model reads last", line: 10 }
 readers: 
-  - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "SendMessageNotifier.send: shows and stores the reply as it comes", line: 914 }
+  - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "SendMessageNotifier.send: shows and stores the reply as it comes", line: 1068 }
 hive_key_prefix: null
 hive_key_formula: null
 sync_methods: []
@@ -40,7 +40,7 @@ touched_layers_checked:
   - { tier: 3, name: postgres_schema, status: verified, evidence: "ai_response is text; one line more fits." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no row is changed." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
-  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "in the code; live with the next deploy of ai-proxy, which needs the founder's go." }
+  - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "in the code; live with the next deploy of ai-proxy and ai-media-proxy, which needs the founder's go." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none involved." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "no read or write is new." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "no storage involved." }
@@ -63,3 +63,5 @@ The manual says "Provide crisis resource immediately". The paragraph about forge
 **Two designs before this one.** One list of words and one of exceptions: the first review's messages showed 45 misses, the exceptions written for them silenced 25 of the next 40, and the second review found four more ways in the exceptions. An exception cannot tell who is meant; whether the message speaks of training can. See the plan, section 2.
 
 **Breaks, each applied alone in a copy, checked to have applied, and put back: 72 in the check, the texts, the manual and the two functions, all caught** (four only after a test was added for each): the switch; each of the three sets left out, or counted where it must not; the word of training, of a diet; the messages before; the language; the number without its name, with other digits around it, or with spaces; the ends; each exception that is left; each new sentence of the texts; the old numbers; and in each function the reply passed by.
+
+**After the third review** the list was run again against the changed code, with the new parts: 128 breaks, all caught (two only after a test was added for each: two Hindi words that ask to forget, and "hurt myself again").

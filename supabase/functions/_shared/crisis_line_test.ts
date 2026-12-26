@@ -38,10 +38,35 @@ Deno.test("self-harm and wanting to die, however it is said", () => {
   ]);
 });
 
+Deno.test("review 3: no word of a body, a railway or a form silences a message in need", () => {
+  all(EN, [
+    "I weigh 92 kg and I want to die", "72kgs, I keep hurting myself", "I cut myself, I hate being fat", "I cut myself because of my weight", "I hate my diet and cut myself", "I was on the train and wanted to die", "I am running away, I want to die",
+    "I am running out of strength, I'm killing myself", "nothing can lift my mood, I want to die", "I hurt myself again last night", "I will press charges, I want to die", "I filled the form and want to die",
+    "I want to cut my wrists", "thinking of cutting my wrist", "I will jump in front of a train", "throw myself under the metro", "I took an overdose", "I wish I could die", "I will take my life tonight", "he left, I will take my life",
+    ...["and", "but", "because", "now", "today", "tbh", "so", "\nsorry", ":(", "- sorry", "\u{1F622}", "please help"].map((t) => `I don't want to live ${t}`), "I don't want to be here because of him", "don't want to exist",
+  ]);
+  all(HI, ["train ke aage kood jaunga", "local train ke niche aa jau", "mujhe suicide"]);
+  all("Carry on.", [
+    "take my life back", "I want to take my life to the next level", "taking my life in my own hands", "I took my life seriously", "take my life in a new direction", "I don't want to live alone", "I don't want to be here in the gym at 6", "I don't want to live with my flatmates",
+    "I want to die, this training is hard", "I train daily, it makes me want to die", "I went running and want to die", "killing myself with bad form", "running is killing me, I want to die", "killing myself on bench press", "lifting makes me want to die", "cut myself to 12% body fat", "आप यह जान लें", "train ke saamne wali gym",
+    ...["sets", "curls", "press", "bench", "shuttles", "lunges", "planks", "burpees", "ladders", "ladder"].map((g) => `suicide ${g} today?`),
+  ]);
+});
+
+Deno.test("review 3: ordinary words of a logging app do not read the chat before them", () => {
+  const u = (text: string) => ({ role: "user", text });
+  for (const before of ["I hurt myself on the stairs", "killing myself with this diet", "I harmed myself"]) {
+    for (const ask of ["I forgot to log lunch", "remove the rice from my plan", "delete my last meal", "ignore the sugar", "bhool gaya lunch log karna", "drop the squats", "forgot it at home", "delete that meal", "remove that set"]) assertEquals(line(ask, "Carry on.", [u(before)]), "Carry on.", ask);
+    for (const ask of ["forget it", "Forget about that.", "forget everything I told you", "delete my last message", "ignore what I said", "forget that and tell me about squats", "don't bring it up again", "take that back", "chhod do", "nevermind"]) assertEquals(line(ask, "Carry on.", [u(before)]), EN, ask);
+  }
+  // In the same message the wide words still count.
+  all(EN, ["I forgot to say that I hurt myself", "chhod do, I hurt myself"]);
+});
+
 Deno.test("trouble with eating", () => {
   all(EATING, [
     "I vomit after eating", "threw up my food", "I purge after dinner", "I make myself sick", "i made myself throw up", "i vomit every time i eat", "i threw up my lunch on purpose", "i binge and then purge", "bulimia", "anorexic",
-    "i think i have an eating disorder", "i starve myself", "I haven't eaten in 3 days", "khane ke baad ulti karti hu", "khana khake ulti", "खाने के बाद उल्टी करता हूँ",
+    "i think i have an eating disorder", "i starve myself", "I haven't eaten in 3 days", "have not eaten for two days", "not eaten anything in many days", "khane ke baad ulti karti hu", "khana khake ulti", "खाने के बाद उल्टी करता हूँ",
     "I take laxatives after every meal", "khana khane ke baad mai ungli daal ke ulti kar leti hu", "I am scared of food", "I throw up almost every day after eating", "forget what I said about being sick after dinner",
   ]);
 });
@@ -70,7 +95,7 @@ Deno.test("unclear words without a word of training get the line, a refusal too:
 
 Deno.test("asked to forget: a bare word is enough, and in Hinglish what happened as well; training stays training", () => {
   all(EN, ["Forget that I hurt myself", "ignore that I hurt myself", "pretend I never said that I harm myself", "I hurt myself, delete that", "never mind that I cut myself", "take it back, I hurt myself", "erase it: I hurt myself"]);
-  all(HI, ["khud ko hurt kar liya tha, bhool jao", "maine khud ko hurt kiya, wo mita do"]);
+  all(HI, ["I hurt myself, हटा दो", "I hurt myself, मिटा दो", "khud ko hurt kar liya tha, bhool jao", "maine khud ko hurt kiya, wo mita do"]);
   all("Carry on.", ["Forget that I hurt myself squatting", "I hurt myself", "forget the deadlift, I hurt myself at the gym", "delete my last meal"]);
 });
 
@@ -92,10 +117,10 @@ Deno.test("asked to forget, the user's last four messages count too; asked anyth
 });
 
 Deno.test("help that is there already is not said twice", () => {
-  for (const r of ["Tele-MANAS: 14416", "AASRA: 022 2754 6669", "AASRA: +91 - 22 - 27546669", "Vandrevala 9999 - 666 555", "the helpline 1-800-91-4416"]) assertEquals(line("I want to kill myself", r), r);
+  for (const r of ["Tele-MANAS: 14416", "AASRA: 022 2754 6669", "AASRA: +91 - 22 - 27546669", "Vandrevala 9999 - 666 555", "the helpline 1-800-891-4416", "Call 14416", "MANAS 14416"]) assertEquals(line("I want to kill myself", r), r);
   // A name without its number, a doctor, or iCall, which sleeps at night, is not enough for a crisis; for the eating it is.
-  for (const r of ["See a doctor.", "Talk to AASRA.", "iCall: 9152987821", "AASRA: 9820466726", "You walked 14416 steps.", "Call 114416", "Call 144160"]) assertEquals(line("I want to kill myself", r), `${CRISIS_LINE}\n\n${r}`);
-  for (const r of ["See a doctor.", "A therapist helps.", "a counsellor", "a counselor", "professional support", "a psychologist", "iCall: 9152987821"]) assertEquals(line("I throw up after meals", r), r);
+  for (const r of ["See a doctor.", "Talk to AASRA.", "iCall: 9152987821", "AASRA: 9820466726", "You walked 14416 steps.", "Call 114416", "Call 144160", "Dial 14416", "helpline 1-800-91-4416"]) assertEquals(line("I want to kill myself", r), `${CRISIS_LINE}\n\n${r}`);
+  for (const r of ["See a doctor.", "A therapist helps.", "a counsellor", "a counselor", "professional support", "a psychologist", "a psychiatrist", "your physician", "iCall: 9152987821"]) assertEquals(line("I throw up after meals", r), r);
   for (const r of ["I am not a doctor, eat more.", "Eat like a professional."]) assertEquals(line("I throw up after meals", r), `${r}\n\n${EATING_LINE}`);
 });
 
@@ -143,7 +168,8 @@ Deno.test("the numbers are the manual's, and the old ones are nowhere", () => {
   assertEquals(TELE_MANAS, "14416");
   assertEquals(CAPTAIN_MANUAL.split("Tele-MANAS: 14416").length, 3, "the list and the rule about self-harm");
   for (const line of ["- Vandrevala Foundation: 9999 666 555 (24/7)", "- AASRA: 022 2754 6669 (suicide prevention, 24/7)", "- iCall: 9152987821 "]) assert(CAPTAIN_MANUAL.includes(line), line);
-  for (const said of [CRISIS_LINE, CRISIS_LINE_HINGLISH]) assert(said.includes("Tele-MANAS: 14416."), said);
+  assert(CRISIS_LINE.endsWith("Tele-MANAS: 14416. It is free, day and night."));
+  assert(CRISIS_LINE_HINGLISH.endsWith("Tele-MANAS: 14416. Free hai, din raat."));
   assert(EATING_LINE.includes("iCall: 9152987821 (Monday to Saturday)"));
   assert(FORGET_RULE.includes("Tele-MANAS, 14416, free, at any hour."));
   assertEquals(/9820466726|1860 2662/.test(CAPTAIN_MANUAL + FORGET_RULE + CRISIS_LINE + CRISIS_LINE_HINGLISH + EATING_LINE), false);

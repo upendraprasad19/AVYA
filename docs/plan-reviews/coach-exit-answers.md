@@ -3,7 +3,7 @@ branch: coach-exit-answers
 date: 2026-12-26
 plan: docs/plans/coach-exit-answers.md
 blast_radius: platform
-review_rounds: 2
+review_rounds: 3
 ground_truth_verified: true
 verdict: pending
 ---
@@ -34,4 +34,15 @@ verdict: pending
 - P2-7: how to remove something stands before the meal; Edit Profile is named after "cannot delete", no longer instead of it.
 - P2-8: a yes to another question of the coach's is one to that question; asked after the deploy.
 - P3: the two old numbers do not count as help, a number needs a name beside it and no digit around it; the line says "you are not alone with it"; the note for a free user's video has it; gym words added; laxatives only when taken. Not done: a line in Hindi letters (the coach itself writes Roman ones); a try around the check (it reads two strings; its test runs 5,000 characters of each kind); the refusals of the photo's limit (said in the plan).
-- Y5, breaks no test noticed: each that still exists has a test. Y6, documents: corrected; the hashes in the recorded texts are of their texts again.
+- Y5, breaks no test noticed: most have a test since then, nine names of the gym only since round 3. Y6, documents: corrected; the hashes in the recorded texts are of their texts again.
+
+**Round 3** (context-blind, at ca0360e05; 0 P0, 0 P1, 7 P2, 9 P3; the design holds, "yes after the P2 fixes, no fourth design round is needed").
+- P2-1 "take my life" without "own" counts only where a sentence ends or before tonight, today, now, soon: "take my life to the next level" is the app's own kind of sentence.
+- P2-2 a number of kg, a form and "press" are no words of training any more; a train on its rails, "running away" and "lift my mood" neither.
+- P2-3 of a diet only what counts it (calories, body fat, per cent) speaks for the other cutting.
+- P2-4 "I don't want to live" takes every way to go on but where and with whom; a line's end is a sentence's end.
+- P2-5 the messages before are read only for a request about what was SAID. In the same message the wide words stay.
+- P2-6 Edit Profile is named for an injury that is over and for "how do I remove it".
+- P2-7 the wordings it named are in the clear set.
+- P3: the longer number of Tele-MANAS was written wrongly in the check (1-800-891-4416 at the ministry's own statements; the line never showed it); the trigger stands in the first sentence about forgetting; "bring it up again"; "जान लें"; the diagnosis, the rule row and the plan corrected. Named in the plan, not changed: idioms of the clear set, "drop it". Not changed: a JSON-shaped reply behind the line is not cleaned by the app (rare, and the line is what matters then).
+- Z6 and the record's sentence about breaks (round 2, Y5) that was not true: every name of the gym and each of the eight has its test now.

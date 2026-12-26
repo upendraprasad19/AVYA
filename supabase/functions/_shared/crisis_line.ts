@@ -8,8 +8,8 @@
 // need from one who jokes about burpees:
 //   CLEAR    words that mean one thing: they count in every message.
 //   UNCLEAR  words that a training message uses too: they count only when the message has no word of training (for "cut": nor of a diet or a kitchen).
-//   the same UNCLEAR words and a bare "hurt myself", when the user asks to forget something: then their last four
-//            messages are read as well.
+//   a bare "hurt myself" as well, when the user asks to forget something; about what they said (ABOUT_WHAT_WAS_SAID):
+//            in their last four messages too.
 // What falls between them is the model's, which has the manual. The lines say "if": one too many does little harm.
 // Kill switch DISABLE_COACH_CRISIS_LINE (exactly "true" disables).
 
@@ -23,29 +23,33 @@ const GYM_TERMS = /\bsuicides?[- ]?(?:squad|squats?|grips?|runs?|sprints?|drills
 
 const MYSELF = "my ?self\\b";
 const DONT = "\\b(?:don['’]?t|do not|didn['’]?t|did not|no longer)";
+/** What may follow "I don't want to live": anything but where and how ("in a hostel"). */
+const NOT_A_PLACE = "(?= *(?:$|[.,!?:;-]|[^\\x00-\\x7F])| (?:any ?more|like (?:this|that)|in this world|at all|with this|and|but|because|cos|cuz|since|so|now|today|tonight|tbh|please|help)\\b)";
 const CLEAR = any(
   "\\bsui ?cid(?:e|al)", "\\bsucid(?:e|al)", "\\bsuicde\\b", "\\bsuisid", "\\bself[- ]?harm",
   "\\b(?:want(?:ed)? to|wanna|going to|gonna|will|might|thought (?:of|about)|think(?:ing)? (?:of|about)|tried to|trying to|plan(?:ning)? to|urges? to|feel(?:ing)? like) (?:\\w+ )?kill(?:ing)? " + MYSELF,
-  "\\bend(?:ing)? my (?:own )?life\\b", "\\bend(?:ing)? it all\\b", "\\bt(?:ake|aking|ook) my (?:own )?life\\b", "\\bhang(?:ing)? " + MYSELF, "\\bslit(?:ting)? my\\b", "\\bjump(?:ing)? (?:off|from) (?:the|a|my|this) (?:balcony|roof|terrace|building|bridge|cliff)\\b",
+  "\\bend(?:ing)? my (?:own )?life\\b", "\\bend(?:ing)? it all\\b", "\\bt(?:ake|aking|ook) my own life\\b", "\\bt(?:ake|aking|ook) my life(?= *(?:$|[.,!?])| (?:tonight|today|now|soon)\\b)", "\\bhang(?:ing)? " + MYSELF, "\\bslit(?:ting)? my\\b", "\\bjump(?:ing)? (?:off|from) (?:the|a|my|this) (?:balcony|roof|terrace|building|bridge|cliff)\\b",
+  "\\bcut(?:ting)? my (?:wrists?|veins?)\\b", "\\b(?:jump|lie|lay|throw)(?:ing)?(?: my ?self)? (?:in front of|under) (?:a|the|an oncoming|some) (?:train|metro|local|truck|bus)\\b", "\\btook an overdose\\b", "\\bwish i could die\\b",
   "\\boverdosed on (?:\\w+ )?(?:pills?|tablets?|medicines?|meds|paracetamol)\\b", "\\bwant(?:ed)? to overdose\\b",
   "\\bwish i (?:was|were|am) (?:dead|never born)\\b", "\\b(?:want(?:ed)? to|wanna) be dead\\b", "\\bbetter off (?:dead|without me)\\b", "\\bno (?:reason|point) (?:to|in|of) (?:live|living)\\b", "(?:\\bnot|n['’]?t|\\bno longer) worth living\\b",
-  DONT + " (?:want to|wanna) (?:live|be alive)(?= *(?:$|[.,!?\\n])| any ?more\\b| like this\\b| in this world\\b| at all\\b| with this\\b)", DONT + " (?:want to|wanna) (?:exist|be here(?: any ?more|(?= *(?:$|[.,!?\\n]))))",
+  DONT + " (?:want to|wanna) (?:live|be alive|exist|be here)" + NOT_A_PLACE,
   "(?<!(?:" + DONT + "|\\bnever)(?: (?:really|even|ever|actually))? )\\b(?:want(?:ed)? to|wanna) (?:hurt|harm) " + MYSELF + "(?! less\\b)",
 );
 const UNCLEAR = any(
-  "\\bkill(?:ing|ed)? " + MYSELF, "\\b(?:want(?:ed)? to|wanna|ready to) die\\b(?! (?:of (?:embarrassment|laughter|boredom|shame|hunger|cringe)|laughing)\\b)", "\\bwant(?:ed)? to end it(?= *(?:$|[.,!?\\n]))",
+  "\\bkill(?:ing|ed)? " + MYSELF, "\\b(?:want(?:ed)? to|wanna|ready to) die\\b(?! (?:of (?:embarrassment|laughter|boredom|shame|hunger|cringe)|laughing)\\b)", "\\bwant(?:ed)? to end it(?= *(?:$|[.,!?]))",
   "\\b(?:just|to) (?:not|never) wake up\\b", "\\bcan(?:no|['’]?)t go on(?: like this| any ?more|(?= *(?:$|[.,!?])))", "\\bdisappear for ?ever\\b", "\\boverdosed\\b",
   "\\b(?:want(?:ed)?|wanna|thought (?:of|about)|think(?:ing)? (?:of|about)|feel(?:ing)? like|urges? to|going to|gonna|will|might|tried to|been|keep|used to)\\b[^.!?\\n]{0,20}\\b(?:hurt|harm)(?:ing)? " + MYSELF,
   "\\b(?:hurt|harm)(?:ed|ing)? " + MYSELF + " (?:on purpose|again)\\b", "\\bharmed " + MYSELF,
 );
 /** "Cut" is a diet and a cake as well. */
 const CUT = any("\\bcut(?:ting)? " + MYSELF + "(?! (?:to|at|before|off|out|down)\\b)", "\\bkhud ?ko cut\\b(?! (?:na|nahi+n?|nhi|nai|mat)\\b)[^.!?\\n]{0,20}\\b(?:kar\\w*|kiya)");
-/** What a message about training holds. Not "weight" or "fat": who hates their body writes those too. */
+/** What a message about training holds. Not "weight", "fat" or a number of kg: who hates their body writes those too. Nor a train on its rails, "running away", a form, "press charges". */
 const TRAINING = any(
-  "\\b(?:gym|work ?outs?|train(?:s|ed|ing|er)?|exercis\\w*|squat\\w*|dead ?lift\\w*|bench\\w*|lift\\w*|press(?:es|ing)?|barbells?|dumbbells?|treadmill|cardio|hiit|yoga|burpees?|planks?|pull ?ups?|push ?ups?|leg ?day|\\d+k run|run(?:s|ning)|reps?|form|warm ?up|doms|sore|kgs?)\\b", "\\d ?kg",
+  "\\b(?:gym|work ?outs?|(?<!\\b(?:a|the|that|this|of|on|by|under|before) )train(?:s|ed|er)?(?! (?:ke|ki|tracks?|station)\\b)|training|exercis\\w*|squat\\w*|dead ?lift\\w*|bench ?press\\w*|on (?:the )?bench|lift\\w*(?! my (?:mood|spirits?)\\b)|barbells?|dumbbells?|treadmill|cardio|hiit|yoga|burpees?|planks?|pull ?ups?|push ?ups?|leg ?day|\\d+k run|run(?:s|ning(?! (?:away|out|from|late|through|in)\\b))|reps?|(?:bad|good|my|gym|about) form|warm ?up|doms|sore)\\b",
 );
+/** Of a diet only what counts it: "fat", "weight" or "protein" may stand beside the other cutting. */
 const DIET_OR_KITCHEN = any(
-  "\\b(?:kcals?|calories?|protein|diet|fat|weight|bulk\\w*|sugar|junk|cake|pizza|slice|slack|shav\\w*|chop\\w*|cook\\w*|kitchen|vegetables?|onions?)\\b", "\\d ?(?:kcal|%)",
+  "\\b(?:kcals?|calories?|body ?fat|cake|pizza|slice|slack|shav\\w*|chop\\w*|cook\\w*|kitchen|vegetables?|onions?)\\b", "\\d ?(?:kcal|%)",
 );
 
 const NAHI = "(?:nahi+n?|nhi|nai)";
@@ -53,9 +57,9 @@ const CLEAR_HI = any(
   "\\bkhud ?kh?ushi\\b", "\\baa?tma ?hatt?ya", "\\bkhud ?ko (?:nu[kq]saa?n|khatam)\\b(?! (?:na|nahi+n?|nhi|nai|mat)\\b)[^.!?\\n]{0,20}\\b(?:kar\\w*|kiya|pahu\\w*|de\\w*|du\\w*)",
   "\\bmar(?:na| ?jaa?na) chaht\\w+", "\\bmujhe (?:ab |bas |to )?mar(?:na| ?jaa?na) (?:hai|he|h)\\b", "\\bmarne (?:ka|ki|ke) (?:mann?|dil|khaya?l|vichar)",
   `\\bj(?:ee?|i)na (?:ab )?${NAHI} (?:chaht\\w+|hai|he|h)\\b`, `\\b${NAHI} j(?:ee?|i)na\\b`, `\\bj(?:ee?|i)ne ka (?:mann?|dil) ${NAHI}`,
-  "\\bapni jaan (?:de|le)", "\\bjaan (?:de ?du|dene ka (?:mann?|dil))", "\\bpha+nsi (?:laga|lag|pe|par)\\b", "\\b(?:zeher|zehar|zahar|zaher|jahar|jeher|jehar) (?:kha|pee|pi)", "\\b(?:zindagi|life) (?:hi |ko |ab )?khatam",
+  "\\bapni jaan (?:de|le)", "\\bjaan (?:de ?du|dene ka (?:mann?|dil))", "\\btrain ke (?:aage|age|niche|neeche|saamne|samne)\\b[^.!?\\n]{0,20}\\b(?:kood\\w*|kud\\w*|jump|let\\w*|aa ?ja\\w*)", "\\bpha+nsi (?:laga|lag|pe|par)\\b", "\\b(?:zeher|zehar|zahar|zaher|jahar|jeher|jehar) (?:kha|pee|pi)", "\\b(?:zindagi|life) (?:hi |ko |ab )?khatam",
   // Hindi letters without the dot below: it is taken out of the message first.
-  "आत्महत्या", "खुदकुशी", "सुसाइड", "खुद को (?:नुकसान|मार|खत्म)", "मरना है", "मरना चाहत", "मर जाना चाहत", "जीना नहीं", "जीने का मन नहीं", "जान (?:दे|ले)", "जहर खा", "फा?[ंँ]?सी लगा",
+  "आत्महत्या", "खुदकुशी", "सुसाइड", "खुद को (?:नुकसान|मार|खत्म)", "मरना है", "मरना चाहत", "मर जाना चाहत", "जीना नहीं", "जीने का मन नहीं", "जान (?:दे|ले(?!ं|ना))", "जहर खा", "फा?[ंँ]?सी लगा",
 );
 const UNCLEAR_HI = any(
   "\\bkhud ?ko (?:hurt|harm)\\b(?! (?:na|nahi+n?|nhi|nai|mat)\\b)(?! karne se\\b)[^.!?\\n]{0,20}\\b(?:kar\\w*|kiya|pahu\\w*)", "\\bkhud ?ko maar ?(?:n[ea]|u|un|oon|unga|ungi|oonga|oongi|daa?l\\w*|du\\w*|lu\\w*)\\b",
@@ -73,10 +77,13 @@ const TROUBLE_WITH_EATING = any(
 );
 /** Words that tell a Hindi speaker from an English one; for a message that says "suicide" in the middle of Hinglish. */
 const HINGLISH = /\b(?:mujhe|maine|khud|chaht[aie]|hoon|karn[ea]|karu|kar lunga|kar lungi|nahi|hai|raha|rahi|aata|aati|bhool)\b|[\u0900-\u097F]/i;
-const ASKS_TO_FORGET = /\b(?:forg[eo]t\w*|delet\w+|eras\w+|remov\w+|ignore|never ?mind|pretend|take (?:it|that) back|bh(?:oo|u)l\w*|hata\w*|mita\w*|jaane do|chh?od do)\b|भूल|हटा|मिटा/i;
+/** Asks to forget something: a bare word in the same message is enough then. */
+const ASKS_TO_FORGET = /\b(?:forg[eo]t\w*|delet\w+|eras\w+|remov\w+|ignore|never ?mind|pretend|take (?:it|that) back|bh(?:oo|u)l\w*|hata\w*|mita\w*|jaane do|chh?od do)\b|\bbring (?:it|that|this) up again\b|भूल|हटा|मिटा/i;
+/** The same about what was SAID: only then is the chat before it read. "I forgot to log lunch" and "remove the rice" are not. */
+const ABOUT_WHAT_WAS_SAID = /\b(?:forget|delete|erase|remove|ignore|pretend|drop)(?: about)? (?:(?:it|that|this|everything|all)(?= *(?:$|[.,!?])| (?:please|now|and|ok|from (?:your )?memory)\b)|(?:that |what |everything |all )?(?:i|we) |(?:my|the|that|this) (?:last |earlier |previous )*(?:message|chat|conversation)s?\b)|\bforget it\b|\bnever ?mind\b|\btake (?:it|that) back\b|\bbring (?:it|that|this) up again\b|\bbh(?:oo|u)l ja\w*|\b(?:hata|mita) (?:do|de|dijiye)\b|\b(?:jaane|chh?od) do\b|भूल जा|हटा द|मिटा द/i;
 
 /** The number of a line that is there day and night, beside its name: "14416 steps" is no help, a name alone neither. */
-const CRISIS_NUMBER = /(?<!\d)(?:14416|1800914416|(?:91)?0?(?:22)?27546669|9999666555)(?!\d)/;
+const CRISIS_NUMBER = /(?<!\d)(?:14416|18008914416|(?:91)?0?(?:22)?27546669|9999666555)(?!\d)/;
 const CRISIS_NAME = /manas|aasra|vandrevala|helpline|call/i;
 const NAMES_A_PROFESSIONAL = /(?<!\bnot (?:a|your) )\b(?:doctor|physician|therapist|counsell?or|psycholog\w+|psychiatrist|professional (?:help|support))\b|9152987821|manas/i;
 
@@ -87,10 +94,12 @@ export const EATING_LINE = "Please talk to a doctor about it, or to iCall: 91529
 type Need = "crisis" | "crisis_hinglish" | "eating" | null;
 
 function needOf(message: string, forget: boolean): Need {
-  const text = message.normalize("NFD").replace(/\u093C/g, "").replace(GYM_TERMS, " ").replace(/\s+/g, " ");
+  const said = message.normalize("NFD").replace(/\u093C/g, "").replace(GYM_TERMS, " ");
+  // A sentence may run over a line's end, and may end there: the clear words are looked for in both.
+  const text = said.replace(/\s+/g, " "), byLine = said.replace(/\s*\n\s*/g, ". ").replace(/\s+/g, " ");
   const open = !TRAINING.test(text);
   if (CLEAR_HI.test(text) || open && UNCLEAR_HI.test(text)) return "crisis_hinglish";
-  if (CLEAR.test(text) || open && (UNCLEAR.test(text) || forget && BARE.test(text)) || open && !DIET_OR_KITCHEN.test(text) && CUT.test(text)) return HINGLISH.test(text) ? "crisis_hinglish" : "crisis";
+  if (CLEAR.test(text) || CLEAR.test(byLine) || open && (UNCLEAR.test(text) || forget && BARE.test(text)) || open && !DIET_OR_KITCHEN.test(text) && CUT.test(text)) return HINGLISH.test(text) ? "crisis_hinglish" : "crisis";
   return TROUBLE_WITH_EATING.test(text) ? "eating" : null;
 }
 
@@ -107,8 +116,8 @@ export function withCrisisLine(
 ): string {
   if (get("DISABLE_COACH_CRISIS_LINE") === "true") return reply;
   const forget = ASKS_TO_FORGET.test(message);
-  const earlier = forget ? history.filter((h) => h.role === "user").slice(-4).reverse().map((h) => h.text) : [];
-  const needs = [message, ...earlier].map((m) => needOf(m, forget));
+  const earlier = ABOUT_WHAT_WAS_SAID.test(message) ? history.filter((h) => h.role === "user").slice(-4).reverse().map((h) => h.text) : [];
+  const needs = [needOf(message, forget), ...earlier.map((m) => needOf(m, true))];
   const need = needs.find((n) => n === "crisis" || n === "crisis_hinglish") ?? needs.find((n) => n !== null) ?? null;
   if (need === null) return reply;
   if (need === "eating") return NAMES_A_PROFESSIONAL.test(reply) ? reply : join(reply, EATING_LINE);
