@@ -64,7 +64,7 @@ void main() {
       expect(proxy, contains('JSON.stringify(keyed.body)'));
       expect(proxy, contains('status: keyed.status,'));
       expect(proxy, contains('if (keyed.kind === "replay") recentDup = keyed.row'));
-      expect(proxy, contains('let { data: recentDup } = await supabaseClient'));
+      expect(proxy, contains('let recentDup = await recentRowOfMessage(supabaseClient, {'));
       expect(_count(proxy, 'logWriteClaimDetection('), 2,
           reason: 'no third detector call site (coach_write_claim_wiring_test)');
     });

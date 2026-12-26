@@ -6,6 +6,8 @@
 // handlers use the builders the Deno golden / tool-loop / detector tests
 // cover behaviourally (supabase/functions/_shared/write_claim_*_test.ts).
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/read_screen_source.dart';
@@ -110,9 +112,14 @@ void main() {
     });
 
     test('the dedup read selects id as its own column', () {
-      final at = proxy.indexOf('dedupCutoff');
+      // The read lives in the shared helper since OI-757; the handler calls it.
+      expect(count(proxy, 'await recentRowOfMessage('), 1);
+      final helper = File('supabase/functions/_shared/chat_dedup.ts')
+          .readAsStringSync();
+      final at = helper.indexOf('export async function recentRowOfMessage(');
+      expect(at, isNot(-1));
       final sel = RegExp(r'\.select\("([^"]*)"\)')
-          .firstMatch(proxy.substring(at))!;
+          .firstMatch(helper.substring(at))!;
       final columns = sel.group(1)!.split(',').map((c) => c.trim()).toList();
       expect(columns, contains('id'));
     });

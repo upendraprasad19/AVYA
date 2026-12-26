@@ -9,7 +9,7 @@
 // filter that is wrong in SQL is wrong here too (OI-341 Piece A, plan 2.3).
 //
 // Stated gap: it proves the query STRING and its SEMANTICS for the subset the
-// code uses (eq, neq, gt, is.null, or, order, limit, select); it does not prove
+// code uses (eq, neq, gt, gte, is.null, or, order, limit, select); it does not prove
 // that LIVE PostgREST accepts the string. That is the first enabled call.
 
 export type Row = Record<string, unknown>;
@@ -276,6 +276,8 @@ function condition(row: Row, col: string, value: string): Tri {
       return String(cell) !== operand;
     case "gt":
       return compare(cell, operand) > 0;
+    case "gte":
+      return compare(cell, operand) >= 0;
     default:
       throw new Error(`FakeServer: operator ${op} not modelled`);
   }
