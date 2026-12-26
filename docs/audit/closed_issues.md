@@ -9109,3 +9109,15 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Fix**: changed on 2026-12-24 (`docs/plans/shorter-feature-rules.md`): shortening the text saved 6%, so the rules load BY TOPIC from `<folder>/.claude/rules/<topic>.md`, words unchanged, except names that were false (listed in the plan).
 - **Done**: `lib/core/services` (PR 649), `nutrition`, `ai_coach`, `home` (PR 651). Measured and left whole: `supabase/migrations`, `auth`, `onboarding`, `wardroom`, `admin`, `lib`. `supabase/functions`, `profile`, `train`, `plan_engine` (branch `last-rules-by-topic`), the last of the eleven. Ledger `docs/audit/shorter-feature-rules.closure.yaml`.
 - **Tier**: L (rule files); no app code.
+
+## OI-756 — The name field stops at 60 characters as a person counts them, the name rule counts 60 units: a shorter Hindi or emoji name is refused as too long
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code (Flutter counts `maxLength` in characters as a person sees them)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
+- **Found**: the second plan review of `docs/plans/names-safe-to-send.md` (T3)
+- **What happens**: the sheet for an own exercise and the template builder let 60 characters in, as a person counts them (`maxLength: kCustomNameMax`). The rule behind them, `customNameError`, counts UTF-16 units, as the server's port does. A Hindi letter with its vowel sign is two units or more, an emoji with a skin tone four. So a name of some 40 Hindi letters is refused with "must be 60 characters or less", although it has 40.
+- **Fix**: one count for the field and the rule, on both sides (`custom_exercise_rules.dart`, `_shared/custom_name_rules.ts`, their fixture): the characters a person sees, with a bound on the units far above it. Check the cloud columns first: they are `text`.
+- **Tier**: M
+- **Outcome**: closed 2026-12-26 on branch `names-counted-as-seen` (diagnose `5ad756`, plan `docs/plans/names-counted-as-seen.md`): field and rule count alike on the phone, the server's port counts the same, 600 units at most. The coach has it after the next deploy of `ai-proxy`.

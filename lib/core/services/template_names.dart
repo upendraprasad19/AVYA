@@ -125,6 +125,6 @@ String? templateBuilderNameError(
 /// OI-604: the name field's `maxLength`, or null when the screen opened with
 /// a stored name longer than the rule (Flutter would cut it at a keystroke).
 int? templateBuilderNameMaxLength(String? originalName) =>
-    (originalName == null || originalName.length <= kCustomNameMax)
+    (originalName == null || shownLength(originalName) <= kCustomNameMax)
         ? kCustomNameMax
         : null;

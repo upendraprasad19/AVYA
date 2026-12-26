@@ -5,20 +5,32 @@
 // Run: ~/.deno/bin/deno test --node-modules-dir=none --allow-read --allow-env \
 //      supabase/functions/_shared/custom_name_rules_test.ts
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { CUSTOM_NAME_MAX, customNameError } from "./custom_name_rules.ts";
+import { CUSTOM_NAME_MAX, CUSTOM_NAME_MAX_UNITS, customNameError, shownLength } from "./custom_name_rules.ts";
 import { createCustomExerciseTool } from "./tools/workout/createCustomExercise.ts";
 import { createCustomTemplateTool } from "./tools/plan/createCustomTemplate.ts";
 
 interface Case { id: string; raw: string; ok: boolean; reason?: "empty" | "long" }
 const fixture = JSON.parse(
   await Deno.readTextFile(new URL("./testdata/custom_name_fixture.json", import.meta.url)),
-) as { max: number; messages: Record<string, Record<string, string>>; cases: Case[] };
+) as {
+  max: number;
+  max_units: number;
+  messages: Record<string, Record<string, string>>;
+  shown: { text: string; shown: number }[];
+  cases: Case[];
+};
 
 const WHATS = ["Exercise", "Template"] as const;
 
-Deno.test("custom name: the port's number is the fixture's", () => {
+Deno.test("custom name: the port's numbers are the fixture's", () => {
   assertEquals(CUSTOM_NAME_MAX, fixture.max);
-  assert(fixture.cases.length >= 13);
+  assertEquals(CUSTOM_NAME_MAX_UNITS, fixture.max_units);
+  assert(fixture.cases.length >= 28);
+});
+
+Deno.test("custom name: characters are counted as a person sees them (OI-756)", () => {
+  assert(fixture.shown.length >= 11);
+  for (const c of fixture.shown) assertEquals(shownLength(c.text), c.shown, c.text);
 });
 
 Deno.test("custom name: every fixture case through the port, both wordings", () => {

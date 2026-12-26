@@ -8037,13 +8037,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
 - **Tier**: L (Edge Function)
 
-## OI-756 — The name field stops at 60 characters as a person counts them, the name rule counts 60 units: a shorter Hindi or emoji name is refused as too long
+## OI-758 — The sign-up name refuses a name in Hindi letters and says 'Letters only'
 
 - **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-26, read in the code (Flutter counts `maxLength` in characters as a person sees them)
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-safe-to-send`
-- **Found**: the second plan review of `docs/plans/names-safe-to-send.md` (T3)
-- **What happens**: the sheet for an own exercise and the template builder let 60 characters in, as a person counts them (`maxLength: kCustomNameMax`). The rule behind them, `customNameError`, counts UTF-16 units, as the server's port does. A Hindi letter with its vowel sign is two units or more, an emoji with a skin tone four. So a name of some 40 Hindi letters is refused with "must be 60 characters or less", although it has 40.
-- **Fix**: one count for the field and the rule, on both sides (`custom_exercise_rules.dart`, `_shared/custom_name_rules.ts`, their fixture): the characters a person sees, with a bound on the units far above it. Check the cloud columns first: they are `text`.
-- **Tier**: M
+- **Blocked on**: the founder: may the name at sign-up be written in Hindi and other Indian scripts?
+- **Verified**: 2026-12-26, read in the code
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-counted-as-seen`
+- **Found**: the search for more places that count a text wrongly (OI-756)
+- **What happens**: the sign-up asks for a name and takes Latin letters only (`identity_screen.dart` `_nameAllowed`, plan of the first APK test, D2: no digits, no emoji). A name in Devanagari is refused with "Letters only — no digits or emoji", which is not true for it. The person can write the name in Latin letters and go on. Edit Profile has no such rule.
+- **Fix**: take the letters and signs of every script (no regex lookbehind, `\p{L}` and `\p{M}` with `unicode: true`), count the length with `shownLength`, and look where the name is drawn: DM Sans has no Hindi letters, the system's font steps in. Or keep Latin letters and say so in the message.
+- **Tier**: S or M
