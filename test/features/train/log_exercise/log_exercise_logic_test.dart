@@ -48,6 +48,8 @@ void main() {
       expect(metresBoxText(0.0004), '1', reason: 'never 0 for a distance');
       expect(metresBoxText(0), '');
       expect(metresBoxText(double.infinity), '');
+      expect(metresBoxText(1e306), '', reason: 'no number of metres');
+      expect(metresBoxText(-1), '');
       for (var m = 1; m <= 300000; m += 7) {
         expect(metresBoxText(distanceBoxKm('distance', '$m')!), '$m');
       }
@@ -62,8 +64,14 @@ void main() {
       expect(t('40 meters'), '40 meters');
       expect(t('30 meters each side'), '30 meters each side');
       expect(t('20-40 m'), '20-40 m');
-      expect(t('12'), '12');
-      expect(t('5 km/h for 2 min'), '5 km/h for 2 min');
+      expect(t('12'), '12 m', reason: 'the box is in metres');
+      expect(t(''), '');
+      expect(t('1.005 km'), '1005 m');
+      expect(t('2 km - 3 km'), '2000 m - 3000 m');
+      expect(t('Walk 2 km'), 'Walk 2000 m');
+      for (final speed in ['5 km/h for 2 min', '5 km / h', '5 km per hour', '5 kmph']) {
+        expect(t(speed), speed);
+      }
       expect(t('2 km', 'cardio'), '2 km', reason: 'a run has a km box');
     });
   });

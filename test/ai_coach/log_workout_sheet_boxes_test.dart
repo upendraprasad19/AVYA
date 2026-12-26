@@ -240,6 +240,8 @@ void main() {
     expect(canLog(tester), isFalse, reason: 'the distance cannot be blank');
     await type(tester, 'M', '40.5');
     expect((tester.widget(box('M')) as TextField).controller!.text, isNot('40.5'), reason: 'whole metres');
+    await type(tester, 'M', '1234567');
+    expect((tester.widget(box('M')) as TextField).controller!.text, isNot('1234567'), reason: 'six digits');
     await type(tester, 'M', '300001');
     expect([canLog(tester), said(tester)], [false, 'Farmers Carry: $kSetMetresMaxMessage']);
     await type(tester, 'M', '40');

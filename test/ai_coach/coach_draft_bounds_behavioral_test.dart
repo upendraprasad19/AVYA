@@ -232,7 +232,7 @@ void main() {
     await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
   });
 
-  testWidgets('OI-694: the card shows 30min and 5.0km and CONFIRM saves both, '
+  testWidgets('OI-694: the card shows 30min and 5 km and CONFIRM saves both, '
       'for a name in no library too (the submit passes the cardio hint); a '
       'distance-only draft saves its km', (tester) async {
     await ensureHive(tester);
@@ -242,8 +242,8 @@ void main() {
       cardio('Morning Walk', mins: 0, km: 2),
     ]);
     await pumpWithDraft(tester, seed, (r) => ref = r);
-    expect(find.textContaining('30min \u00b7 5.0km'), findsOneWidget);
-    expect(find.text('2.0km'), findsOneWidget,
+    expect(find.textContaining('30min \u00b7 5 km'), findsOneWidget);
+    expect(find.text('2 km'), findsOneWidget,
         reason: 'a 0-minute draft prints its distance only');
     final out = await tester.runAsync(() => submitWorkoutDraft(seed, ref));
     expect(out!.savedIndices, [0, 1]);

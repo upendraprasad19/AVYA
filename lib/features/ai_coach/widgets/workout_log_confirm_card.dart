@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/set_log_copy.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/utils/cardio_format.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/core/utils/weight_text.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -549,7 +550,7 @@ class _ExerciseRow extends ConsumerWidget {
         parts.add('${exercise.durationMins}min');
       }
       if (exercise.distanceKm != null) {
-        parts.add('${exercise.distanceKm}km');
+        parts.add(formatExactDistance(exercise.distanceKm!));
       }
       return parts.isEmpty ? 'Cardio' : parts.join(' · ');
     }

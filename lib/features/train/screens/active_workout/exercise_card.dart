@@ -473,7 +473,10 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
     }
 
     // Exercise swap: full rebuild needed (different pre-fills, weight, reps).
-    if (oldWidget.exercise.name != widget.exercise.name) {
+    // The same exercise picked again can come with another type (its owner
+    // changed it): a "2" typed as km must not be read as 2 metres (OI-760).
+    if (oldWidget.exercise.name != widget.exercise.name ||
+        oldWidget.exercise.loggingType != widget.exercise.loggingType) {
       _media = resolveMedia(widget.exercise.name);
       _disposeControllers();
       _initControllers();

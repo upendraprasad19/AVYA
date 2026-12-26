@@ -57,7 +57,7 @@ class ExerciseCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '$sets sets x ${loggingType == 'timed' || loggingType == 'cardio' || (loggingType == 'distance' && RegExp('[A-Za-z]').hasMatch(reps)) ? plannedRepsText(loggingType, reps) : '$reps reps'} · ${restSeconds}s rest',
+                  '$sets sets x ${loggingType == 'timed' || loggingType == 'cardio' || loggingType == 'distance' ? plannedRepsText(loggingType, reps) : '$reps reps'} · ${restSeconds}s rest',
                   style: AppTypography.bodySm.copyWith(
                     color: AppColors.textDim,
                   ),

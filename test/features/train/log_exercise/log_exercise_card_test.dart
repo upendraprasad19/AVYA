@@ -126,6 +126,32 @@ void main() {
       });
     }
 
+    testWidgets('a run typed before shows its km again', (tester) async {
+      await pumpCard(tester,
+          seed: ActiveWorkoutData(exercises: [
+            exercise(name: 'X', type: 'cardio', sets: '1')
+          ], setInputValues: const {
+            '0-0': SetInputValues(durationSeconds: 600, distanceKm: 2.4)
+          }),
+          logMode: true,
+          lastPerf: const LastPerformanceData());
+      expect(controllerAt(tester, 1).text, '2.4');
+    });
+
+    testWidgets('the same exercise picked again as another type: no km text is '
+        'left under metres', (tester) async {
+      final h = await pumpType(tester, 'cardio', logMode: true);
+      await tester.enterText(fieldAt(1), '2.4');
+      await tester.pump();
+      final n = h.container.read(activeWorkoutProvider.notifier);
+      n.state = n.state.copyWith(exercises: [
+        n.state.exercises.single.copyWith(loggingType: 'distance')
+      ], setInputValues: const {});
+      await tester.pump();
+      expect(find.text('KM'), findsNothing);
+      expect(controllerAt(tester, 0).text, '');
+    });
+
     testWidgets('a run keeps its km', (tester) async {
       final h = await pumpType(tester, 'cardio', logMode: true);
       expect(find.text('KM'), findsNWidgets(2));

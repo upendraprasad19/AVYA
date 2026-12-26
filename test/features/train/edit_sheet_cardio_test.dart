@@ -117,6 +117,9 @@ void main() {
     await _pumpSheet(tester);
     expect(find.text('DIST (M)'), findsOneWidget);
     expect(find.textContaining('KM'), findsNothing);
+    await tester.enterText(_fieldWith('40'), '1234567');
+    expect(_fieldWith('1234567'), findsNothing, reason: 'six digits');
+    expect(_fieldWith('40'), findsOneWidget);
     // Above the bound: said in the unit of the box.
     await tester.enterText(_fieldWith('40'), '300001');
     await tapWithRealIo(tester, find.text('SAVE CHANGES'));
@@ -127,6 +130,29 @@ void main() {
     await tapWithRealIo(tester, find.text('SAVE CHANGES'));
     final set = (_stored('Farmers Carry')['sets'] as List).single as Map;
     expect([set['distance_km'], set['weight_kg']], [1.5, 24]);
+  });
+
+  testWidgets('OI-760: one carry of two refused: said in metres', (tester) async {
+    await ensureHive(tester);
+    await _seed(tester, [
+      ('Farmers Carry', 'distance',
+          const ExerciseSet(weightKg: 24, reps: 0, distanceKm: 0.04)),
+      ('Yoke Walk', 'distance',
+          const ExerciseSet(weightKg: 60, reps: 0, distanceKm: 0.02)),
+    ]);
+    await _pumpSheet(tester);
+    await tester.enterText(_fieldWith('40'), '300001');
+    await tester.enterText(_fieldWith('20'), '25');
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+        find.text(partialSaveCopy(const ['Farmers Carry'],
+            firstCode: 'distance_out_of_range',
+            loggingType: 'distance',
+            repsTooHighMessage: '',
+            weightTooHighMessage: '',
+            setsTooManyMessage: '')),
+        findsOneWidget);
   });
 
   testWidgets('OI-760: an old carry without its sets, in metres', (tester) async {

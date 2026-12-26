@@ -385,7 +385,7 @@ void main() {
         {'exercise_name': 'Zottman Sled', 'logging_type': 'distance', 'sets': 4, 'reps': '12'},
       ]);
       expect(find.textContaining('2 sets x 40 meters ·'), findsOneWidget);
-      expect(find.textContaining('4 sets x 12 reps ·'), findsOneWidget);
+      expect(find.textContaining('4 sets x 12 m ·'), findsOneWidget);
       expect(find.textContaining('1 sets x 2000 m ·'), findsOneWidget);
     });
 

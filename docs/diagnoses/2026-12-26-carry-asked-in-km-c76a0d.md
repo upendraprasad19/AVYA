@@ -32,7 +32,7 @@ cross_account_guard: "unchanged: no new read or write; the values go through the
 provider_invalidations: "unchanged."
 telemetry_op_types: none.
 forbidden_patterns_checked: >
-  No second copy of the unit or of a bound: label, digits, reading and filling follow asksMetres; the bound stays logSetBoundsError; its number stands in two more sentences (metres), pinned to the constant by a test. No stored shape changes. plan_generator.dart is untouched.
+  No second copy of the unit or of a bound: reading, filling and the bound's sentence follow asksMetres, the forms' labels and digits have the same case ('distance'); the bound stays logSetBoundsError; its number stands in three more sentences (metres), pinned to the constant by a test. No stored shape changes. plan_generator.dart is untouched.
 proposed_fix: >
   A distance exercise is asked in whole metres in all three forms and stored as km as before; a plan written in km is said in metres on the screens.
 regression_test_planned: >
@@ -59,3 +59,5 @@ impact_analysis: >
 See the front matter and `docs/plans/carry-in-metres.md`.
 
 **Breaks on GitHub, each applied alone: 30.** 28 reddened a test at once: the rule off or on for a run; no division; rounding down; a 0 shown; each label, each number of digits, each conversion and each refill of the three forms; the planned text on each screen; the coach's sentence. Two stayed green and have their assertion now, run again and red: the older card's bound read in km (its test typed 40), and the digits of the edit sheet's box for an old row. The first plan review named four more; three had no test: the number in the metres sentences, a decimal typed into the coach's box, five digits per set in the edit sheet.
+
+**After the second plan review.** The same exercise picked again as another type rebuilds the card's boxes: a "2" typed as km was read as 2 metres. The coach's template card and the chat's draft card say a distance as Train does. A km anywhere in the text is converted, a speed is not; a bare number of a carry is "12 m". Its seven breaks that no test noticed have a test each; they and nine for the new parts run on GitHub, each alone.

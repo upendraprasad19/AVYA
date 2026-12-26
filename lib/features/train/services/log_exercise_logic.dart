@@ -209,9 +209,9 @@ double? distanceBoxKm(String? type, String text) {
 
 /// The whole metres shown for a stored [km]. Never 0 for a distance above 0.
 String metresBoxText(double km) {
-  if (!km.isFinite || km <= 0) return '';
-  final m = (km * 1000).round();
-  return '${m < 1 ? 1 : m}';
+  final m = km * 1000;
+  if (!m.isFinite || m <= 0) return '';
+  return '${m < 1 ? 1 : m.round()}';
 }
 
 /// The sentence for a distance above a set's bound, in the unit of its box.
@@ -236,25 +236,30 @@ String distanceMaxMessage(String? type) =>
   return (type: t, reps: reps);
 }
 
-/// "2 km", "1.5-3 km" at the start of a plan's text.
+/// "2 km", "1.5-3 km" in a plan's text; not a speed ("5 km/h", "5 km per hour").
 final RegExp _plannedKm = RegExp(
-    r'^\s*(\d{1,3}(?:\.\d+)?)(?:\s*[-\u2013]\s*(\d{1,3}(?:\.\d+)?))?\s*km\b(?!/)',
+    r'(\d{1,3}(?:\.\d+)?)(?:\s*[-\u2013]\s*(\d{1,3}(?:\.\d+)?))?\s*km\b(?!\s*(?:/|per\b))',
     caseSensitive: false);
 
 /// Planned [reps] with the unit a time has: "45 sec" for a hold, "10 min" for
 /// a cardio set. The library's words ("30-60 sec", "20-40 min") have theirs
 /// already. A distance planned in km ("2 km") is said in metres, the unit its
-/// box asks for (OI-760): somebody who reads 2 would type 2. Every other text
-/// is given back as it is.
+/// box asks for (OI-760): somebody who reads 2 would type 2; a bare number of
+/// a distance is metres. Every other text is given back as it is.
 String plannedRepsText(String? type, String reps) {
-  if (asksMetres(type)) {
-    return reps.replaceFirstMapped(_plannedKm, (m) {
+  if (asksMetres(type) && _plannedKm.hasMatch(reps)) {
+    return reps.replaceAllMapped(_plannedKm, (m) {
       String metres(String n) => '${(double.parse(n) * 1000).round()}';
       final to = m[2];
       return '${metres(m[1]!)}${to == null ? '' : '-${metres(to)}'} m';
     });
   }
-  final unit = switch (type) { 'timed' => 'sec', 'cardio' => 'min', _ => null };
+  final unit = switch (type) {
+    'timed' => 'sec',
+    'cardio' => 'min',
+    'distance' => 'm',
+    _ => null
+  };
   if (unit == null || reps.trim().isEmpty || RegExp('[A-Za-z]').hasMatch(reps)) {
     return reps;
   }

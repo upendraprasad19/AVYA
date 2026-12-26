@@ -18329,16 +18329,16 @@ concepts:
         line_range: 2233-2238
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 746-840
+        line_range: 751-845
         method: LogExerciseController.reopen
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 666-694
+        line_range: 669-697
         method: _onFieldChanged
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 727-761
+        line_range: 730-764
         method: _mirrorFrom
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 793-824
+        line_range: 796-827
         method: _onLogPressed
     readers:
       - file: lib/features/train/providers/train_provider.dart
@@ -18351,28 +18351,28 @@ concepts:
         line_range: 1804-1819
         method: liveVolumeKg
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 746-840
+        line_range: 751-845
         method: LogExerciseController.log
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 875-900
+        line_range: 880-905
         method: undoRecordFor
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 906-918
+        line_range: 911-923
         method: visibleUndoRecord
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 929-962
+        line_range: 934-967
         method: logToastText
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 966-972
+        line_range: 971-977
         method: allExercisesLogged
       - file: lib/features/train/providers/train_provider.dart
         line_range: 1706-1737
         method: wouldSaveSet + saveableSetIndexes + hasSaveableSet
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 590-601
+        line_range: 595-606
         method: isFaded
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 976-1075
+        line_range: 981-1080
         method: workingSetCounts + workingProgress + finishGuard
 
   - concept: active_workout_exercise_order
@@ -25353,7 +25353,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 983-1071
+        line_range: 988-1076
         method: workingSetCounts / finishGuard
         semantic: count
         fields_read: [coachCount]
@@ -25363,7 +25363,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 1038-1327
+        line_range: 1041-1330
         method: _chatEntryIn / _chatKeptBack / _chatLoggedHeader / _entryRows / _buildLogRow (didUpdateWidget re-inits the controllers on the KEEP transition)
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
