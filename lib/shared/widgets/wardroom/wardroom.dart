@@ -68,3 +68,4 @@ export 'ward_title_with_badge.dart';
 export 'ward_toggle.dart';
 export 'ward_two_ends.dart';
 export 'ward_unit_toggle.dart';
+export 'ward_whole_words.dart';
