@@ -29,7 +29,7 @@ On 2026-12-26 a new account went through every screen of the web app at 400 by 8
 
 ## Words
 
-"Install AVYA"; the stats step says on the page that body fat is optional and can be added in Edit Profile (a snackbar said it on the way out, stood over the next step's CONTINUE, and promised a scan that does not exist); "A code works in your first 7 days."; Profile's invite row says what the sheet says (the friend gets 7 days); a new code says 7 days, not 6; the privacy page names weight beside steps and sleep; "17 Jan 1995"; "1164 KG VOLUME".
+"Install AVYA"; the stats step says on the page that body fat is optional and can be added in Edit Profile (a snackbar said it on the way out, stood over the next step's CONTINUE, and promised a scan that does not exist); "An invite code works in your first 7 days."; Profile's invite row says what the sheet says (the friend gets 7 days); a new code says 7 days, not 6; the privacy page names weight beside steps and sleep; "17 Jan 1995"; "1164 KG VOLUME".
 
 The coach card's **protein cheat sheet** names only foods the user eats, by the profile's food type, with the numbers of the app's own food list (it said 3 eggs = 18g and a scoop = 25g; logging them gives 19.5g and 24g). A test holds each number to the list.
 

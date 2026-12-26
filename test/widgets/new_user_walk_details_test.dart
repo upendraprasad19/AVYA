@@ -196,7 +196,7 @@ void main() {
       ),
       'lib/features/profile/screens/apply_referral_sheet.dart': (
         "We'll apply this within",
-        'A code works in your first 7 days.'
+        'An invite code works in your first 7 days.'
       ),
       'lib/features/profile/screens/profile/profile_content.dart': (
         'Both get 7 days PRO free',
