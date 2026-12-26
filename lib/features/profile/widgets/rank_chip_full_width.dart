@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_rank_insignia.dart';
 
 /// Full-width rank strip displayed below [WardTabHeader] on every tab.
@@ -33,7 +34,7 @@ class RankChipFullWidth extends StatelessWidget {
     final countdown = current.entry.isTerminal
         ? 'MAX RANK ACHIEVED'
         : (next?.daysUntilEligible != null
-            ? 'NEXT IN ${next!.daysUntilEligible} DAYS'
+            ? 'NEXT IN ${countLabel(next!.daysUntilEligible, 'DAY')}'
             : 'NEXT IN —');
 
     return GestureDetector(

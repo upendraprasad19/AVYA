@@ -37,7 +37,7 @@ Widget _buildCompleteScreen(
               ),
               const SizedBox(height: 8),
               Text(
-                '${data.completedSets} SETS LOGGED · ${data.timerFormatted}',
+                '${countLabel(data.completedSets, 'SET')} LOGGED · ${data.timerFormatted}',
                 style: AppTypography.mono.copyWith(
                   color: AppColors.textDim,
                   letterSpacing: 2,

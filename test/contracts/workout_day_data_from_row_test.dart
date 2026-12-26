@@ -147,9 +147,9 @@ Future<void> _seed() async {
 /// failure go away: a diff here is a behaviour change of the Train week list.
 const List<String> _golden = <String>[
   'n=1 name=PUSH sub=Push · 2 exercises label=Mon, Nov 2 date=2026-11-02T00:00:00.000 rest=false done=false ex=[Bench Press|3|8|90s|weight_reps|null|null;Overhead Press|3|10|60s|weight_reps|null|null] warm=[Arm Circles|1|10|60s|weight_reps|null|null] cool=[Chest Stretch|1|30s|60s|weight_reps|null|null] fin=[Stationary Bike Sprints|8|30s fast / 30s slow|0s|timed|finisher|8 rounds · 30s fast / 30s slow] finSec=0 budget=17 mode=Baseline count=2',
-  'n=2 name=PULL sub=Pull · 1 exercises label=Tue, Nov 3 date=2026-11-03T00:00:00.000 rest=false done=true ex=[Pull Up|4|6|90s|weight_reps|null|null] warm=[] cool=[] fin=[] finSec=0 budget=10 mode=Baseline count=1',
+  'n=2 name=PULL sub=Pull · 1 exercise label=Tue, Nov 3 date=2026-11-03T00:00:00.000 rest=false done=true ex=[Pull Up|4|6|90s|weight_reps|null|null] warm=[] cool=[] fin=[] finSec=0 budget=10 mode=Baseline count=1',
   'n=3 name=REST DAY sub=Recovery & mobility label=Wed, Nov 4 date=2026-11-04T00:00:00.000 rest=true done=false ex=[] warm=[] cool=[] fin=[] finSec=0 budget=null mode=null count=0',
-  'n=4 name=LEGS sub=Legs · 1 exercises label=Thu, Nov 5 date=2026-11-05T00:00:00.000 rest=false done=false ex=[Back Squat|5|5|120s|weight_reps|null|null] warm=[] cool=[] fin=[] finSec=0 budget=15 mode=Peak count=1',
+  'n=4 name=LEGS sub=Legs · 1 exercise label=Thu, Nov 5 date=2026-11-05T00:00:00.000 rest=false done=false ex=[Back Squat|5|5|120s|weight_reps|null|null] warm=[] cool=[] fin=[] finSec=0 budget=15 mode=Peak count=1',
   'n=5 name=REST DAY sub=Core · 0 exercises label=Fri, Nov 6 date=2026-11-06T00:00:00.000 rest=false done=false ex=[] warm=[] cool=[] fin=[] finSec=0 budget=null mode=null count=0',
   'n=6 name=LEFTOVER LEGS sub=Recovery & mobility label=Sat, Nov 7 date=2026-11-07T00:00:00.000 rest=true done=true ex=[] warm=[] cool=[] fin=[] finSec=0 budget=null mode=null count=0',
   'n=7 name=REST DAY sub=Recovery & mobility label=Sun, Nov 8 date=2026-11-08T00:00:00.000 rest=true done=false ex=[] warm=[] cool=[] fin=[] finSec=0 budget=null mode=null count=0',

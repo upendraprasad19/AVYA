@@ -386,7 +386,7 @@ void main() {
       ]);
       expect(find.textContaining('2 sets x 40 meters ·'), findsOneWidget);
       expect(find.textContaining('4 sets x 12 m ·'), findsOneWidget);
-      expect(find.textContaining('1 sets x 2000 m ·'), findsOneWidget);
+      expect(find.textContaining('1 set x 2000 m ·'), findsOneWidget);
     });
 
     testWidgets('a String sets parses instead of throwing', (tester) async {

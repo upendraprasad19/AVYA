@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
     show plannedRepsText, plannedTypeAndReps;
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
@@ -122,8 +123,8 @@ class _CustomTemplateDiffState extends State<CustomTemplateDiff> {
               ],
               const SizedBox(height: 6),
               Text(
-                '${days.length} day${days.length == 1 ? "" : "s"} \u2022 '
-                '$totalExercises exercises total',
+                '${countLabel(days.length, 'day')} \u2022 '
+                '${countLabel(totalExercises, 'exercise')} total',
                 style: AppTypography.body.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.proGold),
               ),
               if (assignedDays.isNotEmpty) ...[
@@ -250,7 +251,7 @@ class _DayExpansionTile extends StatelessWidget {
         ? '$sets \u00d7 ${planned.reps}${planned.type == 'cardio' ? ' min' : 's'}'
         : (planned.reps.isNotEmpty
             ? '$sets \u00d7 ${plannedRepsText(planned.type, planned.reps)}'
-            : '$sets sets');
+            : countLabel(sets, 'set'));
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),

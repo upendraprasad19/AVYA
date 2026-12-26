@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/providers/pr_series_provider.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
@@ -192,7 +193,7 @@ class PrSnapshot extends ConsumerWidget {
                     ),
                     const SizedBox(width: 8),
                     WardChip(
-                      label: '${prs.length} EXERCISES',
+                      label: countLabel(prs.length, 'EXERCISE'),
                       tone: WardChipTone.gold,
                     ),
                   ],

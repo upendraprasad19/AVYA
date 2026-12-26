@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/train/providers/preview_plan_provider.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
@@ -167,7 +168,7 @@ class _WorkoutPreviewBody extends StatelessWidget {
           // ── Focus subtitle ─────────────────────────────────────────
           Text(
             (workout['focus_text'] as String?) ??
-                '${exercises.length} exercises',
+                countLabel(exercises.length, 'exercise'),
             style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
           ),
 
@@ -407,13 +408,13 @@ class _ExerciseRow extends StatelessWidget {
     final loggingType = ex['loggingType'] as String? ?? 'weight_reps';
 
     final parts = <String>[];
-    if (sets != null) parts.add('$sets sets');
+    if (sets != null) parts.add(countLabel(sets, 'set'));
     if (reps != null) {
       // reps is a String like "8-12" in PlannedExercise
       final repsStr = reps.toString();
       parts.add(switch (loggingType) {
         'timed' || 'cardio' || 'distance' => plannedRepsText(loggingType, repsStr),
-        _ => '$repsStr reps',
+        _ => countLabel(repsStr, 'rep'),
       });
     }
     if (rest != null) parts.add('${rest}s rest');

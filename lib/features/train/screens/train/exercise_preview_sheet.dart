@@ -202,7 +202,7 @@ extension _ExercisePreviewSheet on _TrainScreenState {
                             final mins = duration ~/ 60;
                             final secs = duration % 60;
                             fallbackLabel = sets > 1
-                                ? '$sets sets · ${mins > 0 ? '${mins}m ' : ''}${secs}s'
+                                ? '${countLabel(sets, 'set')} · ${mins > 0 ? '${mins}m ' : ''}${secs}s'
                                 : '${mins > 0 ? '${mins}m ' : ''}${secs}s';
                           } else if (loggingType == 'cardio' ||
                               loggingType == 'distance') {
@@ -253,7 +253,7 @@ extension _ExercisePreviewSheet on _TrainScreenState {
                                           const SizedBox(width: 6),
                                           Text(
                                             sets > 0
-                                                ? '$sets ${sets == 1 ? "set" : "sets"}'
+                                                ? countLabel(sets, 'set')
                                                 : '',
                                             style: AppTypography.monoXs.copyWith(
                                               color: AppColors.textMute,
@@ -405,7 +405,7 @@ extension _ExercisePreviewSheet on _TrainScreenState {
       detail = switch (ex.loggingType) {
         'cardio' || 'distance' =>
           '${plannedRepsText(ex.loggingType, ex.reps)} · ${restSecs}s rest',
-        _ => '${ex.sets} sets · ${ex.reps} reps · ${restSecs}s rest',
+        _ => '${countLabel(ex.sets, 'set')} · ${countLabel(ex.reps, 'rep')} · ${restSecs}s rest',
       };
     }
 
