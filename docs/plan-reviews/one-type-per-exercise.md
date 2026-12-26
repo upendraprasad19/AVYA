@@ -5,7 +5,9 @@ plan: docs/plans/one-type-per-exercise.md
 blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
-verdict: pending
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/0b2e318d7-review.md
 ---
 
 # Plan-review record: an exercise has one type everywhere
