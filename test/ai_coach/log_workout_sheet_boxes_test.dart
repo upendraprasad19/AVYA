@@ -190,6 +190,8 @@ void main() {
     expect(canLog(tester), isFalse);
     await type(tester, 'KG', '1000');
     expect([canLog(tester), said(tester)], [false, 'Bench Press: $kWeightTooHighMessage'], reason: 'typed whole and refused in words');
+    await type(tester, 'KG', '0');
+    expect([canLog(tester), said(tester)], [true, null], reason: 'decided: the coach\'s door takes 0 kg from the chat too');
     await type(tester, 'KG', '60');
     expect(canLog(tester), isTrue);
     await type(tester, 'SETS', '');
@@ -203,8 +205,14 @@ void main() {
     await open(tester, [planned('Treadmill Run', 'Treadmill Run', 'cardio', reps: '20 min', sets: 1)]);
     expect((tester.widget(box('MIN')) as TextField).controller!.text, '', reason: 'plan text is no prefill');
     expect(canLog(tester), isFalse);
+    expect(said(tester), isNull, reason: 'a blank box is seen');
     await type(tester, 'MIN', '0');
-    expect([canLog(tester), said(tester)], [false, null], reason: 'a 0 is an incomplete row');
+    expect([canLog(tester), said(tester)], [false, 'Treadmill Run: $kEnterDurationMessage'], reason: 'a 0 is said, as in Train');
+    await type(tester, 'SETS', '');
+    expect(said(tester), isNull);
+    await type(tester, 'SETS', '1');
+    await type(tester, 'MIN', '0.01');
+    expect(canLog(tester), isTrue, reason: 'one second, by the parser Train uses');
     await type(tester, 'MIN', '361');
     expect([canLog(tester), said(tester)], [false, 'Treadmill Run: $kSetMinutesMaxMessage']);
     await type(tester, 'MIN', '12.5');
@@ -227,11 +235,13 @@ void main() {
     expect(labels(tester), ['SETS', 'KM', 'KG']);
     expect(canLog(tester), isFalse);
     await type(tester, 'KM', '0');
-    expect([canLog(tester), said(tester)], [false, null], reason: 'a 0 is an incomplete row');
+    expect([canLog(tester), said(tester)], [false, 'Farmers Carry: $kEnterDistanceMessage']);
     await type(tester, 'KM', '.');
     expect(canLog(tester), isFalse, reason: 'the distance cannot be blank');
     await type(tester, 'KM', '0.04');
     expect(canLog(tester), isTrue);
+    await type(tester, 'KG', '501');
+    expect([canLog(tester), said(tester)], [false, 'Farmers Carry: $kWeightTooHighMessage'], reason: 'the bound of the coach\'s door, whatever the type');
     await type(tester, 'KG', '24');
     final intent = (await confirm(tester)).single;
     expect(intent.previewSummary, 'Log Farmers Carry — 24kg · 40 m × 2 sets');
@@ -260,6 +270,14 @@ void main() {
     final hold = await stored(tester, intents.last, 'Wall Lean');
     expect([hold['logging_type'], ((hold['sets'] as List).single as Map)['duration_sec']], ['timed', 40]);
     expect(intents.last.payload.containsKey('loggingTypeHint'), isFalse);
+    await close(tester);
+  });
+
+  testWidgets('an own exercise whose row of today holds a time: the sheet says so before the dispatcher refuses', (tester) async {
+    await open(tester, [planned('own1', 'Wall Lean', 'weight_reps')]);
+    await tester.runAsync(() => HiveService.instance.workoutBox.put(WorkoutWriteService.exlogKey(nowWall(), 'own1'), {'exercise_name': 'own1', 'logging_type': 'timed', 'sets': const []}));
+    await type(tester, 'KG', '20');
+    expect([canLog(tester), said(tester)], [false, contains('logged by time')]);
     await close(tester);
   });
 

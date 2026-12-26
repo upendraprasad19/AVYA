@@ -26,6 +26,8 @@ import '../../../shared/widgets/wardroom/ward_number_input.dart';
 import '../../train/services/log_exercise_logic.dart'
     show
         cardioMinutesToSeconds,
+        kEnterDistanceMessage,
+        kEnterDurationMessage,
         logSetBoundsError,
         logSetTypeFieldError,
         planRepsPrefill;
@@ -150,9 +152,15 @@ class _ExerciseCapture {
   /// OI-604: the app's one logging rule ([logSetBoundsError]) over this row,
   /// with a NULL type, exactly as the dispatcher's `_executeLogSet` runs it,
   /// so the sheet never confirms what the dispatcher then refuses. Null while
-  /// a box is empty or unparsable (that row is incomplete, not out of range).
+  /// a box is empty or unparsable (that is seen), not for a typed 0 time or
+  /// distance.
   String? get boundsError {
-    if (!isComplete) return null;
+    if (!isComplete) {
+      // Every box holds a number, so a 0 stands in the one the row is about:
+      // Train's own words for it.
+      if (_sets == null || boxes.any((b) => _value(b) == null)) return null;
+      return type == 'distance' ? kEnterDistanceMessage : kEnterDurationMessage;
+    }
     final int? reps = boxes.contains(_Box.reps) ? _reps : null;
     final int? seconds = _seconds > 0 ? _seconds : null;
     final bounds = logSetBoundsError(

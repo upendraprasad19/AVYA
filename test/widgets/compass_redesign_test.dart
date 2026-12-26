@@ -819,7 +819,8 @@ void main() {
       expect(button().onPressed, isNull,
           reason: '0 seconds is nothing to log: the dispatcher would refuse it');
       expect(find.textContaining('logged by time'), findsNothing,
-          reason: 'a 0 is an incomplete row, like a blank one: no message');
+          reason: 'the row has its box; the 0 in it is what is wrong');
+      expect(find.text('Plank: Enter duration before marking complete'), findsOneWidget);
 
       await tester.enterText(sec, '21601');
       await tester.pump();

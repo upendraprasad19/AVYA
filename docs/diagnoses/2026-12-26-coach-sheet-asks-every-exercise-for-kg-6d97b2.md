@@ -34,7 +34,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   A row has a type (the library's, else the plan row's, else weight and reps) and the boxes of that type; what Train lets be blank may be blank; the payload carries durationSeconds and distanceKm as b5a693 defined them, and for a run of an own exercise the word cardio, which the store would otherwise take for a timed hold. The confirm card (logSetCardSummary) words the three things the sheet can send now: no "0.0kg" for a push-up, metres for a short carry (it read "0.0 km"), a time to the second.
 regression_test_planned: >
-  test/ai_coach/log_workout_sheet_boxes_test.dart: eight behavioural tests from the opened sheet to the stored row; test/ai_coach/log_set_card_summary_test.dart for the card's line. Breaks: see the end of this file.
+  test/ai_coach/log_workout_sheet_boxes_test.dart: ten behavioural tests from the opened sheet to the stored row; test/ai_coach/log_set_card_summary_test.dart for the card's line. Breaks: see the end of this file.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "log_workout_sheet.dart, tool_dispatcher.dart, tool_confirm_card.dart, cardio_format.dart; dart analyze without an error or a warning." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "the test runs the intent through ToolDispatcher and WorkoutWriteService and reads the exlog_ row back: type, seconds, km, reps, weight." }

@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/fc70b411d-review.md
 ---
 
 # Plan-review record: the coach's sheet asks for what Train's card asks

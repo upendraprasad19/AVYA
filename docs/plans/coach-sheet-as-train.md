@@ -41,7 +41,7 @@ The second one was found while the first was built. 239 of the library's exercis
 
 - The edit sheet of the coach's draft card still edits weight and reps only (as the rule file says).
 - No row that is already stored is changed. An own run logged by the sheet on a day that already holds a row of its name makes that row a run, as a log from Train does.
-- A grey button is explained only when a number is out of range. A blank box is seen; a 0 for a time or a distance is not explained in words.
+- A grey button is explained only when a number is out of range. A blank box is seen. A typed 0 for a time or a distance is explained in Train's words (added after the code review).
 - A carry is planned in metres and asked in kilometres, here as in Train (OI-760). The card says "40 m" or "40 km" before it is saved. Until now the sheet had no box for a distance, so it is a second place where 40 can be typed for 40 m; OI-760 is the next piece of work.
 - An own exercise planned as a time whose row of the same day holds reps (told to the coach before its type was known) cannot be logged here: the sheet asks for the time, the rule for reps. It goes away with OI-266 (`docs/plans/one-type-per-exercise.md`), where both ask the own exercise.
 - With double-size text a long number is wider than its box and scrolls in it.
