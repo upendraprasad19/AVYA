@@ -25,7 +25,10 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
         shownCustomFoodId,
         storedUuidOf;
 import 'package:icanbefitter/core/services/custom_exercise_rules.dart'
-    show kCustomExerciseKeyPrefix, shownCustomExerciseId;
+    show
+        kCustomExerciseDefaultType,
+        kCustomExerciseKeyPrefix,
+        shownCustomExerciseId;
 import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart'
     show entryUnknownOf, withEntryUnknown;

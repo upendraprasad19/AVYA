@@ -9180,3 +9180,56 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Fix**: as on the phone (`_coachRowsByText`): over 500 characters ask for the beginning with `like` and compare the whole in the function; look at the error. With a Deno test. Needs a deploy of `ai-proxy`: put it into the next one.
 - **Tier**: L (Edge Function)
 - **Outcome**: closed 2026-12-26 on branch `names-counted-as-seen` (diagnose `c757d4`, plan `docs/plans/names-counted-as-seen.md` part B): a long text is asked for by its beginning and compared whole in the function (`_shared/chat_dedup.ts`). Live with the next deploy of `ai-proxy`.
+
+## OI-266 — _resolveLoggingType never consults customBox/user_custom_exercises for a custom exercise's own logging_type — data-shape fallback can misclassify e.g. a custom weighted_bodyweight exercise as weight_reps
+
+- **Status**: CLOSED (2026-12-26, branch `one-type-per-exercise`, diagnose `b41e9d`): `WorkoutWriteService.loggingTypeOf` asks the library, then the own exercise, before a log looks at the shape of its numbers. Test: `test/contracts/exercise_type_one_answer_behavioral_test.dart`.
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by the test named above, over the real library and real boxes. The text below is the report of 2026-09-28.
+- **Identified**: 2026-09-28 · filed via mint_oi.sh from branch `reps-secs-invalidation-fixes`, surfaced by the B-pass on diagnose `e8f95e`'s fix (`docs/reviews/b6f1837bf486-review.md` P1 — same missing-filing gap as OI-265; see that OI's note)
+
+`WorkoutWriteService._resolveLoggingType` (`workout_write_service.dart`) resolves a custom
+exercise's `logging_type` purely from data-shape inference (`hasDur`/`hasWeight` on the logged
+sets) — it never consults `HiveService.instance.customBox`/`user_custom_exercises`, where the
+exercise's OWN `logging_type` was already stamped at creation time (confirmed live during the
+e8f95e investigation: `user_custom_exercises.logging_type = "bodyweight_reps"` for the founder's
+"Single Leg Front Lever" exercise, never read here). For bug e8f95e itself this didn't matter — once
+the duration-controller leak stops, the data-shape fallback resolves correctly on its own
+(`hasDur` becomes `false`). But data-shape inference is structurally unable to distinguish some
+type pairs: a custom `weighted_bodyweight` exercise (added weight + reps) has `hasWeight=true` just
+like `weight_reps`, so it would resolve to the wrong type even with a perfectly clean input — no
+duration-controller leak required.
+
+**Fix, when picked up:** in `_resolveLoggingType`, look up the exercise's own `logging_type` from
+`customBox`/`user_custom_exercises` FIRST (mirroring how the seeded library lookup already takes
+priority over data-shape inference), falling back to data-shape inference only when the exercise is
+in neither the seeded library nor `customBox` (a shape that should be rare/impossible in practice,
+but the fallback should stay as the safety net it already is).
+
+**Reopen when:** picked up as a dedicated fix, or resurfaced by a founder report of a custom
+`weighted_bodyweight` (or similarly data-shape-ambiguous) exercise logging with the wrong type.
+
+## OI-759 — A template's exercise without a type gets one guessed from its name: a Barbell Row the coach put into a template is asked for minutes and km
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26: read in the code; the guess run over the library: wrong for 399 of its 872 exercises
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-sheet-as-train`
+- **Found**: the first plan review of `docs/plans/coach-sheet-as-train.md` (P2-1)
+- **What happens**: the coach's `create_custom_template` writes a template's exercises without a `logging_type` (only a hold with seconds gets one, `workout_repository.dart` `plannedTemplateRows`). When such a template is put on a day, `TemplateService._resolveLoggingType` looks the library up by the exercise's NAME, but the box is keyed by id, so it finds nothing, and guesses: a name with "run", "row", "walk", "bike" or "cycle" in it is a run, one with "hold" or "plank" a hold, everything else a weight. So a Barbell Row and a Cable Crunch ("c-run-ch") are asked for minutes and km in Train, a push-up for a weight. The log itself is stored by the library's type, so what was typed as minutes is thrown away.
+- **Who is hit**: whoever trains a template the coach made. Templates of the app's own builder carry the type.
+- **Fix**: one answer to "what type is this exercise" for the template, the log and the coach's sheet: the library by name, else the own exercise's own type (OI-266 belongs to it), and the guess only for a name nobody knows. The row of a coach's template gets the type when it is written.
+- **Tier**: L (write services)
+- **Outcome**: closed 2026-12-26 on branch `one-type-per-exercise` (diagnose `b41e9d`, plan `docs/plans/one-type-per-exercise.md`): `WorkoutWriteService.loggingTypeOf` is the one answer for the log, the coach's doors, its Log workout sheet, its templates and a template's row on a day. App code only.
+
+## OI-727 — i-see-you-callout sleepHoursOf accepts 0 and above 24 hours; the app's sleep row rule reads them as no night
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-22, from the code: `supabase/functions/i-see-you-callout/pr_moment.ts:45` `sleepHoursOf` returns any finite `duration_hrs` ("a logged 0 is 0", B-pass seat C of its own landing); the app's one row rule `HealthReadService.sleepHoursOfRow` (`lib/core/services/health_read_service.dart`, OI-726) reads a value outside (0, 24] as no night. No writer stores such a row today: `logSleep` and `keepFullerSleep` refuse them, and the restore copies a cloud row the app wrote.
+- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as2d3-sleep` (code review of PR 594, finding 4)
+- **Surfaces**: `fn:i-see-you-callout`
+- **Symptom**: none seen. A `sleep_logs` row with 0 or more than 24 hours would be "0.0h" or "30h" of sleep to the callout, and no night to the app's screens and coach (CLAUDE.md rule 25: one rule).
+- **Fix**: port the row rule to `_shared/` (`sleep_hours`, else `duration_hrs`, above 0 and at most 24), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; the callout reads the night with `sleepHoursReader`, which answers by the port; deploy with the founder's go.
+- **Tier**: L (an Edge Function; `platform` by its path) and a parity fixture.
+- **Outcome**: closed 2026-12-26: `i-see-you-callout` v28 is live since 08:14 IST with the port of the app's rule (`_shared/sleep_row.ts`), on the founder's go (diagnose `c727e4`). No stored row was outside the rule.

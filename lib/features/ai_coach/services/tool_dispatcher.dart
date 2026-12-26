@@ -450,7 +450,7 @@ class ToolDispatcher {
     // OI-693: a time or rep type must carry its own field. Reps on a Plank
     // were stored as an EMPTY set (the writer clears them) that still counted
     // the exercise as logged; a duration alone on Bench Press likewise. The
-    // type is the library's, else the type of the row this day already holds
+    // type is the exercise's own, else that of the row this day already holds
     // for the name (B-pass 66519a1c2 finding 2: the writer resolves the type
     // over the stored AND the new sets and re-shapes all of them by it, so a
     // duration sent onto a stored rep row was appended as an empty set, and
@@ -471,7 +471,7 @@ class ToolDispatcher {
     final storedDurationSec = (shapeDecides && reps > 0) ? null : durationSec;
     final storedWeightKg =
         (shapeDecides && durationSec != null && reps <= 0) ? 0.0 : weightKg;
-    // The slot the log filled, for a name the library does not know (the
+    // The slot the log filled, for a name nobody knows (from the coach the
     // writer honours a hint only then): both -> cardio, a distance -> distance.
     // OI-697: minutes alone of an own exercise the plan calls cardio come from
     // the app's Log workout sheet with the word itself; no tool of the model

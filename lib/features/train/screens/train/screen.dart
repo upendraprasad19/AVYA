@@ -31,6 +31,7 @@ import 'package:icanbefitter/shared/widgets/error_state.dart';
 import 'package:icanbefitter/shared/widgets/empty_state.dart';
 import 'package:icanbefitter/shared/widgets/own_items_section.dart';
 import '../../providers/train_provider.dart';
+import '../../services/log_exercise_logic.dart' show plannedRepsText;
 import '../../services/past_week_days.dart';
 import 'package:icanbefitter/features/home/widgets/weight_log_sheet.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart'

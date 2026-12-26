@@ -164,8 +164,9 @@ class WorkoutWriteService {
     /// cloud sync onConflict key (name-derived) — Hive-local id matching only.
     String? exerciseId,
     /// OI-389 U3: the logging type of the slot whose boxes the user filled
-    /// (active workout). Consulted only when the library misses AND it is
-    /// `cardio` or `distance`, so a custom cardio exercise stays cardio.
+    /// (active workout). For an own exercise in a session it is the type, any
+    /// of them (OI-759); for a name nobody knows only `cardio` and `distance`
+    /// count. The library's type stands above it.
     String? loggingTypeHint,
   }) async {
     // OI-751: every door of this service stores text the database takes, and
@@ -236,6 +237,8 @@ class WorkoutWriteService {
         exerciseName,
         [...existingSets, ...stampedIncoming],
         hint: loggingTypeHint,
+        slotType:
+            source == WriteSource.activeWorkout ? loggingTypeHint : null,
         storedType: existingMap?['logging_type'] as String?,
       );
       // a4c7d1: Normalize all sets to match the resolved logging type.
@@ -243,7 +246,16 @@ class WorkoutWriteService {
       // format; ensure they're cleared when persisted with a NEW type.
       List<ExerciseSet> clean(List<ExerciseSet> list) => _stripPhantomFields(
           _normalizeSetsByLoggingType(list, resolvedType), resolvedType);
-      final cleanExisting = clean(existingSets);
+      // The owner can change an own exercise's type. What stands from earlier
+      // that day was right when it was logged, so another type clears nothing
+      // of it; only the library's word re-shapes a stored set.
+      // (A stored row without a type says nothing of a change.)
+      final storedType = existingMap?['logging_type'];
+      final ownTypeChanged = storedType is String &&
+          storedType != resolvedType &&
+          libraryLoggingTypeOf(exerciseName) == null &&
+          loggingTypeOf(exerciseName) != null;
+      final cleanExisting = ownTypeChanged ? existingSets : clean(existingSets);
       final cleanIncoming = clean(stampedIncoming);
 
       final List<ExerciseSet> cleanedSets;
@@ -415,9 +427,8 @@ class WorkoutWriteService {
   /// The bundled library's logging type for [exerciseName], or null when the
   /// library does not know the name (or its row carries no type, or the box
   /// is not open): the first row whose trimmed name matches, case ignored.
-  /// The first step of [_resolveLoggingType], public so the coach's doors ask
-  /// the SAME question before a write (OI-693: `logSetTypeFieldError`). It
-  /// reads `exerciseBox` only, never the custom box.
+  /// The first step of [loggingTypeOf]. It reads `exerciseBox` only, never the
+  /// custom box.
   static String? libraryLoggingTypeOf(String exerciseName) {
     // Tolerate a missing / uninitialized exerciseBox: unknown, never a throw.
     try {
@@ -439,15 +450,44 @@ class WorkoutWriteService {
     return null;
   }
 
+  /// The type the user gave their own exercise named [exerciseName], or null:
+  /// the first row the pickers would show (`isCustomExerciseRow`) whose name
+  /// matches, compared as [libraryLoggingTypeOf] compares.
+  static String? _ownLoggingTypeOf(String exerciseName) {
+    try {
+      final box = HiveService.instance.customBox;
+      final asked = exerciseNameKey(exerciseName);
+      for (final k in box.keys) {
+        final v = box.get(k);
+        if (v is! Map || !ExerciseRepository.isCustomExerciseRow(k, v)) continue;
+        final name = v['name'];
+        if (name is! String || exerciseNameKey(name) != asked) continue;
+        final lt = v['logging_type'];
+        if (lt is String && lt.isNotEmpty) return lt;
+      }
+    } catch (_) {
+      // No user session / box closed: no own exercises.
+    }
+    return null;
+  }
+
+  /// What type [exerciseName] IS (OI-759, OI-266), or null when nobody knows
+  /// the name: the library's, else the user's own exercise's. The one answer
+  /// for a log, a template's row and the coach's doors. Whatever a row or a
+  /// caller says beside it is only asked after it.
+  static String? loggingTypeOf(String exerciseName) =>
+      libraryLoggingTypeOf(exerciseName) ?? _ownLoggingTypeOf(exerciseName);
+
   /// The logging type a log of [exerciseName] on [date]'s IST day will be
-  /// judged by before a coach write: the library's ([libraryLoggingTypeOf]),
+  /// judged by before a coach write: the exercise's own ([loggingTypeOf]),
   /// else the `logging_type` of the row that day already holds for the name,
-  /// else null (nothing knows the name yet). [logExercise] resolves the type
-  /// over the stored and the incoming sets and re-shapes ALL of them by it,
-  /// so a coach door must not add a set of another shape to a stored row.
+  /// else null (nothing knows the name yet). For a name nobody knows,
+  /// [logExercise] resolves the type over the stored and the incoming sets and
+  /// re-shapes ALL of them by it, so a coach door must not add a set of another
+  /// shape to a stored row.
   static String? knownLoggingTypeOf(String exerciseName, DateTime date) {
-    final library = libraryLoggingTypeOf(exerciseName);
-    if (library != null) return library;
+    final known = loggingTypeOf(exerciseName);
+    if (known != null) return known;
     try {
       final row =
           HiveService.instance.workoutBox.get(exlogKey(date, exerciseName));
@@ -469,16 +509,25 @@ class WorkoutWriteService {
   /// corrupt (swap-state retention, controller bleed) and the library
   /// is the canonical truth.
   ///
-  /// Custom exercises (not in the library) fall back to data-shape
-  /// inference — same logic the old `_inferLoggingType` used.
+  /// An own exercise has the type its owner gave it (OI-266: a weighted
+  /// bodyweight set looks like any weight set), except in a session: there it
+  /// is [slotType], the type whose boxes the person filled. The two differ
+  /// when the owner changed the type after the day was planned, and the own
+  /// type would then clear what was just typed. Data-shape inference is left
+  /// for a name neither knows, e.g. an own exercise deleted since.
   String _resolveLoggingType(
     String exerciseName,
     List<ExerciseSet> sets, {
     String? hint,
+    String? slotType,
     String? storedType,
   }) {
-    final libraryType = libraryLoggingTypeOf(exerciseName);
-    if (libraryType != null) return libraryType;
+    final library = libraryLoggingTypeOf(exerciseName);
+    if (library != null) return library;
+    final own = _ownLoggingTypeOf(exerciseName);
+    if (own != null) {
+      return slotType != null && slotType.isNotEmpty ? slotType : own;
+    }
 
     // OI-389 U3: the slot the user filled, then the row already stored —
     // cardio / distance only. A data-shape guess cannot tell a custom cardio
@@ -486,7 +535,7 @@ class WorkoutWriteService {
     if (hint == 'cardio' || hint == 'distance') return hint!;
     if (storedType == 'cardio' || storedType == 'distance') return storedType!;
 
-    // Data-shape inference (custom exercise path).
+    // Data-shape inference (a name nobody knows).
     final hasDur = sets.any((s) => s.durationSec != null && s.durationSec! > 0);
     final hasWeight = sets.any((s) => s.weightKg > 0);
     if (hasDur && !hasWeight) return 'timed';

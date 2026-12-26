@@ -212,6 +212,19 @@ void main() {
     });
   }
 
+  test('S2: a planned time reaches the coach with its unit (OI-759)', () async {
+    final row = _genRow(_day(0), 'Core');
+    row['exercises'] = [
+      {'exercise_name': 'Plank', 'sets': 3, 'reps': '45', 'logging_type': 'timed'},
+      {'exercise_name': 'Rowing Machine', 'sets': 1, 'reps': '10', 'logging_type': 'cardio'},
+      {'exercise_name': 'Curl', 'sets': 3, 'reps': '10', 'logging_type': 'weight_reps'},
+      {'exercise_name': 'Old Row', 'sets': 3, 'reps': 10},
+    ];
+    await _write(_day(0), row);
+    final sessions = (_ctx()['current_plan_summary'] as Map)['weekly_sessions'] as List;
+    expect([for (final e in (sessions.single as Map)['exercises'] as List) (e as Map)['reps']], ['45 sec', '10 min', '10', 10]);
+  });
+
   test('S2: the week follows the app clock, not the device clock', () async {
     // B-pass 3a (seat A, M11): a fixed IST day the real clock is not.
     setTestClockTo(DateTime.utc(2026, 6, 10, 4, 30)); // Wed 10 Jun, 10:00 IST
