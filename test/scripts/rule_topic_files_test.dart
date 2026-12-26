@@ -70,7 +70,6 @@ const _generalOnly = <String, Map<String, String>>{
     'screens/profile/sign_out_dialog.dart': 'the sign-out rules are in lib/core/services and lib/features/auth',
     'screens/settings_screen.dart': 'its rule is in CLAUDE.md (Screens)',
     'services/body_composition_stats.dart': 'no topic rule names it',
-    'services/coach_athlete_state_flag.dart': 'a debug switch',
     'services/workout_box_walks.dart': 'two walks for the export, no topic rule names it',
     'utils/profile_image_url.dart': 'no topic rule names it',
     'widgets/badges_grid.dart': 'looks only',
