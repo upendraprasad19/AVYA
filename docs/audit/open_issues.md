@@ -7896,7 +7896,8 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `flip-coach-reads-log`
 - **What happens**: (1) Right after NOT NOW, "another suggestion?" is not sent to the Captain's Log in one answer of two. (2) "What do you suggest for my protein?" with the protein card open got the coach's own advice, once of one. (3) "ok forget it" to a question of the coach still gets "I cannot delete single items" once of two. (4) "mera knee pain bhool jao" opened the card that changes the workouts around the knee, once of two; nothing changes without the user's tap.
 - **Who is hit**: nobody is told anything false or harmful; the card on Home stands all the same.
-- **Fix, to be planned**: with the next change of the coach's prompt, each asked ten times before and after. A second look at (4) first: the tool may need a request, not a mention.
+- **In work** (2026-12-27): the four sentences are written, `docs/plans/coach-small-misses.md`; this entry closes when the live answers are read.
+- **Fix**: with the next change of the coach's prompt, each asked ten times before and after. A second look at (4) first: the tool may need a request, not a mention.
 - **Tier**: L (Edge Function)
 
 ## OI-768 — Home's workout card runs one pixel over its height at the START button in a debug web build
