@@ -1,4 +1,4 @@
-/// One formatter pair for cardio and distance values (OI-389 U7), so the
+/// The formatters for cardio and distance values (OI-389 U7), so the
 /// expanded row, the week strip, the chips, the receipt, the preview and the
 /// PR value print the same text. Pure, no Flutter.
 ///
@@ -18,6 +18,23 @@ String formatSetDuration(int secs, {String space = ' '}) {
   var t = (secs / 60).toStringAsFixed(1);
   if (t.endsWith('.0')) t = t.substring(0, t.length - 2);
   return '$t${space}min';
+}
+
+/// A duration above 0 to the second, for the line that says what is about to be saved
+/// (the coach's log card): `45 s`, `20 min`, `12 min 30 s`. Never rounded.
+String formatExactDuration(int secs) => [
+      if (secs >= 60) '${secs ~/ 60} min',
+      if (secs % 60 > 0) '${secs % 60} s',
+    ].join(' ');
+
+/// A distance above 0 as it is stored, for the same line: `40 m`, `2.4 km`,
+/// `12.34 km`. To the metre above 1 km, to the tenth of one below.
+String formatExactDistance(double km) {
+  final under = km < 1;
+  final n = under
+      ? (km * 1000).toStringAsFixed(1)
+      : km.toStringAsFixed(3);
+  return '${n.replaceFirst(RegExp(r'\.?0+$'), '')} ${under ? 'm' : 'km'}';
 }
 
 /// A distance: metres under 1 km (`40 m`), else one decimal (`5.0 km`). The

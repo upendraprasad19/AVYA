@@ -473,8 +473,13 @@ class ToolDispatcher {
         (shapeDecides && durationSec != null && reps <= 0) ? 0.0 : weightKg;
     // The slot the log filled, for a name the library does not know (the
     // writer honours a hint only then): both -> cardio, a distance -> distance.
+    // OI-697: minutes alone of an own exercise the plan calls cardio come from
+    // the app's Log workout sheet with the word itself; no tool of the model
+    // has that key.
     final String? loggingTypeHint = distanceKm == null
-        ? null
+        ? (durationSec != null && intent.payload['loggingTypeHint'] == 'cardio'
+            ? 'cardio'
+            : null)
         : (durationSec != null ? 'cardio' : 'distance');
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final exerciseSets = List<ExerciseSet>.generate(
