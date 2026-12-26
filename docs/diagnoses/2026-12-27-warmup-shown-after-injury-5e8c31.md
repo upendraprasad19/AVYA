@@ -11,9 +11,12 @@ concept: warmup_shown_after_injury
 sot_registry_entry: warmup_shown_after_injury
 writers:
   - { file: lib/core/services/workout_schedule_read_service.dart, method: "generateAndSchedule (warmup, cooldown of the row)", line: 311 }
+  - { file: lib/features/ai_coach/services/hotel_workout_planner.dart, method: "the travel days (warmup, cooldown)", line: 215 }
+  - { file: lib/features/ai_coach/services/regenerate_plan_planner.dart, method: "the regenerated days (warmup, cooldown)", line: 391 }
+  - { file: lib/core/services/template_service.dart, method: "assignTemplateToDate (warmup, cooldown)", line: 207 }
   - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_saveCoachInjuryToProfile", line: 825 }
 readers:
-  - { file: lib/shared/repositories/plan_engine/warmup_cooldown.dart, method_or_widget: "WarmupCooldownSelector.shownDay", line: 317 }
+  - { file: lib/shared/repositories/plan_engine/warmup_cooldown.dart, method_or_widget: "WarmupCooldownSelector.shownDay", line: 324 }
   - { file: lib/features/train/providers/train_provider.dart, method_or_widget: "workoutDayForDate, workoutDayDataFromScheduleRow", line: 977 }
   - { file: lib/features/home/screens/home_screen.dart, method_or_widget: "the today card's minutes", line: 942 }
   - { file: lib/core/services/swap_service.dart, method_or_widget: "shortenDay", line: 1026 }
@@ -60,7 +63,7 @@ See the front matter and `docs/plans/warmup-after-injury.md`.
 
 ## Breaks
 
-On a copy, over three test files (`warmup_shown_after_injury_behavioral_test`, `finisher_display_behavioral_test`, `session_estimate_display_test`; 51 tests, all green without a break).
+On a copy, over three test files (`warmup_shown_after_injury_behavioral_test`, `finisher_display_behavioral_test`, `session_estimate_display_test`; 56 tests today, all green without a break).
 
 | Broken | Tests red |
 |---|---|
@@ -92,3 +95,13 @@ Seven after the first plan review (the first of the three files, 11 tests). The 
 | five minutes are five seconds | 1 |
 
 Three after the second plan review (12 tests in the first file): the older moves are not asked for, Side Bend Stretch is not in their list, Wrist Rotations loads something else. Each turns one test red.
+
+Five after the code review (the first of the three files, 14 tests).
+
+| Broken | Tests red |
+|---|---|
+| Deep Breathing takes half a minute | 1 |
+| the walk always takes five minutes | 1 |
+| the walk is a cool-down move | 1 |
+| a new file reads the stored warm-up | 1 |
+| a new file prices a day | 1 |

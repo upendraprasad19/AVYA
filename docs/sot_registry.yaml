@@ -14171,6 +14171,12 @@ concepts:
         method: completeOnboarding (profile['injuries'])
       - file: lib/core/services/workout_schedule_read_service.dart
         method: generateAndSchedule / generateAndScheduleFromDate (the `warmup` and `cooldown` keys)
+      - file: lib/features/ai_coach/services/hotel_workout_planner.dart
+        method: the travel days (the `warmup` and `cooldown` keys)
+      - file: lib/features/ai_coach/services/regenerate_plan_planner.dart
+        method: the regenerated days (the `warmup` and `cooldown` keys)
+      - file: lib/core/services/template_service.dart
+        method: assignTemplateToDate (the `warmup` and `cooldown` keys)
     reader_manifest_complete: true
     readers:
       - file: lib/shared/repositories/plan_engine/warmup_cooldown.dart

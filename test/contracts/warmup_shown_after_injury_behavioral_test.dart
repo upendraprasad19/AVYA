@@ -131,6 +131,19 @@ void main() {
       expect(_names(day['cooldown']), ['Deep Breathing']);
       expect(((day['warmup'] as List).last as Map)['category'], 'warmup');
       expect(((day['cooldown'] as List).last as Map)['category'], 'cooldown');
+      expect(((day['warmup'] as List).last as Map)['reps'], '60s');
+      expect(((day['cooldown'] as List).last as Map)['reps'], '60s');
+    });
+
+    // A 30-minute day leads in for 60 seconds, a 60-minute day for 180.
+    test('the walk is a warm-up move of the lead-in it replaces, short ones too', () {
+      for (final seconds in [60, 180, 300]) {
+        final day = WarmupCooldownSelector.shownDay({
+          'warmup': [_move('Jumping Jacks', seconds), _move('Arm Circles', 60)],
+        }, {'knee'});
+        final walk = (day['warmup'] as List).first as Map;
+        expect([walk['exercise_name'], walk['reps'], walk['category']], ['Slow Walking', '${seconds}s', 'warmup']);
+      }
     });
 
     test('a move is known by either key of its name; the walk takes the time the minutes count', () {
@@ -270,6 +283,34 @@ void main() {
     test('a profile that cannot be read counts as every injury', () async {
       await HiveUserSession.closeAll();
       expect(FinisherShowContextReader.read().injuries, InjuryVocab.canonicalTokens);
+    });
+  });
+
+  // A new reader of the stored moves, or a new caller that prices a day, has to take the shown day. It is named here
+  // once it does (or once it writes them).
+  test('no other file under lib/ reads the stored moves or prices a day', () {
+    final reads = RegExp(r'''\[\s*['"](warmup|cooldown)['"]\s*[,\]]''');
+    final prices = RegExp(r'\b(budgetedDayMinutes|budgetedDaySeconds|homeCardMinutes|estimateDay\w*FromPlanDay)\s*\(');
+    final reading = <String>{}, pricing = <String>{};
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart')) continue;
+      final path = f.path.replaceAll(r'\', '/');
+      final code = f.readAsLinesSync().where((l) => !l.trimLeft().startsWith('//')).join('\n');
+      if (reads.hasMatch(code)) reading.add(path);
+      if (prices.hasMatch(code)) pricing.add(path);
+    }
+    expect(reading, {
+      'lib/core/services/template_service.dart', // writes them
+      'lib/features/train/providers/train_provider.dart',
+      'lib/shared/repositories/plan_engine/session_budget.dart',
+      'lib/shared/repositories/plan_engine/warmup_cooldown.dart',
+    });
+    expect(pricing, {
+      'lib/core/services/swap_service.dart',
+      'lib/features/home/screens/home_screen.dart',
+      'lib/features/train/providers/train_provider.dart',
+      'lib/shared/repositories/plan_engine/session_budget.dart',
+      'lib/shared/repositories/plan_engine/session_estimate.dart',
     });
   });
 }

@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/5b35db8ce-review.md
 ---
 
 # Plan-review record: the warm-up follows an injury at once
@@ -14,7 +16,7 @@ verdict: converged
 
 ## Round 1 (2026-12-27, a context-blind seat on 9b0ee21ff): needs-changes, 1 P2, 5 P3
 
-It compared the shown day with a new plan over 2,904 sets of injuries, six kinds of day and two levels: no difference after the lead-in.
+It compared the shown day with a new plan over sets of the nine injuries, six kinds of day and two levels: no difference after the lead-in.
 
 | Finding | Answer |
 |---|---|
@@ -35,3 +37,7 @@ It compared the shown day with a new plan over all 511 sets of injuries, six kin
 | 2: the plan names a wrong old move, and days still to come can hold the right ones | Right. Side Bend Stretch and Wrist Rotations stood in plans until 4 November 2026, and a PRO plan runs up to twelve weeks. The rule knows both now, with a test. |
 | 3: Spot Jogging without the hip, Push Up without the elbow | Older than this change; a new plan follows the same tags of the library. OI-774. |
 | 4: two numbers of the plan | Corrected. |
+
+## Code review (2026-12-27, a context-blind seat on 5b35db8ce): accepted, 5 P3
+
+Three gaps in tests and documents are closed, a scan names the files that may read the stored moves, and the ticks of the warm-up list stay as they are. `docs/reviews/5b35db8ce-review.md`.
