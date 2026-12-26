@@ -29,6 +29,10 @@ String shownCustomExerciseId(String key, Map row) {
 /// it is not deleted. Server-owned flag, read only through this function.
 bool customExerciseLocked(Map row) => row['approved_for_library'] == true;
 
+/// The type of an own exercise whose row carries none (an older build's): the
+/// one the create sheet starts on. The cloud's column takes no null.
+const String kCustomExerciseDefaultType = 'weight_reps';
+
 /// The longest name of a custom exercise or a template, after `trim()`, in
 /// characters as a person counts them ([shownLength]; OI-604, OI-756).
 const int kCustomNameMax = 60;

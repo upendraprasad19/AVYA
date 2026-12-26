@@ -359,7 +359,7 @@ class DraftBoundsIssue {
 /// confirm card's row text and CONFIRM button.
 DraftBoundsIssue? draftBoundsError(DraftExercise exercise) {
   const String? type = null;
-  // The library's type, else the type of the row today already holds for
+  // The exercise's own type, else the type of the row today already holds for
   // the name (the writer re-shapes stored and new sets by one type).
   final libraryType =
       WorkoutWriteService.knownLoggingTypeOf(exercise.name, nowWall());

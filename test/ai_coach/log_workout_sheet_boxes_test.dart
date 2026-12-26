@@ -253,7 +253,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('an own exercise: the plan\'s type; minutes alone stay cardio', (tester) async {
+  testWidgets('an own exercise: its type; minutes alone stay cardio', (tester) async {
     await open(tester, [
       planned('own1', 'Stair Sprint', 'cardio', sets: 1),
       planned('own2', 'Wall Lean', 'timed', sets: 1),
@@ -270,6 +270,28 @@ void main() {
     final hold = await stored(tester, intents.last, 'Wall Lean');
     expect([hold['logging_type'], ((hold['sets'] as List).single as Map)['duration_sec']], ['timed', 40]);
     expect(intents.last.payload.containsKey('loggingTypeHint'), isFalse);
+    await close(tester);
+  });
+
+  testWidgets('an own exercise whose type was changed after the day was planned: asked and stored by the new one', (tester) async {
+    await open(tester, [planned('own2', 'Wall Lean', 'weight_reps', sets: 1)], own: {
+      'custom_exercise_2': {'id': 'own2', 'type': 'exercise', 'name': 'Wall Lean', 'logging_type': 'timed'},
+    });
+    expect(labels(tester), ['SETS', 'SEC']);
+    await type(tester, 'SEC', '40');
+    final hold = await stored(tester, (await confirm(tester)).single, 'Wall Lean');
+    expect([hold['logging_type'], ((hold['sets'] as List).single as Map)['duration_sec']], ['timed', 40]);
+    await close(tester);
+  });
+
+  testWidgets('an own run deleted since the day was planned: the plan\'s type, and minutes alone stay cardio', (tester) async {
+    await open(tester, [planned('Stair Sprint', 'Stair Sprint', 'cardio', sets: 1)]);
+    expect(labels(tester), ['SETS', 'MIN', 'KM']);
+    await type(tester, 'MIN', '10');
+    final intent = (await confirm(tester)).single;
+    expect(intent.payload['loggingTypeHint'], 'cardio');
+    final run = await stored(tester, intent, 'Stair Sprint');
+    expect([run['logging_type'], ((run['sets'] as List).single as Map)['duration_sec']], ['cardio', 600]);
     await close(tester);
   });
 

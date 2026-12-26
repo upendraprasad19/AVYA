@@ -4305,34 +4305,6 @@ on which fields are non-zero.
 `workout_log_exercises` showing the same `reps_completed == duration_seconds` duplication shape for
 an account that logged before 2026-09-28.
 
-## OI-266 — _resolveLoggingType never consults customBox/user_custom_exercises for a custom exercise's own logging_type — data-shape fallback can misclassify e.g. a custom weighted_bodyweight exercise as weight_reps
-
-- **Status**: OPEN
-- **Blocked on**: none — fixable any time by whoever's own batch next touches `_resolveLoggingType` or the custom-exercise creation path
-- **Verified**: never
-- **Identified**: 2026-09-28 · filed via mint_oi.sh from branch `reps-secs-invalidation-fixes`, surfaced by the B-pass on diagnose `e8f95e`'s fix (`docs/reviews/b6f1837bf486-review.md` P1 — same missing-filing gap as OI-265; see that OI's note)
-
-`WorkoutWriteService._resolveLoggingType` (`workout_write_service.dart`) resolves a custom
-exercise's `logging_type` purely from data-shape inference (`hasDur`/`hasWeight` on the logged
-sets) — it never consults `HiveService.instance.customBox`/`user_custom_exercises`, where the
-exercise's OWN `logging_type` was already stamped at creation time (confirmed live during the
-e8f95e investigation: `user_custom_exercises.logging_type = "bodyweight_reps"` for the founder's
-"Single Leg Front Lever" exercise, never read here). For bug e8f95e itself this didn't matter — once
-the duration-controller leak stops, the data-shape fallback resolves correctly on its own
-(`hasDur` becomes `false`). But data-shape inference is structurally unable to distinguish some
-type pairs: a custom `weighted_bodyweight` exercise (added weight + reps) has `hasWeight=true` just
-like `weight_reps`, so it would resolve to the wrong type even with a perfectly clean input — no
-duration-controller leak required.
-
-**Fix, when picked up:** in `_resolveLoggingType`, look up the exercise's own `logging_type` from
-`customBox`/`user_custom_exercises` FIRST (mirroring how the seeded library lookup already takes
-priority over data-shape inference), falling back to data-shape inference only when the exercise is
-in neither the seeded library nor `customBox` (a shape that should be rare/impossible in practice,
-but the fallback should stay as the safety net it already is).
-
-**Reopen when:** picked up as a dedicated fix, or resurfaced by a founder report of a custom
-`weighted_bodyweight` (or similarly data-shape-ambiguous) exercise logging with the wrong type.
-
 ## OI-267 — weeklyReportDataProvider has no write-time invalidation across weight/meal/workout logs (3 domains, 15+ raw call sites) — only day-rollover invalidation was added; the sparkline can still show a just-logged entry's absence until the next unrelated rebuild
 
 - **Status**: OPEN
@@ -7837,17 +7809,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix** (the plan chooses and sizes): the smallest is that the chat card passes its own `completed_via` value, and a session length is read only from a row stamped by the Active Workout; a restored row then has none ("not recorded"), so the fact restarts after a reinstall. The fuller fix also stores the stamp in the cloud (a column, with OI-718's schema work), so a length survives a reinstall. Either way: the SoT entry `hive_field_name_wlog` names the two meanings; rows written before the fix stay "not recorded" (never guessed from the number); a contract test writes through both doors and reads the stamp back.
 - **Tier**: L if the cloud column is taken (schema and sync), else M at `account` blast radius.
 
-## OI-727 — i-see-you-callout sleepHoursOf accepts 0 and above 24 hours; the app's sleep row rule reads them as no night
-
-- **Status**: OPEN
-- **Blocked on**: the deploy of `i-see-you-callout`, which needs the founder's go. The code is ready (branch `oi727-sleep-row-rule`, diagnose `c727e4`, plan `docs/plans/oi727-sleep-row-rule.md`); this entry closes with the deploy
-- **Verified**: 2026-12-22, from the code: `supabase/functions/i-see-you-callout/pr_moment.ts:45` `sleepHoursOf` returns any finite `duration_hrs` ("a logged 0 is 0", B-pass seat C of its own landing); the app's one row rule `HealthReadService.sleepHoursOfRow` (`lib/core/services/health_read_service.dart`, OI-726) reads a value outside (0, 24] as no night. No writer stores such a row today: `logSleep` and `keepFullerSleep` refuse them, and the restore copies a cloud row the app wrote.
-- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as2d3-sleep` (code review of PR 594, finding 4)
-- **Surfaces**: `fn:i-see-you-callout`
-- **Symptom**: none seen. A `sleep_logs` row with 0 or more than 24 hours would be "0.0h" or "30h" of sleep to the callout, and no night to the app's screens and coach (CLAUDE.md rule 25: one rule).
-- **Fix**: port the row rule to `_shared/` (`sleep_hours`, else `duration_hrs`, above 0 and at most 24), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; the callout reads the night with `sleepHoursReader`, which answers by the port; deploy with the founder's go.
-- **Tier**: L (an Edge Function; `platform` by its path) and a parity fixture.
-
 ## OI-735 — A deleted saved meal is never deleted in the cloud, so a full restore brings it back
 
 - **Status**: OPEN
@@ -7992,18 +7953,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
 - **Tier**: L (Edge Function)
 
-## OI-759 — A template's exercise without a type gets one guessed from its name: a Barbell Row the coach put into a template is asked for minutes and km
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-26: read in the code; the guess run over the library: wrong for 399 of its 872 exercises
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-sheet-as-train`
-- **Found**: the first plan review of `docs/plans/coach-sheet-as-train.md` (P2-1)
-- **What happens**: the coach's `create_custom_template` writes a template's exercises without a `logging_type` (only a hold with seconds gets one, `workout_repository.dart` `plannedTemplateRows`). When such a template is put on a day, `TemplateService._resolveLoggingType` looks the library up by the exercise's NAME, but the box is keyed by id, so it finds nothing, and guesses: a name with "run", "row", "walk", "bike" or "cycle" in it is a run, one with "hold" or "plank" a hold, everything else a weight. So a Barbell Row and a Cable Crunch ("c-run-ch") are asked for minutes and km in Train, a push-up for a weight. The log itself is stored by the library's type, so what was typed as minutes is thrown away.
-- **Who is hit**: whoever trains a template the coach made. Templates of the app's own builder carry the type.
-- **Fix**: one answer to "what type is this exercise" for the template, the log and the coach's sheet: the library by name, else the own exercise's own type (OI-266 belongs to it), and the guess only for a name nobody knows. The row of a coach's template gets the type when it is written.
-- **Tier**: L (write services)
-
 ## OI-760 — A carry is planned in metres and asked for in kilometres: 40 typed for 40 m is stored as 40 km
 
 - **Status**: OPEN
@@ -8036,6 +7985,28 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Who is hit**: only the user's own coach. No injury was lost and none invented in the 32.
 - **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
 - **Tier**: L (Edge Function, catastrophic path)
+
+## OI-761 — A record compares unlike units when an own exercise's type changed
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by reading `exercise_pr_flags.dart` and `exercise_pr_series.dart`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
+- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P2-2)
+- **What happens**: the PR rule walks all rows of one name and compares their values as plain numbers: kg of a weight row, reps of a bodyweight row, seconds of a hold. An own exercise whose rows have two types (its owner changed the type, or older rows were typed by the shape of their numbers) can show "20 kg" as a record over "15 reps", or miss one. Only cardio has a rule for its two units.
+- **Fix, to be planned**: compare within one unit. The server has the same rule (`pr-detection`): both sides change together (CLAUDE.md §4.4 rule 25).
+- **Tier**: L (Edge Function)
+
+## OI-762 — A swap keeps the outgoing exercise's reps when the two are logged by different things
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by reading `swap_service.dart` (`replacement`)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
+- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P3-4)
+- **What happens**: `SwapService.swapExerciseInDay` gives the new row `original['reps']` whatever the two exercises are logged by. A plank planned for 45 seconds, swapped for a push-up, becomes 45 reps; a push-up of 10 swapped for a plank becomes a hold of 10 seconds. The rest already looks at the kind of the row (OI-456), the reps do not. The session's own swap (`train_provider.dart`) is to be read for the same.
+- **Fix**: when the two types count different things, the new exercise's `default_reps`, else a neutral default of its type.
+- **Tier**: M
 
 ## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log, and a second phone or an app killed midway keeps a session of nobody
 

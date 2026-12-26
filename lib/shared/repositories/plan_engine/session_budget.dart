@@ -121,13 +121,19 @@ class SessionBudget {
   /// average of a range), instead of the archetype B's 40 s: a user-added treadmill
   /// run is half an hour, not a minute. A prescription in seconds or metres keeps
   /// the table (Ruling 2: a typical hold or carry is about 40 s a set). Rep-based
-  /// rows never take it.
-  static int? longEffortWorkSeconds({required String loggingType, required String reps}) {
+  /// rows never take it. [bareIsMinutes]: a `cardio` row's bare number is minutes
+  /// too ("10", as the coach's template stores it, OI-759). Only the estimate of a
+  /// written day says so; the allocator's numbers stay as they were.
+  static int? longEffortWorkSeconds(
+      {required String loggingType, required String reps, bool bareIsMinutes = false}) {
     if (loggingType != 'cardio' && loggingType != 'distance' && loggingType != 'timed') {
       return null;
     }
     final lower = reps.toLowerCase();
-    if (!_minutesUnit.hasMatch(lower)) return null;
+    if (!_minutesUnit.hasMatch(lower) &&
+        !(bareIsMinutes && loggingType == 'cardio' && !_letter.hasMatch(lower))) {
+      return null;
+    }
     final numbers = _numbersIn(lower);
     if (numbers.isEmpty) return null;
     final minutes = numbers.reduce((a, b) => a + b) ~/ numbers.length;
@@ -135,6 +141,7 @@ class SessionBudget {
   }
 
   static final RegExp _minutesUnit = RegExp(r'\bmin(?:ute)?s?\b');
+  static final RegExp _letter = RegExp(r'[a-z]');
 
   /// The positive integers in [text], in order, each capped at 100000 so a corrupt
   /// digit run can neither overflow a sum nor price a set at years.
@@ -346,6 +353,7 @@ class SessionBudget {
         sets: _setsOf(e['sets'] ?? e['prescribed_sets'] ?? e['default_sets']),
         restSeconds: _restSecondsOf(e['rest_seconds']),
         workSeconds: longEffortWorkSeconds(
+          bareIsMinutes: true,
           loggingType: '${e['logging_type'] ?? 'weight_reps'}',
           reps: [e['reps'], e['prescribed_reps'], e['default_reps']]
                   .whereType<String>()
