@@ -27,6 +27,16 @@ String formatExactDuration(int secs) => [
       if (secs % 60 > 0) '${secs % 60} s',
     ].join(' ');
 
+/// A distance above 0 as it is stored, for the same line: `40 m`, `2.4 km`,
+/// `12.34 km`. To the metre above 1 km, to the tenth of one below.
+String formatExactDistance(double km) {
+  final under = km < 1;
+  final n = under
+      ? (km * 1000).toStringAsFixed(1)
+      : km.toStringAsFixed(3);
+  return '${n.replaceFirst(RegExp(r'\.?0+$'), '')} ${under ? 'm' : 'km'}';
+}
+
 /// A distance: metres under 1 km (`40 m`), else one decimal (`5.0 km`). The
 /// boundary is on the ROUNDED metres, so 0.9996 km reads `1.0 km`, never
 /// `1000 m`.

@@ -19,8 +19,6 @@ import '../../../core/services/workout_write_service.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
-import '../../../core/utils/cardio_format.dart'
-    show formatDistance, formatExactDuration;
 import '../../../core/utils/ist_date.dart';
 import '../../../core/utils/weight_text.dart';
 import '../../../shared/widgets/wardroom/ward_button.dart';
@@ -34,9 +32,12 @@ import '../../train/services/log_exercise_logic.dart'
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
 import '../services/tool_dispatcher.dart' show coachExerciseNameForId;
+import 'tool_confirm_card.dart' show logSetCardSummary;
 
 /// One number box of a row beside SETS: its label and the most digits it
-/// takes (before and after the point; Train's own, `exercise_card.dart`).
+/// takes, before and after the point. Train's own (`SetInputRow._limits`),
+/// except REPS: this box has always taken three and says what is wrong with a
+/// 100, Train's refuses the third digit.
 enum _Box {
   reps('REPS', 3, 0),
   seconds('SEC', 5, 0),
@@ -62,7 +63,10 @@ class _ExerciseCapture {
   final String? libraryType;
 
   /// What this row asks for: the library's type, else the one the plan's row
-  /// carries (an own exercise), else a weight row, as Train's card.
+  /// carries (an own exercise), else a weight row. The library first, because
+  /// the log is stored by its type (`WorkoutWriteService.logExercise`). Train's
+  /// card reads the plan's row alone; the two differ only where that row's
+  /// type was guessed from the exercise's name (a template's day, OI-759).
   final String type;
   final TextEditingController sets = TextEditingController();
   final Map<_Box, TextEditingController> values = {};
@@ -188,21 +192,6 @@ class _ExerciseCapture {
         'date': dateKey,
       };
 
-  String get previewSummary {
-    String text(_Box b) => values[b]!.text.trim();
-    final what = switch (type) {
-      'timed' => '${text(_Box.seconds)}s',
-      'cardio' => '${formatExactDuration(_seconds)}'
-          '${_km > 0 ? ', ${formatDistance(_km)}' : ''}',
-      'distance' => '${formatDistance(_km)}'
-          '${_kg > 0 ? ' @ ${text(_Box.kg)}kg' : ''}',
-      'bodyweight_reps' => text(_Box.reps),
-      'weighted_bodyweight' when _kg <= 0 => text(_Box.reps),
-      _ => '${text(_Box.reps)} @ ${text(_Box.kg)}kg',
-    };
-    return 'Log $name — ${sets.text.trim()}×$what';
-  }
-
   void dispose() {
     sets.dispose();
     for (final c in values.values) {
@@ -289,7 +278,7 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
         logName: logName,
         libraryType: libraryType,
         planType: switch (m['logging_type']) {
-          final String s when s.isNotEmpty => s,
+          final String s => s,
           _ => null,
         },
         planSets: planSetsText(m['sets']),
@@ -306,7 +295,7 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
   /// OI-693: the name the dispatcher logs [exerciseId] under
   /// (`coachExerciseNameForId(id) ?? id`) and the library's type for it. Any
   /// failure to read the boxes (not open, no session) is "no type": the row
-  /// is then the rep row it always was.
+  /// then goes by the plan's.
   static (String, String?) _logNameAndType(String exerciseId) {
     try {
       final logName = coachExerciseNameForId(exerciseId) ?? exerciseId;
@@ -346,12 +335,14 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
     final intents = <ToolIntent>[];
     for (var i = 0; i < _captures.length; i++) {
       final c = _captures[i];
+      final payload = c.payload(dateKey);
       intents.add(ToolIntent(
         id: 'sheet_log_${now.millisecondsSinceEpoch}_$i',
         type: 'log_set',
-        payload: c.payload(dateKey),
+        payload: payload,
         confirmationClass: ConfirmationClass.trivial,
-        previewSummary: c.previewSummary,
+        // The confirm card's own line, for whoever reads the intent later.
+        previewSummary: 'Log ${logSetCardSummary(c.name, payload)}',
         createdAt: now,
       ));
     }

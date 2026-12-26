@@ -847,13 +847,13 @@ void main() {
         'durationSeconds': 45,
         'date': todayKey,
       });
-      expect(plank.previewSummary, 'Log Plank — 3×45s');
+      expect(plank.previewSummary, 'Log Plank — 45 s × 3 sets');
       final bench =
           intents.firstWhere((i) => i.payload['exerciseId'] == 'ex_bench');
       expect(bench.payload.keys.toList(),
           ['exerciseId', 'weightKg', 'reps', 'sets', 'date']);
       expect(bench.payload['reps'], 8);
-      expect(bench.previewSummary, 'Log Bench Press — 4×8 @ 60kg');
+      expect(bench.previewSummary, 'Log Bench Press — 60kg × 8 × 4 sets');
       await tester.runAsync(tearDownHive);
     });
 

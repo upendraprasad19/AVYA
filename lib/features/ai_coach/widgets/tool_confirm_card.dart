@@ -11,7 +11,8 @@ import '../../../core/services/swap_service.dart'
     show SwapService;
 import '../../../core/theme/colors.dart';
 import '../../../core/utils/cardio_format.dart'
-    show formatDistance, formatExactDuration;
+    show formatExactDistance, formatExactDuration;
+import '../../../core/utils/weight_text.dart' show formatWeightDisplayValue;
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
 import '../services/coach_meal_log.dart';
@@ -485,9 +486,9 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
 /// The line a `log_set` card shows, built from the PAYLOAD the dispatcher
 /// will write (OI-693: the card must show the minutes and the distance it is
 /// about to save, not "0kg x 0"). A weight with its reps prints the line it
-/// always printed, raw values and all; otherwise only the parts above 0: kg,
-/// reps, the time to the second, the distance as the app prints it (a 40 m
-/// carry read "0.0 km" until OI-697), then the set count.
+/// always printed; otherwise only the parts above 0: kg, reps, the time to the
+/// second, the distance as it is stored (a 40 m carry read "0.0 km" until
+/// OI-697), then the set count. Nothing that can be typed is rounded.
 String logSetCardSummary(String name, Map<String, dynamic> payload) {
   final w = payload['weightKg'];
   final reps = payload['reps'];
@@ -495,15 +496,17 @@ String logSetCardSummary(String name, Map<String, dynamic> payload) {
   final durationSec = (payload['durationSeconds'] as num?)?.toInt() ?? 0;
   final distanceKm = (payload['distanceKm'] as num?)?.toDouble() ?? 0;
   final hasWeight = w is num && w > 0;
+  // The app's own sheet sends a double: "60kg", not "60.0kg".
+  final kg = w is double ? formatWeightDisplayValue(w) : w;
   final hasReps = reps is num && reps > 0;
   if (durationSec <= 0 && distanceKm <= 0 && (hasWeight || !hasReps)) {
-    return '$name \u2014 ${w}kg \u00d7 $reps \u00d7 $sets sets';
+    return '$name \u2014 ${kg}kg \u00d7 $reps \u00d7 $sets sets';
   }
   final parts = <String>[
-    if (hasWeight) '${w}kg',
+    if (hasWeight) '${kg}kg',
     if (hasReps) '$reps reps',
     if (durationSec > 0) formatExactDuration(durationSec),
-    if (distanceKm > 0) formatDistance(distanceKm),
+    if (distanceKm > 0) formatExactDistance(distanceKm),
   ];
   final setWord = sets == 1 ? 'set' : 'sets';
   return '$name \u2014 ${parts.join(' \u00b7 ')} \u00d7 $sets $setWord';

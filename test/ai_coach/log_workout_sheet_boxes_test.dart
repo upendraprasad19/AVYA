@@ -26,9 +26,11 @@ import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
 import 'package:icanbefitter/features/ai_coach/services/tool_dispatcher.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/log_workout_sheet.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart';
 import 'package:icanbefitter/features/train/widgets/set_input_row.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/models.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_button.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -121,7 +123,16 @@ void main() {
     return HiveService.instance.workoutBox.get(WorkoutWriteService.exlogKey(nowWall(), name)) as Map;
   }
 
-  testWidgets('every type: the same boxes as Train\'s card', (tester) async {
+  /// The digits of each box on the screen, by its label.
+  Map<String, List<int>> digits(WidgetTester tester) => {
+        for (final f in tester.widgetList<WardNumberInput>(find.byType(WardNumberInput)))
+          (f.decoration.labelText ?? f.decoration.hintText)!: [f.maxIntDigits, f.maxDecimals],
+      };
+
+  testWidgets('every type Train\'s row knows: the same boxes, each as wide', (tester) async {
+    final row = File('lib/features/train/widgets/set_input_row.dart').readAsStringSync();
+    final inputs = row.substring(row.indexOf('List<Widget> _buildInputs()'), row.indexOf('_limits(SetField'));
+    expect(RegExp(r"case '(\w+)':").allMatches(inputs).map((m) => m[1]).toSet(), _library.values.toSet(), reason: 'a type of Train\'s row this test does not know');
     for (final e in _library.entries) {
       final c = [for (var i = 0; i < 4; i++) TextEditingController()];
       await tester.pumpWidget(MaterialApp(
@@ -131,6 +142,7 @@ void main() {
         ),
       ));
       final train = [for (final f in tester.widgetList<TextField>(find.byType(TextField))) f.decoration!.hintText!];
+      final trainDigits = digits(tester);
       await tester.pumpWidget(const SizedBox());
 
       await open(tester, [planned(e.key, e.key, e.value)]);
@@ -138,16 +150,32 @@ void main() {
       expect(sheet.first, 'SETS');
       expect(sheet.skip(1).toSet(), train.toSet(), reason: '${e.value}: Train asks for $train');
       expect(sheet, hasLength(train.length + 1), reason: e.value);
+      // REPS has always taken a third digit here, and says that 100 is too many.
+      expect(digits(tester)..remove('SETS'), {...trainDigits, if (trainDigits.containsKey('REPS')) 'REPS': [3, 0]}, reason: e.value);
+      final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
+      expect([for (final f in fields) f.textInputAction == TextInputAction.done], [for (final f in fields) identical(f, fields.last)], reason: 'Next along the row, Done on its last box');
       await close(tester);
     }
+  });
+
+  testWidgets('the library\'s type before the plan\'s; a type nobody knows is a weight row', (tester) async {
+    await open(tester, [
+      planned('Push Up', 'Push Up', 'cardio'),
+      planned('Zottman Row', 'Zottman Row', 'yoga'),
+      planned('Zottman Row 2', 'Zottman Row 2', ''),
+      {'exercise_name': 'Zottman Row 3', 'logging_type': 7},
+    ]);
+    expect(labels(tester), ['SETS', 'REPS', for (var i = 0; i < 3; i++) ...['SETS', 'REPS', 'KG']]);
+    await close(tester);
   });
 
   testWidgets('a bodyweight day opens ready: nobody types a 0 for a weight', (tester) async {
     await open(tester, [planned('Push Up', 'Push Up', 'bodyweight_reps', reps: '8-12'), planned('Weighted Dip', 'Weighted Dip', 'weighted_bodyweight')]);
     expect(labels(tester), ['SETS', 'REPS', 'SETS', 'REPS', 'KG']);
     expect(canLog(tester), isTrue);
+    await type(tester, 'KG', '7.5');
     final intents = await confirm(tester);
-    expect(intents.map((i) => i.previewSummary), ['Log Push Up — 3×10', 'Log Weighted Dip — 3×10']);
+    expect(intents.map((i) => i.previewSummary), ['Log Push Up — 10 reps × 3 sets', 'Log Weighted Dip — 7.5kg × 10 × 3 sets']);
     expect(intents.first.payload, {'exerciseId': 'Push Up', 'weightKg': 0.0, 'reps': 10, 'sets': 3, 'date': istDateStr(nowWall())});
     final row = await stored(tester, intents.first, 'Push Up');
     expect([row['logging_type'], row['set_number'], (row['sets'] as List).map((s) => (s as Map)['reps']).toList()], ['bodyweight_reps', 3, [10, 10, 10]]);
@@ -157,6 +185,8 @@ void main() {
   testWidgets('a weight row still needs its weight', (tester) async {
     await open(tester, [planned('Bench Press', 'Bench Press', 'weight_reps')]);
     expect(canLog(tester), isFalse);
+    await type(tester, 'KG', '1000');
+    expect([canLog(tester), said(tester)], [false, 'Bench Press: $kWeightTooHighMessage'], reason: 'typed whole and refused in words');
     await type(tester, 'KG', '60');
     expect(canLog(tester), isTrue);
     await type(tester, 'SETS', '');
@@ -182,7 +212,7 @@ void main() {
     expect([canLog(tester), said(tester)], [false, null], reason: 'not a number');
     await type(tester, 'KM', '2.4');
     final intent = (await confirm(tester)).single;
-    expect(intent.previewSummary, 'Log Treadmill Run — 1×12 min 30 s, 2.4 km');
+    expect(intent.previewSummary, 'Log Treadmill Run — 12 min 30 s · 2.4 km × 1 set');
     expect(intent.payload, {'exerciseId': 'Treadmill Run', 'weightKg': 0.0, 'reps': 0, 'sets': 1, 'durationSeconds': 750, 'distanceKm': 2.4, 'date': istDateStr(nowWall())});
     final set = ((await stored(tester, intent, 'Treadmill Run'))['sets'] as List).single as Map;
     expect([set['duration_sec'], set['distance_km'], set['reps']], [750, 2.4, 0]);
@@ -199,7 +229,7 @@ void main() {
     expect(canLog(tester), isTrue);
     await type(tester, 'KG', '24');
     final intent = (await confirm(tester)).single;
-    expect(intent.previewSummary, 'Log Farmers Carry — 2×40 m @ 24kg');
+    expect(intent.previewSummary, 'Log Farmers Carry — 24kg · 40 m × 2 sets');
     final sets = ((await stored(tester, intent, 'Farmers Carry'))['sets'] as List).cast<Map>();
     expect(sets.map((s) => [s['distance_km'], s['weight_kg'], s['reps']]), [
       [0.04, 24.0, 0],
@@ -238,6 +268,9 @@ void main() {
     });
     await open(tester, [for (final e in _library.entries) planned(e.key, e.key, e.value)]);
     expect(tester.takeException(), isNull);
+    for (final f in find.byType(TextField).evaluate()) {
+      expect(f.size!.width, greaterThanOrEqualTo(60));
+    }
     await close(tester);
   });
 }
