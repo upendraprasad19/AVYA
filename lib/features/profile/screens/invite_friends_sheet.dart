@@ -213,8 +213,7 @@ class _InviteFriendsSheetState extends ConsumerState<InviteFriendsSheet> {
 
   int get _daysRemaining {
     if (_expiresAt == null) return 0;
-    final diff = _expiresAt!.difference(DateTime.now()).inDays;
-    return diff.clamp(0, 7);
+    return inviteDaysLeft(_expiresAt!.difference(DateTime.now()));
   }
 
   @override
@@ -582,3 +581,8 @@ const referralPlayLink =
 /// (diagnose `a91d4c`).
 Uri referralWhatsAppUri(String message) => Uri.parse(
     'https://api.whatsapp.com/send?text=${Uri.encodeComponent(message)}');
+
+/// The days a code still works, a day begun counted whole: a code of seven days made this second has 7, not 6.
+@visibleForTesting
+int inviteDaysLeft(Duration left) =>
+    (left.inSeconds / Duration.secondsPerDay).ceil().clamp(0, 7);

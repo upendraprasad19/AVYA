@@ -8,6 +8,8 @@ extension _DangerZone on _ProfileScreenState {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
       child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(bottom: 8),
         title: Text(

@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 
@@ -172,5 +173,12 @@ void main() {
     await box.put('msg_count_not-a-date', 1);
 
     await expectLater(MessageLimitNotifier.pruneOld(), completes);
+  });
+
+  test('pruneOld() with nobody signed in is silent', () async {
+    // The sign-in screen's start: the session is closed, no box to tidy.
+    await HiveUserSession.closeAll();
+    expect(HiveUserSession.currentOwnerFullId, isNull, reason: 'precondition');
+    await MessageLimitNotifier.pruneOld();
   });
 }

@@ -9438,3 +9438,24 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `first-week`
 - **What happened**: the first plan began on the Monday of the week of the sign-up, with ordinary workouts on the days before it. A sign-up on Saturday (three days a week) showed Monday, Wednesday and Friday in red as missed, Home said "Rest day! You have earned it!", and the first session a beginner did was in the plan's second, harder week.
 - **Fix**: the plan begins next Monday when no training day is left in the week; the days before the sign-up are "Joined later", neither workout nor miss; Home names the next session on a day without one.
+
+## OI-772 — Small faults a new user meets on the way through every screen
+
+- **Status**: CLOSED (2026-12-27, branch `new-user-walk`, diagnose `docs/diagnoses/2026-12-26-new-user-walk-2f7b90.md`)
+- **Verified**: 2026-12-26, on the running web app with a new account, every screen looked at once
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `new-user-walk`
+- **What happened**: a sign-up that waits for the link in the mail said so for four seconds only; "Export My Data" did nothing in a browser; the Progress Review and the Captain's Log said "still loading" until the next start of the app; fields drew a second frame inside their box; and some twenty texts and distances were wrong. The list stands in `docs/plans/new-user-walk.md`.
+- **Tier**: M
+
+**Closed (2026-12-26).** All of them are repaired. The texts, the fields, the sheets, the reload and the export have tests; the closed-up edges on Profile, the open Danger Zone's lines and the two-line names on Train and on a badge were looked at only. Two are units of their own: the fonts that the app fetches at run time (OI-773), and a template's rest times (OI-771).
+
+## OI-773 — The app's three fonts are fetched from Google at run time
+
+- **Status**: CLOSED (2026-12-27, branch `own-fonts`, pull request 696, diagnose `docs/diagnoses/2026-12-27-fonts-fetched-at-run-time-b7e05d.md`)
+- **Blocked on**: none
+- **Verified**: 2026-12-26, in the network log of the web app with a new account
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `new-user-walk`
+- **What happens**: `lib/core/theme/typography.dart` asks `google_fonts` for DM Sans, Fraunces and JetBrains Mono, and no font file is in the app. The first start fetches them from Google: the text changes its shape while the user reads, a phone without a network shows the system's font, and a weight that did not come is drawn as a false bold.
+- **Fix, to be planned**: put the files (all three are free under the OFL) into `assets/`, with their licence texts, so nothing is fetched.
+- **Tier**: M
+- **Closed**: 2026-12-27. The 21 files and their three licences are in `assets/fonts/`; nothing under `lib/` names `google_fonts`.

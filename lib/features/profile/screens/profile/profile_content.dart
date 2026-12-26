@@ -566,7 +566,7 @@ extension _ProfileContent on _ProfileScreenState {
                 ProfileRow(
                   icon: Icons.card_giftcard,
                   title: 'Invite Friends',
-                  subtitle: 'Both get 7 days PRO free',
+                  subtitle: ReferralCopy.inviteRowSubtitle,
                   trailing: const ProfileRowChevron(),
                   onTap: () => InviteFriendsSheet.show(context),
                 ),

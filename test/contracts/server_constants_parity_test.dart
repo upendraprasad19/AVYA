@@ -1239,12 +1239,12 @@ const (int, int, int, int, int, int) kReferralSqlShape = (1, 1, 1, 1, 8, 4);
 // The scans' hits per file on the base tree (read once; a change must be read
 // and the pin updated).
 const Map<String, List<int>> kRefScanFiles = {
-  'lib/core/copy/referral_copy.dart': [7, 7, 7],
+  'lib/core/copy/referral_copy.dart': [7, 7, 7, 7],
   'lib/features/auth/screens/sign_in_screen.dart': [7],
   'lib/features/onboarding/screens/welcome_screen.dart': [7],
   'lib/features/profile/screens/apply_referral_sheet.dart': [7],
   'lib/features/profile/screens/invite_friends_sheet.dart': [7, 7],
-  'lib/features/profile/screens/profile/profile_content.dart': [7, 7, 7],
+  'lib/features/profile/screens/profile/profile_content.dart': [7, 7],
   'supabase/functions/redeem-referral/index.ts': [7],
 };
 const Map<String, List<int>> kSwapScanFiles = {

@@ -42,6 +42,7 @@ class AppTheme {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.bgRaise,
+      hintStyle: const TextStyle(color: AppColors.textDim),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.soft),
         borderSide: const BorderSide(color: AppColors.line2),
@@ -81,6 +82,18 @@ class AppTheme {
       backgroundColor: AppColors.bgDeep,
       selectedItemColor: AppColors.accent,
       unselectedItemColor: AppColors.textMute,
+    ),
+    // Without it a snackbar without its own colour was Material's: a cream bar
+    // on the navy app. One that sets its own colours keeps them.
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: AppColors.card,
+      contentTextStyle:
+          AppTypography.bodySm.copyWith(color: AppColors.textPrimary),
+      actionTextColor: AppColors.accent,
+      closeIconColor: AppColors.textDim,
+      shape: const RoundedRectangleBorder(
+        side: BorderSide(color: AppColors.line2, width: 1),
+      ),
     ),
     dividerTheme: const DividerThemeData(
       color: AppColors.line2,

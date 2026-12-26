@@ -43,7 +43,7 @@ class WeeklyReportCard extends ConsumerWidget {
 
     return WardCard(
       variant: WardCardVariant.hero,
-      margin: const EdgeInsets.symmetric(horizontal: 16),
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

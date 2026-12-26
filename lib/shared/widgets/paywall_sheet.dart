@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -754,9 +755,8 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
                       horizontal: 12,
                       vertical: 10,
                     ),
-                    border: InputBorder.none,
                     isDense: true,
-                  ),
+                  ).bare,
                 ),
               ),
             ),

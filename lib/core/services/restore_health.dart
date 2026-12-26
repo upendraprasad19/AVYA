@@ -101,6 +101,7 @@ class RestoreHealth {
   DateTime? _lastEnd;
   int _autoAttempts = 0;
   bool _retrying = false;
+  bool _firstOwed = false;
   Timer? _noteTimer;
   late double _roll;
 
@@ -146,10 +147,12 @@ class RestoreHealth {
     switch (outcome) {
       case RestoreOutcome.success:
         _autoAttempts = 0;
+        _firstOwed = false;
         _saveLastOk(_clock());
         _emit(issue: null);
       case RestoreOutcome.partial:
       case RestoreOutcome.failed:
+        _firstOwed = false;
         _emit(
           issue: RestoreIssue(
             uid: uid,
@@ -176,6 +179,7 @@ class RestoreHealth {
     _lastEnd = null;
     _autoAttempts = 0;
     _retrying = false;
+    _firstOwed = false;
     _noteTimer?.cancel();
     status.value = const RestoreStatus();
   }
@@ -183,14 +187,24 @@ class RestoreHealth {
   /// The app came back to the foreground.
   Future<void> onResumed() => _retry(manual: false);
 
+  /// A new account has never had a complete reload: its first one is stopped on
+  /// the way to onboarding, and whoever waits for "your own logs are on this
+  /// phone" would wait until the next launch. Asked for at once, with every
+  /// guard of a retry; one that cannot run now is tried when the app comes back.
+  Future<void> firstReload() {
+    _firstOwed = true;
+    return _retry(manual: false, first: true);
+  }
+
   /// The user tapped Retry.
   Future<void> retryNow() => _retry(manual: true);
 
-  Future<void> _retry({required bool manual}) async {
+  Future<void> _retry({required bool manual, bool first = false}) async {
     final probe = _probe;
     final restoreAndHeal = _restoreAndHeal;
     if (probe == null || restoreAndHeal == null) return;
-    if (!SyncFlags.restoreHonestResultEnabled || status.value.issue == null) return;
+    if (!SyncFlags.restoreHonestResultEnabled) return;
+    if (status.value.issue == null && (manual || !_firstOwed)) return;
     if (_retrying) return;
     if (isRestoring) {
       if (manual) _say(RestoreRetryNote.running);
@@ -205,7 +219,7 @@ class RestoreHealth {
     } else {
       if (!SyncFlags.restoreAutoRetryEnabled) return;
       // A clock set back must not stop the retries for good.
-      if (sinceEnd != null && !sinceEnd.isNegative && sinceEnd < _autoGap) return;
+      if (!first && sinceEnd != null && !sinceEnd.isNegative && sinceEnd < _autoGap) return;
     }
     if (_isBusy) {
       if (manual) _say(RestoreRetryNote.inWorkout);
@@ -241,7 +255,7 @@ class RestoreHealth {
         _say(note);
       }
       unawaited(ErrorTelemetry.logEvent('restore_retry',
-          message: 'trigger=${manual ? 'manual' : 'auto'} result=$result'));
+          message: 'trigger=${manual ? 'manual' : first ? 'first' : 'auto'} result=$result'));
     }
   }
 

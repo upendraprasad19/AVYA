@@ -116,7 +116,7 @@ class _ApplyReferralSheetState extends ConsumerState<ApplyReferralSheet> {
             Container(width: 60, height: 1, color: AppColors.accent),
             const SizedBox(height: 20),
             Text(
-              "We'll apply this within 7 days of your signup.",
+              'An invite code works in your first 7 days.',
               style: AppTypography.bodyS.copyWith(color: AppColors.textDim),
             ),
             const SizedBox(height: 16),

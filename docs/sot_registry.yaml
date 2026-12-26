@@ -1232,13 +1232,13 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: The coach door; the same extras rule as the AI tab.
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 223-333
+        line_range: 224-334
         method: _buildItemRow
         semantic: derived
         fields_read: [unknown]
         notes: The caption and the '?' in an unknown macro's column (the item's own marker, never the server keys).
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 335-470
+        line_range: 336-471
         method: _showEditItemSheet
         semantic: derived
         fields_read: [unknown]
@@ -1415,7 +1415,7 @@ concepts:
           _compactContext before serialising. Pre-compaction sites
           would 400 on the 10K server limit for historical queries.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 464-874
+        line_range: 464-876
         method: SendMessageNotifier._sendMessage retry path + media path
         semantic: pass-through
         fields_read: [<full context map>]
@@ -1662,7 +1662,7 @@ concepts:
         semantic: display-only
         fields_read: [isPro]
       - file: lib/features/nutrition/widgets/food_logger_section.dart
-        line_range: 176-258
+        line_range: 177-259
         method: FoodLoggerSection _passesUsageGate + build (gate + reactive watch)
         semantic: display-only
         fields_read: [isPro]
@@ -1911,7 +1911,7 @@ concepts:
         semantic: display-only
         fields_read: [waterNumbersProvider (own, else a rest day's)]
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 512-519
+        line_range: 513-520
         method: completeOnboarding (seed water_target_ml on profile)
         semantic: pass-through
         fields_read: [via WaterTargetService.computeFromProfile(profile-like map)]
@@ -2223,10 +2223,10 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2027-2541
+        line_range: 2028-2542
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 994-995
+        line_range: 1012-1013
         method: resolveOnboardingDietPreference (non_veg when absent)
       - file: lib/features/onboarding/screens/plan_screen.dart
         line_range: 578-593
@@ -2259,7 +2259,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1495-1529
+        line_range: 1496-1530
         method: _buildDietPreferenceChips (FoodTypeChips; no Keto)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2279,7 +2279,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 909-955
+        line_range: 927-973
         method: _syncOnboardingToSupabase (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2356,7 +2356,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2027-2541
+        line_range: 2028-2542
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -2557,7 +2557,7 @@ concepts:
         line_range: 15-21
         method: setDietServingView (the toggle's door: one updateProfile, no-op on an equal stored value)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 549-555
+        line_range: 550-556
         method: completeOnboarding profile map (diet_serving_view grams for a new user; saveProfile is a whole-map write, so a re-onboarding resets it)
     readers:
       - file: lib/features/nutrition/providers/diet_serving_view_provider.dart
@@ -3666,7 +3666,7 @@ concepts:
         notes: |
           The sheet never calls the service.
       - file: lib/features/nutrition/widgets/custom_food_sheet.dart
-        line_range: 849-926
+        line_range: 850-927
         method: _confirmAndDelete
         semantic: confirm dialog, one neutral copy, _deleting flag
         notes: |
@@ -3755,7 +3755,7 @@ concepts:
         notes: |
           A query; the sheet never reads SyncFlags.
       - file: lib/features/nutrition/widgets/custom_food_sheet.dart
-        line_range: 148-158
+        line_range: 149-159
         method: _locked (decided once in initState) and the read-only build
         semantic: read-only sheet; food_locked copy for a stale open sheet
         notes: |
@@ -6229,7 +6229,7 @@ concepts:
         method: TemplatesNotifier.saveTemplate (one template; a coach split's
           days land via WorkoutRepository.createTemplate, entry below)
       - file: lib/features/train/screens/template_builder_screen.dart
-        line_range: 424-437
+        line_range: 430-443
         method: self-contained
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
         line_range: 1-9999
@@ -6595,7 +6595,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 800-956
+        line_range: 801-958
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 558)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7169,7 +7169,7 @@ concepts:
           taken back. Then the row and the snapshot
           are pushed and lib/app.dart tells the screens (onStored, showImportedWeighIn).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2214-2224
+        line_range: 2215-2225
         method: Edit Profile's Save (the weigh-in of a changed weight)
         delegate: true
         notes: "OI-713: a changed weight goes through HealthWriteService.logWeight as today's weigh-in."
@@ -7663,6 +7663,11 @@ concepts:
         method: initState
         semantic: pass-through
         notes: binds the probe, the restore and the workout check; `onResumed` on every return to the app.
+      - file: lib/features/onboarding/providers/onboarding_provider.dart
+        line_range: 1-9999
+        method: _firstReload
+        semantic: pass-through
+        notes: a new account's first reload (`firstReload`, 2f7b90), once its rows are in the cloud.
     behavioral_test_path: test/sync/restore_honest_result_test.dart
     additional_tests:
       - test/sync/restore_health_test.dart  # what a run may say, gaps, latch, probe first, switches
@@ -7828,7 +7833,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 219-224
+        line_range: 220-225
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -7865,6 +7870,12 @@ concepts:
         semantic: flag-check
         fields_read: [ownLogsBackForCurrentUser]
         notes: AS6a, nothing of the log and no suggestion goes with a message before the user's logs are back.
+      - file: lib/features/onboarding/providers/onboarding_provider.dart
+        line_range: 1-9999
+        method: _firstReload
+        semantic: flag-check
+        fields_read: [ownLogsBackForCurrentUser]
+        notes: 2f7b90, no first reload when the logs are back.
       - file: lib/core/services/rank_service.dart
         line_range: 535-599
         method: rankEvaluationInputs (the write path of evaluateAndPromote)
@@ -8393,11 +8404,11 @@ concepts:
       APK Test #12.8 / Bug #2 root cause.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 397-746
+        line_range: 398-747
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2027-2541
+        line_range: 2028-2542
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -8639,7 +8650,7 @@ concepts:
       completeOnboarding() stamps both Hive and cloud.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 350-728
+        line_range: 351-729
         method: completeOnboarding
         notes: |
           Stamps onboarding_completed_at in the Hive profile map (durable BEFORE
@@ -8662,7 +8673,7 @@ concepts:
           screen, a false positive would block every genuine new signup.
           Kill-switch disable_onboarding_overwrite_guard.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 751-819
+        line_range: 762-837
         method: _syncOnboardingAndPostActions
         notes: |
           Background cloud catch-up (a1f9c4) — syncs the profile (incl.
@@ -8865,7 +8876,7 @@ concepts:
           where Hive flag got cleared but cloud carries truth) is now
           inside AuthSessionBootstrapper.hydrateFromCloud.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 185-207
+        line_range: 186-208
         method: OnboardingNotifier.completeOnboarding
         semantic: flag-check
         fields_read: [onboarding_completed, onboarding_completed_at]
@@ -9046,7 +9057,7 @@ concepts:
         line_range: 173-178
         method: recentHistoryExchanges (shim forwarder)
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1057-1487
+        line_range: 1059-1489
         method: |
           SendMessageNotifier.send — assembles history ONCE (kill-switched) and
           threads it into BOTH chat() call sites (primary :948 + auth-retry :1028),
@@ -9229,7 +9240,7 @@ concepts:
           Forwarder retained for back-compat with existing callers
           in main.dart / ai_coach_provider.dart / sync_service.dart.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1057-1487
+        line_range: 1059-1489
         method: "`send` (SendMessageNotifier)"
         notes: |
           R3 (2026-07-07): was mislabeled `_sendMessage` (476-500, a method
@@ -9686,7 +9697,7 @@ concepts:
         semantic: pass-through
         fields_read: [weightEntriesOf(healthBox.toMap())]
       - file: lib/features/home/widgets/weight_log_sheet.dart
-        line_range: 90-111
+        line_range: 91-112
         method: _loadLastWeightData
         semantic: transformed
         fields_read: [weightEntriesOf(healthBox.toMap()).last]
@@ -9913,7 +9924,7 @@ concepts:
         fields_read: [kind, resolved_at, date, planned_count, logged_count, created_at]
         notes: ChatHistoryNotifier.build renders the re-shown tile; its fresh UTC created_at sorts it under the reply that asked for it.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 90-131
+        line_range: 91-132
         method: filterVisibleIntents
         semantic: flag-check
         fields_read: [type]
@@ -11359,7 +11370,7 @@ concepts:
           weight_logs, body_measurements, water_logs, daily_steps).
           Restore writes back with IST-anchored keys.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 461-465
+        line_range: 462-466
         method: OnboardingNotifier weight seed
         semantic: pass-through
         fields_read: []
@@ -11769,7 +11780,7 @@ concepts:
           custom-picker-fix (2026-09-17): the sheet's EDIT mode now routes
           through here (source `edit_sheet`).
       - file: lib/features/train/widgets/create_custom_exercise_sheet.dart
-        line_range: 269-485
+        line_range: 270-486
         method: _save
         notes: |
           CREATE mode calls WorkoutRepository.createCustomExercise (d5c2e8,
@@ -11819,7 +11830,7 @@ concepts:
           Accepts entries with EITHER `type == 'exercise'` OR custom_exercise_
           key prefix (post-fix for the type-stamp gap a5d29c).
       - file: lib/features/train/widgets/exercise_swap_sheet.dart
-        line_range: 89-104
+        line_range: 90-105
         method: _loadExercises
         semantic: display
         fields_read: [name, category, primary_muscles, equipment_needed]
@@ -11843,7 +11854,7 @@ concepts:
         semantic: display
         fields_read: [name, category]
       - file: lib/features/ai_coach/widgets/swap_exercise_coach_sheet.dart
-        line_range: 132-165
+        line_range: 133-166
         method: _substitutesFor
         semantic: display
         fields_read: [id, name, equipment_needed]
@@ -11852,7 +11863,7 @@ concepts:
           so each option keeps isCustom. Every exercise is offered. Test
           test/contracts/coach_swap_picker_equipment_behavioral_test.dart.
       - file: lib/features/train/screens/template_builder_screen.dart
-        line_range: 592-631
+        line_range: 598-637
         method: _refresh
         semantic: display
         fields_read: [name, category, equipment_needed]
@@ -12040,7 +12051,7 @@ concepts:
           at sign-in, which ran before the users row existed and never ran
           when email confirmation returned no session.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 751-819
+        line_range: 762-837
         method: _syncOnboardingAndPostActions
         notes: |
           The one client redeem point for new users, AFTER the users upsert.
@@ -12599,7 +12610,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 240-262
+        line_range: 241-263
         method: _maybeShowPendingPromotion
         semantic: read
         fields_read: [pending_promotion_rank_code]
@@ -13966,7 +13977,7 @@ concepts:
         method: InjuryVocab.normalize / canonicalTokens / chipTokens / toggleChip
         notes: canonical 9-token set + read-side alias (back to lower_back, free-text to token); Ship 3 added chipTokens (single chip-UI source == none ∪ canonicalTokens) + chipLabel + pure toggleChip shared by both chip screens
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1554-1619
+        line_range: 1555-1620
         method: _buildInjuriesChips + profile reader
         notes: chips emit canonical tokens (via InjuryVocab.chipTokens/toggleChip Ship 3); reader normalizes legacy stored values
       - file: lib/features/onboarding/screens/details_screen.dart
@@ -16803,7 +16814,7 @@ concepts:
         method: currentWeekColumnProjection
         notes: pure helper deciding frozen-passthrough (disabled) vs program week (enabled); behaviorally tested.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 652-652
+        line_range: 653-653
         method: onboarding completion (initial + step)
         notes: |
           Writes current_week:1 at onboarding — correct-BY-CONSTRUCTION (a new
@@ -17155,7 +17166,7 @@ concepts:
           `extra`. A `time` or a `day` in a stored map (the pickers this screen
           had until OI-737) has no reader, here or on the server.
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 249-270
+        line_range: 247-268
         method: _loadNotificationPreferences
         semantic: display-only
         fields_read: [enabled]
@@ -17614,11 +17625,11 @@ concepts:
         semantic: the-bounded-sequence-itself
     readers:
       - file: lib/features/auth/screens/sign_in_screen.dart
-        line_range: 186
+        line_range: 191
         method: ref.listen
         semantic: navigates-on-success-snackbars-on-error
       - file: lib/features/auth/screens/sign_in_screen.dart
-        line_range: 234
+        line_range: 253
         method: build
         semantic: isLoading-renders-the-spinner
     hive:
@@ -17737,7 +17748,7 @@ concepts:
         semantic: launches-the-redirect-then-arms-the-watch
     readers:
       - file: lib/features/auth/screens/sign_in_screen.dart
-        line_range: 186
+        line_range: 191
         method: ref.listen
         semantic: navigates-on-success
     hive:
@@ -18979,7 +18990,7 @@ concepts:
         method: _limit — returns 999999 for PRO, the client constant for free
         semantic: client-read
       - file: lib/features/nutrition/widgets/food_logger_section.dart
-        line_range: 255-259
+        line_range: 256-260
         method: build — meter shown on the Log Food tab
         semantic: client-read
       - file: lib/features/profile/screens/profile/subscription_section.dart
@@ -19432,15 +19443,15 @@ concepts:
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 914
+        line_range: 916
         method: "SendMessageNotifier.sendWithMedia"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1285
+        line_range: 1287
         method: "SendMessageNotifier.send (primary)"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 1399
+        line_range: 1401
         method: "SendMessageNotifier.send (auth-retry)"
         semantic: display-only
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
@@ -19527,7 +19538,7 @@ concepts:
       upendra@icanbefitter.com.
     writers:
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 363
+        line_range: 361
         method: build (contact card)
         semantic: display-only
       - file: lib/features/profile/services/account_deletion.dart
@@ -21551,7 +21562,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2234-2249
+        line_range: 2235-2250
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
@@ -22931,7 +22942,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 264-288
+        line_range: 265-289
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -23093,7 +23104,7 @@ concepts:
         method: logMeasurement + logMeasurements
         notes: Writer tier. Both validate the ROUNDED value and emit tier=writer. logMeasurements (L2b Landing B) is the sheet's batch writer - all-or-nothing, one put, one fan-out, one event per call.
       - file: lib/features/ai_coach/providers/ai_coach_provider.dart
-        line_range: 2047-2079
+        line_range: 2049-2081
         method: PendingLogActionsNotifier._parse (case log_measurement)
         notes: Chat parse tier. Type tests, never casts; checks the RAW value; emits tier=chat (a wrong-typed value of a registered site emits side=wrongtype).
       - file: lib/core/services/sync/sync_health.dart
@@ -23513,7 +23524,7 @@ concepts:
         line_range: 162-193
         method: lastUnitInches + preferredInches (profile measurement_unit, then the legacy per-user key, then the units setting)
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 137-177
+        line_range: 135-175
         method: invalidateOnBackgroundRestore (re-seeds _isMetric on the restore tick) + _onUnitsChanged (the Units row; no build-time re-read, so no snap-back)
       - file: lib/features/ai_coach/widgets/diff_preview/switch_goal_diff.dart
         line_range: 51-82
@@ -23735,15 +23746,15 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 173-209
+        line_range: 174-210
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 535-535
+        line_range: 536-536
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
-        line_range: 59-73
+        line_range: 60-74
         method: initState
         notes: |
           _WeightLogSheetState.initState. The link decision, latched once: the flag is read first, and only then the
@@ -23754,7 +23765,7 @@ concepts:
         method: body (MeasurementsCardFrame(child: _buildBody()))
         notes: L2b Landing C, E3. One line; the frame owns the flag and the height cap, so a flag-OFF screen returns its own body instance.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 383-389
+        line_range: 384-390
         method: MeasurementChipSlot (the mount line in build)
         notes: L2b Landing C, E4. Between the quick prompts and the input bar, with no condition of its own; the slot owns its flag, prompt, focus and sending checks and is given no send callback; onShown scrolls a chat that was at its bottom back to its bottom (keepBottomAfterChip).
     readers:
@@ -25148,7 +25159,7 @@ concepts:
         semantic: cloud-write
     readers:
       - file: lib/shared/widgets/paywall_sheet.dart
-        line_range: 262-313
+        line_range: 263-314
         method: _validatePromoCode — valid == true, else shows data['reason']; the call passes spendsQuotaPerCall (OI-414), so a thrown gateway error reaches the catch after one attempt
         semantic: cloud-read
       - file: supabase/functions/_shared/founder_digest_content.ts
@@ -25477,7 +25488,7 @@ concepts:
         semantic: per-session
         fields_read: [transcript, reason, failure, empty]
       - file: lib/features/nutrition/widgets/food_logger_section.dart
-        line_range: 57-163
+        line_range: 58-164
         method: FoodLoggerSection (_speech, _onSpeechEnd, _joinSpeech)
         semantic: per-session
         fields_read: [transcript, reason, failure, empty]
@@ -25580,7 +25591,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/widgets/paywall_sheet.dart
-        line_range: 472-482
+        line_range: 473-483
         method: _PaywallSheetState.build (none-mode branch)
         semantic: flag-check
         fields_read: [showsPurchaseUi]
@@ -26560,7 +26571,7 @@ concepts:
       where the cron can be louder: an ABSENT cloud stamp falls back to users.created_at.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 397-575
+        line_range: 398-576
         method: completeOnboarding
         notes: profile.onboarding_completed_at (UTC ISO), Hive + user_profile.
       - file: lib/features/train/services/workout_completion_bookkeeping.dart

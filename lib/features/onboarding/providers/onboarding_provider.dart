@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
+import 'package:icanbefitter/core/services/restore_health.dart';
 import 'package:icanbefitter/core/services/seed_service.dart';
 import 'package:icanbefitter/core/services/stat_snapshot_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
@@ -745,6 +746,16 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     }
   }
 
+  /// The reload a new account never had, once its rows are in the cloud. It
+  /// sends what this phone still owes before it reads ([RestoreHealth]).
+  /// Not for whoever is signed in by now when that is not [owner]: another
+  /// account has a reload of its own.
+  static void _firstReload(String? owner) {
+    if (SupabaseService.instance.client.auth.currentUser?.id != owner) return;
+    if (SyncService.instance.ownLogsBackForCurrentUser) return;
+    unawaited(RestoreHealth.instance.firstReload());
+  }
+
   /// Cloud catch-up after onboarding's LOCAL writes are durable. Fire-and-forget
   /// (Hive-first — diagnose a1f9c4) so I COMMIT navigation never blocks on
   /// a slow / stalled backend. ORDER MATTERS: the user_profile/users upsert
@@ -754,9 +765,12 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
   /// cleared by the caller before navigation.
   Future<void> _syncOnboardingAndPostActions(
       Map<String, dynamic> profile, String referralCode) async {
+    String? owner;
     try {
+      owner = SupabaseService.instance.client.auth.currentUser?.id;
       await _syncOnboardingToSupabase(profile);
       await MigratedKey.delete('pending_onboarding_sync');
+      _firstReload(owner);
     } catch (syncErr) {
       // Visible in debug console for testing; not shown to the user.
       debugPrint('[Onboarding] Supabase sync failed: $syncErr — scheduling retry');
@@ -769,9 +783,13 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       unawaited(Future.delayed(const Duration(seconds: 10), () async {
         try {
           await SupabaseService.instance.client.auth.refreshSession();
+          // Another account by now: these answers are not theirs. The flag
+          // stays in the first one's box and is replayed at its next launch.
+          if (SupabaseService.instance.client.auth.currentUser?.id != owner) return;
           await _syncOnboardingToSupabase(profile);
           await MigratedKey.delete('pending_onboarding_sync');
           debugPrint('[Onboarding] Retry succeeded');
+          _firstReload(owner);
         } catch (e) {
           debugPrint('[Onboarding] Retry also failed: $e — '
               'pending_onboarding_sync flag left set; bootstrap will replay on next launch');

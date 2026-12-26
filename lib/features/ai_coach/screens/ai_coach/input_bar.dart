@@ -277,8 +277,9 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
                   child: busy ? _buildListeningBar() : _buildIdleRow(isLimitReached),
                 ),
 
-                // Inline message counter — free users only.
-                if (!widget.isPro) ...[
+                // The header counts every message; the field speaks up only for
+                // the last ones of a free day.
+                if (isWarning) ...[
                   const SizedBox(height: 6),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -348,7 +349,6 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
       inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
       strutStyle: kDictationStrut,
       decoration: InputDecoration(
-        border: InputBorder.none,
         hintMaxLines: 1,
         hintText: isLimitReached
             ? (showsUpgradeAffordance()
@@ -361,7 +361,7 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
         ),
         contentPadding: EdgeInsets.zero,
         isCollapsed: true,
-      ),
+      ).bare,
       style: AppTypography.body.copyWith(fontSize: 14),
       onSubmitted: (_) => _maybeSendText(),
     );
