@@ -31,9 +31,9 @@ cross_account_guard: "unchanged: the own exercises are read from the open user's
 provider_invalidations: none.
 telemetry_op_types: unchanged.
 forbidden_patterns_checked: >
-  No guess from a name is left in template_service.dart. No writer of time_secs is left in lib/. No key, no box and no cloud column changes. plan_generator.dart is untouched.
+  No guess of a type from a name is left in lib/ (template_service.dart and sync_community.dart had one each). No writer of time_secs is left in lib/. No key, no box and no cloud column changes. plan_generator.dart is untouched.
 proposed_fix: >
-  WorkoutWriteService.loggingTypeOf (the library by name, else the own exercise) asked first by the log, the coach's doors and a template's row; the coach's template stores the type and plans a time in the words of reps.
+  WorkoutWriteService.loggingTypeOf (the library by name, else the own exercise) asked first by the log, the coach's doors and a template's row; the coach's template stores the type and plans a time as the bare number in reps. In a session an own exercise is logged by the type of the row that was filled, and an earlier set of the day keeps its numbers when the type has changed since.
 regression_test_planned: >
   test/contracts/exercise_type_one_answer_behavioral_test.dart over the real library. Breaks: see the end of this file.
 touched_layers_checked:
@@ -56,3 +56,4 @@ impact_analysis: >
 # The type of an exercise was guessed from its name
 
 See the front matter and `docs/plans/one-type-per-exercise.md`.
+

@@ -9125,8 +9125,8 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 ## OI-266 — _resolveLoggingType never consults customBox/user_custom_exercises for a custom exercise's own logging_type — data-shape fallback can misclassify e.g. a custom weighted_bodyweight exercise as weight_reps
 
 - **Status**: CLOSED (2026-12-26, branch `one-type-per-exercise`, diagnose `b41e9d`): `WorkoutWriteService.loggingTypeOf` asks the library, then the own exercise, before a log looks at the shape of its numbers. Test: `test/contracts/exercise_type_one_answer_behavioral_test.dart`.
-- **Blocked on**: none — fixable any time by whoever's own batch next touches `_resolveLoggingType` or the custom-exercise creation path
-- **Verified**: 2026-12-26
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by the test named above, over the real library and real boxes. The text below is the report of 2026-09-28.
 - **Identified**: 2026-09-28 · filed via mint_oi.sh from branch `reps-secs-invalidation-fixes`, surfaced by the B-pass on diagnose `e8f95e`'s fix (`docs/reviews/b6f1837bf486-review.md` P1 — same missing-filing gap as OI-265; see that OI's note)
 
 `WorkoutWriteService._resolveLoggingType` (`workout_write_service.dart`) resolves a custom

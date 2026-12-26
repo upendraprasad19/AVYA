@@ -8030,3 +8030,25 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: the function cancels the subscriptions, unsubscribes the push and erases every file of the user (progress photos, avatar, banner, chat media, food photos) BEFORE it asks the sign-in service to delete the account. When that last step is refused, the account stays without its photos. And the refusal is silent: the server writes a log line only (`auth delete failed`), the app shows "Couldn't delete account" without an error report, and `account_deletion_log` is written after a success alone. Every try also counts against the five an hour (`consume_quota`, `delete_account`), so whoever tries again soon reads "Too many attempts". Between 23 November and 25 December nobody could have noticed OI-752.
 - **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
 - **Tier**: L (Edge Function)
+
+## OI-761 — A record compares unlike units when an own exercise's type changed
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by reading `exercise_pr_flags.dart` and `exercise_pr_series.dart`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
+- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P2-2)
+- **What happens**: the PR rule walks all rows of one name and compares their values as plain numbers: kg of a weight row, reps of a bodyweight row, seconds of a hold. An own exercise whose rows have two types (its owner changed the type, or older rows were typed by the shape of their numbers) can show "20 kg" as a record over "15 reps", or miss one. Only cardio has a rule for its two units.
+- **Fix, to be planned**: compare within one unit. The server has the same rule (`pr-detection`): both sides change together (CLAUDE.md §4.4 rule 25).
+- **Tier**: L (Edge Function)
+
+## OI-762 — A swap keeps the outgoing exercise's reps when the two are logged by different things
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by reading `swap_service.dart` (`replacement`)
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
+- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P3-4)
+- **What happens**: `SwapService.swapExerciseInDay` gives the new row `original['reps']` whatever the two exercises are logged by. A plank planned for 45 seconds, swapped for a push-up, becomes 45 reps; a push-up of 10 swapped for a plank becomes a hold of 10 seconds. The rest already looks at the kind of the row (OI-456), the reps do not. The session's own swap (`train_provider.dart`) is to be read for the same.
+- **Fix**: when the two types count different things, the new exercise's `default_reps`, else a neutral default of its type.
+- **Tier**: M

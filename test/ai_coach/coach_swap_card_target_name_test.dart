@@ -206,6 +206,46 @@ void main() {
     await tester.runAsync(() => tearDownHiveForTests(dir));
   });
 
+  // OI-759: the card says what will be stored: seconds of a hold, minutes of a
+  // cardio exercise, reps for the rest even when seconds came with them.
+  testWidgets('the template card shows the time a hold is planned for', (tester) async {
+    final dir = (await tester.runAsync(() async {
+      final d = await _seed();
+      for (final (id, name, type) in [('L_p', 'Plank', 'timed'), ('L_r', 'Rowing Machine', 'cardio'), ('L_c', 'Curl', 'weight_reps')]) {
+        await HiveService.instance.exerciseBox.put(id, <String, dynamic>{'id': id, 'name': name, 'logging_type': type});
+      }
+      return d;
+    }))!;
+    Map<String, dynamic> ex(String name, {String? reps, int? secs}) =>
+        {'exerciseId': name, 'exerciseName': name, 'sets': 3, 'reps': ?reps, 'durationSeconds': ?secs};
+    await _pump(
+        tester,
+        CustomTemplateDiff(
+            intent: ToolIntent(
+          id: 'tpl',
+          type: 'create_custom_template',
+          payload: {
+            'name': 'Mix',
+            'days': [
+              {
+                'dayName': 'A',
+                'exercises': [
+                  ex('Plank', reps: '10', secs: 45), ex('Rowing Machine', secs: 90), ex('Curl', reps: '12', secs: 40),
+                  ex('Nobody Knows', secs: 20), ex('Curl'),
+                ],
+              },
+            ],
+          },
+          confirmationClass: ConfirmationClass.destructive,
+          previewSummary: 'Mix',
+          createdAt: DateTime.now(),
+        )));
+    for (final line in ['3 \u00d7 45s', '3 \u00d7 2 min', '3 \u00d7 12', '3 \u00d7 20s', '3 sets']) {
+      expect(find.textContaining(line), findsOneWidget, reason: line);
+    }
+    await tester.runAsync(() => tearDownHiveForTests(dir));
+  });
+
   // Seat C F3 (decision D-B kept): the template card shows the typed names;
   // the write stores the matched exercise, and the card says so.
   testWidgets('the template card says names are matched to the library on save',

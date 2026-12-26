@@ -50,20 +50,9 @@ extension SyncServiceCommunity on SyncService {
         if (entityType == 'exercise') {
           final lt = map['logging_type'] as String?;
           if (lt == null || lt.isEmpty) {
-            final nLower = name.toLowerCase();
-            String inferred;
-            if (nLower.contains('hold') || nLower.contains('plank') ||
-                nLower.contains('handstand') || nLower.contains('l-sit')) {
-              inferred = 'timed';
-            } else if (nLower.contains('run') || nLower.contains('row') ||
-                nLower.contains('bike') || nLower.contains('walk')) {
-              inferred = 'cardio';
-            } else {
-              final equipment = map['equipment_needed'];
-              final isBodyweight = equipment is List && equipment.isEmpty;
-              inferred = isBodyweight ? 'bodyweight_reps' : 'weight_reps';
-            }
-            map['logging_type'] = inferred;
+            // Never a guess from the name ("Cable Crunch" holds "run"): the
+            // log and the day's row take this for the owner's word (OI-759).
+            map['logging_type'] = kCustomExerciseDefaultType;
             mutated = true;
             loggingTypeRepaired++;
           }

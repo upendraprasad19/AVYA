@@ -36,6 +36,7 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:uuid/uuid.dart';
 
 import '../services/exercise_pr_series.dart';
+import '../services/log_exercise_logic.dart' show plannedTypeAndReps;
 import '../services/training_hour.dart';
 
 /// A personal record for a single exercise, based on all-time best value.
@@ -1564,15 +1565,13 @@ class WorkoutRepository {
         };
         // The type of the row the exercise was resolved to (OI-759): the
         // cloud's copy of a template would say `weight_reps` for none.
-        final dur = (ex['durationSeconds'] as num?)?.toInt() ?? 0;
-        final type = ex['loggingType'] as String? ?? (dur > 0 ? 'timed' : null);
-        if (type != null) mapped['logging_type'] = type;
-        // A time is planned in the words of `reps`, as the library plans one:
-        // the only field every reader and the cloud's copy have.
-        if (dur > 0 && type == 'timed') mapped['reps'] = '$dur sec';
-        if (dur > 0 && type == 'cardio') {
-          mapped['reps'] = dur % 60 == 0 ? '${dur ~/ 60} min' : '$dur sec';
-        }
+        final planned = plannedTypeAndReps(
+          type: ex['loggingType'] as String?,
+          reps: '${mapped['reps']}',
+          seconds: (ex['durationSeconds'] as num?)?.toInt(),
+        );
+        if (planned.type != null) mapped['logging_type'] = planned.type;
+        mapped['reps'] = planned.reps;
         exercises.add(mapped);
       }
       if (exercises.isEmpty) continue;
@@ -1656,12 +1655,14 @@ class WorkoutRepository {
     }
     final id = row['id']?.toString() ?? '';
     final name = row['name']?.toString() ?? '';
+    final storedName = name.trim().isEmpty ? exerciseName : name;
     final type = row['logging_type'];
     return {
       ...ex,
-      'loggingType': type is String && type.isNotEmpty ? type : null,
+      'loggingType': WorkoutWriteService.loggingTypeOf(storedName) ??
+          (type is String && type.isNotEmpty ? type : null),
       'exerciseId': id.isEmpty ? exerciseId : id,
-      'exerciseName': name.trim().isEmpty ? exerciseName : name,
+      'exerciseName': storedName,
     };
   }
 

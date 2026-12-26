@@ -236,6 +236,8 @@ class WorkoutWriteService {
         exerciseName,
         [...existingSets, ...stampedIncoming],
         hint: loggingTypeHint,
+        slotType:
+            source == WriteSource.activeWorkout ? loggingTypeHint : null,
         storedType: existingMap?['logging_type'] as String?,
       );
       // a4c7d1: Normalize all sets to match the resolved logging type.
@@ -243,7 +245,14 @@ class WorkoutWriteService {
       // format; ensure they're cleared when persisted with a NEW type.
       List<ExerciseSet> clean(List<ExerciseSet> list) => _stripPhantomFields(
           _normalizeSetsByLoggingType(list, resolvedType), resolvedType);
-      final cleanExisting = clean(existingSets);
+      // The owner can change an own exercise's type. What stands from earlier
+      // that day was right when it was logged, so another type clears nothing
+      // of it; only the library's word re-shapes a stored set.
+      final ownTypeChanged = existingMap != null &&
+          existingMap['logging_type'] != resolvedType &&
+          libraryLoggingTypeOf(exerciseName) == null &&
+          loggingTypeOf(exerciseName) != null;
+      final cleanExisting = ownTypeChanged ? existingSets : clean(existingSets);
       final cleanIncoming = clean(stampedIncoming);
 
       final List<ExerciseSet> cleanedSets;
@@ -469,9 +478,10 @@ class WorkoutWriteService {
   /// The logging type a log of [exerciseName] on [date]'s IST day will be
   /// judged by before a coach write: the exercise's own ([loggingTypeOf]),
   /// else the `logging_type` of the row that day already holds for the name,
-  /// else null (nothing knows the name yet). [logExercise] resolves the type
-  /// over the stored and the incoming sets and re-shapes ALL of them by it,
-  /// so a coach door must not add a set of another shape to a stored row.
+  /// else null (nothing knows the name yet). For a name nobody knows,
+  /// [logExercise] resolves the type over the stored and the incoming sets and
+  /// re-shapes ALL of them by it, so a coach door must not add a set of another
+  /// shape to a stored row.
   static String? knownLoggingTypeOf(String exerciseName, DateTime date) {
     final known = loggingTypeOf(exerciseName);
     if (known != null) return known;
@@ -497,16 +507,24 @@ class WorkoutWriteService {
   /// is the canonical truth.
   ///
   /// An own exercise has the type its owner gave it (OI-266: a weighted
-  /// bodyweight set looks like any weight set). Data-shape inference is left
+  /// bodyweight set looks like any weight set), except in a session: there it
+  /// is [slotType], the type whose boxes the person filled. The two differ
+  /// when the owner changed the type after the day was planned, and the own
+  /// type would then clear what was just typed. Data-shape inference is left
   /// for a name neither knows, e.g. an own exercise deleted since.
   String _resolveLoggingType(
     String exerciseName,
     List<ExerciseSet> sets, {
     String? hint,
+    String? slotType,
     String? storedType,
   }) {
-    final known = loggingTypeOf(exerciseName);
-    if (known != null) return known;
+    final library = libraryLoggingTypeOf(exerciseName);
+    if (library != null) return library;
+    final own = _ownLoggingTypeOf(exerciseName);
+    if (own != null) {
+      return slotType != null && slotType.isNotEmpty ? slotType : own;
+    }
 
     // OI-389 U3: the slot the user filled, then the row already stored —
     // cardio / distance only. A data-shape guess cannot tell a custom cardio

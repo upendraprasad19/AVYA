@@ -188,7 +188,7 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
   final _repsCtrl = TextEditingController(text: '10');
   final _durationCtrl = TextEditingController(text: '30');
 
-  String _loggingType = 'weight_reps';
+  String _loggingType = kCustomExerciseDefaultType;
   String _category = 'Push';
   bool _shareWithCommunity = false;
   final Set<String> _selectedMuscles = <String>{};

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
+import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
+    show plannedTypeAndReps;
 
 /// Diff preview for a `create_custom_template` intent (Phase D.6).
 ///
@@ -11,8 +14,10 @@ import 'package:icanbefitter/core/theme/typography.dart';
 /// day expands by default for instant scan, subsequent days collapse to keep
 /// the bottom sheet readable when the AI proposes a 5- or 6-day split.
 ///
-/// Pure presentation: no Hive reads, no async — the intent payload carries
-/// the full template structure (name + days[] with per-exercise rows).
+/// Pure presentation, no async: the intent payload carries the full template
+/// structure (name + days[] with per-exercise rows). Only what an exercise is
+/// logged by is asked of `WorkoutWriteService.loggingTypeOf`, so a hold shows
+/// the seconds that will be stored and not the reps sent beside them (OI-759).
 class CustomTemplateDiff extends StatelessWidget {
   final ToolIntent intent;
   const CustomTemplateDiff({super.key, required this.intent});
@@ -192,10 +197,17 @@ class _DayExpansionTile extends StatelessWidget {
     final duration = (ex['durationSeconds'] as num?)?.toInt();
     final rest = (ex['restSeconds'] as num?)?.toInt();
 
-    final volumeLabel = reps != null && reps.isNotEmpty
-        ? '$sets \u00d7 $reps'
-        : (duration != null
-            ? '$sets \u00d7 ${duration}s'
+    final planned = plannedTypeAndReps(
+      type: WorkoutWriteService.loggingTypeOf(name),
+      reps: reps ?? '',
+      seconds: duration,
+    );
+    final isTime = (duration ?? 0) > 0 &&
+        (planned.type == 'timed' || planned.type == 'cardio');
+    final volumeLabel = isTime
+        ? '$sets \u00d7 ${planned.reps}${planned.type == 'cardio' ? ' min' : 's'}'
+        : (planned.reps.isNotEmpty
+            ? '$sets \u00d7 ${planned.reps}'
             : '$sets sets');
 
     return Padding(

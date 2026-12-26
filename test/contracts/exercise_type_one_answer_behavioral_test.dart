@@ -62,9 +62,9 @@ void main() {
     return (row['exercises'] as List).cast<Map>();
   }
 
-  Future<Map> logged(String name, ExerciseSet set, {String? hint}) async {
+  Future<Map> logged(String name, ExerciseSet set, {String? hint, WriteSource source = WriteSource.activeWorkout}) async {
     final res = await WorkoutWriteService.instance
-        .logExercise(date: day, exerciseName: name, sets: [set], source: WriteSource.activeWorkout, loggingTypeHint: hint);
+        .logExercise(date: day, exerciseName: name, sets: [set], source: source, loggingTypeHint: hint);
     expect(res.success, isTrue);
     return HiveService.instance.workoutBox.get(res.logKey) as Map;
   }
@@ -98,7 +98,14 @@ void main() {
     });
   });
 
-  test('a template of the coach carries the types, and a time in the words every reader has', () async {
+  test('no type is guessed from a name anywhere (presence: the sync\'s repair is private)', () {
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      expect(f.readAsStringSync(), isNot(matches(RegExp(r"contains\('(run|row|plank|hold)'\)"))), reason: f.path);
+    }
+    expect(File('lib/core/services/sync/sync_community.dart').readAsStringSync(), contains("map['logging_type'] = kCustomExerciseDefaultType;"));
+  });
+
+  test('a template of the coach carries the types, and a time as the bare number every reader has', () async {
     await own('Zottman Run', 'weighted_bodyweight');
     await own('Desert Walk', 'cardio', key: 'custom_exercise_2');
     // An own exercise without a type: only the seconds tell.
@@ -111,7 +118,7 @@ void main() {
         'dayName': 'Day 1',
         'exercises': [
           ex('Cable Crunch'), ex('Push Up'), ex('Plank', secs: 45), ex('Running (Treadmill)', secs: 600),
-          ex('Rowing Machine', secs: 90), ex('Farmers Carry', secs: 60), ex('Zottman Run'), ex('Desert Walk'), ex('Old Hold', secs: 20), ex('Old Lift'),
+          ex('Rowing Machine', secs: 90), ex('Farmers Carry', secs: 60), ex('Barbell Bench Press', secs: 40), ex('Zottman Run'), ex('Desert Walk'), ex('Old Hold', secs: 20), ex('Old Lift'),
         ],
       },
     ]);
@@ -121,13 +128,14 @@ void main() {
     }, {
       'Cable Crunch': ('weight_reps', '10'),
       'Push Up': ('bodyweight_reps', '10'),
-      'Plank': ('timed', '45 sec'),
-      'Running (Treadmill)': ('cardio', '10 min'),
-      'Rowing Machine': ('cardio', '90 sec'),
+      'Plank': ('timed', '45'),
+      'Running (Treadmill)': ('cardio', '10'),
+      'Rowing Machine': ('cardio', '2'),
       'Farmers Carry': ('distance', '10'),
+      'Barbell Bench Press': ('weight_reps', '10'),
       'Zottman Run': ('weighted_bodyweight', '10'),
       'Desert Walk': ('cardio', '10'),
-      'Old Hold': ('timed', '20 sec'),
+      'Old Hold': ('timed', '20'),
       'Old Lift': (null, '10'),
     });
 
@@ -138,7 +146,7 @@ void main() {
   });
 
   group('a log of an own exercise', () {
-    test('has the type its owner gave it, whatever the set looks like or the slot says', () async {
+    test('has the type its owner gave it, whatever the set looks like or the coach says', () async {
       await own('Ring Dip Plus', 'weighted_bodyweight');
       expect((await logged(' ring dip plus', ExerciseSet(weightKg: 10, reps: 8)))['logging_type'], 'weighted_bodyweight');
       await own('Battle Ropes X', 'cardio');
@@ -146,9 +154,40 @@ void main() {
       expect(row['logging_type'], 'cardio');
       expect(((row['sets'] as List).single as Map)['duration_sec'], 300);
       await own('Front Lever X', 'bodyweight_reps');
-      final lever = await logged('Front Lever X', ExerciseSet(weightKg: 0, reps: 8, durationSec: 8), hint: 'cardio');
+      final lever = await logged('Front Lever X', ExerciseSet(weightKg: 0, reps: 8, durationSec: 8), hint: 'cardio', source: WriteSource.aiCoach);
       expect(lever['logging_type'], 'bodyweight_reps');
       expect(lever['reps_completed'], 8, reason: 'a leaked duration does not turn reps into a hold');
+    });
+
+    test('in a session the boxes that were filled decide: a type changed since the day was planned clears nothing', () async {
+      await own('Sled Hold', 'timed');
+      final lift = await logged('Sled Hold', ExerciseSet(weightKg: 40, reps: 8), hint: 'weight_reps');
+      expect((lift['logging_type'], lift['weight_kg'], lift['reps_completed']), ('weight_reps', 40, 8));
+      await own('Hill Climb', 'weight_reps');
+      final climb = await logged('Hill Climb', ExerciseSet(weightKg: 0, reps: 0, durationSec: 600, distanceKm: 2), hint: 'cardio');
+      final set = (climb['sets'] as List).single as Map;
+      expect((climb['logging_type'], set['duration_sec'], set['distance_km']), ('cardio', 600, 2));
+      // A slot without a type says nothing.
+      expect((await logged('Hill Climb Two', ExerciseSet(weightKg: 0, reps: 5), hint: ''))['logging_type'], 'bodyweight_reps');
+      await own('Hill Climb Three', 'weighted_bodyweight');
+      expect((await logged('Hill Climb Three', ExerciseSet(weightKg: 5, reps: 5), hint: ''))['logging_type'], 'weighted_bodyweight');
+      // The library's word stands above the slot's.
+      expect((await logged('Plank', ExerciseSet(weightKg: 0, reps: 0, durationSec: 30), hint: 'weight_reps'))['logging_type'], 'timed');
+    });
+
+    test('a set that stands from earlier that day keeps its numbers when the owner has changed the type', () async {
+      await own('Rope Hold', 'weight_reps');
+      await logged('Rope Hold', ExerciseSet(weightKg: 20, reps: 12));
+      await own('Rope Hold', 'timed');
+      final row = await logged('Rope Hold', ExerciseSet(weightKg: 0, reps: 0, durationSec: 30), source: WriteSource.aiCoach);
+      expect(row['logging_type'], 'timed');
+      expect([for (final s in (row['sets'] as List).cast<Map>()) (s['weight_kg'], s['reps'], s['duration_sec'])], [(20, 12, null), (0, 0, 30)]);
+      // The library's word does re-shape a stored set, as before.
+      await HiveService.instance.customBox.clear();
+      final key = WorkoutWriteService.exlogKey(day, 'Plank');
+      await HiveService.instance.workoutBox.put(key, {...row, 'exercise_name': 'Plank', 'logging_type': 'weight_reps'});
+      final plank = await logged('Plank', ExerciseSet(weightKg: 0, reps: 0, durationSec: 45), source: WriteSource.aiCoach);
+      expect((plank['sets'] as List).cast<Map>().first['weight_kg'], 0);
     });
 
     test('the library first; a row that is no own exercise, or has no type, does not count', () async {
