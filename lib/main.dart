@@ -153,6 +153,17 @@ Future<void> main() async {
       await rootBundle
           .loadString('assets/exercise_plates/LICENSE-CC-BY-SA-4.0.txt'),
     );
+    // The OFL asks for its text beside the fonts.
+    for (final (family, file) in const [
+      ('DM Sans', 'DMSans'),
+      ('Fraunces', 'Fraunces'),
+      ('JetBrains Mono', 'JetBrainsMono'),
+    ]) {
+      yield LicenseEntryWithLineBreaks(
+        ['$family (font)'],
+        await rootBundle.loadString('assets/fonts/OFL-$file.txt'),
+      );
+    }
   });
 
   await runZonedGuarded(

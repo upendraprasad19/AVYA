@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/tap_scale.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/ward_whole_words.dart';
 
 /// Today's workout split card. Two-column 50/50 layout (founder 2026-06-06 —
 /// the prior 60/40 clipped the macro labels to "PRO…" / "STE…"; the even split
@@ -237,15 +238,17 @@ class _HeroCard extends StatelessWidget {
               // twice: once in the top mono row alongside PHASE chip,
               // again here as italic-gold. Mono row top-right is the
               // single source of truth now.
-              Text(
-                workoutName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.titleL.copyWith(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                  letterSpacing: -0.3,
+              WardWholeWords(
+                child: Text(
+                  workoutName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.titleL.copyWith(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ),
               // 60e11c: each part is printed only when it exists. A planned

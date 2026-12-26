@@ -168,7 +168,7 @@ void main() {
             'textTheme verbatim — that is exactly what let an oversized '
             'font leak into the fixed-size YearPicker/CalendarDatePicker '
             'grid cells and wrap 4-digit years onto two lines');
-    expect(effectiveBodyLarge?.fontFamily, isNot(contains('DMSans')),
+    expect(effectiveBodyLarge?.fontFamily, isNot(contains(RegExp('DM ?Sans'))),
         reason: 'the picker\'s textTheme must not carry the app\'s custom '
             'DM Sans family either — resetting only the size and leaving '
             'the family would still leave a real-browser-only web-font-'
@@ -233,13 +233,13 @@ void main() {
         reason: 'day 15 should be visible in the January 2001 grid');
 
     final style = tester.renderObject<RenderParagraph>(dayFinder.first).text.style;
-    expect(style?.fontFamily, isNot(contains('DMSans')),
+    expect(style?.fontFamily, isNot(contains(RegExp('DM ?Sans'))),
         reason: 'e2b8a4 2nd pass: the day cell must NOT resolve to the '
             'app\'s DM Sans family — that family\'s real web-font metrics '
             '(only present in a real browser, never in flutter test) are '
             'what actually caused the live wrap, not just an oversized '
             'fontSize');
-    expect(style?.fontFamilyFallback, isNot(contains('DMSans')),
+    expect(style?.fontFamilyFallback, isNot(contains(RegExp('DM ?Sans'))),
         reason: 'DM Sans must not be reachable via a fallback list either');
 
     final dayParagraph = tester.renderObject<RenderParagraph>(dayFinder.first);
@@ -256,9 +256,9 @@ void main() {
     expect(pickerTheme.dayStyle, isNotNull,
         reason: 'datePickerTheme.dayStyle must be set explicitly — this is '
             'what takes precedence over the textTheme fallback chain');
-    expect(pickerTheme.dayStyle?.fontFamily, isNot(contains('DMSans')));
-    expect(pickerTheme.yearStyle?.fontFamily, isNot(contains('DMSans')));
-    expect(pickerTheme.weekdayStyle?.fontFamily, isNot(contains('DMSans')));
+    expect(pickerTheme.dayStyle?.fontFamily, isNot(contains(RegExp('DM ?Sans'))));
+    expect(pickerTheme.yearStyle?.fontFamily, isNot(contains(RegExp('DM ?Sans'))));
+    expect(pickerTheme.weekdayStyle?.fontFamily, isNot(contains(RegExp('DM ?Sans'))));
   });
 
   testWidgets(
@@ -337,10 +337,10 @@ void main() {
             '(Fraunces) reaching the hour/minute display');
     expect(
         pickerTheme.hourMinuteTextStyle?.fontFamily, isNot(contains('Fraunces')));
-    expect(pickerTheme.dialTextStyle?.fontFamily, isNot(contains('DMSans')));
+    expect(pickerTheme.dialTextStyle?.fontFamily, isNot(contains(RegExp('DM ?Sans'))));
     expect(
-        pickerTheme.dayPeriodTextStyle?.fontFamily, isNot(contains('DMSans')));
-    expect(pickerTheme.helpTextStyle?.fontFamily, isNot(contains('DMSans')));
+        pickerTheme.dayPeriodTextStyle?.fontFamily, isNot(contains(RegExp('DM ?Sans'))));
+    expect(pickerTheme.helpTextStyle?.fontFamily, isNot(contains(RegExp('DM ?Sans'))));
   });
 
   test('e2b8a4 — identity DOB picker still uses the responsive host', () {

@@ -81,7 +81,8 @@ class DaySwapNameCell extends StatelessWidget {
       if (c.maxWidth < kMinNameCellWidth) return const SizedBox.shrink();
       return Row(children: [
         Flexible(
-          child: Text(name, style: style, overflow: TextOverflow.ellipsis),
+          child: Text(name,
+              style: style, maxLines: 2, overflow: TextOverflow.ellipsis),
         ),
         if (date != null) DaySwapMovedMark(date: date!),
       ]);

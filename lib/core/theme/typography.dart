@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'colors.dart';
 
 /// Wardroom type system — three families, three voices.
@@ -9,6 +8,11 @@ import 'colors.dart';
 ///   appear (weights, macros, calories, reps).
 /// * **DM Sans** (neo-grotesque sans) — body / UI / paragraph copy.
 /// * **JetBrains Mono** (monospace) — eyebrows, status caps, timestamps.
+///
+/// The files are in the app (`assets/fonts/`, declared in `pubspec.yaml`): nothing
+/// is fetched, a first start without a network looks right, and a weight set with
+/// `copyWith` is the real one. `google_fonts` gave each style a family of ONE
+/// weight, so `body.copyWith(fontWeight: w700)` was a regular letter smeared bold.
 ///
 /// Legacy field names (`displayXL`, `titleM`, etc.) are preserved and
 /// remapped onto the Wardroom scale so existing widgets inherit the new
@@ -21,6 +25,11 @@ import 'colors.dart';
 class AppTypography {
   AppTypography._();
 
+  // ── The families of pubspec.yaml ─────────────────────────────────────
+  static const String fraunces = 'Fraunces';
+  static const String dmSans = 'DM Sans';
+  static const String jetBrainsMono = 'JetBrains Mono';
+
   // ── Family builders ──────────────────────────────────────────────────
   static TextStyle _fraunces({
     required double fontSize,
@@ -30,8 +39,8 @@ class AppTypography {
     FontStyle? fontStyle,
     double? height,
   }) {
-    return GoogleFonts.getFont(
-      'Fraunces',
+    return TextStyle(
+      fontFamily: fraunces,
       fontSize: fontSize,
       fontWeight: fontWeight,
       letterSpacing: letterSpacing,
@@ -49,8 +58,8 @@ class AppTypography {
     Color color = AppColors.textPrimary,
     double? height,
   }) {
-    return GoogleFonts.getFont(
-      'DM Sans',
+    return TextStyle(
+      fontFamily: dmSans,
       fontSize: fontSize,
       fontWeight: fontWeight,
       letterSpacing: letterSpacing,
@@ -66,8 +75,8 @@ class AppTypography {
     Color color = AppColors.textMute,
     double? height,
   }) {
-    return GoogleFonts.getFont(
-      'JetBrains Mono',
+    return TextStyle(
+      fontFamily: jetBrainsMono,
       fontSize: fontSize,
       fontWeight: fontWeight,
       letterSpacing: letterSpacing,
@@ -185,9 +194,9 @@ class AppTypography {
   /// when seeding [TextTheme] slots that inherit Material's default sizes.
   /// Production code should use [body] / [bodyM] / etc. instead.
   static TextStyle dmSansFamily({Color color = AppColors.textPrimary}) =>
-      GoogleFonts.getFont('DM Sans', color: color);
+      TextStyle(fontFamily: dmSans, color: color);
 
   /// Family-only Fraunces style — display / headline TextTheme seed.
   static TextStyle frauncesFamily({Color color = AppColors.textPrimary}) =>
-      GoogleFonts.getFont('Fraunces', color: color);
+      TextStyle(fontFamily: fraunces, color: color);
 }

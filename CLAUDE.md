@@ -132,7 +132,7 @@ Home (dashboard: streak, calendar, today's workout, nutrition, weight, PRs) · T
 7. **PaywallSheet** is the ONLY paywall UI.
 8. **Plan generator = local Dart** over the Hive exerciseBox. It never calls an API.
 9. **Never expose API keys client-side.** All AI calls go through Edge Functions. An EF authenticates with `createClient(SUPABASE_URL, SERVICE_ROLE).auth.getUser(token)`, NEVER the user JWT as supabaseKey; verify a `verify_jwt=true` EF with a REAL user token. Client calls go through `SupabaseService.callFunction` / `ensureFreshToken()`.
-10. **DM Sans everywhere.** No system fonts. `GoogleFonts.getFont('DM Sans', ...)`.
+10. **DM Sans everywhere.** No system fonts. Through `AppTypography`; the font files are in the app (`assets/fonts/`).
 11. **Wardroom palette** (Campaign Gold `#D4B270`), not Electric Cyan, not the old green `#00e5a0`. Source of truth: `lib/shared/widgets/wardroom/CLAUDE.md`.
 12. **Dark theme only:** `#02070F` (bg) > `#06101F` (card) > `#0E1E30` (input).
 13. **Every screen handles** loading (skeleton), error (retry) and empty.
