@@ -20,6 +20,7 @@ import 'core/services/sync_service.dart';
 import 'core/utils/crashlytics_guard.dart';
 import 'package:flutter/foundation.dart';
 import 'features/ai_coach/providers/ai_coach_provider.dart';
+import 'features/auth/models/sign_out_outcome.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/restoring_screen.dart' show restoreAndHealForRetry;
 import 'features/auth/services/leave_deleted_account.dart';
@@ -59,9 +60,17 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
           uid,
           signedInNow: () => SupabaseService.instance.currentUser?.id,
           signOut: () async {
-            final outcome =
-                await ref.read(authNotifierProvider.notifier).signOut();
-            return outcome;
+            try {
+              final outcome =
+                  await ref.read(authNotifierProvider.notifier).signOut();
+              return outcome;
+            } catch (e, st) {
+              unawaited(ErrorTelemetry.recordNonFatal(e, st,
+                  reason: 'leave_deleted_account_sign_out'));
+              // As Profile's sign-out: it may have thrown before the release.
+              await releaseDeviceSessionIdentity();
+              return SignOutOutcome.unrecovered;
+            }
           },
           showSignIn: () => AppRouter.router.go('/sign-in'),
           say: (outcome) => showDeletedAccountNotice(

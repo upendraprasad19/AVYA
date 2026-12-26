@@ -2847,7 +2847,7 @@ concepts:
           it is prose, per CLAUDE.md §0's own warning about exactly this
           class of count.
       - file: lib/app.dart
-        line_range: 44-130
+        line_range: 45-139
         method: ICanBeFitterApp init / dispose (registers + tears down observer)
         semantic: pass-through
         fields_read: []
@@ -10377,7 +10377,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/app.dart
-        line_range: 140-207
+        line_range: 149-216
         method: ErrorWidget.builder (release crash capture)
         semantic: pass-through
         fields_read: []
@@ -12262,8 +12262,8 @@ concepts:
       - file: lib/app.dart
         method: _AppState.initState (install) / dispose (release)
         notes: |
-          Installs all three callbacks at :77/:91/:108 and now releases all three
-          at :122-127. The set and the clear must stay symmetric — a second
+          Installs all three callbacks at :86/:100/:117 and now releases all three
+          at :131-136. The set and the clear must stay symmetric — a second
           derived assertion pins that within app.dart, independently of the
           sign-out path, so either half regressing fails on its own.
     reader_manifest_complete: true
