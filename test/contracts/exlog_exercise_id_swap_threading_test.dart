@@ -48,8 +48,10 @@ void main() {
     });
 
     test('swap path threads the swapped-in id', () {
-      expect(swapSheets.contains('exerciseId: swapEx.id'), isTrue,
-          reason: '_showSwapSheet must thread SwapExerciseData.id');
+      expect(swapSheets.contains('swapEx.inSlotOf(currentExercise)'), isTrue,
+          reason: '_showSwapSheet builds the row in one place');
+      const picked = SwapExerciseData(name: 'Bench', detail: 'd', id: 'E009');
+      expect(picked.inSlotOf(const ExerciseData(name: 'Row')).exerciseId, 'E009');
     });
 
     test('create-and-auto-swap path threads the created id (null-safe)', () {

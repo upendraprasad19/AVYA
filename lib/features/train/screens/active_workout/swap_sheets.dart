@@ -88,32 +88,7 @@ void _showSwapSheet(BuildContext context, WidgetRef ref, int exerciseIndex,
       onSelect: (swapEx) {
         final change = ref.read(activeWorkoutProvider.notifier).swapExercise(
               exerciseIndex,
-              ExerciseData(
-                name: swapEx.name,
-                sets: currentExercise.sets,
-                reps: currentExercise.reps,
-                weight: currentExercise.weight,
-                rest: currentExercise.rest,
-                // Obs 6: use the SWAPPED-IN exercise's own logging type, not
-                // the outgoing one's. Pre-fix this always read
-                // currentExercise.loggingType (the OUTGOING exercise), so
-                // swapping a timed exercise for a weight/reps one kept
-                // showing the timed UI until removed and re-added.
-                // '' (never the outgoing exercise's type) when swapEx carries
-                // none — swapExercise() below runs this through
-                // LoggingTypeResolver.resolve(), which only trusts a
-                // non-EMPTY direct value and otherwise looks the NEW
-                // exercise up by name in exerciseBox/customBox. Falling back
-                // to the outgoing type here would short-circuit that
-                // by-name lookup and silently reintroduce this same bug for
-                // any picker row missing logging_type.
-                loggingType: swapEx.loggingType ?? '',
-                category: currentExercise.category,
-                equipmentNeeded: currentExercise.equipmentNeeded,
-                // W3.3 (Batch 11-A): the swapped-IN exercise's library id (from
-                // the picker row), so its logs match history by id going forward.
-                exerciseId: swapEx.id,
-              ),
+              swapEx.inSlotOf(currentExercise),
             );
         // F11 · Ensure Home and Calendar immediately reflect the swap —
         // they read today's schedule/plan, which swapExercise has already
@@ -198,7 +173,6 @@ void _openCreateAndAutoSwap(
         final loggingType =
             (newExercise['logging_type'] as String?) ?? 'weight_reps';
         final defaultSets = newExercise['default_sets'];
-        final defaultReps = newExercise['default_reps'];
         final defaultRest = newExercise['default_rest_secs'];
         final equipRaw = newExercise['equipment_needed'];
         final equipment = equipRaw == null
@@ -211,7 +185,7 @@ void _openCreateAndAutoSwap(
         final replacement = ExerciseData(
           name: newName,
           sets: defaultSets != null ? '$defaultSets' : original.sets,
-          reps: defaultReps != null ? '$defaultReps' : original.reps,
+          reps: repsOfCreated(newExercise, inSlotOf: original),
           weight: original.weight,
           rest: defaultRest != null ? '${defaultRest}s' : original.rest,
           loggingType: loggingType,

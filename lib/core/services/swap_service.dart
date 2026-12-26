@@ -138,6 +138,37 @@ class SwapService {
     return null;
   }
 
+  /// Whether a set of [a] and a set of [b] are counted in the same thing: reps,
+  /// seconds, minutes or metres (OI-762). Only then does a planned "10" mean the
+  /// same after a swap. A null type is a weight row, as everywhere.
+  static bool sameMeasure(String? a, String? b) => _measure(a) == _measure(b);
+
+  static String _measure(String? type) =>
+      type == 'timed' || type == 'cardio' || type == 'distance' ? type! : 'reps';
+
+  /// What [row], an exercise of [type], asks for by itself: for a slot whose
+  /// numbers were another measure's (45 seconds of a plank are not 45
+  /// push-ups, four sets of a press not four runs). A hold is a bare number of
+  /// seconds, as Train's card reads it.
+  static ({int sets, String reps, int restSeconds}) ownPrescription(
+      Map<dynamic, dynamic> row, String type) {
+    int? whole(Object? v) => v is num && v.isFinite && v > 0 ? v.toInt() : null;
+    final text = '${row['default_reps'] ?? ''}'.trim();
+    final seconds = whole(row['default_duration_secs']) ??
+        whole(row['default_duration_seconds']);
+    return (
+      sets: whole(row['default_sets']) ?? (type == 'cardio' ? 1 : 3),
+      reps: switch (type) {
+        'timed' => '${SessionBudget.timedItemSeconds(row)}',
+        'cardio' when text.isEmpty =>
+          '${seconds == null ? 20 : (seconds / 60).ceil()}',
+        'distance' when text.isEmpty => '40 m',
+        _ => text.isEmpty ? '8-12' : text,
+      },
+      restSeconds: whole(row['default_rest_secs']) ?? 60,
+    );
+  }
+
   /// The row a swap onto [idOrName] writes, or null: [resolveCoachExercise].
   /// The coach's swap cards name their target through this, so the card the
   /// user approves matches the write.
@@ -836,13 +867,19 @@ class SwapService {
             ? (newLib['default_rest_secs'] ?? SessionBudget.restForArchetype('B'))
             // Timed replacing timed: the slot's own rest still describes this kind of row.
             : (original['rest_seconds'] ?? newLib['default_rest_secs'] ?? 60));
+    // OI-762: the slot's numbers stay only while they count the same thing.
+    final keepsNumbers = sameMeasure(
+        (original['logging_type'] as String?) ??
+            WorkoutWriteService.loggingTypeOf(
+                exerciseRowName(original) ?? fromExerciseId),
+        resolvedLoggingType);
+    final own = ownPrescription(newLib, resolvedLoggingType);
     final replacement = <String, dynamic>{
       'exercise_id': (newLib['id'] as String?) ?? toExerciseId,
       'exercise_name': (newLib['name'] as String?) ?? toExerciseId,
       'logging_type': resolvedLoggingType,
-      'sets': original['sets'] ?? newLib['default_sets'] ?? 3,
-      'reps': (original['reps'] ?? newLib['default_reps'] ?? '8-12')
-          .toString(),
+      'sets': keepsNumbers ? original['sets'] ?? own.sets : own.sets,
+      'reps': keepsNumbers ? '${original['reps'] ?? own.reps}' : own.reps,
       'rest_seconds': restSeconds,
       if (original['superset_group'] != null)
         'superset_group': original['superset_group'],

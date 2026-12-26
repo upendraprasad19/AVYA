@@ -358,6 +358,7 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
                           id: ex['id'] as String?, // W3.3: carry the custom id
                           // Obs 6: the swapped-IN exercise's own logging type.
                           loggingType: ex['logging_type'] as String?,
+                          row: ex,
                         )),
                       )),
                 ],
@@ -415,6 +416,7 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
           id: ex['id'] as String?, // W3.3: carry the library id
           // Obs 6: the swapped-IN exercise's own logging type.
           loggingType: ex['logging_type'] as String?,
+          row: ex,
         )),
       );
 

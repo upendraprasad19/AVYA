@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/services/seed_service.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
+import 'package:icanbefitter/core/services/swap_service.dart' show SwapService;
 import 'package:icanbefitter/core/services/template_names.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart' show utcInstantStamp;
@@ -459,13 +460,56 @@ class SwapExerciseData {
   /// `__ADD_MODE__` sentinel, which never reaches a logging-type read.
   final String? loggingType;
 
+  /// The picked exercise's own row: its default sets, reps and rest (OI-762).
+  final Map<String, dynamic> row;
+
   const SwapExerciseData({
     required this.name,
     required this.detail,
     this.emoji = '',
     this.id,
     this.loggingType,
+    this.row = const {},
   });
+
+  /// This exercise in the slot of [current]: it keeps the slot's sets, reps,
+  /// weight and rest while both are counted in the same thing, else it brings
+  /// its own (OI-762: 45 seconds of a plank became 45 push-ups).
+  ExerciseData inSlotOf(ExerciseData current) {
+    final own = SwapService.sameMeasure(current.loggingType, loggingType)
+        ? null
+        : SwapService.ownPrescription(row, loggingType ?? 'weight_reps');
+    return ExerciseData(
+      name: name,
+      sets: own == null ? current.sets : '${own.sets}',
+      reps: own == null ? current.reps : own.reps,
+      weight: own == null ? current.weight : '0kg',
+      rest: own == null ? current.rest : '${own.restSeconds}s',
+      // Obs 6: the SWAPPED-IN exercise's own logging type, never the outgoing
+      // one's. '' when the picker's row carries none: swapExercise() runs this
+      // through LoggingTypeResolver.resolve(), which only trusts a non-EMPTY
+      // direct value and otherwise looks the NEW exercise up by name. Falling
+      // back to the outgoing type here would short-circuit that lookup.
+      loggingType: loggingType ?? '',
+      category: current.category,
+      equipmentNeeded: current.equipmentNeeded,
+      // W3.3 (Batch 11-A): the swapped-IN exercise's library id (from the
+      // picker row), so its logs match history by id going forward.
+      exerciseId: id,
+    );
+  }
+}
+
+/// The reps of [created], an own exercise just made from inside a swap: what the
+/// form was given (a hold's seconds are its default too, OI-762), else the
+/// slot's while both are counted in the same thing, else plain ones.
+String repsOfCreated(Map<String, dynamic> created, {required ExerciseData inSlotOf}) {
+  final type = (created['logging_type'] as String?) ?? 'weight_reps';
+  return created['default_reps'] == null &&
+          created['default_duration_seconds'] == null &&
+          SwapService.sameMeasure(inSlotOf.loggingType, type)
+      ? inSlotOf.reps
+      : SwapService.ownPrescription(created, type).reps;
 }
 
 // sampleSwapExercises removed — ExerciseSwapSheet queries Hive exerciseBox
@@ -2344,7 +2388,9 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     final outgoingEntry = state.loggedInChat[chatLoggedKey(outgoing.name)];
     final outgoingPlanned =
         (outgoingEntry != null &&
-                state.reopenedExercises.contains(outgoing.name))
+                state.reopenedExercises.contains(outgoing.name) &&
+                SwapService.sameMeasure(
+                    outgoing.loggingType, resolvedLoggingType))
             ? outgoingEntry.plannedSets
             : null;
     var loggedInChat = state.loggedInChat;
