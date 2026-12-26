@@ -36,7 +36,22 @@ class TargetImpactCopy {
     required num? proteinFrom,
     required num proteinTo,
   }) =>
-      'Weight logged ✓  Targets updated: '
+      'Weight logged ✓  '
+      '${_targets(caloriesFrom, caloriesTo, proteinFrom, proteinTo)}';
+
+  /// The same for a weigh-in that came from the phone's health app.
+  static String importedWeighInSnackbar({
+    required num? caloriesFrom,
+    required num caloriesTo,
+    required num? proteinFrom,
+    required num proteinTo,
+  }) =>
+      'New weight from your health app. '
+      '${_targets(caloriesFrom, caloriesTo, proteinFrom, proteinTo)}';
+
+  static String _targets(
+          num? caloriesFrom, num caloriesTo, num? proteinFrom, num proteinTo) =>
+      'Targets updated: '
       '${_int(caloriesTo)} kcal, ${_int(proteinTo)} g protein '
       '(was ${caloriesFrom == null ? 'not set' : _int(caloriesFrom)} kcal, '
       '${proteinFrom == null ? 'not set' : _int(proteinFrom)} g)';
