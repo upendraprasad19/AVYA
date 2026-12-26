@@ -20,6 +20,7 @@ import '../helpers/hive_test_setup.dart';
 import '../helpers/library_media_codex_v31.dart';
 import '../helpers/library_media_codex_v32.dart';
 import '../helpers/library_v30_rows.dart';
+import '../helpers/library_texts_v33.dart';
 
 const _touched = {'E027', 'E120', 'G0592', 'G0979', 'G0574'};
 
@@ -46,12 +47,12 @@ void main() {
 
   // sha256 of the shipped v29 asset (d2d92832), computed from git with Python's compact json.dumps (ensure_ascii off).
   test('the v30 bundle is the v29 bundle plus two rows, the two retags and the G0574 rotation change', () {
-    expect(sha256.convert(utf8.encode(jsonEncode(beforeV30(_bundled()).map(withoutMediaV31).map(beforeV32).toList()))).toString(),
+    expect(sha256.convert(utf8.encode(jsonEncode(beforeV30(_bundled()).map(withoutMediaV31).map(beforeV32).map(beforeV33).toList()))).toString(),
         '93a39007e24f1ebe9e81ab621e65add2c95b76c5a85fbc6ba50a5cd4a5907c54');
     expect(_bundled().length, beforeV30(_bundled()).length + newRowIdsV30.length);
   });
 
-  test('a v29 box ends at the current version (v32): the five rows are written as bundled, every other row is unchanged', () async {
+  test('a v29 box ends at the current version (v33): the five rows are written as bundled, every other row is unchanged', () async {
     final hive = HiveService.instance;
     await _seedV29(hive, markedVersion: 29);
     for (final id in newRowIdsV30) {
@@ -72,12 +73,12 @@ void main() {
     for (final e in others.entries) {
       expect(jsonEncode(_asJson(hive.exerciseBox.get(e.key))), e.value, reason: '${e.key} must be unchanged');
     }
-    expect(hive.configBox.get('exercise_library_version') as int, 32);
+    expect(hive.configBox.get('exercise_library_version') as int, 33);
   });
 
-  test('MIRROR: a box already at the current version (v32) is not rewritten', () async {
+  test('MIRROR: a box already at the current version (v33) is not rewritten', () async {
     final hive = HiveService.instance;
-    await _seedV29(hive, markedVersion: 32);
+    await _seedV29(hive, markedVersion: 33);
     await SeedService.instance.seedIfNeeded();
     for (final id in newRowIdsV30) {
       expect(hive.exerciseBox.get(id), isNull, reason: id);

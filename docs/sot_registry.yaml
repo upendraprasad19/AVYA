@@ -3812,7 +3812,7 @@ concepts:
           set. Own-only RLS means every row it can read is the caller's own
           approved food; the read filter hides it.
       - file: lib/core/services/seed_service.dart
-        line_range: 418-455
+        line_range: 421-458
         method: _removeOwnFoodCopies
         semantic: hive-delete (account-owned foodBox rows, once per device)
     readers:
@@ -3875,7 +3875,7 @@ concepts:
         method: communityPullRemovedEnabled
         semantic: kill-switch read (configBox)
       - file: lib/core/services/seed_service.dart
-        line_range: 457-508
+        line_range: 460-511
         method: _removePulledCommunityCopies (+ its test entry)
         semantic: hive-delete (account-owned foodBox rows and exerciseBox rows, once per device)
     readers:
@@ -16209,7 +16209,12 @@ concepts:
     behavioral_test_path_v20: test/contracts/library_seed_v20_upgrade_behavioral_test.dart  # Batch C2c 2026-11-06 (OI-474): real SeedService.seedIfNeeded on a v19 box holding the cable E230; it ends at v20 with the bodyweight E230 and its picture keys, every other row unchanged, a fresh install gets the new row, a v20 box is left alone
     behavioral_test_path_v28: test/contracts/library_seed_v28_upgrade_behavioral_test.dart  # OI-523 2026-11-23: real SeedService.seedIfNeeded on a v27 box; G3470 is written without its alias, every other row unchanged; the v27 bundle digest ef1cea15 is pinned
     behavioral_test_path_lunge_alias: test/contracts/library_v28_lunge_alias_contract_test.dart  # OI-523: generator, removals file, asset, seed record and ExerciseRepository.getByExactName agree that "Reverse Lunge" is no alias
+    behavioral_test_path_v33: test/contracts/library_seed_v33_upgrade_behavioral_test.dart  # OI-766 2026-12-26: text and type agree on every row; a v32 box ends at v33
     description: |
+      Library v33 (OI-766, 2026-12-26): 872 rows, seven with another default_reps, in the unit the row is counted in. One record,
+      scripts/data/library_v33_default_reps.json, is read by the importer's default_reps stage (defaultRepsRow; G1368 through
+      library_batch_c_source.json) and by the seed generator; readers: SessionBudget.timedItemSeconds, parseTimedDurationSecs,
+      SwapService.ownPrescription and the picker of the Active Workout.
       Library v28 (OI-523, 2026-11-23): 870 rows, one changed. G3470 Forward Lunge no longer carries name_aliases ["Reverse
       Lunge"] (a forward lunge is not a reverse lunge, and the coach tool getFormCues answers a name through name_aliases): the
       removals generator's REPLACEMENT.E144 is alias false, so E144 has no alias_to in scripts/data/library_batch_c2_removals.json
@@ -16278,7 +16283,7 @@ concepts:
         method: scripts/repair_exercise_library_v12.js (repairText, mergeDuplicates, relabel, dropPlates)
         notes: v12 (Batch A) — 136 un-shifted text rows, cues one per item, 7 duplicates retired (name_aliases + merged_ids on the kept row), E172/E163 labels, E207/E179 plate keys dropped
       - file: lib/core/services/seed_service.dart
-        line_range: 366-416
+        line_range: 369-419
         method: _exerciseLibraryVersion (11→12) + retiredLibraryIds + pruneRetired after putAll in _seedExercises
         notes: putAll never deletes, so the prune is what removes a retired row from an existing install
       - file: supabase/migrations/162_reseed_exercise_library.sql
@@ -18023,7 +18028,7 @@ concepts:
         line_range: 1-2
         method: demo_slug + demo_pair fields
       - file: lib/core/services/seed_service.dart
-        line_range: 210-210
+        line_range: 213-213
         method: _exerciseLibraryVersion
     readers:
       - file: lib/shared/widgets/exercise_plate/plate_resolver.dart
@@ -18064,10 +18069,10 @@ concepts:
       constant is bumped again. WARNING: the bucket is private; a row's keys are not a public URL.
     writers:
       - file: scripts/add_library_batch_c_v15.js
-        line_range: 199-220
+        line_range: 202-223
         method: applyMedia
       - file: lib/core/services/seed_service.dart
-        line_range: 210-210
+        line_range: 213-213
         method: _exerciseLibraryVersion
     readers:
       - file: lib/shared/widgets/exercise_plate/exercise_media_resolver.dart
@@ -18200,7 +18205,7 @@ concepts:
         line_range: 1-2
         method: coaching_cues + common_mistakes + breathing_cue + warmup_protocol fields
       - file: lib/core/services/seed_service.dart
-        line_range: 210-210
+        line_range: 213-213
         method: _exerciseLibraryVersion
     readers:
       - file: lib/shared/widgets/exercise_plate/exercise_cues.dart

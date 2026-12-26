@@ -581,9 +581,9 @@ int parseTimedDurationSecs(Map<String, dynamic> m) {
   }
 
   // 2. Parse the text field (`reps`/`prescribed_reps`/`default_reps`).
-  final raw = (m['reps'] as String?) ??
-      (m['prescribed_reps'] as String?) ??
-      (m['default_reps'] as String?) ??
+  final raw = [m['reps'], m['prescribed_reps'], m['default_reps']]
+          .whereType<String>()
+          .firstOrNull ??
       '';
   if (raw.isEmpty) return 30;
 
