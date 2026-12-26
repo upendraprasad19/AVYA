@@ -18,6 +18,7 @@ import 'package:icanbefitter/features/nutrition/widgets/log_food_sheet.dart';
 import 'package:icanbefitter/features/onboarding/screens/stats_screen.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/screens/invite_friends_sheet.dart';
+import 'package:icanbefitter/features/profile/widgets/biometric_sync_card.dart';
 import 'package:icanbefitter/features/profile/widgets/health_sync_sheet.dart';
 import 'package:icanbefitter/features/profile/widgets/section_header.dart';
 import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
@@ -146,7 +147,7 @@ void main() {
         (tester) => check(tester, const HydrationSheet(), 'LOG HYDRATION'));
   });
 
-  testWidgets('the health sheet is as tall as its card', (tester) async {
+  Future<void> openHealth(WidgetTester tester) async {
     await tester.pumpWidget(ProviderScope(
       overrides: [biometricProvider.overrideWith(_Biometric.new)],
       child: MaterialApp(
@@ -162,14 +163,37 @@ void main() {
     ));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('the health sheet is as tall as its card', (tester) async {
+    await openHealth(tester);
     final sheet = tester.getSize(find.byType(BottomSheet));
     expect(sheet.height, lessThan(400), reason: 'the page is 600 high');
+  });
+
+  testWidgets('with doubled text on a small phone the health sheet scrolls', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await openHealth(tester);
+    expect(tester.takeException(), isNull);
+    final card = find.byType(BiometricSyncCard);
+    final before = tester.getTopLeft(card).dy;
+    await tester.drag(card, const Offset(0, -200));
+    await tester.pump();
+    expect(tester.getTopLeft(card).dy, lessThan(before));
   });
 
   test('a code of seven days made this second has seven left', () {
     expect(inviteDaysLeft(const Duration(days: 7) - const Duration(seconds: 1)),
         7);
     expect(inviteDaysLeft(const Duration(days: 7)), 7);
+    // A phone whose clock is a minute behind the server's.
+    expect(inviteDaysLeft(const Duration(days: 7, minutes: 1)), 7);
+    expect(File('lib/features/profile/screens/invite_friends_sheet.dart').readAsStringSync(),
+        contains('return inviteDaysLeft(_expiresAt!.difference(DateTime.now()));'));
     expect(inviteDaysLeft(const Duration(days: 6)), 6);
     expect(inviteDaysLeft(const Duration(hours: 1)), 1);
     expect(inviteDaysLeft(Duration.zero), 0);

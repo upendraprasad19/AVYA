@@ -37,7 +37,7 @@ A start with nobody signed in threw inside `MessageLimitNotifier.pruneOld`: no b
 
 ## Not here
 
-A change made in Edit Profile in the very seconds of this reload can be put back by the cloud's older row, as at every start: the profile has no mark for what is not sent yet. Meals, workouts and weigh-ins have one.
+A change of the profile in the very seconds of this reload can be put back by the cloud's older row, as at every start: the profile has no mark for what is not sent yet. That is an edit in Edit Profile, and of a weigh-in the profile's weight and the targets that follow it (the weigh-in itself stays, and the next one sets the profile right). Meals and workouts have a mark.
 
 The fonts from Google (OI-773). A template's rest times (OI-771, its own branch). The version line on Profile stays until the store launch.
 

@@ -2222,7 +2222,7 @@ concepts:
         line_range: 2026-2528
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 1001-1002
+        line_range: 1006-1007
         method: resolveOnboardingDietPreference (non_veg when absent)
       - file: lib/features/onboarding/screens/plan_screen.dart
         line_range: 578-593
@@ -2275,7 +2275,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 916-962
+        line_range: 921-967
         method: _syncOnboardingToSupabase (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -8392,7 +8392,7 @@ concepts:
       APK Test #12.8 / Bug #2 root cause.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 276-774
+        line_range: 276-776
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
@@ -8660,7 +8660,7 @@ concepts:
           screen, a false positive would block every genuine new signup.
           Kill-switch disable_onboarding_overwrite_guard.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 756-826
+        line_range: 756-831
         method: _syncOnboardingAndPostActions
         notes: |
           Background cloud catch-up (a1f9c4) — syncs the profile (incl.
@@ -12038,7 +12038,7 @@ concepts:
           at sign-in, which ran before the users row existed and never ran
           when email confirmation returned no session.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 756-826
+        line_range: 756-831
         method: _syncOnboardingAndPostActions
         notes: |
           The one client redeem point for new users, AFTER the users upsert.

@@ -32,6 +32,11 @@ void main() {
     await tester.pump();
     expect(shared, hasLength(1));
     expect(shared.single.mimeType, 'application/json');
+    // A file made in memory keeps its name in a browser only: read, not run.
+    final src = File('lib/features/profile/services/share_user_data_export.dart')
+        .readAsStringSync();
+    expect(src, contains(r"final name = 'avya_export_${at.millisecondsSinceEpoch}.json';"));
+    expect(src, contains("name: name, mimeType: 'application/json'"));
     final text = await tester.runAsync(
         () async => utf8.decode(await shared.single.readAsBytes()));
     expect(jsonDecode(text!), {'name': 'Asha', 'note': 'नमस्ते'});

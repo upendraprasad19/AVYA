@@ -759,7 +759,9 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
   /// cleared by the caller before navigation.
   Future<void> _syncOnboardingAndPostActions(
       Map<String, dynamic> profile, String referralCode) async {
+    String? owner;
     try {
+      owner = SupabaseService.instance.client.auth.currentUser?.id;
       await _syncOnboardingToSupabase(profile);
       await MigratedKey.delete('pending_onboarding_sync');
       _firstReload();
@@ -775,6 +777,9 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       unawaited(Future.delayed(const Duration(seconds: 10), () async {
         try {
           await SupabaseService.instance.client.auth.refreshSession();
+          // Another account by now: these answers are not theirs. The flag
+          // stays in the first one's box and is replayed at its next launch.
+          if (SupabaseService.instance.client.auth.currentUser?.id != owner) return;
           await _syncOnboardingToSupabase(profile);
           await MigratedKey.delete('pending_onboarding_sync');
           debugPrint('[Onboarding] Retry succeeded');

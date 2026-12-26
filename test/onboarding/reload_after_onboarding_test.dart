@@ -26,6 +26,11 @@ void main() {
     expect(landed, hasLength(2));
     expect('_syncOnboardingToSupabase(profile)'.allMatches(src), hasLength(2),
         reason: 'no third way that ends without it');
+    // Ten seconds are enough to sign in as somebody else.
+    expect(src, contains('owner = SupabaseService.instance.client.auth.currentUser?.id;\n'
+        '      await _syncOnboardingToSupabase(profile);'));
+    expect(src, contains('if (SupabaseService.instance.client.auth.currentUser?.id != owner) return;\n'
+        '          await _syncOnboardingToSupabase(profile);'));
     expect(
         src,
         contains('  static void _firstReload() {\n'

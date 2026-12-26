@@ -96,3 +96,13 @@ After the first plan review (five test files, 69 tests, green without a break; e
 | the phone's export file stays empty | 1 |
 | three eggs with the grams of two | 3 |
 | a hint as bright as text | 1 |
+
+After the second plan review:
+
+| Broken | Tests red |
+|---|---|
+| ten days left of seven | 1 |
+| the sheet rounds the days down again | 1 |
+| the browser's file without its name | 1 |
+| the retry writes for whoever is signed in | 1 |
+| the health sheet does not scroll | 1 |

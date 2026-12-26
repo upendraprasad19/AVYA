@@ -3,9 +3,9 @@ branch: new-user-walk
 date: 2026-12-26
 plan: docs/plans/new-user-walk.md
 blast_radius: account
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
-verdict: in_review
+verdict: converged
 ---
 
 # Plan-review record: what a new user meets on every screen
@@ -26,3 +26,14 @@ verdict: in_review
 | 8 (P3): a wrong path and count in the diagnosis | Corrected. |
 | 9 (P3): a profile change in the seconds of the reload can be put back | As at every start; named in the plan. |
 | 10 (P3): two fields of the coach's workout card write their border another way | No second frame; their look is the app's own field. Left. |
+
+## Round 2 (2026-12-27, another context-blind seat on 0e7f757d2): converged, 6 P3
+
+| Finding | Answer |
+|---|---|
+| 1 (P3): of a weigh-in only the row is safe, not the profile's weight | Right; said in the plan. |
+| 2 (P3): five breaks stay green | The seven days as an upper bound, their use in the sheet and the file's name have a test. The telemetry line and the second condition of the listener change nothing a user sees. |
+| 3 (P3): a reload that could not run waits for the app to come back | Meant so, as for Home's Retry. |
+| 4 (P3): the health sheet at 320 wide with doubled text is too high, before this change too | It scrolls now. |
+| 5 (P3): the retry after ten seconds writes the first account's answers into the next one's row | An old fault, repaired here: it stops when the account is another one. |
+| 6 (P3): two calls, not three | The record of round 1 says "each landing"; there are two. |

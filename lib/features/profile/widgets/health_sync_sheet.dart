@@ -40,36 +40,33 @@ void showHealthSyncSheet(BuildContext context) {
               border: Border.all(color: AppColors.border),
             ),
             padding: const EdgeInsets.all(6),
-            // As tall as the card: the sheet hands down its full height, and
-            // the box around the card took all of it.
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                BiometricSyncCard(
-                  stepsToday: b.stepsToday,
-                  sleepHours: b.sleepHours,
-                  isSyncEnabled: b.isSyncEnabled,
-                  onToggleSync: () async {
-                    final newValue = !b.isSyncEnabled;
-                    // AWAIT so the permission result + invalidateSelf settle; the
-                    // watched provider then rebuilds the card to its true
-                    // connected state in-place (Obs 5).
-                    await container
-                        .read(biometricProvider.notifier)
-                        .toggleSync(newValue);
-                    if (newValue) {
-                      container.invalidate(todayStepsProvider);
-                    }
-                  },
-                  onLogSleep: (hours, quality) {
-                    container.read(biometricProvider.notifier).logSleep(
-                          hours: hours,
-                          quality: quality,
-                        );
-                  },
-                ),
-              ],
+            // As tall as the card (the sheet hands down its full height, and
+            // the box around the card took all of it); with very large text on
+            // a small phone the card is taller than the screen and scrolls.
+            child: SingleChildScrollView(
+              child: BiometricSyncCard(
+                stepsToday: b.stepsToday,
+                sleepHours: b.sleepHours,
+                isSyncEnabled: b.isSyncEnabled,
+                onToggleSync: () async {
+                  final newValue = !b.isSyncEnabled;
+                  // AWAIT so the permission result + invalidateSelf settle; the
+                  // watched provider then rebuilds the card to its true
+                  // connected state in-place (Obs 5).
+                  await container
+                      .read(biometricProvider.notifier)
+                      .toggleSync(newValue);
+                  if (newValue) {
+                    container.invalidate(todayStepsProvider);
+                  }
+                },
+                onLogSleep: (hours, quality) {
+                  container.read(biometricProvider.notifier).logSleep(
+                        hours: hours,
+                        quality: quality,
+                      );
+                },
+              ),
             ),
           ),
         );
