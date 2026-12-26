@@ -7,6 +7,7 @@ import '../../models/tool_intent.dart';
 import '../../services/coach_injury_profile.dart';
 import '../../services/injury_swap_planner.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 
 /// Diff preview for a `modify_workout_for_injury` intent.
 ///
@@ -131,7 +132,7 @@ class _InjuryModifyDiffState extends State<InjuryModifyDiff> {
             Text(
               // "Nothing hits this body part" is said only when nothing does.
               _unplaced.isEmpty
-                  ? 'No exercises in the next $daysAhead days hit this body part — no changes needed. $confirmLine'
+                  ? 'No exercises in the next ${countLabel(daysAhead, 'day')} hit this body part — no changes needed. $confirmLine'
                   : confirmLine,
               style: AppTypography.bodyM.copyWith(color: AppColors.textSecondary),
             ),

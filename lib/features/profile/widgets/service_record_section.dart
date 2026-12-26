@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/services/rank_rules.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -183,7 +184,7 @@ class _ServiceRecordSectionState extends ConsumerState<ServiceRecordSection> {
     // totalWorkoutsAtLeast). The ladder is streak/weeks/completion-gated, so
     // the days-until-eligible label is the canonical next-rank hint.
     if (next.daysUntilEligible != null && next.daysUntilEligible! > 0) {
-      return 'Next: $name in ~${next.daysUntilEligible} days';
+      return 'Next: $name in ~${countLabel(next.daysUntilEligible, 'day')}';
     }
     return 'Next: $name — almost there';
   }

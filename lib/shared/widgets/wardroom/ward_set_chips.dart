@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/utils/cardio_format.dart';
@@ -83,12 +84,12 @@ class WardSetChips extends StatelessWidget {
     switch (loggingType) {
       case 'weight_reps':
         final wTxt = (w != null && w > 0) ? fmtKg(w) : '0 kg';
-        return '$wTxt × ${r ?? 0} reps';
+        return '$wTxt × ${countLabel(r ?? 0, 'rep')}';
       case 'bodyweight_reps':
-        return '× ${r ?? 0} reps';
+        return '× ${countLabel(r ?? 0, 'rep')}';
       case 'weighted_bodyweight':
         final wTxt = (w != null && w > 0) ? '+${fmtKg(w)}' : '+0 kg';
-        return '$wTxt × ${r ?? 0} reps';
+        return '$wTxt × ${countLabel(r ?? 0, 'rep')}';
       case 'timed':
         return '${d ?? 0} secs';
       case 'cardio':
@@ -102,7 +103,7 @@ class WardSetChips extends StatelessWidget {
           weightKg: w ?? 0,
         );
       default:
-        return r != null && r > 0 ? '$r reps' : '—';
+        return r != null && r > 0 ? countLabel(r, 'rep') : '—';
     }
   }
 }

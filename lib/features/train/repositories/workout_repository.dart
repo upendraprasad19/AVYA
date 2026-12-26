@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/custom_exercise_rules.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -88,7 +89,7 @@ class ExercisePR {
     if (!bestValue.isFinite) return '';
     switch (unit) {
       case 'reps':
-        return '${bestValue.toInt()} reps';
+        return countLabel(bestValue.toInt(), 'rep');
       case 'sec':
         final secs = bestValue.toInt();
         if (loggingType == 'cardio' || loggingType == 'distance') {

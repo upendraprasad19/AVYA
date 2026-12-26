@@ -603,6 +603,8 @@ class AuthNotifier extends Notifier<AuthState2> {
       redirectTo: kIsWeb
           ? 'https://app.icanbefitter.com'
           : 'io.supabase.icanbefitter://login-callback/',
+      // Google asks which account; without it the browser takes the last one used (OI-421).
+      queryParams: const {'prompt': 'select_account'},
     );
   }
 

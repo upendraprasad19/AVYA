@@ -1,6 +1,11 @@
 import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart' show kHistoryMaxDays;
+import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
+import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart' show dayKeyOf, parseDayKey;
+import 'package:icanbefitter/features/nutrition/services/past_meals.dart' show mealDaysOf;
 import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
 import 'package:icanbefitter/shared/models/achievement_badge.dart';
 
@@ -35,6 +40,7 @@ class BadgeService {
     required bool phase1Complete,
     required bool hasChattedWithAI,
     required bool hasCustomExercise,
+    required bool hasFoodWeek,
   }) {
     final unlocked = _getUnlocked();
     final newlyUnlocked = <BadgeId>[];
@@ -55,6 +61,7 @@ class BadgeService {
     tryUnlock(BadgeId.streak4Weeks,   currentStreakWeeks >= 4);
     tryUnlock(BadgeId.streak8Weeks,   currentStreakWeeks >= 8);
     tryUnlock(BadgeId.streak12Weeks,  currentStreakWeeks >= 12);
+    tryUnlock(BadgeId.nutritionWeek,  hasFoodWeek);
     tryUnlock(BadgeId.weightLogged30, weightLogCount >= 30);
     tryUnlock(BadgeId.aiCoachChat,    hasChattedWithAI);
     tryUnlock(BadgeId.customExercise, hasCustomExercise);
@@ -104,6 +111,18 @@ class BadgeService {
         prFlagDetailsOf(keyedRows).values.where((f) => f.beaten));
   }
 
+  /// PURE. Whether [dayKeys] (IST `YYYY-MM-DD`) hold seven days in a row, now or at any time before (OI-427: "Log
+  /// meals every day for a week").
+  static bool sevenDaysInARow(Iterable<String> dayKeys) {
+    final days = dayKeys.toSet();
+    return days.any((key) {
+      final first = parseDayKey(key);
+      if (first == null) return false;
+      return List.generate(6, (i) => dayKeyOf(DateTime.utc(first.year, first.month, first.day + i + 1)))
+          .every(days.contains);
+    });
+  }
+
   /// Convenience: gathers all stats from Hive and checks all badge conditions.
   /// Call this after any trigger event (workout complete, meal logged, weight logged, etc.).
   List<BadgeId> checkAll() {
@@ -141,6 +160,13 @@ class BadgeService {
 
     final hasChattedWithAI = hive.coachBox.isNotEmpty;
 
+    // The days with a dot in the meal calendar; read only while the badge is still open.
+    final hasFoodWeek = !_getUnlocked().containsKey(BadgeId.nutritionWeek.name) &&
+        sevenDaysInARow(mealDaysOf(
+                NutritionRepository.instance.nutritionRows(), istTodayStr(),
+                maxDays: kHistoryMaxDays)
+            .logged);
+
     return checkAndUnlock(
       totalWorkouts: totalWorkouts > 0 ? totalWorkouts : totalDone,
       totalPrs: totalPrs,
@@ -149,6 +175,7 @@ class BadgeService {
       phase1Complete: phase1Complete,
       hasChattedWithAI: hasChattedWithAI,
       hasCustomExercise: hasCustomExercise,
+      hasFoodWeek: hasFoodWeek,
     );
   }
 }

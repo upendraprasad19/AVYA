@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/roman_numeral.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/shared/repositories/plan_generator.dart';
@@ -159,7 +160,7 @@ final previewPlanProvider =
   final totalExercises = exercises.length;
   final totalSets = workoutDay.exercises.fold<int>(0, (sum, e) => sum + e.sets);
   final focusText =
-      '${workoutDay.focus} · $totalExercises exercises · $totalSets sets';
+      '${workoutDay.focus} · ${countLabel(totalExercises, 'exercise')} · ${countLabel(totalSets, 'set')}';
 
   return <String, dynamic>{
     'phase_number': key.phaseNumber,
