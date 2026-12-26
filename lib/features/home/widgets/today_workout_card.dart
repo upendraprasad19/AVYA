@@ -34,6 +34,9 @@ class TodayWorkoutCard extends StatelessWidget {
   final int stepsGoal;
 
   final bool isRestDay;
+
+  /// Under RECOVERY: when the next session is (`nextSessionLabel`). Null = nothing.
+  final String? nextSession;
   final bool isDone;
   // Obs 5 follow-up (diagnose 6c2f91) — a live, unfinished session already
   // exists (ActiveWorkoutData.hasInProgressSession). Swaps the START label
@@ -67,6 +70,7 @@ class TodayWorkoutCard extends StatelessWidget {
     this.steps = 0,
     this.stepsGoal = AppConstants.defaultDailyStepGoal,
     this.isRestDay = false,
+    this.nextSession,
     this.isDone = false,
     this.isInProgress = false,
     this.totalVolumeKg,
@@ -101,6 +105,7 @@ class TodayWorkoutCard extends StatelessWidget {
               durationMin: durationMin,
               exerciseCount: exerciseCount,
               isRestDay: isRestDay,
+              nextSession: nextSession,
               isDone: isDone,
               isInProgress: isInProgress,
               totalVolumeKg: totalVolumeKg,
@@ -144,6 +149,7 @@ class _HeroCard extends StatelessWidget {
     required this.durationMin,
     required this.exerciseCount,
     required this.isRestDay,
+    required this.nextSession,
     required this.isDone,
     required this.isInProgress,
     required this.totalVolumeKg,
@@ -152,6 +158,7 @@ class _HeroCard extends StatelessWidget {
     required this.onViewCard,
   });
 
+  final String? nextSession;
   final String? workoutTag;
   final String workoutName;
   final String? workoutMode;
@@ -248,6 +255,18 @@ class _HeroCard extends StatelessWidget {
                   letterSpacing: -0.3,
                 ),
               ),
+              if (isRestDay && nextSession != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  nextSession!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.monoXs.copyWith(
+                    color: AppColors.textDim,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ],
               // 60e11c: each part is printed only when it exists. A planned
               // day always has both (unchanged); a DONE day with no recorded
               // time prints the count alone, never "0 MIN".

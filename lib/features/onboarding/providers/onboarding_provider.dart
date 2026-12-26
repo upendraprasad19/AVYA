@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/utils/bmr_calculator.dart';
 import 'package:icanbefitter/core/utils/target_inputs.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
 import 'package:icanbefitter/core/services/ai_service.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -17,6 +18,7 @@ import 'package:icanbefitter/core/services/stat_snapshot_service.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/referral_code_stash_provider.dart';
@@ -270,25 +272,24 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
   /// opening the Hive session: the open can rebuild this notifier and empty
   /// `state.answers` (onboarding-fuse-commit), which used to turn a chosen
   /// start date back into the 'this_monday' default.
-  DateTime resolveStartDate([Map<String, dynamic>? answers]) {
+  /// [now]: the joining day, read once by [completeOnboarding].
+  DateTime resolveStartDate([Map<String, dynamic>? answers, DateTime? now]) {
     final choice = (answers ?? state.answers)['start_date'] as String? ??
         'this_monday';
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = now ?? istMidnight(nowWall());
 
     switch (choice) {
       case 'start_today':
         return today;
       case 'next_monday':
-        final daysUntilNextMonday = (8 - now.weekday) % 7;
+        final daysUntilNextMonday = (8 - today.weekday) % 7;
         return today.add(Duration(days: daysUntilNextMonday == 0 ? 7 : daysUntilNextMonday));
       case 'this_monday':
       default:
-        // Return THIS week's Monday (today or most recent Monday).
-        // This ensures the plan covers the current week so the calendar
-        // shows workout/rest status for this week immediately.
-        final daysSinceMonday = now.weekday - 1; // Mon=0, Tue=1, ..., Sun=6
-        return today.subtract(Duration(days: daysSinceMonday));
+        // This week, while a training day is left in it; else the next one.
+        return WorkoutScheduleReadService.firstPlanStart(
+            today,
+            _parseInt((answers ?? state.answers)['days_per_week'], fallback: 4));
     }
   }
 
@@ -630,12 +631,14 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       }
 
       // Generate plan AND schedule to calendar dates via WorkoutScheduleService
-      final startDate = resolveStartDate(a);
+      final joinedOn = istMidnight(nowWall());
+      final startDate = resolveStartDate(a, joinedOn);
       final phase = await WorkoutScheduleService.instance.generateAndSchedule(
         goal: primaryGoal,
         equipment: equipmentAccess,
         daysPerWeek: daysPerWeek,
         startDate: startDate,
+        joinedOn: joinedOn,
         experienceLevel: fitnessExperience,
         phase: 1,
         injuries: injuries, // U4: thread collected injuries (normalized in generateV4)
