@@ -1,0 +1,89 @@
+{
+  "_comment": "OI-530 Landing C backfill golden: for each fixture user that gets a plan row, the plan row and its week rows (days_by_week: week_start -> days). Users absent here get no row at all. Asserted by test/sql/oi530_backfill_local.sh (the SQL output) and test/sync/oi530_backfill_parity_test.dart (SchedWeekRows.collectSchedules -> groupByWeek -> manifestOf).",
+  "a0000000-0000-0000-0000-000000000001": {
+    "plan": {"phase": 2, "name": "Normal"},
+    "plan_start_date": "2026-11-02",
+    "plan_end_date": "2026-11-29",
+    "weeks": ["2026-11-02", "2026-11-09"],
+    "days_by_week": {
+      "2026-11-02": {
+        "schedule_2026-11-02": {"date": "2026-11-02", "type": "workout", "status": "completed", "workout_name": "Push"},
+        "schedule_2026-11-04": {"date": "2026-11-04", "type": "rest", "status": "rest"},
+        "schedule_2026-11-08": {"date": "2026-11-08", "type": "workout", "status": "planned", "workout_name": "Legs"}
+      },
+      "2026-11-09": {
+        "schedule_2026-11-09": {"date": "2026-11-09", "type": "workout", "status": "planned", "exercises": [{"id": "e1", "sets": 3}]}
+      }
+    }
+  },
+  "a0000000-0000-0000-0000-000000000002": {
+    "plan": {"phase": 1},
+    "plan_start_date": "2026-02-02",
+    "plan_end_date": null,
+    "weeks": ["2026-02-23"],
+    "days_by_week": {
+      "2026-02-23": {
+        "schedule_2026-02-27": {"date": "2026-02-27", "type": "workout", "status": "planned"}
+      }
+    }
+  },
+  "a0000000-0000-0000-0000-000000000003": {
+    "plan": {"phase": 1},
+    "plan_start_date": "2026-11-09",
+    "plan_end_date": "2026-12-06",
+    "weeks": ["2026-11-09"],
+    "days_by_week": {
+      "2026-11-09": {
+        "schedule_2026-11-12": {"date": "2026-11-12", "type": "workout", "status": "planned"}
+      }
+    }
+  },
+  "a0000000-0000-0000-0000-000000000006": {
+    "plan": {"phase": 3},
+    "plan_start_date": "2025-12-29",
+    "plan_end_date": "2026-10-11",
+    "weeks": ["2025-12-29", "2026-09-28", "2026-10-05"],
+    "days_by_week": {
+      "2025-12-29": {
+        "schedule_2025-12-31": {"date": "2025-12-31", "type": "workout"},
+        "schedule_2026-01-01": {"date": "2026-01-01", "type": "workout"}
+      },
+      "2026-09-28": {
+        "schedule_2026-09-30": {"date": "2026-09-30", "type": "workout"},
+        "schedule_2026-10-04": {"date": "2026-10-04", "type": "rest"}
+      },
+      "2026-10-05": {
+        "schedule_2026-10-05": {"date": "2026-10-05", "type": "workout"}
+      }
+    }
+  },
+  "a0000000-0000-0000-0000-000000000007": {
+    "plan": {"phase": 1},
+    "plan_start_date": "2026-11-02",
+    "plan_end_date": "2026-11-29",
+    "weeks": ["2026-11-02"],
+    "days_by_week": {
+      "2026-11-02": {
+        "schedule_2026-11-03": "legacy-string-row"
+      }
+    }
+  },
+  "a0000000-0000-0000-0000-000000000009": {
+    "plan": {"phase": 1},
+    "plan_start_date": "2026-11-02",
+    "plan_end_date": "2026-11-29",
+    "weeks": [],
+    "days_by_week": {}
+  },
+  "a0000000-0000-0000-0000-000000000012": {
+    "plan": {"phase": 1},
+    "plan_start_date": null,
+    "plan_end_date": null,
+    "weeks": ["2026-11-09"],
+    "days_by_week": {
+      "2026-11-09": {
+        "schedule_2026-11-10": {"date": "2026-11-10", "type": "workout"}
+      }
+    }
+  }
+}

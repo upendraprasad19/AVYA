@@ -1,0 +1,25 @@
+---
+paths:
+  - "_shared/adherence_reads.ts"
+  - "_shared/captain_manual.ts"
+  - "_shared/ceremony_text.ts"
+  - "_shared/rank_engine.ts"
+  - "_shared/rank_gates.ts"
+  - "_shared/schedule_completion.ts"
+  - "_shared/streak_fresh.ts"
+  - "_shared/streak_fresh_read.ts"
+  - "_shared/tools/progress/getPromotionStatus.ts"
+  - "evaluate-rank-promotions/**"
+  - "future-prediction/adherence.ts"
+  - "proactive-coach-promotion/congrats.ts"
+  - "weekly-recalc/**"
+---
+
+# Rank promotions and the completion rate
+
+## Single-source-of-truth contracts
+
+| Concept | Writer | Reader |
+|---|---|---|
+| `server_schedule_completion` (OI-538 Landing 4c, `4c7e1a`) | the app's week rows (`_pushScheduleWeeks`) | `_shared/schedule_completion.ts`: `completionRateOverWindow` (port of `WorkoutRepository.completionRateOverWindow`: `windowWeeks * 7` days back through today, rest / moved / dropped / `pre_onboarding` skipped, blank days between the first and the last row and before today count as missed, the lapse gap ON) over `schedule_day_rows` plus `public.schedule_day_bounds` (migration 195: the first / last listed row per user, the 196 size bounds and hardening, `skipped_weeks` / `manifest_skipped` so a size-skipped week fails that user, a manifest of more than 260 entries is `manifest_skipped`, each listed week found by a key lookup; `service_role` only, <= 100 users, `.limit(100)`, a length check, and a row for a user not asked or one user twice fails the chunk). `loadCompletionRates` never throws and returns `failedUsers`; at most 4 chunks in flight, a chunk whose bounds call fails is retried one user at a time (one account cannot fail its chunk; after 3 failures in a row the rest of the chunk is failed without a call); no deadline (a run the wall clock cuts leaves every unwritten user at the stored level and its open cron row pages after an hour); each CALLER owns the direction: `weekly-recalc` leaves them out of the upsert (stored level kept), and a run where every read failed ends `failed`. Since 4b-i (`4b1e7d`) the rank cron and `future-prediction` (`future-prediction/adherence.ts`) read it through `loadCompletionInputs` (the same reads without the rate; `loadCompletionRates` calls it), and nothing on the server reads `scheduled_workouts` for the rank completion rate (the coach's adherence reads its day statuses only as an overlay on the week rows, `server_adherence_rule` in `.claude/rules/progress-ports.md`). Pins: `test/contracts/server_completion_parity_test.dart` (the app's own code over `_shared/testdata/completion_fixture.json`), `_shared/schedule_completion_test.ts`, `weekly-recalc/index_test.ts`, `test/sql/schedule_day_bounds_local.sh`. |
+| `server_rank_rules` (OI-538 Landing 4b-i, `4b1e7d`) | the app's `profile.onboarding_completed_at` and `progress.last_workout_date` (pushed to `user_profile` / `user_progress`), the week rows | `evaluate-rank-promotions` (the cron that writes `rank_promotions`, the ceremony row and `user_profile.current_rank_code`; its trigger sends the congrats push, migration 073): weeks of service from the onboarding stamp (`rankServiceWeeksOf`; absent = `users.created_at`, the one stated case where it can be louder than the app; present but unreadable = not eligible), the workout count on the row and in the ceremony = the STORED `total_workouts_done` (`storedTotalWorkouts`, OI-605; never a `workout_logs` recount), the MCPO gap in whole IST days (`daysSinceLastWorkoutIst`, null passes), the streak gates on `current_streak_days` only while 4a's `streakIsCurrent` holds (`freshStreaks`: week rows for users inside the 56-day clamp with a streak of at least 7, then the cloud status of the last day only when `lastDayIsStaleCopy`), completion through `server_schedule_completion`, read lazily per user and window (-1.0 on a failed read). A clock seam (`todayIST`, `now`), a strict body, `{"dry_run": true}` (no `rank_promotions` upsert, no ceremony, no profile update; `would_promote_by_rank` in the response); a read that failed for every user asked ends the row `failed`. `ceremony_text.ts` has Lt (SubLt -> Lt leaves out the Address change line). **4b-ii-b (`4b2b9e`):** the freshness read is `_shared/streak_fresh_read.ts` (`freshStreaks` is the cron's wrapper); the open gates are `_shared/rank_gates.ts` `unmetGates` (the twin of `RankService._unmetGates`, `rank_unmet_gates_fixture.json`); the coach's `getPromotionStatus` returns the ladder with each rung's gates and the user's values (the next rung all `met: null`, no time: the snapshot's `eta_next_promotion` is the one source of the next rank's time), and the manual's rank text is generated from `LADDER` / `GATES` / `formatPromotionCeremony` (`rankLadderManual`). Ports of `lib/core/services/rank_rules.dart`, ONE fixture each (`_shared/testdata/rank_gap_fixture.json`, `rank_weeks_fixture.json`). **A new rank reader uses these, never an instant difference or `phase_started_at`.** Pins: `test/contracts/server_rank_rules_parity_test.dart`, `_shared/rank_rules_test.ts`, `evaluate-rank-promotions/index_test.ts`. |

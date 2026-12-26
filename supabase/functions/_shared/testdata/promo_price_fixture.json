@@ -1,0 +1,185 @@
+{
+  "description": "OI-608 rule 25: the discounted charge in paise of a promo code. Expected values were computed from the old server expression Math.round(base * (100 - pct) / 100), not from the port. Read by supabase/functions/_shared/promo_price_test.ts and test/contracts/promo_price_parity_test.dart.",
+  "cases": [
+    {
+      "base_paise": 34900,
+      "pct": 1,
+      "paise": 34551,
+      "note": "monthly price at 1%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 10,
+      "paise": 31410,
+      "note": "monthly price at 10%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 15,
+      "paise": 29665,
+      "note": "monthly price at 15%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 20,
+      "paise": 27920,
+      "note": "monthly price at 20%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 25,
+      "paise": 26175,
+      "note": "monthly price at 25%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 30,
+      "paise": 24430,
+      "note": "monthly price at 30%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 33,
+      "paise": 23383,
+      "note": "monthly price at 33%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 50,
+      "paise": 17450,
+      "note": "monthly price at 50%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 67,
+      "paise": 11517,
+      "note": "monthly price at 67%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 75,
+      "paise": 8725,
+      "note": "monthly price at 75%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 90,
+      "paise": 3490,
+      "note": "monthly price at 90%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 1,
+      "paise": 296901,
+      "note": "yearly price at 1%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 10,
+      "paise": 269910,
+      "note": "yearly price at 10%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 15,
+      "paise": 254915,
+      "note": "yearly price at 15%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 20,
+      "paise": 239920,
+      "note": "yearly price at 20%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 25,
+      "paise": 224925,
+      "note": "yearly price at 25%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 30,
+      "paise": 209930,
+      "note": "yearly price at 30%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 33,
+      "paise": 200933,
+      "note": "yearly price at 33%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 50,
+      "paise": 149950,
+      "note": "yearly price at 50%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 67,
+      "paise": 98967,
+      "note": "yearly price at 67%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 75,
+      "paise": 74975,
+      "note": "yearly price at 75%"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 90,
+      "paise": 29990,
+      "note": "yearly price at 90%"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 0,
+      "paise": 34900,
+      "note": "monthly price at the 0% boundary (outside the stored 1..90)"
+    },
+    {
+      "base_paise": 34900,
+      "pct": 100,
+      "paise": 0,
+      "note": "monthly price at the 100% boundary (outside the stored 1..90)"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 0,
+      "paise": 299900,
+      "note": "yearly price at the 0% boundary (outside the stored 1..90)"
+    },
+    {
+      "base_paise": 299900,
+      "pct": 100,
+      "paise": 0,
+      "note": "yearly price at the 100% boundary (outside the stored 1..90)"
+    },
+    {
+      "base_paise": 34901,
+      "pct": 50,
+      "paise": 17451,
+      "note": "half a paise (17450.5) rounds up"
+    },
+    {
+      "base_paise": 150,
+      "pct": 67,
+      "paise": 50,
+      "note": "half a paise (49.5) rounds up"
+    },
+    {
+      "base_paise": 1,
+      "pct": 50,
+      "paise": 1,
+      "note": "one paise at 50% (0.5) rounds up"
+    },
+    {
+      "base_paise": 34999,
+      "pct": 33,
+      "paise": 23449,
+      "note": "a fraction below a half (23449.33) rounds down"
+    }
+  ]
+}

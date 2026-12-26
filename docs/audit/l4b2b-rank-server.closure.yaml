@@ -1,0 +1,69 @@
+# Closure ledger - OI-538 Landing 4b-ii-b (the coach's rank answers use the app's rule, server side), PR 400.
+# Gate 40. One terminal_state per item; no deferred key. The plan item, the plan's stated input difference, and the
+# B-pass findings (docs/reviews/l4b2b-rank-server-bpass.md: seats A and B on 94da1126, seat C on 23dd1eac).
+# Mutants: diagnose 4b2b9e.
+
+batch: l4b2b-rank-server
+plan_review_record: docs/plan-reviews/l4b2b-rank-server.md
+total_findings: 12
+closed_count: 12
+
+findings:
+  - id: L4B-RANK-SERVER-ONE-RULE
+    title: "the coach's getPromotionStatus walked its own streak, gap, weeks and per-rung ETAs, and the manual described a ladder the app does not have"
+    terminal_state: closed_in_commit
+    commit: "94da1126"
+    verification: "_shared/rank_gates.ts (unmetGates, the twin of RankService._unmetGates, one fixture); _shared/streak_fresh_read.ts; getPromotionStatus rewritten (the next rung all met null, no time); the manual generated from LADDER / GATES / formatPromotionCeremony; 37 mutants red (diagnose 4b2b9e)"
+  - id: L4B-TOTALWORKOUTS-INPUT
+    title: "the cron's totalWorkouts gate input is distinct log days where the app's is total_workouts_done"
+    terminal_state: upstream_blocked
+    blocker: "no rung in GATES sets totalWorkoutsAtLeast, so the input is read by no gate and the difference cannot change a promotion; aligning it now would be untestable against a live gate"
+    reopen_when: "a rung sets totalWorkoutsAtLeast"
+  - id: BP-A1-LOG-READ-UNBOUNDED
+    title: "the all-time workout_logs read had no soft deadline; a hung read held the tool past its budget"
+    terminal_state: closed_in_commit
+    commit: "23dd1eac"
+    verification: "LOGS_DEADLINE_MS 3000 through withDeadline; test 'a log read that never resolves ...' (hangTables workout_logs); mutant a1_no_logs_deadline red"
+  - id: BP-A2-REJECTED-COMPLETION-NULL
+    title: "a rejected completion branch was read as null, which judges the completion gate open"
+    terminal_state: closed_in_commit
+    commit: "23dd1eac"
+    verification: "a rejection maps to 'unavailable'; the mutant mapping it to null survives as an equivalent because loadCompletionInputs catches a throwing rpc (stated in the diagnose and the review); the test pins the observable outcome"
+  - id: BP-A3-NAN-STREAK-ASKED
+    title: "freshStreaks' `streak < 7` filter let a NaN or undefined streak through to the freshness read"
+    terminal_state: closed_in_commit
+    commit: "23dd1eac"
+    verification: "the filter is !(streak >= MIN_STREAK_GATE); evaluate-rank-promotions/index_test.ts NaN / undefined test (asked 0, no rpc); mutant a3_lt_form red"
+  - id: BP-A4-NULL-VS-UNDEFINED-GATE
+    title: "unmetGates treats a gate field as set with != null, so an undefined field is unset"
+    terminal_state: verified_clean
+    evidence: "the same as Dart's null (a Dart RankGate field is null or a value); GATES holds no undefined; stated in the diagnose"
+  - id: BP-B1-GAP-SENTENCE-SCOPE
+    title: "the manual said the gap blocks MCPO only, and step (4) promised a promotion at the next check while a held gap rung was open"
+    terminal_state: closed_in_commit
+    commit: "23dd1eac"
+    verification: "the gap sentence says MCPO and every rung above it; step (4) names the exception; the app-side other_gates_open behaviour is stated in the diagnose; literal pins in captain_manual_rank_test.ts and the ON golden; mutants b1_gap_scope_old, b1_step4_old red"
+  - id: BP-B2-BOTH-NULL-NON-CAPT
+    title: "step (1) did not say what both keys null with a non-Capt code means"
+    terminal_state: closed_in_commit
+    commit: "23dd1eac"
+    verification: "step (1) reads it as (0), unknown; literal pin; mutant b2_bothnull_drop red"
+  - id: BP-B3-IMPORT-TIME-THROW
+    title: "rankGateWords throws at import on an unknown gate key"
+    terminal_state: verified_clean
+    evidence: "deliberate: a new gate must be given words before the manual builds; captain_manual_rank_test.ts 'an unknown RankGate key throws' and the real GATES test run on CI before any deploy; stated in the diagnose"
+  - id: BP-C1-STEP4-GAP-ONLY
+    title: "step (4) named the gap as the only held-rung check; the walk re-checks every held rung's streak, deployments, completion and gap"
+    terminal_state: closed_in_commit
+    commit: "87170ed9"
+    verification: "step (4) reworded and pinned (plus a negative pin on the old promise); ON golden re-captured; mutant c1_step4_gap_only red"
+  - id: BP-C2-DEADLINE-TEST-HANGS
+    title: "the log-deadline test hung instead of failing when the deadline was removed"
+    terminal_state: closed_in_commit
+    commit: "87170ed9"
+    verification: "the test races the call against a 2,000 ms guard; mutant c2_no_logs_deadline red by assertion"
+  - id: BP-C3-FILTER-COMMENT
+    title: "the cron filter comment said NaN / undefined were excluded as before"
+    terminal_state: closed_in_commit
+    commit: "87170ed9"
+    verification: "comment corrected: they are now skipped, no decision changes"

@@ -1,0 +1,29 @@
+{
+  "_note": "OI-751: text the database takes, and a cut that never halves a character. Read by supabase/functions/_shared/pg_text_test.ts and test/core/pg_text_test.dart. ASCII-only file: other characters are JSON escapes.",
+  "clean": [
+    { "id": "empty", "raw": "", "safe": "" },
+    { "id": "plain", "raw": "Dal", "safe": "Dal" },
+    { "id": "hindi", "raw": "\u0926\u093e\u0932 \u091a\u093e\u0935\u0932", "safe": "\u0926\u093e\u0932 \u091a\u093e\u0935\u0932" },
+    { "id": "whole_emoji", "raw": "Bagel \ud83e\udd57", "safe": "Bagel \ud83e\udd57" },
+    { "id": "family_joiners", "raw": "\ud83d\udc68\u200d\ud83d\udc69 x", "safe": "\ud83d\udc68\u200d\ud83d\udc69 x" },
+    { "id": "line_breaks_and_tab", "raw": "a\u000ab\u0009c\u2028d", "safe": "a\u000ab\u0009c\u2028d" },
+    { "id": "zero_inside", "raw": "Da\u0000l", "safe": "Dal" },
+    { "id": "zero_alone", "raw": "\u0000", "safe": "" },
+    { "id": "zero_beside_hindi", "raw": "\u0926\u093e\u0932\u0000 x", "safe": "\u0926\u093e\u0932 x" },
+    { "id": "first_half_at_the_end", "raw": "Bagel \ud83e", "safe": "Bagel " },
+    { "id": "second_half_at_the_start", "raw": "\udd57Bagel", "safe": "Bagel" },
+    { "id": "halves_around_a_whole_one", "raw": "\ud83e\ud83e\udd57\udd57 x", "safe": "\ud83e\udd57 x" },
+    { "id": "halves_the_wrong_way_round", "raw": "\udd57\ud83e", "safe": "" },
+    { "id": "other_controls_stay", "raw": "a\u0001\u007f\u0085b", "safe": "a\u0001\u007f\u0085b" }
+  ],
+  "cut": [
+    { "id": "fits", "raw": "abc", "max": 3, "cut": "abc" },
+    { "id": "nothing_may_stay", "raw": "ab", "max": 0, "cut": "" },
+    { "id": "less_than_nothing", "raw": "ab", "max": -1, "cut": "" },
+    { "id": "one_over", "raw": "abcd", "max": 3, "cut": "abc" },
+    { "id": "through_an_emoji", "raw": "ab\ud83e\udd57", "max": 3, "cut": "ab" },
+    { "id": "after_an_emoji", "raw": "a\ud83e\udd57b", "max": 3, "cut": "a\ud83e\udd57" },
+    { "id": "emoji_ends_at_the_limit", "raw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83e\udd57y", "max": 500, "cut": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83e\udd57" },
+    { "id": "emoji_across_the_limit", "raw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83e\udd57", "max": 500, "cut": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }
+  ]
+}

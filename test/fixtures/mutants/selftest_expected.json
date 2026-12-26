@@ -1,0 +1,5 @@
+{
+  "selftest: caught": "caught",
+  "selftest: survived": "survived",
+  "selftest: does not compile": "didNotCompile"
+}

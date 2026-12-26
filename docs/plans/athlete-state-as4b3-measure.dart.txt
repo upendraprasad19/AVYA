@@ -1,0 +1,180 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/constants/diet_strategies.dart';
+import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_generator.dart';
+import 'package:icanbefitter/features/nutrition/services/diet_plan_generator.dart';
+import 'package:icanbefitter/shared/repositories/food_repository.dart';
+class _Repo implements FoodRepository {
+  _Repo(this._byId);
+  final Map<String, Map<String, dynamic>> _byId;
+  @override
+  Map<String, dynamic>? getById(String id) => _byId[id];
+  @override
+  List<Map<String, dynamic>> getAll() => _byId.values.toList();
+  @override
+  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+void main() {
+  test('m', () {
+    final byId = {for (final r in (jsonDecode(File('assets/data/food_database.json').readAsStringSync()) as List).cast<Map<String, dynamic>>()) r['id'] as String: r};
+    final gen = CuratedDietPlanGenerator.forTest(_Repo(byId));
+    for (final (pref, kcal, prot) in [('veg', 2000, 110), ('veg', 1500, 110), ('vegan', 1800, 110), ('eggetarian', 2000, 130)]) {
+      for (final (s, c) in [(DietStrategy.balanced, 0.0), (DietStrategy.lowCarb, 100.0), (DietStrategy.keto, 30.0)]) {
+        if (pref == 'vegan' && s == DietStrategy.keto) continue;
+        for (final slot in ['breakfast', 'lunch', 'dinner']) {
+          final out = <String>[];
+          for (final w in [0.0, 1.0, 2.0]) {
+            CuratedDietPlanGenerator.focus = slot; CuratedDietPlanGenerator.focusWeight = w;
+            final days = [for (var i = 0; i < 20; i++) gen.generate(DietPlanInputs(calorieTarget: kcal, proteinTarget: prot, dietPreference: pref, seed: 20260000 + i * 7919, strategy: s, carbTarget: c))];
+            final p = [for (final d in days) d.firstWhere((m) => m.slotKey == slot)];
+            final t = p.first.targetProtein;
+            final day = [for (final d in days) d.fold(0, (a, m) => a + m.totalProtein) / prot];
+            final kc = [for (final d in days) d.fold(0, (a, m) => a + m.totalCalories) / kcal];
+            out.add('w$w min${p.map((m) => m.totalProtein).reduce(min)} mean${(p.fold(0, (a, m) => a + m.totalProtein) / 20).round()} of $t hit${p.where((m) => m.totalProtein >= t * 0.95).length} day${day.reduce(min).toStringAsFixed(2)}/${(day.reduce((a, b) => a + b) / 20).toStringAsFixed(2)} k${kc.reduce(min).toStringAsFixed(2)}-${kc.reduce(max).toStringAsFixed(2)}');
+          }
+          print('N3 $pref $kcal/$prot ${s.name} $slot | ${out.join(' | ')}');
+        }
+      }
+    }
+  });
+}
+--- curated_diet_plan_generator.dart
++++ curated_diet_plan_generator.dart
+@@ -301,6 +301,8 @@
+   static const int _usualSampleFactor = 3;
+   static const List<double> _usualChances = [1.0, 0.6, 0.3];
+   static const double _usualWeight = 0.3;
++  static String? focus;
++  static double focusWeight = 0;
+ 
+   /// How many generate() calls fell back to the legacy generator (test seam;
+   /// the archetype matrix asserts it stays 0).
+@@ -429,7 +431,7 @@
+     final samples = _samples *
+         (needs.isNotEmpty
+             ? _needSampleFactor
+-            : usual.isNotEmpty
++            : usual.isNotEmpty || focus != null
+                 ? _usualSampleFactor
+                 : 1);
+     for (var i = 0; i < samples; i++) {
+@@ -438,6 +440,11 @@
+       if (day == null) continue;
+       var score = _dayScore(day, inputs);
+       if (usual.isNotEmpty) score += _usualWeight * (1 - _shareOf(day, usual));
++      if (focus != null) {
++        final s = day.firstWhere((x) => x.template.slotKey == focus);
++        final t = inputs.proteinTarget * s.template.share;
++        score += focusWeight * max(0.0, t - s.protein) / t;
++      }
+       if (score < bestScore) {
+         bestScore = score;
+         best = day;
+
+// ===== third run (with the usual foods) =====
+@Timeout(Duration(minutes: 20))
+library;
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/constants/diet_strategies.dart';
+import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_generator.dart';
+import 'package:icanbefitter/features/nutrition/services/diet_plan_catalog.dart';
+import 'package:icanbefitter/features/nutrition/services/diet_plan_generator.dart';
+import 'package:icanbefitter/features/nutrition/services/usual_foods.dart';
+import 'package:icanbefitter/shared/repositories/food_repository.dart';
+class _Repo implements FoodRepository {
+  _Repo(this._byId);
+  final Map<String, Map<String, dynamic>> _byId;
+  @override
+  Map<String, dynamic>? getById(String id) => _byId[id];
+  @override
+  List<Map<String, dynamic>> getAll() => _byId.values.toList();
+  @override
+  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+void main() {
+  test('m', () {
+    final byId = {for (final r in (jsonDecode(File('assets/data/food_database.json').readAsStringSync()) as List).cast<Map<String, dynamic>>()) r['id'] as String: r};
+    final gen = CuratedDietPlanGenerator.forTest(_Repo(byId));
+    final cat = {for (final e in kDietPlanCatalog) e.foodId: byId[e.foodId]!['name'] as String};
+    for (final (name, pref, kcal, prot, foods) in [
+      ('south veg', 'veg', 2000, 120, ['idli', 'dosa', 'sambar', 'rice', 'curd', 'banana', 'coffee', 'dal', 'poha']),
+      ('roti sabzi', 'veg', 2000, 110, ['roti', 'aloo gobi', 'bhindi masala', 'curd', 'milk']),
+      ('vegan', 'vegan', 1800, 110, ['roti', 'dal', 'rice', 'bhindi', 'banana', 'peanuts', 'soya chunks']),
+      ('three staples', 'non_veg', 2200, 130, ['rice', 'dal', 'roti']),
+      ('eggetarian', 'eggetarian', 2000, 130, ['eggs', 'roti', 'dal', 'curd', 'banana']),
+      ('cut female veg', 'veg', 1500, 110, ['roti', 'dal', 'paneer', 'curd', 'apple', 'chai', 'poha', 'aloo gobi']),
+    ]) {
+      final ids = {for (final f in foods) ...usualCatalogFoods(f, cat)};
+      for (final (s, c) in [(DietStrategy.balanced, 0.0), (DietStrategy.lowCarb, 100.0)]) {
+        for (final slot in ['breakfast', 'dinner']) {
+          final out = <String>[];
+          for (final (w, usual) in [(null, <String>{}), (null, ids), (1.0, <String>{}), (1.0, ids), (2.0, ids)]) {
+            CuratedDietPlanGenerator.focus = w == null ? null : slot; CuratedDietPlanGenerator.focusWeight = w ?? 0;
+            final days = [for (var i = 0; i < 20; i++) gen.generate(DietPlanInputs(calorieTarget: kcal, proteinTarget: prot, dietPreference: pref, seed: 20260000 + i * 7919, strategy: s, carbTarget: c, usualFoods: usual))];
+            final p = [for (final d in days) d.firstWhere((m) => m.slotKey == slot)];
+            final t = p.first.targetProtein;
+            final day = [for (final d in days) d.fold(0, (a, m) => a + m.totalProtein) / prot];
+            final kc = [for (final d in days) d.fold(0, (a, m) => a + m.totalCalories) / kcal];
+            final items = [for (final d in days) for (final m in d) ...m.items];
+            final sh = items.where((f) => ids.contains(f.foodId)).length / items.length;
+            out.add('${usual.isEmpty ? '' : 'U '}w${w ?? '-'} min${p.map((m) => m.totalProtein).reduce(min)} mean${(p.fold(0, (a, m) => a + m.totalProtein) / 20).round()}/$t hit${p.where((m) => m.totalProtein >= t * 0.95).length} usual${(sh * 100).round()} day${day.reduce(min).toStringAsFixed(2)}/${(day.reduce((a, b) => a + b) / 20).toStringAsFixed(2)} k${kc.reduce(min).toStringAsFixed(2)}-${kc.reduce(max).toStringAsFixed(2)}');
+          }
+          print('N3 $name ${s.name} $slot | ${out.join(' | ')}');
+        }
+      }
+    }
+  });
+}
+
+// ===== fourth run; the fifth is the same with `for (final w in [2.0])` =====
+@Timeout(Duration(minutes: 20))
+library;
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/constants/diet_strategies.dart';
+import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_generator.dart';
+import 'package:icanbefitter/features/nutrition/services/diet_plan_catalog.dart';
+import 'package:icanbefitter/features/nutrition/services/diet_plan_generator.dart';
+import 'package:icanbefitter/features/nutrition/services/usual_foods.dart';
+import 'package:icanbefitter/shared/repositories/food_repository.dart';
+class _Repo implements FoodRepository {
+  _Repo(this._byId);
+  final Map<String, Map<String, dynamic>> _byId;
+  @override
+  Map<String, dynamic>? getById(String id) => _byId[id];
+  @override
+  List<Map<String, dynamic>> getAll() => _byId.values.toList();
+  @override
+  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+void main() {
+  test('m', () {
+    final byId = {for (final r in (jsonDecode(File('assets/data/food_database.json').readAsStringSync()) as List).cast<Map<String, dynamic>>()) r['id'] as String: r};
+    final gen = CuratedDietPlanGenerator.forTest(_Repo(byId));
+    for (final (pref, kcal, prot) in [('non_veg', 2000, 130), ('non_veg', 2400, 170), ('non_veg', 1500, 130), ('pescatarian', 2000, 130), ('eggetarian', 2000, 130), ('veg', 2000, 110), ('veg', 1500, 110), ('veg', 2400, 150), ('vegan', 1800, 110), ('vegan', 2400, 140)]) {
+      for (final (s, c) in [(DietStrategy.balanced, 0.0), (DietStrategy.lowCarb, 100.0), (DietStrategy.keto, 30.0)]) {
+        if (pref == 'vegan' && s == DietStrategy.keto) continue;
+        for (final slot in ['breakfast', 'lunch', 'dinner']) {
+          final out = <String>[];
+          for (final w in [null, 1.0]) {
+            CuratedDietPlanGenerator.focus = w == null ? null : slot; CuratedDietPlanGenerator.focusWeight = w ?? 0;
+            final days = [for (var i = 0; i < 20; i++) gen.generate(DietPlanInputs(calorieTarget: kcal, proteinTarget: prot, dietPreference: pref, seed: 20270000 + i * 7919, strategy: s, carbTarget: c))];
+            final p = [for (final d in days) d.firstWhere((m) => m.slotKey == slot)];
+            final t = p.first.targetProtein;
+            final day = [for (final d in days) d.fold(0, (a, m) => a + m.totalProtein) / prot];
+            final kc = [for (final d in days) d.fold(0, (a, m) => a + m.totalCalories) / kcal];
+            out.add('${w == null ? 'today' : 'new'} min${p.map((m) => m.totalProtein).reduce(min)} mean${(p.fold(0, (a, m) => a + m.totalProtein) / 20).round()}/$t hit${p.where((m) => m.totalProtein >= t * 0.95).length} under60 ${p.where((m) => m.totalProtein < t * 0.6).length} day${day.reduce(min).toStringAsFixed(2)}/${(day.reduce((a, b) => a + b) / 20).toStringAsFixed(2)} k${kc.reduce(min).toStringAsFixed(2)}-${kc.reduce(max).toStringAsFixed(2)}');
+          }
+          print('N3 $pref $kcal/$prot ${s.name} $slot | ${out.join(' | ')}');
+        }
+      }
+    }
+  });
+}
