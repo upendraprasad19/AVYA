@@ -58,8 +58,8 @@ class HiveUserSession {
   @visibleForTesting
   static Future<void> Function(String root)? debugTeardownStepHookForTests;
 
-  /// Test-only: awaited INSIDE the per-box try of [_closeAllLocked], before
-  /// the close, so a test can make one close throw (a VM cannot make a real
+  /// Test-only: awaited INSIDE the per-box try of [_closeAllLocked] and of the
+  /// native [deleteAllFilesForCurrentUser], before the close, so a test can make one close throw (a VM cannot make a real
   /// `Box.close()` throw: closing a closed Hive box is a no-op).
   @visibleForTesting
   static Future<void> Function(String boxName)? debugCloseBoxForTests;
@@ -637,6 +637,7 @@ class HiveUserSession {
 
   static Future<void> _deleteAllFilesForCurrentUserLocked(
       bool Function()? stillCurrent) async {
+    _wipeFailures.clear();
     if (_currentOwnerFullId == null) return;
     _refreshHardeningSwitch();
     if (stillCurrent != null && !_hardeningOff) {
@@ -655,7 +656,6 @@ class HiveUserSession {
     }
     final id = _currentOwnerFullId!;
     final wipeInPlace = _isWeb;
-    _wipeFailures.clear();
     // OI-526 gap 1: clear the owner, the hash and the listenable BEFORE the
     // first close, and mark the wipe, so no reader sees "owner set, box gone"
     // (Box not found; the token-guarded providers only flip to '<anon>' when
@@ -681,6 +681,7 @@ class HiveUserSession {
           continue;
         }
         try {
+          await debugCloseBoxForTests?.call(boxName);
           if (Hive.isBoxOpen(boxName)) {
             await Hive.box(boxName).close();
           }

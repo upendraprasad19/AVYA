@@ -56,30 +56,34 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
         onResume: () => unawaited(RestoreHealth.instance.onResumed()));
     RazorpayService.navigatorKey = AppRouter.navigatorKey;
     // OI-763: the account was deleted on another phone.
-    DeletedAccountWatch.onGone = (uid) => leaveDeletedAccount(
-          uid,
-          signedInNow: () => SupabaseService.instance.currentUser?.id,
-          signOut: () async {
-            try {
-              final outcome =
-                  await ref.read(authNotifierProvider.notifier).signOut();
-              return outcome;
-            } catch (e, st) {
-              unawaited(ErrorTelemetry.recordNonFatal(e, st,
-                  reason: 'leave_deleted_account_sign_out'));
-              // As Profile's sign-out: it may have thrown before the release.
-              // Not under somebody who signed in meanwhile.
-              if (SupabaseService.instance.currentUser == null) {
-                await releaseDeviceSessionIdentity();
-              }
-              return SignOutOutcome.unrecovered;
+    DeletedAccountWatch.onGone = (uid) async {
+      await leaveDeletedAccount(
+        uid,
+        signedInNow: () => SupabaseService.instance.currentUser?.id,
+        signOut: () async {
+          try {
+            final outcome =
+                await ref.read(authNotifierProvider.notifier).signOut();
+            return outcome;
+          } catch (e, st) {
+            unawaited(ErrorTelemetry.recordNonFatal(e, st,
+                reason: 'leave_deleted_account_sign_out'));
+            // As Profile's sign-out: it may have thrown before the release.
+            // Not under somebody who signed in meanwhile.
+            if (SupabaseService.instance.currentUser == null) {
+              await releaseDeviceSessionIdentity();
             }
-          },
-          showSignIn: () => AppRouter.router.go('/sign-in'),
-          say: (outcome, {required cleared}) => showDeletedAccountNotice(
-              AppRouter.navigatorKey.currentContext, outcome,
-              cleared: cleared),
-        );
+            return SignOutOutcome.unrecovered;
+          }
+        },
+        showSignIn: () => AppRouter.router.go('/sign-in'),
+        say: (outcome, {required cleared}) => showDeletedAccountNotice(
+            AppRouter.navigatorKey.currentContext, outcome,
+            cleared: cleared),
+      );
+      // The page reloads next: leave time to read why.
+      if (kIsWeb) await Future<void>.delayed(const Duration(seconds: 4));
+    };
     // APK Test #12.2 — invalidate subscription-related providers
     // whenever SubscriptionService writes new state to Hive. Without
     // this, `refreshFromSupabase` (fire-and-forget on splash) would

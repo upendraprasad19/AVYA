@@ -2847,7 +2847,7 @@ concepts:
           it is prose, per CLAUDE.md §0's own warning about exactly this
           class of count.
       - file: lib/app.dart
-        line_range: 45-143
+        line_range: 45-147
         method: ICanBeFitterApp init / dispose (registers + tears down observer)
         semantic: pass-through
         fields_read: []
@@ -10289,7 +10289,7 @@ concepts:
           _reportSyncFailure(opType, error). Never call
           ErrorTelemetry.recordNonFatal directly from sync methods.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 252-750
+        line_range: 252-751
         method: HiveUserSession lifecycle events (open/close/delete)
         semantic: pass-through
         fields_read: []
@@ -10377,7 +10377,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/app.dart
-        line_range: 153-220
+        line_range: 157-224
         method: ErrorWidget.builder (release crash capture)
         semantic: pass-through
         fields_read: []
@@ -10428,7 +10428,7 @@ concepts:
         method: deleteAll
         notes: delegates to Hive box.deleteAll; wrapped for auto-open guard
       - file: lib/core/services/hive_user_session.dart
-        line_range: 616-750
+        line_range: 616-751
         method: deleteAllFilesForCurrentUser
         notes: |
           Removes the current user's per-user box data at sign-out and from the
@@ -10492,7 +10492,7 @@ concepts:
           on auth transitions. Logout sets logout_in_progress flag in
           shared configBox before tearing down.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 252-750
+        line_range: 252-751
         method: openForUser / closeAll lifecycle
         semantic: pass-through
         fields_read: []
@@ -10583,7 +10583,7 @@ concepts:
         fields_read: []
         notes: stillCurrent is asked before EACH box; false skips it, never a failure.
       - file: lib/core/services/hive_user_session.dart
-        line_range: 616-709
+        line_range: 616-710
         method: deleteAllFilesForCurrentUser
         semantic: pass-through
         fields_read: []
@@ -12262,8 +12262,8 @@ concepts:
       - file: lib/app.dart
         method: _AppState.initState (install) / dispose (release)
         notes: |
-          Installs all three callbacks at :86/:100/:117 and now releases all three
-          at :131-136. The set and the clear must stay symmetric — a second
+          Installs its callbacks one after the other in initState and releases
+          every one of them in dispose. The set and the clear must stay symmetric — a second
           derived assertion pins that within app.dart, independently of the
           sign-out path, so either half regressing fails on its own.
     reader_manifest_complete: true
@@ -12764,7 +12764,7 @@ concepts:
     readers:
       - { file: lib/core/services/hive_user_session.dart, line: 401, method: "_openForUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Fires after static owner fields + listenable flip to the new user." }
       - { file: lib/core/services/hive_user_session.dart, line: 613, method: "_closeAllLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Reached from openForUser on a user switch; closeAll has no caller in lib/." }
-      - { file: lib/core/services/hive_user_session.dart, line: 708, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
+      - { file: lib/core/services/hive_user_session.dart, line: 709, method: "_deleteAllFilesForCurrentUserLocked → SingletonLifecycleRegistry.notifyUserChanged()", semantic: pass-through, fields_read: [registered callback table], notes: "Sign-out, and the ownership handler in main.dart (account deletion does not call this)." }
     hive:
       box: in_memory_only
       key_prefix: ""
@@ -19567,14 +19567,14 @@ concepts:
       the account is there takes it away. clearAllData clears it with the box.
     writers:
       - file: lib/features/profile/screens/delete_account_screen.dart
-        line_range: 118-146
-        method: _onConfirmDelete (remember before the request, forget when accountStillThere)
+        line_range: 115-130
+        method: _onConfirmDelete (remember before the request, forget when runAccountDeletion hears that the account is there)
       - file: lib/core/services/deleted_account_watch.dart
-        line_range: 95-123
+        line_range: 99-128
         method: DeletedAccountWatch.attach / _look (forget at a renewed session, or an answer that the account is there)
     readers:
       - file: lib/core/services/deleted_account_watch.dart
-        line_range: 116-127
+        line_range: 121-132
         method: _look (DeletedAccountWatch)
         semantic: flag-check
         fields_read: [account_deletion_asked_by]

@@ -21,12 +21,14 @@ Somebody deletes their account on their phone. Their tablet, still signed in, go
 
 1. `DeletedAccountWatch` listens to the sign-in library. After a refused renewal it asks the service whose the last token is. Only `user_not_found` clears the phone. Every other answer, and none, changes nothing: what is on the phone and not sent yet stays. (The files of progress photos go at every end of a session, as before; they are copies of what the cloud holds.)
 2. Clearing is the app's own sign-out (`leaveDeletedAccount`). The sign-in screen comes first, then the data goes, and when it is gone a line says "This account was deleted. Its data has been cleared from this device." When the sign-out did not finish, or a box could not be wiped, it says that some data may still be on the device and how to remove it. Somebody who signed in meanwhile is left alone.
-3. The delete screen notes who asked for the deletion (`account_deletion_asked_by`), after the session was found good and before the request. The service is asked all the same. While the note stands, the answer that the token has run out (`bad_jwt`: nobody can look) is enough; a busy service, too many questions or a page that is not the service is not. An answer that the account is there, or a renewed session, takes the note away.
-4. On the web the page reloads only when this is done, or after 40 seconds.
+3. The delete screen notes who asked for the deletion (`account_deletion_asked_by`), after the session was found good and before the request. The service is asked all the same. While the note stands, the answer that the token has run out (`bad_jwt`: nobody can look) is enough; a busy service, too many questions or a page that is not the service is not. An answer that the account is there, from the server or from the sign-in service, or a renewed session, takes the note away. While the delete screen waits for its answer the watch stands back: that course asks and clears by itself, with the last token when the session was dropped meanwhile.
+4. On the web the page reloads only when this is done and the line could be read (four seconds), or after 40 seconds.
 5. Off switch: `migrationBox['disable_deleted_account_watch']` (a sign-out empties `configBox`), read again before the clearing.
 
 ## 4. What stays
 
+- A phone whose deletion got no answer at all (no network, and the sign-in service silent too), that is then closed for more than an hour and whose session was ended elsewhere meanwhile, is cleared although the account may live: its owner had asked for that, and nobody can be asked any more.
+- What could not be emptied in the two shared boxes (`configBox`, `syncBox`) is reported and not told: they hold settings, not the user's records.
 - A second phone that was closed the whole time and is opened after its token ran out (an hour) cannot know why it was refused. It shows the sign-in screen as today; its files stay until the app is removed. Nobody can sign in to them any more.
 - Until its token runs out (at most an hour) a second phone in use looks as before.
 - A session that merely ended: as today.

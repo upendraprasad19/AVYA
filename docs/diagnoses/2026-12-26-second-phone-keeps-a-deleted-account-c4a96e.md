@@ -10,11 +10,11 @@ symptom: >
 concept: account_deletion_asked_by
 sot_registry_entry: account_deletion_asked_by
 writers:
-  - { file: lib/features/profile/screens/delete_account_screen.dart, method: "_onConfirmDelete (DeletionAsked.remember / forget)", line: 118 }
-  - { file: lib/core/services/deleted_account_watch.dart, method: "DeletedAccountWatch.attach (forget at a renewed session)", line: 75 }
+  - { file: lib/features/profile/screens/delete_account_screen.dart, method: "_onConfirmDelete (DeletionAsked.remember; forget through stillThere)", line: 121 }
+  - { file: lib/core/services/deleted_account_watch.dart, method: "DeletedAccountWatch.attach (forget at a renewed session)", line: 100 }
 readers:
-  - { file: lib/core/services/deleted_account_watch.dart, method_or_widget: "DeletedAccountWatch._look", line: 109 }
-  - { file: lib/features/auth/services/leave_deleted_account.dart, method_or_widget: "leaveDeletedAccount", line: 11 }
+  - { file: lib/core/services/deleted_account_watch.dart, method_or_widget: "DeletedAccountWatch._look", line: 121 }
+  - { file: lib/features/auth/services/leave_deleted_account.dart, method_or_widget: "leaveDeletedAccount", line: 16 }
 hive_key_prefix: "configBox account_deletion_asked_by, disable_deleted_account_watch"
 hive_key_formula: "fixed keys; the value is the user id"
 sync_methods: []
@@ -80,3 +80,20 @@ Seventeen breaks on a copy; without a break the two test files are green (40 tes
 | the own sign-out not looked at | 1 |
 | the identity let go under a new user | 1 |
 
+Thirteen more after the second review (three test files, 83 tests; all green without a break):
+
+| Broken | Tests red |
+|---|---|
+| asked with the token of the sign-in | 1 |
+| a renewal forgets whoever asked | 1 |
+| a switch that cannot be read is off | 1 |
+| the watch runs beside the own deletion | 1 |
+| who signed in is not asked again after the opening | 1 |
+| cleared although the user is still open | 1 |
+| a file that cannot be deleted is not noted | 1 |
+| the leftovers of an earlier wipe stay when nobody is open | 1 |
+| always said to be cleared | 1 |
+| no time to read on the web | 1 |
+| the note stays when the sign-in service knows the user | 1 |
+| the note stays when the server refused | 1 |
+| asked without the last token | 1 |

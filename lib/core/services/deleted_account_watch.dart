@@ -57,6 +57,10 @@ class DeletedAccountWatch {
   /// Clears the phone and shows the sign-in screen. Set by `app.dart`.
   static Future<void> Function(String uid)? onGone;
 
+  /// While the delete screen of this phone waits for its answer: it asks who is
+  /// there itself, and clears the phone itself.
+  static bool ownDeletionRunning = false;
+
   /// Ends when every refused session has been looked at, and the phone cleared
   /// if it had to be, or after [settledAtMost]. The web build reloads its page
   /// only after it.
@@ -102,6 +106,7 @@ class DeletedAccountWatch {
         last = null;
         if (state.signOutReason != SignOutReason.sessionExpired ||
             ownSignOutRunning() ||
+            ownDeletionRunning ||
             !enabled) {
           return;
         }

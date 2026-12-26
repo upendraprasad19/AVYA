@@ -3,9 +3,9 @@ branch: second-phone-sign-out
 date: 2026-12-26
 plan: docs/plans/second-phone-sign-out.md
 blast_radius: account
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
-verdict: in_review
+verdict: converged
 ---
 
 # Plan-review record: a second phone clears itself after the account was deleted
@@ -24,3 +24,17 @@ verdict: in_review
 | P2-6: the issue said more than the change does | true: the limit of an hour stands in OI-763 |
 | P3-7: the web page could wait for ever; a failing reload was no longer reported | true: 40 seconds at most, every look is waited for, the failure is reported |
 | P3-8: the release of the push identity under a new user; stale cites; the photo files; a dialog left over the sign-in screen | the first three corrected (the photo files stand in the plan). A dialog belongs to the page under it and goes with it when the router replaces that page |
+
+**Round 2** (context-blind, at 8a11bd0f1; 0 P0, 0 P1, 4 P2, 5 P3; needs changes). Seven breaks of its own stayed green.
+
+| Finding | Answer |
+|---|---|
+| P2-1: an answer that the account is there, given to the delete screen, did not take the note away, so a phone paused later could be cleared although the account lives | true. `runAccountDeletion` says it (`stillThere`), whoever of the two gave the answer; two cases. What is left stands in the plan, section 4 |
+| P2-2: the second question who is signed in had no test | true: somebody who signs in while the old boxes are opened is left alone, tested |
+| P2-3: `cleared:` in `app.dart` could be a constant | true: pinned with the rest of `say` |
+| P2-4: five claims without an assertion | true: the token of the last renewal, a file that cannot be deleted, a user who is still open, the note of somebody else, a switch that cannot be read; each break is red now |
+| P3-5: on the web the page reloaded before the line could be read | true: four seconds more |
+| P3-6: the watch could clear beside the delete screen's own course | true: it stands back while that screen waits (`ownDeletionRunning`); the screen asks with the last token, so a session dropped meanwhile changes nothing for it |
+| P3-7: "cleared" says nothing of the two shared boxes; the leftovers of an earlier wipe could stay | the second corrected. The first stands in the plan: they hold settings, and a failure is reported |
+| P3-8: the switch has no writer in the app | as every switch of this kind: set by hand on a test phone |
+| P3-9: stale cites, and the phone that asked does know | corrected |

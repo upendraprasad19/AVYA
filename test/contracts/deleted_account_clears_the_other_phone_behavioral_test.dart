@@ -60,9 +60,9 @@ void main() {
   late http.Response Function() renewal;
   late http.Response Function() whoAmI;
 
-  http.Response session([String user = _a]) => http.Response(
+  http.Response session([String user = _a, String token = 'token']) => http.Response(
       jsonEncode({
-        'access_token': 'token-of-$user',
+        'access_token': '$token-of-$user',
         'token_type': 'bearer',
         'expires_in': 3600,
         'refresh_token': 'renew-$user',
@@ -163,6 +163,32 @@ void main() {
       });
     }
 
+    test('asked with the token of the last renewal, not of the sign-in', () async {
+      renewal = () => session(_a, 'renewed');
+      await renew();
+      expect(askedWith, isEmpty);
+      renewal = () => _refused('refresh_token_not_found', 400);
+      await renew();
+      expect(askedWith, ['Bearer renewed-of-$_a']);
+      expect(gone, [_a]);
+    });
+
+    test('while this phone deletes the account itself nobody is asked', () async {
+      DeletedAccountWatch.ownDeletionRunning = true;
+      addTearDown(() => DeletedAccountWatch.ownDeletionRunning = false);
+      await renew();
+      expect(client.auth.currentSession, isNull);
+      expect(askedWith, isEmpty);
+      expect(gone, isEmpty);
+    });
+
+    test('a switch that cannot be read is on', () async {
+      await HiveService.instance.migrationBox.close();
+      expect(DeletedAccountWatch.enabled, isTrue);
+      await renew();
+      expect(gone, [_a]);
+    });
+
     test('a renewal that finds the service down asks nobody', () async {
       renewal = () => http.Response('busy', 503);
       await renew();
@@ -258,6 +284,13 @@ void main() {
       expect(gone, isEmpty);
     });
 
+    test('a renewed session says nothing about somebody else who asked', () async {
+      await DeletionAsked.remember(_b);
+      renewal = session;
+      await renew();
+      expect(DeletionAsked.uid, _b);
+    });
+
     test('a session that was renewed after it: the account is there', () async {
       await DeletionAsked.remember(_a);
       renewal = session;
@@ -346,6 +379,47 @@ void main() {
       await fill(_b);
       await HiveUserSession.deleteAllFilesForCurrentUser();
       expect(HiveUserSession.lastWipeFailures, isEmpty);
+    });
+
+    test('a file that cannot be deleted: the phone does not say it is clear',
+        () async {
+      await fill(_a);
+      final stuck = HiveUserSession.namespacedBoxName(_roots.last, _a);
+      HiveUserSession.debugCloseBoxForTests = (name) async {
+        if (name == stuck) throw StateError('no');
+      };
+      addTearDown(() => HiveUserSession.debugCloseBoxForTests = null);
+      wire();
+      await renew();
+      expect(steps.last, 'completed, data left');
+      expect(HiveUserSession.lastWipeFailures, {_roots.last});
+
+      // A wipe that finds nobody open has nothing left over either.
+      await HiveUserSession.deleteAllFilesForCurrentUser();
+      expect(HiveUserSession.lastWipeFailures, isEmpty);
+    });
+
+    test('a sign-out that left the user open does not say it is clear', () async {
+      final heard = <bool>[];
+      await leaveDeletedAccount(_a,
+          signedInNow: () => null,
+          signOut: () async => SignOutOutcome.completed,
+          showSignIn: () {},
+          say: (outcome, {required cleared}) => heard.add(cleared));
+      expect(HiveUserSession.currentOwnerFullId, _a);
+      expect(heard, [false]);
+    });
+
+    test('somebody signs in while the old boxes are opened: nothing is cleared',
+        () async {
+      await fill(_a);
+      await HiveUserSession.closeAll();
+      final signedIn = <String?>[null, _b];
+      wire(signedInNow: () => signedIn.removeAt(0));
+      await renew();
+      expect(signedIn, isEmpty, reason: 'asked before and after the opening');
+      expect(steps, isEmpty);
+      expect(file(_roots.first, _a).existsSync(), isTrue);
     });
 
     test('a sign-out that ended another way is said as it was', () async {
@@ -497,7 +571,7 @@ void main() {
             'ownSignOutRunning: () => AuthNotifier.signOutInProgress, '
             'askWhoIAm: auth.getUser,'));
     final app = flat('lib/app.dart');
-    expect(app, contains('DeletedAccountWatch.onGone = (uid) =>'));
+    expect(app, contains('DeletedAccountWatch.onGone = (uid) async {'));
     expect(app, contains('DeletedAccountWatch.onGone = null;'));
     expect(
         app,
@@ -511,5 +585,10 @@ void main() {
         contains('if (SupabaseService.instance.currentUser == null) { '
             'await releaseDeviceSessionIdentity(); }'));
     expect(app, contains("showSignIn: () => AppRouter.router.go('/sign-in'),"));
+    expect(
+        app,
+        contains('say: (outcome, {required cleared}) => showDeletedAccountNotice( '
+            'AppRouter.navigatorKey.currentContext, outcome, cleared: cleared), ); '
+            'if (kIsWeb) await Future<void>.delayed(const Duration(seconds: 4)); };'));
   });
 }

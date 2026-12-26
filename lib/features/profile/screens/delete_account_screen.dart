@@ -110,16 +110,23 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
     // Taken now: after the sign-out the router may have left this screen.
     final messenger = ScaffoldMessenger.of(context);
+    // What a session refused meanwhile means is found out below (OI-763).
+    DeletedAccountWatch.ownDeletionRunning = true;
+    String? asked;
     final code = await runAccountDeletion(
       askServer: () async {
         // Remembered only while the session is good: one that is refused before
         // the request says nothing about a deletion (OI-763).
-        if (await SupabaseService.instance.ensureFreshToken() != null) {
-          await DeletionAsked.remember(userId);
-        }
+        asked = await SupabaseService.instance.ensureFreshToken();
+        if (asked != null) await DeletionAsked.remember(userId);
         return invokeDeleteFunction(token);
       },
-      askWhoIAm: () => SupabaseService.instance.client.auth.getUser(),
+      // A session that was dropped meanwhile leaves its last token.
+      askWhoIAm: () {
+        final auth = SupabaseService.instance.client.auth;
+        return auth.getUser(auth.currentSession?.accessToken ?? asked);
+      },
+      stillThere: DeletionAsked.forget,
       release: [
         () async => SyncService.instance.cancelDelayedPushes(),
         // OI-51 round 1: account DELETION is the sharpest case of the scenario
@@ -143,7 +150,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       report: (e, st, reason) =>
           unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: reason)),
     );
-    if (accountStillThere(code)) await DeletionAsked.forget();
+    DeletedAccountWatch.ownDeletionRunning = false;
     if (mounted) {
       if (code == null || code == 'cleanup') {
         context.go('/sign-in');

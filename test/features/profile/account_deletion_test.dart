@@ -37,6 +37,7 @@ void main() {
         ran.add('who');
         if (whoAmI != null) throw whoAmI;
       },
+      stillThere: () async => ran.add('still there'),
       release: [() => step('pushes'), () => step('identity')],
       clearDevice: () => step('clear'),
       leave: [() => step('sign out')],
@@ -63,6 +64,7 @@ void main() {
       runAccountDeletion(
         askServer: () async => {'success': true},
         askWhoIAm: () async {},
+        stillThere: () async {},
         release: [() => Completer<void>().future, () async => ran.add('identity')],
         clearDevice: () async => ran.add('clear'),
         leave: [() async => ran.add('sign out')],
@@ -80,7 +82,7 @@ void main() {
   test('refused: nothing on the device is touched, and it is reported', () async {
     final e = answer(500, {'error': 'auth_delete_failed'});
     expect(await run(e), 'refused');
-    expect(ran, ['who']);
+    expect(ran, ['who', 'still there']);
     expect(reports, [('delete_account_failed', e)]);
     // An error named in a body that came with a 200 is one too.
     reports.clear();
@@ -94,7 +96,7 @@ void main() {
       expect(deletionSettledByUser, contains(await run(e)), reason: '$e');
     }
     expect(reports, isEmpty);
-    expect(ran.toSet(), {'who'});
+    expect(ran.toSet(), {'who', 'still there'});
   });
 
   test('no answer, or a 401, and the sign-in service knows no such user: it went through', () async {
@@ -118,13 +120,23 @@ void main() {
     }
   });
 
+  test('the note of who asked goes when somebody says that the account is there', () async {
+    // No answer of the server, but the sign-in service knows the user.
+    expect(await run(TimeoutException('x')), 'generic');
+    expect(ran, ['who', 'still there']);
+    // The server refused; the sign-in service says nothing.
+    ran.clear();
+    expect(await run(answer(429), whoAmI: TimeoutException('x')), 'rate_limited');
+    expect(ran, ['who', 'still there']);
+  });
+
   testWidgets('the sign-in service that never answers is waited for ten seconds', (tester) async {
-    bool? gone;
-    unawaited(accountIsGone(() => Completer<void>().future).then((v) => gone = v));
+    AccountAnswer? answer;
+    unawaited(askForAccount(() => Completer<void>().future).then((v) => answer = v));
     await tester.pump(const Duration(seconds: 9));
-    expect(gone, isNull);
+    expect(answer, isNull);
     await tester.pump(const Duration(seconds: 2));
-    expect(gone, isFalse);
+    expect(answer, AccountAnswer.unknown);
   });
 
   test('gone, but a step on the device fails: the others run, and the user hears only of what is left', () async {

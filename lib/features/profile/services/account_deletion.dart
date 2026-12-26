@@ -104,15 +104,11 @@ Future<AccountAnswer> askForAccount(Future<void> Function() askWhoIAm) async {
   }
 }
 
-/// Whether the sign-in service says that the signed-in user does not exist any
-/// more. Everything else, no answer included, is a no.
-Future<bool> accountIsGone(Future<void> Function() askWhoIAm) async =>
-    await askForAccount(askWhoIAm) == AccountAnswer.gone;
-
 /// Runs the deletion. Null: the account is gone and the device is clear.
 /// `cleanup`: the account is gone, [clearDevice] failed. Any other code: the
 /// account is still there, or nobody knows, and nothing on the device was
-/// touched. Never throws.
+/// touched. Never throws. [stillThere] hears that the account lives: the server
+/// or the sign-in service said so.
 ///
 /// Once the account is gone each step of [release], [clearDevice] and [leave]
 /// runs whatever happened to the one before: a sign-out that finds no network
@@ -124,6 +120,7 @@ Future<bool> accountIsGone(Future<void> Function() askWhoIAm) async =>
 Future<String?> runAccountDeletion({
   required Future<Map<String, dynamic>> Function() askServer,
   required Future<void> Function() askWhoIAm,
+  required Future<void> Function() stillThere,
   required List<Future<void> Function()> release,
   required Future<void> Function() clearDevice,
   required List<Future<void> Function()> leave,
@@ -135,7 +132,11 @@ Future<String?> runAccountDeletion({
     if (error != null && error != '') throw DeletionError('$error');
   } catch (e, st) {
     final code = deleteAccountErrorCode(e);
-    if (!await accountIsGone(askWhoIAm)) {
+    final answer = await askForAccount(askWhoIAm);
+    if (answer != AccountAnswer.gone) {
+      if (answer == AccountAnswer.there || accountStillThere(code)) {
+        await stillThere();
+      }
       if (!deletionSettledByUser.contains(code)) {
         report(e, st, 'delete_account_failed');
       }
