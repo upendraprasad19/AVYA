@@ -97,6 +97,8 @@ class PlanIntegrityReconciler {
   ///  - local `completed`       → KEEP local untouched (the logged session +
   ///                              status are authoritative; never demote to the
   ///                              frozen `planned` snapshot).
+  ///  - snapshot before the user joined, local a planned session of the plan
+  ///                            → take the snapshot wholesale (OI-769).
   ///  - otherwise (planned/rest)→ take the snapshot's content but keep the
   ///                              local live `status` / `completed_at`.
   static Map<String, dynamic> mergeScheduleEntry(
@@ -115,6 +117,15 @@ class PlanIntegrityReconciler {
       return _normalizeHybrid(Map<String, dynamic>.from(planJson));
     }
     if (existing == null) return _normalizeHybrid(Map<String, dynamic>.from(planJson));
+    // OI-769: a day before the user joined. A second phone writes the plan
+    // anew at the sign-in, without knowing that day, and has a session there
+    // (its own, never a template's or a swapped one); nobody missed it.
+    if (planJson['reason'] == 'pre_onboarding' &&
+        existing['workout_day_index'] is int &&
+        existing['status'] == 'planned' &&
+        existing['is_swapped'] != true) {
+      return Map<String, dynamic>.from(planJson);
+    }
     // If the local day ALREADY has its exercises, treat it as authoritative —
     // it may carry a local swap not yet synced into plan_json. Only FILL from
     // the snapshot when the local content was dropped (the restore-skip bug).

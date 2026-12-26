@@ -92,6 +92,19 @@ void main() {
       expect(WorkoutScheduleReadService.bucketPastRows(rows).length, 2);
     });
 
+    // OI-769: every plan begins on a Monday and has a row on it.
+    test('a workout on the weekend before the first plan does not begin the count', () {
+      final plan = [for (var i = 0; i < 28; i++) row(DateTime.utc(2026, 3, 2 + i).toIso8601String().substring(0, 10))];
+      final blocks = WorkoutScheduleReadService.bucketPastRows([row('2026-02-28'), ...plan]);
+      expect(blocks, hasLength(1));
+      expect(blocks.single.rows, hasLength(29), reason: 'the weekend stays in the list');
+    });
+
+    test('rows without that Monday are counted from the first one, as before', () {
+      final rows = [row('2026-03-04'), row('2026-03-11'), row('2026-04-01')];
+      expect(WorkoutScheduleReadService.bucketPastRows(rows), hasLength(2));
+    });
+
     test('empty → no blocks', () {
       expect(WorkoutScheduleReadService.bucketPastRows(const []), isEmpty);
     });

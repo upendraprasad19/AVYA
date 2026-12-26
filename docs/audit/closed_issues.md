@@ -9430,3 +9430,11 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Fix** (the choice): (a) an Edit Profile weight change also logs today's weigh-in through `WeightLogNotifier.logWeight` (one writer for both stores; recommended), and the health import patches the profile as the in-app logger does; or (b) keep two stores and stamp the profile weight with the day it was set, so a reader can order them. Either is a write-path change: diagnose doc, a writer-to-reader contract test, account tier.
 
 **Closed (2026-12-26).** Choice (a); the founder: "I'll leave that decision to you" (2026-12-26). Edit Profile logs a changed weight as today's weigh-in through `HealthWriteService.logWeight` (not through `WeightLogNotifier`: the Save recalculates the targets itself). The health import writes the profile as the app's weigh-in does. Found on the way: the import stored the last reading of seven days as TODAY's weigh-in, every day again; it goes under the day it was measured on now.
+
+## OI-769 — A new user's first week shows workouts missed before they joined
+
+- **Status**: CLOSED 2026-12-26 (branch `first-week`, diagnose `8e2f51`)
+- **Verified**: 2026-12-26, in a local web build with a new account made on a Saturday
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `first-week`
+- **What happened**: the first plan began on the Monday of the week of the sign-up, with ordinary workouts on the days before it. A sign-up on Saturday (three days a week) showed Monday, Wednesday and Friday in red as missed, Home said "Rest day! You have earned it!", and the first session a beginner did was in the plan's second, harder week.
+- **Fix**: the plan begins next Monday when no training day is left in the week; the days before the sign-up are "Joined later", neither workout nor miss; Home names the next session on a day without one.
