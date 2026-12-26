@@ -302,6 +302,11 @@ void main() {
     test('the switch, signed out, another user, before the restore: none',
         () async {
       expect(open(), isNotNull);
+      // Only a stored true: the value is all that stands before the card.
+      for (final v in [null, false, 'true', 1]) {
+        await HiveService.instance.configBox.put('enable_reminder_time', v);
+        expect(raised(), isNull, reason: '$v');
+      }
       await ReminderTimeFlag.debugSet(false);
       expect(raised(), isNull);
       await ReminderTimeFlag.debugSet(true);

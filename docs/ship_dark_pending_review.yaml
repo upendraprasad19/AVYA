@@ -167,26 +167,6 @@ pending:
       DELETION LIST: reminder_time_flag.dart, the dev-panel toggle, the clause in reminderTimeCandidateProvider, the
       OFF half of the test.
 
-  - flag: enable_coach_athlete_state
-    branch: as6-coach-reads-log
-    build_commit: null
-    build_date: 2026-12-24
-    flip_reviewed: false
-    flip_commit: null
-    note: >
-      BEFORE THE FLIP: the sentence of _shared/captains_log_prompt.ts that calls profile.tdee "the formula's estimate" is
-      corrected and deployed. Since docs/plans/flip-calorie-cards.md that number is the corrected burn after an accept.
-      AS6a, the coach reads four entries of the Captain's Log, plan docs/plans/athlete-state-as6a-coach-reads-log.md
-      (three plan reviews; B-pass before the merge). OFF (default): the chat request
-      is byte for byte the one of before (test/contracts/coach_captains_log_behavioral_test.dart). ORDER: after the deploy of ai-proxy with _shared/captains_log_prompt.ts (its own founder go; the
-      deploy alone changes no prompt). FLIP: its own commit with the full x2 review, bpass: accepted, the founder's go
-      and a live chat with a tester's account.
-      DELETION LIST: coach_athlete_state_flag.dart, the dev-panel toggle, the clause in coach_log_for_turn.dart, the OFF
-      half of the test.
-      AS6b-1 (same branch, plan docs/plans/athlete-state-as6b1-open-suggestion.md) hangs on this flag
-      alone since the suggestions were switched on: with it ON the coach also reads the suggestion of Home. After the
-      deploy of ai-proxy with openSuggestionAddendumFor.
-      AS6b-1b (plan docs/plans/athlete-state-as6b1b-card-under-reply.md) hangs on the same flag: the card under the reply.
 # ── HARD PRECONDITIONS for flipping enable_log_exercise_button ────────────
 # Founder 2-+-1 split, 2026-10-19. The flip-on commit needs all of these shown
 # closed in its own plan-review record:
@@ -238,6 +218,19 @@ resolved:
     note: >
       The flag, its file and its dev-panel button are deleted. N2, N5 and N6 are raised for whoever may get them; all
       cards together go 10 percent from the formula (kBurnProposalMaxPct), until the founder has seen the card on a phone.
+  # ── Captain's Log, the coach, FLIPPED by deletion (plan docs/plans/flip-coach-reads-log.md) ──
+  - flag: enable_coach_athlete_state
+    branch: flip-coach-reads-log
+    build_commit: 4067ed195
+    build_date: 2026-12-24
+    flip_reviewed: true
+    flip_commit: null
+    flip_review_record: docs/plan-reviews/flip-coach-reads-log.md
+    note: >
+      The flag, its file, its dev-panel button and the clause in coach_log_for_turn.dart are deleted: every chat turn
+      carries four entries of the Captain's Log and the suggestion of Home, and the card stands under the reply that
+      names it. After the deploy of ai-proxy. The two env switches of the server stay
+      (DISABLE_COACH_CAPTAINS_LOG_RULE, DISABLE_COACH_OPEN_SUGGESTION_RULE).
   # ── Captain's Log, the suggestions, FLIPPED by deletion (plan docs/plans/flip-suggestions.md) ──
   - flag: enable_proposals
     branch: flip-suggestions
