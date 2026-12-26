@@ -7671,16 +7671,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **The differences** (table in `docs/architecture/athlete-state.md`): the screen fallback (1) uses the stored `activity_level` as it is, where the recompute resolves it from `lifestyle_activity` + `days_per_week`; (2) assumes age 25 with no usable date of birth, where the recompute gives no result; (3) defaults the goal to `general_fitness`, where the recompute requires one; (4) passes body fat raw, where the recompute honours the `disable_bodyfat_calc` switch; (5) passes the target weight raw (no number differs: the formula uses it only above zero); (6) requires weight and height above zero, where the recompute requires only non-null (and then throws inside the formula on a NaN weight); (7) casts in a different order, so a different wrong-typed stored value throws. Onboarding: the preview defaults 75 kg / 175 cm / male / age 30, the save turns an absent number into 0 and defaults male / age 25 (the two are held equal to each other by `plan_screen_targets_match_completeOnboarding_test.dart`).
 - **Fix** (the choice): (a) make the screen fallback call the `derivation` policy, so a profile with no stored pack shows what a recompute would store (and shows the hard-coded fallback where the recompute gives no result); or (b) remove the fallback's recompute branch, so a missing pack always shows the hard-coded fallback until a real recompute stores one. Either way the characterisation fixture is re-recorded in the same commit and the changed cells are listed in its diagnose doc.
 
-## OI-713 — Two stores hold the current weight: an Edit Profile weight change logs no weigh-in, and a health-import weigh-in does not reach the profile
-
-- **Status**: OPEN
-- **Blocked on**: the founder: whether a weight changed in Edit Profile also saves today's weigh-in (recommended: yes). Not asked as a blocker: no landing waits for it
-- **Verified**: 2026-12-19 by reading the writers: the profile's `current_weight_kg` is written by onboarding, by Edit Profile (`edit_profile_screen.dart:2144`; the file calls no `logWeight` and writes no health-box row) and by every in-app weigh-in, which patches the raw value (`home_provider.dart:939`); the weigh-in list is written by onboarding, the in-app logger, the health import (`health_sync_service.dart:430`, no profile patch) and the restore. Live, read-only, same day: of 46 accounts with a weigh-in, 40 have exactly one weigh-in day (the onboarding one), so their later weight changes exist only as profile edits
-- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `as1b-weight-trend-forecast` (AS1b plan review #1, finding R5)
-- **Symptom**: after a weight edit in Edit Profile the Home chart, the Reports callout, the Journey card and the "reached" rule keep the older weigh-in, while Nutrition, MY TARGETS, the pace sheet and the calorie targets use the new profile weight. After a health-import weigh-in the reverse holds. Neither store dates its weight against the other, so no reader can tell which is newer.
-- **Why**: one fact in two stores (founder decision 25). The goal forecast had to add a rule for it: `forecastWeightKg` (`lib/features/profile/services/goal_forecast.dart`) takes the last weigh-in when it is at most 27 days old, else the profile weight; the cases it cannot order are recorded in `docs/architecture/athlete-state.md`.
-- **Fix** (the choice): (a) an Edit Profile weight change also logs today's weigh-in through `WeightLogNotifier.logWeight` (one writer for both stores; recommended), and the health import patches the profile as the in-app logger does; or (b) keep two stores and stamp the profile weight with the day it was set, so a reader can order them. Either is a write-path change: diagnose doc, a writer-to-reader contract test, account tier.
-
 ## OI-723 — Remove the unbatched telemetry path and the disable_telemetry_batching switch
 
 - **Status**: OPEN
@@ -7877,15 +7867,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
 - **Tier**: L (Edge Function, catastrophic path)
 
-## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log, and a second phone or an app killed midway keeps a session of nobody
+## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log
 
 - **Status**: OPEN
 - **Blocked on**: none
 - **Verified**: 2026-12-26, by reading the function, the two tables' writers and the delete screen
 - **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `delete-account-refusal-heard`
 - **Found**: the two deep reviews of `docs/plans/delete-account-refusal-heard.md`
-- **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) An app that is killed between the server's answer and the clearing of the phone, and a second phone of the same account, keep a session of a user who no longer exists: `user_not_found` is understood in the delete screen only.
-- **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch. (2) Understand `user_not_found` where the app refreshes its token: clear the device and sign out. Read on 2026-12-26: the sign-in library (gotrue 2.27.1, `_doRefresh`) already drops a session whose refresh is refused for good and says `signedOut`; left are the move to the sign-in screen at that moment (nothing listens, `c8f1d3`) and the local data, which stays until the next sign-in.
+- **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) DONE 2026-12-26 (branch `second-phone-sign-out`, diagnose `c4a96e`): a second phone, or this one when the app was closed midway, clears itself, while the app runs or is opened before its last token runs out (at most an hour). A phone opened later cannot know why it is refused: it shows the sign-in screen and its files stay, which nobody can open any more.
+- **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch.
 - **Tier**: L (auth, a cron job)
 
 ## OI-767 — The coach's smaller misses in the exit test: a suggestion not named, a no taken twice, an injury action nobody asked for

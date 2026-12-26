@@ -9420,6 +9420,17 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 
 **Closed (2026-12-26).** The founder's go: "I'll leave that decision to you" (2026-12-26). `signUpNameProblem` (`lib/core/utils/name_format.dart`) takes the letters and signs of every script and counts the length as it is seen; the initial on Home is the first letter with its signs.
 
+## OI-713 — Two stores hold the current weight: an Edit Profile weight change logs no weigh-in, and a health-import weigh-in does not reach the profile
+
+- **Status**: CLOSED (2026-12-26, branch `one-weight-two-stores`, diagnose `docs/diagnoses/2026-12-26-one-weight-two-stores-4d9b27.md`)
+- **Verified**: 2026-12-19 by reading the writers: the profile's `current_weight_kg` is written by onboarding, by Edit Profile (`edit_profile_screen.dart:2144`; the file calls no `logWeight` and writes no health-box row) and by every in-app weigh-in, which patches the raw value (`home_provider.dart:939`); the weigh-in list is written by onboarding, the in-app logger, the health import (`health_sync_service.dart:430`, no profile patch) and the restore. Live, read-only, same day: of 46 accounts with a weigh-in, 40 have exactly one weigh-in day (the onboarding one), so their later weight changes exist only as profile edits
+- **Identified**: 2026-12-19 · filed via mint_oi.sh from branch `as1b-weight-trend-forecast` (AS1b plan review #1, finding R5)
+- **Symptom**: after a weight edit in Edit Profile the Home chart, the Reports callout, the Journey card and the "reached" rule keep the older weigh-in, while Nutrition, MY TARGETS, the pace sheet and the calorie targets use the new profile weight. After a health-import weigh-in the reverse holds. Neither store dates its weight against the other, so no reader can tell which is newer.
+- **Why**: one fact in two stores (founder decision 25). The goal forecast had to add a rule for it: `forecastWeightKg` (`lib/features/profile/services/goal_forecast.dart`) takes the last weigh-in when it is at most 27 days old, else the profile weight; the cases it cannot order are recorded in `docs/architecture/athlete-state.md`.
+- **Fix** (the choice): (a) an Edit Profile weight change also logs today's weigh-in through `WeightLogNotifier.logWeight` (one writer for both stores; recommended), and the health import patches the profile as the in-app logger does; or (b) keep two stores and stamp the profile weight with the day it was set, so a reader can order them. Either is a write-path change: diagnose doc, a writer-to-reader contract test, account tier.
+
+**Closed (2026-12-26).** Choice (a); the founder: "I'll leave that decision to you" (2026-12-26). Edit Profile logs a changed weight as today's weigh-in through `HealthWriteService.logWeight` (not through `WeightLogNotifier`: the Save recalculates the targets itself). The health import writes the profile as the app's weigh-in does. Found on the way: the import stored the last reading of seven days as TODAY's weigh-in, every day again; it goes under the day it was measured on now.
+
 ## OI-769 — A new user's first week shows workouts missed before they joined
 
 - **Status**: CLOSED 2026-12-26 (branch `first-week`, diagnose `8e2f51`)

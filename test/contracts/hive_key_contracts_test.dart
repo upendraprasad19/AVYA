@@ -155,18 +155,13 @@ void main() {
     });
 
     test('health_sync_service weight writer uses weight_\$dateStr', () {
-      final healthSyncSource = allSources.entries
-          .firstWhere((e) => e.key.contains('health_sync_service.dart'))
+      // OI-713: the row goes under the day it was measured on (behaviour: imported_weigh_in_behavioral_test.dart).
+      final importSource = allSources.entries
+          .firstWhere((e) => e.key.contains('imported_weigh_in.dart'))
           .value;
-
-      // HealthSyncService builds the key as a variable: weightKey = 'weight_$todayStr'
-      // then calls hive.healthBox.put(weightKey, {...})
-      expect(
-          healthSyncSource.contains("'weight_\$todayStr'") ||
-              healthSyncSource.contains("healthBox.put('weight_"),
-          isTrue,
+      expect(importSource, contains("'weight_\$day'"),
           reason:
-              'HealthSyncService must write weight data with weight_\$dateStr key');
+              'the health import must write weight data with weight_\$dateStr key');
     });
   });
 
