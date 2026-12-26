@@ -1,0 +1,59 @@
+// OI-650 (docs/plans/coach-one-rule-batch5.md, PR 2).
+//
+// Wiring pins, over COMMENT-STRIPPED source: `ai-proxy` calls `serve()` at
+// module scope and cannot be imported by a Deno test, so these pins prove the
+// handler hands the meal-ask decision to the tool loop. The rule itself, the
+// loop and the Gemini request are covered behaviourally in
+// supabase/functions/_shared/{meal_ask,tool-loop_forced_first_tool,gemini_forced_function}_test.ts.
+
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/read_screen_source.dart';
+
+int count(String haystack, String needle) =>
+    RegExp(RegExp.escape(needle)).allMatches(haystack).length;
+
+String squash(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
+
+void main() {
+  final proxy =
+      squash(readSourceFileStripped('supabase/functions/ai-proxy/index.ts'));
+  final loop =
+      squash(readSourceFileStripped('supabase/functions/_shared/tool-loop.ts'));
+
+  test('ai-proxy decides once, from the message, the snapshot, the tier and the switch as read', () {
+    expect(count(proxy, 'forcedFirstToolFor('), 1);
+    expect(count(proxy, 'isSuggestMealForceDisabled('), 1);
+    expect(
+      proxy,
+      contains('const forceFirst = forcedFirstToolFor({ message, '
+          'snapshot: snapshot_json, isPro: isProUser, '
+          'off: isSuggestMealForceDisabled(), });'),
+    );
+  });
+
+  test('the decision is taken before the loop and passed to it as forceFirstTool', () {
+    final call = proxy.indexOf('runToolLoop({');
+    expect(call, isNot(-1));
+    expect(proxy.indexOf('const forceFirst ='), inInclusiveRange(0, call));
+    final close = proxy.indexOf('});', call);
+    expect(proxy.substring(call, close), contains('forceFirstTool: forceFirst,'));
+    expect(count(proxy, 'forceFirstTool:'), 1);
+  });
+
+  test('the size log line says whether a forced call was asked', () {
+    expect(count(proxy, r'suggest_meal_forced=${forceFirst !== null}'), 1);
+  });
+
+  test('the loop forces round 0 only, and only a tool it offers', () {
+    expect(
+      count(loop, 'forcedFunction: round === 0 ? forcedFirst : undefined,'),
+      1,
+    );
+    expect(count(loop, 'forcedFunction:'), 1);
+    expect(
+      loop,
+      contains('visibleTools.some((t) => t.name === opts.forceFirstTool)'),
+    );
+  });
+}

@@ -1,0 +1,307 @@
+Output of athlete-state-as4b2-measure.dart.txt, run 2026-12-23 on the generator with the prototype below (v3's match), in three runs (each of at most 4 minutes). L=0.0: today. L=0.3: the rule of D2.
+NAME Chicken -> Chicken Breast (grilled), Chicken Curry, Tandoori Chicken, Chicken Tikka, Chicken Drumstick (grilled), Chicken Thigh (grilled)
+NAME Dal -> Moong Dal Chilla, Toor Dal (cooked), Moong Dal (cooked), Masoor Dal (cooked), Chana Dal (cooked), Urad Dal (cooked), Black Urad Dal (cooked), Whole Moong Dal (cooked), Dal Tadka, Dal Fry
+NAME Egg -> Egg (Whole, boiled), Egg Omelette (Indian), Egg White Omelette, Egg Bhurji, Egg (Scrambled), Egg (Poached), Anda Masala, Egg (Fried)
+NAME Rice -> White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice
+NAME White Rice -> White Rice (cooked)
+NAME 1 bowl rice -> White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice
+NAME Curd rice -> Curd (Dahi), Hung Curd, Greek Yogurt
+NAME Chapati -> Roti (Whole Wheat)
+NAME whole wheat roti -> Roti (Whole Wheat)
+NAME Butter roti -> 
+NAME Onion -> 
+NAME Salad -> Kachumber Salad, Garden Salad (no dressing)
+NAME Drumstick (raw) -> 
+NAME Chana (cooked) -> Black Chana (cooked), Chana Masala, Roasted Chana, Sattu (Roasted Chana Flour)
+NAME Chai (Milk Tea) -> 
+NAME Masala chai -> 
+NAME Fish Oil Capsule -> 
+NAME Almond Milk -> Almonds, Almond Butter
+NAME Dosa -> Dosa (Plain)
+NAME Masala dosa -> Masala Dosa
+NAME Idli -> Idli
+NAME Paratha -> Aloo Paratha, Gobi Paratha, Mooli Paratha, Methi Paratha
+NAME Aloo paratha -> Aloo Paratha
+NAME Banana -> Banana
+NAME 2 bananas -> Banana
+NAME Banana shake -> 
+NAME Apple juice -> 
+NAME Mixed vegetables -> 
+NAME Mixed veg sabzi -> 
+NAME Aloo gobi -> Aloo Gobi
+NAME Bhindi -> Bhindi (Okra)
+NAME Bhindi masala -> Bhindi Masala
+NAME Poha -> Kanda Poha
+NAME Upma -> Upma (Rava), Upma (Vermicelli)
+NAME Rajma -> Rajma Masala
+NAME Chole -> Black Chana (cooked), Chana Masala, Roasted Chana, Sattu (Roasted Chana Flour)
+NAME Veg biryani -> 
+NAME Chicken biryani -> Chicken Breast (grilled), Chicken Curry, Tandoori Chicken, Chicken Tikka, Chicken Drumstick (grilled), Chicken Thigh (grilled)
+NAME Peanut butter -> Peanuts (Roasted), Peanut (Raw)
+NAME Coconut water -> 
+NAME Buttermilk -> Buttermilk (Chaas)
+NAME Lassi -> 
+NAME Sprouts -> Sprouts (Mixed)
+NAME Dates -> Dates (Khajoor)
+NAME Makhana -> Plain Makhana (Roasted)
+NAME Fried rice -> 
+NAME Brown bread -> 
+NAME Grilled chicken breast with mixed vegetables -> Chicken Breast (grilled), Chicken Curry, Tandoori Chicken, Chicken Tikka, Chicken Drumstick (grilled), Chicken Thigh (grilled)
+NAME Cucumber -> Cucumber
+NAME Papaya -> Papaya
+NAME Ghee -> Ghee
+NAME Butter -> Butter (Salted)
+NAME Raita -> Vegetable Raita
+NAME Pav bhaji -> 
+NAME Omelette -> 
+NAME Tomato -> Tomato
+NAME Gulab Jamun -> 
+NAME Cashew Butter -> 
+NAME Mixed Nut Butter -> 
+NAME Maaza Mango -> 
+NAME Campa Cola Mango -> 
+NAME Tropicana Orange -> 
+NAME Minute Maid Pulpy Orange -> 
+NAME Maggi cheesy Tomato -> 
+NAME Balaji Chataka Pataka Tomato -> 
+NAME Brussels Sprouts (cooked) -> 
+NAME Gobi 65 -> Aloo Gobi
+NAME Whole wheat bread -> 
+NAME Dairy milk silk -> 
+NAME Milk cake -> 
+NAME Soy sauce -> 
+NAME Dal moth -> 
+NAME Cottage cheese -> Paneer Paratha, Paneer Bhurji, Palak Paneer, Matar Paneer, Paneer (Low Fat), Paneer, Paneer (Full Fat)
+NAME Cow milk -> Milk (Toned), Milk (Full Cream)
+NAME Toned milk -> Milk (Toned), Milk (Full Cream)
+NAME Skimmed milk -> Milk (Toned), Milk (Full Cream)
+== heavy logger (non-veg) balanced: 46 ids; unmatched: [whey protein, onion, mixed vegetables, coffee]
+   PLACES 8 of 11
+   Curd (Dahi), Hung Curd, Greek Yogurt, Egg (Whole, boiled), Egg Omelette (Indian), Egg White Omelette, Egg Bhurji, Egg (Scrambled), Egg (Poached), Anda Masala, Egg (Fried), Ghee, Almonds, Almond Butter, Kachumber Salad, Garden Salad (no dressing), White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Dates (Khajoor), Paneer Paratha, Paneer Bhurji, Palak Paneer, Matar Paneer, Paneer (Low Fat), Paneer, Paneer (Full Fat), Cashews, Spinach (cooked), Chicken Breast (grilled), Chicken Curry, Tandoori Chicken, Chicken Tikka, Chicken Drumstick (grilled), Chicken Thigh (grilled), Milk (Toned), Milk (Full Cream), Oats (Dry), Peanuts (Roasted), Peanut (Raw), Roti (Whole Wheat), Tomato, Walnuts
+   L=0.0 1 own 32% of 13.7 items | P min 0.95 mean 0.99 | K 0.99..1.01 | F min 0.80 mean 1.13 | 40/40 plans differ, 117 foods, fallback 0
+   L=0.3 3 own 62% of 13.1 items | P min 0.94 mean 0.99 | K 0.99..1.01 | F min 0.80 mean 0.98 | 40/40 plans differ, 87 foods, fallback 0
+== heavy logger (non-veg) lowCarb: 46 ids; unmatched: [whey protein, onion, mixed vegetables, coffee]
+   PLACES 7 of 11
+   L=0.0 1 own 37% of 11.2 items | P min 0.94 mean 1.03 | K 0.98..1.03 | F min 0.70 mean 0.86 | 40/40 plans differ, 94 foods, fallback 0
+   L=0.3 3 own 70% of 11.8 items | P min 0.94 mean 1.02 | K 0.97..1.03 | F min 0.67 mean 0.79 | 40/40 plans differ, 77 foods, fallback 0
+== heavy logger (non-veg) keto: 46 ids; unmatched: [whey protein, onion, mixed vegetables, coffee]
+   PLACES 6 of 11
+   L=0.0 1 own 44% of 10.7 items | P min 0.84 mean 1.04 | K 0.91..1.02 | F min 0.30 mean 0.38 | 40/40 plans differ, 41 foods, fallback 0
+   L=0.3 3 own 55% of 10.8 items | P min 0.92 mean 1.06 | K 0.92..1.02 | F min 0.30 mean 0.37 | 39/40 plans differ, 44 foods, fallback 0
+== top 8 of it balanced: 23 ids; unmatched: [whey protein]
+   PLACES 5 of 11
+   Curd (Dahi), Hung Curd, Greek Yogurt, Egg (Whole, boiled), Egg Omelette (Indian), Egg White Omelette, Egg Bhurji, Egg (Scrambled), Egg (Poached), Anda Masala, Egg (Fried), Ghee, Almonds, Almond Butter, Kachumber Salad, Garden Salad (no dressing), White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Roti (Whole Wheat)
+   L=0.0 1 own 23% of 13.7 items | P min 0.95 mean 0.99 | K 0.99..1.01 | F min 0.80 mean 1.13 | 40/40 plans differ, 117 foods, fallback 0
+   L=0.3 3 own 45% of 13.2 items | P min 0.94 mean 0.99 | K 0.99..1.01 | F min 0.83 mean 1.03 | 40/40 plans differ, 103 foods, fallback 0
+== top 8 of it lowCarb: 23 ids; unmatched: [whey protein]
+   PLACES 4 of 11
+   L=0.0 1 own 22% of 11.2 items | P min 0.94 mean 1.03 | K 0.98..1.03 | F min 0.70 mean 0.86 | 40/40 plans differ, 94 foods, fallback 0
+   L=0.3 3 own 43% of 11.6 items | P min 0.94 mean 1.00 | K 0.98..1.01 | F min 0.67 mean 0.81 | 40/40 plans differ, 92 foods, fallback 0
+== top 8 of it keto: 23 ids; unmatched: [whey protein]
+   PLACES 3 of 11
+   L=0.0 1 own 18% of 10.7 items | P min 0.84 mean 1.04 | K 0.91..1.02 | F min 0.30 mean 0.38 | 40/40 plans differ, 41 foods, fallback 0
+   L=0.3 3 own 28% of 10.8 items | P min 0.87 mean 1.03 | K 0.90..1.02 | F min 0.27 mean 0.35 | 40/40 plans differ, 38 foods, fallback 0
+== south veg balanced: 23 ids; unmatched: [sambar, coffee]
+   PLACES 7 of 11
+   Idli, Dosa (Plain), White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Curd (Dahi), Hung Curd, Greek Yogurt, Banana, Moong Dal Chilla, Toor Dal (cooked), Moong Dal (cooked), Masoor Dal (cooked), Chana Dal (cooked), Urad Dal (cooked), Black Urad Dal (cooked), Whole Moong Dal (cooked), Dal Tadka, Dal Fry, Kanda Poha
+   L=0.0 1 own 21% of 13.7 items | P min 0.87 mean 0.95 | K 0.99..1.03 | F min 1.30 mean 1.97 | 40/40 plans differ, 118 foods, fallback 0
+   L=0.3 3 own 46% of 13.3 items | P min 0.90 mean 0.97 | K 0.99..1.04 | F min 0.80 mean 1.91 | 40/40 plans differ, 95 foods, fallback 0
+== south veg lowCarb: 23 ids; unmatched: [sambar, coffee]
+   PLACES 4 of 11
+   L=0.0 1 own 12% of 10.8 items | P min 0.64 mean 0.85 | K 0.87..1.04 | F min 0.67 mean 1.04 | 40/40 plans differ, 93 foods, fallback 0
+   L=0.3 3 own 21% of 10.9 items | P min 0.65 mean 0.85 | K 0.89..1.01 | F min 0.60 mean 0.91 | 40/40 plans differ, 89 foods, fallback 0
+== south veg keto: 23 ids; unmatched: [sambar, coffee]
+   PLACES 1 of 11
+   L=0.0 1 own 1% of 9.4 items | P min 0.72 mean 0.87 | K 0.85..0.98 | F min 0.23 mean 0.37 | 40/40 plans differ, 25 foods, fallback 0
+   L=0.3 3 own 5% of 9.3 items | P min 0.70 mean 0.88 | K 0.87..0.99 | F min 0.27 mean 0.34 | 40/40 plans differ, 24 foods, fallback 0
+== three staples balanced: 17 ids; unmatched: []
+   PLACES 5 of 11
+   White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Moong Dal Chilla, Toor Dal (cooked), Moong Dal (cooked), Masoor Dal (cooked), Chana Dal (cooked), Urad Dal (cooked), Black Urad Dal (cooked), Whole Moong Dal (cooked), Dal Tadka, Dal Fry, Roti (Whole Wheat)
+   L=0.0 1 own 10% of 13.9 items | P min 0.94 mean 1.02 | K 1.00..1.00 | F min 0.83 mean 1.33 | 40/40 plans differ, 121 foods, fallback 0
+   L=0.3 3 own 27% of 12.6 items | P min 0.95 mean 1.04 | K 1.00..1.00 | F min 0.80 mean 1.41 | 40/40 plans differ, 99 foods, fallback 0
+== three staples lowCarb: 17 ids; unmatched: []
+   PLACES 3 of 11
+   L=0.0 1 own 5% of 11.7 items | P min 0.95 mean 1.06 | K 0.98..1.02 | F min 0.70 mean 0.91 | 40/40 plans differ, 91 foods, fallback 0
+   L=0.3 3 own 14% of 12.2 items | P min 0.95 mean 1.07 | K 0.96..1.02 | F min 0.70 mean 0.88 | 40/40 plans differ, 91 foods, fallback 0
+== three staples keto: 17 ids; unmatched: []
+   PLACES 0 of 11
+   L=0.0 1 own 0% of 10.8 items | P min 0.98 mean 1.17 | K 0.91..1.00 | F min 0.23 mean 0.33 | 40/40 plans differ, 40 foods, fallback 0
+   L=0.3 3 own 0% of 10.8 items | P min 0.98 mean 1.17 | K 0.91..1.00 | F min 0.23 mean 0.33 | 40/40 plans differ, 40 foods, fallback 0
+== breakfast only balanced: 11 ids; unmatched: []
+   PLACES 2 of 11
+   Egg (Whole, boiled), Egg Omelette (Indian), Egg White Omelette, Egg Bhurji, Egg (Scrambled), Egg (Poached), Anda Masala, Egg (Fried), Milk (Toned), Milk (Full Cream), Banana
+   L=0.0 1 own 8% of 13.9 items | P min 0.94 mean 1.02 | K 1.00..1.00 | F min 0.83 mean 1.33 | 40/40 plans differ, 121 foods, fallback 0
+   L=0.3 3 own 16% of 13.4 items | P min 0.95 mean 1.02 | K 0.99..1.00 | F min 0.90 mean 1.40 | 40/40 plans differ, 123 foods, fallback 0
+== breakfast only lowCarb: 11 ids; unmatched: []
+   PLACES 1 of 11
+   L=0.0 1 own 7% of 11.7 items | P min 0.95 mean 1.06 | K 0.98..1.02 | F min 0.70 mean 0.91 | 40/40 plans differ, 91 foods, fallback 0
+   L=0.3 3 own 8% of 11.8 items | P min 0.95 mean 1.06 | K 0.98..1.01 | F min 0.70 mean 0.92 | 40/40 plans differ, 92 foods, fallback 0
+== breakfast only keto: 11 ids; unmatched: []
+   PLACES 1 of 11
+   L=0.0 1 own 8% of 10.8 items | P min 0.98 mean 1.17 | K 0.91..1.00 | F min 0.23 mean 0.33 | 40/40 plans differ, 40 foods, fallback 0
+   L=0.3 3 own 9% of 10.9 items | P min 0.96 mean 1.19 | K 0.91..1.00 | F min 0.23 mean 0.33 | 40/40 plans differ, 41 foods, fallback 0
+== vegan balanced: 24 ids; unmatched: []
+   PLACES 8 of 11
+   Roti (Whole Wheat), Moong Dal Chilla, Toor Dal (cooked), Moong Dal (cooked), Masoor Dal (cooked), Chana Dal (cooked), Urad Dal (cooked), Black Urad Dal (cooked), Whole Moong Dal (cooked), Dal Tadka, Dal Fry, White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Bhindi (Okra), Banana, Peanuts (Roasted), Peanut (Raw), Soy Milk (Unsweetened), Soy Chunks (cooked), Soy Yogurt
+   L=0.0 1 own 24% of 13.3 items | P min 0.87 mean 0.94 | K 0.98..1.05 | F min 1.43 mean 2.12 | 40/40 plans differ, 98 foods, fallback 0
+   L=0.3 3 own 54% of 12.3 items | P min 0.93 mean 0.98 | K 0.99..1.02 | F min 1.53 mean 2.04 | 40/40 plans differ, 72 foods, fallback 0
+== vegan lowCarb: 24 ids; unmatched: []
+   PLACES 6 of 11
+   L=0.0 1 own 17% of 10.5 items | P min 0.68 mean 0.86 | K 0.81..0.99 | F min 1.03 mean 1.43 | 40/40 plans differ, 73 foods, fallback 0
+   L=0.3 3 own 41% of 10.8 items | P min 0.59 mean 0.82 | K 0.86..1.02 | F min 1.07 mean 1.44 | 40/40 plans differ, 66 foods, fallback 0
+== five foods balanced: 24 ids; unmatched: []
+   PLACES 5 of 11
+   Egg (Whole, boiled), Egg Omelette (Indian), Egg White Omelette, Egg Bhurji, Egg (Scrambled), Egg (Poached), Anda Masala, Egg (Fried), White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Roti (Whole Wheat), Curd (Dahi), Hung Curd, Greek Yogurt, Chicken Breast (grilled), Chicken Curry, Tandoori Chicken, Chicken Tikka, Chicken Drumstick (grilled), Chicken Thigh (grilled)
+   L=0.0 1 own 26% of 13.5 items | P min 0.95 mean 1.01 | K 1.00..1.00 | F min 0.87 mean 1.20 | 40/40 plans differ, 121 foods, fallback 0
+   L=0.3 3 own 41% of 12.7 items | P min 0.95 mean 1.01 | K 0.99..1.01 | F min 0.77 mean 1.05 | 40/40 plans differ, 102 foods, fallback 0
+== five foods lowCarb: 24 ids; unmatched: []
+   PLACES 4 of 11
+   L=0.0 1 own 23% of 11.4 items | P min 0.97 mean 1.06 | K 0.97..1.01 | F min 0.70 mean 0.86 | 40/40 plans differ, 96 foods, fallback 0
+   L=0.3 3 own 33% of 11.4 items | P min 0.94 mean 1.06 | K 0.96..1.02 | F min 0.70 mean 0.82 | 40/40 plans differ, 97 foods, fallback 0
+== five foods keto: 24 ids; unmatched: []
+   PLACES 3 of 11
+   L=0.0 1 own 17% of 10.6 items | P min 0.93 mean 1.11 | K 0.91..1.02 | F min 0.30 mean 0.38 | 40/40 plans differ, 41 foods, fallback 0
+   L=0.3 3 own 20% of 10.5 items | P min 0.95 mean 1.11 | K 0.92..1.01 | F min 0.30 mean 0.37 | 40/40 plans differ, 40 foods, fallback 0
+== four foods balanced: 20 ids; unmatched: []
+   PLACES 7 of 11
+   Moong Dal Chilla, Toor Dal (cooked), Moong Dal (cooked), Masoor Dal (cooked), Chana Dal (cooked), Urad Dal (cooked), Black Urad Dal (cooked), Whole Moong Dal (cooked), Dal Tadka, Dal Fry, White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Curd (Dahi), Hung Curd, Greek Yogurt, Banana
+   L=0.0 1 own 21% of 13.6 items | P min 0.91 mean 0.98 | K 0.98..1.02 | F min 1.27 mean 1.86 | 40/40 plans differ, 115 foods, fallback 0
+   L=0.3 3 own 56% of 13.6 items | P min 0.94 mean 0.98 | K 0.99..1.02 | F min 1.40 mean 1.99 | 40/40 plans differ, 79 foods, fallback 0
+== four foods lowCarb: 20 ids; unmatched: []
+   PLACES 4 of 11
+   L=0.0 1 own 11% of 10.8 items | P min 0.70 mean 0.91 | K 0.89..1.04 | F min 0.67 mean 0.99 | 40/40 plans differ, 95 foods, fallback 0
+   L=0.3 3 own 21% of 11.1 items | P min 0.62 mean 0.90 | K 0.90..1.01 | F min 0.70 mean 0.94 | 40/40 plans differ, 88 foods, fallback 0
+== four foods keto: 20 ids; unmatched: []
+   PLACES 1 of 11
+   L=0.0 1 own 1% of 9.4 items | P min 0.79 mean 0.94 | K 0.86..0.98 | F min 0.23 mean 0.37 | 40/40 plans differ, 25 foods, fallback 0
+   L=0.3 3 own 5% of 9.4 items | P min 0.76 mean 0.95 | K 0.88..0.99 | F min 0.27 mean 0.34 | 40/40 plans differ, 24 foods, fallback 0
+== eggs rice curd balanced: 17 ids; unmatched: []
+   PLACES 4 of 11
+   Egg (Whole, boiled), Egg Omelette (Indian), Egg White Omelette, Egg Bhurji, Egg (Scrambled), Egg (Poached), Anda Masala, Egg (Fried), White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Curd (Dahi), Hung Curd, Greek Yogurt
+   L=0.0 1 own 18% of 13.5 items | P min 0.95 mean 1.01 | K 1.00..1.00 | F min 0.87 mean 1.20 | 40/40 plans differ, 121 foods, fallback 0
+   L=0.3 3 own 32% of 12.8 items | P min 0.95 mean 1.00 | K 0.99..1.01 | F min 0.80 mean 1.03 | 40/40 plans differ, 111 foods, fallback 0
+== eggs rice curd lowCarb: 17 ids; unmatched: []
+   PLACES 3 of 11
+   L=0.0 1 own 14% of 11.4 items | P min 0.97 mean 1.06 | K 0.97..1.01 | F min 0.70 mean 0.86 | 40/40 plans differ, 96 foods, fallback 0
+   L=0.3 3 own 21% of 11.7 items | P min 0.95 mean 1.05 | K 0.96..1.02 | F min 0.67 mean 0.87 | 40/40 plans differ, 93 foods, fallback 0
+== eggs rice curd keto: 17 ids; unmatched: []
+   PLACES 2 of 11
+   L=0.0 1 own 8% of 10.6 items | P min 0.93 mean 1.11 | K 0.91..1.02 | F min 0.30 mean 0.38 | 40/40 plans differ, 41 foods, fallback 0
+   L=0.3 3 own 11% of 10.6 items | P min 0.95 mean 1.11 | K 0.92..1.00 | F min 0.27 mean 0.36 | 40/40 plans differ, 43 foods, fallback 0
+== chicken rice balanced: 22 ids; unmatched: []
+   PLACES 6 of 11
+   Chicken Breast (grilled), Chicken Curry, Tandoori Chicken, Chicken Tikka, Chicken Drumstick (grilled), Chicken Thigh (grilled), White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Egg (Whole, boiled), Egg Omelette (Indian), Egg White Omelette, Egg Bhurji, Egg (Scrambled), Egg (Poached), Anda Masala, Egg (Fried), Banana, Oats (Dry)
+   L=0.0 1 own 19% of 14.1 items | P min 0.95 mean 1.00 | K 1.00..1.00 | F min 0.87 mean 1.46 | 40/40 plans differ, 119 foods, fallback 0
+   L=0.3 3 own 44% of 13.3 items | P min 0.93 mean 1.00 | K 1.00..1.01 | F min 0.83 mean 1.35 | 40/40 plans differ, 89 foods, fallback 0
+== chicken rice lowCarb: 22 ids; unmatched: []
+   PLACES 3 of 11
+   L=0.0 1 own 19% of 11.8 items | P min 0.93 mean 1.03 | K 0.94..1.02 | F min 0.70 mean 0.92 | 40/40 plans differ, 93 foods, fallback 0
+   L=0.3 3 own 25% of 11.7 items | P min 0.95 mean 1.04 | K 0.95..1.03 | F min 0.67 mean 0.92 | 40/40 plans differ, 86 foods, fallback 0
+== chicken rice keto: 22 ids; unmatched: []
+   PLACES 2 of 11
+   L=0.0 1 own 16% of 11.1 items | P min 0.87 mean 1.04 | K 0.85..0.93 | F min 0.17 mean 0.32 | 40/40 plans differ, 39 foods, fallback 0
+   L=0.3 3 own 18% of 10.8 items | P min 0.89 mean 1.07 | K 0.85..0.96 | F min 0.17 mean 0.30 | 40/40 plans differ, 38 foods, fallback 0
+== roti sabzi balanced: 8 ids; unmatched: []
+   PLACES 4 of 11
+   Roti (Whole Wheat), Aloo Gobi, Bhindi Masala, Curd (Dahi), Hung Curd, Greek Yogurt, Milk (Toned), Milk (Full Cream)
+   L=0.0 1 own 9% of 13.6 items | P min 0.91 mean 0.98 | K 0.98..1.02 | F min 1.27 mean 1.86 | 40/40 plans differ, 115 foods, fallback 0
+   L=0.3 3 own 35% of 13.6 items | P min 0.95 mean 0.99 | K 0.99..1.02 | F min 1.07 mean 1.71 | 40/40 plans differ, 95 foods, fallback 0
+== roti sabzi lowCarb: 8 ids; unmatched: []
+   PLACES 4 of 11
+   L=0.0 1 own 6% of 10.8 items | P min 0.70 mean 0.91 | K 0.89..1.04 | F min 0.67 mean 0.99 | 40/40 plans differ, 95 foods, fallback 0
+   L=0.3 3 own 32% of 10.9 items | P min 0.84 mean 0.96 | K 0.92..1.04 | F min 0.60 mean 0.93 | 40/40 plans differ, 69 foods, fallback 0
+== roti sabzi keto: 8 ids; unmatched: []
+   PLACES 1 of 11
+   L=0.0 1 own 1% of 9.4 items | P min 0.79 mean 0.94 | K 0.86..0.98 | F min 0.23 mean 0.37 | 40/40 plans differ, 25 foods, fallback 0
+   L=0.3 3 own 5% of 9.4 items | P min 0.76 mean 0.95 | K 0.88..0.99 | F min 0.27 mean 0.34 | 40/40 plans differ, 24 foods, fallback 0
+== paneer dal balanced: 19 ids; unmatched: []
+   PLACES 5 of 11
+   Paneer Paratha, Paneer Bhurji, Palak Paneer, Matar Paneer, Paneer (Low Fat), Paneer, Paneer (Full Fat), Moong Dal Chilla, Toor Dal (cooked), Moong Dal (cooked), Masoor Dal (cooked), Chana Dal (cooked), Urad Dal (cooked), Black Urad Dal (cooked), Whole Moong Dal (cooked), Dal Tadka, Dal Fry, Roti (Whole Wheat), Apple
+   L=0.0 1 own 13% of 13.8 items | P min 0.80 mean 0.89 | K 0.99..1.05 | F min 1.20 mean 1.88 | 40/40 plans differ, 113 foods, fallback 0
+   L=0.3 3 own 30% of 13.3 items | P min 0.85 mean 0.93 | K 0.99..1.06 | F min 1.30 mean 1.99 | 40/40 plans differ, 101 foods, fallback 0
+== paneer dal lowCarb: 19 ids; unmatched: []
+   PLACES 5 of 11
+   L=0.0 1 own 17% of 10.5 items | P min 0.67 mean 0.82 | K 0.89..1.04 | F min 0.67 mean 1.02 | 40/40 plans differ, 90 foods, fallback 0
+   L=0.3 3 own 28% of 10.8 items | P min 0.74 mean 0.89 | K 0.92..1.04 | F min 0.67 mean 1.07 | 40/40 plans differ, 85 foods, fallback 0
+== paneer dal keto: 19 ids; unmatched: []
+   PLACES 2 of 11
+   L=0.0 1 own 21% of 9.3 items | P min 0.72 mean 0.83 | K 0.86..1.00 | F min 0.30 mean 0.39 | 40/40 plans differ, 25 foods, fallback 0
+   L=0.3 3 own 22% of 9.3 items | P min 0.72 mean 0.80 | K 0.91..0.99 | F min 0.23 mean 0.34 | 40/40 plans differ, 23 foods, fallback 0
+== poha tea balanced: 17 ids; unmatched: [tea, biscuit, papad]
+   PLACES 5 of 11
+   Kanda Poha, White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Moong Dal Chilla, Toor Dal (cooked), Moong Dal (cooked), Masoor Dal (cooked), Chana Dal (cooked), Urad Dal (cooked), Black Urad Dal (cooked), Whole Moong Dal (cooked), Dal Tadka, Dal Fry
+   L=0.0 1 own 17% of 13.1 items | P min 0.94 mean 1.00 | K 0.99..1.01 | F min 0.90 mean 1.56 | 40/40 plans differ, 116 foods, fallback 0
+   L=0.3 3 own 39% of 12.7 items | P min 0.94 mean 1.02 | K 0.99..1.01 | F min 1.10 mean 1.79 | 40/40 plans differ, 85 foods, fallback 0
+== poha tea lowCarb: 17 ids; unmatched: [tea, biscuit, papad]
+   PLACES 3 of 11
+   L=0.0 1 own 8% of 10.8 items | P min 0.76 mean 0.98 | K 0.92..1.01 | F min 0.60 mean 0.98 | 40/40 plans differ, 93 foods, fallback 0
+   L=0.3 3 own 12% of 11.1 items | P min 0.62 mean 0.97 | K 0.93..1.06 | F min 0.67 mean 1.03 | 40/40 plans differ, 88 foods, fallback 0
+== poha tea keto: 17 ids; unmatched: [tea, biscuit, papad]
+   PLACES 0 of 11
+   L=0.0 1 own 0% of 9.8 items | P min 0.89 mean 1.07 | K 0.91..1.03 | F min 0.23 mean 0.39 | 40/40 plans differ, 25 foods, fallback 0
+   L=0.3 3 own 0% of 9.9 items | P min 0.92 mean 1.09 | K 0.92..1.04 | F min 0.33 mean 0.41 | 40/40 plans differ, 25 foods, fallback 0
+== eggetarian balanced: 23 ids; unmatched: []
+   PLACES 7 of 11
+   Egg (Whole, boiled), Egg Omelette (Indian), Egg White Omelette, Egg Bhurji, Egg (Scrambled), Egg (Poached), Anda Masala, Egg (Fried), Roti (Whole Wheat), Moong Dal Chilla, Toor Dal (cooked), Moong Dal (cooked), Masoor Dal (cooked), Chana Dal (cooked), Urad Dal (cooked), Black Urad Dal (cooked), Whole Moong Dal (cooked), Dal Tadka, Dal Fry, Curd (Dahi), Hung Curd, Greek Yogurt, Banana
+   L=0.0 1 own 23% of 13.3 items | P min 0.89 mean 0.96 | K 0.99..1.03 | F min 0.83 mean 1.33 | 40/40 plans differ, 112 foods, fallback 0
+   L=0.3 3 own 43% of 13.1 items | P min 0.86 mean 0.94 | K 0.98..1.04 | F min 1.03 mean 1.49 | 40/40 plans differ, 95 foods, fallback 0
+== eggetarian lowCarb: 23 ids; unmatched: []
+   PLACES 5 of 11
+   L=0.0 1 own 20% of 10.8 items | P min 0.82 mean 0.93 | K 0.93..1.03 | F min 0.67 mean 0.91 | 40/40 plans differ, 86 foods, fallback 0
+   L=0.3 3 own 31% of 11.3 items | P min 0.71 mean 0.88 | K 0.94..1.04 | F min 0.63 mean 0.86 | 40/40 plans differ, 91 foods, fallback 0
+== eggetarian keto: 23 ids; unmatched: []
+   PLACES 3 of 11
+   L=0.0 1 own 18% of 10.2 items | P min 0.69 mean 0.82 | K 0.90..1.01 | F min 0.20 mean 0.34 | 40/40 plans differ, 31 foods, fallback 0
+   L=0.3 3 own 20% of 9.9 items | P min 0.65 mean 0.78 | K 0.84..1.00 | F min 0.13 mean 0.27 | 40/40 plans differ, 30 foods, fallback 0
+== pescatarian balanced: 22 ids; unmatched: []
+   PLACES 7 of 11
+   Fish Curry, Fish Tikka, White Rice (cooked), Brown Rice (cooked), Basmati Rice (cooked), Red Rice (cooked), Jeera Rice, Lemon Rice, Moong Dal Chilla, Toor Dal (cooked), Moong Dal (cooked), Masoor Dal (cooked), Chana Dal (cooked), Urad Dal (cooked), Black Urad Dal (cooked), Whole Moong Dal (cooked), Dal Tadka, Dal Fry, Curd (Dahi), Hung Curd, Greek Yogurt, Papaya
+   L=0.0 1 own 20% of 13.4 items | P min 0.96 mean 1.02 | K 1.00..1.00 | F min 0.83 mean 1.15 | 40/40 plans differ, 113 foods, fallback 0
+   L=0.3 3 own 59% of 13.4 items | P min 0.95 mean 1.03 | K 0.99..1.01 | F min 0.77 mean 1.02 | 40/40 plans differ, 70 foods, fallback 0
+== pescatarian lowCarb: 22 ids; unmatched: []
+   PLACES 4 of 11
+   L=0.0 1 own 10% of 11.7 items | P min 0.95 mean 1.07 | K 0.99..1.01 | F min 0.70 mean 0.94 | 40/40 plans differ, 85 foods, fallback 0
+   L=0.3 3 own 35% of 11.5 items | P min 0.94 mean 1.03 | K 0.94..1.01 | F min 0.67 mean 0.82 | 40/40 plans differ, 77 foods, fallback 0
+== pescatarian keto: 22 ids; unmatched: []
+   PLACES 3 of 11
+   L=0.0 1 own 2% of 10.8 items | P min 0.95 mean 1.13 | K 0.91..0.98 | F min 0.23 mean 0.36 | 40/40 plans differ, 35 foods, fallback 0
+   L=0.3 3 own 8% of 10.6 items | P min 0.89 mean 1.06 | K 0.86..0.97 | F min 0.13 mean 0.29 | 40/40 plans differ, 37 foods, fallback 0
+== low carb eater balanced: 26 ids; unmatched: []
+   PLACES 5 of 11
+   Egg (Whole, boiled), Egg Omelette (Indian), Egg White Omelette, Egg Bhurji, Egg (Scrambled), Egg (Poached), Anda Masala, Egg (Fried), Chicken Breast (grilled), Chicken Curry, Tandoori Chicken, Chicken Tikka, Chicken Drumstick (grilled), Chicken Thigh (grilled), Paneer Paratha, Paneer Bhurji, Palak Paneer, Matar Paneer, Paneer (Low Fat), Paneer, Paneer (Full Fat), Ghee, Almonds, Almond Butter, Spinach (cooked), Cucumber
+   L=0.0 1 own 18% of 13.1 items | P min 0.94 mean 0.99 | K 0.99..1.02 | F min 0.80 mean 1.06 | 40/40 plans differ, 112 foods, fallback 0
+   L=0.3 3 own 37% of 12.9 items | P min 0.94 mean 1.00 | K 0.99..1.02 | F min 0.83 mean 1.07 | 40/40 plans differ, 96 foods, fallback 0
+== low carb eater lowCarb: 26 ids; unmatched: []
+   PLACES 6 of 11
+   L=0.0 1 own 27% of 10.8 items | P min 0.94 mean 1.02 | K 0.99..1.01 | F min 0.70 mean 0.87 | 40/40 plans differ, 94 foods, fallback 0
+   L=0.3 3 own 56% of 10.8 items | P min 0.95 mean 1.02 | K 0.99..1.01 | F min 0.67 mean 0.80 | 40/40 plans differ, 77 foods, fallback 0
+== low carb eater keto: 26 ids; unmatched: []
+   PLACES 6 of 11
+   L=0.0 1 own 36% of 10.1 items | P min 0.88 mean 1.04 | K 0.92..1.02 | F min 0.27 mean 0.37 | 40/40 plans differ, 37 foods, fallback 0
+   L=0.3 3 own 49% of 10.1 items | P min 0.91 mean 1.06 | K 0.92..1.02 | F min 0.30 mean 0.36 | 40/40 plans differ, 37 foods, fallback 0
+== snacker balanced: 5 ids; unmatched: [coffee]
+   PLACES 2 of 11
+   Almonds, Almond Butter, Dates (Khajoor), Banana, Apple
+   L=0.0 1 own 2% of 13.5 items | P min 0.95 mean 1.01 | K 1.00..1.00 | F min 0.87 mean 1.20 | 40/40 plans differ, 121 foods, fallback 0
+   L=0.3 3 own 24% of 13.8 items | P min 0.95 mean 0.99 | K 0.99..1.01 | F min 0.90 mean 1.19 | 40/40 plans differ, 105 foods, fallback 0
+== snacker lowCarb: 5 ids; unmatched: [coffee]
+   PLACES 2 of 11
+   L=0.0 1 own 6% of 11.4 items | P min 0.97 mean 1.06 | K 0.97..1.01 | F min 0.70 mean 0.86 | 40/40 plans differ, 96 foods, fallback 0
+   L=0.3 3 own 20% of 11.3 items | P min 0.95 mean 1.05 | K 0.95..1.01 | F min 0.67 mean 0.82 | 40/40 plans differ, 89 foods, fallback 0
+== snacker keto: 5 ids; unmatched: [coffee]
+   PLACES 1 of 11
+   L=0.0 1 own 1% of 10.6 items | P min 0.93 mean 1.11 | K 0.91..1.02 | F min 0.30 mean 0.38 | 40/40 plans differ, 41 foods, fallback 0
+   L=0.3 3 own 7% of 10.7 items | P min 0.98 mean 1.15 | K 0.92..1.03 | F min 0.27 mean 0.38 | 40/40 plans differ, 40 foods, fallback 0
+== cut female veg balanced: 24 ids; unmatched: [chai]
+   PLACES 7 of 11
+   Roti (Whole Wheat), Moong Dal Chilla, Toor Dal (cooked), Moong Dal (cooked), Masoor Dal (cooked), Chana Dal (cooked), Urad Dal (cooked), Black Urad Dal (cooked), Whole Moong Dal (cooked), Dal Tadka, Dal Fry, Paneer Paratha, Paneer Bhurji, Palak Paneer, Matar Paneer, Paneer (Low Fat), Paneer, Paneer (Full Fat), Curd (Dahi), Hung Curd, Greek Yogurt, Apple, Kanda Poha, Aloo Gobi
+   L=0.0 1 own 22% of 12.6 items | P min 0.71 mean 0.79 | K 0.99..1.08 | F min 0.90 mean 1.28 | 40/40 plans differ, 110 foods, fallback 0
+   L=0.3 3 own 51% of 12.4 items | P min 0.71 mean 0.82 | K 0.98..1.06 | F min 0.87 mean 1.31 | 40/40 plans differ, 87 foods, fallback 0
+== cut female veg lowCarb: 24 ids; unmatched: [chai]
+   PLACES 6 of 11
+   L=0.0 1 own 23% of 9.9 items | P min 0.66 mean 0.83 | K 0.93..1.07 | F min 0.63 mean 1.02 | 40/40 plans differ, 91 foods, fallback 0
+   L=0.3 3 own 46% of 9.8 items | P min 0.73 mean 0.86 | K 0.92..1.07 | F min 0.63 mean 0.94 | 40/40 plans differ, 80 foods, fallback 0
+== cut female veg keto: 24 ids; unmatched: [chai]
+   PLACES 3 of 11
+   L=0.0 1 own 22% of 9.1 items | P min 0.69 mean 0.83 | K 0.91..1.02 | F min 0.30 mean 0.40 | 40/40 plans differ, 23 foods, fallback 0
+   L=0.3 3 own 25% of 9.0 items | P min 0.67 mean 0.81 | K 0.92..1.02 | F min 0.30 mean 0.39 | 40/40 plans differ, 23 foods, fallback 0

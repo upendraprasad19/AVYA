@@ -1,0 +1,73 @@
+# Closure ledger: coach-one-rule Batch 2 (rule 25: OI-602, OI-603, OI-605, OI-613, OI-614).
+# Gate 40 (validate_audit_closure.dart). One terminal_state per unit; no `deferred:` key.
+# Plan docs/plans/coach-one-rule-batch2.md (two context-blind review rounds, all findings taken).
+# Deploys and the app half's device check are recorded on the taskboard and, after the deploys, in the diagnose docs' tier 6.
+
+batch: coach-one-rule-batch2
+plan_review_record: docs/plan-reviews/coach-one-rule-b2.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-17-coach-pr-count-days-not-rows-c2e602.md
+  - docs/diagnoses/2026-12-17-coach-progression-note-window-ends-c2e603.md
+  - docs/diagnoses/2026-12-17-promotion-total-workouts-recount-c2e605.md
+  - docs/diagnoses/2026-12-17-coach-adherence-from-cadence-c2e613.md
+  - docs/diagnoses/2026-12-17-body-composition-invented-stats-c2e614.md
+total_findings: 6
+closed_count: 6
+
+findings:
+  - id: OI-602
+    title: "getProgressSummary pr_count counted PR days; the app counts one PR per exercise per day"
+    terminal_state: closed_in_commit
+    commit: ba7bcb3c9
+    verification: >
+      Port _shared/pr_count.ts countPrRows (distinct name and day among flagged rows), imported by the tool. Fixture
+      pr_count_fixture.json read by the Deno test and test/contracts/server_pr_count_parity_test.dart (the flags and the
+      count are the app rule's own). Mutant (count by day): 3 Deno tests red.
+
+  - id: OI-603
+    title: "progression note compared the ends of the asked window; the app's journey line uses all history"
+    terminal_state: closed_in_commit
+    commit: ba7bcb3c9
+    verification: >
+      Port _shared/pr_journey.ts prJourneyNote, imported by getExerciseHistory and getPRTimeline (also for an empty
+      window). Fixture pr_journey_fixture.json read by the Deno test and test/contracts/server_pr_journey_parity_test.dart
+      (a real restore, then the app's prJourneyLine). Mutants (now = last day; the windowed list): 5 and 2 Deno tests red.
+
+  - id: OI-605
+    title: "promotion job recounted distinct log dates; the app states the stored total_workouts_done"
+    terminal_state: closed_in_commit
+    commit: ba7bcb3c9
+    verification: >
+      Port _shared/rank_engine.ts storedTotalWorkouts; the per-user workout_logs read is removed. Fixture
+      stored_total_workouts_fixture.json read by the Deno test and
+      test/contracts/server_stored_total_workouts_parity_test.dart (RankService.totalWorkoutsDone). The job's tests state
+      the stored count on the row and in the ceremony and prove no workout_logs read. Mutants: 3 Deno tests red.
+
+  - id: OI-613
+    title: "coach inferred adherence from snapshot.cadence; the app's adherence is the completion rule"
+    terminal_state: closed_in_commit
+    commit: ba7bcb3c9
+    verification: >
+      Snapshot key workout_adherence_4w = getWorkoutAdherence(days: 28), never trimmed; the captain manual reads adherence
+      there, else the 90-day key, else getProgressSummary.adherence_pct (switch DISABLE_COACH_PARITY_TEXT_RULES).
+      test/contracts/coach_snapshot_adherence_behavioral_test.dart and _shared/captain_manual_adherence_test.ts; frozen
+      goldens unchanged and green. Mutants: 2 Dart and 3 Deno tests red. Closes the carried obligation L3B-CADENCE.
+
+  - id: OI-614
+    title: "body-composition prompt: age without the birthday check, invented 70 kg / 170 cm / male / 25"
+    terminal_state: closed_in_commit
+    commit: ba7bcb3c9
+    verification: >
+      App rule bodyCompositionStatsOf (only stored stats, age by ageYearsOn); port _shared/body_stats_line.ts bodyStatsLine
+      (prints what was sent, defaults nothing). Fixture body_composition_stats_fixture.json read by
+      test/contracts/body_composition_stats_parity_test.dart and the Deno test; a source pin keeps defaults out of index.ts.
+      Mutants: 2 Dart and 7 Deno tests red.
+
+  - id: B2-AGE-THREE-WAYS
+    title: "two other app age functions differ from ageYearsOn (found by plan review #2)"
+    terminal_state: upstream_blocked
+    blocker: >
+      Outside the five items of this batch: the coach snapshot's _calculateAge and the stat snapshot's _ageFromDob. Filed
+      as OI-692 by the founder's 2026-11-12 rule (a measurement's findings become OIs for the next step), with a registry
+      row (fn:ai-proxy) in docs/architecture/coach-one-rule.md.
+    reopen_when: OI-692 is taken up in the coach one-rule programme (Batch 3 or later)

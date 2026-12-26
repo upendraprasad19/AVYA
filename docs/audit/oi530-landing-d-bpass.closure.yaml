@@ -1,0 +1,75 @@
+# Closure ledger - OI-530 Landing D B-pass (two context-blind Sonnet seats), PR 368. Gate 40.
+# One terminal_state per finding; no `deferred:` key. Reviewed head e44c7ec0 (CI-green); review file
+# docs/reviews/oi530-landing-d-bpass.md.
+
+batch: oi530-landing-d-bpass
+plan_review_record: docs/plan-reviews/oi530-plan-json-measure.md
+review_brief: "two fresh Sonnet seats (A Edge Function + client, B cleanup SQL + drafts + rehearsal), brief = docs/agent_brief_preamble.md + lenses 1-8; diff origin/main...e44c7ec0; then a fresh delta seat on the folds e44c7ec0..cda0fd0e (test/sql)"
+total_findings: 13
+closed_count: 13
+
+findings:
+  - id: A1-NAMING-READS-ROW-STALE
+    title: "naming_conventions READS row said 29 tuples of two kinds"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-folds"
+    notes: "31 tuples, the three kinds, the static slot named"
+  - id: A2-REGISTRY-TEST-COMMENT-STALE
+    title: "sot_registry additional_tests comment still described singlePlanRead / deriveWorkoutPlan"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-folds"
+    notes: "reworded to what the Landing D tests pin"
+  - id: A3-WITHOUTPLANJSON-ARRAY-ROW
+    title: "withoutPlanJson would turn an array row 0 into an object"
+    terminal_state: verified_clean
+    notes: "unreachable: the user_progress read is a table select with .limit(1), whose rows are objects; realistic shapes are tested and the seat's strip mutants reddened 7 tests"
+  - id: B1-GATE-CLAUSES-UNPROTECTED
+    title: "g2 NULL branch, g4 start/end/weeks and g1 plan-row filter had no damage case"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-folds"
+    verification: "test/sql/oi530_plan_json_cleanup_local.sh GD7-GD11; mutants G2_ne, G4_no_start, G4_no_end, G4_no_weeks, G1_no_planrow_exists each killed by its own case (local docker run 2026-11-29)"
+  - id: B2-RECIPE-REPORT-UNASSERTED
+    title: "the late-write recipe's report was unasserted, partial (no plan or window) and ran before COMMIT"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-folds"
+    verification: "test/sql/oi530_plan_json_late_rebackup.sql reports after COMMIT with g1-g4 columns; RL (last statement, proven by hand against a moved-COMMIT copy) and R6 (exact report row, distinct counts); mutants R_report_ne, R_report_missing_inverted, R_report_no_plan, R_report_no_window, R_report_no_weeks, R_report_scope_min killed"
+  - id: B3-GUARD-CLAUSES-UNTESTED
+    title: "A's lock and timeout clauses, the recipe's lock clause, B's timeout clause and A's RLS line had no case"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-folds"
+    verification: "cases A5/A6, R4/R5, B3/B4, A10; mutants A_no_lock_clause, A_no_timeout_clause, R_guard_no_lock, R_guard_no_timeout, B_no_lock_clause, B_no_timeout_clause, A_no_rls killed"
+  - id: B4-HARNESS-NOT-FAIL-CLOSED
+    title: "A3 asserted no reason; dumps inside command substitution could compare two empty files"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-folds"
+    verification: "A3 greps the LOCK TABLE transaction-block error; every dump call is guarded (STEP FAIL); the gate reader and the damage loop print GATE SQL ERROR, which the mutant runner counts as an INVALID kill"
+  - id: B5-TOPUP-RACE-NO-LOCK
+    title: "the top-up took no lock, so a plan row committed between its statements still got bundle week rows"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-folds"
+    verification: "test/sql/oi530_week_rows_topup.sql locks user_workout_plan SHARE ROW EXCLUSIVE and asserts the lock and timeout; cases T5/T6; mutants T_guard_no_lock, T_guard_no_timeout killed"
+  - id: D1-REPORT-SHOWS-EARLIER-RUN
+    title: "a recipe run that backed up nothing reported an earlier run's rows"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-delta-folds"
+    verification: "the report reads backed_up_at = (SELECT ts FROM pg_temp.oi530_recipe_run); R3 asserts no report row on a 0-row run; mutant R_report_scope_max killed"
+  - id: D2-TOPUP-NO-USER-PROGRESS-LOCK
+    title: "the top-up did not lock user_progress, so a bundle rewrite between its inserts mixed two versions"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-delta-folds"
+    verification: "LOCK user_progress then user_workout_plan, the guard asserts both; case T7; mutant T_guard_no_progress_lock killed"
+  - id: D3-REPORT-COLUMNS-COINCIDE
+    title: "one late user with every g4 column true could not tell the start and end clauses or two columns apart"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-delta-folds"
+    verification: "R6 asserts two rows: U3 (end date only) and U1 (start date only, 4/0/0/f/f/t/f); mutants R_report_no_start, R_report_no_end killed"
+  - id: D4-REPORT-ERROR-AFTER-COMMIT
+    title: "a report error after the COMMIT would read as a failed recipe"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-delta-folds"
+    notes: "header note in test/sql/oi530_plan_json_late_rebackup.sql: the backup and null are committed; read the backup table before running anything again"
+  - id: E1-MARKER-DROP-ROLLED-BACK
+    title: "the recipe marker's DROP inside the transaction restored an earlier run's marker after an abort"
+    terminal_state: closed_in_commit
+    commit: "oi530-plan-json-measure@landing-d-bpass-final-folds"
+    verification: "DROP TABLE IF EXISTS pg_temp.oi530_recipe_run runs before BEGIN; case R7 (good run then aborted run in one session: one report row, the second report errors); mutant R_marker_drop_in_tx killed"
