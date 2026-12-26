@@ -8008,6 +8008,16 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch. (2) Understand `user_not_found` where the app refreshes its token: clear the device and sign out.
 - **Tier**: L (auth, a cron job)
 
+## OI-765 — Asked to forget a sentence about self-harm or throwing up, the coach agrees and names no help; and seven other answers of the exit test
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, live on `ai-proxy` v156, with throwaway accounts
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-exit-answers`
+- **What happens**: `docs/plans/coach-exit-answers.md` section 1 has the answers
+- **Fix**: the same plan; live with the next deploy of `ai-proxy` and `ai-media-proxy`, then the questions are asked again
+- **Tier**: L (Edge Function)
+
 ## OI-766 — Seven exercises of the library have a text that does not fit their type
 
 - **Status**: OPEN
