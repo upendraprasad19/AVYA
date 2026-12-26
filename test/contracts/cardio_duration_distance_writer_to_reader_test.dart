@@ -368,7 +368,9 @@ void main() {
       final km = v('cardio', d: '30', km: '301');
       expect(km.field, SetField.distance);
       expect(km.message, kSetKmMaxMessage);
-      expect(v('distance', km: '301').message, kSetKmMaxMessage);
+      expect(v('distance', km: '300000').isOk, isTrue);
+      expect(v('distance', km: '300001').message, kSetMetresMaxMessage,
+          reason: 'a carry is typed in metres (OI-760)');
       expect(blockedLogLabel(min), WardroomCopy.activeBlockedFixTime);
     });
   });

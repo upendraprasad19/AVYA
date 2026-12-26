@@ -259,7 +259,7 @@ concepts:
           writes back; field names must match the WorkoutWriteService contract
           (set_number, sets[], reps_completed, weight_kg, volume_kg).
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 949-1393
+        line_range: 950-1404
         method: EditLogExerciseRow.fromLog (aggregate reads through WorkoutReadService.aggregateSetCount / aggregateDurationSeconds) and editSheetUpdatesFor (the save guards; re-cited by anchor in number-field 3c-2c, the old inner line cites were stale)
         semantic: aggregated
         fields_read: [sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, distance_km, logging_type, exercise_name]
@@ -286,7 +286,7 @@ concepts:
           Filters to `log['id'] is String` (Hive key injected by the
           repository) and constructs per-row EditLogExerciseRow models.
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 949-1079
+        line_range: 950-1082
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [exercise_name, logging_type, sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, duration_sec, distance_km]
@@ -2968,7 +2968,7 @@ concepts:
         semantic: display-only
         fields_read: [via getExerciseLogsForDate aggregator]
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 949-1079
+        line_range: 950-1082
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [sets (canonical) OR sets_detail (legacy)]
@@ -6605,7 +6605,7 @@ concepts:
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart).
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1838-1865
+        line_range: 1839-1866
         method: _snapshotPrFlags / snapshotPrFlagsOf (the one rule read per buildAiContext; a throw = unavailable)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
@@ -6615,12 +6615,12 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1872-1936
+        line_range: 1873-1937
         method: _prTimelineSummary / _rulePrTimelineSummary (pr_timeline_summary; unavailable or a throw = null, keys omitted)
         semantic: derived
         fields_read: [exercise_name, date, sets, reps_completed]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1946-2018
+        line_range: 1947-2019
         method: _ruleExerciseHistory (exercise_history, called from enrichContextForQuery)
         semantic: derived
         fields_read: [exercise_name, date, sets, weight_kg]
@@ -9544,7 +9544,7 @@ concepts:
         semantic: pass-through
         fields_read: [calendarWeekProvider status, isToday, isSwapped; row reason for the pre-onboarding mark]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1540-1613
+        line_range: 1540-1614
         method: _getCurrentPlanSummary (weekly_sessions)
         semantic: pass-through
         fields_read: [isStripTrainingDay(calendarDayStatusOf(getScheduleForDate(date), isPast false, isToday)), workout_name via DaySwapCopy.titleOf, exercises[].exercise_name, sets, reps]
@@ -18329,16 +18329,16 @@ concepts:
         line_range: 2302-2307
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 708-802
+        line_range: 754-848
         method: LogExerciseController.reopen
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 664-692
+        line_range: 669-697
         method: _onFieldChanged
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 725-759
+        line_range: 730-764
         method: _mirrorFrom
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 791-822
+        line_range: 796-827
         method: _onLogPressed
     readers:
       - file: lib/features/train/providers/train_provider.dart
@@ -18351,28 +18351,28 @@ concepts:
         line_range: 1873-1888
         method: liveVolumeKg
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 708-802
+        line_range: 754-848
         method: LogExerciseController.log
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 837-862
+        line_range: 883-908
         method: undoRecordFor
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 868-880
+        line_range: 914-926
         method: visibleUndoRecord
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 891-924
+        line_range: 937-970
         method: logToastText
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 928-934
+        line_range: 974-980
         method: allExercisesLogged
       - file: lib/features/train/providers/train_provider.dart
         line_range: 1775-1806
         method: wouldSaveSet + saveableSetIndexes + hasSaveableSet
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 552-563
+        line_range: 598-609
         method: isFaded
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 938-1037
+        line_range: 984-1083
         method: workingSetCounts + workingProgress + finishGuard
 
   - concept: active_workout_exercise_order
@@ -22227,6 +22227,9 @@ concepts:
       - test/ai_coach/log_workout_sheet_boxes_test.dart
       - test/contracts/custom_name_parity_test.dart
       - test/features/train/log_exercise/log_exercise_logic_test.dart
+      - test/features/train/log_exercise/log_exercise_card_test.dart
+      - test/features/train/edit_sheet_cardio_test.dart
+      - test/features/train/finisher_sections_test.dart
       - test/features/train/custom_exercise_sheet_bounds_test.dart
     description: |
       number-field 3c (plan docs/plans/number-field-3c.md v7). The ONE home of each number a Train input refuses past:
@@ -22234,7 +22237,7 @@ concepts:
       rep-counting type, log_exercise_logic.dart; its sentence kRepsTooHighMessage) and kCustomExerciseDefaultBounds
       (a custom exercise's default sets 1-10, reps 1-60, duration 5-3600 s, core/services/custom_exercise_rules.dart; the coach tool's
       own numbers, rule 25, pinned by custom_exercise_bounds_parity_test.dart). Readers never copy a number: the live
-      and flag-OFF set validators call timedSecondsTooLong / cardioMinutesTooLong / kmTooFar / repsAboveCeiling, the
+      and flag-OFF set validators call timedSecondsTooLong / cardioMinutesTooLong / distanceTooFar / repsAboveCeiling, the
       edit-workout-log sheet calls repsAboveCeiling on a CHANGED per-set reps box, and the custom exercise create
       writer and sheet call customExerciseDefaultsError / customRepsTextError (changed fields only on an edit). A default's
       reps top equals kLogRepsMax (OI-689, founder call 2026-12-15; the parity test pins both).
@@ -22260,6 +22263,9 @@ concepts:
       own resolver, else the type of the row the day already holds for the name). The Log workout sheet
       shows the boxes Train's card shows for the row's type (OI-697, 6d97b2); the tool card's line is
       logSetCardSummary.
+      OI-760 (c76a0d): a distance exercise is asked in whole metres in the three forms and stored in km; asksMetres,
+      distanceBoxKm, metresBoxText and distanceMaxMessage (log_exercise_logic.dart) are the one unit rule, and
+      plannedRepsText says a plan written in km in metres.
     writers:
       - file: lib/core/services/workout_write_service.dart
         line_range: 1-9999
@@ -22277,7 +22283,7 @@ concepts:
     readers:
       - file: lib/features/train/services/log_exercise_logic.dart
         line_range: 1-9999
-        method: validateSetInputs / logSetBoundsError / timedSecondsTooLong / cardioMinutesTooLong / kmTooFar / repsAboveCeiling / weightAboveCeiling
+        method: validateSetInputs / logSetBoundsError / timedSecondsTooLong / cardioMinutesTooLong / distanceTooFar / repsAboveCeiling / weightAboveCeiling
         semantic: pass-through
         fields_read: [kMaxSetDurationSec, kLogRepsMax, kLogWeightMaxKg]
       - file: lib/features/train/screens/active_workout/exercise_card.dart
@@ -25350,7 +25356,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 945-1033
+        line_range: 991-1079
         method: workingSetCounts / finishGuard
         semantic: count
         fields_read: [coachCount]
@@ -25360,7 +25366,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 1026-1315
+        line_range: 1041-1330
         method: _chatEntryIn / _chatKeptBack / _chatLoggedHeader / _entryRows / _buildLogRow (didUpdateWidget re-inits the controllers on the KEEP transition)
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
@@ -26548,7 +26554,7 @@ concepts:
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
         notes: OI-538 Landing 4b-ii-a. The rank rule's gate walk; the promotion's _qualifies is _unmetGates(firstOnly true).isEmpty. rank_unmet_gates_fixture.json pins it.
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
-        line_range: 1711-1785
+        line_range: 1712-1786
         method: nextRankSnapshotOf / etaNextPromotionOf
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]

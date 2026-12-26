@@ -560,7 +560,7 @@ class DayDetailSheet extends StatelessWidget {
       case 'cardio':
         return '${plannedRepsText(loggingType, reps).toUpperCase()} \u00B7 ${restSecs}S REST';
       case 'distance':
-        return '$reps \u00B7 ${restSecs}S REST';
+        return '${plannedRepsText(loggingType, reps)} \u00B7 ${restSecs}S REST';
       default:
         return '$sets SETS \u00D7 $reps REPS \u00B7 ${restSecs}S REST';
     }

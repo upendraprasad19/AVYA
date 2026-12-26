@@ -64,7 +64,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 | `weighted_bodyweight` | Added Weight + Reps + Sets |
 | `timed` | Sets + Duration (seconds) + rest timer |
 | `cardio` | Duration (decimal min, stored as seconds — `cardioMinutesToSeconds`, OI-389 D2) + Distance (km) |
-| `distance` | Distance + load |
+| `distance` | Distance in whole metres (stored km, OI-760) + load |
 
 ## Tests pinning the rules here
 

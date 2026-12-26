@@ -394,7 +394,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
       case 'cardio':
         return ['DURATION (S)', 'DIST (KM)'];
       case 'distance':
-        return ['DIST (KM)', 'LOAD (KG)'];
+        return ['DIST (M)', 'LOAD (KG)'];
       default: // weight_reps
         return ['KG', 'REPS'];
     }
@@ -466,7 +466,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
       case 'distance':
         return [
           Expanded(
-              child: _compactField(setRow.distanceCtrl, ints: 3, decimals: 2)),
+              child: _compactField(setRow.distanceCtrl, ints: 6)),
           const SizedBox(width: 8),
           Expanded(
               child: _compactField(setRow.weightCtrl,
@@ -583,8 +583,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
         return Row(
           children: [
             Expanded(
-                child: _numField(row.distanceCtrl, 'Distance (km)',
-                    ints: 3, decimals: 2)),
+                child: _numField(row.distanceCtrl, 'Distance (m)', ints: 6)),
             const SizedBox(width: 8),
             Expanded(
                 child: _numField(row.weightCtrl, 'Load (kg)',
@@ -823,7 +822,9 @@ class EditLogSetRow {
               ? secondsToMinutesInput(duration)
               : duration.toString())
           : '',
-      distance: editLogDecimalPrefill(distance),
+      distance: asksMetres(loggingType)
+          ? metresBoxText(distance)
+          : editLogDecimalPrefill(distance),
     );
     return EditLogSetRow(
       repsCtrl: TextEditingController(text: initial.reps),
@@ -1048,7 +1049,9 @@ class EditLogExerciseRow {
               ? secondsToMinutesInput(duration)
               : duration.toString())
           : '',
-      distance: editLogDecimalPrefill(distance),
+      distance: asksMetres(type)
+          ? metresBoxText(distance)
+          : editLogDecimalPrefill(distance),
     );
 
     return EditLogExerciseRow._(
@@ -1154,6 +1157,13 @@ class EditLogExerciseRow {
     return isCardio ? minutesBox(c.text) : wholeBox(c, initial, stored);
   }
 
+  /// The km of a distance box: a carry's holds metres (OI-760).
+  double distanceBox(TextEditingController c, String initial, double stored) {
+    if (c.text == initial) return stored;
+    final v = box(c, initial, stored);
+    return asksMetres(row.loggingType) ? v / 1000 : v;
+  }
+
   if (row.hasPerSetData) {
     // ── Per-set data path: recompute aggregates from individual sets ──
     final setsDetail = <Map<String, dynamic>>[];
@@ -1182,7 +1192,7 @@ class EditLogExerciseRow {
       final duration =
           durationBox(setRow.durationCtrl, init.duration, stored.duration);
       final distance =
-          box(setRow.distanceCtrl, init.distance, stored.distance);
+          distanceBox(setRow.distanceCtrl, init.distance, stored.distance);
 
       final setMap = <String, dynamic>{
         'set_number': i + 1,
@@ -1307,7 +1317,8 @@ class EditLogExerciseRow {
     }
     final duration =
         durationBox(row.durationCtrl, init.duration, stored.duration);
-    final distance = box(row.distanceCtrl, init.distance, stored.distance);
+    final distance =
+        distanceBox(row.distanceCtrl, init.distance, stored.distance);
 
     switch (row.loggingType) {
       case 'weight_reps':

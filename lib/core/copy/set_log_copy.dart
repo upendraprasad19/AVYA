@@ -3,7 +3,8 @@
 /// Constants and pure functions only, so every string is testable.
 ///
 /// Voice: plain Wardroom. Short, no blame, the unit of the box the user typed
-/// in (minutes for cardio, the 6-hour line for timed seconds). Never shows a
+/// in (minutes for cardio, the 6-hour line for timed seconds, metres for a
+/// `distance` exercise). Never shows a
 /// raw error code in a release build.
 library;
 
@@ -14,6 +15,9 @@ const String kSetMinutesMaxMessage = 'Up to 360 min per set.';
 const String kSetSecondsMaxMessage = 'Up to 6 hours per set.';
 const String kSetKmMaxMessage = 'Up to 300 km per set.';
 
+/// The same bound where the box asks for metres (OI-760).
+const String kSetMetresMaxMessage = 'Up to 300000 m per set.';
+
 /// A typed minutes value that rounds to 0 seconds, e.g. "0.001".
 const String kSetMinimumSecondMessage = 'At least 1 second per set.';
 
@@ -21,6 +25,8 @@ const String kSetMinimumSecondMessage = 'At least 1 second per set.';
 const String kNotSavedDurationCardio = 'Not saved: a set can be up to 360 min.';
 const String kNotSavedDurationTimed = 'Not saved: a set can be up to 6 hours.';
 const String kNotSavedDistance = 'Not saved: a set can be up to 300 km.';
+const String kNotSavedDistanceMetres =
+    'Not saved: a set can be up to 300000 m.';
 const String kNotSavedMinutesFormat =
     'Not saved: enter the minutes as a number, like 12.5.';
 const String kNotSavedGeneric = 'Not saved. Try again.';
@@ -52,7 +58,7 @@ const String kNumberUnreadableMessage =
     'Check the numbers: one box is not a number.';
 
 /// The one sentence a refusal [code] shows (OI-389 U7). [loggingType] picks
-/// the unit for a duration refusal. Any other code, or none, is the generic
+/// the unit for a duration or distance refusal. Any other code, or none, is the generic
 /// line; the raw [raw] error is appended only when [debug] (never in release).
 /// [repsTooHighMessage] is the sentence for [kRepsAboveMaxCode] (null: the
 /// generic line).
@@ -71,7 +77,9 @@ String toFailureCopy(
           ? kNotSavedDurationTimed
           : kNotSavedDurationCardio;
     case 'distance_out_of_range':
-      return kNotSavedDistance;
+      return loggingType == 'distance'
+          ? kNotSavedDistanceMetres
+          : kNotSavedDistance;
     case kMinutesFormatCode:
       return kNotSavedMinutesFormat;
     case kNumberUnreadableCode:
@@ -106,7 +114,9 @@ String partialSaveCopy(
     'duration_out_of_range' => loggingType == 'timed'
         ? 'A set can be up to 6 hours.'
         : 'A set can be up to 360 min.',
-    'distance_out_of_range' => 'A set can be up to 300 km.',
+    'distance_out_of_range' => loggingType == 'distance'
+        ? 'A set can be up to 300000 m.'
+        : 'A set can be up to 300 km.',
     kMinutesFormatCode => 'Enter the minutes as a number, like 12.5.',
     kNumberUnreadableCode => kNumberUnreadableMessage,
     kRepsAboveMaxCode when repsTooHighMessage != null => repsTooHighMessage,
