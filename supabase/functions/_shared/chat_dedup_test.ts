@@ -16,7 +16,7 @@ import {
   recentRowOfMessage,
   recentRowVerdict,
 } from "./chat_dedup.ts";
-import { PRO_CHAT_DAILY_CAP, REFUND_DAILY_BUDGET } from "./ai_limits.ts";
+import { PRO_CHAT_DAILY_CAP, PRO_IMAGE_DAILY_CAP, PRO_VIDEO_DAILY_CAP, REFUND_DAILY_BUDGET } from "./ai_limits.ts";
 import { CHAT_TURN_HARD_LIMIT_MS } from "./chat_turn_limit.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { FAKE_ORIGIN, FakeServer, type Row } from "./postgrest_fake_fetch.ts";
@@ -190,7 +190,10 @@ Deno.test("same words: the newest one with exactly these words, not a newer one 
   const { row } = await lookup([
     chatRow("old", { created_at: at(5) }),
     chatRow("new", { created_at: at(20), model_used: "pending", ai_response: "" }),
+    // A blank more, a shorter one, other capitals: other words.
     chatRow("other", { created_at: at(30), user_message: "hello " }),
+    chatRow("shorter", { created_at: at(31), user_message: "hell" }),
+    chatRow("capitals", { created_at: at(32), user_message: "Hello" }),
   ], "hello");
   assertEquals(row?.id, "new");
   assertEquals([row?.model_used, row?.ai_response, row?.tokens_used, row?.created_at], ["pending", "", 3, at(20)]);
@@ -204,11 +207,11 @@ Deno.test("same words: another user's row, another channel's and one from before
 });
 
 Deno.test("same words: a day's messages of the highest tier fit into the one read", async () => {
-  const day = PRO_CHAT_DAILY_CAP + REFUND_DAILY_BUDGET;
+  const day = PRO_CHAT_DAILY_CAP + REFUND_DAILY_BUDGET + PRO_IMAGE_DAILY_CAP + PRO_VIDEO_DAILY_CAP;
   const others = Array.from({ length: day }, (_, i) => chatRow(`o${i}`, { created_at: at(20 + i), user_message: `m${i}` }));
   const { row, requests } = await lookup([chatRow("mine"), ...others], "hello");
   assertEquals(row?.id, "mine");
-  assertEquals(requests[0].query.find(([k]) => k === "limit")?.[1], "25");
+  assertEquals(requests[0].query.find(([k]) => k === "limit")?.[1], "50");
 });
 
 Deno.test("same words: a refused read counts as no row, and the log says so without the words", async () => {
@@ -216,6 +219,9 @@ Deno.test("same words: a refused read counts as no row, and the log says so with
   const { row, warned } = await lookup([chatRow("a")], "hello", refused);
   assertEquals(row, null);
   assertEquals(warned, ["[chat_dedup] same-words lookup failed (PGRST100); the message counts as new"]);
+  // As the client reports a request that never arrived: a code that is there and empty.
+  const empty = () => new Response(JSON.stringify({ code: "", message: "hello there" }), { status: 400, headers: { "Content-Type": "application/json" } });
+  assertEquals((await lookup([chatRow("a")], "hello", empty)).warned, ["[chat_dedup] same-words lookup failed (no code); the message counts as new"]);
   const bare = () => new Response(JSON.stringify({ message: "hello there" }), { status: 400, headers: { "Content-Type": "application/json" } });
   assertEquals((await lookup([chatRow("a")], "hello", bare)).warned, ["[chat_dedup] same-words lookup failed (no code); the message counts as new"]);
 });

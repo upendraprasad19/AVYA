@@ -2,7 +2,7 @@
 bug_id: 5ad756
 date: 2026-12-26
 batch: names-counted-as-seen
-tier: m_fix
+tier: l_fix
 status: fixed
 blast_radius: platform
 symptom: >

@@ -22,7 +22,7 @@ An own exercise or a template may have a name of 60 characters. The field in the
 - `shownLength`: the characters a person sees, on the phone with `characters` (the field's own count, through Flutter's export: no new package), on the server with `Intl.Segmenter`.
 - `customNameError`: at most 60 of them, and at most 600 units. The second bound is needed because one visible character can carry any number of marks. The message stays.
 - `templateBuilderNameMaxLength` asks with the same count whether the stored name fits the field.
-- The shared fixture gets the bound, eleven texts with their length, and fifteen cases in place of two.
+- The shared fixture gets the bound, the 33 measured texts with their length, and fifteen cases in place of two.
 
 **Weighed and not taken**
 
@@ -38,6 +38,7 @@ An own exercise or a template may have a name of 60 characters. The field in the
 - A Latin name is counted as before: an English letter is one unit and one character.
 - The name of a template's day in the coach's tool keeps its 40 units: the coach writes it, no field of the app stands beside it.
 - The sign-up refuses a name in Hindi letters altogether: OI-758.
+- Three limits still count units: a message to the coach (5,000), a meal told to it (500), and the coach's sentence that quotes an unknown exercise (cut at 60 code points). They are limits of size, far above what a person writes, or a quotation; the sentence at 5,000 says "chars" and means units.
 
 ## 4. Tests
 
@@ -45,7 +46,9 @@ Both sides read `_shared/testdata/custom_name_fixture.json`: `test/contracts/cus
 
 ## 5. For whom, from when
 
-The app at the merge (web) and with the next build (phone). The coach with the next deploy of `ai-proxy`, which needs the founder's go; until then the coach refuses such a name as today, and the app takes it. Before that, an own exercise with a long Hindi name reaches the coach like any other: it reads names, it does not judge them.
+The app at the merge (web) and with the next build (phone). The coach with the next deploy of `ai-proxy`, which needs the founder's go; until then the coach refuses such a name as today, and the app takes it. Before that, an own exercise with a long Hindi name reaches the coach like any other: it reads names, it does not judge them. A phone with an older build and the new server: the coach offers the name, the phone refuses it, as it does today for one typed there.
+
+F4 was tried on the public images of the server's runtime. After the deploy one own exercise with 60 joined Hindi letters is made through the coach in its exit test: were the hosted runtime older than the images, it would count two or three for each and refuse it, as today.
 
 ## 6. Way back
 
@@ -57,20 +60,20 @@ Diagnose `docs/diagnoses/2026-12-26-long-hindi-message-answered-twice-c757d4.md`
 
 ## B1. What is wrong, for a person
 
-Before the coach answers, the server looks whether the same words came in a moment ago: a second tap, or the phone's own second try. If so, it does not answer and count twice. For this it asks the database for a row with these words, and the words travel in the address of that request. A Hindi letter takes nine characters there. From some 2,000 letters up the address can be too long: the database's interface refuses it, nobody looks at the error, and the message counts as new.
+Before the coach answers, the server looks whether the same words came in a moment ago: a second tap, or the phone's own second try. If so, it does not answer and count twice. For this it asks the database for a row with these words, and the words travel in the address of that request. A Hindi letter takes nine characters there. From somewhere between 1,900 and 3,700 letters up the address is too long: the database's interface refuses it, nobody looks at the error, and the message counts as new.
 
 ## B2. Facts
 
 | # | Fact | Where |
 |---|---|---|
-| F1 | The look-up asks with `.eq("user_message", message)`, newest first, one row, 75 seconds back (30 with the switch off), and its error is not read | `ai-proxy/index.ts` 1119 |
+| F1 | The look-up asks with `.eq("user_message", message)`, newest first, one row, 75 seconds back (30 with the switch off), and its error is not read | `ai-proxy/index.ts` 1119 (1120 with this change) |
 | F2 | The interface took addresses of 17,000 characters and refused 33,000 with 400 | measured on the live interface, read only, 2026-12-26 |
-| F3 | A day has 7 messages, 20 with PRO, and three refunds at most | `_shared/ai_limits.ts` |
-| F4 | The other look-up by text in `ai-proxy`, for a food entry, asks with at most 500 characters | `ai-proxy/index.ts` 488 |
+| F3 | A day has 7 messages, 20 with PRO, three refunds at most, and with PRO ten photos and five videos, which stand on the same channel | `_shared/ai_limits.ts` |
+| F4 | The other look-up by text in `ai-proxy`, for a food entry, asks with at most 500 characters | `ai-proxy/index.ts` 488 (489 with it) |
 
 ## B3. The change
 
-`recentRowOfMessage` in `_shared/chat_dedup.ts` reads the user's chat rows of the window, 25 at most, newest first, and compares the words itself. What is done with a hit or a miss stays as it is, and so does the switch `DISABLE_CHAT_PENDING_GUARD`. A refused read is still "no such row", now with one line in the log (the error's code, not its text).
+`recentRowOfMessage` in `_shared/chat_dedup.ts` reads the user's chat rows of the window, 50 at most, newest first, and compares the words itself. What is done with a hit or a miss stays as it is, and so does the switch `DISABLE_CHAT_PENDING_GUARD`. A refused read is still "no such row", now with one line in the log (the error's code, not its text).
 
 | Instead | Why not |
 |---|---|

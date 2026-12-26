@@ -6,7 +6,7 @@ tier: l_fix
 status: fixed
 blast_radius: platform
 symptom: >
-  None reported. From the code: a coach message of some 2,000 Hindi letters or more, sent twice within 75 seconds, is answered twice and counts twice against the day's messages.
+  None reported. From the code: a coach message of very many Hindi letters (the limit lies between 1,900 and 3,700), sent twice within 75 seconds, is answered twice and counts twice against the day's messages.
 concept: The coach's repeat check, OI-757. ai-proxy looks for a row of the same words before it answers.
 sot_registry_entry: coach_pending_guard
 writers:
@@ -30,7 +30,7 @@ telemetry_op_types: "none; one line in the function's log when the read is refus
 forbidden_patterns_checked: >
   No text of a person in the address or in the log. No new switch: DISABLE_CHAT_PENDING_GUARD keeps its meaning. No change of what follows a hit or a miss.
 proposed_fix: >
-  recentRowOfMessage reads the user's chat rows of the window (25 at most, more than a day's messages) and compares the words in the function.
+  recentRowOfMessage reads the user's chat rows of the window (50 at most, more than a day has) and compares the words in the function.
 regression_test_planned: >
   supabase/functions/_shared/chat_dedup_test.ts, five tests "same words" over the real client and the stand-in server. Breaks: see the end of this file.
 touched_layers_checked:
@@ -54,4 +54,4 @@ impact_analysis: >
 
 See the front matter and `docs/plans/names-counted-as-seen.md`, part B.
 
-**Breaks, each applied alone in a copy, checked to have applied, and put back: 16, all caught** by the 21 tests of `chat_dedup_test.ts`: no user, no channel, no window, a window that leaves out its first instant or begins now; the oldest row first; one row read, or no more than a day's messages; the words not compared, or compared without the blanks around them, or asked for in the address again; the words or the tokens not read; the error's text in the log; every channel but one let in; another word for an error without a code (these two stayed green at first; the first plan review found them). A fifteenth stayed green: the early return after a refused read. Without data there is no row anyway, so the return is gone.
+**Breaks, each applied alone in a copy, checked to have applied, and put back: 19, all caught** by the 21 tests of `chat_dedup_test.ts`: no user, no channel, no window, a window that leaves out its first instant or begins now; the oldest row first; one row read, or no more than a day's messages; the words not compared, or compared without the blanks around them, or asked for in the address again; the words or the tokens not read; the error's text in the log; every channel but one let in; another word for an error without a code (these two stayed green at first; the first plan review found them); a shorter message or other capitals taken for the same words, an empty code printed as it is (found by the second). One more stayed green: the early return after a refused read. Without data there is no row anyway, so the return is gone.

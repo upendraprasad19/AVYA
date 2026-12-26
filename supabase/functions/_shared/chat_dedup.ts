@@ -127,7 +127,7 @@ type ReadDb = { from: (table: string) => any };
  * The newest chat row of `userId` since `sinceIso` that holds exactly these words, or null.
  *
  * The words are compared here and not in the query (OI-757): a filter travels in the address of the
- * request, and from some 2,000 Hindi letters up the address can be longer than the interface takes.
+ * request, and from somewhere between 1,900 and 3,700 Hindi letters up the address is longer than the interface takes.
  * Such a look-up failed without a word, and a message sent twice was answered and counted twice.
  * A failed read is "no such row", as before, but it is written to the log.
  */
@@ -142,11 +142,12 @@ export async function recentRowOfMessage(
     .eq("channel", "app")
     .gte("created_at", q.sinceIso)
     .order("created_at", { ascending: false })
-    // More than a PRO day's messages and refunds (`ai_limits.ts`): of 75 seconds none is left out.
-    .limit(25);
+    // More than a PRO day's messages, refunds, photos and videos (`ai_limits.ts`; the last two stand
+    // on this channel too): of 75 seconds none is left out.
+    .limit(50);
   if (error) {
     // The code only: the error's text can repeat row data.
-    console.warn(`[chat_dedup] same-words lookup failed (${error.code ?? "no code"}); the message counts as new`);
+    console.warn(`[chat_dedup] same-words lookup failed (${error.code || "no code"}); the message counts as new`);
   }
   const rows = (data ?? []) as (RecentRow & { user_message?: unknown })[];
   return rows.find((r) => r.user_message === q.message) ?? null;

@@ -29,7 +29,7 @@ Deno.test("custom name: the port's numbers are the fixture's", () => {
 });
 
 Deno.test("custom name: characters are counted as a person sees them (OI-756)", () => {
-  assert(fixture.shown.length >= 11);
+  assert(fixture.shown.length >= 36);
   for (const c of fixture.shown) assertEquals(shownLength(c.text), c.shown, c.text);
 });
 

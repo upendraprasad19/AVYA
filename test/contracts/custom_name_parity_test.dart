@@ -34,7 +34,7 @@ void main() {
 
   test('characters are counted as a person sees them (OI-756)', () {
     final shown = (fixture['shown'] as List).cast<Map<String, dynamic>>();
-    expect(shown.length, greaterThanOrEqualTo(11));
+    expect(shown.length, greaterThanOrEqualTo(36));
     for (final c in shown) {
       expect(shownLength(c['text'] as String), c['shown'],
           reason: '${c['text']}');

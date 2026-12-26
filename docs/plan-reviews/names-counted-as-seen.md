@@ -3,7 +3,7 @@ branch: names-counted-as-seen
 date: 2026-12-26
 plan: docs/plans/names-counted-as-seen.md
 blast_radius: platform
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
 verdict: pending
 ---
@@ -21,3 +21,19 @@ verdict: pending
 | F3: two breaks of the look-up stay green: another word for an error without a code, every channel but one let in | True. A row of a third channel and an error without a code are in the tests; both breaks are caught |
 | F4: two line numbers in the plan are those from before the change | They are meant so, as section 2 says; the new ones stand beside them |
 | Noted without a finding: phone and server can count a sign of a newer Unicode version differently | Accepted: it shows only at the sixtieth character, and then one side refuses a name the other takes |
+
+## Round 2 (2026-12-26, context-blind seat on a200371be): needs changes, 0 P0, 0 P1, 1 P2, 8 P3; no third round
+
+| Point | Answer |
+|---|---|
+| F1 (P2): OI-757 has no entry in this tree; on `long-chat-found-again` it is open, with another fix in it | Known: both branches are this session's. That one lands first; then main is taken in here, and the entry is closed with this outcome before the merge |
+| F2: "some 2,000 letters" was not measured | Reworded: between 1,900 and 3,700, from the two addresses that were tried |
+| F3: photos and videos of a PRO user stand on the same channel, so 25 rows are not more than a day has | True. 50, and the test adds up the four limits |
+| F4: two line numbers of part B without a note | Noted beside them |
+| F5: the runtime was tried as a public image, not the hosted one | One exercise with 60 joined letters is in the coach's exit test after the deploy |
+| F6: an older build with the new server is not named | Named |
+| F7: 11 of the 33 measured texts are in the fixture | All of them now, read by both sides |
+| F8: a request that never arrives has an empty code, and the log line shows it empty | True. `||` in place of `??`, with a test |
+| F9: three other limits that count units are not named | Named in the plan |
+| F10: small sentences of the two diagnoses, the tier | Corrected |
+| Its breaks | 1 and 2 have a row each in the test. 3 (the same letters in another Unicode form) is accepted: the same phone sends the same form twice. 4 changes nothing a person sees: a stored name has no blanks at its ends. 5 and 6 are prose or equal |
