@@ -58,17 +58,18 @@ class _ExerciseCapture {
   final String exerciseId;
   final String name;
 
-  /// OI-693: the name the dispatcher will log this row under and the
-  /// library's logging type for it, read once when the sheet loads (null: the
-  /// library does not know the name, or could not be read).
+  /// OI-693: the name the dispatcher will log this row under and the type
+  /// that exercise has (`WorkoutWriteService.loggingTypeOf`: the library's,
+  /// else the one its owner gave it), read once when the sheet loads (null:
+  /// nobody knows the name, or the boxes could not be read).
   final String logName;
-  final String? libraryType;
+  final String? knownType;
 
-  /// What this row asks for: the library's type, else the one the plan's row
-  /// carries (an own exercise), else a weight row. The library first, because
-  /// the log is stored by its type (`WorkoutWriteService.logExercise`). Train's
-  /// card reads the plan's row alone; the two differ only where that row's
-  /// type was guessed from the exercise's name (a template's day, OI-759).
+  /// What this row asks for: the exercise's own type, else the one the plan's
+  /// row carries, else a weight row. In this order, because the log is stored
+  /// by the exercise's type (`WorkoutWriteService.logExercise`). Train's card
+  /// reads the plan's row alone; the two differ only on a day planned before
+  /// its owner changed the exercise's type, or before OI-759.
   final String type;
   final TextEditingController sets = TextEditingController();
   final Map<_Box, TextEditingController> values = {};
@@ -77,12 +78,12 @@ class _ExerciseCapture {
     required this.exerciseId,
     required this.name,
     required this.logName,
-    required this.libraryType,
+    required this.knownType,
     required String? planType,
     required String? planSets,
     required String? planReps,
     required String? planWeight,
-  }) : type = libraryType ?? planType ?? 'weight_reps' {
+  }) : type = knownType ?? planType ?? 'weight_reps' {
     sets.text = planSets ?? '';
     for (final b in boxes) {
       values[b] = TextEditingController(
@@ -179,8 +180,8 @@ class _ExerciseCapture {
     return bounds ??
         logSetTypeFieldError(
           name: logName,
-          // As the dispatcher: the library's type, else today's stored row's.
-          type: libraryType ??
+          // As the dispatcher: the exercise's type, else today's stored row's.
+          type: knownType ??
               WorkoutWriteService.knownLoggingTypeOf(logName, nowWall()),
           reps: reps,
           durationSec: seconds,
@@ -196,8 +197,9 @@ class _ExerciseCapture {
         'sets': _sets ?? 1,
         if (_seconds > 0) 'durationSeconds': _seconds,
         if (_km > 0) 'distanceKm': _km,
-        // An own exercise: minutes alone would be stored as a timed hold.
-        if (type == 'cardio' && libraryType == null) 'loggingTypeHint': type,
+        // A name nobody knows any more (an own exercise deleted since the day
+        // was planned): minutes alone would be stored as a timed hold.
+        if (type == 'cardio' && knownType == null) 'loggingTypeHint': type,
         'date': dateKey,
       };
 
@@ -280,12 +282,12 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
       final name = (m['exercise_name'] as String?) ?? '';
       if (name.isEmpty) continue;
       final exerciseId = (m['exercise_id'] as String?) ?? name;
-      final (logName, libraryType) = _logNameAndType(exerciseId);
+      final (logName, knownType) = _logNameAndType(exerciseId);
       captures.add(_ExerciseCapture(
         exerciseId: exerciseId,
         name: name,
         logName: logName,
-        libraryType: libraryType,
+        knownType: knownType,
         planType: switch (m['logging_type']) {
           final String s => s,
           _ => null,
@@ -302,13 +304,13 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
   }
 
   /// OI-693: the name the dispatcher logs [exerciseId] under
-  /// (`coachExerciseNameForId(id) ?? id`) and the library's type for it. Any
+  /// (`coachExerciseNameForId(id) ?? id`) and that exercise's type. Any
   /// failure to read the boxes (not open, no session) is "no type": the row
   /// then goes by the plan's.
   static (String, String?) _logNameAndType(String exerciseId) {
     try {
       final logName = coachExerciseNameForId(exerciseId) ?? exerciseId;
-      return (logName, WorkoutWriteService.libraryLoggingTypeOf(logName));
+      return (logName, WorkoutWriteService.loggingTypeOf(logName));
     } catch (_) {
       return (exerciseId, null);
     }

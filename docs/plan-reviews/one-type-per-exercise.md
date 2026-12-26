@@ -17,7 +17,7 @@ verdict: pending
 | Point | Answer |
 |---|---|
 | P1-1: the own type clears what was typed when the session's row has another one | True. A session logs an own exercise by the type of the row that was filled; the library's type stays above it. Tested both ways |
-| P1-2: the coach's Log workout sheet reads the library's type alone | True. That sheet is rewritten on `coach-sheet-as-train`, which lands first; after main is taken in here the sheet asks `loggingTypeOf`, with a test |
+| P1-2: the coach's Log workout sheet reads the library's type alone | True. That sheet is rewritten on `coach-sheet-as-train`, which landed first; main is taken in here and the sheet asks `loggingTypeOf`, with two tests |
 | P2-1: an earlier set of the day is re-shaped by a changed type | True. It keeps its numbers; only the library's word re-shapes. Tested both ways |
 | P2-2: records compare unlike units | True, and older than this change. The rule is the server's too: OI-761 |
 | P2-3: the sync still guesses an own exercise's type from its name | True. It takes the create sheet's default now |

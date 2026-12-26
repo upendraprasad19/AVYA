@@ -9173,3 +9173,28 @@ but the fallback should stay as the safety net it already is).
 
 **Reopen when:** picked up as a dedicated fix, or resurfaced by a founder report of a custom
 `weighted_bodyweight` (or similarly data-shape-ambiguous) exercise logging with the wrong type.
+
+## OI-759 — A template's exercise without a type gets one guessed from its name: a Barbell Row the coach put into a template is asked for minutes and km
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26: read in the code; the guess run over the library: wrong for 399 of its 872 exercises
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-sheet-as-train`
+- **Found**: the first plan review of `docs/plans/coach-sheet-as-train.md` (P2-1)
+- **What happens**: the coach's `create_custom_template` writes a template's exercises without a `logging_type` (only a hold with seconds gets one, `workout_repository.dart` `plannedTemplateRows`). When such a template is put on a day, `TemplateService._resolveLoggingType` looks the library up by the exercise's NAME, but the box is keyed by id, so it finds nothing, and guesses: a name with "run", "row", "walk", "bike" or "cycle" in it is a run, one with "hold" or "plank" a hold, everything else a weight. So a Barbell Row and a Cable Crunch ("c-run-ch") are asked for minutes and km in Train, a push-up for a weight. The log itself is stored by the library's type, so what was typed as minutes is thrown away.
+- **Who is hit**: whoever trains a template the coach made. Templates of the app's own builder carry the type.
+- **Fix**: one answer to "what type is this exercise" for the template, the log and the coach's sheet: the library by name, else the own exercise's own type (OI-266 belongs to it), and the guess only for a name nobody knows. The row of a coach's template gets the type when it is written.
+- **Tier**: L (write services)
+- **Outcome**: closed 2026-12-26 on branch `one-type-per-exercise` (diagnose `b41e9d`, plan `docs/plans/one-type-per-exercise.md`): `WorkoutWriteService.loggingTypeOf` is the one answer for the log, the coach's doors, its Log workout sheet, its templates and a template's row on a day. App code only.
+
+## OI-727 — i-see-you-callout sleepHoursOf accepts 0 and above 24 hours; the app's sleep row rule reads them as no night
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-22, from the code: `supabase/functions/i-see-you-callout/pr_moment.ts:45` `sleepHoursOf` returns any finite `duration_hrs` ("a logged 0 is 0", B-pass seat C of its own landing); the app's one row rule `HealthReadService.sleepHoursOfRow` (`lib/core/services/health_read_service.dart`, OI-726) reads a value outside (0, 24] as no night. No writer stores such a row today: `logSleep` and `keepFullerSleep` refuse them, and the restore copies a cloud row the app wrote.
+- **Identified**: 2026-12-22 · filed via mint_oi.sh from branch `as2d3-sleep` (code review of PR 594, finding 4)
+- **Surfaces**: `fn:i-see-you-callout`
+- **Symptom**: none seen. A `sleep_logs` row with 0 or more than 24 hours would be "0.0h" or "30h" of sleep to the callout, and no night to the app's screens and coach (CLAUDE.md rule 25: one rule).
+- **Fix**: port the row rule to `_shared/` (`sleep_hours`, else `duration_hrs`, above 0 and at most 24), pinned by one fixture a Deno test of the port and a Dart test of `sleepHoursOfRow` both read; the callout reads the night with `sleepHoursReader`, which answers by the port; deploy with the founder's go.
+- **Tier**: L (an Edge Function; `platform` by its path) and a parity fixture.
+- **Outcome**: closed 2026-12-26: `i-see-you-callout` v28 is live since 08:14 IST with the port of the app's rule (`_shared/sleep_row.ts`), on the founder's go (diagnose `c727e4`). No stored row was outside the rule.

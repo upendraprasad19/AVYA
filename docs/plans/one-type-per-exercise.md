@@ -26,6 +26,7 @@ The type of an exercise decides what Train asks for: weight and reps, seconds, o
 ## 3. The change
 
 - `WorkoutWriteService.loggingTypeOf(name)`: the library's type, else the own exercise's. The one answer.
+- The coach's Log workout sheet (new on `main` with OI-697) asks it too, before the plan's row. Its word "cardio" for a run is sent only for a name nobody knows any more: an own exercise deleted since the day was planned.
 - The log (`_resolveLoggingType`) and the coach's doors (`knownLoggingTypeOf`) ask it first. The rest of their order stays, for a name nobody knows.
 - One exception, for an own exercise in a session: there the log takes the type of the row whose boxes were filled. The owner may have changed the type since the day was planned, and the own type would clear what was just typed. The library's type still stands above it.
 - A set that stands from earlier that day keeps its numbers when an own exercise's type has changed since. Only the library's word re-shapes a stored set.
@@ -54,7 +55,7 @@ The type of an exercise decides what Train asks for: weight and reps, seconds, o
 
 ## 4. Tests
 
-`test/contracts/exercise_type_one_answer_behavioral_test.dart`, over the real library: all 872 exercises through a template without types onto a day; the type of the exercise before the cloud's default; names nobody knows; a coach's template with each kind of exercise, stored and on the day, the plank's 45 seconds as Train reads them; the log of own exercises of three types; a session's row whose type differs from the own one; an earlier set of the day after a change of type; the coach's doors. `test/ai_coach/coach_swap_card_target_name_test.dart`: the lines of the confirm card.
+`test/contracts/exercise_type_one_answer_behavioral_test.dart`, over the real library: all 872 exercises through a template without types onto a day; the type of the exercise before the cloud's default; names nobody knows; a coach's template with each kind of exercise, stored and on the day, the plank's 45 seconds as Train reads them; the log of own exercises of three types; a session's row whose type differs from the own one; an earlier set of the day after a change of type; the coach's doors. `test/ai_coach/log_workout_sheet_boxes_test.dart`: the sheet for an own exercise whose type changed after the day was planned, and for one that was deleted. `test/ai_coach/coach_swap_card_target_name_test.dart`: the lines of the confirm card.
 
 ## 5. For whom, from when, and the way back
 

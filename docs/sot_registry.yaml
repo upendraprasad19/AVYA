@@ -22225,7 +22225,7 @@ concepts:
       call with neither takes the path it always took), _executeLogSet and the tag draft (draftExerciseSets) pass
       them to ExerciseSet, and every coach door refuses a set without its library type's own field
       (logSetTypeFieldError: timed needs a duration, a rep type needs reps; the type from
-      WorkoutWriteService.knownLoggingTypeOf: the library's, libraryLoggingTypeOf, the first step of the writer's
+      WorkoutWriteService.knownLoggingTypeOf: the exercise's, loggingTypeOf, the first step of the writer's
       own resolver, else the type of the row the day already holds for the name). The Log workout sheet
       shows the boxes Train's card shows for the row's type (OI-697, 6d97b2); the tool card's line is
       logSetCardSummary.
