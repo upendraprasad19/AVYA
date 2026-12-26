@@ -48,6 +48,7 @@ List<String> localJobProblems(String workflow) {
     'check_test_report.py /tmp/supabase.json 38',
     'flutter test test/edge_functions/ ',
     'check_test_report.py /tmp/functions.json 29',
+    'local_supabase.sh delete',
   ].map(job.indexOf).toList();
   for (var i = 0; i < order.length; i++) {
     if (order[i] < 0 || (i > 0 && order[i] < order[i - 1])) {
@@ -61,6 +62,7 @@ List<String> localJobProblems(String workflow) {
     'compare',
     'migrate',
     r'user >> "$GITHUB_ENV"',
+    'delete',
   ]) {
     if (!job.contains('        run: bash scripts/ci/local_supabase.sh $line\n')) problems.add('[line]');
   }
@@ -104,13 +106,15 @@ void main() {
       '[soft]': ('python3 scripts/ci/check_test_report.py /tmp/supabase.json 38', 'python3 scripts/ci/check_test_report.py /tmp/supabase.json 38 || true'),
       '[line]': ('local_supabase.sh compare\n', 'local_supabase.sh compare | cat\n'),
       '[order]': ('        run: bash scripts/ci/local_supabase.sh compare\n', '        run: echo no\n'),
+      '[line] ': ('        run: bash scripts/ci/local_supabase.sh delete\n', '        run: bash scripts/ci/local_supabase.sh delete | cat\n'),
+      '[order] ': ('        run: bash scripts/ci/local_supabase.sh delete\n', '        run: echo no\n'),
       '[require]': ('            --dart-define=REQUIRE_SUPABASE_TESTS=true \\\n            --dart-define=SUPABASE_URL="\$SUPABASE_URL" \\\n', '            --dart-define=SUPABASE_URL="\$SUPABASE_URL" \\\n'),
       '[concurrency]': ('--concurrency=1 --reporter expanded --file-reporter json:/tmp/supabase.json', '--reporter expanded --file-reporter json:/tmp/supabase.json'),
     };
     mutants.forEach((token, change) {
       test('a broken copy is caught: $token', () {
         expect(workflow, contains(change.$1), reason: 'the mutation must apply');
-        expect(localJobProblems(workflow.replaceFirst(change.$1, change.$2)), contains(token));
+        expect(localJobProblems(workflow.replaceFirst(change.$1, change.$2)), contains(token.trim()));
       });
     });
   });
@@ -188,6 +192,78 @@ void main() {
     expect(sh, contains('list=\$(python3 "\$ROOT/scripts/ci/pick_migrations.py"'));
     final dump = _read('scripts/ci/dump_live_structure.py');
     expect(dump, contains('    missed = [row["what"] for row in ask(UNSUPPORTED)]\n    if missed:\n        raise SystemExit('));
+  });
+
+  // OI-752: the check needs a real database, but that it can end red does not.
+  group('the check that an account can be deleted', () {
+    const script = 'scripts/ci/delete_account_check.py';
+    const db = 'postgresql://x@127.0.0.1:1/postgres';
+
+    for (final (name, asked, code) in [
+      ('one thing that does not hold', 'True, False, True', 1),
+      ('everything holds', 'True, True', 0),
+    ]) {
+      test('its end: $name', () async {
+        final r = await _python(['-c', '''
+import sys
+sys.path.insert(0, "scripts/ci")
+sys.dont_write_bytecode = True
+from delete_account_check import Checks
+check = Checks()
+for good in ($asked): check(good, "asked")
+check.finish("all well")
+''']);
+        if (r == null) return markTestSkipped('no Python on this machine');
+        expect(r.exitCode, code, reason: '${r.stdout}${r.stderr}');
+        expect('${r.stdout}'.contains('all well'), code == 0);
+      });
+    }
+
+    test('it asks through that, says its last word there, and nowhere swallows a red answer (source)', () {
+      final code = _noComments(_read(script));
+      expect('Checks()'.allMatches(code).length, 1);
+      expect(code, contains('\n    check = Checks()\n'));
+      expect(code, endsWith('\n    check.finish("an account with a row by every link to a user can be deleted")\n\n\n'
+          'if __name__ == "__main__":\n    if len(sys.argv) != 4:\n        raise SystemExit(__doc__)\n    main(*sys.argv[1:])\n'));
+      expect(RegExp(r'\bcheck\(').allMatches(code).length, greaterThanOrEqualTo(13));
+      expect(code, contains('check(status == 200, f"{what}: the sign-in service deletes the account'));
+      expect(code, isNot(contains('sys.exit')));
+    });
+
+    for (final (name, auth, database) in [
+      ('another sign-in service', 'https://$_liveRef.supabase.co/auth/v1', db),
+      ('one that only looks local', 'http://127.0.0.1:1@example.invalid/auth/v1', db),
+      ('another database', 'http://127.0.0.1:1/auth/v1', 'postgresql://x@db.example.invalid:5432/postgres'),
+      ('one named behind a question mark', 'http://127.0.0.1:1/auth/v1', '$db?host=db.example.invalid'),
+    ]) {
+      test('it refuses $name', () async {
+        final r = await _python([script, auth, 'key', database]);
+        if (r == null) return markTestSkipped('no Python on this machine');
+        expect(r.exitCode, 1);
+        expect('${r.stderr}'.trim(), 'this machine only');
+      });
+    }
+
+    for (final code in [0, 1]) {
+      test('the setup script hands its answer on: $code', () {
+        if (Platform.isWindows) return markTestSkipped('needs a POSIX shell');
+        final dir = Directory.systemTemp.createTempSync('delete');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        void tool(String name, String body) {
+          final f = File('${dir.path}/$name')..writeAsStringSync('#!/bin/sh\n$body\n');
+          runSpawn('chmod', ['+x', f.path], why: 'a stand-in the setup script can start');
+        }
+
+        tool('supabase', "echo 'API_URL=\"http://127.0.0.1:54321\"'; echo 'SERVICE_ROLE_KEY=\"key\"'");
+        tool('docker', 'exit 0');
+        tool('python3', 'echo "\$@" >> "${dir.path}/asked"; exit $code');
+        final r = runSpawn('bash', ['scripts/ci/local_supabase.sh', 'delete'], why: 'the exit code is what the job reads',
+            extraEnv: {'PATH': '${dir.path}:${Platform.environment['PATH']}', 'LOCAL_SUPABASE_DIR': dir.path});
+        expect(r.exitCode, code, reason: '${r.stdout}${r.stderr}');
+        expect(File('${dir.path}/asked').readAsStringSync().trim(),
+            matches(r'^\S*/scripts/ci/delete_account_check\.py http://127\.0\.0\.1:54321/auth/v1 key postgresql://supabase_admin:postgres@127\.0\.0\.1:54322/postgres$'));
+      });
+    }
   });
 
   group('the live job keeps the old protection', () {
