@@ -344,7 +344,9 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
         _durationControllers[s].text = captured.durationSeconds == null
             ? ''
             : _durationBoxText(captured.durationSeconds!);
-        _distanceControllers[s].text = captured.distanceKm?.toString() ?? '';
+        _distanceControllers[s].text = captured.distanceKm == null
+            ? ''
+            : _distanceBoxText(captured.distanceKm!);
         continue;
       }
       if (captured.weight != null) {
@@ -358,7 +360,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
             _durationBoxText(captured.durationSeconds!);
       }
       if (captured.distanceKm != null) {
-        _distanceControllers[s].text = captured.distanceKm.toString();
+        _distanceControllers[s].text = _distanceBoxText(captured.distanceKm!);
       }
     }
 
@@ -471,7 +473,10 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
     }
 
     // Exercise swap: full rebuild needed (different pre-fills, weight, reps).
-    if (oldWidget.exercise.name != widget.exercise.name) {
+    // The same exercise picked again can come with another type (its owner
+    // changed it): a "2" typed as km must not be read as 2 metres (OI-760).
+    if (oldWidget.exercise.name != widget.exercise.name ||
+        oldWidget.exercise.loggingType != widget.exercise.loggingType) {
       _media = resolveMedia(widget.exercise.name);
       _disposeControllers();
       _initControllers();
@@ -857,7 +862,8 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
         durationSeconds: widget.exercise.loggingType == 'cardio'
             ? cardioMinutesToSeconds(_durationControllers[setIdx].text)
             : int.tryParse(_durationControllers[setIdx].text),
-        distanceKm: double.tryParse(_distanceControllers[setIdx].text),
+        distanceKm: distanceBoxKm(
+            widget.exercise.loggingType, _distanceControllers[setIdx].text),
       );
 
   /// The duration box text for captured [secs]: decimal minutes for a cardio
@@ -865,6 +871,11 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
   String _durationBoxText(int secs) => widget.exercise.loggingType == 'cardio'
       ? secondsToMinutesInput(secs)
       : secs.toString();
+
+  /// The distance box text for a captured [km]: metres for a carry (OI-760).
+  String _distanceBoxText(double km) => asksMetres(widget.exercise.loggingType)
+      ? metresBoxText(km)
+      : km.toString();
 
   /// Capture current input values and record them into the provider.
   void _captureSetValues(int setIdx) {
@@ -922,7 +933,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
   /// the founder. The 1..60 bound is the APP's own: the cloud accepts up to
   /// 10000 since migrations 084/085 (3c-2a, b8e4d2). The flag-OFF path uses
   /// the live validator's message and its seconds / minutes / km bounds
-  /// (`timedSecondsTooLong`, `cardioMinutesTooLong`, `kmTooFar`), never copies.
+  /// (`timedSecondsTooLong`, `cardioMinutesTooLong`, `distanceTooFar`), never copies.
   /// closes-diagnose: 2026-05-12-rep-validation-e6a2d4
   static const int _repsMin = 1;
   static const int _repsMax = 60;
@@ -970,13 +981,17 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
         final seconds = cardioMinutesToSeconds(minutesText) ?? 0;
         if (seconds <= 0) return 'Enter duration before marking complete';
         if (cardioMinutesTooLong(minutesText)) return kSetMinutesMaxMessage;
-        if (kmTooFar(_distanceControllers[setIdx].text)) return kSetKmMaxMessage;
+        if (distanceTooFar('cardio', _distanceControllers[setIdx].text)) {
+          return distanceMaxMessage('cardio');
+        }
         return null;
       case 'distance':
         final distanceText = _distanceControllers[setIdx].text;
         final distance = double.tryParse(distanceText) ?? 0;
         if (distance <= 0) return 'Enter distance before marking complete';
-        if (kmTooFar(distanceText)) return kSetKmMaxMessage;
+        if (distanceTooFar('distance', distanceText)) {
+          return distanceMaxMessage('distance');
+        }
         return null;
       default:
         return null;
@@ -1002,7 +1017,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
       case 'cardio':
         return '${plannedRepsText('cardio', widget.exercise.reps)} · ${widget.exercise.rest} rest';
       case 'distance':
-        return '${widget.exercise.reps} · ${widget.exercise.rest} rest';
+        return '${plannedRepsText('distance', widget.exercise.reps)} · ${widget.exercise.rest} rest';
       case 'bodyweight_reps':
         return '${_metaSets()} sets · ${widget.exercise.reps} reps · ${widget.exercise.rest} rest';
       case 'weighted_bodyweight':
@@ -1118,7 +1133,7 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
         cells = [
           const SizedBox(width: 28),
           const SizedBox(width: 8),
-          Expanded(child: Center(child: Text('KM', style: AppTypography.monoXs.copyWith(color: AppColors.textDim, letterSpacing: 1.5)))),
+          Expanded(child: Center(child: Text('M', style: AppTypography.monoXs.copyWith(color: AppColors.textDim, letterSpacing: 1.5)))),
           const SizedBox(width: 6),
           Expanded(child: Center(child: Text('KG', style: AppTypography.monoXs.copyWith(color: AppColors.textDim, letterSpacing: 1.5)))),
         ];

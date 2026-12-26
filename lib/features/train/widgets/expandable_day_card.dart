@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/train_provider.dart';
+import '../services/log_exercise_logic.dart' show plannedRepsText;
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_sheet.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_thumb.dart';
 
@@ -266,7 +267,7 @@ class _ExerciseRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '${exercise.sets} \u00d7 ${exercise.reps}',
+                    '${exercise.sets} \u00d7 ${plannedRepsText(exercise.loggingType, exercise.reps)}',
                     style: AppTypography.h3.copyWith(
                       color: AppColors.accent,
                       fontSize: 14,

@@ -47,7 +47,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 | `.claude/rules/prs-and-suggestions.md` | `exercise_personal_records`; `device_pr_rule_readers` (OI-538 4e-i-b2a-i, `4e2a1d`); `active_workout_weight_prefill` (OI-353 / OI-173, founder 2026-11-21) |
 | `.claude/rules/set-logging.md` | `duration_controller_seeding_leak` (e8f95e); `active_workout_set_logging`; `set_row_number_boxes` (number-field 3c-2a, `e5b1c8` / `7e3d5b` / `b8e4d2`); `finish_duration_boxes` (number-field 3c-2b, `d6c2f4`); "Warm-up sets counted in completedSets"; "An input controller seeded with a copy-pasted value from an unrelated field" |
 | `.claude/rules/active-session.md` | `exercise_coaching_content` (W3.6); `readiness_checkin` (⑥ W2.3); `session_detraining_cut` (⑦b); `active_workout_logged_in_chat` (1c, OI-491); `active_workout_exercise_order`; `active_workout_resume_guard` (`e8f4a1`); "WarmupCooldownSection RangeError" |
-| `.claude/rules/swaps-and-pickers.md` | `exercise_name_unique_in_day` (OI-358, `e6a4d9`); `day_swap_engine`; "A hand-pick exercise list hides rows the user's equipment cannot do"; "A chip sheet's search ignores its category chip, or the two chip sheets disagree" |
+| `.claude/rules/swaps-and-pickers.md` | `exercise_name_unique_in_day` (OI-358, `e6a4d9`); `swap_own_numbers` (OI-762, `e41d80`); `day_swap_engine`; "A hand-pick exercise list hides rows the user's equipment cannot do"; "A chip sheet's search ignores its category chip, or the two chip sheets disagree" |
 | `.claude/rules/templates-and-custom.md` | `workout_templates`; `custom_exercises_mutations`; `custom_exercise_default_bounds` (number-field 3c-2d, `9b4f2e`; SoT `train_number_field_bounds`) |
 | `.claude/rules/train-screen.md` | `session_set_budget` display (B2, ON since 2026-11-02); `cardio_finisher_shown` (Unit 3C, OI-396, f3c9a6); `scheduled_workouts_mutations`; `week_completion_check`; `past_week_in_place` (train-history-sheet-style); `week_character_display` (was `phase_arc_display`, train-header-b2); "A past Phase week lists only some of its days, or a past group's later weeks have no chip"; "Past completed phases invisible after unlock" |
 | `.claude/rules/hold-and-phases.md` | `hold_display_read_path`; `hold_week_identity` (OI-60); `hold_week_materialization` (Unit 3D-b, OI-175, d57); `hold_week_marker` (Unit 3D-b, d80); "A phase label past XII reads "13""; "Phases II and III invisible to free users"; "Phase Unlock card surfaces from Monday of Week 4"; "Graduation Phase 2 preview hardcoded `5 DAYS/WEEK`"; "Graduation unlock logic living in the screen"; "A PRO user paging ahead into a not-yet-generated future PHASE sees a generic empty state"; "A PRO user whose phase EXPIRED sees "Complete Phase III to unlock Phase IV" on the W5 chip (`plan.currentWeek` is clamped to 4)" |
@@ -64,7 +64,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 | `weighted_bodyweight` | Added Weight + Reps + Sets |
 | `timed` | Sets + Duration (seconds) + rest timer |
 | `cardio` | Duration (decimal min, stored as seconds — `cardioMinutesToSeconds`, OI-389 D2) + Distance (km) |
-| `distance` | Distance + load |
+| `distance` | Distance in whole metres (stored km, OI-760) + load |
 
 ## Tests pinning the rules here
 

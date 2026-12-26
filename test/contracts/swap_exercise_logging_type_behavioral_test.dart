@@ -221,12 +221,14 @@ void main() {
         reason: 'THE BUG — using the OUTGOING exercise\'s loggingType for '
             'the SWAPPED-IN exercise. Must read swapEx.loggingType instead.',
       );
+      expect(body.contains('swapEx.inSlotOf(currentExercise)'), isTrue,
+          reason: 'the row is built in one place');
+      const slot = ExerciseData(name: 'Plank', loggingType: 'timed');
       expect(
-        body.contains('swapEx.loggingType'),
-        isTrue,
-        reason: 'the swap onSelect must read the swapped-in exercise\'s own '
-            'loggingType.',
-      );
+          const SwapExerciseData(name: 'P', detail: '', loggingType: 'bodyweight_reps').inSlotOf(slot).loggingType,
+          'bodyweight_reps');
+      expect(const SwapExerciseData(name: 'P', detail: '').inSlotOf(slot).loggingType, '',
+          reason: 'none known: looked up by name later, never the outgoing one');
     });
   });
 }

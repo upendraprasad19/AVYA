@@ -199,7 +199,7 @@ class SetInputRow extends StatelessWidget {
 
       case 'distance':
         return [
-          Expanded(child: _compactInput(distanceController, 'KM', SetField.distance, focusNode: distanceFocusNode)),
+          Expanded(child: _compactInput(distanceController, 'M', SetField.distance, isInt: true, focusNode: distanceFocusNode)),
           const SizedBox(width: 6),
           Expanded(child: _compactInput(weightController, 'KG', SetField.weight, focusNode: weightFocusNode)),
         ];
@@ -223,7 +223,7 @@ class SetInputRow extends StatelessWidget {
       case SetField.duration:
         return isInt ? (ints: 5, decimals: 0) : (ints: 3, decimals: 2);
       case SetField.distance:
-        return (ints: 3, decimals: 2);
+        return isInt ? (ints: 6, decimals: 0) : (ints: 3, decimals: 2);
     }
   }
 
@@ -255,7 +255,7 @@ class SetInputRow extends StatelessWidget {
       // box selects all of it; a FADED box (the app's own prefill) selects
       // all on EVERY tap, as it always did. Limits per box (refused, never
       // cut): KG 4.2, REPS 2.0, SEC 5.0 (a set may last 6 hours,
-      // kMaxSetDurationSec 21600), MIN 3.2, KM 3.2. Done on every box: Next
+      // kMaxSetDurationSec 21600), MIN 3.2, KM 3.2, M 6.0 (OI-760). Done on every box: Next
       // would jump to buttons or the card behind.
       child: WardNumberInput(
         controller: controller,

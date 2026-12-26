@@ -108,6 +108,107 @@ void main() {
     expect(set['distance_km'], 5.0);
   });
 
+  testWidgets('OI-760: a carry is shown and saved in metres', (tester) async {
+    await ensureHive(tester);
+    await _seed(tester, [
+      ('Farmers Carry', 'distance',
+          const ExerciseSet(weightKg: 24, reps: 0, distanceKm: 0.04)),
+    ]);
+    await _pumpSheet(tester);
+    expect(find.text('DIST (M)'), findsOneWidget);
+    expect(find.textContaining('KM'), findsNothing);
+    await tester.enterText(_fieldWith('40'), '1234567');
+    expect(_fieldWith('1234567'), findsNothing, reason: 'six digits');
+    expect(_fieldWith('40'), findsOneWidget);
+    // Above the bound: said in the unit of the box.
+    await tester.enterText(_fieldWith('40'), '300001');
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(kNotSavedDistanceMetres), findsOneWidget);
+    await tester.enterText(_fieldWith('300001'), '1500');
+    await tester.pump();
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    final set = (_stored('Farmers Carry')['sets'] as List).single as Map;
+    expect([set['distance_km'], set['weight_kg']], [1.5, 24]);
+  });
+
+  testWidgets('OI-760: a run keeps its km, with its sets and without', (tester) async {
+    await ensureHive(tester);
+    await _seed(tester, [('Rowing Machine', 'cardio', _rowing)]);
+    await _pumpSheet(tester);
+    expect(find.text('DIST (M)'), findsNothing);
+    await tester.enterText(_fieldWith('5'), '5.5');
+    await tester.pump();
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    expect(((_stored('Rowing Machine')['sets'] as List).single as Map)['distance_km'], 5.5);
+
+    final key = WorkoutWriteService.exlogKey(_day, 'Rowing Machine');
+    await tester.runAsync(() async {
+      await HiveService.instance.workoutBox.clear();
+      await HiveService.instance.workoutBox.put(key, {
+        'exercise_name': 'Rowing Machine',
+        'date': '2026-10-20',
+        'logging_type': 'cardio',
+        'set_number': 1,
+        'duration_seconds': 750,
+        'distance_km': 5.0,
+      });
+      await HiveService.instance.workoutBox
+          .put('exercise_log_index_2026-10-20', [key]);
+    });
+    await tester.pumpWidget(const SizedBox());
+    await _pumpSheet(tester);
+    await tester.enterText(_fieldWith('5'), '6.25');
+    await tester.pump();
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    expect(_stored('Rowing Machine')['distance_km'], 6.25);
+  });
+
+  testWidgets('OI-760: one carry of two refused: said in metres', (tester) async {
+    await ensureHive(tester);
+    await _seed(tester, [
+      ('Farmers Carry', 'distance',
+          const ExerciseSet(weightKg: 24, reps: 0, distanceKm: 0.04)),
+      ('Yoke Walk', 'distance',
+          const ExerciseSet(weightKg: 60, reps: 0, distanceKm: 0.02)),
+    ]);
+    await _pumpSheet(tester);
+    await tester.enterText(_fieldWith('40'), '300001');
+    await tester.enterText(_fieldWith('20'), '25');
+    await tapWithRealIo(tester, find.text('SAVE CHANGES'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+        find.text(partialSaveCopy(const ['Farmers Carry'],
+            firstCode: 'distance_out_of_range',
+            loggingType: 'distance',
+            repsTooHighMessage: '',
+            weightTooHighMessage: '',
+            setsTooManyMessage: '')),
+        findsOneWidget);
+  });
+
+  testWidgets('OI-760: an old carry without its sets, in metres', (tester) async {
+    await ensureHive(tester);
+    await tester.runAsync(() async {
+      await HiveService.instance.workoutBox.clear();
+      await HiveService.instance.workoutBox
+          .put(WorkoutWriteService.exlogKey(_day, 'Farmers Carry'), {
+        'exercise_name': 'Farmers Carry',
+        'date': '2026-10-20',
+        'logging_type': 'distance',
+        'set_number': 1,
+        'distance_km': 0.12,
+      });
+      await HiveService.instance.workoutBox.put('exercise_log_index_2026-10-20',
+          [WorkoutWriteService.exlogKey(_day, 'Farmers Carry')]);
+    });
+    await _pumpSheet(tester);
+    expect(find.text('DISTANCE (M)'), findsOneWidget);
+    expect(_fieldWith('120'), findsOneWidget);
+    await tester.enterText(_fieldWith('120'), '1500');
+    expect(_fieldWith('1500'), findsOneWidget, reason: 'six digits, as per set');
+  });
+
   testWidgets('T20: a refused row keeps the sheet open with failure copy',
       (tester) async {
     await ensureHive(tester);

@@ -90,6 +90,87 @@ void main() {
       expect(controllerAt(tester, 1).text, '12.25');
     });
 
+    // OI-760: a carry is planned in metres ("40 meters"); its box asked for km,
+    // so the 40 somebody read and typed was stored as 40 km.
+    for (final logMode in [true, false]) {
+      testWidgets('a carry asks for metres and keeps km (LOG mode: $logMode)',
+          (tester) async {
+        final h = await pumpType(tester, 'distance', logMode: logMode);
+        expect(find.text('KM'), findsNothing);
+        // The hint of the empty box and the column's head.
+        expect(find.text('M'), findsNWidgets(2));
+        await tester.enterText(fieldAt(0), '40.5');
+        expect(controllerAt(tester, 0).text, isNot('40.5'),
+            reason: 'whole metres');
+        await tester.enterText(fieldAt(0), '100000');
+        await tester.enterText(fieldAt(0), '1000000');
+        expect(controllerAt(tester, 0).text, '100000');
+        await tester.enterText(fieldAt(0), '40');
+        await tester.pump();
+        // The per-set path records a set when it is ticked.
+        if (!logMode) await checkSet1(tester);
+        expect(h.state.setInputValues['0-0']!.distanceKm, 0.04);
+      });
+
+      testWidgets('a carry typed before shows its metres again '
+          '(LOG mode: $logMode)', (tester) async {
+        await pumpCard(tester,
+            seed: ActiveWorkoutData(exercises: [
+              exercise(name: 'X', type: 'distance', sets: '1')
+            ], setInputValues: const {
+              '0-0': SetInputValues(distanceKm: 0.04, weight: 24)
+            }),
+            logMode: logMode,
+            lastPerf: const LastPerformanceData());
+        expect(controllerAt(tester, 0).text, '40');
+      });
+    }
+
+    testWidgets('a run typed before shows its km again', (tester) async {
+      await pumpCard(tester,
+          seed: ActiveWorkoutData(exercises: [
+            exercise(name: 'X', type: 'cardio', sets: '1')
+          ], setInputValues: const {
+            '0-0': SetInputValues(durationSeconds: 600, distanceKm: 2.4)
+          }),
+          logMode: true,
+          lastPerf: const LastPerformanceData());
+      expect(controllerAt(tester, 1).text, '2.4');
+    });
+
+    testWidgets('the same exercise picked again as another type: no km text is '
+        'left under metres', (tester) async {
+      final h = await pumpType(tester, 'cardio', logMode: true);
+      await tester.enterText(fieldAt(1), '2.4');
+      await tester.pump();
+      final n = h.container.read(activeWorkoutProvider.notifier);
+      n.state = n.state.copyWith(exercises: [
+        n.state.exercises.single.copyWith(loggingType: 'distance')
+      ], setInputValues: const {});
+      await tester.pump();
+      expect(find.text('KM'), findsNothing);
+      expect(controllerAt(tester, 0).text, '');
+    });
+
+    testWidgets('a run keeps its km', (tester) async {
+      final h = await pumpType(tester, 'cardio', logMode: true);
+      expect(find.text('KM'), findsNWidgets(2));
+      await tester.enterText(fieldAt(1), '2.4');
+      await tester.pump();
+      expect(h.state.setInputValues['0-0']!.distanceKm, 2.4);
+    });
+
+    testWidgets('flag OFF refuses 300001 metres and takes 1500', (tester) async {
+      final h = await pumpType(tester, 'distance');
+      await tester.enterText(fieldAt(0), '300001');
+      await checkSet1(tester);
+      expect(find.text(kSetMetresMaxMessage), findsOneWidget);
+      expect(h.state.isSetChecked(0, 0), isFalse);
+      await tester.enterText(fieldAt(0), '1500');
+      await checkSet1(tester);
+      expect(h.state.isSetChecked(0, 0), isTrue);
+    });
+
     testWidgets('7e3d5b: flag OFF, a cardio set of 12.5 minutes can be '
         'marked complete', (tester) async {
       final h = await pumpType(tester, 'cardio');

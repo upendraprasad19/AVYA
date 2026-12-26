@@ -3,7 +3,7 @@ import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
-    show plannedTypeAndReps;
+    show plannedRepsText, plannedTypeAndReps;
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 
 /// Diff preview for a `create_custom_template` intent (Phase D.6).
@@ -48,7 +48,10 @@ class _CustomTemplateDiffState extends State<CustomTemplateDiff> {
     for (final day in ((intent.payload['days'] as List?) ?? const []).whereType<Map>()) {
       for (final ex in ((day['exercises'] as List?) ?? const []).whereType<Map>()) {
         final seconds = ex['durationSeconds'];
-        if (seconds is! num || seconds <= 0) continue;
+        // Only these are said another way for another type.
+        final timed = seconds is num && seconds > 0;
+        final reps = '${ex['reps'] ?? ''}'.toLowerCase();
+        if (!timed && !reps.contains('km') && reps.contains(RegExp('[a-z]'))) continue;
         types.putIfAbsent(
             _keyOf(ex),
             () => WorkoutRepository.templateExerciseTypeOf(
@@ -246,7 +249,7 @@ class _DayExpansionTile extends StatelessWidget {
     final volumeLabel = isTime
         ? '$sets \u00d7 ${planned.reps}${planned.type == 'cardio' ? ' min' : 's'}'
         : (planned.reps.isNotEmpty
-            ? '$sets \u00d7 ${planned.reps}'
+            ? '$sets \u00d7 ${plannedRepsText(planned.type, planned.reps)}'
             : '$sets sets');
 
     return Padding(

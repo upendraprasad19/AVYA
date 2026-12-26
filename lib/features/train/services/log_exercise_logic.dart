@@ -189,10 +189,34 @@ bool repsAboveCeiling(String text, String loggingType) =>
     _repsCeilingTypes.contains(loggingType) &&
     (int.tryParse(text.trim()) ?? 0) > kLogRepsMax;
 
-/// A KM text above a set's bound (300 km, OI-382).
-bool kmTooFar(String text) =>
-    logSetBoundsError(distanceKm: double.tryParse(text.trim()) ?? 0) ==
+/// The text of a distance box of [type] above a set's bound (300 km, OI-382).
+bool distanceTooFar(String? type, String text) =>
+    logSetBoundsError(distanceKm: distanceBoxKm(type, text) ?? 0) ==
     kSetKmMaxMessage;
+
+/// Whether the distance of a set of [type] is asked in whole METRES (OI-760):
+/// a carry, a sled or a walk of type `distance` is planned in metres; a
+/// `cardio` set keeps its km. The three functions below follow this one answer,
+/// and the forms' labels and digits have the same case ('distance'), in Train's card, the edit sheet and
+/// the coach's Log workout sheet. Stored is always km.
+bool asksMetres(String? type) => type == 'distance';
+
+/// The km a distance box of [type] holds; null when [text] is no number.
+double? distanceBoxKm(String? type, String text) {
+  final v = double.tryParse(text.trim());
+  return v == null || !asksMetres(type) ? v : v / 1000;
+}
+
+/// The whole metres shown for a stored [km]. Never 0 for a distance above 0.
+String metresBoxText(double km) {
+  final m = km * 1000;
+  if (!m.isFinite || m <= 0) return '';
+  return '${m < 1 ? 1 : m.round()}';
+}
+
+/// The sentence for a distance above a set's bound, in the unit of its box.
+String distanceMaxMessage(String? type) =>
+    asksMetres(type) ? kSetMetresMaxMessage : kSetKmMaxMessage;
 
 /// What the coach planned for one set, as a template's row stores it (OI-759):
 /// a time stands in `reps` as a bare number, the only field every reader and
@@ -212,11 +236,33 @@ bool kmTooFar(String text) =>
   return (type: t, reps: reps);
 }
 
+/// "2 km", "1.5-3 km", "2 to 3 km" in a plan's text; not a speed ("5 km/h",
+/// "5 km per hour"). A number written in another way ("1,5", "1000") is left
+/// as it stands.
+final RegExp _plannedKm = RegExp(
+    r'(^|[^\d.,])(\d{1,3}(?:\.\d+)?)(?:\s*([-\u2013]|\bto\b)\s*(\d{1,3}(?:\.\d+)?))?\s*km\b(?!\s*(?:/|per\b)\s*(?:h|min))',
+    caseSensitive: false);
+
 /// Planned [reps] with the unit a time has: "45 sec" for a hold, "10 min" for
 /// a cardio set. The library's words ("30-60 sec", "20-40 min") have theirs
-/// already; every other type's text is given back as it is.
+/// already. A distance planned in km ("2 km") is said in metres, the unit its
+/// box asks for (OI-760): somebody who reads 2 would type 2; a bare number of
+/// a distance is metres. Every other text is given back as it is.
 String plannedRepsText(String? type, String reps) {
-  final unit = switch (type) { 'timed' => 'sec', 'cardio' => 'min', _ => null };
+  if (asksMetres(type) && _plannedKm.hasMatch(reps)) {
+    return reps.replaceAllMapped(_plannedKm, (m) {
+      String metres(String n) => '${(double.parse(n) * 1000).round()}';
+      final to = m[4];
+      final between = m[3]?.toLowerCase() == 'to' ? ' to ' : '-';
+      return '${m[1]}${metres(m[2]!)}${to == null ? '' : '$between${metres(to)}'} m';
+    });
+  }
+  final unit = switch (type) {
+    'timed' => 'sec',
+    'cardio' => 'min',
+    'distance' => 'm',
+    _ => null
+  };
   if (unit == null || reps.trim().isEmpty || RegExp('[A-Za-z]').hasMatch(reps)) {
     return reps;
   }
@@ -323,11 +369,11 @@ SetValidation validateSetInputs({
     return const SetValidation.ok();
   }
 
-  /// OI-382: a km above 300 is refused wherever a KM box exists.
+  /// OI-382: a distance above 300 km is refused wherever its box exists.
   SetValidation? kmFailure() {
-    return kmTooFar(distanceText)
-        ? const SetValidation.failure(
-            SetField.distance, SetFailureKind.outOfRange, kSetKmMaxMessage)
+    return distanceTooFar(loggingType, distanceText)
+        ? SetValidation.failure(SetField.distance, SetFailureKind.outOfRange,
+            distanceMaxMessage(loggingType))
         : null;
   }
 

@@ -4,7 +4,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 /// row): `reps` of this lift in that day's `schedule_<date>` row. Null when that
 /// is not one whole number for exactly this lift: no row, the lift not in it
 /// (added or swapped in during the workout), in it twice, put there by a coach
-/// swap (`swapped_via`: it carries the reps of the lift it replaced), or a text
+/// swap (`swapped_via`: it can carry the reps of the lift it replaced), or a text
 /// like "8-12". Never throws.
 int? askedRepsOf(Map log) {
   try {

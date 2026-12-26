@@ -1596,9 +1596,10 @@ class AiSnapshotBuilder {
                 'name': ex['exercise_name'] ?? ex['name'],
                 'sets': ex['sets'],
                 // A time says its unit: the coach's template stores "45" for a
-                // hold and "10" for a run (OI-759).
+                // hold and "10" for a run (OI-759). A distance is said in the
+                // app's unit (OI-760).
                 'reps': switch (ex['logging_type']) {
-                  'timed' || 'cardio' => plannedRepsText(
+                  'timed' || 'cardio' || 'distance' => plannedRepsText(
                       ex['logging_type'] as String, '${ex['reps'] ?? ''}'),
                   _ => ex['reps'],
                 },
