@@ -25,6 +25,7 @@ paths:
   - "services/profile_target_recompute.dart"
   - "services/profile_write_service.dart"
   - "services/target_impact.dart"
+  - "services/imported_weigh_in_shown.dart"
   - "services/weigh_in_profile_write.dart"
   - "services/weigh_in_target_refresh.dart"
   - "widgets/burn_correction_line.dart"

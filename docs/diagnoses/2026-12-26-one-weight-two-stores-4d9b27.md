@@ -11,11 +11,11 @@ concept: The newest weigh-in and the profile's weight are one fact.
 sot_registry_entry: weight_logs
 writers:
   - { file: lib/core/services/health_write_service.dart, method: "HealthWriteService.logWeight", line: 229 }
-  - { file: lib/core/services/imported_weigh_in.dart, method: "storeImportedWeighIn", line: 17 }
-  - { file: lib/features/profile/services/weigh_in_profile_write.dart, method: "writeWeighInToProfile", line: 18 }
-  - { file: lib/features/profile/screens/edit_profile_screen.dart, method: "_save", line: 2217 }
+  - { file: lib/core/services/imported_weigh_in.dart, method: "ImportedWeighIns._store", line: 75 }
+  - { file: lib/features/profile/services/weigh_in_profile_write.dart, method: "writeWeighInToProfile", line: 19 }
+  - { file: lib/features/profile/screens/edit_profile_screen.dart, method: "_save", line: 2218 }
 readers:
-  - { file: lib/features/home/providers/home_provider.dart, method_or_widget: "WeightHistoryNotifier.build", line: 657 }
+  - { file: lib/features/home/providers/home_provider.dart, method_or_widget: "WeightHistoryNotifier.build", line: 658 }
   - { file: lib/features/profile/services/goal_forecast.dart, method_or_widget: "forecastWeightKg", line: 127 }
   - { file: lib/features/ai_coach/services/ai_snapshot_builder.dart, method_or_widget: "the snapshot's current_weight_kg", line: 162 }
 hive_key_prefix: "healthBox weight_, userBox profile"
@@ -27,19 +27,19 @@ cloud_columns: [date, weight_kg]
 contract_test_path: test/contracts/imported_weigh_in_behavioral_test.dart
 related_bugs: [5d2a7e, 3c8e1f]
 recurrence: >
-  The import under today's date is the class of 5d2a7e (a reading of the phone filed under the wrong day); the guard before a restore is the lesson of 3c8e1f. The two stores: none in the index.
+  The import under today's date is the class of 5d2a7e (a reading of the phone filed under the wrong day); the wait for the restore is the lesson of 3c8e1f and of OI-744. The two stores: none in the index.
 ist_handling: "istDateStr of the moment of measuring; a day after today is refused."
 cross_account_guard: "writeWeighInToProfile writes only while the owner read before the first wait is the open account (patchProfileWith stillOwner)."
-provider_invalidations: "Edit Profile: weightHistoryProvider, todayWeightLoggedProvider. Home, after the health sync wrote: the profile-derived surfaces."
-telemetry_op_types: "weigh_in_target_refresh (unchanged), profile_surface_invalidate_health_import"
+provider_invalidations: "Edit Profile: weightHistoryProvider, todayWeightLoggedProvider. The import (ImportedWeighIns.onStored, lib/app.dart): both, and the profile-derived surfaces."
+telemetry_op_types: "weigh_in_target_refresh (unchanged), profile_surface_invalidate_health_import, imported_weigh_in"
 forbidden_patterns_checked: >
-  No second copy of the profile patch: it moved out of WeightLogNotifier into one function both writers call. No snapshot push from the import (OI-563: the splash decides first whether a session may open).
+  No second copy of the profile patch: it moved out of WeightLogNotifier into one function both writers call. The import pushes nothing before the restore of its start is over (OI-563: the splash decides first whether a session may open); its profile patch pushes the whole profile, so it waits for the user's own logs.
 proposed_fix: >
-  Edit Profile logs a changed weight as today's weigh-in; the import stores a reading under its own day and hands the newest one to the profile.
+  Edit Profile logs a changed weight as today's weigh-in; the import waits for the user's own logs, stores a reading under its own day and hands the newest one to the profile.
 regression_test_planned: >
-  test/contracts/imported_weigh_in_behavioral_test.dart, test/profile/edit_profile_target_impact_test.dart, test/contracts/hive_key_contracts_test.dart
+  test/contracts/imported_weigh_in_behavioral_test.dart, test/profile/imported_weigh_in_shown_test.dart, test/profile/edit_profile_target_impact_test.dart, test/contracts/hive_key_contracts_test.dart
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "imported_weigh_in.dart, weigh_in_profile_write.dart, health_sync_service.dart, home_provider.dart, home_screen.dart, edit_profile_screen.dart." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "imported_weigh_in.dart, weigh_in_profile_write.dart, health_sync_service.dart, imported_weigh_in_shown.dart, home_provider.dart, app.dart, edit_profile_screen.dart." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "the tests import into real boxes and save the real Edit Profile screen." }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "weight_logs is unique on user_id, date; no change." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "old rows stay as they are; every account is a test account." }
@@ -61,15 +61,27 @@ See the front matter and `docs/plans/one-weight-two-stores.md`.
 
 ## Breaks
 
-Run on a copy of this tree; the unbroken copy has 16 green tests.
+Run on a copy of this tree after the first plan review; the unbroken copy has 26 green tests. All 20 reddened.
 
 | Broken | Tests red |
 |---|---|
-| today instead of the day measured | 3 |
+| today instead of the day measured | 7 |
+| the UTC day of measuring | 1 |
+| does not wait for the own logs | 2 |
+| does not hear the restore end | 1 |
+| does not hear the restore give up | 1 |
 | profile under a later weigh-in | 1 |
-| profile not written | 2 |
-| taken day overwritten | 2 |
-| no guard before the restore | 1 |
+| a typed weigh-in is overruled | 1 |
+| onlyWhile not asked | 2 |
+| taken day overwritten | 3 |
+| no guard for a missing profile | 1 |
 | tomorrow allowed | 1 |
+| a profile failure hides the weigh-in | 1 |
+| screens not told | 4 |
+| badges not counted | 1 |
+| oldest reading | 1 |
+| charts not read again | 1 |
+| targets not said | 1 |
 | Edit Profile never logs | 1 |
 | Edit Profile always logs | 1 |
+| Edit Profile writes an untouched weight | 1 |

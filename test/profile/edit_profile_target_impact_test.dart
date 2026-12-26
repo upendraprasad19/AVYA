@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive/hive.dart';
@@ -291,6 +292,17 @@ void main() {
     await tapSave(tester);
     expect(find.text('PROFILE'), findsOneWidget, reason: 'the Save completed');
     expect(await weighIns(tester), isEmpty);
+  });
+
+  testWidgets('OI-713: a Save that leaves the weight alone keeps the one an import wrote while the form was open',
+      (tester) async {
+    await boot(tester, _profile());
+    await tester.runAsync(() => ProfileWriteService.instance.updateField('current_weight_kg', 74.3));
+    await tester.enterText(field('Full Name'), 'Other Name');
+    await tapSave(tester);
+    expect(dialog, findsOneWidget, reason: 'the Save completed, on the new weight');
+    expect((HiveService.instance.userBox.get('profile') as Map)['current_weight_kg'], 74.3);
+    await tapOk(tester);
   });
 
   testWidgets('after an in-band weigh-in, an unrelated Save that rebases the targets on the raw weight says so',

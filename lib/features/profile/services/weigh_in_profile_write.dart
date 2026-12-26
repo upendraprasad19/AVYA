@@ -14,11 +14,13 @@ import 'weigh_in_target_refresh.dart';
 /// that is the newest one: the app's own (`WeightLogNotifier.logWeight`) and the health import (OI-713).
 ///
 /// [owner] is the account the weigh-in belongs to; nothing is written when it is no longer the open one.
+/// [onlyWhile] is asked under the lock; false writes nothing.
 /// [refreshTargets] false: the raw weight only. Any throw of the refresh leaves the raw weight too.
 Future<({bool wrote, WeighInRefresh? refresh})> writeWeighInToProfile(
   double weightKg, {
   required String? owner,
   bool refreshTargets = true,
+  bool Function()? onlyWhile,
 }) async {
   final config = HiveService.instance.configBox;
   final killSwitch = config.get(LegacyGoalHealer.recomputeKillSwitch) == true;
@@ -53,7 +55,7 @@ Future<({bool wrote, WeighInRefresh? refresh})> writeWeighInToProfile(
       }
       return patch;
     },
-    stillOwner: () => HiveUserSession.currentOwnerFullId == owner,
+    stillOwner: () => HiveUserSession.currentOwnerFullId == owner && (onlyWhile?.call() ?? true),
   );
   return (wrote: wrote, refresh: refresh);
 }

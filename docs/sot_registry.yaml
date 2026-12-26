@@ -2219,7 +2219,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2027-2540
+        line_range: 2027-2541
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 991-992
@@ -2352,7 +2352,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2027-2540
+        line_range: 2027-2541
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -2848,7 +2848,7 @@ concepts:
           it is prose, per CLAUDE.md §0's own warning about exactly this
           class of count.
       - file: lib/app.dart
-        line_range: 42-91
+        line_range: 44-93
         method: ICanBeFitterApp init / dispose (registers + tears down observer)
         semantic: pass-through
         fields_read: []
@@ -6591,7 +6591,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 805-959
+        line_range: 799-953
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 558)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7146,19 +7146,21 @@ concepts:
           7-day mean, the recomputed targets and targets_basis_weight_kg (concept
           weigh_in_target_refresh).
       - file: lib/core/services/health_sync_service.dart
-        line_range: 317-383
+        line_range: 309-372
         method: _syncToHiveLocked
         notes: |
-          Health Connect import (weight portion): hands the last reading of seven days to storeImportedWeighIn. The
+          Health Connect import (weight portion): hands the last reading of seven days to ImportedWeighIns.take. The
           public syncToHive() joins overlapping calls (OI-45 finding 4).
       - file: lib/core/services/imported_weigh_in.dart
-        line_range: 17-42
-        method: storeImportedWeighIn
+        line_range: 44-113
+        method: ImportedWeighIns.take / _store
         notes: |
-          OI-713: the row goes under the IST day it was MEASURED on, unless that day has one; the newest weigh-in goes
-          into the profile too (writeWeighInToProfile). Nothing before the profile is on the phone.
+          OI-713: the reading waits until the user's own logs are back (SyncService.ownLogsBackForCurrentUser; it hears
+          restoreCompletedTick and restoreGaveUpTick). The row goes under the IST day it was MEASURED on, unless that day
+          has one; the newest weigh-in goes into the profile too (writeWeighInToProfile). Then the row and the snapshot
+          are pushed and lib/app.dart tells the screens (onStored, showImportedWeighIn).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2215-2226
+        line_range: 2216-2227
         method: Edit Profile's Save (the weigh-in of a changed weight)
         delegate: true
         notes: "OI-713: a changed weight goes through HealthWriteService.logWeight as today's weigh-in."
@@ -7817,7 +7819,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 224-229
+        line_range: 218-223
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -8386,7 +8388,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2027-2540
+        line_range: 2027-2541
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -10383,7 +10385,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/app.dart
-        line_range: 56-107
+        line_range: 58-118
         method: ErrorWidget.builder (release crash capture)
         semantic: pass-through
         fields_read: []
@@ -12588,7 +12590,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 245-267
+        line_range: 239-261
         method: _maybeShowPendingPromotion
         semantic: read
         fields_read: [pending_promotion_rank_code]
@@ -21513,7 +21515,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2233-2248
+        line_range: 2234-2249
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
@@ -22893,7 +22895,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 269-293
+        line_range: 263-287
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -23697,11 +23699,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 178-214
+        line_range: 172-208
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 540-540
+        line_range: 534-534
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart

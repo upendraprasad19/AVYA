@@ -1,42 +1,114 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:health/health.dart';
 import 'package:icanbefitter/features/profile/services/weigh_in_profile_write.dart';
+import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart' show WeighInRefresh;
 
 import '../utils/ist_date.dart';
+import 'badge_service.dart';
+import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'hive_user_session.dart';
+import 'sync_service.dart';
 
 /// A weight read from Health Connect / HealthKit, with the moment it was measured.
 typedef ImportedWeight = ({double kg, DateTime measuredAt});
 
-/// Stores [reading] as the weigh-in of the day it was MEASURED on, unless that day has one, and, when no later weigh-in
-/// exists, as the profile's weight too (OI-713). Until then the last reading of seven days was stored as today's
-/// weigh-in, every day again, and the profile never heard of it.
-///
-/// True when it wrote a weigh-in. Nothing is written for a day after today, for a weight the app would refuse, or on a
-/// phone that holds no profile yet: the sync runs before the restore, and a row stored now would go up over the one the
-/// account has for that day. The next launch reads the same seven days again.
-Future<bool> storeImportedWeighIn(ImportedWeight reading, {DateTime? now}) async {
-  final owner = HiveUserSession.currentOwnerFullId;
-  final kg = reading.kg;
-  if (!kg.isFinite || kg <= 0 || kg > 500) return false;
-  final wall = now ?? nowWall();
-  final day = istDateStr(reading.measuredAt);
-  if (day.compareTo(istDateStr(wall)) > 0) return false;
+/// The newest weight among [points], under the moment it was measured; null without one.
+ImportedWeight? newestWeightOf(Iterable<HealthDataPoint> points) {
+  HealthDataPoint? newest;
+  for (final p in points) {
+    if (newest == null || p.dateTo.isAfter(newest.dateTo)) newest = p;
+  }
+  final value = newest?.value;
+  return value is NumericHealthValue ? (kg: value.numericValue.toDouble(), measuredAt: newest!.dateTo) : null;
+}
 
-  final profile = HiveService.instance.userBox.get('profile');
-  if (profile is! Map || profile['current_weight_kg'] is! num) return false;
+/// OI-713: the weigh-in the phone's health app holds. The health sync runs before this start's restore, and a phone that
+/// lay in a drawer knows neither the weigh-ins nor the profile another phone wrote. A row stored now would go up over the
+/// account's own one for that day, and the old profile over the new one. So a reading waits here until the user's own
+/// logs are back ([SyncService.ownLogsBackForCurrentUser]). One that never gets its turn is read again at the next start.
+class ImportedWeighIns {
+  ImportedWeighIns._();
+  static final ImportedWeighIns instance = ImportedWeighIns._();
 
-  final box = HiveService.instance.healthBox;
-  final key = 'weight_$day';
-  if (box.get(key) != null) return false;
-  await box.put(key, {
-    'type': 'weight_log',
-    'date': day,
-    'weight_kg': kg,
-    'source': 'health_connect',
-    'created_at': wall.toUtc().toIso8601String(),
-  });
+  /// Called after a weigh-in was stored, with what it did to the targets (null: nothing, or the profile kept its weight).
+  /// Set by the app widget.
+  static void Function(WeighInRefresh? refresh)? onStored;
 
-  final newest = !box.keys.any((k) => k is String && k.startsWith('weight_') && k.compareTo(key) > 0);
-  if (newest) await writeWeighInToProfile(kg, owner: owner);
-  return true;
+  ({String owner, ImportedWeight reading})? _waiting;
+  bool _listening = false;
+
+  /// Never throws. Completes when the reading is stored, refused, or waiting.
+  Future<void> take(ImportedWeight reading) async {
+    final owner = HiveUserSession.currentOwnerFullId;
+    if (owner == null) return;
+    _waiting = (owner: owner, reading: reading);
+    if (!_listening) {
+      _listening = true;
+      SyncService.instance.restoreCompletedTick.addListener(_onRestoreOver);
+      SyncService.instance.restoreGaveUpTick.addListener(_onRestoreOver);
+    }
+    await _storeWaiting();
+  }
+
+  void _onRestoreOver() => unawaited(_storeWaiting());
+
+  Future<void> _storeWaiting() async {
+    final waiting = _waiting;
+    if (waiting == null) return;
+    try {
+      if (HiveUserSession.currentOwnerFullId != waiting.owner) return;
+      if (!SyncService.instance.ownLogsBackForCurrentUser) return;
+      _waiting = null;
+      await _store(waiting.reading, waiting.owner);
+    } catch (e, st) {
+      debugPrint('[ImportedWeighIns] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'imported_weigh_in'));
+    }
+  }
+
+  /// The reading becomes the weigh-in of the day it was MEASURED on, unless that day has one, and the profile's weight
+  /// too when no later weigh-in exists. Until then the last reading of seven days was stored as today's weigh-in, every
+  /// day again, and the profile never heard of it.
+  Future<void> _store(ImportedWeight reading, String owner) async {
+    final kg = reading.kg;
+    if (!kg.isFinite || kg <= 0 || kg > 500) return;
+    final now = nowWall();
+    final day = istDateStr(reading.measuredAt);
+    if (day.compareTo(istDateStr(now)) > 0) return;
+
+    final profile = HiveService.instance.userBox.get('profile');
+    if (profile is! Map || profile['current_weight_kg'] is! num) return;
+
+    final box = HiveService.instance.healthBox;
+    final key = 'weight_$day';
+    if (box.get(key) != null) return;
+    final row = {
+      'type': 'weight_log',
+      'date': day,
+      'weight_kg': kg,
+      'source': 'health_connect',
+      'created_at': now.toUtc().toIso8601String(),
+    };
+    await box.put(key, row);
+
+    WeighInRefresh? refresh;
+    try {
+      // Asked under the profile's lock: a weigh-in the user typed meanwhile has the last word.
+      final result = await writeWeighInToProfile(kg,
+          owner: owner,
+          onlyWhile: () =>
+              identical(box.get(key), row) &&
+              !box.keys.any((k) => k is String && k.startsWith('weight_') && k.compareTo(key) > 0));
+      refresh = result.refresh;
+    } catch (_) {
+      // Reported where it was thrown. The weigh-in stands.
+    }
+    BadgeService.instance.checkAll();
+    unawaited(SyncService.instance.syncWeightNow());
+    unawaited(SyncService.instance.pushSnapshot());
+    onStored?.call(refresh);
+  }
 }

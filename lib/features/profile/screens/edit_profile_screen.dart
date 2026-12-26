@@ -2149,7 +2149,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         'full_name': titleCaseName(name),
         'gender': _gender,
         'height_cm': height,
-        'current_weight_kg': weight,
+        // Untouched: the stored one stays, which an import may have moved while the form was open (OI-713).
+        if (weight != _storedWeightKg) 'current_weight_kg': weight,
         'target_weight_kg': ?targetWeight,
         'primary_goal': _goal,
         'equipment_access': _equipment,

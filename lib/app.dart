@@ -9,6 +9,7 @@ import 'core/router/app_router.dart';
 import 'core/services/ai_service.dart';
 import 'core/services/day_rollover_service.dart';
 import 'core/services/error_telemetry.dart';
+import 'core/services/imported_weigh_in.dart';
 import 'core/services/nutrition_write_service.dart';
 import 'core/services/rank_service.dart';
 import 'core/services/razorpay_service.dart';
@@ -22,6 +23,7 @@ import 'features/auth/screens/restoring_screen.dart' show restoreAndHealForRetry
 import 'features/home/providers/home_provider.dart';
 import 'features/nutrition/providers/nutrition_provider.dart';
 import 'features/profile/providers/profile_provider.dart';
+import 'features/profile/services/imported_weigh_in_shown.dart';
 import 'features/train/providers/train_provider.dart' show activeWorkoutProvider;
 
 /// Root widget. Uses ConsumerStatefulWidget so it can attach the
@@ -95,6 +97,15 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
         // ProviderScope may be disposing — invalidation is best-effort.
       }
     };
+    // OI-713: a weigh-in came from the phone's health app.
+    ImportedWeighIns.onStored = (refresh) {
+      try {
+        showImportedWeighIn(ref.invalidate, refresh,
+            context: AppRouter.navigatorKey.currentContext);
+      } catch (_) {
+        // ProviderScope may be disposing — invalidation is best-effort.
+      }
+    };
   }
 
   @override
@@ -108,6 +119,7 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     // but never cleared here, so its closure outlived every teardown. The set
     // and the clear must stay symmetric: one entry above, one entry here.
     RankService.onStateChanged = null;
+    ImportedWeighIns.onStored = null;
     super.dispose();
   }
 

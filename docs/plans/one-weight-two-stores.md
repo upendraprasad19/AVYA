@@ -13,15 +13,17 @@ The current weight stands in two places: the profile (`current_weight_kg`: Nutri
 ## 2. The change
 
 - **Edit Profile.** After the Save has written the profile and recalculated the targets, a weight that is not the stored one is logged through `HealthWriteService.logWeight`, the one writer of a weigh-in. An untouched field gives back the stored number itself (`resolveFieldKg`), so it logs nothing. Not through `WeightLogNotifier.logWeight`: that one decides about the targets by the seven-day mean, and this Save has just set them from the number typed.
-- **The import** (`storeImportedWeighIn`). The reading goes under the day it was measured on. A day that has a weigh-in keeps it. When no later weigh-in exists, the weight goes into the profile by the same function the app's own weigh-in uses (`writeWeighInToProfile`, moved out of `WeightLogNotifier` word for word): the raw weight, and new targets only when the seven-day mean has moved more than 2 kg.
-- **Before a restore** the import writes nothing: the sync runs ahead of it, and a row stored for a past day would go up over the row the account has for that day. The next launch reads the same seven days.
-- **Home** refreshes the profile's surfaces after a health sync that wrote something.
+- An untouched weight is not written at all: the import may have moved the profile's weight while the form was open.
+- **The import** (`ImportedWeighIns`). The reading goes under the day it was measured on. A day that has a weigh-in keeps it. When no later weigh-in exists, the weight goes into the profile by the same function the app's own weigh-in uses (`writeWeighInToProfile`, moved out of `WeightLogNotifier` word for word): the raw weight, and new targets only when the seven-day mean lies more than 2 kg from the weight the targets stand on. A weigh-in typed meanwhile has the last word: the patch asks under the profile's lock whether its row is still the newest.
+- **The import waits for the user's own logs.** The health sync runs before this start's restore. A phone whose last restore lost the weigh-ins, or one that lay in a drawer, holds a profile and still lacks the rows another phone wrote; a row stored now would go up over the account's own one, and the profile push would send the old profile. So the reading waits in memory until `ownLogsBackForCurrentUser` (this start's restore is over, and every part came back within seven days), and is stored then. Without a network the restore gives up and the marks of the last days answer. A reading that never gets its turn is read again at the next start.
+- **The screens** hear of a stored weigh-in through one callback set in `lib/app.dart`, from the start, from the switch in Profile and from the end of the restore alike: charts, profile and targets are read again, and moved targets are said with their numbers, as after a weigh-in in the app. The row and the snapshot are pushed, the badges counted.
 
 ## 3. What a user sees
 
 - Changes the weight in Edit Profile: the Home chart has a point for today, and the "log weight" row is done for today.
 - Has a scale that writes to Health Connect: the profile follows it; a reading shows once, on its day.
-- Typed a wrong weight in Edit Profile: typing the right one the same day replaces it (one weigh-in a day).
+- Typed a wrong weight in Edit Profile: typing the right one the same day replaces it (one weigh-in a day). A weight typed there also replaces one logged on Home that day: the last word of the day counts, as with two weigh-ins on Home.
+- A scale reading that moves the targets: "New weight from your health app. Targets updated: 1,900 kcal, 144 g protein (was 2,000 kcal, 150 g)".
 
 ## 4. Not changed
 
@@ -29,6 +31,6 @@ The rule of the forecast (`forecastWeightKg`: the last weigh-in up to 27 days ol
 
 ## 5. Tests
 
-`imported_weigh_in_behavioral_test.dart`: a reading of five days ago, once, with the profile; an older one under a later weigh-in; a taken day; past the band; before the restore; refused values. `edit_profile_target_impact_test.dart`: the real screen, a changed weight logs one weigh-in of today, an unrelated Save none.
+`imported_weigh_in_behavioral_test.dart`: a reading of five days ago, once, with the profile; the day in India; an older one under a later weigh-in; a taken day; past the band; the wait for the restore, with another phone's row and profile arriving in it; a restore that lost the weigh-ins; a start without a network; no profile; refused values; a weigh-in typed meanwhile; a profile that cannot be written; the badge; the newest reading of a list. `imported_weigh_in_shown_test.dart`: what is read again and what is said. `edit_profile_target_impact_test.dart`: the real screen; a changed weight logs one weigh-in of today, an unrelated Save none, and an unrelated Save keeps a weight an import wrote meanwhile.
 
-Breaks to run: today's key instead of the day of measuring; the profile written under a later weigh-in; the profile not written; a taken day overwritten; the guard before the restore; the future allowed; Edit Profile not logging; Edit Profile logging always.
+Breaks: the table in the diagnosis.

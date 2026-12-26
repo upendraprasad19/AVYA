@@ -233,15 +233,7 @@ class HealthSyncService {
         endTime: now,
       );
 
-      if (data.isEmpty) return null;
-
-      // Sort by date descending and take the latest
-      data.sort((a, b) => b.dateTo.compareTo(a.dateTo));
-      final value = data.first.value;
-      if (value is NumericHealthValue) {
-        return (kg: value.numericValue.toDouble(), measuredAt: data.first.dateTo);
-      }
-      return null;
+      return newestWeightOf(data);
     } catch (e, st) {
       debugPrint('[HealthSync] fetchLatestWeight error: $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
@@ -372,10 +364,7 @@ class HealthSyncService {
 
     // ── Weight ───────────────────────────────────────────────
     final weight = await fetchLatestWeight();
-    if (weight != null && await storeImportedWeighIn(weight, now: now)) {
-      _lastSyncWroteData = true;
-      debugPrint('[HealthSync] stored a weigh-in');
-    }
+    if (weight != null) await ImportedWeighIns.instance.take(weight);
 
     // OI-724: past days again, once a day. Not awaited: the splash waits for
     // this method. It never throws.
