@@ -93,7 +93,7 @@ class _PwaInstallBannerState extends State<PwaInstallBanner> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Install ICANBEFITTER',
+                Text('Install AVYA',
                     style: AppTypography.body.copyWith(
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary)),

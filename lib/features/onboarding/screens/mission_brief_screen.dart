@@ -155,7 +155,7 @@ class MissionBriefScreen extends StatelessWidget {
                         'Show up. Earn your promotions. Become the man who lasts'),
                     const TextSpan(text: '.\n\n'),
                     accent(
-                        'No one is coming to save you, Recruit. The one who can → is you.'),
+                        'No one is coming to save you, Recruit. The one who can is you.'),
                   ],
                 ),
               ),
@@ -198,6 +198,7 @@ class MissionBriefScreen extends StatelessWidget {
                         fontSize: 14,
                         letterSpacing: 1.5,
                         fontWeight: FontWeight.w800,
+                        color: AppColors.bg,
                       ),
                     ),
                   ),

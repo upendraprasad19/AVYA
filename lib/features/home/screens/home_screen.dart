@@ -71,6 +71,7 @@ import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/profile/screens/promotion_celebration_screen.dart';
+import 'package:icanbefitter/features/nutrition/services/protein_cheat_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -800,6 +801,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       userName: firstName,
       proteinCurrent: nutrition.protein,
       proteinTarget: nutrition.proteinTarget,
+      cheatSheet: ref.watch(userProfileProvider.select(proteinCheatSheetOf)),
     );
   }
 

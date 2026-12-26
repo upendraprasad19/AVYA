@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/features/profile/providers/profile_completeness_provider.dart';
@@ -40,7 +41,7 @@ class ProfileNudgeCard extends ConsumerWidget {
     if (field == null) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
       child: WardCard(
         variant: WardCardVariant.inset,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

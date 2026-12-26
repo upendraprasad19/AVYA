@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'hydration_card.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
 
 /// Opens the hydration bottom sheet (founder call 2026-11-01).
 ///
@@ -46,18 +47,13 @@ class HydrationSheet extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const SheetHandle(),
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
                 child: Row(
                   children: [
-                    Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppColors.line2,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+                    // As wide as the close button, so the title stands in the middle.
+                    const SizedBox(width: kMinInteractiveDimension),
                     Expanded(
                       child: Text(
                         'LOG HYDRATION',

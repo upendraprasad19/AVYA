@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart'
@@ -954,10 +955,9 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
               // unknown) in the legible dim colour, not the disabled grey.
               hintStyle: AppTypography.body.copyWith(
                   color: _locked ? AppColors.textDim : AppColors.textDisabled),
-              border: InputBorder.none,
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(vertical: 10),
-            ),
+            ).bare,
           ),
         ),
       ],
@@ -1010,11 +1010,10 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
                         color: _locked
                             ? AppColors.textDim
                             : AppColors.textDisabled),
-                    border: InputBorder.none,
                     isDense: true,
                     contentPadding:
                         const EdgeInsets.symmetric(vertical: 10),
-                  ),
+                  ).bare,
                 ),
               ),
               Text(

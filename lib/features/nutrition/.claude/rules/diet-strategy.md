@@ -17,6 +17,7 @@ paths:
   - "services/diet_strategy_flags.dart"
   - "services/diet_supplements_actions.dart"
   - "services/diet_supplements_flags.dart"
+  - "services/protein_cheat_sheet.dart"
   - "widgets/diet_plan_dropdown.dart"
   - "widgets/diet_plan_macro_cards.dart"
   - "widgets/diet_plan_settings_row.dart"

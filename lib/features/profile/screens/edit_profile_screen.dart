@@ -55,6 +55,7 @@ import '../providers/profile_provider.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 /// Unit 3B (d4 / d69 / d71 / d72): Edit Profile's goal and physique-focus seed. The form opens on the HEALED values
 /// (`legacyGoalPatch`: a stored strength opens on Build, with the Strength focus when the focus was Balanced or empty;
@@ -858,7 +859,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget _buildDateOfBirthField() {
     final displayText = _dateOfBirth == null
         ? 'Date of Birth'
-        : '${_dateOfBirth!.year}-${_dateOfBirth!.month.toString().padLeft(2, '0')}-${_dateOfBirth!.day.toString().padLeft(2, '0')}';
+        : DateFormat('d MMM yyyy').format(_dateOfBirth!);
     return InkWell(
       onTap: _pickDateOfBirth,
       borderRadius: BorderRadius.circular(AppRadius.row),

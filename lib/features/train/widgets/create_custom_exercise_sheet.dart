@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/services/custom_exercise_rules.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
@@ -794,7 +795,6 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
         maxLength: maxLength,
         style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
         decoration: InputDecoration(
-          border: InputBorder.none,
           counterText: '',
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -803,7 +803,7 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
           hintStyle: hint == null
               ? null
               : AppTypography.body.copyWith(color: AppColors.textMute),
-        ),
+        ).bare,
       ),
     );
   }
@@ -869,13 +869,12 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
             onChanged: (_) => _clearError(),
             style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
             decoration: InputDecoration(
-              border: InputBorder.none,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               isDense: true,
               hintText: hint,
               hintStyle: AppTypography.body.copyWith(color: AppColors.textMute),
-            ),
+            ).bare,
           ),
         ),
       ],
@@ -907,13 +906,12 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
             inputFormatters: const [CustomRepsInputFormatter()],
             style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
             decoration: InputDecoration(
-              border: InputBorder.none,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               isDense: true,
               hintText: '10 or 8-12',
               hintStyle: AppTypography.body.copyWith(color: AppColors.textMute),
-            ),
+            ).bare,
           ),
         ),
         const SizedBox(height: 4),

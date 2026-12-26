@@ -85,22 +85,12 @@ void main() {
     // string was misleading (Mifflin-St Jeor doesn't use body fat at all).
     // New copy clarifies what actually happens: weight + height are used,
     // and body fat can be added later via Profile.
-    test('L4: stats_screen shows body-fat default snackbar when field is blank',
-        () {
+    test('L4: stats_screen says that body fat is optional, on the page', () {
       final src = _read('stats_screen.dart');
-      expect(
-        src.contains(
-            "Skipping body fat \\u2014 using weight + height. Scan later from Profile to refine."),
-        isTrue,
-        reason:
-            'Stats _onCalibrate must show the updated snackbar copy when '
-            'body-fat field is blank (post APK Test #1).',
-      );
-      expect(
-        src.contains('_bodyFat.text.trim().isEmpty'),
-        isTrue,
-        reason: 'Snackbar guard must check _bodyFat.text.trim().isEmpty',
-      );
+      expect(src.contains('Body fat is optional.'), isTrue);
+      expect(src.contains('bodyFatNote,'), isTrue, reason: 'shown, not only written');
+      expect(src.contains('Skipping body fat'), isFalse,
+          reason: 'a snackbar on the way out stands over the next step\'s CONTINUE');
     });
 
     // L5: Goal screen must assert identity map is present and log a

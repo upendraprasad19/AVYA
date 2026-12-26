@@ -26,6 +26,7 @@ import 'package:icanbefitter/shared/repositories/plan_generator.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
 import 'package:icanbefitter/core/constants/food_types.dart';
+import 'package:icanbefitter/features/onboarding/services/first_restore.dart';
 
 // ── Onboarding Step Definitions ──────────────────────────────────
 
@@ -751,9 +752,11 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
   /// cleared by the caller before navigation.
   Future<void> _syncOnboardingAndPostActions(
       Map<String, dynamic> profile, String referralCode) async {
+    var synced = false;
     try {
       await _syncOnboardingToSupabase(profile);
       await MigratedKey.delete('pending_onboarding_sync');
+      synced = true;
     } catch (syncErr) {
       // Visible in debug console for testing; not shown to the user.
       debugPrint('[Onboarding] Supabase sync failed: $syncErr — scheduling retry');
@@ -769,6 +772,8 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
           await _syncOnboardingToSupabase(profile);
           await MigratedKey.delete('pending_onboarding_sync');
           debugPrint('[Onboarding] Retry succeeded');
+          unawaited(reloadOnceAfterOnboarding(
+              SyncService.instance.syncWorkoutData()));
         } catch (e) {
           debugPrint('[Onboarding] Retry also failed: $e — '
               'pending_onboarding_sync flag left set; bootstrap will replay on next launch');
@@ -784,7 +789,9 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     // Schedule rows + AI snapshot + baseline stat snapshot + prediction — all
     // fire-and-forget (each has its own error handling). These also gate
     // `scheduled_workouts` cloud rows + the first AI-context snapshot.
-    unawaited(SyncService.instance.syncWorkoutData());
+    final planUpload = SyncService.instance.syncWorkoutData();
+    unawaited(
+        synced ? reloadOnceAfterOnboarding(planUpload) : planUpload);
     SyncService.instance.flushWaiting();
     // H1b Part B1 (B-fix-2) — onboarding's first AI-context snapshot is eager
     // (the non-coalesced *Now()) so it is guaranteed attempted, not deferred to

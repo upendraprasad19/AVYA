@@ -434,7 +434,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 6),
                 _macroRow(
                   label: 'PROTEIN',
                   current: nutrition.protein.round(),

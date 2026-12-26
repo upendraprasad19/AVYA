@@ -9347,3 +9347,13 @@ but the fallback should stay as the safety net it already is).
 **Equipment check (noted here 2026-11-28): done.** The planner now filters its candidates by equipment and names what it cannot replace (diagnose 81a2dd). The injury-tag defect above was still open then.
 
 **Closed (2026-12-26).** The planner applies the plan's own rule to what leaves the day and to every substitute. The replay above holds: lower back gave Front Squat. A tagged exercise that names no muscle of the part leaves the day too. The substitute is no longer the first row that fits but the best one by the plan's own preferences, and never a community copy.
+
+## OI-772 — Small faults a new user meets on the way through every screen
+
+- **Status**: CLOSED (2026-12-26, branch `new-user-walk`, diagnose `docs/diagnoses/2026-12-26-new-user-walk-2f7b90.md`)
+- **Verified**: 2026-12-26, on the running web app with a new account, every screen looked at once
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `new-user-walk`
+- **What happened**: a sign-up that waits for the link in the mail said so for four seconds only; "Export My Data" did nothing in a browser; the Progress Review and the Captain's Log said "still loading" until the next start of the app; fields drew a second frame inside their box; and some twenty texts and distances were wrong. The list stands in `docs/plans/new-user-walk.md`.
+- **Tier**: M
+
+**Closed (2026-12-26).** All of them are repaired, with a test for each that can have one. Two are units of their own: the fonts that the app fetches at run time (OI-773), and a template's rest times (OI-771).

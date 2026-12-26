@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/services/speech_input_controller.dart';
 import 'package:icanbefitter/core/services/speech_input_lifecycle.dart';
 import 'package:icanbefitter/core/services/speech_input_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
@@ -330,10 +331,9 @@ class _FoodLoggerSectionState extends ConsumerState<FoodLoggerSection> {
                         hintStyle: AppTypography.body.copyWith(
                           color: AppColors.textDim,
                         ),
-                        border: InputBorder.none,
                         isDense: true,
                         contentPadding: EdgeInsets.zero,
-                      ),
+                      ).bare,
                     ),
                   ),
                   if (_speech.supported) ...[

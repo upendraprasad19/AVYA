@@ -95,6 +95,7 @@ const _readers = <String, String>{
 const _exporters = <String>[
   'lib/features/profile/screens/profile/export_data.dart',
   'lib/features/profile/services/user_data_export.dart',
+  'lib/features/profile/services/share_user_data_export.dart',
   'lib/shared/utils/card_share_service.dart',
   'lib/shared/widgets/shareable_card.dart',
   'lib/shared/widgets/video_share_button.dart',

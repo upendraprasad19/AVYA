@@ -276,6 +276,9 @@ class _TemplateBuilderScreenState
               ReorderableListView(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
+                // The long press moves a card, on every platform; a desktop
+                // browser drew a handle of its own over the red ✕.
+                buildDefaultDragHandles: false,
                 onReorder: (oldIndex, newIndex) {
                   setState(() {
                     if (newIndex > oldIndex) newIndex--;
@@ -286,9 +289,11 @@ class _TemplateBuilderScreenState
                 children: _exercises.asMap().entries.map((entry) {
                   final index = entry.key;
                   final exercise = entry.value;
-                  return Padding(
+                  return ReorderableDelayedDragStartListener(
                     key: ValueKey(
                         '${exercise['id'] ?? exercise['name']}_$index'),
+                    index: index,
+                    child: Padding(
                     padding:
                         const EdgeInsets.only(bottom: AppSpacing.gridGap),
                     child: ExerciseCard(
@@ -304,6 +309,7 @@ class _TemplateBuilderScreenState
                       onRemove: () {
                         setState(() => _exercises.removeAt(index));
                       },
+                    ),
                     ),
                   );
                 }).toList(),

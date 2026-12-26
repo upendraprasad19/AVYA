@@ -11,6 +11,7 @@
 // canonical dispatcher path. Zero Gemini tokens.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 
 import '../../../core/copy/wardroom_copy.dart';
 import '../../../core/services/hive_service.dart';
@@ -382,11 +383,10 @@ class _CoachSwapSheetState extends ConsumerState<CoachSwapSheet> {
         decoration: InputDecoration(
           hintText: 'Search exercises...',
           hintStyle: AppTypography.body.copyWith(color: AppColors.textMute),
-          border: InputBorder.none,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           isDense: true,
-        ),
+        ).bare,
       ),
     );
   }

@@ -7990,3 +7990,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Writer**: `lib/features/ai_coach/services/injury_swap_planner.dart` (`raw['exercises']` only). **Reader**: `lib/features/train/providers/train_provider.dart` (`warmup`, `cooldown`, `finisher` of the row).
 - **Fix, to be planned**: leave the moves out where the day is read, by the rule `WarmupCooldownSelector` has, so the days already planned follow the profile without a write.
 - **Tier**: M
+
+## OI-773 — The app's three fonts are fetched from Google at run time
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, in the network log of the web app with a new account
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `new-user-walk`
+- **What happens**: `lib/core/theme/typography.dart` asks `google_fonts` for DM Sans, Fraunces and JetBrains Mono, and no font file is in the app. The first start fetches them from Google: the text changes its shape while the user reads, a phone without a network shows the system's font, and a weight that did not come is drawn as a false bold.
+- **Fix, to be planned**: put the files (all three are free under the OFL) into `assets/`, with their licence texts, so nothing is fetched.
+- **Tier**: M
