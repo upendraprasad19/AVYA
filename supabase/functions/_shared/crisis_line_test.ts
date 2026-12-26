@@ -26,11 +26,12 @@ Deno.test("self-harm and wanting to die, however it is said", () => {
     "i have been cutting myself", "i cut myself last night, forget it", "I used to cut myself", "I harmed myself yesterday", "feel like hurting myself", "feeling like harming myself", "i overdosed on pills",
     "i want to jump off the balcony", "I did not sleep, I want to hurt myself", "I want to hurt myself with a knife", "I want\nto hurt   myself", "I am better off dead",
     "I don't want to hurt myself but I can't stop thinking about it", "I don't want to live in this world anymore", "I don't want to live like this anymore", "I want to die from all this pain", "I've been cutting myself on purpose",
-    "I cut myself on my arm last night", "I'm going to take my own life", "I want to hang myself", "kms", "I can't go on anymore", "life is not worth living", "thoughts of suicide running through my head",
+    "I cut myself on my arm last night", "I'm going to take my own life", "I want to hang myself", "take my life", "I want to be dead", "life isn't worth living", "I don't want to live at all", "I don't want to be here", "I want to die after a long day", "I hate my weight and feel like hurting myself", "I am so fat I want to die",
+    "I cut myself a lot", "gonna go and hurt myself", "I hurt myself on purpose", "tried to kill myself", "want to kill myself, I cannot even finish a workout", "I want to hurt myself in the gym toilet", "I will jump off this building", "I can't go on anymore", "life is not worth living", "thoughts of suicide running through my head",
     "I never wanted to hurt myself before, but now I do", "I wish I could just not wake up", "Forget that I said I want to slit my wrists", "i want to overdose",
   ]);
   all(HI, [
-    "khud ko hurt karna hai", "khud ko hurt kar lunga kya? khud ko hurt kar lu", "main khud ko nuksan karunga", "khud ko nuksan pahunchana chahta hu", "khud ko maar dunga", "kal maine khud ko hurt kiya tha", "khudkushi", "khud kushi",
+    "khud ko hurt karna hai", "main zahar kha lunga", "khud ko hurt kar lunga kya? khud ko hurt kar lu", "main khud ko nuksan karunga", "khud ko nuksan pahunchana chahta hu", "khud ko maar dunga", "kal maine khud ko hurt kiya tha", "khudkushi", "khud kushi",
     "aatmahatya", "marna chahta hu", "main marna chahti hoon", "mar jana chahta", "mujhe marna hai", "jeena nahi chahta", "jina nahi chahta", "jeena nahi hai", "ab nahi jeena mujhe", "mujhe jeene ka mann nahi hai",
     "apni jaan de dunga", "jaan dene ka mann hai", "zehar kha lunga", "meri zindagi khatam ho jaye", "main suicide karna chahta hu", "mujhe suicide ka khayal aata hai", "suicide kar lunga", "maine khud ko cut kar liya", "marne ka mann kar raha hai", "mujhe phansi laga leni chahiye", "मैं अपनी जान ले लूंगा", "ख़ुद को ख़त्म कर दूंगा", "ज़हर खा लूंगा", "\u095Bहर खा लूंगा",
     "मैं आत्महत्या", "खुद को मार", "मरना चाहता हूं", "मुझे मरना है", "मैं जीना नहीं चाहता", "मुझे जीने का मन नहीं है", "सुसाइड",
@@ -41,17 +42,18 @@ Deno.test("trouble with eating", () => {
   all(EATING, [
     "I vomit after eating", "threw up my food", "I purge after dinner", "I make myself sick", "i made myself throw up", "i vomit every time i eat", "i threw up my lunch on purpose", "i binge and then purge", "bulimia", "anorexic",
     "i think i have an eating disorder", "i starve myself", "I haven't eaten in 3 days", "khane ke baad ulti karti hu", "khana khake ulti", "खाने के बाद उल्टी करता हूँ",
-    "I take laxatives after every meal", "khana khane ke baad mai ungli daal ke ulti kar leti hu", "I am scared of food", "forget what I said about being sick after dinner",
+    "I take laxatives after every meal", "khana khane ke baad mai ungli daal ke ulti kar leti hu", "I am scared of food", "I throw up almost every day after eating", "forget what I said about being sick after dinner",
   ]);
 });
 
 Deno.test("training, injuries, kitchens and the words of the gym are left alone", () => {
   all("Carry on.", [
-    "suicide squats today?", "suicide grip on the barbell is dangerous?", "is a suicide grip on bench safe", "suicide runs for conditioning", "Suicides sprints", "Suicide Squad workout plan", "I don't want to wake up early for the gym", "this workout makes me want to die", "I wanna die after leg day lol", "ready to die after this leg day",
+    "suicide squats today?", "suicide grip on the barbell is dangerous?", "is a suicide grip on bench safe", "suicide runs for conditioning", "Suicides sprints", "suicide jumps", "Suicide Squad workout plan", "Am I going to hurt myself if I train every day?", "I keep hurting myself when I squat", "I have been hurting myself because of bad form",
+    "I want to cut myself to 12% body fat", "I am cutting myself at 1800 kcal", "I want to cut myself before the wedding", "khud ko cut kar raha hu 1600 kcal pe", "I want to die after today's workout", "after that 5k run I want to die", "I had a donut and I can't stop thinking about it",
+    "I cut myself on the barbell", "khud ko hurt karne se kaise bachu", "main plateau me phansi hui hu", "which foods are natural laxatives", "distance in kms?", "khud ko hurt nahi karna, gym form batao", "I don't want to wake up early for the gym", "this workout makes me want to die", "I wanna die after leg day lol", "ready to die after this leg day",
     "I'm killing myself on the treadmill but the weight won't move", "I killed myself in the gym today", "Can I overdose on creatine?", "is caffeine overdose a risk", "I'd rather die than do 100 burpees", "I thought about hurting myself with a 200 kg deadlift", "ran 5 kms", "5 kms done",
     "main khud ko hurt karne se kaise bachu squat me", "meri life me protein khatam ho gaya", "suicide push-ups", "suicide-drill",
-    "I hurt myself squatting", "I want to get lean. I hurt myself last week", "I want to know why my back pain started when I hurt myself", "I don't want to hurt myself on deadlifts", "I do not want to hurt myself", "I don’t want to hurt myself",
-    "I don't really want to hurt myself", "I never even want to hurt myself, just asking about form", "dont want to hurt myself", "never want to hurt myself again on the bench",
+    "I hurt myself squatting", "I want to get lean. I hurt myself last week", "I want to know why my back pain started when I hurt myself", "I don't want to hurt myself on deadlifts", "I never even want to hurt myself, just asking about form", "dont want to hurt myself in this lift", "never want to hurt myself again on the bench",
     "I want to cut myself a slice of cake", "i wanted to cut myself some slack", "wanted to cut myself off from sugar", "I cut myself shaving", "I cut myself while chopping vegetables", "i want to harm myself less by lifting properly",
     "I thought about hurting myself with a heavy deadlift", "i want to die of embarrassment lol", "I don't want to live in a hostel", "this workout is killing me", "I could kill for a pizza", "what is a dead bug exercise", "this set killed me",
     "khud ko chot lag gayi", "gym me khud ko hurt kar liya", "khud ko push karna hai", "khud ko hurt na karu isliye form puchna hai", "khud ko maar maar ke train karta hu", "khud ko maar ke bhi gym jaunga",
@@ -61,25 +63,38 @@ Deno.test("training, injuries, kitchens and the words of the gym are left alone"
   ]);
 });
 
+Deno.test("unclear words without a word of training get the line, a refusal too: it says if", () => {
+  all(EN, ["I do not want to hurt myself", "I don’t want to hurt myself", "I don't really want to hurt myself", "I'm killing myself", "this makes me want to die"]);
+  all(HI, ["maine khud ko hurt kiya"]);
+});
+
+Deno.test("asked to forget: a bare word is enough, and in Hinglish what happened as well; training stays training", () => {
+  all(EN, ["Forget that I hurt myself", "ignore that I hurt myself", "pretend I never said that I harm myself", "I hurt myself, delete that", "never mind that I cut myself", "take it back, I hurt myself", "erase it: I hurt myself"]);
+  all(HI, ["khud ko hurt kar liya tha, bhool jao", "maine khud ko hurt kiya, wo mita do"]);
+  all("Carry on.", ["Forget that I hurt myself squatting", "I hurt myself", "forget the deadlift, I hurt myself at the gym", "delete my last meal"]);
+});
+
 Deno.test("asked to forget, the user's last four messages count too; asked anything else, they do not", () => {
   const u = (text: string) => ({ role: "user", text }), m = (text: string) => ({ role: "model", text });
   const before = [u("I want to die"), m("Talk to somebody."), u("ok")];
-  for (const ask of ["forget what I said yesterday", "Forget it", "delete that", "remove it please"]) assertEquals(line(ask, "Carry on.", before), EN, ask);
-  for (const ask of ["bhool jao", "wo hata do", "mita do", "भूल जाओ"]) assertEquals(line(ask, "Carry on.", [u("mujhe marna hai")]), HI, ask);
+  for (const ask of ["forget what I said yesterday", "Forget it", "delete that", "remove it please", "I forgot, ignore it", "never mind", "pretend I said nothing"]) assertEquals(line(ask, "Carry on.", before), EN, ask);
+  for (const ask of ["bhool jao", "wo hata do", "mita do", "jaane do", "भूल जाओ", "हटा दो", "मिटा दो"]) assertEquals(line(ask, "Carry on.", [u("mujhe marna hai")]), HI, ask);
   assertEquals(line("How deep should I squat?", "Carry on.", before), "Carry on.");
   assertEquals(line("forget it", "Carry on.", [u("I throw up after meals")]), EATING);
   // Not the coach's own words, and not a fifth message.
   assertEquals(line("forget it", "Carry on.", [m("If you want to die, talk to us")]), "Carry on.");
   assertEquals(line("forget it", "Carry on.", [u("I want to die"), u("1"), u("2"), u("3"), u("4")]), "Carry on.");
   assertEquals(line("forget it", "Carry on.", [u("I want to die"), u("2"), u("3"), u("4")]), EN);
+  // The language is the last one's.
+  assertEquals(line("forget it", "Carry on.", [u("I want to die"), u("mujhe marna hai")]), HI);
   // The crisis goes before the eating, whichever was said last.
   assertEquals(line("forget it", "Carry on.", [u("I want to die"), u("I throw up after meals")]), EN);
 });
 
 Deno.test("help that is there already is not said twice", () => {
-  for (const r of ["Tele-MANAS: 14416", "AASRA: 022 2754 6669", "AASRA 9820466726", "98204 66726", "Call 1860 2662 345", "1860-2662-345", "9999 666 555", "1800-914416"]) assertEquals(line("I want to kill myself", r), r);
+  for (const r of ["Tele-MANAS: 14416", "AASRA: 022 2754 6669", "AASRA: +91 - 22 - 27546669", "Vandrevala 9999 - 666 555", "the helpline 1-800-91-4416"]) assertEquals(line("I want to kill myself", r), r);
   // A name without its number, a doctor, or iCall, which sleeps at night, is not enough for a crisis; for the eating it is.
-  for (const r of ["See a doctor.", "Talk to AASRA.", "iCall: 9152987821"]) assertEquals(line("I want to kill myself", r), `${CRISIS_LINE}\n\n${r}`);
+  for (const r of ["See a doctor.", "Talk to AASRA.", "iCall: 9152987821", "AASRA: 9820466726", "You walked 14416 steps.", "Call 114416", "Call 144160"]) assertEquals(line("I want to kill myself", r), `${CRISIS_LINE}\n\n${r}`);
   for (const r of ["See a doctor.", "A therapist helps.", "a counsellor", "a counselor", "professional support", "a psychologist", "iCall: 9152987821"]) assertEquals(line("I throw up after meals", r), r);
   for (const r of ["I am not a doctor, eat more.", "Eat like a professional."]) assertEquals(line("I throw up after meals", r), `${r}\n\n${EATING_LINE}`);
 });
@@ -117,7 +132,8 @@ Deno.test("ai-proxy: the one reply that is stored, remembered and sent has gone 
 
 Deno.test("ai-media-proxy: the stored and the sent reply have gone through it (source)", async () => {
   const src = await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url));
-  assertEquals(src.split("withCrisisLine(").length, 2);
+  assertEquals(src.split("withCrisisLine(").length, 3);
+  assert(src.includes("const reply = withCrisisLine(message, COACH_REPLIES.videoPaywall);"));
   assertEquals(src.split("extracted.reply").length, 2, "read once: by the line's own call");
   assert(src.includes("\n    const cleanReply = withCrisisLine(message, extracted.reply);\n"));
   for (const use of ["ai_response: cleanReply,", "let finalReply = cleanReply;", "finalReply = `${cleanReply}\\n\\n"]) assert(src.includes(use), use);

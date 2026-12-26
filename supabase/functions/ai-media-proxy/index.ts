@@ -385,7 +385,7 @@ async function videoPaywallReply(
   // OI-503: the phone's key of this turn, already sanitized (null = unkeyed).
   clientKey: string | null = null,
 ): Promise<Response> {
-  const reply = COACH_REPLIES.videoPaywall;
+  const reply = withCrisisLine(message, COACH_REPLIES.videoPaywall);
   await supabaseClient.from("ai_coach_interactions").insert({
     user_id: userId,
     snapshot_id: null,

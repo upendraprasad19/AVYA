@@ -3,7 +3,7 @@ branch: coach-exit-answers
 date: 2026-12-26
 plan: docs/plans/coach-exit-answers.md
 blast_radius: platform
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
 verdict: pending
 ---
@@ -25,3 +25,13 @@ verdict: pending
 - X7: the plan, the diagnosis and the rule row corrected.
 
 **Between the rounds.** A first reviewer of round 2 was stopped by the model's own content filter while writing such messages, before it had a verdict; it does not count as a round. Its 40 messages were run by the author: 25 in need of help got none and 14 harmless ones got a line. Most came from exceptions that were too wide ("suicide running" as a word of the gym, "on" after "myself", "live like"). All but two are right now: a very small number of calories beside "I hate myself" is left to the prompt, and being sick after street food gets the line that names a doctor.
+
+**Round 2** (context-blind, at 05ab0c5ad; 0 P0, 4 P1, 8 P2, 8 P3; needs changes and a third round).
+- P1-1 to P1-4, the exceptions silence people in need and miss gym talk: the design changed. Three sets of words and one question ("does the message speak of training?") instead of exceptions; the plan's section 2 has it.
+- P2-1, plain wordings: taken in where they mean one thing; the rest is the model's, and the plan names it.
+- P2-2 to P2-5: "kms" dropped; "phansi" only with its verb; "can't stop thinking about it" dropped; a Hindi refusal is one; what "happened" counts in a request to forget.
+- P2-6: more ways to ask to forget, and the wide set for them.
+- P2-7: how to remove something stands before the meal; Edit Profile is named after "cannot delete", no longer instead of it.
+- P2-8: a yes to another question of the coach's is one to that question; asked after the deploy.
+- P3: the two old numbers do not count as help, a number needs a name beside it and no digit around it; the line says "you are not alone with it"; the note for a free user's video has it; gym words added; laxatives only when taken. Not done: a line in Hindi letters (the coach itself writes Roman ones); a try around the check (it reads two strings; its test runs 5,000 characters of each kind); the refusals of the photo's limit (said in the plan).
+- Y5, breaks no test noticed: each that still exists has a test. Y6, documents: corrected; the hashes in the recorded texts are of their texts again.

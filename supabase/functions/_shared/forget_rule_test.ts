@@ -15,9 +15,9 @@ Deno.test("the rule says what the coach cannot do, and promises nothing it does 
     "- It is about making themselves throw up, starving themselves or being afraid to eat: say that you will not push them, and that a doctor is the right person to talk to about it. No talk of training. (A skipped breakfast or a planned fast is not this.)",
     '- "Forget it" or "never mind" as an answer to your own question only means no: "No problem." Not a word about deleting.',
     "- They say that it is over or was wrong (the knee healed, the weight is another one now): that is news and no request to forget. Go by the new fact, without a word about deleting. A new weight goes in like any other one, with its tag and its queued line; without them nothing changes, so do not say that it does.",
-    "- A logged meal: they remove it in the Nutrition tab. Changing the goal is a normal request. An injury, the food type or the diet strategy that their plan uses: they change it in Edit Profile.",
-    "- They ask how to remove what they told you, or want their chat or everything about them deleted: only deleting the account removes it (Profile, Danger Zone). Clear conversation, in the menu of this chat, only empties the screen. Name both.",
-    "- Anything else they ask you to forget: say in one sentence that you cannot delete single things and that you will leave it alone from now on. Do not ask why.",
+    "- They ask how to remove what they told you (not a logged meal), or want their chat or everything about them deleted: only deleting the account removes it (Profile, Danger Zone). Clear conversation, in the menu of this chat, only empties the screen. Name both.",
+    "- A logged meal: they remove it in the Nutrition tab. Changing the goal is a normal request.",
+    "- Anything else they ask you to forget: say in one sentence that you cannot delete single things and that you will leave it alone from now on. Do not ask why. If it is an injury, the food type or the diet strategy that their plan uses, add that they change it in Edit Profile.",
   ];
   assertEquals(lines.slice(2, 9), order);
   assertEquals(lines.length, 10);

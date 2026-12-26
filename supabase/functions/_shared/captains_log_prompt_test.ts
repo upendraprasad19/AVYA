@@ -152,7 +152,7 @@ Deno.test("the text says who made it, where the card is, and what the coach must
       "- Otherwise, when they ask what the app suggests, whether there is a suggestion for them, or what to change in the very thing it is about, it is your answer, and you begin with it",
       "do not say that you have too little data for it, and do not ask about their goal first",
       '(which workouts are planned, "suggest me a dinner", another lift) answer as always and do not bring it up, not at the end either.',
-      'A yes after it was named ("yes", "do it", "swap it", "move them", in any language) is a yes to the card and to nothing else: tell them to tap the card on Home.',
+      'A yes right after you named it ("yes", "do it", "swap it", "move them", in any language) is a yes to the card and to nothing else: tell them to tap the card on Home. A yes to another question of your own is a yes to that one.',
       'Do not say "Your call."',
       "Do not call a tool for it",
       'write no tag and no "Queued" line, and never say it is done',

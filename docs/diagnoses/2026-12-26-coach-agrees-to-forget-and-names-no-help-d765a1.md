@@ -11,7 +11,7 @@ concept: What the coach must say about self-harm and eating, and the order of it
 sot_registry_entry: "not_applicable: a rule for the text of a reply, no stored value (as 9c2d4a)."
 writers: 
   - { file: supabase/functions/ai-proxy/index.ts, method: "cleanReply = withCrisisLine(message, extracted.reply, cappedHistory)", line: 1571 }
-  - { file: supabase/functions/_shared/forget_rule.ts, method: "FORGET_RULE, the paragraph the model reads last", line: 8 }
+  - { file: supabase/functions/_shared/forget_rule.ts, method: "FORGET_RULE, the paragraph the model reads last", line: 10 }
 readers: 
   - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "SendMessageNotifier.send: shows and stores the reply as it comes", line: 914 }
 hive_key_prefix: null
@@ -60,4 +60,6 @@ The manual says "Provide crisis resource immediately". The paragraph about forge
 
 **The numbers were wrong too.** Found when the first review could not check them: the manual's number for AASRA is not on AASRA's page, Vandrevala's was an old one. The line names the government's Tele-MANAS now, and the manual has the three as their owners give them.
 
-**Breaks, each applied alone in a copy, checked to have applied, and put back: 61 in the three texts, the manual and `ai-proxy`, all caught** (one, the two ways to write a Hindi letter with a dot, only after a test was added): the switch believed for any value or for none; the gym's words read as danger; a line break in the sentence; one of the two languages left out; the messages before counted always, never, all of them, the oldest, or the coach's own; the eating before the crisis; the line said twice, or left out because "not a doctor" was named; a number written with spaces; the line at the wrong end; an empty reply; a wrong number; each exception (a slice of cake, "don't really want to", "kar liya", "na karu"); each new sentence of the two texts; the old numbers back in the manual; and in `ai-proxy` the function not called, called without the chat before, or passed by where the reply is stored.
+**Two designs before this one.** One list of words and one of exceptions: the first review's messages showed 45 misses, the exceptions written for them silenced 25 of the next 40, and the second review found four more ways in the exceptions. An exception cannot tell who is meant; whether the message speaks of training can. See the plan, section 2.
+
+**Breaks, each applied alone in a copy, checked to have applied, and put back: 72 in the check, the texts, the manual and the two functions, all caught** (four only after a test was added for each): the switch; each of the three sets left out, or counted where it must not; the word of training, of a diet; the messages before; the language; the number without its name, with other digits around it, or with spaces; the ends; each exception that is left; each new sentence of the texts; the old numbers; and in each function the reply passed by.
