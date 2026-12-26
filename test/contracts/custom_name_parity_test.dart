@@ -29,7 +29,7 @@ void main() {
   test('the numbers are the fixture\'s', () {
     expect(kCustomNameMax, fixture['max']);
     expect(kCustomNameMaxUnits, fixture['max_units']);
-    expect(cases.length, greaterThanOrEqualTo(28));
+    expect(cases.length, greaterThanOrEqualTo(29));
   });
 
   test('characters are counted as a person sees them (OI-756)', () {

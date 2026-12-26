@@ -10,7 +10,7 @@ An own exercise or a template may have a name of 60 characters. The field in the
 
 | # | Fact | Where |
 |---|---|---|
-| F1 | One rule, `customNameError`, is asked by the sheet of an own exercise, the template builder, both writers and, through its port, two tools of the coach | `custom_exercise_rules.dart` 43, `_shared/custom_name_rules.ts` 15 |
+| F1 | One rule, `customNameError`, is asked by the sheet of an own exercise, the template builder, both writers and, through its port, two tools of the coach | `custom_exercise_rules.dart` 43, `_shared/custom_name_rules.ts` 15 (before this change; 57 and 30 with it) |
 | F2 | `maxLength` of a Flutter text field counts with the package `characters`: characters as a person sees them | Flutter, `LengthLimitingTextInputFormatter` |
 | F3 | `Intl.Segmenter` on the server counts the same. Compared on 33 texts: Hindi with signs, joined letters and the two joiners, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Odia, Punjabi, Thai, Urdu, Korean, accents typed apart, families, flags, keycaps: no difference | measured 2026-12-26 with Dart 3.11 and Deno 2.9.7 |
 | F4 | The server's own runtime has it too: the finished port gives the fixture's answer for every case in the public image `supabase/edge-runtime` 1.79.1 and 1.84.1, run here | measured 2026-12-26 |
@@ -22,7 +22,7 @@ An own exercise or a template may have a name of 60 characters. The field in the
 - `shownLength`: the characters a person sees, on the phone with `characters` (the field's own count, through Flutter's export: no new package), on the server with `Intl.Segmenter`.
 - `customNameError`: at most 60 of them, and at most 600 units. The second bound is needed because one visible character can carry any number of marks. The message stays.
 - `templateBuilderNameMaxLength` asks with the same count whether the stored name fits the field.
-- The shared fixture gets the bound, eleven texts with their length, and fourteen cases in place of two.
+- The shared fixture gets the bound, eleven texts with their length, and fifteen cases in place of two.
 
 **Weighed and not taken**
 
@@ -75,6 +75,7 @@ Before the coach answers, the server looks whether the same words came in a mome
 | Instead | Why not |
 |---|---|
 | The beginning of the words as a `like` pattern, as on the phone (OI-755) | The phone looks back over a quarter of an hour and among all kinds of rows; here it is 75 seconds of one person's chat, so there is nothing to narrow down |
+| Read only the ids and the words, then fetch the answer of the one row that matches | A second request for every message sent twice. In 75 seconds there are one to three rows, so little is saved |
 | A stored hash of the message | A new column for a handful of rows |
 
 ## B4. Tests

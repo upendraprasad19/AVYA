@@ -56,4 +56,4 @@ impact_analysis: >
 
 See the front matter and `docs/plans/names-counted-as-seen.md`.
 
-**Breaks of the server's rule, each applied alone in a copy, checked to have applied, and put back: 8, all caught** by the six tests of `custom_name_rules_test.ts`: units again; no bound on the units; that bound one off, or 601; the count one off; code points; words; "and" for "or".
+**Breaks of the server's rule, each applied alone in a copy, checked to have applied, and put back: 9, all caught** by the six tests of `custom_name_rules_test.ts`: units again; no bound on the units; that bound one off, or 601; the count one off; code points; words; "and" for "or"; the bound on the units asked of the name with its blanks (this one stayed green at first; the first plan review found it, and a case for it is in the fixture now).

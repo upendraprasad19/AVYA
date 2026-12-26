@@ -25,7 +25,7 @@ const WHATS = ["Exercise", "Template"] as const;
 Deno.test("custom name: the port's numbers are the fixture's", () => {
   assertEquals(CUSTOM_NAME_MAX, fixture.max);
   assertEquals(CUSTOM_NAME_MAX_UNITS, fixture.max_units);
-  assert(fixture.cases.length >= 28);
+  assert(fixture.cases.length >= 29);
 });
 
 Deno.test("custom name: characters are counted as a person sees them (OI-756)", () => {

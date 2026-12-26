@@ -197,7 +197,7 @@ Deno.test("same words: the newest one with exactly these words, not a newer one 
 });
 
 Deno.test("same words: another user's row, another channel's and one from before the window do not count", async () => {
-  for (const over of [{ user_id: "22222222-2222-4222-8222-222222222222" }, { channel: "food_text_analysis" }, { created_at: at(-1) }, { user_message: null }]) {
+  for (const over of [{ user_id: "22222222-2222-4222-8222-222222222222" }, { channel: "food_text_analysis" }, { channel: "proactive" }, { created_at: at(-1) }, { user_message: null }]) {
     assertEquals((await lookup([chatRow("x", over)], "hello")).row, null, JSON.stringify(over));
   }
   assertEquals((await lookup([chatRow("x", { created_at: at(0) })], "hello")).row?.id, "x", "the first instant of the window");
@@ -216,6 +216,8 @@ Deno.test("same words: a refused read counts as no row, and the log says so with
   const { row, warned } = await lookup([chatRow("a")], "hello", refused);
   assertEquals(row, null);
   assertEquals(warned, ["[chat_dedup] same-words lookup failed (PGRST100); the message counts as new"]);
+  const bare = () => new Response(JSON.stringify({ message: "hello there" }), { status: 400, headers: { "Content-Type": "application/json" } });
+  assertEquals((await lookup([chatRow("a")], "hello", bare)).warned, ["[chat_dedup] same-words lookup failed (no code); the message counts as new"]);
 });
 
 // ai-proxy calls serve() at module scope and cannot be imported: its wiring is
