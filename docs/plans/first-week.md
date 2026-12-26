@@ -1,0 +1,41 @@
+# The first week of a new user (OI-769)
+
+Execution mode: inline. App code only: no Edge Function, no migration. No kill switch: only an account that finishes its onboarding is touched, and only its first four weeks of rows are written differently.
+
+## 1. What is wrong
+
+`completeOnboarding` asks `resolveStartDate` for the plan's start. The one choice the app ever sends is `this_monday`, and it answered with the Monday of the current week. `generateAndSchedule` then wrote an ordinary workout on every training day from there on, also on days before the account existed.
+
+- Joined on Saturday 26 December, three days a week: Monday, Wednesday and Friday stand red as missed on Home and Train. The completion rate of the phase begins at 0 of 3.
+- The next session is Monday, in week 2 of the plan. Week 1 is the light one (Baseline): a beginner starts with the harder week.
+- Home says "Rest day! You have earned it! 🎉" to somebody who has done nothing yet, and does not say when it starts.
+
+The "Joined later" row (`reason: 'pre_onboarding'`, 2026-05-01) was made for this, but only in the re-generation path (`generateAndScheduleFromDate`), which a new user does not go through.
+
+## 2. The change
+
+1. **Where the plan starts** (`WorkoutScheduleReadService.firstPlanStart`): this week's Monday while a training day of the pattern is left in the week, today included; else next Monday. With three days a week (Mon, Wed, Fri) that moves the plan for a sign-up on Saturday or Sunday, with four to six days (they train on Saturday) for one on Sunday.
+2. **The days before the sign-up** (`generateAndSchedule(joinedOn:)`): the "Joined later" row, built in one place for both writers. A session keeps its weekday: who joins on Wednesday starts with the week's second session, on the same weekday as in every later week, and as a re-generation in the middle of a week leaves it.
+3. **Before a plan that starts next Monday no row is written.** Every reader takes a row before `plan_start_date` for a past phase.
+4. **Week 3 stands in** where a repeated phase or the variety list asks week 1 for a session it does not hold (weeks 1 and 3 have the same exercises).
+5. **Home**: `nextPlannedSession` finds the next session. The rest card says "NEXT · MON · FULL BODY A". The sentence above it is "Your first workout is on Monday: Full Body A." before the first workout, and after it "Rest day! You have earned it! 🎉 Next: Full Body A, on Monday."
+
+Later phases (`autoGenerateNextPhaseIfNeeded`, the graduation) pass no `joinedOn` and are written as before; the founder's rule for a gap stands (its days show as missed).
+
+## 3. What a user sees
+
+- **Day 1, Saturday:** an empty week, "Your first workout is on Monday: Full Body A.", the coming week in Train.
+- **Day 1, Wednesday:** Monday and Tuesday faint as "Joined later", today's workout to start.
+- **Week 1:** the plan's light week, whole or from the day they joined.
+- **Week 4:** the phase ends four full weeks after its start; a weekend joiner's a week later than before.
+- Free and PRO alike.
+
+## 4. Looked at and left
+
+- Letting somebody who joins on a Saturday train the same day. The coach, a template and the day swap can do it; a first session on a day of the user's choice is a question for the founder, not part of a repair.
+- `phase_started_at` is the plan's start, as before, so for a weekend joiner it lies up to two days ahead. Its readers: the re-generation after a lost plan (it needs exactly this Monday), the coach's `phase_started_on` (from the plan's start), the cloud column.
+- `_autoGeneratePlan` (Train without any plan) and the re-generation at a sign-in: accounts that exist already, whose earlier days this week may hold workouts done elsewhere.
+
+## 5. Tests
+
+`test/contracts/first_week_of_a_new_user_behavioral_test.dart` (real library, real boxes, the clock of a week in July 2032), `test/contracts/ai_insight_follows_today_row_test.dart`, `test/widgets/today_workout_card_next_session_test.dart`. The breaks are in the diagnosis.
