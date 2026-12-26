@@ -56,6 +56,10 @@ void main() {
             {'weightKg': 0, 'reps': 0, 'sets': 1, 'durationSeconds': 60}),
         'Walking \u2014 1 min \u00d7 1 set');
     expect(
+        logSetCardSummary('Walking',
+            {'weightKg': 0, 'reps': 0, 'sets': 1, 'durationSeconds': 61}),
+        'Walking \u2014 1 min 1 s \u00d7 1 set');
+    expect(
         logSetCardSummary('Walking', {
           'weightKg': 0,
           'reps': 0,
@@ -93,7 +97,7 @@ void main() {
   });
 
   test('a distance is said as it is stored', () {
-    expect([for (final km in [0.01, 0.0005, 0.8, 0.9996, 1.0, 2.4, 5.05, 12.34, 10.0, 300.0]) formatExactDistance(km)],
-        ['10 m', '0.5 m', '800 m', '999.6 m', '1 km', '2.4 km', '5.05 km', '12.34 km', '10 km', '300 km']);
+    expect([for (final km in [0.01, 0.0005, 0.8, 0.9996, 1.0, 2.4, 5.05, 5.125, 12.34, 10.0, 300.0]) formatExactDistance(km)],
+        ['10 m', '0.5 m', '800 m', '999.6 m', '1 km', '2.4 km', '5.05 km', '5.125 km', '12.34 km', '10 km', '300 km']);
   });
 }

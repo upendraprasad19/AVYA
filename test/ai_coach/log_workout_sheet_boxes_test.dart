@@ -151,7 +151,7 @@ void main() {
       expect(sheet.skip(1).toSet(), train.toSet(), reason: '${e.value}: Train asks for $train');
       expect(sheet, hasLength(train.length + 1), reason: e.value);
       // REPS has always taken a third digit here, and says that 100 is too many.
-      expect(digits(tester)..remove('SETS'), {...trainDigits, if (trainDigits.containsKey('REPS')) 'REPS': [3, 0]}, reason: e.value);
+      expect(digits(tester), {'SETS': [2, 0], ...trainDigits, if (trainDigits.containsKey('REPS')) 'REPS': [3, 0]}, reason: e.value);
       final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
       expect([for (final f in fields) f.textInputAction == TextInputAction.done], [for (final f in fields) identical(f, fields.last)], reason: 'Next along the row, Done on its last box');
       for (final f in find.byType(TextField).evaluate()) {
@@ -212,7 +212,7 @@ void main() {
     await type(tester, 'KM', '301');
     expect([canLog(tester), said(tester)], [false, 'Treadmill Run: $kSetKmMaxMessage']);
     await type(tester, 'KM', '.');
-    expect([canLog(tester), said(tester)], [false, null], reason: 'not a number');
+    expect([canLog(tester), said(tester)], [true, null], reason: 'a dot with nothing around it is blank, as in Train');
     await type(tester, 'KM', '2.4');
     final intent = (await confirm(tester)).single;
     expect(intent.previewSummary, 'Log Treadmill Run — 12 min 30 s · 2.4 km × 1 set');
@@ -228,6 +228,8 @@ void main() {
     expect(canLog(tester), isFalse);
     await type(tester, 'KM', '0');
     expect([canLog(tester), said(tester)], [false, null], reason: 'a 0 is an incomplete row');
+    await type(tester, 'KM', '.');
+    expect(canLog(tester), isFalse, reason: 'the distance cannot be blank');
     await type(tester, 'KM', '0.04');
     expect(canLog(tester), isTrue);
     await type(tester, 'KG', '24');
@@ -258,6 +260,17 @@ void main() {
     final hold = await stored(tester, intents.last, 'Wall Lean');
     expect([hold['logging_type'], ((hold['sets'] as List).single as Map)['duration_sec']], ['timed', 40]);
     expect(intents.last.payload.containsKey('loggingTypeHint'), isFalse);
+    await close(tester);
+  });
+
+  testWidgets('two rows: Done on the last box of the last row only; a double tap logs once', (tester) async {
+    await open(tester, [planned('Push Up', 'Push Up', 'bodyweight_reps'), planned('Weighted Dip', 'Weighted Dip', 'weighted_bodyweight')]);
+    expect([for (final f in tester.widgetList<TextField>(find.byType(TextField))) f.textInputAction == TextInputAction.done], [false, false, false, false, true]);
+    final press = tester.widget<WardButton>(find.byType(WardButton)).onPressed!;
+    press();
+    press();
+    await tester.pumpAndSettle();
+    expect(container.read(pendingToolIntentsProvider), hasLength(2), reason: 'one log for each row');
     await close(tester);
   });
 

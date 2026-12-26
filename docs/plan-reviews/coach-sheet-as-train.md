@@ -3,9 +3,9 @@ branch: coach-sheet-as-train
 date: 2026-12-26
 plan: docs/plans/coach-sheet-as-train.md
 blast_radius: account
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
-verdict: pending
+verdict: converged
 ---
 
 # Plan-review record: the coach's sheet asks for what Train's card asks
@@ -30,3 +30,16 @@ verdict: pending
 | Its breaks | B1, B3, B3b, B5, B6, B7 have a test each, B4's code is gone, B2 is caught by the row of an unknown type |
 
 The seat ran no test (the machine was held by another run).
+
+## Round 2 (2026-12-26, context-blind seat on e2a75ea72): converged, 0 P0, 0 P1, 0 P2, 8 P3; no third round
+
+| Point | Answer |
+|---|---|
+| F1, F2: the diagnosis names a cloud table that does not exist, and two lines are off | Corrected |
+| F3: an own exercise planned as a time, with a row of reps on the same day, has no box for what the rule asks | Named in the plan; it goes away with OI-266, which is in work on `one-type-per-exercise` |
+| F4: a lone dot in a box that may be blank is blank in Train, incomplete here | Blank here too, with a test |
+| F5: "nothing is rounded" holds for the sheet, not for every log of the model | Reworded |
+| F6: the sheet is a second door to a carry of 40 km | Said in the plan. OI-760 is next |
+| F7: with double-size text a long number does not fit its box | Said in the plan: it scrolls |
+| F8: a line number in a sentence of the registry | Taken out |
+| Its breaks | Five have an assertion now, three are left without one, with the reason, in the diagnosis |

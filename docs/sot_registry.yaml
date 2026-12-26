@@ -14664,7 +14664,7 @@ concepts:
           regen. Behavioral:
           test/contracts/oi166_unit2_regen_content_cycling_behavioral_test.dart.
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
-        method: "_executeRegeneratePlanBlock / _executeSwitchGoal — current_plan splice (OI-166 Unit 2, NEW writer; the second put is at line 1713)"
+        method: "_executeRegeneratePlanBlock / _executeSwitchGoal — current_plan splice (OI-166 Unit 2, NEW writer; two puts)"
         line: 1469
         notes: >
           The AI-coach regen path (RegeneratePlanPlanner.plan()) never wrote

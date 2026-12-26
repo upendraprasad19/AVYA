@@ -10,17 +10,17 @@ symptom: >
 concept: Coach and app ask one thing (rule 25), OI-697. The number boxes of a planned exercise, in Train's card and in the coach's sheet.
 sot_registry_entry: train_number_field_bounds
 writers:
-  - { file: lib/features/ai_coach/widgets/log_workout_sheet.dart, method: "_ExerciseCapture.payload: the log_set intent of a row", line: 179 }
+  - { file: lib/features/ai_coach/widgets/log_workout_sheet.dart, method: "_ExerciseCapture.payload: the log_set intent of a row", line: 184 }
   - { file: lib/features/ai_coach/services/tool_dispatcher.dart, method: "_executeLogSet: the intent into WorkoutWriteService.logExercise, with the type hint for a name the library does not know", line: 380 }
 readers:
-  - { file: lib/features/ai_coach/widgets/log_workout_sheet.dart, method_or_widget: "_ExerciseCapture.boxes / isComplete: which boxes a row has and whether it can be confirmed", line: 98 }
+  - { file: lib/features/ai_coach/widgets/log_workout_sheet.dart, method_or_widget: "_ExerciseCapture.boxes / isComplete: which boxes a row has and whether it can be confirmed", line: 102 }
   - { file: lib/features/train/widgets/set_input_row.dart, method_or_widget: "SetInputRow._buildInputs: the boxes Train shows for each type (unchanged; the test compares with it)", line: 167 }
 hive_key_prefix: exlog_
 hive_key_formula: "exlog_<date>_<hash of the name> (WorkoutWriteService.exlogKey), unchanged"
 sync_methods: [syncWorkoutData]
 restore_methods: []
-cloud_table: workout_exercises
-cloud_columns: [duration_seconds, distance_km, reps_completed, weight_kg, logging_type]
+cloud_table: workout_log_exercises
+cloud_columns: [duration_seconds, distance_km, reps, weight_kg, logging_type]
 contract_test_path: test/ai_coach/log_workout_sheet_boxes_test.dart
 related_bugs: [b5a693, d4f604, 7b3d9e, e8f4a3]
 recurrence: >
@@ -56,4 +56,4 @@ impact_analysis: >
 
 See the front matter and `docs/plans/coach-sheet-as-train.md`.
 
-**Breaks, each applied alone in a copy, checked to have applied, and put back: 44, all caught** by the five test files that open the sheet, read the card's line or run the intent: the type taken from the plan or the library left out; each type with a box too many, too few, or with the boxes of another; a box that may be blank and must not, and the other way round; a 0, a blank box, no number of sets; the bounds without the time, the distance, or with reps of 0; the minutes' own sentence missing or given to a hold; minutes read as whole numbers; each key of the payload left out or sent for the wrong row; plan text in a time box; every part of the line on the card; the dispatcher deaf to the word, or taking it for a hold. Three stayed green on the first run, a typed 0 km, a blank SETS box and exactly one minute: each has its assertion now. After the answers to the first plan review 20 more ran on GitHub: 19 caught; the twentieth, a box between two others drawn 24 wide, stayed green, and the width has its assertion now (that break was run again).
+**Breaks, each applied alone in a copy, checked to have applied, and put back: 44, all caught** by the five test files that open the sheet, read the card's line or run the intent: the type taken from the plan or the library left out; each type with a box too many, too few, or with the boxes of another; a box that may be blank and must not, and the other way round; a 0, a blank box, no number of sets; the bounds without the time, the distance, or with reps of 0; the minutes' own sentence missing or given to a hold; minutes read as whole numbers; each key of the payload left out or sent for the wrong row; plan text in a time box; every part of the line on the card; the dispatcher deaf to the word, or taking it for a hold. Three stayed green on the first run, a typed 0 km, a blank SETS box and exactly one minute: each has its assertion now. After the answers to the first plan review 20 more ran on GitHub: 19 caught; the twentieth, a box between two others drawn 24 wide, stayed green, and the width has its assertion now (that break was run again). The second plan review named eight more it expected to stay green: five have an assertion now (a distance to the metre above 1 km, a rest of one second, the digits of SETS, Done on the last row only, a double tap). Three stay without one: the boxes given back when the sheet closes, the type when no box of the phone can be read, and the second look at the bounds behind a button that is grey by then.

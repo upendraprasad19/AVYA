@@ -115,11 +115,12 @@ class _ExerciseCapture {
       (b == _Box.kg && (type == 'distance' || type == 'weighted_bodyweight'));
 
   /// The number in [b]: null when the row has no such box or its text is not
-  /// one (a blank box that may be blank is 0).
+  /// one. A blank box that may be blank is 0, and so is a lone dot in it, as in
+  /// Train.
   double? _value(_Box b) {
     final t = values[b]?.text.trim();
     if (t == null) return null;
-    if (t.isEmpty) return _mayBeBlank(b) ? 0 : null;
+    if (t.isEmpty || t == '.') return _mayBeBlank(b) ? 0 : null;
     return double.tryParse(t);
   }
 
