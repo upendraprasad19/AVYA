@@ -49,7 +49,7 @@ void main() {
       expect(oauthIndex, isNot(-1),
           reason: 'auth_provider must still launch OAuth via signInWithOAuth.');
       final start = (oauthIndex - 200).clamp(0, authProvider.length);
-      final end = (oauthIndex + 500).clamp(0, authProvider.length);
+      final end = (oauthIndex + 800).clamp(0, authProvider.length);
       final launchBody = authProvider.substring(start, end);
       expect(
         launchBody,
@@ -63,6 +63,9 @@ void main() {
             'redirectTo must branch on platform — a single hardcoded value '
             'breaks whichever platform it does not match.',
       );
+      final launchCode = launchBody.split('\n').where((l) => !l.trimLeft().startsWith('//')).join('\n');
+      expect(launchCode, contains("queryParams: const {'prompt': 'select_account'}"),
+          reason: 'OI-421: without it the browser silently takes the last Google account.');
     });
 
     test('web branch redirects to the prod SPA origin', () {

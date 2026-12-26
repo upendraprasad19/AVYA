@@ -1,5 +1,6 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolDefinition } from "../types.ts";
+import { countLabel } from "../../count_label.ts";
 
 const schema = z.object({
   bodyPart: z.enum([
@@ -47,6 +48,6 @@ export const modifyWorkoutForInjuryTool: ToolDefinition<Args> = {
     },
     confirmationClass: "destructive",
     previewSummary:
-      `Modify next ${args.daysAhead ?? 7} days for ${args.severity} ${args.bodyPart} injury`,
+      `Modify next ${countLabel(args.daysAhead ?? 7, "day")} for ${args.severity} ${args.bodyPart} injury`,
   }),
 };

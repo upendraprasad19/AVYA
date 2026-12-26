@@ -100,6 +100,7 @@ const _generalOnly = <String, Map<String, String>>{
     'superset_pairer.dart': 'its line is in CLAUDE.md (the pipeline)',
   },
   'supabase/functions': {
+    '_shared/count_label.ts': 'a number with its word',
     '_shared/body_measurement_sites.ts': 'no topic rule names it',
     '_shared/body_stats_line.ts': 'no topic rule names it',
     '_shared/client_key.ts': 'no topic rule names it',
