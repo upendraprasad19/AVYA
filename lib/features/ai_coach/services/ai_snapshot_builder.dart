@@ -1892,10 +1892,11 @@ class AiSnapshotBuilder {
 
   Map<String, dynamic> _rulePrTimelineSummary(DevicePrFlags prFlags) {
     final box = _hive.workoutBox;
-    final totalPrs = prFlags.byKey.values.where((f) => f.isPr).length;
+    final totalPrs = countPrDays(prFlags.byKey.values);
     // name key -> (entry, day): the flagged row with the newest day; on the
-    // same day the first walked (the rule flags one row per name and day).
-    final newest = <String, ({Map<String, dynamic> entry, String day})>{};
+    // same day the first unit by name, as the PR list picks (OI-761), then the
+    // first walked. Its unit can be another than the PR list's; the entry says it.
+    final newest = <String, ({Map<String, dynamic> entry, String day, String unit})>{};
     for (final key in box.keys) {
       final k = key.toString();
       if (!k.startsWith('exlog_')) continue;
@@ -1912,12 +1913,16 @@ class AiSnapshotBuilder {
       if (day == null) continue;
       final nameKey = exercisePrNameKey(name);
       final cur = newest[nameKey];
-      if (cur != null && cur.day.compareTo(day) >= 0) continue;
+      if (cur != null) {
+        final byDay = cur.day.compareTo(day);
+        final curUnit = cur.unit;
+        if (byDay > 0 || byDay == 0 && v.unit.compareTo(curUnit) >= 0) continue;
+      }
       final finite = v.value.isFinite;
       final weighted = v.loggingType == 'weight_reps' ||
           v.loggingType == 'weighted_bodyweight';
       newest[nameKey] = (
-        day: day,
+        day: day, unit: v.unit,
         entry: {
           'exercise': name,
           'set_date': day,
@@ -1990,7 +1995,14 @@ class AiSnapshotBuilder {
       if (day == null || day.compareTo(cutoff) < 0) continue;
       final days = best[nameKeyOf(e.value)] ??= {};
       final cur = days[day];
-      if (cur != null && !(v.value > cur.flag.value!.value)) continue;
+      // Kilos and reps are not compared (OI-761): the first unit by name, as
+      // the PR list picks on one day.
+      if (cur != null) {
+        final byUnit = v.unit.compareTo(cur.flag.value!.unit);
+        if (byUnit > 0 || byUnit == 0 && v.value <= cur.flag.value!.value) {
+          continue;
+        }
+      }
       days[day] = (row: e.value, flag: flag);
     }
 

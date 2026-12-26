@@ -259,6 +259,68 @@
    "expected_count": 2
   },
   {
+   "name": "one name in reps and in kilos on one day (an old key beside the present one): two marks, one PR day (OI-761)",
+   "rows": [
+    {
+     "exercise_name": "Dips",
+     "logging_type": "bodyweight_reps",
+     "set_number": 1,
+     "date": "2026-12-01",
+     "sets": [
+      {
+       "reps": 12
+      }
+     ],
+     "reps_completed": 12
+    },
+    {
+     "exercise_name": "Dips",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "date": "2026-12-01",
+     "sets": [
+      {
+       "weight_kg": 10,
+       "reps": 8
+      }
+     ],
+     "weight_kg": 10
+    },
+    {
+     "exercise_name": "Dips",
+     "logging_type": "bodyweight_reps",
+     "set_number": 1,
+     "date": "2026-12-03",
+     "sets": [
+      {
+       "reps": 15
+      }
+     ],
+     "reps_completed": 15
+    },
+    {
+     "exercise_name": "Dips",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "date": "2026-12-04",
+     "sets": [
+      {
+       "weight_kg": 9,
+       "reps": 8
+      }
+     ],
+     "weight_kg": 9
+    }
+   ],
+   "expected_flags": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "expected_count": 2
+  },
+  {
    "name": "no rows",
    "rows": [],
    "expected_flags": [],

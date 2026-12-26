@@ -52,6 +52,24 @@ void main() {
         isEmpty);
   });
 
+  test('one exercise saved twice, in kilos and in reps: each its own line, '
+      'and each day record is known by its unit', () {
+    const two = [(key: 'K', name: 'Dips'), (key: 'R', name: 'Dips')];
+    final kilos = flag(12.5, earlier: v(10));
+    final reps = flag(14,
+        type: 'bodyweight_reps', earlier: v(12, type: 'bodyweight_reps'));
+    expect(
+        finishPrLines(
+            before: const {}, after: {'K': kilos, 'R': reps}, saved: two),
+        ['Dips: 12.5 kg (was 10 kg)', 'Dips: 14 reps (was 12 reps)']);
+    expect(
+        finishPrLines(
+            before: {'R': flag(20, type: 'bodyweight_reps')},
+            after: {'K': kilos}, saved: two),
+        ['Dips: 12.5 kg (was 10 kg)'],
+        reason: '20 reps earlier that day are no 20 kg');
+  });
+
   group('P4', () {
     test('the day was already the record at the same value: nothing', () {
       expect(
@@ -112,31 +130,20 @@ void main() {
           isEmpty);
     });
 
-    test('a different unit before (kg) and after (reps): counts as raised, '
-        'the "was" part omitted', () {
+    test('the same row in kilos before and in reps after: the kilos are not '
+        'the day\'s earlier record', () {
       expect(
           finishPrLines(
             before: {'K': flag(130, earlier: v(100))},
             after: {
               'K': flag(120,
-                  type: 'bodyweight_reps', earlier: v(100)),
+                  type: 'bodyweight_reps',
+                  earlier: v(110, type: 'bodyweight_reps')),
             },
             saved: saved,
           ),
-          ['Bench Press: 120 reps']);
+          ['Bench Press: 120 reps (was 110 reps)']);
     });
-  });
-
-  test('mixed types: a reps record over a kg record omits "was"', () {
-    expect(
-        finishPrLines(
-          before: const {},
-          after: {
-            'K': flag(120, type: 'bodyweight_reps', earlier: v(80)),
-          },
-          saved: saved,
-        ),
-        ['Bench Press: 120 reps']);
   });
 
   test('a non-finite value prints no line; a non-finite "was" is omitted', () {

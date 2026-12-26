@@ -7,7 +7,9 @@ library;
 //   (i)  when the app's PR has a resolved day, the flagged row with the latest
 //        day has the PR's value and day;
 //   (ii) when it has none, or the name has no PR, no row is flagged.
-// and per name no day has more than one flagged row. The app's PR row is
+// for the unit the list shows (OI-761), and for every other unit of the name
+// against that unit's own rows; per name and unit no day has more than one
+// flagged row. The app's PR row is
 // recomputed BY KEY with the app's own walk (`exercisePrRowReplaces` over
 // `exlogRows` order), checked against `loadAllExercisePRs()` on value and day,
 // so the flagged row must be that exact key. The "resolved day" comes from
@@ -88,7 +90,7 @@ void main() {
       () async {
     final rnd = Random(4021);
     final box = HiveService.instance.workoutBox;
-    var datedPrs = 0, undatedPrs = 0, flaggedRows = 0;
+    var datedPrs = 0, undatedPrs = 0, flaggedRows = 0, mixedNames = 0;
     for (var h = 0; h < _histories; h++) {
       await box.clear();
       final rows = 4 + rnd.nextInt(18);
@@ -124,69 +126,98 @@ void main() {
         final group = [for (final e in entries) if (nk(e) == name) e];
         final cardioHasKm = cardioWithKm.contains(name);
 
-        // The app's PR row, BY KEY, with the app's own walk.
-        MapEntry<String, Map<String, dynamic>>? appRow;
-        double? appValue;
-        String? appDay;
+        // OI-761: a mark compares within a unit; the PR list shows the unit of
+        // the latest day (worked out here by sorting: day, then unit name).
+        final unitRows = [
+          for (final e in group)
+            if (exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm)
+                case final v?)
+              (day: exercisePrDayOfRow(e.value) ?? '', unit: v.unit),
+        ]..sort((a, b) {
+            final c = b.day.compareTo(a.day);
+            return c != 0 ? c : a.unit.compareTo(b.unit);
+          });
+        final listed = unitRows.isEmpty ? null : unitRows.first.unit;
+        final units = {for (final r in unitRows) r.unit};
+        if (units.length > 1) mixedNames++;
+        final pr = prByName[name];
+        expect(pr?.unit, listed, reason: 'history $h, "$name": the listed unit');
+
+        for (final unit in units) {
+          final why = 'history $h, "$name", $unit';
+          // The unit's best row, BY KEY, with the app's own walk.
+          MapEntry<String, Map<String, dynamic>>? appRow;
+          double? appValue;
+          String? appDay;
+          final inUnit = <String>{};
+          for (final e in group) {
+            final v = exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm);
+            if (v == null || v.unit != unit) continue;
+            inUnit.add(e.key);
+            expect(details[e.key]!.value?.value, v.value, reason: why);
+            final day = exercisePrDayOfRow(e.value);
+            if (appRow == null ||
+                exercisePrRowReplaces(
+                    value: v.value,
+                    day: day,
+                    bestValue: appValue!,
+                    bestDay: appDay)) {
+              appRow = e;
+              appValue = v.value;
+              appDay = day;
+            }
+          }
+          if (unit == listed) {
+            expect(pr!.bestValue, appValue, reason: '$why: the PR list value');
+            if (appDay != null) {
+              final d = pr.date;
+              expect('${d.year}-${_p(d.month)}-${_p(d.day)}', appDay,
+                  reason: '$why: the PR list day');
+            }
+          }
+
+          final flagged = [
+            for (final e in group) if (flags[e.key]! && inUnit.contains(e.key)) e
+          ];
+          flaggedRows += flagged.length;
+          final perDay = <String, int>{};
+          for (final e in flagged) {
+            final day = exercisePrDayOfRow(e.value);
+            expect(day, isNotNull, reason: '$why: an undated row is never a PR');
+            perDay[day!] = (perDay[day] ?? 0) + 1;
+          }
+          expect(perDay.values.every((n) => n == 1), isTrue,
+              reason: '$why: at most one PR row per day $perDay');
+
+          if (appDay == null) {
+            undatedPrs++;
+            expect(flagged, isEmpty,
+                reason: '$why: the best has no day, so no row is a PR');
+            continue;
+          }
+          datedPrs++;
+          flagged.sort((a, b) => exercisePrDayOfRow(a.value)!
+              .compareTo(exercisePrDayOfRow(b.value)!));
+          expect(flagged, isNotEmpty, reason: '$why: the best is dated');
+          expect(flagged.last.key, appRow!.key,
+              reason: '$why: the newest PR row IS the best row');
+          if (unit != listed) continue;
+          // 4e-i-b2a-i: what a device reader prints for that row is what the
+          // PR list prints (one formatter, one value).
+          expect(details[flagged.last.key]!.text, pr!.formattedValue,
+              reason: '$why: the newest PR row text = the PR list');
+          expect(details[flagged.last.key]!.value!.value, pr.bestValue,
+              reason: '$why: the newest PR row value = the PR list');
+        }
         for (final e in group) {
-          final v = exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm);
-          if (v == null) continue;
-          final day = exercisePrDayOfRow(e.value);
-          if (appRow == null ||
-              exercisePrRowReplaces(
-                  value: v.value,
-                  day: day,
-                  bestValue: appValue!,
-                  bestDay: appDay)) {
-            appRow = e;
-            appValue = v.value;
-            appDay = day;
+          if (exercisePrValueOfRow(e.value, cardioHasKm: cardioHasKm) == null) {
+            expect(flags[e.key], isFalse, reason: 'history $h: no value, no PR');
           }
         }
-        final pr = prByName[name];
-        expect(pr?.bestValue, appValue,
-            reason: 'history $h, "$name": the recomputed app PR value');
-        if (pr != null && appDay != null) {
-          final d = pr.date;
-          expect('${d.year}-${_p(d.month)}-${_p(d.day)}', appDay,
-              reason: 'history $h, "$name": the recomputed app PR day');
-        }
-
-        final flagged = [for (final e in group) if (flags[e.key]!) e];
-        flaggedRows += flagged.length;
-        final perDay = <String, int>{};
-        for (final e in flagged) {
-          final day = exercisePrDayOfRow(e.value);
-          expect(day, isNotNull,
-              reason: 'history $h, "$name": an undated row is never a PR');
-          perDay[day!] = (perDay[day] ?? 0) + 1;
-        }
-        expect(perDay.values.every((n) => n == 1), isTrue,
-            reason: 'history $h, "$name": at most one PR row per day $perDay');
-
-        if (appDay == null) {
-          if (appRow != null) undatedPrs++;
-          expect(flagged, isEmpty,
-              reason: 'history $h, "$name": the app PR has no day, '
-                  'so no row is a PR');
-          continue;
-        }
-        datedPrs++;
-        flagged.sort((a, b) => exercisePrDayOfRow(a.value)!
-            .compareTo(exercisePrDayOfRow(b.value)!));
-        expect(flagged, isNotEmpty,
-            reason: 'history $h, "$name": the app PR is dated');
-        expect(flagged.last.key, appRow!.key,
-            reason: 'history $h, "$name": the newest PR row IS the app PR row');
-        // 4e-i-b2a-i: what a device reader prints for that row is what the
-        // PR list prints (one formatter, one value).
-        expect(details[flagged.last.key]!.text, pr!.formattedValue,
-            reason: 'history $h, "$name": the newest PR row text = the PR list');
-        expect(details[flagged.last.key]!.value!.value, pr.bestValue,
-            reason: 'history $h, "$name": the newest PR row value = the PR list');
       }
     }
     // The generator must actually reach both branches.
+    expect(mixedNames, greaterThan(200));
     expect(datedPrs, greaterThan(200));
     expect(undatedPrs, greaterThan(5));
     expect(flaggedRows, greaterThan(datedPrs));

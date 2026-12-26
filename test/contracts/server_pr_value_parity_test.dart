@@ -125,6 +125,12 @@ void main() {
               reason: 'the restore stores no PR flag (4e-i-b3-ii-b): ${log['exercise_name']}');
         }
 
+        // OI-761: the rows the PR list and the chart walk are those in the record's unit.
+        for (final r in exercisePrRowsOf(rows)) {
+          final want = (expect_['pr'] as Map<String, dynamic>)[r.nameKey] as Map<String, dynamic>?;
+          if (want != null) expect(r.value.unit, want['unit'], reason: '${r.day} ${r.nameKey}');
+        }
+
         final prs = {for (final p in WorkoutRepository.instance.loadAllExercisePRs()) p.exerciseName.toLowerCase(): p};
         for (final e in (expect_['pr'] as Map<String, dynamic>).entries) {
           final want = e.value as Map<String, dynamic>?;

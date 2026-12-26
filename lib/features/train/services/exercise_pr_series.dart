@@ -4,7 +4,7 @@
 //
 // `WorkoutRepository.loadAllExercisePRs` ranks rows with [exercisePrValueOfRow];
 // [buildExercisePrSeries] values the same rows with the same function, for the
-// exercises and in the unit of the PR list it is given. The chart can therefore
+// exercises of the PR list it is given, in the same one unit. The chart can therefore
 // never peak above the PR, and peaks AT it whenever the PR's own row has a day.
 //
 // Pure but for one switch (`isAssistedLift`): no box of rows, no Riverpod. Aggregate reads go through the
@@ -104,6 +104,71 @@ ExercisePrRowValue? exercisePrValueOfRow(
   );
 }
 
+/// The ONE unit the PR list and the chart show an exercise in (OI-761): that
+/// of its latest dated row with a value. Two units that day, or only undated rows: the first
+/// by name, so the order walked never decides. An own exercise whose type was
+/// changed has rows in kg and in reps, and so has a name the app does not know
+/// (its rows are typed by their numbers); 20 kg is no record over 15 reps. A
+/// mark (`prFlagsOf`) is kept per unit and does not depend on this. Null when [valued] is empty.
+String? exercisePrUnitOf(
+    Iterable<({ExercisePrRowValue value, String? day})> valued) {
+  String? unit;
+  var unitDay = ''; // before every day: an undated row
+  for (final row in valued) {
+    final byDay = (row.day ?? '').compareTo(unitDay);
+    if (unit == null ||
+        byDay > 0 ||
+        (byDay == 0 && row.value.unit.compareTo(unit) < 0)) {
+      unit = row.value.unit;
+      unitDay = row.day ?? '';
+    }
+  }
+  return unit;
+}
+
+/// One exlog row that counts for its exercise's record.
+typedef ExercisePrRow = ({
+  Map<String, dynamic> log,
+  String nameKey,
+  ExercisePrRowValue value,
+
+  /// [exercisePrDayOfRow]; null for an undated row.
+  String? day,
+});
+
+/// The rows of [rows] that have a name and a value in their exercise's unit
+/// ([exercisePrUnitOf]), in the order walked. The PR list and the PR series
+/// both rank exactly these.
+List<ExercisePrRow> exercisePrRowsOf(List<Map<String, dynamic>> rows) {
+  final cardioWithKm = cardioExercisesWithKm(rows);
+  final byName = <String, List<ExercisePrRow>>{};
+  final valued = <ExercisePrRow>[];
+  for (final log in rows) {
+    final nameKey = exercisePrNameKey(log['exercise_name'] as String? ?? '');
+    if (nameKey.isEmpty) continue;
+    final v = exercisePrValueOfRow(log,
+        cardioHasKm: cardioWithKm.contains(nameKey));
+    if (v == null) continue;
+    final row = (
+      log: log,
+      nameKey: nameKey,
+      value: v,
+      day: exercisePrDayOfRow(log),
+    );
+    valued.add(row);
+    (byName[nameKey] ??= []).add(row);
+  }
+  final unitOf = {
+    for (final e in byName.entries)
+      e.key: exercisePrUnitOf(
+          e.value.map((r) => (value: r.value, day: r.day))),
+  };
+  return [
+    for (final r in valued)
+      if (r.value.unit == unitOf[r.nameKey]) r,
+  ];
+}
+
 /// The workout day of [log] as `yyyy-MM-dd`, or null when it has none. A day
 /// is resolved exactly when the PR reader's own parse of
 /// `WorkoutReadService.istDateForExlogRow` succeeds.
@@ -176,9 +241,8 @@ int? _repsAtWeight(Map<String, dynamic> log, double weight) {
 
 /// name key -> series, for the exercises in [prs].
 ///
-/// A row joins the series of the PR with its name key only when its value is
-/// in THAT PR's unit, so one chart has one unit and the PR's own row is always
-/// eligible. Rows with no resolved day are skipped (a chart cannot place
+/// The rows are the PR list's own ([exercisePrRowsOf]), so one chart has one
+/// unit, the PR's, and the PR's own row is always eligible. Rows with no resolved day are skipped (a chart cannot place
 /// them). Per day the greatest value; on an equal value the first row walked.
 Map<String, ExercisePrSeries> buildExercisePrSeries(
   Iterable<Map<String, dynamic>> rows,
@@ -186,21 +250,12 @@ Map<String, ExercisePrSeries> buildExercisePrSeries(
 ) {
   if (prs.isEmpty) return const {};
   final all = rows is List<Map<String, dynamic>> ? rows : rows.toList();
-  final unitOf = <String, String>{
-    for (final pr in prs) exercisePrNameKey(pr.exerciseName): pr.unit,
-  };
-  final cardioWithKm = cardioExercisesWithKm(all);
+  final wanted = {for (final pr in prs) exercisePrNameKey(pr.exerciseName)};
   final byName = <String, Map<String, PrSeriesPoint>>{};
 
-  for (final log in all) {
-    final nameKey = exercisePrNameKey(log['exercise_name'] as String? ?? '');
-    final wantUnit = unitOf[nameKey];
-    if (wantUnit == null) continue;
-    final v = exercisePrValueOfRow(log,
-        cardioHasKm: cardioWithKm.contains(nameKey));
-    if (v == null || v.unit != wantUnit) continue;
-    final day = exercisePrDayOfRow(log);
-    if (day == null) continue;
+  for (final row in exercisePrRowsOf(all)) {
+    final (:log, :nameKey, value: v, :day) = row;
+    if (!wanted.contains(nameKey) || day == null) continue;
 
     final days = byName[nameKey] ??= <String, PrSeriesPoint>{};
     final existing = days[day];

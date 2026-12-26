@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/features/home/widgets/pr_snapshot.dart';
@@ -222,6 +223,20 @@ void main() {
     expect(_series('Combo'), ['2026-10-13=50.0']);
   });
 
+  test('a series for the asked exercises only', () async {
+    await _log('Bench Press', 12, [_set(w: 80, r: 3)]);
+    await _log('Squat', 12, [_set(w: 100, r: 3)]);
+    final prs = WorkoutRepository.instance.loadAllExercisePRs();
+    expect(prs, hasLength(2));
+    expect(
+        buildExercisePrSeries(
+                WorkoutReadService.exlogRows(HiveService.instance.workoutBox)
+                    .toList(),
+                [prs.firstWhere((p) => p.exerciseName == 'Squat')])
+            .keys,
+        ['squat']);
+  });
+
   test('B8: a km-ranked cardio exercise gets no point for a duration-only day', () async {
     await _log('Running (Treadmill)', 12, [_set(dur: 1500, km: 4.0)]);
     await _log('Running (Treadmill)', 13, [_set(dur: 2400)]);
@@ -242,18 +257,39 @@ void main() {
     expect(_prDay('Bench Press'), '2026-10-12');
     _expectPeakIsPr('Bench Press');
 
-    // An equal value of another unit on an EARLIER day takes the PR (and its
-    // unit) with it: raw numbers are compared, as before.
+    // A row in another unit on an EARLIER day does not count, whatever its
+    // number (OI-761).
     await box.put('exlog_2026-10-05_bench', {
       'exercise_name': 'Bench Press', 'date': '2026-10-05',
       'logging_type': 'bodyweight_reps',
       'sets': [
-        {'weight_kg': 0.0, 'reps': 80},
+        {'weight_kg': 0.0, 'reps': 95},
       ],
-      'reps_completed': 80, 'set_number': 1,
+      'reps_completed': 95, 'set_number': 1,
+    });
+    expect(_pr('Bench Press').unit, 'kg');
+    expect(_pr('Bench Press').bestValue, 80.0);
+    expect(_series('Bench Press'), ['2026-10-12=80.0x3', '2026-10-20=80.0x2']);
+
+    // A LATER row in reps turns the list and the chart to reps together.
+    await box.put('exlog_2026-10-25_bench', {
+      'exercise_name': 'Bench Press', 'date': '2026-10-25',
+      'logging_type': 'bodyweight_reps',
+      'sets': [
+        {'weight_kg': 0.0, 'reps': 40},
+      ],
+      'reps_completed': 40, 'set_number': 1,
     });
     expect(_pr('Bench Press').unit, 'reps');
-    expect(_series('Bench Press'), ['2026-10-05=80.0']);
+    expect(_pr('Bench Press').bestValue, 95.0);
+    expect(_series('Bench Press'), ['2026-10-05=95.0', '2026-10-25=40.0']);
+
+    // A row without a name belongs to no exercise.
+    await box.put('exlog_2026-10-26_none', {
+      'exercise_name': '  ', 'date': '2026-10-26',
+      'logging_type': 'weight_reps', 'weight_kg': 200.0,
+    });
+    expect(WorkoutRepository.instance.loadAllExercisePRs(), hasLength(1));
 
     // A dated row never loses a tie to an undated one, in either order.
     await box.clear();

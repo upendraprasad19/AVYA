@@ -5,6 +5,7 @@
 // Run: flutter test test/train/exercise_pr_flags_earlier_best_test.dart
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_flags.dart';
+import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
 
 Map<String, dynamic> kg(String name, String? date, double w) => {
       'exercise_name': name,
@@ -54,24 +55,98 @@ void main() {
 
   // OI-538 4e-i-b3-ii-b (spec 29-F1, mutant P3): the walk's running-best
   // update is strict too, so a later tie never replaces the FIRST day's row
-  // as the "was" (only its text can show it: equal values, different types).
+  // as the "was". Only its text can show it: a hold and a cardio row are both
+  // seconds, printed differently.
   test('a tie across days keeps the FIRST day\'s row as the earlier best '
       '(its text, not the later tie\'s)', () {
+    Map<String, dynamic> secs(String date, String type, int s) => {
+          'exercise_name': 'Wall Sit',
+          'date': date,
+          'logging_type': type,
+          'sets': [
+            {'duration_sec': s},
+          ],
+        };
     final d = details([
-      kg('Bench', '2026-03-01', 100),
-      {
-        'exercise_name': 'Bench',
-        'date': '2026-03-02',
-        'logging_type': 'bodyweight_reps',
-        'sets': [
-          {'reps': 100},
-        ],
-      },
-      kg('Bench', '2026-03-03', 110),
+      secs('2026-03-01', 'timed', 90),
+      secs('2026-03-02', 'cardio', 90),
+      secs('2026-03-03', 'timed', 120),
     ]);
+    expect(d['k1']!.text, isNot(d['k0']!.text));
     expect(d['k1']!.isPr, isFalse);
     expect(d['k2']!.beaten, isTrue);
-    expect(d['k2']!.earlierBestText, '100 kg');
+    expect(d['k2']!.earlierBestText, d['k0']!.text);
+  });
+
+  // OI-761: an own exercise whose type was changed from reps to kilos.
+  Map<String, dynamic> reps(String? date, int n) => {
+        'exercise_name': 'My Row',
+        'date': ?date,
+        'logging_type': 'bodyweight_reps',
+        'sets': [
+          {'reps': n},
+        ],
+      };
+
+  test('kilos are never compared with reps, and the old marks stay', () {
+    final before = details([reps('2026-03-01', 15), reps('2026-03-02', 30)]);
+    expect(before['k1']!.beaten, isTrue);
+
+    final d = details([
+      reps('2026-03-01', 15),
+      reps('2026-03-02', 30),
+      kg('My Row', null, 10),
+      kg('My Row', '2026-03-05', 20),
+      kg('My Row', '2026-03-08', 22.5),
+    ]);
+    for (final k in ['k0', 'k1']) {
+      expect(d[k]!.isPr, isTrue, reason: k);
+      expect(d[k]!.beaten, before[k]!.beaten, reason: k);
+      expect(d[k]!.text, before[k]!.text, reason: k);
+      expect(d[k]!.earlierBestText, before[k]!.earlierBestText, reason: k);
+    }
+    expect(d['k3']!.isPr, isTrue, reason: 'the first in kilos');
+    expect(d['k3']!.earlierBestText, '10 kg',
+        reason: 'the undated row in kilos, not the 30 reps');
+    expect(d['k4']!.beaten, isTrue);
+    expect(d['k4']!.earlierBestText, '20 kg');
+  });
+
+  test('dips with and without a belt, by turns: each kind has its records', () {
+    final d = details([
+      kg('My Row', '2026-03-01', 10),
+      reps('2026-03-02', 12),
+      kg('My Row', '2026-03-03', 12.5),
+      reps('2026-03-04', 11),
+      reps('2026-03-05', 14),
+      kg('My Row', '2026-03-05', 12.5),
+    ]);
+    expect([for (final f in d.values) f.isPr],
+        [true, true, true, false, true, false]);
+    expect(d['k2']!.earlierBestText, '10 kg');
+    expect(d['k4']!.earlierBestText, '12 reps');
+    expect(d['k1']!.beaten, isFalse, reason: 'the first in reps');
+  });
+
+  test('the unit: the latest day, never the order of the rows; undated rows '
+      'only without a dated one', () {
+    ({ExercisePrRowValue value, String? day}) row(String unit, String? day) =>
+        (
+          value: (value: 1, loggingType: 'x', unit: unit, statedUnit: null),
+          day: day,
+        );
+    expect(exercisePrUnitOf([]), isNull);
+    final rows = [
+      row('reps', '2026-01-02'),
+      row('kg', '2026-01-09'),
+      row('sec', null),
+    ];
+    expect(exercisePrUnitOf(rows), 'kg');
+    expect(exercisePrUnitOf(rows.reversed), 'kg');
+    for (final day in ['2026-01-09', null]) {
+      expect(exercisePrUnitOf([row('reps', day), row('kg', day)]), 'kg');
+      expect(exercisePrUnitOf([row('kg', day), row('reps', day)]), 'kg');
+    }
   });
 
   test('the earlier best is the strictly earlier days, never the row\'s own '

@@ -2132,6 +2132,318 @@
      }
     }
    }
+  },
+  {
+   "name": "L a changed type: the latest unit counts",
+   "summaries": [
+    {
+     "id": "s-0098",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-03-20",
+     "exercise_id": "My Row",
+     "exercise_name": "My Row",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 8,
+     "weight_kg": 22.5,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-03-20T10:00:00+05:30",
+     "created_at": "2026-03-20T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0099",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-03-15",
+     "exercise_id": "My Row",
+     "exercise_name": "My Row",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 8,
+     "weight_kg": 20,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-03-15T10:00:00+05:30",
+     "created_at": "2026-03-15T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0100",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-03-08",
+     "exercise_id": "My Row",
+     "exercise_name": "My Row",
+     "logging_type": "bodyweight_reps",
+     "set_number": 1,
+     "reps": 30,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-03-08T10:00:00+05:30",
+     "created_at": "2026-03-08T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0101",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-03-01",
+     "exercise_id": "My Row",
+     "exercise_name": "My Row",
+     "logging_type": "bodyweight_reps",
+     "set_number": 1,
+     "reps": 15,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-03-01T10:00:00+05:30",
+     "created_at": "2026-03-01T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [],
+   "expect": {
+    "logs": {
+     "2026-03-20|my row": {
+      "value": 22.5,
+      "unit": "kg",
+      "text": "22.5 kg"
+     },
+     "2026-03-15|my row": {
+      "value": 20,
+      "unit": "kg",
+      "text": "20 kg"
+     },
+     "2026-03-08|my row": {
+      "value": 30,
+      "unit": "reps",
+      "text": "30 reps"
+     },
+     "2026-03-01|my row": {
+      "value": 15,
+      "unit": "reps",
+      "text": "15 reps"
+     }
+    },
+    "pr": {
+     "my row": {
+      "value": 22.5,
+      "unit": "kg",
+      "text": "22.5 kg",
+      "day": "2026-03-20"
+     }
+    },
+    "meta": {
+     "2026-03-20|my row": {
+      "is_pr": false,
+      "created_at": "2026-03-20T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-03-15|my row": {
+      "is_pr": false,
+      "created_at": "2026-03-15T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-03-08|my row": {
+      "is_pr": false,
+      "created_at": "2026-03-08T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-03-01|my row": {
+      "is_pr": false,
+      "created_at": "2026-03-01T10:00:00+05:30",
+      "set_number": 1
+     }
+    }
+   }
+  },
+  {
+   "name": "M changed back; a row without a value does not decide",
+   "summaries": [
+    {
+     "id": "s-0102",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-02-01",
+     "exercise_id": "My Hold",
+     "exercise_name": "My Hold",
+     "logging_type": "timed",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 40,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-02-01T10:00:00+05:30",
+     "created_at": "2026-02-01T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0103",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-02-05",
+     "exercise_id": "My Hold",
+     "exercise_name": "My Hold",
+     "logging_type": "bodyweight_reps",
+     "set_number": 1,
+     "reps": 90,
+     "weight_kg": null,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-02-05T10:00:00+05:30",
+     "created_at": "2026-02-05T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0104",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-02-09",
+     "exercise_id": "My Hold",
+     "exercise_name": "My Hold",
+     "logging_type": "timed",
+     "set_number": 1,
+     "reps": null,
+     "weight_kg": null,
+     "duration_seconds": 35,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-02-09T10:00:00+05:30",
+     "created_at": "2026-02-09T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0105",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-02-12",
+     "exercise_id": "My Hold",
+     "exercise_name": "My Hold",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 0,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-02-12T10:00:00+05:30",
+     "created_at": "2026-02-12T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0106",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-02-02",
+     "exercise_id": "My Dip",
+     "exercise_name": "My Dip",
+     "logging_type": "weighted_bodyweight",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 15,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-02-02T10:00:00+05:30",
+     "created_at": "2026-02-02T10:00:00+05:30",
+     "deleted_at": null
+    },
+    {
+     "id": "s-0107",
+     "user_id": "5f0a13b2-aaaa-bbbb-cccc-dddddddddddd",
+     "workout_log_id": "wl:2026-02-06",
+     "exercise_id": "My Dip",
+     "exercise_name": "My Dip",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "reps": 5,
+     "weight_kg": 10,
+     "duration_seconds": null,
+     "distance_km": null,
+     "is_pr": false,
+     "completed_at": "2026-02-06T10:00:00+05:30",
+     "created_at": "2026-02-06T10:00:00+05:30",
+     "deleted_at": null
+    }
+   ],
+   "sets": [],
+   "expect": {
+    "logs": {
+     "2026-02-01|my hold": {
+      "value": 40,
+      "unit": "sec",
+      "text": "40s"
+     },
+     "2026-02-05|my hold": {
+      "value": 90,
+      "unit": "reps",
+      "text": "90 reps"
+     },
+     "2026-02-09|my hold": {
+      "value": 35,
+      "unit": "sec",
+      "text": "35s"
+     },
+     "2026-02-12|my hold": null,
+     "2026-02-02|my dip": {
+      "value": 15,
+      "unit": "kg",
+      "text": "15 kg"
+     },
+     "2026-02-06|my dip": {
+      "value": 10,
+      "unit": "kg",
+      "text": "10 kg"
+     }
+    },
+    "pr": {
+     "my hold": {
+      "value": 40,
+      "unit": "sec",
+      "text": "40s",
+      "day": "2026-02-01"
+     },
+     "my dip": {
+      "value": 15,
+      "unit": "kg",
+      "text": "15 kg",
+      "day": "2026-02-02"
+     }
+    },
+    "meta": {
+     "2026-02-01|my hold": {
+      "is_pr": false,
+      "created_at": "2026-02-01T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-02-05|my hold": {
+      "is_pr": false,
+      "created_at": "2026-02-05T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-02-09|my hold": {
+      "is_pr": false,
+      "created_at": "2026-02-09T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-02-12|my hold": {
+      "is_pr": false,
+      "created_at": "2026-02-12T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-02-02|my dip": {
+      "is_pr": false,
+      "created_at": "2026-02-02T10:00:00+05:30",
+      "set_number": 1
+     },
+     "2026-02-06|my dip": {
+      "is_pr": false,
+      "created_at": "2026-02-06T10:00:00+05:30",
+      "set_number": 1
+     }
+    }
+   }
   }
  ]
 }

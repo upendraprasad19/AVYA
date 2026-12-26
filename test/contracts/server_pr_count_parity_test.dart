@@ -30,11 +30,11 @@ void main() {
         for (var i = 0; i < rows.length; i++) MapEntry('exlog_$i', rows[i]),
       ];
       // `prFlagDetailsOf` is the walk the app's own PR counts read (the coach
-      // snapshot's `total_prs` is its `isPr` count); `prFlagsOf` is the same
+      // snapshot's `total_prs` is `countPrDays` of it); `prFlagsOf` is the same
       // walk without the values.
       final details = prFlagDetailsOf(keyed);
       expect([for (final e in keyed) details[e.key]!.isPr], c['expected_flags']);
-      expect(details.values.where((f) => f.isPr).length, c['expected_count']);
+      expect(countPrDays(details.values), c['expected_count']);
       final flags = prFlagsOf(keyed);
       expect([for (final e in keyed) flags[e.key]], c['expected_flags']);
     });

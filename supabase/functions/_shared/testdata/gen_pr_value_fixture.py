@@ -217,8 +217,7 @@ cases.append({
 })
 
 # G. seconds-only cardio: decimal minutes; multi-set without sets (null). A distance-typed row with km under the same
-#    name does not make it a km exercise (only cardio rows count); the PR compares raw values across units, as the
-#    app does.
+#    name does not make it a km exercise (only cardio rows count); the PR is in the latest row's unit (OI-761).
 cases.append({
     "name": "G seconds-only cardio and a distance row of the same name",
     "summaries": [
@@ -323,6 +322,57 @@ cases.append({
             "2026-04-01|deadlift": V(140, "kg", "140 kg"),
         },
         "pr": {"deadlift": {**V(150, "kg", "150 kg"), "day": "2026-04-03"}},
+    },
+})
+
+# L. OI-761: an own exercise whose type was changed. The PR is in the latest row's unit; a row in another unit is
+#    none, even with the greater number. The rows are read newest first here.
+cases.append({
+    "name": "L a changed type: the latest unit counts",
+    "summaries": [
+        S("2026-03-20", "My Row", "weight_reps", 1, reps=8, weight=22.5),
+        S("2026-03-15", "My Row", "weight_reps", 1, reps=8, weight=20),
+        S("2026-03-08", "My Row", "bodyweight_reps", 1, reps=30),
+        S("2026-03-01", "My Row", "bodyweight_reps", 1, reps=15),
+    ],
+    "sets": [],
+    "expect": {
+        "logs": {
+            "2026-03-20|my row": V(22.5, "kg", "22.5 kg"),
+            "2026-03-15|my row": V(20, "kg", "20 kg"),
+            "2026-03-08|my row": V(30, "reps", "30 reps"),
+            "2026-03-01|my row": V(15, "reps", "15 reps"),
+        },
+        "pr": {"my row": {**V(22.5, "kg", "22.5 kg"), "day": "2026-03-20"}},
+    },
+})
+
+# M. OI-761: changed there and back, each exercise by itself; the latest row has no value (0 kg), so the latest row
+#    WITH one decides; kg and kg of two types is one unit.
+cases.append({
+    "name": "M changed back; a row without a value does not decide",
+    "summaries": [
+        S("2026-02-01", "My Hold", "timed", 1, dur=40),
+        S("2026-02-05", "My Hold", "bodyweight_reps", 1, reps=90),
+        S("2026-02-09", "My Hold", "timed", 1, dur=35),
+        S("2026-02-12", "My Hold", "weight_reps", 1, reps=5, weight=0),
+        S("2026-02-02", "My Dip", "weighted_bodyweight", 1, reps=5, weight=15),
+        S("2026-02-06", "My Dip", "weight_reps", 1, reps=5, weight=10),
+    ],
+    "sets": [],
+    "expect": {
+        "logs": {
+            "2026-02-01|my hold": V(40, "sec", "40s"),
+            "2026-02-05|my hold": V(90, "reps", "90 reps"),
+            "2026-02-09|my hold": V(35, "sec", "35s"),
+            "2026-02-12|my hold": None,
+            "2026-02-02|my dip": V(15, "kg", "15 kg"),
+            "2026-02-06|my dip": V(10, "kg", "10 kg"),
+        },
+        "pr": {
+            "my hold": {**V(40, "sec", "40s"), "day": "2026-02-01"},
+            "my dip": {**V(15, "kg", "15 kg"), "day": "2026-02-02"},
+        },
     },
 })
 
