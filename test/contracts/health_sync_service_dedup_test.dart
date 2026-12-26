@@ -8,8 +8,8 @@
 //
 // syncToHive() is called both on app launch AND when the health-sync
 // toggle is turned on in Settings — on a slow device these can genuinely
-// overlap. The weight write inside guards with a plain
-// `existing == null` read-then-write, no lock — safe WITHIN one call
+// overlap. The weight write (`ImportedWeighIns`, since OI-713) guards with a plain
+// read-then-write, no lock — safe WITHIN one call
 // (nothing else runs between that read and the put), but not ACROSS two
 // independently-dispatched calls, where both can pass their own read
 // before either reaches its write. The only real await gap in the method

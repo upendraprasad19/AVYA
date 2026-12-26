@@ -7,7 +7,6 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
-import 'package:icanbefitter/core/services/legacy_goal_healer.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
@@ -27,18 +26,20 @@ import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart';
 import 'package:icanbefitter/core/services/badge_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_surface_invalidation.dart';
-import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
+import 'package:icanbefitter/features/profile/services/weigh_in_profile_write.dart';
 import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/training_hour.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
+import 'package:icanbefitter/features/home/services/rest_day_line.dart';
 import 'package:icanbefitter/core/utils/today_steps.dart';
 import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:icanbefitter/core/utils/streak_freezes.dart';
@@ -557,6 +558,13 @@ final subscriptionExpiryBannerProvider = NotifierProvider<
 // ── Today's Workout ──────────────────────────────────────────────
 
 class TodayWorkoutNotifier extends Notifier<Map<String, dynamic>?> {
+  /// Every refresh reaches what follows this row, also when today has none before and after: a change of a coming day
+  /// changes the next session (OI-769).
+  @override
+  bool updateShouldNotify(
+          Map<String, dynamic>? previous, Map<String, dynamic>? next) =>
+      true;
+
   @override
   Map<String, dynamic>? build() {
     final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
@@ -676,10 +684,18 @@ final weightHistoryProvider =
 
 // ── Latest AI Coach Insight ──────────────────────────────────────
 
+/// The next session after today, for a rest day. It follows today's row, which every writer of the schedule refreshes.
+final nextSessionProvider = Provider<NextSession?>((ref) {
+  if (ref.watch(authUserIdTokenProvider) == '<anon>') return null;
+  ref.watch(todayWorkoutProvider);
+  return ref.read(workoutScheduleReadServiceProvider).nextPlannedSession();
+});
+
 class AiInsightNotifier extends Notifier<String?> {
   @override
   String? build() {
-    ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
+    // a2d9f4: '<anon>' = no session to read.
+    if (ref.watch(authUserIdTokenProvider) == '<anon>') return null;
 
     // Computed from LOCAL schedule data (source of truth).
     // Diagnose c7e3a9 (recurrence of b3c9d4) — WATCH today's row instead of
@@ -696,12 +712,14 @@ class AiInsightNotifier extends Notifier<String?> {
     if (ref.watch(phaseBuildRunningProvider)) {
       return 'Your next phase is being prepared.';
     }
-    return _computeScheduleInsight(ref.watch(todayWorkoutProvider));
+    return _computeScheduleInsight(
+        ref.watch(todayWorkoutProvider), ref.watch(nextSessionProvider));
   }
 
   /// Build insight from today's schedule row (as read by todayWorkoutProvider,
   /// the A7 / B5 D9-D10 canonical provider path).
-  String _computeScheduleInsight(Map<String, dynamic>? schedule) {
+  String _computeScheduleInsight(
+      Map<String, dynamic>? schedule, NextSession? next) {
     if (schedule != null) {
       final type = schedule['type'] as String? ?? 'rest';
       final status = schedule['status'] as String? ?? 'planned';
@@ -711,11 +729,14 @@ class AiInsightNotifier extends Notifier<String?> {
         return '$name completed today — ${countLabel(exercises.length, 'exercise')}. Great work 💪';
       } else if (!PlanEngineFlags.isRestDayConsideringLogged(type)) {
         return '$name is scheduled for today — ${countLabel(exercises.length, 'exercise')}. Ready when you are!';
-      } else if (type == 'rest') {
-        return 'Rest day! You have earned it! 🎉';
       }
     }
-    return 'No workout scheduled for today. A good day for active recovery!';
+    return restDayLine(
+      today: istMidnight(nowWall()),
+      hasTrained: WorkoutReadService.instance.completedWorkoutDayCount() > 0,
+      planned: schedule?['type'] == 'rest',
+      next: next,
+    );
   }
 }
 
@@ -912,46 +933,9 @@ class WeightLogNotifier extends Notifier<void> {
     final beforeWrite = debugBeforeProfileWrite;
     if (beforeWrite != null) await beforeWrite();
 
-    // goal-change-targets B2: ONE profile patch under the profile lock. It always writes the RAW
-    // weigh-in as `current_weight_kg` (every reader of it is unchanged); on top of that the
-    // 7-day mean may refresh the targets (see weigh_in_target_refresh.dart). The refresh runs in
-    // its own try / catch: any throw leaves the plain raw-weight write, exactly as before.
-    final killSwitch = HiveService.instance.configBox
-            .get(LegacyGoalHealer.recomputeKillSwitch) ==
-        true;
-    final bodyFatOff =
-        HiveService.instance.configBox.get('disable_bodyfat_calc') == true;
-    WeighInRefresh? refresh;
-    final wrote = await ProfileWriteService.instance.patchProfileWith(
-      (current) {
-        final patch = <String, dynamic>{'current_weight_kg': weightKg};
-        if (!health.success || killSwitch) return patch;
-        try {
-          final health = HiveService.instance.healthBox;
-          final kgs = recentWeighInKgs(
-            [
-              for (final k in health.keys)
-                if (k is String && k.startsWith('weight_'))
-                  MapEntry<dynamic, dynamic>(k, health.get(k)),
-            ],
-            istDateStr(DateTime.now()),
-          );
-          final r = weighInTargetRefresh(
-            Map<String, dynamic>.from(current),
-            smoothedKg: smoothedWeightKg(kgs, weightKg),
-            now: DateTime.now(),
-            bodyFatCalcDisabled: bodyFatOff,
-          );
-          if (r.patch != null) patch.addAll(r.patch!);
-          refresh = r;
-        } catch (e, st) {
-          unawaited(ErrorTelemetry.recordNonFatal(e, st,
-              reason: 'weigh_in_target_refresh'));
-        }
-        return patch;
-      },
-      stillOwner: () => HiveUserSession.currentOwnerFullId == owner,
-    );
+    // goal-change-targets B2: the raw weigh-in and, past the band, the targets, in ONE profile patch.
+    final (:wrote, :refresh) = await writeWeighInToProfile(weightKg,
+        owner: owner, refreshTargets: health.success);
     BadgeService.instance.checkAll();
     final r = refresh;
     final moved = wrote && r != null && r.targetsMoved;
