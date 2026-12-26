@@ -9419,3 +9419,34 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Tier**: S or M
 
 **Closed (2026-12-26).** The founder's go: "I'll leave that decision to you" (2026-12-26). `signUpNameProblem` (`lib/core/utils/name_format.dart`) takes the letters and signs of every script and counts the length as it is seen; the initial on Home is the first letter with its signs.
+
+## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (built; deploys wait)
+
+- **Status**: CLOSED 2026-12-27 — the three deploys are done: `weekly-report` v67 (2026-12-26 07:37 IST, four reports read), `rolling-context` v35 (08:55 IST, 32 summaries read), `ai-proxy` v156 and v157 (10:19 and 14:24 IST, two rounds of questions read). What the reading left over has its own entries: OI-764 and OI-767.
+- **Verified**: 2026-12-24, by building it; the server's switches are deleted, nothing of it runs live before the deploys
+- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
+- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a (what the night deletes) is live since 2026-12-24 (OI-398). AS6b-2b (the summary that carries on) and AS6b-3 (the weekly report beside the 7 days before) have no switch any more and go live with their deploys. AS6b-1 (the coach knows the open suggestion) and AS6b-1b (its card under the reply): on for everyone since `docs/plans/flip-coach-reads-log.md`
+- **Tier**: L (Edge Functions, prompts)
+
+## OI-747 — A chat the model refuses to summarise freezes that user's chat memory and raises the Gemini alert every night
+
+- **Status**: CLOSED 2026-12-27 — live since `rolling-context` v35 (2026-12-26 08:55 IST). Diagnose `c747a1`. The nightly run of 2026-12-27 02:30 IST ended with success.
+- **Verified**: 2026-12-25, on the test's own database: 60 turns, no answer of the model, 60 left, the same batch again the next night
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-coach-server`
+- **What happens**: `rolling-context` always takes the oldest messages. If the model gives no answer for them for a reason that does not pass (a safety block over a message about self-harm, an eating disorder, steroids), the same batch is asked again every night: nothing is lost and nothing is deleted, but the summary stands still, the chat table grows, and `reportGeminiExhaustion` writes "Gemini exhausted all attempts" every night, which sends the reader to the quota. Older than the summary that carries on: v32 does the same.
+- **Direction**: tell a block (finish reason, block reason) from an outage in `gemini.ts`; after a block ask again without the user's own words of the single message, or by halves; one alert a user, with its true name.
+- **Done otherwise than in Direction**: no asking again in halves (a refused message that cannot be embedded would be asked for every night for ever) and no alert per user (the same one every night): a chat that every model refuses is treated as a refused text is, and `error_summary` counts it.
+- **Also seen there**: the users are done one after another, so a run the platform stops never reaches the end of the list, and `error_summary` of a night "success" is read by no alert. Now the longest chat goes first, and a night in which the database refused everybody is `failed`.
+- **Still so after the fix**: an answer that is missing for another reason that comes back every night (`RECITATION`, a block for `OTHER`, the wrong language, an empty answer): nothing is deleted, the summary waits, and the exhaustion alert says so each night. None was ever seen.
+- **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, both seats (F2 and F2).
+- **Tier**: L (`rolling-context`, `_shared/gemini.ts`)
+
+## OI-754 — The weekly report judges the week before, or leaves it out, when the model is only asked not to
+
+- **Status**: CLOSED 2026-12-27 — live since `weekly-report` v67 (2026-12-26 07:37 IST). Diagnose `c754a9`. Four reports of test accounts read: headline and line right in all four, no word that judges the week before.
+- **Verified**: 2026-12-25, live (`weekly-report` v66), four reports of test accounts: three as planned; the fourth, after a worse week, wrote "Protein intake trending down" and "Stabilize protein intake at 100g" (100 g was the earlier week's average, no target), and left out the sessions of the 7 days before. Every number it did give was right
+- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `weekly-report-line-by-code`
+- **Found**: the check after the deploy of 2026-12-25 23:31 IST
+- **What happens**: a PRO user reads a trend made of two weeks, which our rule forbids, and may take an old average for a target. No wrong number. And the headline, whose date the model was asked to copy, came without its weekday or with another day or month.
+- **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
+- **Tier**: L (Edge Function)

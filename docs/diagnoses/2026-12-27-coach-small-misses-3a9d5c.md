@@ -14,6 +14,7 @@ writers:
   - { file: supabase/functions/_shared/captains_log_prompt.ts, method: "NO_OPEN_SUGGESTION_ADDENDUM", line: 94 }
   - { file: supabase/functions/_shared/forget_rule.ts, method: "FORGET_RULE", line: 10 }
   - { file: supabase/functions/_shared/tools/workout/modifyWorkoutForInjury.ts, method: "description", line: 39 }
+  - { file: supabase/functions/_shared/crisis_line.ts, method: "ABOUT_WHAT_WAS_SAID", line: 86 }
 readers:
   - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "systemPrompt += forgetRule()", line: 1465 }
 hive_key_prefix: null
@@ -33,7 +34,7 @@ telemetry_op_types: none.
 forbidden_patterns_checked: >
   No tool is taken away and no code decides on words: a new injury opens the tool as before.
 proposed_fix: >
-  Four sentences: the question after NOT NOW, the question on the very thing the card is about, how to tell a plain "forget it", and when the injury tool is not meant.
+  Four sentences, and the safety net knows the new ways of a plain no: the question after NOT NOW, the question on the very thing the card is about, how to tell a plain "forget it", and when the injury tool is not meant.
 regression_test_planned: >
   supabase/functions/_shared/forget_rule_test.ts, captains_log_prompt_test.ts, parity_text_rules_test.ts; the model itself live, ten times each before and after the deploy.
 touched_layers_checked:
@@ -46,8 +47,8 @@ touched_layers_checked:
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none involved." }
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none involved." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "none involved." }
-  - { tier: 10, name: secrets, status: not_applicable, evidence: "no new switch; the three that exist still take each text away." }
-  - { tier: 11, name: external_services, status: verified, evidence: "44 answers of the live model read on 2026-12-26; asked again before and after the deploy." }
+  - { tier: 10, name: secrets, status: not_applicable, evidence: "no new switch; the three that exist still take the texts away (the injury sentence only together with the other tool texts)." }
+  - { tier: 11, name: external_services, status: verified, evidence: "44 answers of the live model read on 2026-12-26 (the fault). Whether the new texts hold is read after the deploy; OI-767 stays open until then." }
   - { tier: 12, name: client_to_server_contract, status: not_applicable, evidence: "request and reply keep their shape." }
 impact_analysis: >
   Every user of the text chat; nobody was told anything false or harmful.
