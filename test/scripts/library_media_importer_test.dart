@@ -33,6 +33,7 @@ const _s1b2Rel = 'scripts/data/library_s1b2_suitable_for.json';
 const _s1b3MergesRel = 'scripts/data/library_s1b3_merges.json';
 const _v25InjRel = 'scripts/data/library_injury_additions_v25.json';
 const _f2CopyRel = 'scripts/data/library_overlay_copy_v27.json';
+const _v33RepsRel = 'scripts/data/library_v33_default_reps.json';
 const _mediaKeys = ['media_slug', 'media_version', 'media_source'];
 
 Json _readJson(String path) => jsonDecode(File(path).readAsStringSync()) as Json;
@@ -46,7 +47,7 @@ class _Tree {
     Directory('${dir.path}/scripts/data').createSync(recursive: true);
     Directory('${dir.path}/assets/data').createSync(recursive: true);
     File(script).writeAsStringSync(File(_importer).readAsStringSync());
-    for (final e in {src: _srcRel, inj: _injRel, media: _mediaRel, lib: _libRel, retag: _e230Rel, retagE027: _e027Rel, retagE120: _e120Rel, coreLevels: _s1Rel, suitableFor: _s1b2Rel, merges: _s1b3MergesRel, injuryTags: _v25InjRel, overlayCopy: _f2CopyRel}.entries) {
+    for (final e in {src: _srcRel, inj: _injRel, media: _mediaRel, lib: _libRel, retag: _e230Rel, retagE027: _e027Rel, retagE120: _e120Rel, coreLevels: _s1Rel, suitableFor: _s1b2Rel, merges: _s1b3MergesRel, injuryTags: _v25InjRel, overlayCopy: _f2CopyRel, defaultReps: _v33RepsRel}.entries) {
       File(e.key).writeAsStringSync(File(e.value).readAsStringSync());
     }
   }
@@ -65,6 +66,7 @@ class _Tree {
   String get merges => '${dir.path}/scripts/data/library_s1b3_merges.json';
   String get injuryTags => '${dir.path}/scripts/data/library_injury_additions_v25.json';
   String get overlayCopy => '${dir.path}/scripts/data/library_overlay_copy_v27.json';
+  String get defaultReps => '${dir.path}/scripts/data/library_v33_default_reps.json';
 
   List<String> get base => ['--library', lib, '--source', src, '--table', inj];
 
@@ -846,6 +848,68 @@ void main() {
   // Unit 1B-F, Ruling 12 (founder d19): the five lower-body jump E-rows gain `hip`. Mutations (rule 21, each reddens a
   // test below): the stage call removed from main() ((a) and (b)); a `before` mismatch accepted, the row left as it is
   // ((c)); the record ignored by --check (the stage skipped when CHECK is set: (b)).
+  group('the default_reps stage (library v33, OI-766)', () {
+    setUp(() => File('${t.dir.path}/scripts/data/library_batch_c2_removals.json')
+        .writeAsStringSync(File('scripts/data/library_batch_c2_removals.json').readAsStringSync()));
+
+    List<Json> recRows() => (_readJson(t.defaultReps)['rows'] as List).cast<Json>();
+
+    /// The kept rows of the record at `before` (G1368 is rebuilt from the source, whatever the library holds).
+    String libAtBefore() {
+      final lib = t.readLib();
+      for (final e in recRows()) {
+        final i = lib.indexWhere((r) => r['id'] == e['id']);
+        lib[i] = {...lib[i], 'default_reps': e['before']};
+      }
+      return const JsonEncoder.withIndent('  ').convert(lib);
+    }
+
+    test('a library at before takes after for the seven rows: the shipped bytes; --check fails before and agrees after', () async {
+      expect({for (final e in recRows()) e['id']}, {'E055', 'E067', 'E083', 'E085', 'E135', 'E136', 'G1368'});
+      t.writeLibText(libAtBefore());
+      expect((await t.importer(extra: ['--check'])).exitCode, isNot(0));
+      final r = await t.importer();
+      expect(r.exitCode, 0, reason: _out(r));
+      expect(t.readLibText(), File(_libRel).readAsStringSync());
+      final ok = await t.importer(extra: ['--check']);
+      expect(ok.exitCode, 0, reason: _out(ok));
+    });
+
+    test('a foreign value is refused naming the id, and nothing is written', () async {
+      final lib = t.readLib();
+      lib.singleWhere((r) => r['id'] == 'E055')['default_reps'] = '12 each';
+      final foreign = const JsonEncoder.withIndent('  ').convert(lib);
+      t.writeLibText(foreign);
+      final r = await t.importer();
+      expect(r.exitCode, isNot(0), reason: _out(r));
+      expect(_err(r), allOf(contains('E055'), contains('default_reps')));
+      expect(t.readLibText(), foreign);
+    });
+
+    test('a new row in the record whose source text is not at after is refused', () async {
+      final src = File(t.src).readAsStringSync();
+      expect(src, contains('"default_reps": "20-30 sec each"'), reason: 'G1368');
+      final id = src.indexOf('"id": "G1368"');
+      final at = src.indexOf('"default_reps": "20-30 sec each"', id);
+      expect(id >= 0 && at > id, isTrue);
+      File(t.src).writeAsStringSync(src.replaceFirst('"20-30 sec each"', '"10 each direction each foot"', at));
+      final before = t.readLibText();
+      final r = await t.importer();
+      expect(r.exitCode, isNot(0), reason: _out(r));
+      expect(_err(r), allOf(contains('default_reps record'), contains('G1368')));
+      expect(t.readLibText(), before);
+    });
+
+    test('the record absent is a printed no-op: the kept rows at before stay at before', () async {
+      t.writeLibText(libAtBefore());
+      File(t.defaultReps).deleteSync();
+      final r = await t.importer();
+      expect(r.exitCode, 0, reason: _out(r));
+      expect(_out(r), contains('default_reps stage skipped'));
+      expect(t.readLib().singleWhere((r) => r['id'] == 'E055')['default_reps'], '8-10 each');
+    });
+  });
+
   group('the injury-tag stage (Unit 1B-F, seed v25)', () {
     setUp(() => File('${t.dir.path}/scripts/data/library_batch_c2_removals.json')
         .writeAsStringSync(File('scripts/data/library_batch_c2_removals.json').readAsStringSync()));

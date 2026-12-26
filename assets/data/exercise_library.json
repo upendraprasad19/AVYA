@@ -4338,7 +4338,7 @@
       "Advanced"
     ],
     "default_sets": 3,
-    "default_reps": "8-10 each",
+    "default_reps": "30-60 sec",
     "default_rest_secs": 60,
     "tempo": "",
     "met_value": 3.5,
@@ -5336,7 +5336,7 @@
       "Advanced"
     ],
     "default_sets": 4,
-    "default_reps": "30 sec",
+    "default_reps": "20-30",
     "default_rest_secs": 45,
     "tempo": "",
     "met_value": 8.0,
@@ -6333,7 +6333,7 @@
       "Advanced"
     ],
     "default_sets": 3,
-    "default_reps": "5-8 reps each side",
+    "default_reps": "30-60 sec each",
     "default_rest_secs": 30,
     "tempo": "",
     "met_value": 3.0,
@@ -6413,7 +6413,7 @@
       "Advanced"
     ],
     "default_sets": 3,
-    "default_reps": "10-15 reps",
+    "default_reps": "30-60 sec",
     "default_rest_secs": 30,
     "tempo": "",
     "met_value": 2.0,
@@ -9793,7 +9793,7 @@
       "Advanced"
     ],
     "default_sets": 4,
-    "default_reps": "20 meters",
+    "default_reps": "30-60 sec",
     "default_rest_secs": 90,
     "tempo": "",
     "met_value": 6.0,
@@ -9883,7 +9883,7 @@
       "Advanced"
     ],
     "default_sets": 3,
-    "default_reps": "20 meters",
+    "default_reps": "30-60 sec",
     "default_rest_secs": 75,
     "tempo": "",
     "met_value": 5.0,
@@ -19210,7 +19210,7 @@
       "Advanced"
     ],
     "default_sets": 1,
-    "default_reps": "10 each direction each foot",
+    "default_reps": "20-30 sec each",
     "default_rest_secs": 0,
     "tempo": "",
     "met_value": 2.3,

@@ -7963,17 +7963,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
 - **Tier**: L (Edge Function, catastrophic path)
 
-## OI-761 — A record compares unlike units when an own exercise's type changed
-
-- **Status**: OPEN
-- **Blocked on**: the founder's go for the deploy of `ai-proxy`
-- **Verified**: 2026-12-26, by reading `exercise_pr_flags.dart` and `exercise_pr_series.dart`
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `one-type-per-exercise`
-- **Found**: the first plan review of `docs/plans/one-type-per-exercise.md` (P2-2)
-- **What happens**: the PR rule walks all rows of one name and compares their values as plain numbers: kg of a weight row, reps of a bodyweight row, seconds of a hold. An own exercise whose rows have two types (its owner changed the type, or older rows were typed by the shape of their numbers) can show "20 kg" as a record over "15 reps", or miss one. Only cardio has a rule for its two units.
-- **Fix**: on branch `records-one-unit` (diagnose `f27c60`), app and server: a mark compares within a unit, the PR list shows the unit of the exercise's latest row. **Left**: the deploy of `ai-proxy`, with the founder's go.
-- **Tier**: L (Edge Function)
-
 ## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log, and a second phone or an app killed midway keeps a session of nobody
 
 - **Status**: OPEN

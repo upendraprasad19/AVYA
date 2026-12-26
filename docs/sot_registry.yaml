@@ -3811,7 +3811,7 @@ concepts:
           set. Own-only RLS means every row it can read is the caller's own
           approved food; the read filter hides it.
       - file: lib/core/services/seed_service.dart
-        line_range: 418-455
+        line_range: 421-458
         method: _removeOwnFoodCopies
         semantic: hive-delete (account-owned foodBox rows, once per device)
     readers:
@@ -3874,7 +3874,7 @@ concepts:
         method: communityPullRemovedEnabled
         semantic: kill-switch read (configBox)
       - file: lib/core/services/seed_service.dart
-        line_range: 457-508
+        line_range: 460-511
         method: _removePulledCommunityCopies (+ its test entry)
         semantic: hive-delete (account-owned foodBox rows and exerciseBox rows, once per device)
     readers:
@@ -16270,7 +16270,7 @@ concepts:
         method: scripts/repair_exercise_library_v12.js (repairText, mergeDuplicates, relabel, dropPlates)
         notes: v12 (Batch A) — 136 un-shifted text rows, cues one per item, 7 duplicates retired (name_aliases + merged_ids on the kept row), E172/E163 labels, E207/E179 plate keys dropped
       - file: lib/core/services/seed_service.dart
-        line_range: 366-416
+        line_range: 369-419
         method: _exerciseLibraryVersion (11→12) + retiredLibraryIds + pruneRetired after putAll in _seedExercises
         notes: putAll never deletes, so the prune is what removes a retired row from an existing install
       - file: supabase/migrations/162_reseed_exercise_library.sql
@@ -18015,7 +18015,7 @@ concepts:
         line_range: 1-2
         method: demo_slug + demo_pair fields
       - file: lib/core/services/seed_service.dart
-        line_range: 210-210
+        line_range: 213-213
         method: _exerciseLibraryVersion
     readers:
       - file: lib/shared/widgets/exercise_plate/plate_resolver.dart
@@ -18056,10 +18056,10 @@ concepts:
       constant is bumped again. WARNING: the bucket is private; a row's keys are not a public URL.
     writers:
       - file: scripts/add_library_batch_c_v15.js
-        line_range: 199-220
+        line_range: 202-223
         method: applyMedia
       - file: lib/core/services/seed_service.dart
-        line_range: 210-210
+        line_range: 213-213
         method: _exerciseLibraryVersion
     readers:
       - file: lib/shared/widgets/exercise_plate/exercise_media_resolver.dart
@@ -18192,7 +18192,7 @@ concepts:
         line_range: 1-2
         method: coaching_cues + common_mistakes + breathing_cue + warmup_protocol fields
       - file: lib/core/services/seed_service.dart
-        line_range: 210-210
+        line_range: 213-213
         method: _exerciseLibraryVersion
     readers:
       - file: lib/shared/widgets/exercise_plate/exercise_cues.dart
