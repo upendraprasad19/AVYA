@@ -433,7 +433,7 @@ const _alwaysOk = <String>{
   // NOT fields of the schedule_*/exlog_* Hive maps (those emit `sets`/`reps`,
   // never `default_*`); the prefix heuristic mis-attributes them because
   // sync_workout.dart also walks those prefixes for the schedule/log sync.
-  'default_sets', 'default_reps', 'default_duration_seconds', 'default_duration_secs',
+  'default_sets', 'default_reps', 'default_duration_seconds', 'default_duration_secs', 'default_rest_secs',
   // custom-picker-fix (B-pass F2, 2026-09-17) — `default_duration_seconds`
   // is the Hive-CANONICAL duration key on the exercise-definition map
   // (emitted by CreateCustomExerciseSheet._save AND

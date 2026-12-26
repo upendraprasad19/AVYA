@@ -150,8 +150,7 @@ void _showSwapSheet(BuildContext context, WidgetRef ref, int exerciseIndex,
 }
 
 /// Opens [CreateCustomExerciseSheet] and, on save, swaps the newly
-/// created exercise into [exerciseIndex], preserving the slot's sets,
-/// reps, weight, and rest. Shows an UNDO snackbar that restores the
+/// created exercise into [exerciseIndex] (`createdInSlotOf`). Shows an UNDO snackbar that restores the
 /// original exercise if tapped within 5 s.
 void _openCreateAndAutoSwap(
   BuildContext context,
@@ -170,31 +169,7 @@ void _openCreateAndAutoSwap(
     builder: (_) => CreateCustomExerciseSheet(
       onCreated: (newExercise) {
         final newName = (newExercise['name'] as String?) ?? 'Exercise';
-        final loggingType =
-            (newExercise['logging_type'] as String?) ?? 'weight_reps';
-        final defaultSets = newExercise['default_sets'];
-        final defaultRest = newExercise['default_rest_secs'];
-        final equipRaw = newExercise['equipment_needed'];
-        final equipment = equipRaw == null
-            ? original.equipmentNeeded
-            : ExerciseData.parseEquipmentNeeded(equipRaw);
-
-        // Compose the swap target. Prefer the form's defaults (user
-        // just typed them) and fall back to the original slot's
-        // values so weight and cadence carry over naturally.
-        final replacement = ExerciseData(
-          name: newName,
-          sets: defaultSets != null ? '$defaultSets' : original.sets,
-          reps: repsOfCreated(newExercise, inSlotOf: original),
-          weight: original.weight,
-          rest: defaultRest != null ? '${defaultRest}s' : original.rest,
-          loggingType: loggingType,
-          category: (newExercise['category'] as String?) ?? original.category,
-          equipmentNeeded: equipment,
-          // W3.3 (Batch 11-A): a just-created custom exercise usually has no
-          // library id (null → name fallback, correct); carry one if present.
-          exerciseId: newExercise['id'] as String?,
-        );
+        final replacement = createdInSlotOf(newExercise, original);
 
         final change = ref.read(activeWorkoutProvider.notifier).swapExercise(
               exerciseIndex,

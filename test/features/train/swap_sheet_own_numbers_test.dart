@@ -37,8 +37,8 @@ void main() {
     await tester.pump();
     const slot = ExerciseData(name: 'Bench Press', sets: '4', reps: '8', weight: '60kg', rest: '120s', loggingType: 'weight_reps');
     for (final (name, numbers) in [
-      ('Zottman Hold', ['2', '45', '0kg', '45s']),
-      ('Zottman Lean', ['5', '20', '0kg', '60s']),
+      ('Zottman Hold', ['4', '45', '0kg', '45s']),
+      ('Zottman Lean', ['4', '20', '0kg', '60s']),
     ]) {
       await tester.enterText(find.byType(TextField).first, name);
       await tester.pump(const Duration(seconds: 1));

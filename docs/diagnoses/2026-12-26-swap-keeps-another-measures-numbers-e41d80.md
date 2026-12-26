@@ -8,12 +8,12 @@ blast_radius: account
 symptom: >
   A plank of 45 seconds swapped for a push-up becomes 45 push-ups, ten push-ups a hold of 10 seconds, four sets of a press four runs (OI-762). Found by the first plan review of one-type-per-exercise; nobody has reported it.
 concept: A swapped-in exercise's sets and reps, on a planned day and in a running workout.
-sot_registry_entry: exercise_name_unique_in_day
+sot_registry_entry: session_set_budget
 writers:
-  - { file: lib/core/services/swap_service.dart, method: "SwapService.swapExerciseInDay: the replacement row", line: 754 }
+  - { file: lib/core/services/swap_service.dart, method: "SwapService.swapExerciseInDay: the replacement row", line: 894 }
   - { file: lib/features/train/providers/train_provider.dart, method: "SwapExerciseData.inSlotOf: the picked exercise in the session's slot", line: 478 }
 readers:
-  - { file: lib/features/train/providers/train_provider.dart, method_or_widget: "_parseExerciseMaps: a day's row into the session's ExerciseData", line: 586 }
+  - { file: lib/features/train/providers/train_provider.dart, method_or_widget: "_parseExerciseMaps: a day's row into the session's ExerciseData", line: 605 }
 hive_key_prefix: schedule_
 hive_key_formula: "schedule_<date>, unchanged"
 sync_methods: [syncWorkoutData]
@@ -31,7 +31,7 @@ telemetry_op_types: none.
 forbidden_patterns_checked: >
   plan_generator.dart is untouched. A hold's text is read by SessionBudget.timedItemSeconds, no second parser. The widget reads no box: the picker's row comes with the pick.
 proposed_fix: >
-  When the two exercises are counted in different things, sets and reps (and in a session the rest) come from the new exercise; otherwise the slot keeps them.
+  When the two exercises are counted in different things, the reps (and in a session the rest) come from the new exercise; otherwise the slot keeps them. The sets stay the plan's, but a run is one.
 regression_test_planned: >
   test/contracts/swap_brings_its_own_numbers_behavioral_test.dart. Breaks: see the end of this file.
 touched_layers_checked:
@@ -54,3 +54,5 @@ impact_analysis: >
 # A swap kept another measure's numbers
 
 See the front matter and `docs/plans/swap-by-type.md`.
+
+**Breaks on GitHub, each applied alone: 25 at 211213ff8**, every one reddened a test. The first plan review changed the rule (the sets stay the plan's); the breaks for the new parts are listed below it.

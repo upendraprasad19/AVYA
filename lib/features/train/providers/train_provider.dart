@@ -478,7 +478,8 @@ class SwapExerciseData {
   ExerciseData inSlotOf(ExerciseData current) {
     final own = SwapService.sameMeasure(current.loggingType, loggingType)
         ? null
-        : SwapService.ownPrescription(row, loggingType ?? 'weight_reps');
+        : SwapService.ownPrescription(row, loggingType ?? 'weight_reps',
+            slotType: current.loggingType, slotSets: current.sets);
     return ExerciseData(
       name: name,
       sets: own == null ? current.sets : '${own.sets}',
@@ -500,16 +501,34 @@ class SwapExerciseData {
   }
 }
 
-/// The reps of [created], an own exercise just made from inside a swap: what the
-/// form was given (a hold's seconds are its default too, OI-762), else the
-/// slot's while both are counted in the same thing, else plain ones.
-String repsOfCreated(Map<String, dynamic> created, {required ExerciseData inSlotOf}) {
+/// [created], an own exercise just made from inside a swap, in the slot of
+/// [slot]: the form's sets and reps, which the user has just seen or typed (a
+/// hold's seconds are its reps, OI-762; a run is one), and the slot's for what
+/// the form left out, while both are counted in the same thing.
+ExerciseData createdInSlotOf(Map<String, dynamic> created, ExerciseData slot) {
   final type = (created['logging_type'] as String?) ?? 'weight_reps';
-  return created['default_reps'] == null &&
-          created['default_duration_seconds'] == null &&
-          SwapService.sameMeasure(inSlotOf.loggingType, type)
-      ? inSlotOf.reps
-      : SwapService.ownPrescription(created, type).reps;
+  final same = SwapService.sameMeasure(slot.loggingType, type);
+  final own = SwapService.ownPrescription(created, type,
+      slotType: slot.loggingType,
+      slotSets: created['default_sets'] ?? slot.sets);
+  final namesReps = created['default_reps'] != null ||
+      created['default_duration_seconds'] != null;
+  final namesRest = created['default_rest_secs'] != null;
+  return ExerciseData(
+    name: (created['name'] as String?) ?? 'Exercise',
+    sets: '${own.sets}',
+    reps: same && !namesReps ? slot.reps : own.reps,
+    weight: same ? slot.weight : '0kg',
+    rest: same && !namesRest ? slot.rest : '${own.restSeconds}s',
+    loggingType: type,
+    category: (created['category'] as String?) ?? slot.category,
+    equipmentNeeded: created['equipment_needed'] == null
+        ? slot.equipmentNeeded
+        : ExerciseData.parseEquipmentNeeded(created['equipment_needed']),
+    // W3.3 (Batch 11-A): a just-created custom exercise usually has no
+    // library id (null -> name fallback, correct); carry one if present.
+    exerciseId: created['id'] as String?,
+  );
 }
 
 // sampleSwapExercises removed — ExerciseSwapSheet queries Hive exerciseBox
@@ -2389,8 +2408,9 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     final outgoingPlanned =
         (outgoingEntry != null &&
                 state.reopenedExercises.contains(outgoing.name) &&
-                SwapService.sameMeasure(
-                    outgoing.loggingType, resolvedLoggingType))
+                // A run is one set, whatever the slot had planned (OI-762).
+                (outgoing.loggingType == 'cardio') ==
+                    (resolvedLoggingType == 'cardio'))
             ? outgoingEntry.plannedSets
             : null;
     var loggedInChat = state.loggedInChat;

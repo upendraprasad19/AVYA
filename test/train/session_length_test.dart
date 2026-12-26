@@ -72,6 +72,13 @@ void main() {
       expect(sets(session([3, 3], [lift(0, 3), lift(null, 0), lift(1, 0)])), (6, 3, 3));
     });
 
+    test('OI-762: another exercise with fewer sets of its own leaves none open; the '
+        'planned one with fewer does', () {
+      expect(sets(session([4, 3], [lift(0, 1, rows: 1, name: 'run'), lift(1, 3)])), (4, 4, 0));
+      expect(sets(session([4, 3], [lift(0, 1, rows: 1, name: 'L0'), lift(1, 3)])), (7, 4, 0));
+      expect(sets(session([4, 3], [lift(0, 2, rows: 4, name: 'other'), lift(1, 3)])), (7, 5, 0));
+    });
+
     test('a removed lift is not done, and stands after the one planned before it', () {
       expect(sets(session([3, 3, 3], [lift(0, 3), lift(1, 3)])), (9, 6, 3));
       expect(sets(session([3, 3, 3], [lift(0, 3), lift(2, 3)])), (9, 6, 0));

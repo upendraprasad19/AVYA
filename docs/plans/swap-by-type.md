@@ -13,17 +13,21 @@ A plank of 45 seconds, swapped for a push-up, becomes 45 push-ups. Ten push-ups,
 | F1 | A swap on a planned day gives the new row the old row's sets and reps, whatever the types are. Its rest already looks at the type (OI-456) | `swap_service.dart` `swapExerciseInDay` |
 | F2 | A swap in a running workout keeps sets, reps, weight and rest of the slot; the type has followed the new exercise since September | `swap_sheets.dart` `_showSwapSheet` |
 | F3 | A new exercise made from inside a swap takes the form's reps; a new hold's seconds stand in another field and were left out, so the slot's number stayed | `swap_sheets.dart` `_openCreateAndAutoSwap` |
-| F4 | Every exercise of the library has its own sets and reps ("10-15", "30-60 sec", "20-40 min", "40 meters"); all eight runs have one set. An own exercise may have none, or seconds | `assets/data/exercise_library.json`, `create_custom_exercise_sheet.dart` |
-| F5 | A hold's text is read as a number of seconds by one rule | `SessionBudget.timedItemSeconds` |
+| F4 | Every exercise of the library has its own sets and reps ("10-15", "30-60 sec", "20-40 min", "40 meters"); all eight runs, and the one walk of 2 km, have one set. The form for an own exercise writes 3 sets for a run too; its reps may be missing, or stand as seconds. Seven rows of the library have a text that does not fit their type (OI-766) | `assets/data/exercise_library.json`, `create_custom_exercise_sheet.dart` |
+| F5 | A hold's text is read as a number of seconds by one rule, in two places a test holds equal | `SessionBudget.timedItemSeconds`, `parseTimedDurationSecs` |
+| F7 | The number of sets is the plan's: every exercise starts at three, an easy week and a Red day have fewer | `SessionBudget.baseSets`, rule `session_set_budget` |
 | F6 | A slot re-opened from a chat log hands its planned number of sets to the exercise that replaces it | `train_provider.dart` `swapExercise` |
 
 ## 3. The change
 
-1. **`SwapService.sameMeasure(a, b)`**: are both counted in reps, or both in seconds, minutes, metres? A press and a push-up are; a plank and a push-up are not.
-2. **The same measure: nothing changes.** The slot keeps its sets and reps, which are the plan's and not the exercise's.
-3. **Another measure: sets and reps both come from the new exercise** (`SwapService.ownPrescription`), because they are one prescription. In a running workout its rest comes with it, and the planned weight goes. A hold is a bare number of seconds, as the card reads it. An own exercise without numbers gets plain ones: 3 x 8-12, 3 x 30 seconds, 20 minutes once, 3 x 40 m.
-4. **A new exercise made from inside a swap** takes the seconds the user has just typed.
-5. **A re-opened slot** hands its number of sets over only for the same measure.
+1. **`SwapService.sameMeasure(a, b)`**: does a planned "10" mean the same for both? Yes when both are counted in reps, in seconds, or in minutes. Never for a distance: 40 m of a carry are not 40 m on a treadmill.
+2. **The same measure: nothing changes.** The slot keeps its sets and reps.
+3. **Another measure: the reps come from the new exercise, the sets stay the plan's** (`SwapService.ownPrescription`). In a running workout the rest comes with it, and the planned weight goes. **A run is one set** (minutes, or kilometres), whatever the slot had; and what follows a run takes its own number of sets, else three. A hold is a bare number of seconds, as the card reads it. An own exercise without reps gets plain ones: 8-12, 30 seconds, 20 minutes, 40 m. A rest of 0 stands.
+4. **A new exercise made from inside a swap** goes through the same function (`createdInSlotOf`): the sets and reps of the form, which the user has just seen; the slot's for what the form left out, only for the same measure.
+5. **A re-opened slot** hands its number of sets over, but not to a run.
+6. **Planned against done** (the offer of a shorter workout): four sets of a press swapped for one run are not three left open.
+
+**The slot's type** is the stored row's own (its numbers were written for it), and only without one the exercise's. In a session a row without a type is shown, and so judged, as a weight row.
 
 **Weighed and not taken**
 
@@ -31,9 +35,9 @@ A plank of 45 seconds, swapped for a push-up, becomes 45 push-ups. Ten push-ups,
 |---|---|
 | Always take the new exercise's own numbers | The plan's sets and reps are the phase's (5 x 5 in a strength phase); a swap of the same kind must not undo it |
 | Convert (45 seconds is about 15 push-ups) | No published rule says so, and the number would look measured |
-| Keep the slot's sets | Four treadmill runs |
+| The new exercise's own sets too (the first version) | An easy week with two sets would get four; the plan's own numbers are the reason for point 2 |
 
-**What this does not do.** Days swapped before stay as they are. The UNDO of a swap gives back exactly what stood there. A swap the plan generator makes itself is not touched.
+**What this does not do.** Days swapped before stay as they are. The UNDO after a new exercise (the only one a swap has) puts the old row back as it was. A swap the plan generator makes itself is not touched. The coach's card names the two exercises and no numbers, as before.
 
 ## 4. Who sees what
 
@@ -41,4 +45,4 @@ From day 1, free and PRO: whoever swaps in a running workout. Whoever asks the c
 
 ## 5. Tests
 
-`test/contracts/swap_brings_its_own_numbers_behavioral_test.dart`: from the swap to the stored day, with the real library; the same measure keeps the slot; a row without a type or without numbers; every library exercise's own numbers; own exercises; the running workout; the re-opened slot. Breaks: in the diagnose doc.
+`test/contracts/swap_brings_its_own_numbers_behavioral_test.dart`: from the swap to the stored day, with the real library; the same measure keeps the slot; a row without a type or without numbers; every library exercise's own numbers; own exercises; the running workout; the new exercise; the re-opened slot. `test/train/session_length_test.dart`: planned against done. Breaks: in the diagnose doc.

@@ -8007,3 +8007,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) An app that is killed between the server's answer and the clearing of the phone, and a second phone of the same account, keep a session of a user who no longer exists: `user_not_found` is understood in the delete screen only.
 - **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch. (2) Understand `user_not_found` where the app refreshes its token: clear the device and sign out.
 - **Tier**: L (auth, a cron job)
+
+## OI-766 — Seven exercises of the library have a text that does not fit their type
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, by reading all 872 rows of `assets/data/exercise_library.json`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `swap-by-type`
+- **Found**: the first plan review of `docs/plans/swap-by-type.md` (P3-4)
+- **What happens**: six holds have a text in reps or metres, and it is read as seconds: Dead Bug "8-10 each" is a hold of 9 seconds, Cat-Cow "10-15 reps" one of 12, World's Greatest Stretch, Ankle Circles, and Bear Crawl and Crab Walk with "20 meters". Mountain Climber is counted in reps and says "30 sec".
+- **Fix, to be planned**: each row's type or its text, one by one (what a person counts there), as a reviewed library change with the seed version raised. Logs already stored keep their type.
+- **Tier**: L (library data, seed version)

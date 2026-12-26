@@ -138,34 +138,50 @@ class SwapService {
     return null;
   }
 
-  /// Whether a set of [a] and a set of [b] are counted in the same thing: reps,
-  /// seconds, minutes or metres (OI-762). Only then does a planned "10" mean the
-  /// same after a swap. A null type is a weight row, as everywhere.
-  static bool sameMeasure(String? a, String? b) => _measure(a) == _measure(b);
+  /// Whether a planned "10" of [a] means the same for [b] (OI-762): both are
+  /// counted in reps, or both in seconds, or both in minutes. Never for a
+  /// distance: 40 m of a carry are not 40 m on a treadmill. A null type is a
+  /// weight row, as everywhere.
+  static bool sameMeasure(String? a, String? b) =>
+      a != 'distance' && _measure(a) == _measure(b);
 
   static String _measure(String? type) =>
       type == 'timed' || type == 'cardio' || type == 'distance' ? type! : 'reps';
 
-  /// What [row], an exercise of [type], asks for by itself: for a slot whose
-  /// numbers were another measure's (45 seconds of a plank are not 45
-  /// push-ups, four sets of a press not four runs). A hold is a bare number of
-  /// seconds, as Train's card reads it.
+  /// The numbers of [row], an exercise of [type], in a slot of [slotSets] sets
+  /// that held an exercise of [slotType] counted in something else (45 seconds
+  /// of a plank are not 45 push-ups). Reps and rest are the exercise's own; the
+  /// sets stay the plan's (a week or a day that asks for fewer still does), but
+  /// a run is one (a walk of 2 km too), and the one of a run is no plan for a
+  /// press. A hold is a
+  /// bare number of seconds, as Train's card reads it.
   static ({int sets, String reps, int restSeconds}) ownPrescription(
-      Map<dynamic, dynamic> row, String type) {
-    int? whole(Object? v) => v is num && v.isFinite && v > 0 ? v.toInt() : null;
+      Map<dynamic, dynamic> row, String type,
+      {required String? slotType, required Object? slotSets}) {
+    int? whole(Object? v, {int min = 1}) =>
+        v is num && v.isFinite && v >= min ? v.toInt() : null;
     final text = '${row['default_reps'] ?? ''}'.trim();
     final seconds = whole(row['default_duration_secs']) ??
         whole(row['default_duration_seconds']);
+    final planned = whole(int.tryParse('$slotSets'));
+    final toRun = type == 'cardio' ||
+        type == 'distance' && RegExp(r'\bkm\b').hasMatch(text);
+    final fromRun =
+        slotType == 'cardio' || slotType == 'distance' && planned == 1;
     return (
-      sets: whole(row['default_sets']) ?? (type == 'cardio' ? 1 : 3),
+      sets: toRun
+          ? 1
+          : (fromRun ? null : planned) ??
+              whole(row['default_sets']) ??
+              3,
       reps: switch (type) {
         'timed' => '${SessionBudget.timedItemSeconds(row)}',
         'cardio' when text.isEmpty =>
-          '${seconds == null ? 20 : (seconds / 60).ceil()}',
+          '${seconds == null ? 20 : (seconds / 60).ceil()} min',
         'distance' when text.isEmpty => '40 m',
         _ => text.isEmpty ? '8-12' : text,
       },
-      restSeconds: whole(row['default_rest_secs']) ?? 60,
+      restSeconds: whole(row['default_rest_secs'], min: 0) ?? 60,
     );
   }
 
@@ -868,12 +884,13 @@ class SwapService {
             // Timed replacing timed: the slot's own rest still describes this kind of row.
             : (original['rest_seconds'] ?? newLib['default_rest_secs'] ?? 60));
     // OI-762: the slot's numbers stay only while they count the same thing.
-    final keepsNumbers = sameMeasure(
-        (original['logging_type'] as String?) ??
-            WorkoutWriteService.loggingTypeOf(
-                exerciseRowName(original) ?? fromExerciseId),
-        resolvedLoggingType);
-    final own = ownPrescription(newLib, resolvedLoggingType);
+    // The row's own type first: its numbers were written for it.
+    final slotType = (original['logging_type'] as String?) ??
+        WorkoutWriteService.loggingTypeOf(
+            exerciseRowName(original) ?? fromExerciseId);
+    final keepsNumbers = sameMeasure(slotType, resolvedLoggingType);
+    final own = ownPrescription(newLib, resolvedLoggingType,
+        slotType: slotType, slotSets: original['sets']);
     final replacement = <String, dynamic>{
       'exercise_id': (newLib['id'] as String?) ?? toExerciseId,
       'exercise_name': (newLib['name'] as String?) ?? toExerciseId,
