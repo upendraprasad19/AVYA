@@ -9146,3 +9146,26 @@ Found by the M2b Part B Chrome check (360 dp, real fonts, the real card and exer
 - **Fix**: one count for the field and the rule, on both sides (`custom_exercise_rules.dart`, `_shared/custom_name_rules.ts`, their fixture): the characters a person sees, with a bound on the units far above it. Check the cloud columns first: they are `text`.
 - **Tier**: L (the server's port belongs to the coach's function)
 - **Outcome**: closed 2026-12-26 on branch `names-counted-as-seen` (diagnose `5ad756`, plan `docs/plans/names-counted-as-seen.md`): field and rule count alike on the phone, the server's port counts the same, 600 units at most. The coach has it after the next deploy of `ai-proxy`.
+
+## OI-398 — rolling-context re-embeds the same coach interaction on several nights (no dedupe on original_interaction_id; 31 repeats in the week of 10-12)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26, live: see the outcome. Before that 2026-12-24, live and read only: 1,527 archived memories hold 187 different texts; 60 of the 187 also stand there from the live turn (`ai-proxy`)
+- **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
+- **Outcome**: closed 2026-12-26. The old copies are gone: on the founder's go 1,405 exact copies (same user, same text) were deleted, 251 different entries stay, no copy is left. They belonged to two test accounts. The job itself was tried live on `rolling-context` v35 with 16 throwaway accounts, two rounds: each archived message stands in the memory once.
+
+`rolling-context` re-embeds the same `ai_coach_interactions` row on several nights: no dedupe on `original_interaction_id` (31 repeats in the week of 10-12, found during OI-390). Catastrophic-tier Edge Function; not OI-390's class.
+
+## OI-757 — ai-proxy looks a repeated message up by its whole text in the request's address: from some 2,000 Hindi letters up the look-up can be refused and a double send is answered twice
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-26: the code read, and the live interface asked with seven addresses of growing length (read only): 17,000 characters are taken, 33,000 are refused with 400
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `long-chat-found-again`
+- **Found**: while OI-755 was built (`docs/plans/long-chat-found-again.md`)
+- **What happens**: before a chat turn runs, `ai-proxy/index.ts` asks for a row of the same words in the last 75 seconds (`.eq("user_message", message)`), so that a message sent twice is answered once. The text travels in the address of that request. A Hindi letter takes nine characters there, so a message of some 2,000 to 3,500 letters or more is refused, the error is not looked at, and the message counts as new: both sends run and both count against the day's messages.
+- **Who is hit**: a very long message in Hindi or another non-Latin script, sent twice within 75 seconds. Texts in Latin letters fit (5,000 characters at most).
+- **Fix**: as on the phone (`_coachRowsByText`): over 500 characters ask for the beginning with `like` and compare the whole in the function; look at the error. With a Deno test. Needs a deploy of `ai-proxy`: put it into the next one.
+- **Tier**: L (Edge Function)
+- **Outcome**: closed 2026-12-26 on branch `names-counted-as-seen` (diagnose `c757d4`, plan `docs/plans/names-counted-as-seen.md` part B): a long text is asked for by its beginning and compared whole in the function (`_shared/chat_dedup.ts`). Live with the next deploy of `ai-proxy`.

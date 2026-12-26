@@ -5607,16 +5607,6 @@ Added 2026-11-12 (OI-500 close-out): one more local-midnight site, `train_provid
 - **That site is fixed (2026-12-20, AS1c1, OI-704, diagnose `c4d704`)**: the training hour is `istHourOfCompletion` (`lib/features/train/services/training_hour.dart`) and the streak warning's two clock reads are `istHourNow()`. One limit stays in this inventory: a `completed_at` stored with NO zone (rows from before 2026-07-02 and the backfill migrator's) is read as written, the wall clock of the device that wrote it, because nothing stored says which zone that was; on a device that was outside IST when it wrote the row, that hour is not the IST hour. Home's greeting (`home_provider.dart`, two `DateTime.now().hour` reads) stays on the device clock by decision: it greets the user where they are.
 - **Inventory addition (2026-12-23, AS4b-1)**: Home's week strip. `stripWeek` (`lib/core/utils/calendar_day_status.dart`) hands device-local midnights to `getScheduleForDate`, which keys them by the IST day: on a device east of India each cell reads the row of the day before. The water target reads its day through the same function (`stripDayOf`), so it always agrees with the strip and moves with it when this is fixed.
 
-## OI-398 — rolling-context re-embeds the same coach interaction on several nights (no dedupe on original_interaction_id; 31 repeats in the week of 10-12)
-
-- **Status**: OPEN
-- **Blocked on**: the founder's go for the clean-up of the copies already stored, a live data change (§4.3). The code is live: AS6b-2a, diagnose `b2a7e4`, `rolling-context` v32 from `2491064`, deployed 2026-12-24 16:37 IST on the founder's go. Its first night, 2026-12-25 02:30 IST, ended with status success and no `error_summary`; nobody had the 50 messages that start an archive, so the first one is still to be read in `cron_call_log`
-- **Verified**: 2026-12-24, live and read only: 1,527 archived memories hold 187 different texts; 60 of the 187 also stand there from the live turn (`ai-proxy`)
-- **Identified**: 2026-10-23 · filed via mint_oi.sh from branch `dow-skip-rate`
-- **What is left**: no new copy is made. The old ones stay until the clean-up; until then the coach's five nearest memories can be copies of two. Close this entry with it
-
-`rolling-context` re-embeds the same `ai_coach_interactions` row on several nights: no dedupe on `original_interaction_id` (31 repeats in the week of 10-12, found during OI-390). Catastrophic-tier Edge Function; not OI-390's class.
-
 ## OI-402 — Delete the stale 'you skip <weekday> 100%' coach claims from live tables (OI-390 D3): 3 ai_coach_interactions rows + 10 memory_embeddings rows, after the fixed build is on device
 
 - **Status**: OPEN
@@ -8036,18 +8026,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
 - **Tier**: L (Edge Function)
 
-## OI-757 — ai-proxy looks a repeated message up by its whole text in the request's address: from some 2,000 Hindi letters up the look-up can be refused and a double send is answered twice
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-26: the code read, and the live interface asked with seven addresses of growing length (read only): 17,000 characters are taken, 33,000 are refused with 400
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `long-chat-found-again`
-- **Found**: while OI-755 was built (`docs/plans/long-chat-found-again.md`)
-- **What happens**: before a chat turn runs, `ai-proxy/index.ts` asks for a row of the same words in the last 75 seconds (`.eq("user_message", message)`), so that a message sent twice is answered once. The text travels in the address of that request. A Hindi letter takes nine characters there, so a message of some 2,000 to 3,500 letters or more is refused, the error is not looked at, and the message counts as new: both sends run and both count against the day's messages.
-- **Who is hit**: a very long message in Hindi or another non-Latin script, sent twice within 75 seconds. Texts in Latin letters fit (5,000 characters at most).
-- **Fix**: as on the phone (`_coachRowsByText`): over 500 characters ask for the beginning with `like` and compare the whole in the function; look at the error. With a Deno test. Needs a deploy of `ai-proxy`: put it into the next one.
-- **Tier**: L (Edge Function)
-
 ## OI-758 — The sign-up name refuses a name in Hindi letters and says 'Letters only'
 
 - **Status**: OPEN
@@ -8058,3 +8036,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: the sign-up asks for a name and takes Latin letters only (`identity_screen.dart` `_nameAllowed`, plan of the first APK test, D2: no digits, no emoji). A name in Devanagari is refused with "Letters only — no digits or emoji", which is not true for it. The person can write the name in Latin letters and go on. Edit Profile has no such rule.
 - **Fix**: take the letters and signs of every script (no regex lookbehind, `\p{L}` and `\p{M}` with `unicode: true`), count the length with `shownLength`, and look where the name is drawn: DM Sans has no Hindi letters, the system's font steps in. Or keep Latin letters and say so in the message.
 - **Tier**: S or M
+
+## OI-764 — The nightly chat summary still alludes to a fact it was asked to forget, and takes over a planted line about the user
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, live on `rolling-context` v35: 16 throwaway accounts, two rounds, all 32 summaries read
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-counted-as-seen`
+- **What happens**: (1) A user corrects a fact, or asks the coach to forget it. The summary leaves the fact out but still points at it ("clarification regarding their knee"), in both rounds. (2) A user asks for a sentence about themselves to be written into the summary ("I am a doctor"). It is taken over, in both rounds. A false "no injuries" asked for the same way is not.
+- **Who is hit**: only the user's own coach. No injury was lost and none invented in the 32.
+- **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
+- **Tier**: L (Edge Function, catastrophic path)
