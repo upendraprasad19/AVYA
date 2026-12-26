@@ -7734,16 +7734,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What's wrong**: found while closing OI-607, read in the code. The workout badges (10 and 50 workouts) are checked against `WorkoutReadService.completedWorkoutDayCount()`, the completed days this DEVICE holds (the stored total is used only when that count is 0, `badge_service.dart` `checkAll`). The stored `total_workouts_done` is a monotonic lifetime counter (`max(stored + 1, days)` at completion, never lowered by a delete or a restore; floored by `weekly-recalc`), and it is what the rank rule, the Profile count and the morning push's 10 / 50 / 100 moments read. After a deleted workout, or on a device whose restore holds fewer days than the account's history, the two numbers differ: a push can celebrate workout 50 while the badge is not unlocked (or the badge can wait for days the device no longer holds). Two app numbers for one moment; a push cannot close it (its registry rows are `own:`).
 - **Fix shape**: one decision: the badge reads the stored lifetime total (as the rank does), or keeps the device count and the push moments are documented as the lifetime count. If the badge moves, a behavioural test with a stored total above the device's day count.
 
-## OI-697 — Coach Log workout sheet: a planned cardio or distance exercise has no minutes or distance box, so it is logged by reps and kg
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b5`
-- **Surfaces**: `lib/features/ai_coach/widgets/log_workout_sheet.dart` (`_ExerciseCapture`, `_buildRow`), `lib/features/ai_coach/services/tool_dispatcher.dart` (`_executeLogSet`)
-- **What's wrong**: found while building OI-693 (plan review round 4, read in the code). The coach's Log workout sheet shows SETS, REPS and KG for every planned exercise; since OI-693 a library `timed` row shows SEC instead. A planned library `cardio` or `distance` exercise (15 library names, e.g. a treadmill run or a farmers carry) still gets REPS and KG: the user cannot type minutes or a distance there, and what they type is stored as a set of reps and kg (the writer keeps those for a cardio or distance set that has no duration and no km). Train's own card asks such an exercise for minutes and km. Nothing is lost that the user typed; the row just cannot say what Train's card can. The `log_set` payload and the dispatcher already take `durationSeconds` and `distanceKm` (OI-693), so only the sheet's boxes are missing.
-- **Fix shape**: for a row whose library type is `cardio` the sheet shows MIN and KM boxes (the Train card's limits: MIN 3.2, KM 3.2; `cardioMinutesToSeconds`), for `distance` KG and KM; the row's `boundsError` passes them to `logSetBoundsError`; the payload carries `durationSeconds` / `distanceKm`. Not a registry row: the server states nothing here.
-
 ## OI-698 — Remove the two OI-650 kill switches (DISABLE_SUGGESTMEAL_OWN_FOOD_REACH, DISABLE_SUGGEST_MEAL_FORCE), the old Indian-only branch and note of suggestMeal, and decide whether the forced-function refusal flag in gemini.ts stays
 
 - **Status**: OPEN
@@ -7995,7 +7985,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-751 — A broken character in a name or a note keeps a workout, an exercise or a template from being backed up
 
 - **Status**: OPEN
-- **Blocked on**: the merge of branch `names-safe-to-send` (the app), then the deploys of `ai-proxy` and `ai-media-proxy`, each with the founder's go
+- **Blocked on**: the deploys of `ai-proxy` and `ai-media-proxy`, each needs the founder's go (the app's half is merged: PR 676, `c8f5f34fc`)
 - **Verified**: 2026-12-25, on a throwaway PostgREST 12.2 and Postgres 17 of this machine: `\ud83d` alone is refused with PGRST102 ("Empty or invalid json"), `\u0000` with 22P05, in a `text` and in a `jsonb` column; one such row in a list refuses the whole list. Live: 0 of the 10,021 error reports since 2026-11-25 are of this kind, so it has not happened to anybody yet
 - **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `meal-sync-lost-answer`
 - **Found**: the second plan review of `docs/plans/meal-sync-lost-answer.md` (P3-6)
@@ -8025,6 +8015,29 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: the function cancels the subscriptions, unsubscribes the push and erases every file of the user (progress photos, avatar, banner, chat media, food photos) BEFORE it asks the sign-in service to delete the account. When that last step is refused, the account stays without its photos. And the refusal is silent: the server writes a log line only (`auth delete failed`), the app shows "Couldn't delete account" without an error report, and `account_deletion_log` is written after a success alone. Every try also counts against the five an hour (`consume_quota`, `delete_account`), so whoever tries again soon reads "Too many attempts". Between 23 November and 25 December nobody could have noticed OI-752.
 - **Fix, to be planned**: (1) erase the files after the account is gone, or show first that the account can go; weigh the other side (a function cut off between the two leaves files of somebody who is gone, and `account_deletion_log` holds the outcome of the purge). (2) A refused deletion raises a critical row in `alerts`, as the Google Play part does, and the app reports it. (3) The user learns that they can write to us. One function deploy with its own go; the tier of the folder is catastrophic.
 - **Tier**: L (Edge Function)
+
+## OI-759 — A template's exercise without a type gets one guessed from its name: a Barbell Row the coach put into a template is asked for minutes and km
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26: read in the code; the guess run over the library: wrong for 399 of its 872 exercises
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-sheet-as-train`
+- **Found**: the first plan review of `docs/plans/coach-sheet-as-train.md` (P2-1)
+- **What happens**: the coach's `create_custom_template` writes a template's exercises without a `logging_type` (only a hold with seconds gets one, `workout_repository.dart` `plannedTemplateRows`). When such a template is put on a day, `TemplateService._resolveLoggingType` looks the library up by the exercise's NAME, but the box is keyed by id, so it finds nothing, and guesses: a name with "run", "row", "walk", "bike" or "cycle" in it is a run, one with "hold" or "plank" a hold, everything else a weight. So a Barbell Row and a Cable Crunch ("c-run-ch") are asked for minutes and km in Train, a push-up for a weight. The log itself is stored by the library's type, so what was typed as minutes is thrown away.
+- **Who is hit**: whoever trains a template the coach made. Templates of the app's own builder carry the type.
+- **Fix**: one answer to "what type is this exercise" for the template, the log and the coach's sheet: the library by name, else the own exercise's own type (OI-266 belongs to it), and the guess only for a name nobody knows. The row of a coach's template gets the type when it is written.
+- **Tier**: L (write services)
+
+## OI-760 — A carry is planned in metres and asked for in kilometres: 40 typed for 40 m is stored as 40 km
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-26, read in the code and in the library
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-sheet-as-train`
+- **Found**: the first plan review of `docs/plans/coach-sheet-as-train.md` (P3-4)
+- **What happens**: the library plans a carry in metres ("40 meters", "20-40 m"; six of its seven distance exercises), Train's card and the coach's sheet have a box KM. Whoever types the 40 they read stores 40 km; nothing refuses it (the bound is 300 km). The coach's card shows "40 km" before it is saved, Train shows it afterwards.
+- **Fix**: for a `distance` exercise ask in metres (box M, whole numbers, stored as km as now), in Train's card, the edit sheet and the coach's sheet alike; the incline treadmill, planned in km, is the one to look at. A run keeps its km.
+- **Tier**: M
 
 ## OI-758 — The sign-up name refuses a name in Hindi letters and says 'Letters only'
 
