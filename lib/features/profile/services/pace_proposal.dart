@@ -34,6 +34,11 @@ const Map<String, String> kSlowerPace = {
 /// week.
 const double kDeficitSharePerWeek = 0.0025;
 
+/// A target that moved this much was moved by an answer of the user: a step of
+/// the pace is 120 kcal and more, and what the weight itself moves in four weeks
+/// is less.
+const int kPaceMovedKcal = 100;
+
 /// One lift falls for its own reasons.
 const int kFallenLiftsMin = 2;
 

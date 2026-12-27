@@ -244,7 +244,7 @@ Flag: server constants (October L3.9); the app's `enable_progress_review` went w
 October L4-flip and L4-server, unchanged; OI-430 closes with it. Requires: `enable_progress_review` flipped (the client flip rides with it, as in October).
 
 ### AS8 — Cross-domain rules
-New catalogue entries, each with its own evidence bar, once the loops have outcome data. First candidates: a deficit with falling strength moves the correction toward 0; a high-step day raises the water target. Requires: the calorie cards (on) and the AS5 flags its rules read.
+New catalogue entries, each with its own evidence bar, once the loops have outcome data. First candidates: a deficit with falling strength offers a slower pace (built as N7, `docs/plans/slower-pace-card.md`; the correction stays what the logs say); a high-step day raises the water target. Requires: the calorie cards (on) and the AS5 flags its rules read.
 
 ---
 

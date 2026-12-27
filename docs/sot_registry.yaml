@@ -6705,6 +6705,11 @@ concepts:
         method: TargetHistoryService.read / parse / targetFor
         semantic: historical-series
         fields_read: [from, calories, protein, carbs, fat, strategy, at_ms]
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: paceCandidateProvider (movedAfter, 28 days; AS8b)
+        semantic: gate
+        fields_read: [from, calories]
       - file: lib/features/nutrition/repositories/nutrition_repository.dart
         line_range: 1-9999
         method: loadHistoryInputs

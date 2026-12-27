@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/target_history_service.dart';
 import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -141,7 +142,11 @@ final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
     }
     if (p == null) return _askToLog(ref, burn);
     // Nobody is asked to eat less while their lifts fall (AS8b).
-    if (p.lower && ref.watch(fallenLiftsProvider) != null) return null;
+    // Nor while the log could not be read for it.
+    if (p.lower) {
+      final lifts = ref.watch(fallenLiftsProvider);
+      if (!lifts.read || lifts.fell != null) return null;
+    }
     return _calories(p, burn, today,
         pro: ref.watch(cardRightsProvider).pro,
         halfOnly: lastAnswerTo(p.code, decisions)?.kind ==
@@ -154,18 +159,24 @@ final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
   }
 });
 
-/// The lifts that fell, when they are most of those the log can judge (AS8b).
-/// It follows the calendar week, as every workout write makes a new one.
-final fallenLiftsProvider = Provider.autoDispose<({int fell, int of})?>((ref) {
-  if (!ownLogsAreBack(ref)) return null;
+/// `fell`: the lifts that fell, when they are most of those the log can judge
+/// (AS8b). `read` is false when the log is not back or could not be read: that
+/// is no answer, and each reader takes its own safe side. It follows the
+/// calendar week, as every workout write makes a new one.
+final fallenLiftsProvider = Provider.autoDispose<
+    ({bool read, ({int fell, int of})? fell})>((ref) {
+  if (!ownLogsAreBack(ref)) return (read: false, fell: null);
   ref.watch(calendarWeekProvider);
   try {
-    return liftsFell(
-        liftsProgress(HiveService.instance.workoutBox, istTodayStr()).values);
+    return (
+      read: true,
+      fell: liftsFell(
+          liftsProgress(HiveService.instance.workoutBox, istTodayStr()).values),
+    );
   } catch (e, st) {
     debugPrint('[fallenLiftsProvider] $e');
     unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'fallen_lifts'));
-    return null;
+    return (read: false, fell: null);
   }
 });
 
@@ -173,10 +184,21 @@ final fallenLiftsProvider = Provider.autoDispose<({int fell, int of})?>((ref) {
 /// docs/plans/slower-pace-card.md).
 final paceCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
   if (!_mayAsk(ref, ProposalCode.n7)) return null;
+  // The day ends the rest.
+  ref.watch(calendarWeekProvider
+      .select((w) => w.where((d) => d.isToday).firstOrNull?.date));
   final decisions = ref.watch(proposalDecisionsProvider);
   final profile = ref.watch(userProfileProvider);
   try {
-    if (calorieCardRests(ProposalCode.n7, decisions, istTodayStr())) return null;
+    final today = istTodayStr();
+    if (calorieCardRests(ProposalCode.n7, decisions, today)) return null;
+    // A change by hand, in Edit Profile, needs the same time to show.
+    if (TargetHistoryService.movedAfter(
+        DaySwapRules.addDays(today, -returnDaysOf(ProposalCode.n7)),
+        TargetHistoryService.read(),
+        kcal: kPaceMovedKcal)) {
+      return null;
+    }
     final trend = ref.watch(goalForecastProvider.select((v) => v?.trend));
     if (trend == null) return null;
     final p = paceProposalOf(
@@ -187,7 +209,7 @@ final paceCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
           HiveService.instance.configBox.get('disable_bodyfat_calc') == true,
     );
     // The lifts last: they cost a walk over the logged workouts.
-    final lifts = p == null ? null : ref.watch(fallenLiftsProvider);
+    final lifts = p == null ? null : ref.watch(fallenLiftsProvider).fell;
     if (p == null || lifts == null) return null;
     return Proposal(
       code: ProposalCode.n7,

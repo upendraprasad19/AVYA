@@ -113,9 +113,10 @@ class ProposalCards extends ConsumerWidget {
                   // A no changes nothing and is never gated.
                   if (kind != ProposalDecisionKind.accepted) return record();
                   FutureOr<bool> accept() => switch (code) {
-                        ProposalCode.n2 || ProposalCode.n5 =>
-                          _setCalories(context, p, payload, record),
-                        ProposalCode.n7 => _slowDown(context, p, record),
+                        ProposalCode.n2 || ProposalCode.n5 => _oneTarget(
+                            () => _setCalories(context, p, payload, record)),
+                        ProposalCode.n7 =>
+                          _oneTarget(() => _slowDown(context, p, record)),
                         ProposalCode.n6 => _recordAndSay(
                             context, record, ProposalCopy.n6Done),
                         ProposalCode.t1 => _moveDays(context, p, record),
@@ -248,12 +249,29 @@ Future<bool> _setUsualTime(
   return done;
 }
 
+bool _targetMoving = false;
+
+/// Two cards may ask for another target at once, and the answer to one rests
+/// the other: a tap on the second while the first is being stored does nothing.
+Future<bool> _oneTarget(Future<bool> Function() change) async {
+  if (_targetMoving) return false;
+  _targetMoving = true;
+  try {
+    return await change();
+  } finally {
+    _targetMoving = false;
+  }
+}
+
 /// N7: the slower pace and the targets it gives, worked out again on the stored
-/// profile. Nothing happens when the pace is another one by now.
+/// profile. Nothing happens, and that is said, when the pace is another one by
+/// now.
 Future<bool> _slowDown(
     BuildContext context, Proposal p, bool Function() record) async {
   final container = ProviderScope.containerOf(context, listen: false);
+  final owner = HiveUserSession.currentOwnerFullId;
   PaceProposal? step;
+  var changed = false;
   final done = await _changeProfile(context, p, record, change: (profile) {
     final now = slowerPace(profile,
         now: nowWall(),
@@ -262,13 +280,23 @@ Future<bool> _slowDown(
     if (now == null ||
         now.from != p.payload[kWasPaceKey] ||
         now.to != p.payload[kProposalValueKey]) {
+      changed = true;
       return null;
     }
     step = now;
     return now.patch;
   }, notSaved: ProposalCopy.n7NotSaved);
+  if (changed && context.mounted) {
+    showProposalLine(context, ProposalCopy.calorieChanged);
+  }
+  // Stored, though its record may not have followed: the screens and the user
+  // are told all the same, and the target's history rests the card.
   final set = step;
-  if (!done || set == null) return done;
+  if (set == null ||
+      HiveUserSession.currentOwnerFullId != owner ||
+      container.read(userProfileProvider)[kPaceKey] != set.to) {
+    return done;
+  }
   invalidateProfileDerivedSurfaces(container.invalidate, source: 'slower_pace');
   if (context.mounted) {
     showProposalLine(
