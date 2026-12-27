@@ -1,3 +1,4 @@
+// Trial of docs/plans/strict-tier-part2.md section 5. This branch is closed without a merge.
 /**
  * verify-payment — client-initiated payment verification after Razorpay checkout.
  *
