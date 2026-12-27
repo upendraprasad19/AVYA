@@ -130,10 +130,10 @@ class OpenDayRecorder {
       }
       final entry = record.pending[day]!;
       try {
-        // Bound to this account: a switch between here and the send must not
-        // put this day under the next one.
+        // Bound to this account: null once the session is somebody else's, and
+        // the header keeps a later switch from moving the day to them.
         final bearer = await SyncService.instance.ownerBearerFor(uid);
-        if (bearer == null || _liveUid() != uid) return;
+        if (bearer == null) return;
         final reply = await SupabaseService.instance.client
             .rpc('record_open_day', params: {
           'p_opened_on': day,
