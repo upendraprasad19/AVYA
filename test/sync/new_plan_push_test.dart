@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -97,7 +98,7 @@ void main() {
 
   tearDown(() async {
     OnboardingNotifier.planSendTimeout = const Duration(seconds: 20);
-    SyncService.debugPlanPushOverride = null;
+    SyncService.pausedForSimulation = false;
     RestoreHealth.instance.ownerChanged(null, liveUid: null);
     // The background catch-up of the last test goes on for a moment.
     await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -190,28 +191,44 @@ void main() {
       await held.arrived;
       await signIn(_otherUserId);
       await HiveUserSession.openForUser(_otherUserId);
-      // The second account has a plan of its own: only the guard stops it.
+      // The second account has a plan and an owed upsert of its own.
       await seedPlan();
+      await MigratedKey.write('pending_onboarding_sync', true);
       held.release();
       await settle();
       await settle();
       expect(planWrites(), isEmpty);
       expect(weekWrites(), isEmpty);
+      expect(MigratedKey.read<bool>('pending_onboarding_sync'), isTrue,
+          reason: 'the first account\'s upsert says nothing about this one');
     });
 
-    test('a send that throws does not stop the reload', () async {
-      SyncService.debugPlanPushOverride = () async => throw StateError('stub');
+    test('the cloud already has a plan: onboarding does not overwrite it', () async {
+      h.server.pagedTables['user_workout_plan'] = [
+        {'user_id': kTestUserId}
+      ];
       await finishOnboarding();
       await until(() => reloads.isNotEmpty);
+      await settle();
+      expect(planReads(), greaterThan(0));
+      expect(planWrites(), isEmpty);
+    });
+
+    test('a send that fails does not stop the reload', () async {
+      h.server.readReplies['user_workout_plan'] =
+          StubReadReply(500, {'code': 'XX000', 'message': 'stub'});
+      await finishOnboarding();
+      await until(() => reloads.isNotEmpty);
+      expect(planWrites(), isEmpty);
     });
 
     test('a send that hangs holds the reload no longer than its limit', () async {
-      final never = Completer<void>();
-      SyncService.debugPlanPushOverride = () => never.future;
+      final held = h.server.hold('user_workout_plan', method: 'GET');
       OnboardingNotifier.planSendTimeout = const Duration(milliseconds: 100);
       await finishOnboarding();
+      await held.arrived;
       await until(() => reloads.isNotEmpty, limit: const Duration(seconds: 5));
-      never.complete();
+      held.release();
     });
 
     test('switch on: no plan row is sent and the reload still runs', () async {
@@ -286,6 +303,54 @@ void main() {
       expect(weekWrites(), isEmpty);
     });
 
+    test('signed in as another account while the read is out, the boxes not yet swapped: '
+        'nothing is touched', () async {
+      await seedPlan();
+      final wb = HiveService.instance.workoutBox;
+      await wb.put(SyncSkipDomain.planRow.indexKey, {'row': 'mark'});
+      final held = h.server.hold('user_workout_plan', method: 'GET');
+      final run = backstop();
+      await held.arrived;
+      await signIn(_otherUserId);
+      debugAuthUidResolverForTests = () => kTestUserId;
+      held.release();
+      await run;
+      expect(wb.get(SyncSkipDomain.planRow.indexKey), {'row': 'mark'});
+      expect(planWrites(), isEmpty);
+    });
+
+    test('a sent plan is recorded, a failed read too', () async {
+      final events = <String>[];
+      ErrorTelemetry.debugOnLogEventForTests = (op, {message}) => events.add(op);
+      addTearDown(() => ErrorTelemetry.debugOnLogEventForTests = null);
+      await seedPlan();
+      h.server.readReplies['user_workout_plan'] =
+          StubReadReply(500, {'code': 'XX000', 'message': 'stub'});
+      await backstop();
+      expect(events, contains('plan_row_read_failed'));
+      expect(events, isNot(contains('plan_sent_no_cloud_row')));
+      h.server.readReplies.clear();
+      await backstop();
+      expect(events, contains('plan_sent_no_cloud_row'));
+    });
+
+    test('a session that cannot be refreshed: nothing is asked', () async {
+      await seedPlan();
+      final expired = DateTime.now().subtract(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000;
+      h.server.authTokenResponder = null;
+      try {
+        await client.auth.setInitialSession(jsonEncode(_sessionMap(kTestUserId, expired)));
+      } catch (_) {
+        // The stub refuses the refresh.
+      }
+      HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+      debugAuthUidResolverForTests = () => kTestUserId;
+      h.server.clear();
+      await backstop();
+      expect(planReads(), 0);
+      expect(planWrites(), isEmpty);
+    });
+
     test('the Hive boxes belong to another account: nothing is asked', () async {
       await HiveUserSession.openForUser(_otherUserId);
       debugAuthUidResolverForTests = () => _otherUserId;
@@ -306,6 +371,7 @@ void main() {
           HiveService.instance.workoutBox, ['2026-11-16']),
       'the switch is on': () async =>
           HiveService.instance.configBox.put('disable_new_plan_push', true),
+      'a simulation is running': () async => SyncService.pausedForSimulation = true,
     }.entries) {
       test('$name: no request', () async {
         await seedPlan();

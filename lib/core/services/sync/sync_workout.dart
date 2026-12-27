@@ -3317,21 +3317,14 @@ extension SyncServiceWorkout on SyncService {
     await _syncWorkoutPlan(userId);
   }
 
-  /// The plan of a new account, sent as soon as onboarding put its users row in
-  /// the cloud (diagnose 9b4e27): until then only the daily sweep sent it, which
-  /// a fresh device puts off for 24 hours. [owner] is the account that finished
-  /// onboarding; nothing is sent when another one is signed in by now.
-  Future<void> pushNewPlan(String? owner) async {
-    if (!SyncFlags.newPlanPushEnabled) return;
-    if (owner == null || ownerChangedSince(owner)) return;
-    await pushWorkoutPlanForSyncDomain();
-  }
-
-  /// Launch backstop: a phone that holds a plan the cloud has no row for sends
-  /// it. Asks the cloud only while this phone has no confirmed manifest (a
-  /// manifest is written by a confirmed plan-row push or a restore that got the
-  /// row), and sends only after a read that answered with no row: a failed or
-  /// skipped read must never let a new phone replace a real plan. Never throws.
+  /// Sends this phone's plan when the cloud has no plan row for [userId]
+  /// (diagnose 9b4e27): at the end of onboarding, once the users row is there,
+  /// and at every launch as the backstop. Until then only the daily sweep sent a
+  /// new plan, which a fresh device puts off for 24 hours. Asks the cloud only
+  /// while this phone has no confirmed manifest (a manifest is written by a
+  /// confirmed plan-row push or a restore that got the row), and sends only
+  /// after a read that answered with no row: a failed or skipped read must never
+  /// let a phone replace a real plan. Never throws.
   Future<void> sendPlanIfCloudHasNone(String userId) async {
     var asked = false;
     try {
@@ -3340,7 +3333,7 @@ extension SyncServiceWorkout on SyncService {
           !ownerChangedSince(userId) &&
           HiveUserSession.currentOwnerFullId == userId;
       if (!mine()) return;
-      // The users row is not confirmed yet (the replay just above failed).
+      // The users row is not confirmed yet (the upsert or its replay failed).
       if (MigratedKey.read<bool>('pending_onboarding_sync') == true) return;
       if (!UserRepository.instance.isOnboarded) return;
       final workoutBox = _hive.workoutBox;
@@ -3358,17 +3351,16 @@ extension SyncServiceWorkout on SyncService {
       if (rows.isNotEmpty || !mine()) return;
       // The cloud has no row, so a stored "already sent" mark is wrong.
       await workoutBox.delete(SyncSkipDomain.planRow.indexKey);
-      if (!mine()) return;
       await _syncWorkoutPlan(userId);
       if (mine() && SchedWeekRows.readManifest(workoutBox) != null) {
-        unawaited(ErrorTelemetry.logEvent('plan_backstop_sent'));
+        unawaited(ErrorTelemetry.logEvent('plan_sent_no_cloud_row'));
       }
     } catch (e, st) {
       debugPrint('[SyncService.sendPlanIfCloudHasNone] $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
-          reason: 'sync_plan_backstop'));
+          reason: 'sync_plan_send'));
       if (asked) {
-        unawaited(ErrorTelemetry.logEvent('plan_backstop_read_failed'));
+        unawaited(ErrorTelemetry.logEvent('plan_row_read_failed'));
       }
     }
   }

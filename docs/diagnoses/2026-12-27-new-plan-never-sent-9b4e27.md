@@ -17,7 +17,7 @@ readers:
   - { file: lib/core/services/sync/sync_sched_weeks.dart, method_or_widget: "_restoreScheduleWeeks", line: 44 }
 hive_key_prefix: null
 hive_key_formula: null
-sync_methods: [_syncWorkoutPlan, pushNewPlan, sendPlanIfCloudHasNone]
+sync_methods: [_syncWorkoutPlan, sendPlanIfCloudHasNone]
 restore_methods: [_restoreScheduleWeeks]
 cloud_table: user_workout_plan
 cloud_columns: [user_id, plan, plan_start_date, plan_end_date, weeks]
@@ -28,10 +28,9 @@ recurrence: >
   (sync-storm-first-sweep W3) then took away the sender a new account still had.
 ist_handling: "not touched: no date is built."
 cross_account_guard: >
-  pushNewPlan returns when another account is signed in than the one that finished onboarding. The launch send checks the
-  owner before the read, after it, and at every upsert (the skip index).
+  The send checks the owner (signed in and Hive) before the read, after it, and at every upsert (the skip index).
 provider_invalidations: none.
-telemetry_op_types: plan_backstop_sent, plan_backstop_read_failed.
+telemetry_op_types: plan_sent_no_cloud_row, plan_row_read_failed.
 forbidden_patterns_checked: >
   The plan is not added to the syncWorkoutData fan-out. No push follows a failed or skipped cloud read.
 proposed_fix: >

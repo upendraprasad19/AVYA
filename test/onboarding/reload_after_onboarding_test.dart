@@ -19,7 +19,7 @@ void main() {
     // after ten seconds.
     final landed = RegExp(
             r"await _syncOnboardingToSupabase\(profile\);\s+"
-            r"await MigratedKey\.delete\('pending_onboarding_sync'\);\s+"
+            r"await _clearPendingSync\(owner\);\s+"
             r"(debugPrint\('\[Onboarding\] Retry succeeded'\);\s+)?"
             r'unawaited\(_sendPlanThenReload\(owner\)\);')
         .allMatches(src);
@@ -36,7 +36,11 @@ void main() {
         src,
         contains('  static Future<void> _sendPlanThenReload(String? owner) async {\n'
             '    try {\n'
-            '      await SyncService.instance.pushNewPlan(owner).timeout(planSendTimeout);\n'
+            '      if (owner != null) {\n'
+            '        await SyncService.instance\n'
+            '            .sendPlanIfCloudHasNone(owner)\n'
+            '            .timeout(planSendTimeout);\n'
+            '      }\n'
             '    } catch (e, st) {\n'
             '      unawaited(ErrorTelemetry.recordNonFatal(e, st,\n'
             "          reason: 'onboarding_plan_send'));\n"

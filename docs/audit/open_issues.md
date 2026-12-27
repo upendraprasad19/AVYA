@@ -7907,6 +7907,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Blocked on**: the founder's phone check of the new plan send
 - **Verified**: 2026-12-27, in the code of branch `onboarding-plan-push`
 - **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `onboarding-plan-push`
-- **What happens**: `SyncFlags.newPlanPushEnabled` guards `pushNewPlan` and `sendPlanIfCloudHasNone` (CLAUDE.md §4.6).
+- **What happens**: `SyncFlags.newPlanPushEnabled` guards `sendPlanIfCloudHasNone` (CLAUDE.md §4.6).
 - **Fix**: when a fresh sign-up on a phone shows its `user_workout_plan` row, remove the switch and its two test cases.
 - **Tier**: S

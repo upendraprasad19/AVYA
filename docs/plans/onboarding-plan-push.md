@@ -40,6 +40,12 @@ Branch `onboarding-plan-push`. Execution mode: inline. Tier: L (sync). No migrat
 4. Switch `configBox['disable_new_plan_push']` (`SyncFlags.newPlanPushEnabled`, unreadable = on). On: both new paths
    return at once; `_firstReload` runs as before. Removal gets its own OI.
 
+## Changed after the code review (B-pass)
+Step 1 and the "direct push" of step 2 are gone: onboarding calls `sendPlanIfCloudHasNone(owner)` too, so it reads first.
+A re-onboarding whose overwrite guard failed open would otherwise have replaced the account's cloud weeks at once. The
+second owner check after the index delete is gone (the upsert sinks check). `_clearPendingSync(owner)` no longer clears
+the owed-upsert flag of an account signed in since. Telemetry: `plan_sent_no_cloud_row`, `plan_row_read_failed`.
+
 ## Kept
 24 h sweep postponement; `syncWorkoutData` fan-out; onboarding does not wait on the network.
 
