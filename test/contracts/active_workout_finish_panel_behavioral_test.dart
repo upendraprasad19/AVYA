@@ -217,6 +217,26 @@ void main() {
     expect(finishSeconds(s()), 700);
   });
 
+  test('a chat exercise re-opened, logged, undone and kept: that LOG does not '
+      'count', () {
+    start(ActiveWorkoutData(
+      exercises: [_ex('Bench'), _ex('Row')],
+      setInputValues: _values(2),
+      loggedInChat: {chatLoggedKey('Bench'): _chat('Bench')},
+    ));
+    at(700);
+    n().logSets(1, _all);
+    at(900);
+    expect(n().reopenChatLogged(0, 'Bench'), isTrue);
+    n().logSets(0, {0});
+    expect(finishSeconds(s()), 900);
+    n().unlogSets(0, {0}, exerciseName: 'Bench');
+    expect(n().keepChatLogged(0, 'Bench'), isTrue);
+    at(1500);
+    expect(finishReady(s()), isTrue);
+    expect(finishSeconds(s()), 700);
+  });
+
   test('a LOG that adds nothing does not move the time', () {
     start();
     logBoth();

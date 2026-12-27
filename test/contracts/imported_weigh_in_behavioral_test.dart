@@ -52,6 +52,16 @@ void main() {
   Future<void> manual(int days, double kg) => box.healthBox.put(key(days), row(days, kg));
   Future<void> import(int days, double kg) => ImportedWeighIns.instance.take((kg: kg, measuredAt: ago(days)));
 
+  /// Waits until [n] readings were stored: that is real disk work, and a fixed
+  /// number of event turns was too few on a busy CI machine (PR 703).
+  Future<void> storedReadings(int n) async {
+    final end = DateTime.now().add(const Duration(seconds: 20));
+    while (stored.length < n) {
+      if (DateTime.now().isAfter(end)) fail('stored ${stored.length} of $n readings');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
+
   setUp(() async {
     dir = await setUpHiveForTests();
     HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
@@ -131,7 +141,7 @@ void main() {
     await import(1, 78.4);
     sync.debugSetRestoreSettledUserIdForTest(kTestUserId);
     sync.restoreCompletedTick.value++;
-    await pumpEventQueue();
+    await storedReadings(1);
     expect(weighIns(), [key(1)]);
   });
 
@@ -186,7 +196,7 @@ void main() {
     expect(weighIns(), [key(2)]);
     sync.debugSetRestoreSettledUserIdForTest(kTestUserId);
     sync.restoreCompletedTick.value++;
-    await pumpEventQueue();
+    await storedReadings(1);
     expect(profileNow()['current_weight_kg'], 78.0);
   });
 
@@ -203,7 +213,7 @@ void main() {
     await pumpEventQueue();
     sync.debugSetRestoreEndedUserIdForTest(kTestUserId);
     sync.restoreGaveUpTick.value++;
-    await pumpEventQueue();
+    await storedReadings(1);
     expect(weighIns(), [key(1)]);
   });
 
