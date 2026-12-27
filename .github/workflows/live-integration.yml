@@ -2,7 +2,9 @@
 #
 # Runs once a night, by hand, and on a pull request or a push to main that changes the BACKEND CONTRACT (the paths
 # below). There it keeps the old protection: a pull request whose tests need a migration that is not live yet is red,
-# so the migration is applied before the merge. Every other pull request stays off the live project; its tests run
+# so the migration is applied before the merge. A catastrophic change is the exception in time, not in the rule: its
+# draft is tested before its review and must not reach the live project, so the job `decide` skips the live tests until the
+# accepted reviews cover the exact code; the merge then requires them (docs/plans/strict-tier-part2.md). Every other pull request stays off the live project; its tests run
 # on a throwaway database (test.yml, "Supabase Integration Tests").
 # scripts/safe_pr_merge_lib.dart refuses a merge while this job is red, running or only cancelled ("other checks").
 name: Live Integration
@@ -27,11 +29,38 @@ permissions:
   contents: read
 
 jobs:
+  # No secret in this job: it runs the pull request's own script.
+  decide:
+    name: May the live tests run
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+      - name: Do the accepted reviews cover this code, if it needs them
+        id: decide
+        env:
+          BASE: HEAD^1
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.head_ref }}
+        run: bash scripts/ci/live_run_decision.sh
+
   live-tests:
     name: Live integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: decide
+    # Off a pull request `decide` is skipped, and `!cancelled()` lets this job run all the same.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.decide.result == 'success' && needs.decide.outputs.run == 'true' && github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)) }}
     concurrency:
       group: supabase-integration-shared-qa-account
       cancel-in-progress: false
