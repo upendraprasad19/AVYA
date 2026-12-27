@@ -53,6 +53,7 @@ Future<void> beginWorkoutWithReadiness(
     // in-memory Hive box (never a LazyBox here) reflects the delete
     // synchronously — only the disk flush is the async part.
     unawaited(ActiveWorkoutPersistence.clearState());
+    notifier.cancelWorkout(); // removes its draft, releasing a held day
   }
   if (!PlanEngineFlags.readinessEnabled) {
     notifier.startWorkout(day);

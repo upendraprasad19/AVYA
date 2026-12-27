@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 
@@ -36,6 +37,8 @@ enum CalendarDayStatus {
 ///   the status (`planned`, `pending`, `skipped`, a leftover `paused`): Train's
 ///   week list draws every past, not-done, non-rest day as missed
 ///   (`week_rows.dart`), and Landing 1 relied on that for leftover rows;
+///   the one exception is a day whose workout can still be finished
+///   ([stripDayOf] `heldDay`): it is not past yet;
 /// - else a non-rest type with status `planned` -> planned;
 /// - else type `rest` OR status `rest` -> rest (a rest hybrid, type `workout`
 ///   with status `rest`, lands here);
@@ -82,23 +85,28 @@ typedef StripDay = ({
 /// two can never disagree on a day.
 List<StripDay> stripWeek(
   Map<String, dynamic>? Function(DateTime date) rowFor,
-  DateTime now,
-) {
+  DateTime now, {
+  String? heldDay,
+}) {
   final weekStart = mondayOfIst(now);
   return [
     for (int i = 0; i < 7; i++)
-      stripDayOf(rowFor, weekStart.add(Duration(days: i)), now),
+      stripDayOf(rowFor, weekStart.add(Duration(days: i)), now,
+          heldDay: heldDay),
   ];
 }
 
 /// One day of the strip: [date] is an IST midnight as [stripWeek] makes them
 /// (`DateTime(y, m, d)`). The water target reads its day through this too, so
-/// a day it calls a training day is one the strip draws as such.
+/// a day it calls a training day is one the strip draws as such. [heldDay]:
+/// `UnfinishedWorkoutStore.heldDay()`, drawn as planned and not as missed
+/// (either is a training day).
 StripDay stripDayOf(
   Map<String, dynamic>? Function(DateTime date) rowFor,
   DateTime date,
-  DateTime now,
-) {
+  DateTime now, {
+  String? heldDay,
+}) {
   final todayDate = istMidnight(now);
   final row = rowFor(date);
   final isToday = date == todayDate;
@@ -106,7 +114,9 @@ StripDay stripDayOf(
     date: date,
     row: row,
     status: calendarDayStatusOf(row,
-        isPast: date.isBefore(todayDate), isToday: isToday),
+        isPast: date.isBefore(todayDate) &&
+            dayKeyOf(date) != heldDay,
+        isToday: isToday),
     isToday: isToday,
   );
 }

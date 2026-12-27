@@ -302,6 +302,8 @@ void main() {
     expect(reading, {
       'lib/core/services/template_service.dart', // writes them
       'lib/features/train/providers/train_provider.dart',
+      // Reads its own copy of a begun workout: the moves the screen was showing.
+      'lib/features/train/services/unfinished_workout_codec.dart',
       'lib/shared/repositories/plan_engine/session_budget.dart',
       'lib/shared/repositories/plan_engine/warmup_cooldown.dart',
     });
