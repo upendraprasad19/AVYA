@@ -8,8 +8,14 @@
 //
 // The staging hash is the SHA256 of the staged diff truncated to 12 chars.
 //
-// Exit 0 = pass (blast-radius < catastrophic, OR catastrophic + accepted review).
-// Exit 1 = fail (catastrophic with no accepted review).
+// Exit 0 = pass (blast-radius < catastrophic, OR catastrophic + accepted review, OR catastrophic on a feature branch
+//          that said `git config branch.<name>.reviewFirst false`).
+// Exit 1 = fail (catastrophic with no accepted review, everywhere else).
+//
+// REVIEW AFTER THE TESTS (docs/plans/strict-tier-part2.md). GitHub can only test what is committed, so a feature branch
+// may commit catastrophic code before its review. The merge is where the review is enforced: scripts/review_binding_lib.dart
+// refuses unless an accepted code review and Hermes report name the exact code. `reviewFirst` is asked once per branch,
+// because the repository is public: a fix of an open security weakness says `true` and is reviewed before it is committed.
 // --warn-only flag for the 24h soft-rollout window.
 //
 // BRANCH SYNC (landing C1 of the merge-conflict-treadmill plan, closes OI-413; plan
@@ -22,6 +28,7 @@
 // while the merge is pending. The hash and the review file name still derive from the FULL staged
 // diff; the reviewer scopes the review to the graded paths the NOTE lists.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'blast_radius_content_rules_lib.dart';
@@ -142,6 +149,53 @@ String? _readMergeHead(String path) {
   } on PathNotFoundException {
     return null;
   }
+}
+
+/// May catastrophic code be committed on this branch before its review? [headRef] is the full ref HEAD points to (null when
+/// detached or unreadable), [reviewFirst] every stored value of `branch.<name>.reviewFirst` in this clone.
+bool mayCommitBeforeReview({required String? headRef, required List<String> reviewFirst}) {
+  final branch = featureBranchOf(headRef);
+  return branch != null && reviewFirst.length == 1 && reviewFirst.single == 'false';
+}
+
+/// The branch name, or null for `main`, `develop` and everything that is not a branch.
+String? featureBranchOf(String? headRef) {
+  const prefix = 'refs/heads/';
+  if (headRef == null || !headRef.startsWith(prefix)) return null;
+  final name = headRef.substring(prefix.length);
+  return name.isEmpty || name == 'main' || name == 'develop' ? null : name;
+}
+
+/// The lines git answers; empty when it fails or its answer is not UTF-8.
+List<String> _gitLines(List<String> args) {
+  final r = _runGit(args);
+  if (r == null || r.exitCode != 0) return const [];
+  try {
+    final text = utf8.decode(r.stdout);
+    return (text.endsWith('\n') ? text.substring(0, text.length - 1) : text).split('\n');
+  } on FormatException {
+    return const [];
+  }
+}
+
+/// Called where a review is missing or not accepted: exits 0 when the branch chose the tests first, else returns and the
+/// caller refuses. [tag] starts every line.
+void _passWhenReviewComesLater(String tag) {
+  final head = _gitLines(['symbolic-ref', '--quiet', 'HEAD']);
+  final headRef = head.length == 1 ? head.single : null;
+  final branch = featureBranchOf(headRef);
+  if (branch == null) return;
+  // --local: a value in the user's global configuration is no answer for this branch.
+  final values = _gitLines(['config', '--local', '--get-all', 'branch.$branch.reviewFirst']);
+  if (mayCommitBeforeReview(headRef: headRef, reviewFirst: values)) {
+    stdout.writeln('$tag PASS: catastrophic, not reviewed yet, on a feature branch with reviewFirst=false. '
+        'It merges only when an accepted code review and Hermes report name the exact code.');
+    exit(0);
+  }
+  final key = "'branch.${branch.replaceAll("'", r"'\''")}.reviewFirst'";
+  stderr.writeln('$tag This branch has not chosen "tests first". The repository is PUBLIC, so say once per branch:');
+  stderr.writeln('    git config $key false    no open security weakness: commit, GitHub tests it, then the review');
+  stderr.writeln('    git config $key true     it fixes an open weakness: local suite and accepted review BEFORE the commit');
 }
 
 /// At a FAIL in a branch sync the NOTE's 20-name cut is not enough: print every graded path, one per
@@ -308,6 +362,7 @@ Future<void> main(List<String> args) async {
   // content check and not to the review file itself.
   final reviewPath = '$_reviewsDir/$hash-review.md';
   if (!_stagedFileExists(reviewPath)) {
+    _passWhenReviewComesLater(tag);
     final untracked = File(reviewPath).existsSync();
     stderr.writeln('$tag FAIL: blast-radius=catastrophic requires a STAGED review file at $reviewPath');
     if (untracked) {
@@ -325,6 +380,7 @@ Future<void> main(List<String> args) async {
   final content = _stagedFileContent(reviewPath);
   final verdictMatch = RegExp(r'^verdict:\s*([a-z_]+)', multiLine: true).firstMatch(content);
   if (verdictMatch == null || verdictMatch.group(1) != 'accepted') {
+    _passWhenReviewComesLater(tag);
     stderr.writeln('$tag FAIL: staged review file $reviewPath exists but verdict is not "accepted".');
     stderr.writeln('  Triage all findings then change frontmatter to `verdict: accepted` AND re-stage it.');
     _printGradedPaths(scope);

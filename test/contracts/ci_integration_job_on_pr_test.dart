@@ -71,6 +71,21 @@ List<String> localJobProblems(String workflow) {
   return problems;
 }
 
+/// Every way the job that decides about the live run could let a draft through or stop deciding; empty when as planned.
+List<String> decideJobProblems(String workflow) {
+  final job = _job(workflow, 'decide');
+  return [
+    if (!job.contains("    if: github.event_name == 'pull_request'\n")) '[if]',
+    if (job.contains('secrets.') || job.contains(_liveRef)) '[secret]',
+    if (!job.contains('          fetch-depth: 0\n')) '[history]',
+    if (!job.contains('          BASE: HEAD^1\n          HEAD_SHA: \${{ github.event.pull_request.head.sha }}\n'
+        '          BRANCH: \${{ github.head_ref }}\n')) '[inputs]',
+    if (!'$job\n'.contains('        run: bash scripts/ci/live_run_decision.sh\n') || 'run: '.allMatches(job).length != 2) '[run]',
+    if (!job.contains('    outputs:\n      run: \${{ steps.decide.outputs.run }}\n') || !job.contains('        id: decide\n')) '[output]',
+    if (job.contains('continue-on-error')) '[soft]',
+  ];
+}
+
 /// Runs the report check; null when this machine has no Python.
 Future<ProcessResult?> _report(Directory dir, List<String> lines, int least) {
   final file = File('${dir.path}/r.json')..writeAsStringSync(lines.join('\n'));
@@ -285,14 +300,33 @@ check.finish("all well")
       final job = _job(live, 'live-tests');
       expect(
           job,
-          contains("    if: github.event_name != 'pull_request' || (github.actor != 'dependabot[bot]' && "
-              'github.event.pull_request.head.repo.full_name == github.repository)\n'));
+          contains("    needs: decide\n    if: \${{ !cancelled() && (github.event_name != 'pull_request' || "
+              "(needs.decide.result == 'success' && needs.decide.outputs.run == 'true' && github.actor != 'dependabot[bot]' && "
+              'github.event.pull_request.head.repo.full_name == github.repository)) }}\n'));
       expect(job, contains('      group: supabase-integration-shared-qa-account\n      cancel-in-progress: false\n      queue: max\n'));
       expect(job, contains('if [ -n "\$MISSING" ]; then'));
       expect(job, contains('exit 1'));
       expect(job, isNot(contains('continue-on-error')));
       expect(job, contains('flutter test test/supabase/ '));
       expect(job, contains('flutter test test/edge_functions/ '));
+    });
+    test('the job that decides about a pull request is as planned', () => expect(decideJobProblems(live), isEmpty));
+    final broken = <String, (String, String)>{
+      '[if]': ("    if: github.event_name == 'pull_request'\n    runs-on", '    runs-on'),
+      '[secret]': ('          BASE: HEAD^1\n', '          BASE: HEAD^1\n          KEY: \${{ secrets.SUPABASE_ANON_KEY }}\n'),
+      '[history]': ('          fetch-depth: 0\n', '          fetch-depth: 2\n'),
+      '[inputs]': ('HEAD_SHA: \${{ github.event.pull_request.head.sha }}', 'HEAD_SHA: \${{ github.sha }}'),
+      '[inputs] ': ('          BASE: HEAD^1\n', '          BASE: HEAD\n'),
+      '[run]': ('run: bash scripts/ci/live_run_decision.sh\n', 'run: bash scripts/ci/live_run_decision.sh || true\n'),
+      '[run] ': ('run: bash scripts/ci/live_run_decision.sh\n', 'run: BRANCH="\${{ github.head_ref }}" bash scripts/ci/live_run_decision.sh\n'),
+      '[output]': ('      run: \${{ steps.decide.outputs.run }}\n', "      run: 'true'\n"),
+      '[soft]': ('        id: decide\n', '        id: decide\n        continue-on-error: true\n'),
+    };
+    broken.forEach((token, change) {
+      test('a broken copy is caught: $token', () {
+        expect(live, contains(change.$1), reason: 'the mutation must apply');
+        expect(decideJobProblems(live.replaceFirst(change.$1, change.$2)), contains(token.trim()));
+      });
     });
     test('no other workflow holds the live test account', () {
       for (final f in Directory('.github/workflows').listSync().whereType<File>()) {

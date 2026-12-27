@@ -328,9 +328,27 @@ Two standing invariants, codified after a 4-round pre-implementation review of t
    pushes (standing permission, §4.3 above) and waits for the SAME judge `safe_pr_merge` uses, then stops before the
    merge; `ci-green` (exit 0, shared with `merged`, so read the word) is a review gate, not merge-readiness. The sync
    may add a merge commit, and the review is dispatched after it, on the head that went green. **Catastrophic tier
-   exception:** `check_code_review_pass_exists.dart` blocks the COMMIT of a catastrophic diff until a review of the
-   STAGED diff exists, so CI cannot run before that review: such a batch takes its pre-review full suite locally,
-   `sh scripts/run_full_suite.sh` (one local suite at a time, see §4.3).
+   (founder decision 2026-12-27, plan `docs/plans/strict-tier-part2.md`):** the same order since then. Before it the COMMIT
+   was blocked until a review of the staged diff existed, so CI could not run first and the suite ran locally for 77-116 min.
+   The review did not become optional, it moved: `scripts/review_binding_lib.dart` refuses the MERGE unless the accepted code
+   review and Hermes report name the exact code. The order for such a branch:
+   1. Once per branch: `git config branch.<name>.reviewFirst false` (no open security weakness). Without an answer
+      `check_code_review_pass_exists.dart` blocks the commit and prints both commands. On `main`, `develop` and a detached
+      HEAD it blocks as before.
+   2. Commit the draft, open the PR, `sh scripts/land_pr.sh <pr> --ci-only`. The live tests do not start: the job
+      `May the live tests run` skips them until the reviews cover the code.
+   3. On `ci-green`: code review and Hermes on `origin/main...HEAD`. Fixes are committed and tested the same way, and a seat
+      reads the difference. Then `reviewed_commit: <full sha of the last code commit>` in both files, in a commit that holds
+      only records.
+   4. That push starts the live tests; `sh scripts/land_pr.sh <pr>` merges when they are green too.
+   A strict MIGRATION waits as a draft in `supabase/local/drafts/` and is graded like the migration it becomes; the apply commit
+   comes after the reviews and the founder's go, is compared with the draft, and is what `reviewed_commit` then names
+   (`supabase/migrations/CLAUDE.md`).
+   **`reviewFirst true`: the change fixes an OPEN security weakness.** The repository is public, so nothing is pushed before
+   the review: `sh scripts/run_full_suite.sh` (one local suite at a time, see §4.3), review of the staged diff, commit, and a
+   records-only commit with `reviewed_commit`. Branch name, commit message and PR text do not describe the weakness. If a
+   review finds that a draft already public fixes one: close the PR, delete the remote branch, set `true`, finish locally and
+   land fast. The tool cannot recognise such a change; the session decides, and asks the founder when unsure.
    The analyze line was `flutter analyze lib/` until 2026-10-24: the `local-indexes` batch (platform tier) passed that loop, two reviewer rounds and its own full suite, and a B-pass seat then found a `warning -` (`unnecessary_non_null_assertion`) in a NEW file under `test/scripts/`. `pre-push` runs `flutter analyze --no-fatal-infos` on EVERY push and aborts on a warning, so the branch could not have been pushed; `lib/` alone cannot see `test/` or `scripts/`, which is where a platform-tier batch writes most of its code.
    NOT a hand-picked subset. Hand-picked subsets miss gates. A review that only runs "the relevant ones" is choosing which gates the next reviewer does NOT see. The measure: a `profile-phase-fixes` batch ran 8 gates by hand, skipped 2, and the commit failed on one of the skipped ones. That gap did not exist in the review because nothing in the review ran that gate. Run the full loop — the loop exists to remove the judgment about which gates are relevant.
 

@@ -8,8 +8,8 @@
 # instead of competing for the 4 cores. Exits with the suite's status.
 #
 # Review rounds take the full suite from CI, not from here (CLAUDE.md §4.12.8: `sh scripts/land_pr.sh <pr>
-# --ci-only`). Use this only when a LOCAL full run is needed (e.g. a catastrophic batch, whose commit is gated on a
-# review of the staged diff, so CI cannot run first). Plan: docs/plans/review-ci-suite-lock.md.
+# --ci-only`). Use this only when a LOCAL full run is needed: a change that fixes an open security weakness, which must
+# not be public before its review (`reviewFirst true`). Plans: docs/plans/review-ci-suite-lock.md, strict-tier-part2.md.
 #
 # The suite runs with AVYA_SUITE_LOCK_HELD=1 (a hook run inside it must not wait on this lock) and with fd 9
 # closed (`9>&-`: no test child can hold the lock). Tests: test/scripts/suite_lock_e2e_test.dart.
