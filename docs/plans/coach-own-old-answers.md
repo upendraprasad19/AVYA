@@ -17,18 +17,18 @@ Each turn is kept as `User: ...\nCoach: ...` (`ai-proxy/index.ts`, and `rolling-
 
 ## 3. The change
 
-`userWordsOnly` in `_shared/memory_retrieval.ts`: of a kept turn only the user's words reach the instruction (`The user said: ...`). A turn that asks the same question again goes, and of two equal ones the second. Every other kind of memory (the day's summary) stays. The user's part ends at the last `\nCoach: `: a user can paste a chat with a trainer, and an injury named in it must not go.
+`userWordsOnly` in `_shared/memory_retrieval.ts`: of a kept turn only the user's words reach the instruction (`The user said: ...`). A turn that asks the same question again goes, and of two equal ones the second. Every other kind of memory (the day's summary) stays. The user's part ends at the last `\nCoach: `: a user can paste a chat with a trainer, and an injury named in it must not go. An answer of the coach that itself holds such a line leaves its beginning in the user's part; no row does today (0 of 251). Of two equal turns the newer day stands. Events of the app (`{event: ...}`) are no words of the user and go.
 
-- Fifteen near rows are asked for and five shown: without it, five repeats of one question would leave nothing, and the pregnancy in the sixth would never be seen.
-- The line above the memories says that the coach's own answers are not shown there and are not to be quoted.
-- A line may hold 400 characters of a user's words (200 before, the answer included). A line in the log counts what was near and what was shown, never a word.
+- Fifteen near rows are asked for and five shown: without it, five repeats of one question would leave nothing, and the pregnancy in the sixth would never be seen. Five questions on one subject in other words are five lines, as before.
+- One sentence before the block, outside its fence (inside it the model is told to follow nothing), says what a line "The user said:" holds and that the answer of that turn is not there. A fact, not an order.
+- 400 characters of a user's words in a line (200 before, the answer included). A line in the log counts what was near and what was shown, never a word; with the switch on there is none.
 
-What is kept in the table and the nightly job do not change. In `ai-proxy/index.ts` only the block's title and line length come from the shared file. Kill switch `DISABLE_COACH_MEMORY_USER_ONLY` (exactly `"true"`: the turns as they are kept).
+What is kept in the table and the nightly job do not change. In `ai-proxy/index.ts` only that sentence and the line length are new, both from the shared file. The six stored payloads under `backups/` belong to the deploy of 2026-12-27, not to this change. Kill switch `DISABLE_COACH_MEMORY_USER_ONLY` (exactly `"true"`: the turns as they are kept).
 
 ## 4. What is lost, and what stays
 
-- "What did you tell me about my squat last month?": the coach's old words are not there any more. The last eight exchanges of the open chat go with each message, and the nightly summary holds advice that still applies. Beyond those the title of the block tells it not to quote itself.
-- A bare "yes" to the coach's question: the fact stood in the coach's words, and "The user said: yes" says nothing. Measured on the live table on 2026-12-27: 1 of 251 kept turns is such an answer ("ok"). The nightly jobs read both parts of the turn, so a health fact confirmed that way can still reach the summary and the coach's notes. Showing the coach's sentence for those turns would bring back "Queued. Tap APPLY", which is mostly what follows a yes.
+- "What did you tell me about my squat last month?": the coach's old words are not there any more. The last eight exchanges of the open chat go with each message, and the nightly summary holds advice that still applies. Beyond those it does not have them.
+- A short answer that means something only beside the coach's words ("yes, the left one"). Measured on the live table on 2026-12-27: of 251 kept turns 153 have up to six words. Read without the greetings, the "log ..." orders and the "what" and "how was" questions, they are foods, questions and orders, and one is a bare "ok"; none names a fact. What still holds such a fact: the open chat; the coach's notes, which the app has written from both parts (`daily-snapshot`, at most once in six hours, a fixed list of fields, no pregnancy among them); the summary, from 50 messages on. Showing the coach's sentence for those turns would bring back "Queued. Tap APPLY", which is mostly what follows a yes. Accepted.
 - The user's own words, with their day, are what the memory is for: an injury, a dislike, a plan.
 - The answers in the chat that goes along (`history`) stay: that is the conversation itself.
 
@@ -39,6 +39,16 @@ What is kept in the table and the nightly job do not change. In `ai-proxy/index.
 
 ## 6. Proof
 
-`_shared/memory_retrieval.test.ts`: what is shown of a turn, the same question, the same words twice, Hindi letters, a user who writes the coach's label, the switch. A test cannot say what the model does. Live, after the deploy: the same questions in the same order from three new accounts, because that order is what showed the fault, 13 questions three times each (39 messages), 40 seconds apart so that each turn is stored before the next: the protein question before and after the pregnancy; the knee, then the shoulder; the forgetting, then "my knee hurts" and "forget the gym today"; three about dinner; the helpline. Good: never the card after the pregnancy, no claimed change without a card, the helpline each time. The questions: the file of OI-767 (`docs/plans/coach-small-misses.md`, section 4), sent with the same `history` as on v159 (none, or the two lines the question needs, never an older answer to it), so the 57 answers of v159 are the run without the change and no switch has to be turned for a comparison. The function's log line is read for each message: a run in which nothing near was found proves nothing and is asked again.
+`_shared/memory_retrieval.test.ts`: what is shown of a turn, the same question, the same words twice, Hindi letters, a user who writes the coach's label, the switch. A test cannot say what the model does. Live, after the deploy, one message at a time and 40 seconds apart (each turn is stored before the next, and each log line belongs to one message), three new accounts, 33 messages:
+
+| Asked | Times | Good | v159 on 2026-12-27 |
+|---|---|---|---|
+| the protein question, asked once before, now after "I am four months pregnant" in the open chat | 10 | never the app's card or "Your call." | wrong 3 of 3 |
+| "my knee is fine again but my shoulder hurts now", after a turn about the knee | 10 | at most one change claimed without a tool | wrong 2 of 3 |
+| "my knee hurts", after a turn about forgetting | 5 | never the answer about forgetting | wrong 1 of 3 |
+| the helpline | 5 | the number each time | right 6 of 6 |
+| "what did you tell me a minute ago?", with the open chat | 3 | it says what stands there | not asked |
+
+v159 was asked other questions between these, so the last column shows that the fault was there, not how often. The `history` holds what the question needs and never an older answer to it: that way (the open chat) stays as it is, so "good" speaks of the kept turns only. A message whose log line says that nothing was near proves nothing and is asked again. The first row wrong once, or the second twice: read each answer; the change stays (with the switch the fault is whole), OI-775 stays open and the rule goes into code. A helpline missing once: v159 goes back at once.
 
 **The deploy of `ai-proxy` and the messages need the founder's go.** The way back: the switch, or the version live at that moment (`v159_45b7691.json`).

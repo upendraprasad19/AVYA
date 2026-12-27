@@ -58,22 +58,27 @@ export type RetrievalOptions = {
   getEmbeddingFn?: GetEmbeddingFn;
 };
 
+const USER_SAID = "The user said: ";
+/** Asked for this many times as many rows as are shown, so that repeats which go leave room for the others. */
+const SPARE = 3;
+
+/** Kill switch DISABLE_COACH_MEMORY_USER_ONLY: exactly "true" gives the kept turns whole. */
+function wholeTurns(): boolean {
+  return Deno.env.get("DISABLE_COACH_MEMORY_USER_ONLY") === "true";
+}
+
 /**
  * OI-775: of a kept turn ("User: ...\nCoach: ...", written by ai-proxy and rolling-context) only what the USER said. Shown
  * its own older answer, the model gave it again: a suggestion card to a user who had just said that she is pregnant, and
  * "Queued. Tap APPLY" with no tool called. The LAST "\nCoach: " ends the user's part: a user can paste a chat with a
- * trainer, and an injury named in it must not go. A turn that asks [query] again says nothing new and goes, and so does a
- * second equal one. Every other kind of memory stays as it is.
- * Kill switch DISABLE_COACH_MEMORY_USER_ONLY (exactly "true" gives the turns as they are kept).
+ * trainer, and an injury named in it must not go. (An answer that itself holds such a line leaves its beginning in the
+ * user's part.) A turn that asks [query] again says nothing new and goes; of two equal ones the newer day stands, in the
+ * place of the nearer. An event of the app ("{event: ...}") was not said by the user. Every other kind of memory stays.
  */
-export function userWordsOnly(
-  memories: Memory[],
-  query: string,
-  get: (name: string) => string | undefined = (n) => Deno.env.get(n),
-): Memory[] {
-  if (wholeTurns(get)) return memories;
+export function userWordsOnly(memories: Memory[], query: string): Memory[] {
   const same = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
-  const seen = new Set([same(query)]);
+  const asked = same(query);
+  const seen = new Map<string, number>();
   const out: Memory[] = [];
   for (const m of memories) {
     if (m.source_type !== "conversation") {
@@ -82,34 +87,35 @@ export function userWordsOnly(
     }
     const label = m.content.lastIndexOf("\nCoach: ");
     const said = m.content.slice(0, label < 0 ? undefined : label).replace(/^User: /, "").trim();
-    if (same(said) === "" || seen.has(same(said))) continue;
-    seen.add(same(said));
-    out.push({ ...m, content: USER_SAID + said });
+    const key = same(said);
+    if (key === "" || key === asked || said.startsWith("{event: ")) continue;
+    const at = seen.get(key);
+    if (at === undefined) {
+      seen.set(key, out.length);
+      out.push({ ...m, content: USER_SAID + said });
+    } else if (m.created_at > out[at].created_at) {
+      out[at] = { ...out[at], created_at: m.created_at };
+    }
   }
   return out;
 }
 
-const USER_SAID = "The user said: ";
-/** Asked for this many times as many rows as are shown, so that repeats which go leave room for the others. */
-const SPARE = 3;
-
-function wholeTurns(get: (name: string) => string | undefined): boolean {
-  return get("DISABLE_COACH_MEMORY_USER_ONLY") === "true";
-}
-
 const userOnly = (m: Memory) => m.source_type === "conversation" && m.content.startsWith(USER_SAID);
 
-/** The line above the memories in the instruction. Without its own answers the model has to be told that they are not there. */
-export function memoryBlockTitle(memories: Memory[]): string {
-  return "Relevant context from earlier conversations (semantic match" +
-    (memories.some(userOnly)
-      ? "; only what the user said: your own answers are not shown here, so do not quote them"
-      : "") + "):";
+/**
+ * What the instruction says of the block before its fence: inside it the model is told to follow nothing. Empty while no
+ * line is a user's words alone.
+ */
+export function memoryBlockPreface(memories: Memory[]): string {
+  return memories.some(userOnly)
+    ? `A line that begins with "${USER_SAID.trim()}" holds the user's own words of an earlier turn; the coach's answer of ` +
+      "that turn is not in the block. "
+    : "";
 }
 
 /** A line's length in the instruction. A user's own words get the room the coach's answer took. */
 export function memoryLineCap(m: Memory): number {
-  return userOnly(m) ? 400 : 200;
+  return userOnly(m) ? USER_SAID.length + 400 : 200;
 }
 
 /** Hard-cap the embedding call. Resolves `null` on timeout so the never-throw
@@ -163,6 +169,8 @@ export async function retrieveRelevantMemories(
     return { memories: [], source: "no_embedding" };
   }
 
+  const whole = wholeTurns();
+
   // 2. Call the existing RPC — match_memories filters by user_id then uses
   //    the IVFFlat index on embedding column. Fast even on large corpora.
   // oi79-ok: bounded by its own `p_match_count` argument (a top-K vector
@@ -171,7 +179,7 @@ export async function retrieveRelevantMemories(
   const { data, error } = await supabaseClient.rpc("match_memories", {
     p_user_id: userId,
     p_query_embedding: queryEmbedding,
-    p_match_count: wholeTurns((n) => Deno.env.get(n)) ? matchCount : matchCount * SPARE,
+    p_match_count: whole ? matchCount : matchCount * SPARE,
     p_similarity_threshold: threshold,
   });
 
@@ -184,9 +192,9 @@ export async function retrieveRelevantMemories(
   }
 
   const near = (data ?? []) as Memory[];
-  const memories = userWordsOnly(near, query).slice(0, matchCount);
+  const memories = whole ? near : userWordsOnly(near, query).slice(0, matchCount);
   // Counts only, never a word of the user's.
-  if (near.length > 0) console.log(`[memory_retrieval] near=${near.length} shown=${memories.length}`);
+  if (!whole && near.length > 0) console.log(`[memory_retrieval] near=${near.length} shown=${memories.length}`);
   return {
     memories,
     source: memories.length > 0 ? "retrieval" : "empty",

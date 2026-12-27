@@ -3,9 +3,9 @@ branch: coach-own-old-answers
 date: 2026-12-27
 plan: docs/plans/coach-own-old-answers.md
 blast_radius: platform
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
-verdict: pending
+verdict: converged
 ---
 
 # Plan-review record: the coach does not give its own older answer again (OI-775)
@@ -25,3 +25,19 @@ verdict: pending
 | 7 (P3): three breaks stay green | A test for each: the switch as the live function reads it, numbers, blanks. |
 | 8 (P3): the line is cut at 200 as before | 400 for a user's words. |
 | 9 (P3): ai.md names a fallback that does not exist | Corrected, and the comment in `ai-proxy/index.ts` too. |
+
+## Round 2 (2026-12-27, a context-blind seat on 6cdcc34a4, all checks green): needs-changes, 3 P2, 6 P3
+
+| Finding | Answer |
+|---|---|
+| 1 (P2): "the nightly jobs read both parts" holds only half, and only the bare yes was measured | Right. The turns of up to six words were read on the live table (153, without greetings, "log ..." and plain questions): none names a fact. The plan says what holds such a fact and what does not. |
+| 2 (P2): the live check cannot show the fault gone | Right. Ten times where the fault is, one message at a time, the bar written before; v159's numbers show that the fault was there, no more. |
+| 3 (P2): the title stands inside the fence that is not to be followed, and is false beside a day's summary | Right. The old title is back; one sentence before the fence says as a fact what the marked lines hold. |
+| 4 (P3): near repeats stay; the older of two equal days can stand | The plan says the first; the newer day stands now, with a test. |
+| 5 (P3): an answer that holds a coach's label leaves its beginning | In the plan and in a test. |
+| 6 (P3): the log line comes with the switch on, which is read twice | None with it on; read once. |
+| 7 (P3): 400 is 385 | 400 of the user's own. |
+| 8 (P3): four breaks stay green | Each is red now, the use in `ai-proxy` too. |
+| 9 (P3): sentences in the documents | Corrected. |
+
+Found while reading the rows: events of the app are kept as if the user had said them; they go.

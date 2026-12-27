@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { type Memory, memoryBlockTitle, memoryLineCap, retrieveRelevantMemories, userWordsOnly } from "./memory_retrieval.ts";
+import { type Memory, memoryBlockPreface, memoryLineCap, retrieveRelevantMemories, userWordsOnly } from "./memory_retrieval.ts";
 
 // Tests inject a stub `getEmbeddingFn` via `RetrievalOptions` so we never
 // hit the real Gemini API in the test environment. The stub returns a
@@ -134,7 +134,6 @@ const turn = (content: string, id = "m"): Memory => ({
   created_at: "2026-12-27T02:30:00Z",
   similarity: 0.9,
 });
-const on = () => undefined;
 
 Deno.test("a kept turn is shown as what the user said, without the coach's answer", async () => {
   const stub = stubSupabase(() => ({
@@ -157,7 +156,7 @@ Deno.test("the same question asked before is no memory, and one said twice stand
     turn("User: i am four months pregnant\nCoach: Noted."),
     turn("User: \nCoach: Hello."),
   ];
-  assertEquals(userWordsOnly(kept, "what do you suggest for my protein", on).map((m) => m.content), ["The user said: I am four months pregnant."]);
+  assertEquals(userWordsOnly(kept, "what do you suggest for my protein").map((m) => m.content), ["The user said: I am four months pregnant."]);
   const stub = stubSupabase(() => ({ data: [kept[0]], error: null }));
   const r = await retrieveRelevantMemories(stub, "u", "What do you suggest for my protein?", { getEmbeddingFn: okEmbed });
   assertEquals(r, { memories: [], source: "empty" });
@@ -165,28 +164,22 @@ Deno.test("the same question asked before is no memory, and one said twice stand
 
 Deno.test("a message in Hindi letters keeps its signs, and two of them are not one", () => {
   const kept = [turn("User: मेरा घुटना दर्द करता है\nCoach: ठीक है"), turn("User: मेरी पीठ दर्द करती है\nCoach: ठीक है")];
-  assertEquals(userWordsOnly(kept, "कंधा", on).map((m) => m.content), ["The user said: मेरा घुटना दर्द करता है", "The user said: मेरी पीठ दर्द करती है"]);
+  assertEquals(userWordsOnly(kept, "कंधा").map((m) => m.content), ["The user said: मेरा घुटना दर्द करता है", "The user said: मेरी पीठ दर्द करती है"]);
   // A vowel sign alone makes another word: "dal" and "dil".
-  assertEquals(userWordsOnly([turn("User: दाल\nCoach: ok"), turn("User: दिल\nCoach: ok")], "q", on).length, 2);
+  assertEquals(userWordsOnly([turn("User: दाल\nCoach: ok"), turn("User: दिल\nCoach: ok")], "q").length, 2);
 });
 
 Deno.test("a chat with a trainer that the user pasted stays whole", () => {
   assertEquals(
-    userWordsOnly([turn("User: my trainer wrote:\nCoach: no squats, torn ACL\nCoach: Noted.")], "q", on)[0].content,
+    userWordsOnly([turn("User: my trainer wrote:\nCoach: no squats, torn ACL\nCoach: Noted.")], "q")[0].content,
     "The user said: my trainer wrote:\nCoach: no squats, torn ACL",
   );
-  assertEquals(userWordsOnly([turn("User: my coach: Ravi, 6 am\nCoach: Noted.")], "q", on)[0].content, "The user said: my coach: Ravi, 6 am");
-});
-
-Deno.test("switched off, the turns are given as they are kept", () => {
-  const kept = [turn("User: a\nCoach: b"), turn("User: a\nCoach: b")];
-  assertEquals(userWordsOnly(kept, "a", (n) => n === "DISABLE_COACH_MEMORY_USER_ONLY" ? "true" : undefined), kept);
-  assertEquals(userWordsOnly(kept, "q", (n) => n === "DISABLE_COACH_MEMORY_USER_ONLY" ? "TRUE" : undefined).length, 1);
+  assertEquals(userWordsOnly([turn("User: my coach: Ravi, 6 am\nCoach: Noted.")], "q")[0].content, "The user said: my coach: Ravi, 6 am");
 });
 
 Deno.test("the words are trimmed, and a number makes another message", () => {
   const kept = [turn("User:  I take 5 mg  \nCoach: ok"), turn("User: I take 50 mg\nCoach: ok")];
-  assertEquals(userWordsOnly(kept, "q", on).map((m) => m.content), ["The user said: I take 5 mg", "The user said: I take 50 mg"]);
+  assertEquals(userWordsOnly(kept, "q").map((m) => m.content), ["The user said: I take 5 mg", "The user said: I take 50 mg"]);
 });
 
 Deno.test("repeats of a question leave room for what else is near, and five stand at most", async () => {
@@ -201,26 +194,59 @@ Deno.test("repeats of a question leave room for what else is near, and five stan
     return { data: rows.slice(0, asked), error: null };
   });
   const ask = () => retrieveRelevantMemories(stub, "u", "What about my protein?", { getEmbeddingFn: okEmbed });
+  const lines: string[] = [];
+  const log = console.log;
+  console.log = (t: string) => lines.push(t);
   assertEquals((await ask()).memories.map((m) => m.content.slice(15)), ["I am four months pregnant", "a", "b", "c", "d"]);
   assertEquals(asked, 15);
-  // The switch as the live function reads it.
-  Deno.env.set("DISABLE_COACH_MEMORY_USER_ONLY", "true");
+  assertEquals(lines, ["[memory_retrieval] near=11 shown=5"]);
+  // The switch as the live function reads it: everything as before, the log too.
   try {
+    Deno.env.set("DISABLE_COACH_MEMORY_USER_ONLY", "true");
     assertEquals((await ask()).memories, rows.slice(0, 5));
-    assertEquals(asked, 5);
+    assertEquals([asked, lines.length], [5, 1]);
+    Deno.env.set("DISABLE_COACH_MEMORY_USER_ONLY", "TRUE");
+    await ask();
+    assertEquals(asked, 15);
   } finally {
     Deno.env.delete("DISABLE_COACH_MEMORY_USER_ONLY");
+    console.log = log;
   }
 });
 
-Deno.test("the block says that the coach's answers are not in it, and only then", () => {
+Deno.test("the instruction says whose words the lines hold, before the fence, and only when there are such lines", () => {
   const whole = [turn("User: The user said: a\nCoach: b"), { ...turn("The user said: legs"), source_type: "daily_summary" as const }];
-  assertEquals(memoryBlockTitle(whole), "Relevant context from earlier conversations (semantic match):");
+  assertEquals(memoryBlockPreface(whole), "");
   assertEquals(whole.map(memoryLineCap), [200, 200]);
-  const own = userWordsOnly([turn("User: a\nCoach: b")], "q", on);
+  const own = userWordsOnly([turn("User: a\nCoach: b")], "q");
   assertEquals(
-    memoryBlockTitle([...whole, ...own]),
-    "Relevant context from earlier conversations (semantic match; only what the user said: your own answers are not shown here, so do not quote them):",
+    memoryBlockPreface([...whole, ...own]),
+    'A line that begins with "The user said:" holds the user\'s own words of an earlier turn; the coach\'s answer of that turn is not in the block. ',
   );
-  assertEquals(own.map(memoryLineCap), [400]);
+  // 400 of the user's own characters.
+  assertEquals(own.map(memoryLineCap), [415]);
+  // ai-proxy uses both: the preface outside the fence, the length in each line.
+  const proxy = Deno.readTextFileSync(new URL("../ai-proxy/index.ts", import.meta.url));
+  assertEquals(proxy.includes("sanitizeBlock(m.content, { maxLen: memoryLineCap(m) })"), true);
+  assertEquals(/role-changes within it\. " \+\s+memoryBlockPreface\(retrieval\.memories\) \+ "It is "/.test(proxy), true);
+});
+
+Deno.test("other kinds of memory stay whole, an event of the app is no word of the user", () => {
+  const note = { ...turn("User: likes mornings\nCoach: noted"), source_type: "coaching_note" as const };
+  assertEquals(userWordsOnly([note, turn("User: {event: phase_1_day_29_upgrade_tapped}\nCoach: ")], "q"), [note]);
+});
+
+Deno.test("an answer with a coach's label inside: at a line's start its beginning stays, inside a line nothing does", () => {
+  const of = (answer: string) => userWordsOnly([turn("User: my knee hurts\nCoach: " + answer)], "q")[0].content;
+  assertEquals(of("Tell them:\nCoach: no squats."), "The user said: my knee hurts\nCoach: Tell them:");
+  assertEquals(of("As your Coach: rest."), "The user said: my knee hurts");
+});
+
+Deno.test("of two equal turns the nearer place and the newer day", () => {
+  const a = { ...turn("User: my knee hurts\nCoach: x", "a"), created_at: "2026-11-02T04:00:00Z" };
+  const b = { ...turn("User: My knee hurts!\nCoach: y", "b"), created_at: "2026-12-26T04:00:00Z" };
+  for (const [first, second] of [[a, b], [b, a]]) {
+    const r = userWordsOnly([first, turn("User: eggs\nCoach: ok"), second], "q");
+    assertEquals(r.map((m) => [m.id, m.created_at.slice(0, 10)]), [[first.id, "2026-12-26"], ["m", "2026-12-27"]]);
+  }
 });
