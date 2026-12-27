@@ -38,7 +38,10 @@ void main() {
     expect(code, contains('probe: SyncService.instance.probeBackendReachable'));
     expect(code, contains('restoreAndHeal: restoreAndHealForRetry'));
     expect(code, contains('busy: () => ref.read(activeWorkoutProvider).hasInProgressSession,'));
-    expect(code, contains('onResume: () => unawaited(RestoreHealth.instance.onResumed())'));
+    expect(
+        code,
+        matches(RegExp(r'AppLifecycleListener\(onResume: \(\) \{\s*'
+            r'unawaited\(RestoreHealth\.instance\.onResumed\(\)\);')));
     expect(code, contains('_resumeListener?.dispose()'));
   });
 

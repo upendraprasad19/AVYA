@@ -39,6 +39,7 @@ class OpenDayRecorder {
   final Map<String, DateTime> _failedAt = {};
   final Set<String> _refused = {};
   bool _serverHasNoFunction = false;
+  bool _reported = false;
 
   @visibleForTesting
   bool Function()? debugOnScreen;
@@ -50,6 +51,7 @@ class OpenDayRecorder {
     _failedAt.clear();
     _refused.clear();
     _serverHasNoFunction = false;
+    _reported = false;
     debugOnScreen = null;
   }
 
@@ -143,7 +145,7 @@ class OpenDayRecorder {
         record.pending.remove(day);
         record.sent = day;
         await _write(uid, record);
-      } on PostgrestException catch (e) {
+      } on PostgrestException catch (e, st) {
         if (e.code == '22023') {
           // A date the server will never take (a wrong phone clock).
           _refused.add('$uid $day');
@@ -158,13 +160,27 @@ class OpenDayRecorder {
         }
         _failedAt[uid] = now;
         debugPrint('[OpenDayRecorder] send failed: ${e.code}');
+        _reportOnce(e, st);
         return;
-      } catch (e) {
+      } catch (e, st) {
         _failedAt[uid] = now;
         debugPrint('[OpenDayRecorder] send failed: $e');
+        if (!_reported) {
+          _reported = true;
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'open_day_send'));
+        }
         return;
       }
     }
+  }
+
+  /// One report per run of the app: a phone with no signal fails often.
+  void _reportOnce(Object e, StackTrace st) {
+    if (_reported) return;
+    _reported = true;
+    unawaited(
+        ErrorTelemetry.recordNonFatal(e, st, reason: 'open_day_send'));
   }
 
   _Record _read(String uid) {
