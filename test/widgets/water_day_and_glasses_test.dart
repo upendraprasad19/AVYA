@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/widgets/water_quick_sheet.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/widgets/hydration_card.dart';
@@ -22,6 +23,13 @@ class _Drunk extends WaterIntakeNotifier {
   Future<void> addWater(int ml) async => state = state + ml;
 }
 
+class _Steps extends TodayStepsNotifier {
+  _Steps(this.count);
+  final int count;
+  @override
+  int build() => count;
+}
+
 class _NoColour extends UrineColorNotifier {
   @override
   int build() => -1;
@@ -34,6 +42,8 @@ void main() {
     required int target,
     bool? training,
     int drunk = 0,
+    int steps = 0,
+    int stepsMl = 0,
   }) async {
     // Wide: the test font is far wider than the app's.
     tester.view.physicalSize = const Size(760, 1200);
@@ -44,6 +54,8 @@ void main() {
         key: UniqueKey(),
         overrides: [
           waterTodayProvider.overrideWithValue((ml: target, training: training)),
+          waterStepsProvider.overrideWithValue(stepsMl),
+          todayStepsProvider.overrideWith(() => _Steps(steps)),
           waterIntakeProvider.overrideWith(() => _Drunk(drunk)),
           urineColorProvider.overrideWith(_NoColour.new),
         ],
@@ -210,6 +222,14 @@ void main() {
       expect(find.text(rest), findsOneWidget);
       expect(find.text(training), findsNothing);
       await show(tester, child, target: 3000);
+      expect(find.byKey(const Key('water_day_line')), findsNothing);
+      const many = '12,400 steps today: 250 ml more.';
+      await show(tester, child, target: 3250, steps: 12400, stepsMl: 250);
+      expect(find.text(many), findsOneWidget);
+      await show(tester, child,
+          target: 3750, training: true, steps: 12400, stepsMl: 250);
+      expect(find.text('$training\n$many'), findsOneWidget);
+      await show(tester, child, target: 3000, steps: 9000);
       expect(find.byKey(const Key('water_day_line')), findsNothing);
       expect(
         find.text('Hot days, pregnancy and breastfeeding need more.'),

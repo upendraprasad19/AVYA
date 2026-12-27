@@ -205,6 +205,38 @@ void main() {
       }
     });
 
+    test('many steps: the target moves at a border, not with every step', () async {
+      await store({...profile(), 'lifestyle_activity': 'desk_job'});
+      final c = container();
+      var builds = 0;
+      final shown = c.listen(waterTodayProvider, (_, _) => builds++).read;
+      expect(shown(), (ml: 3200, training: null));
+      Future<void> walk(int steps) async {
+        await HiveService.instance.healthBox.put('step_${key(0)}',
+            {'type': 'step_log', 'date': key(0), 'steps': steps});
+        c.invalidate(todayStepsProvider);
+        c.read(todayStepsProvider);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      await walk(9999);
+      expect((shown().ml, builds), (3200, 0));
+      await walk(10000);
+      expect((shown().ml, builds), (3450, 1));
+      await walk(14000);
+      expect((shown().ml, builds), (3450, 1));
+      await walk(15000);
+      expect((shown().ml, builds), (3700, 2));
+      // On your feet all day: those steps are in the number already.
+      await c
+          .read(userProfileProvider.notifier)
+          .updateProfile({'lifestyle_activity': 'lightly_active'});
+      expect(shown().ml, 3750);
+      await WaterTargetService.instance.setUserOverride(3000);
+      c.invalidate(waterNumbersProvider);
+      expect((shown().ml, c.read(waterStepsProvider)), (3000, 0));
+    });
+
     test('midnight: the next day by its own row', () async {
       await store(profile());
       // 23:50 and 00:10 IST.
@@ -278,6 +310,13 @@ void main() {
           .read(userProfileProvider.notifier)
           .updateProfile({'lifestyle_activity': 'lightly_active'});
       expect(targets(), [3500, 4000, 4000, 4000, 3500]);
+      // Each day by its own steps: a past one, and today's as they come.
+      await HiveService.instance.healthBox.put('step_${key(2)}',
+          {'type': 'step_log', 'date': key(2), 'steps': 16000});
+      await HiveService.instance.healthBox.put('step_${key(0)}',
+          {'type': 'step_log', 'date': key(0), 'steps': 20000});
+      c.invalidate(todayStepsProvider);
+      expect(targets(), [3500, 4000, 4250, 4000, 4000]);
     });
 
     test('a row that cannot be read is no training day, reported once a build',

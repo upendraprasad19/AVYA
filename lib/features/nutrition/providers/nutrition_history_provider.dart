@@ -2,7 +2,9 @@
 // (plan docs/plans/nutrition-history.md 6.1). No network, no AI call.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/target_history_service.dart';
+import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -204,11 +206,14 @@ final nutritionHistoryProvider = Provider<NutritionHistoryData>((ref) {
   final water = ref.watch(waterNumbersProvider);
   ref.watch(calendarWeekProvider);
   final trainsOn = planDaysReader(ref);
+  ref.watch(waterStepsProvider);
+  final steps = HealthReadService.instance.stepsByDay();
   return buildNutritionHistoryData(
     inputs: NutritionRepository.instance.loadHistoryInputs(),
     todayKey: todayKey,
     weights: weights,
     waterTargetOf: (day) =>
-        waterOn(water, water.ownMl == null ? trainsOn(day) : null),
+        waterOn(water, water.ownMl == null ? trainsOn(day) : null,
+            moreMl: waterStepsMl(steps[day]?.toInt() ?? 0, water.stepsFrom)),
   );
 });

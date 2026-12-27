@@ -243,7 +243,7 @@ Flag: server constants (October L3.9); the app's `enable_progress_review` went w
 October L4-flip and L4-server, unchanged; OI-430 closes with it. Requires: `enable_progress_review` flipped (the client flip rides with it, as in October).
 
 ### AS8 — Cross-domain rules
-New catalogue entries, each with its own evidence bar, once the loops have outcome data. First candidates: a deficit with falling strength moves the correction toward 0; a high-step day raises the water target. Requires: the calorie cards (on) and the AS5 flags its rules read.
+Built from 2026-12-27 on, before the Android build (founder: they use the app themselves, so nothing waits for the launch). **AS8a** (plan `docs/plans/training-and-nutrition-rules.md`): a day of many steps raises the water target; a rule of the target, no card. **AS8b**: a deficit with falling strength is eased; a card, its own plan. Requires: the calorie cards (on) and the AS5 flags its rules read.
 
 ---
 

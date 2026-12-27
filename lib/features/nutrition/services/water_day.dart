@@ -1,6 +1,8 @@
 // The day's part of the water target (plan
 // docs/plans/athlete-state-as4b1-water-target.md, D2). PURE: no Hive, no clock.
 
+import 'dart:math' show min;
+
 import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
 import 'package:icanbefitter/core/utils/day_key.dart';
@@ -21,8 +23,13 @@ bool? planTrainsOn(
   return status == CalendarDayStatus.rest ? false : null;
 }
 
-/// The water target of a day that the plan trains on or not.
-int waterOn(WaterNumbers numbers, bool? training) =>
+/// The water target of a day that the plan trains on or not; [moreMl] is what
+/// its steps add (`waterStepsMl`).
+int waterOn(WaterNumbers numbers, bool? training, {required int moreMl}) =>
     numbers.ownMl ??
-    numbers.restMl +
-        (training == true ? WaterTargetService.trainingDayMl : 0);
+    min(
+      WaterTargetService.ceilingMl,
+      numbers.restMl +
+          (training == true ? WaterTargetService.trainingDayMl : 0) +
+          moreMl,
+    );

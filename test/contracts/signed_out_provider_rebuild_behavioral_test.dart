@@ -1169,10 +1169,20 @@ List<_Case> _cases() => <_Case>[
   _Case(
     'waterNumbersProvider (AS4b-1)',
     waterNumbersProvider,
-    isEmpty: (v) => v == (restMl: WaterTargetService.floorMl, ownMl: null),
+    isEmpty: (v) =>
+        v ==
+        (restMl: WaterTargetService.floorMl, ownMl: null, stepsFrom: 10000),
     seed: () =>
         HiveService.instance.userBox.put('water_target_override_ml', 3300),
     isSeeded: (v) => v is WaterNumbers && v.ownMl == 3300,
+  ),
+  _Case(
+    'waterStepsProvider (AS8a)',
+    waterStepsProvider,
+    isEmpty: (v) => v == 0,
+    seed: () => HiveService.instance.healthBox.put('step_$_today',
+        {'type': 'step_log', 'date': _today, 'steps': 11000}),
+    isSeeded: (v) => v == 250,
   ),
   _Case(
     'waterTodayProvider (AS4b-1)',
