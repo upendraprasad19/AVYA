@@ -2636,3 +2636,10 @@ added, false of the flip being performed.
 - **Fix pattern:** take the day from the START of the action and carry it to every write. Then ask what already judged the old day at midnight (a missed day, a weekly credit) and make it wait.
 - **Test:** begin 23:15, end 00:20, on a weekday and from Sunday to Monday: `test/contracts/unfinished_workout_session_behavioral_test.dart`.
 - **Two traps in the same fix.** (1) `Zone.root.run(write).catchError(...)` catches nothing: an error does not cross from one error zone to another; put the try/catch INSIDE the zone. (2) A duplicate rule by time distance changes meaning when the times it compares are moved: name the retry by its exact time instead (`logExercise(exactTimes:)`).
+
+### 2.217 A pass that is put off or skipped was some data's only sender (NEW 2026-12-27, diagnose `9b4e27`, plan `docs/plans/onboarding-plan-push.md`)
+
+- **Telltale:** one table is missing its row for new accounts only, while sibling tables filled at the same moment are there.
+- **Root-cause shape:** a performance change delays a whole sweep; one `_syncX` inside it has no other caller on that path, so its data waits for a launch that may never come.
+- **Fix pattern:** before delaying or skipping a pass, list what ONLY that pass sends and give each a sender of its own. A send that repairs a gap reads first and pushes only after a successful "no row".
+- **Test:** the real end-of-flow against the stub server, the row read on the wire: `test/sync/new_plan_push_test.dart`.

@@ -47,6 +47,8 @@ const Set<String> kProductEvents = {
   'edge_function_storage_race_retry',
   'exlog_no_aggregate_signal',
   'first_sweep_postponed',
+  'plan_row_read_failed',
+  'plan_sent_no_cloud_row',
   'food_ai_call_initiated',
   'food_ai_call_succeeded',
   'l2_custom_repair_push_skipped',

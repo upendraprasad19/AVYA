@@ -187,6 +187,10 @@ class SyncStubServer {
   /// state the cloud holds. Checked after [writeFailers] / [failWritesTo].
   final Map<String, Object? Function(StubRequest)> writeResponders = {};
 
+  /// The answer to `POST /auth/v1/token` (a token refresh), or null to keep the
+  /// default, which no real client accepts (9b4e27).
+  Object? Function(StubRequest)? authTokenResponder;
+
   /// GET responders per table; a table without one answers `[]`.
   final Map<String, Object? Function(StubRequest)> getResponders = {};
 
@@ -590,6 +594,13 @@ class SyncStubServer {
         await h._release.future;
         break;
       }
+    }
+    if (r.path == '/auth/v1/token' && authTokenResponder != null) {
+      res
+        ..statusCode = 200
+        ..write(jsonEncode(authTokenResponder!(r)));
+      await res.close();
+      return;
     }
     final conditionalFailure =
         r.isWrite ? writeFailers[r.table]?.call(r) : null;

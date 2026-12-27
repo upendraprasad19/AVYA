@@ -790,6 +790,18 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for sending a new account's plan when onboarding ends and, at
+  /// launch, when the cloud holds no plan row (diagnose 9b4e27). `configBox[
+  /// 'disable_new_plan_push'] = true` leaves the plan to the daily sweep, as
+  /// before. With the box not open the send stays ON.
+  static bool get newPlanPushEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_new_plan_push') != true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for the cloud copy of the session changes store (OI-718).
   /// `configBox['disable_session_changes_sync'] = true` stops its push and its
   /// restore; the store on the device is unaffected, and the restore stays owed

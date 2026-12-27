@@ -746,6 +746,12 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     }
   }
 
+  /// The owed-upsert flag of [owner], never of an account signed in since.
+  static Future<void> _clearPendingSync(String? owner) async {
+    if (SupabaseService.instance.client.auth.currentUser?.id != owner) return;
+    await MigratedKey.delete('pending_onboarding_sync');
+  }
+
   /// The reload a new account never had, once its rows are in the cloud. It
   /// sends what this phone still owes before it reads ([RestoreHealth]).
   /// Not for whoever is signed in by now when that is not [owner]: another
@@ -754,6 +760,25 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     if (SupabaseService.instance.client.auth.currentUser?.id != owner) return;
     if (SyncService.instance.ownLogsBackForCurrentUser) return;
     unawaited(RestoreHealth.instance.firstReload());
+  }
+
+  /// The most a plan send may hold back the first reload.
+  @visibleForTesting
+  static Duration planSendTimeout = const Duration(seconds: 20);
+
+  /// The new plan goes up first (9b4e27), then the reload reads it back.
+  static Future<void> _sendPlanThenReload(String? owner) async {
+    try {
+      if (owner != null) {
+        await SyncService.instance
+            .sendPlanIfCloudHasNone(owner)
+            .timeout(planSendTimeout);
+      }
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'onboarding_plan_send'));
+    }
+    _firstReload(owner);
   }
 
   /// Cloud catch-up after onboarding's LOCAL writes are durable. Fire-and-forget
@@ -769,8 +794,8 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     try {
       owner = SupabaseService.instance.client.auth.currentUser?.id;
       await _syncOnboardingToSupabase(profile);
-      await MigratedKey.delete('pending_onboarding_sync');
-      _firstReload(owner);
+      await _clearPendingSync(owner);
+      unawaited(_sendPlanThenReload(owner));
     } catch (syncErr) {
       // Visible in debug console for testing; not shown to the user.
       debugPrint('[Onboarding] Supabase sync failed: $syncErr — scheduling retry');
@@ -787,9 +812,9 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
           // stays in the first one's box and is replayed at its next launch.
           if (SupabaseService.instance.client.auth.currentUser?.id != owner) return;
           await _syncOnboardingToSupabase(profile);
-          await MigratedKey.delete('pending_onboarding_sync');
+          await _clearPendingSync(owner);
           debugPrint('[Onboarding] Retry succeeded');
-          _firstReload(owner);
+          unawaited(_sendPlanThenReload(owner));
         } catch (e) {
           debugPrint('[Onboarding] Retry also failed: $e — '
               'pending_onboarding_sync flag left set; bootstrap will replay on next launch');
