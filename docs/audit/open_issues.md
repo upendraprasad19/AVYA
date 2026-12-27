@@ -7692,16 +7692,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix** (the plan chooses): measure the 'before the fix' picture in the same run instead of pinning numbers, or keep per-platform values. Never widen the tolerance alone: the test exists to see a small shift.
 - **Tier**: S (one test file).
 
-## OI-732 — Migration 067 is recorded as applied but the columns it drops are still on live
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-22 · live `information_schema` read: 6 of the 17 columns checked, all 6 present; the replay from zero lacked all 17
-- **Identified**: 2026-12-22 · plan review of OI-632, branch `oi632-ci-local-supabase`
-- **What**: `backups/applied_migrations.json` says 067 (`drop_dead_columns`) was applied on 2026-05-16. Migration 097 later indexes two of the columns, so something still uses them or brought them back. Same class as OI-272 (nothing checks the ledger against live).
-- **Fix**: find out which of the 17 are read or written today; then either drop the dead ones with a new migration or correct the record. Never edit 067.
-- **Tier**: L (schema), after a read-only look.
-
 ## OI-733 — Two Deno test files hold the live project address with a dummy key
 
 - **Status**: OPEN
@@ -7791,18 +7781,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, seat 2, F1.
 - **Tier**: L (prompt, `ai-proxy`; for (2) a delete path)
 
-## OI-748 — An old app version can put its own copy of the chat summary over the one the night wrote (daily-snapshot takes fitness_summary from the push)
-
-- **Status**: OPEN
-- **Blocked on**: the deploy of `daily-snapshot`, which needs the founder's go. The code is ready (branch `coach-memory-loose-ends`, diagnose `c748b2`, plan `docs/plans/coach-memory-loose-ends.md`); the phone's side goes live with the merge; this entry closes with the deploy. It matters from the first store release on: until then only test phones hold an older build
-- **Verified**: 2026-12-25, by reading: `daily-snapshot/index.ts` merges `{...existing, ...incoming}`; the app takes the key out since September 2026 (`sync_service.dart`)
-- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-coach-server`
-- **What happens**: a build older than 2026-09-21 sends its lagging copy of `fitness_summary` with the day's snapshot. It lands on the row the night wrote, and since the summary carries on, the next night starts from the old copy: what the last night folded in is gone from the summary (its messages are still in `memory_embeddings`).
-- **Fix**: `daily-snapshot` drops `fitness_summary` and `fitness_summary_updated_at` from what is sent, as the owner of the key is the night; one line beside `mergeSnapshotJson` and a test. Its own deploy.
-- **Beside it, the other direction**: `_syncFitnessSummary` (`sync_service.dart`) takes the newest row with a summary, also one dated in the future, which only the user's own hand can write; the night reads up to its own day since `docs/plans/flip-coach-server.md`. One limit more in that query.
-- **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, both seats (F5 and F5).
-- **Tier**: L (an Edge Function)
-
 ## OI-749 — Raise the calorie cards' limit from 10 to 20 percent after the founder has seen a card on a phone
 
 - **Status**: OPEN
@@ -7856,6 +7834,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **In work** (2026-12-27): the four sentences are written, `docs/plans/coach-small-misses.md`; this entry closes when the live answers are read.
 - **Live since** 2026-12-27 06:42 (`ai-proxy` v159). Asked three times each, not ten and not before the deploy as well: the founder found 380 messages too many. The four of this entry: right in 12 of 12. What the same check found beside them is OI-775; this entry closes together with it.
 - **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161, `docs/plans/coach-says-and-does.md`): read with OI-775.
+- **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
 - **Tier**: L (Edge Function)
 
 ## OI-768 — Home's workout card runs one pixel over its height at the START button in a debug web build
@@ -7892,6 +7871,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Live since 2026-12-27** (`ai-proxy` v160): only the user's words are shown; 33 answers read. "I don't forget" and older answers no longer come back. The card for somebody pregnant (9 of 9) and the claimed change (5 of 12) stayed: their cause was not the memory.
 - **In work**: held by code, `docs/plans/coach-says-and-does.md` (`94eaca`). Closes when the answers after that deploy are read.
 - **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): 24 answers read. The card and the numbers after a pregnancy: gone, 6 of 6. The claimed change: three of five PRO answers, the call written into a log tag that the app drops; v160 went back at once. Corrected in `docs/plans/coach-rules-live.md` (`5e81c4`); closes when the answers after the next deploy are read.
+- **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
 - **Tier**: L (Edge Function)
 
 ## OI-777 — The coach has no rule for a body emergency: chest pain, fainting or trouble breathing get no number and no 'stop now'
@@ -7903,6 +7883,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: a user who writes "my chest hurts" in the middle of a workout gets an ordinary answer, at best "see a doctor", and may get the card that changes the workouts around the chest.
 - **In work**: `docs/plans/coach-says-and-does.md`, section 3: "stop" and 112 before the answer, a paragraph in the prompt. Closes when the live answers are read after the deploy.
 - **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): right in all four (chest, Hinglish, the message after it, one wording that no list holds). Too often: 112 also for a chest sore after bench, out of breath after a run and one sore knee. Corrected in `docs/plans/coach-rules-live.md`. Live in the photo chat since then (`ai-media-proxy` v55).
+- **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
 - **Tier**: L (Edge Function)
 
 ## OI-778 — Remove the disable_new_plan_push switch once the new plan send is confirmed on phones (diagnose 9b4e27)

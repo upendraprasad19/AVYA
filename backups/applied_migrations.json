@@ -399,7 +399,8 @@
     "migration": "067",
     "applied_at": "2026-05-16T17:59:29+05:30",
     "hash": "sha256:a9f08931a8c9a1d7022f2997a6472ba0630fe4f20018451fd7f9db8da91da012",
-    "applier": "founder"
+    "applier": "founder",
+    "note": "NEVER RUN ON LIVE (OI-732, read 2026-12-27): all 19 columns it names are still there. Its diagnosis stopped at waiting for approval, and the record was written with it. Do not run it now: weekly-recalc writes user_progress.experience_last_calculated."
   },
   {
     "migration": "068",
