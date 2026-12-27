@@ -167,6 +167,42 @@ void main() {
     expect(_ask(_man()..remove('height_cm'), _trend(-0.4)), isNull);
   });
 
+  /// 160 cm, 26, desk job, 3 days, on Aggressive: held at the least of 1,200.
+  Map<String, dynamic> woman(double kg) => _man({
+        'gender': 'female',
+        'height_cm': 160.0,
+        'current_weight_kg': kg,
+        'target_weight_kg': kg - 5,
+        'days_per_week': 3,
+        'pace_preference': 'aggressive',
+      });
+
+  test('at the least the app plans: one step that gives too little is left out '
+      'for the next one', () {
+    PaceProposal? ask(double kg) => _ask(woman(kg), _trend(-0.4, kg: kg));
+    expect(woman(50)['daily_calories'], 1200);
+    final far = ask(50)!;
+    expect((far.from, far.to, far.caloriesBefore), ('aggressive', 'slow', 1200));
+    expect(far.caloriesAfter, greaterThanOrEqualTo(1250));
+    expect(far.patch['pace_preference'], 'slow');
+    final near = ask(55)!;
+    expect((near.to, near.caloriesAfter - 1200 >= 50), ('balanced', true));
+    expect(ask(40), isNull, reason: 'at the least with every pace');
+  });
+
+  test('a weight that falls faster than any pace explains: none', () {
+    expect(_ask(_man(), _trend(-1.2)), isNotNull, reason: 'exactly 1.5%');
+    expect(_ask(_man(), _trend(-1.21)), isNull);
+  });
+
+  test('the bar of a change by hand lies between the weight and a step', () {
+    // A step is 0.25% of the weight a week at 7,700 kcal a kilogram.
+    expect(kPaceMovedKcalPerKg, lessThan(0.0025 * 7700 / 7 / 2),
+        reason: 'the older goal takes half a step');
+    // Four weeks at 1.5%: 10 kcal a kilogram times 1.9, less the deficit.
+    expect(kPaceMovedKcalPerKg, greaterThan(0.06 * (10 * 1.9 - 5.5)));
+  });
+
   test('the names are those of Edit Profile', () {
     expect(['slow', 'balanced', 'aggressive', null].map(paceNameOf),
         ['Slow', 'Balanced', 'Aggressive', 'Balanced']);

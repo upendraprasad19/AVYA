@@ -192,15 +192,19 @@ final paceCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
   try {
     final today = istTodayStr();
     if (calorieCardRests(ProposalCode.n7, decisions, today)) return null;
-    // A change by hand, in Edit Profile, needs the same time to show.
-    if (TargetHistoryService.movedAfter(
-        DaySwapRules.addDays(today, -returnDaysOf(ProposalCode.n7)),
-        TargetHistoryService.read(),
-        kcal: kPaceMovedKcal)) {
+    final trend = ref.watch(goalForecastProvider.select((v) => v?.trend));
+    final kg = trend?.nowKg;
+    if (trend == null || kg == null) return null;
+    // A change by hand, in Edit Profile, needs the same time to show. Without
+    // the history nobody can say that there was none.
+    if (HiveService.instance.configBox.get(TargetHistoryService.killSwitch) ==
+            true ||
+        TargetHistoryService.movedAfter(
+            DaySwapRules.addDays(today, -returnDaysOf(ProposalCode.n7)),
+            TargetHistoryService.read(),
+            kcal: (kPaceMovedKcalPerKg * kg).round())) {
       return null;
     }
-    final trend = ref.watch(goalForecastProvider.select((v) => v?.trend));
-    if (trend == null) return null;
     final p = paceProposalOf(
       profile,
       trend: trend,

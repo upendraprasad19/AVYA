@@ -76,6 +76,14 @@ class _WaitsFirst extends UserProfileNotifier {
   }
 }
 
+/// The log takes no accept.
+class _NoRecord extends ProposalDecisionsNotifier {
+  @override
+  bool decide(ProposalCode code, String key, ProposalDecisionKind kind,
+          {ProposalVariant? variant, Map<String, dynamic> payload = const {}}) =>
+      false;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -107,7 +115,14 @@ void main() {
         ...more,
       };
       await HiveService.instance.userBox.put('profile',
-          {...p, ...?recomputeDerivedTargets(p, now: nowWall())});
+          {
+            ...p,
+            ...?recomputeDerivedTargets(p,
+                now: nowWall(),
+                bodyFatCalcDisabled: HiveService.instance.configBox
+                        .get('disable_bodyfat_calc') ==
+                    true),
+          });
     }
 
     /// Two meals of [kcal] together and a weigh-in on every day of 61, the
@@ -223,6 +238,11 @@ void main() {
       expect(p.fullChange, contains('2,344'));
       expect(p.fullChange, contains('2,124'));
       expect(p.gentleChange, isNull);
+      expect(
+          p.note,
+          'Your weight will go down more slowly. Sleep and protein matter for '
+          'your lifts too, and a break, an injury or an illness can make them '
+          'weaker. Carbs and fat follow; a saved diet plan stays as it is.');
       expect(p.payload, {
         'value': 'slow',
         'was_pace': 'balanced',
@@ -418,6 +438,31 @@ void main() {
       expect(card(), isNotNull, reason: 'the weight moves it that much');
       await history([(-10, 2124)]);
       expect(card(), isNotNull, reason: 'the first one known');
+      await history([(-50, 2124), (-20, 2344), (-3, 2124)]);
+      expect(card(), isNull, reason: 'there and back');
+      // 80 kg today: 80 kcal is the bar.
+      await history([(-50, 2044), (-3, 2124)]);
+      expect(card(), isNull);
+      await history([(-50, 2045), (-3, 2124)]);
+      expect(card(), isNotNull);
+      await HiveService.instance.configBox.put('disable_target_history', true);
+      expect(card(), isNull, reason: 'nobody can say that nothing was moved');
+    });
+
+    test('with the body fat taken out of the targets by its switch, out of the '
+        'step too', () async {
+      await weaker();
+      await HiveService.instance.configBox.put('disable_bodyfat_calc', true);
+      await setProfile({'body_fat_percent': 12.0});
+      final p = profile();
+      final without = recomputeDerivedTargets(
+          {...p, 'pace_preference': 'slow'},
+          now: nowWall(), bodyFatCalcDisabled: true)!['daily_calories'];
+      final using = recomputeDerivedTargets(
+          {...p, 'pace_preference': 'slow'},
+          now: nowWall(), bodyFatCalcDisabled: false)!['daily_calories'];
+      expect(without, isNot(using));
+      expect(card()!.payload['kcal_after'], without);
     });
 
     test('the numbers stand on the weight the stored targets stand on',
@@ -559,6 +604,43 @@ void main() {
       expect(log().single.code, ProposalCode.n2);
       expect(profile()['pace_preference'], 'balanced');
       expect(full, findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('stored, but its record did not follow: said and shown all the '
+        'same', (tester) async {
+      await tester.runAsync(weaker);
+      c.dispose();
+      c = ProviderContainer(overrides: [
+        authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
+        calendarWeekProvider.overrideWith(_Week.new),
+        proposalDecisionsProvider.overrideWith(_NoRecord.new),
+      ]);
+      await pump(tester);
+      expect(c.read(macroTargetsProvider)['calories'], 2124);
+      await tester.tap(full);
+      await settle(tester, () => profile()['pace_preference'] == 'slow');
+      expect(log(), isEmpty);
+      expect(c.read(macroTargetsProvider)['calories'], 2344);
+      expect(find.textContaining('Your pace is Slow now.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('the switch of the body fat counts at the tap too',
+        (tester) async {
+      late Object? without;
+      await tester.runAsync(() async {
+        await weaker();
+        await HiveService.instance.configBox.put('disable_bodyfat_calc', true);
+        await setProfile({'body_fat_percent': 12.0});
+        without = recomputeDerivedTargets(
+            {...profile(), 'pace_preference': 'slow'},
+            now: nowWall(), bodyFatCalcDisabled: true)!['daily_calories'];
+      });
+      await pump(tester);
+      await tester.tap(full);
+      await settle(tester, () => log().isNotEmpty);
+      expect(profile()['daily_calories'], without);
       await tester.pump(const Duration(seconds: 5));
     });
 

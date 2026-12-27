@@ -262,8 +262,8 @@ class ProposalCopy {
       '$pace pace instead of $was: ${calorieChange(from, to, least: false)}.';
   static const String n7Note =
       'Your weight will go down more slowly. Sleep and protein matter for your '
-      'lifts too, and an injury or an illness can make them weaker. Carbs and '
-      'fat follow; a saved diet plan stays as it is.';
+      'lifts too, and a break, an injury or an illness can make them weaker. '
+      'Carbs and fat follow; a saved diet plan stays as it is.';
   static String n7Done(String pace, int kcal) =>
       'Your pace is $pace now. ${calorieSet(kcal)} You can change it in Edit '
       'Profile.';

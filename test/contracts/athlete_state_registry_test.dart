@@ -1092,7 +1092,8 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
           e.key,
     ]..sort();
     expect(readers,
-        [_logHome, _burnHome, _reviewFindingsHome, _reviewSafetyHome]);
+        [_logHome, _burnHome, _paceHome, _reviewFindingsHome,
+          _reviewSafetyHome]);
     final lib = _dartSources('lib');
     String collapse(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
     String import(String path) => collapse(

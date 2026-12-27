@@ -26,8 +26,8 @@ export 'goal_forecast.dart' show ForecastKind, GoalForecast;
 /// is not carried here.
 ///
 /// [trend] is the weight trend the forecast was made from, unchanged. The
-/// Captain's Log reads it and nothing else of the view (AS2b2); no forecast
-/// place reads it.
+/// Captain's Log (AS2b2) and the slower pace's card (AS8b) read it and nothing
+/// else of the view; no forecast place reads it.
 typedef GoalForecastView = ({
   GoalForecast forecast,
   String? sentence,

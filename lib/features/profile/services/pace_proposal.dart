@@ -34,10 +34,10 @@ const Map<String, String> kSlowerPace = {
 /// week.
 const double kDeficitSharePerWeek = 0.0025;
 
-/// A target that moved this much was moved by an answer of the user: a step of
-/// the pace is 120 kcal and more, and what the weight itself moves in four weeks
-/// is less.
-const int kPaceMovedKcal = 100;
+/// A target that moved by this much for each kilogram of the weight was moved by
+/// an answer of the user: a step of the pace is 2.75 kcal a kilogram, and what
+/// losing at the fastest rate that is read moves in four weeks is under 0.8.
+const double kPaceMovedKcalPerKg = 1;
 
 /// One lift falls for its own reasons.
 const int kFallenLiftsMin = 2;
@@ -77,36 +77,41 @@ PaceProposal? paceProposalOf(
   final rate = trend.kgPerWeek, kg = trend.nowKg;
   if (!trend.confidence.usable || rate == null || kg == null) return null;
   if (!(rate <= -kDeficitSharePerWeek * kg)) return null;
+  // Faster than any pace explains: an illness or water.
+  if (weightMovementOf(trend) != WeightMovement.down) return null;
   return slowerPace(profile,
       now: now, bodyFatCalcDisabled: bodyFatCalcDisabled);
 }
 
-/// One step slower than the stored pace, with the targets worked out as the
-/// stored ones are and on the weight they stand on; null when there is none, or
-/// when it would not raise the target by [kCalorieStepMinKcal].
+/// The next slower pace that raises the target by [kCalorieStepMinKcal], with the
+/// targets worked out as the stored ones are and on the weight they stand on; null
+/// when there is none. It is the next one, but for who stands at the least the app
+/// plans, where one step can change nothing and two do.
 PaceProposal? slowerPace(
   Map<String, dynamic> profile, {
   required DateTime now,
   required bool bodyFatCalcDisabled,
 }) {
   final from = profile[kPaceKey] ?? 'balanced';
-  final to = kSlowerPace[from];
   final stored = profile['daily_calories'];
-  if (to == null || stored is! num || !stored.isFinite) return null;
-  final inputs = inputsOfStoredTargets({...profile, kPaceKey: to},
-      now: now, bodyFatCalcDisabled: bodyFatCalcDisabled);
-  if (inputs == null) return null;
-  final targets = targetsFor(inputs);
-  if (targets.dailyCalories - stored.round() < kCalorieStepMinKcal) return null;
-  final numbers = targets.toMap();
-  return (
-    from: from as String,
-    to: to,
-    caloriesBefore: stored.round(),
-    caloriesAfter: targets.dailyCalories,
-    patch: {
-      kPaceKey: to,
-      for (final k in correctedTargetKeys) k: numbers[k],
-    },
-  );
+  if (stored is! num || !stored.isFinite) return null;
+  for (var to = kSlowerPace[from]; to != null; to = kSlowerPace[to]) {
+    final inputs = inputsOfStoredTargets({...profile, kPaceKey: to},
+        now: now, bodyFatCalcDisabled: bodyFatCalcDisabled);
+    if (inputs == null) return null;
+    final targets = targetsFor(inputs);
+    if (targets.dailyCalories - stored.round() < kCalorieStepMinKcal) continue;
+    final numbers = targets.toMap();
+    return (
+      from: from as String,
+      to: to,
+      caloriesBefore: stored.round(),
+      caloriesAfter: targets.dailyCalories,
+      patch: {
+        kPaceKey: to,
+        for (final k in correctedTargetKeys) k: numbers[k],
+      },
+    );
+  }
+  return null;
 }
