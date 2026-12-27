@@ -28,7 +28,7 @@ export function mergeSnapshotJson(
 }
 
 /** What the nightly chat summary (`rolling-context`) writes into the day's row, and nobody else does. */
-const NIGHT_KEYS = ["fitness_summary", "fitness_summary_updated_at", "messages_summarized", "messages_kept"];
+const NIGHT_KEYS = ["fitness_summary", "fitness_summary_updated_at", "messages_summarized", "messages_kept", "health_facts", "fitness_prose"];
 
 /**
  * [incoming] from an app without the night's keys. A build of before 2026-09-21 sends its own, older copy of the

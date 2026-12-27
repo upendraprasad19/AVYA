@@ -13,8 +13,10 @@ import {
 } from "../_shared/sanitize_for_prompt.ts";
 
 import {
-  carryInstruction, cutAtSentence, type EarlierSummary, lostTheEarlier, readSummarySoFar, refusesToSummarise
+  carryInstruction, cutAtSentence, type EarlierSummary, lostTheEarlier, type NightsBefore, proseInstruction, readSummarySoFar,
+  refusesToSummarise
 } from "./summary_carry.ts";
+import { factsAfter, type HealthFact, healthInstruction, healthListOff, numbered, withHealthLine } from "./health_facts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -63,6 +65,7 @@ export type ArchiveState =
   | "earlier_read_failed"
   | "no_answer"
   | "answer_blocked"
+  | "health_unread"
   | "summary_refused"
   | "store_failed"
   | "threw";
@@ -73,6 +76,8 @@ export interface ArchiveResult {
   embedFailed: number;
   /** Delete batches the database refused; their rows are met again. */
   deleteFailed: number;
+  /** No model would read the turns for health facts: the list stayed as it was. */
+  healthBlocked?: true;
 }
 
 /** An error for the log. Never the whole object: Postgres puts the refused row,
@@ -129,12 +134,10 @@ function getTodayIST(): string {
   return istDate.toISOString().split("T")[0];
 }
 
-/** The whole request for one summary. summary_model_test.ts sends the same one to the real model. */
-export function buildSummaryRequest(
-  messages: { user_message: string; ai_response: string; created_at: string }[],
-  // AS6b-2b: the last summary to carry on from, and today's IST date.
-  carry: { earlier: EarlierSummary | null; today: string },
-): Parameters<typeof geminiChat>[0] {
+type Turns = { user_message: string; ai_response: string; created_at: string }[];
+
+/** The turns as every request of the night holds them: IST dates, cleaned, fenced. */
+function conversationOf(messages: Turns) {
   const conversationText = messages
     .map((m) => renderRow({ ...m, created_at: istDateStr(new Date(m.created_at)) }))
     .join("\n\n");
@@ -149,10 +152,41 @@ export function buildSummaryRequest(
   // window rather than one day -- so [batchOf] keeps the text under it.
   // Truncating would silently shrink the history that becomes the stored
   // summary, and that summary feeds later coach prompts.
-  const conversation = fenceAsData(
+  return fenceAsData(
     sanitizeBlock(conversationText, { maxLen: 32000 }),
     "CONVERSATION",
   );
+}
+
+const listOf = (facts: HealthFact[]) => fenceAsData(sanitizeBlock(numbered(facts), { maxLen: 8000 }), "HEALTH_FACTS");
+
+/**
+ * OI-764: the request for the health facts. It holds the list and the turns and nothing of an earlier summary: what an
+ * old text says of a body is not what the user says. summary_model_test.ts sends the same one to the real model.
+ */
+export function buildHealthRequest(messages: Turns, facts: HealthFact[], today: string): Parameters<typeof geminiChat>[0] {
+  const conversation = conversationOf(messages), list = listOf(facts);
+  return {
+    model: MODEL_FLASH,
+    systemPrompt: asAuthoredPrompt(healthInstruction(today, list, conversation)),
+    userPrompt: `The list:\n\n${list.text}\n\nThe conversation:\n\n${conversation.text}`,
+    // A record, not a chat: 0.7 is the default.
+    temperature: 0.2,
+    maxTokens: 1_500,
+    timeoutMs: 15_000,
+    jsonMode: true,
+    retries: 1,
+  };
+}
+
+/** The whole request for one summary. summary_model_test.ts sends the same one to the real model. */
+export function buildSummaryRequest(
+  messages: Turns,
+  // AS6b-2b: the last summary to carry on from, and today's IST date. OI-764: with [facts] the text beside the list.
+  carry: { earlier: EarlierSummary | null; today: string; facts?: HealthFact[] },
+): Parameters<typeof geminiChat>[0] {
+  const conversation = conversationOf(messages);
+  const list = carry.facts === undefined ? null : listOf(carry.facts);
   const earlier = carry.earlier
     ? {
       fence: fenceAsData(sanitizeBlock(carry.earlier.text, { maxLen: 4000 }), "EARLIER_SUMMARY"),
@@ -164,12 +198,17 @@ export function buildSummaryRequest(
     ? `The earlier summary, written on ${earlier.date}:\n\n${earlier.fence.text}\n\n`
     : "";
 
-  const systemPrompt = asAuthoredPrompt(carryInstruction(carry.today, conversation, earlier));
+  const systemPrompt = asAuthoredPrompt(
+    list === null
+      ? carryInstruction(carry.today, conversation, earlier)
+      : proseInstruction(carry.today, conversation, list, earlier),
+  );
 
   return {
     model: MODEL_FLASH,
     systemPrompt,
-    userPrompt: `${before}Summarize this fitness coaching conversation:\n\n${conversation.text}`,
+    userPrompt: `${before}${list === null ? "" : `The health facts:\n\n${list.text}\n\n`}Summarize this fitness coaching conversation:\n\n${conversation.text}`,
+    ...(list === null ? {} : { temperature: 0.2 }),
     // Room for the 1,600 characters that are stored, in Hindi's own script too: it takes more tokens a character than
     // Latin letters (an estimate), and an answer the limit cuts comes back as if it were whole.
     maxTokens: 1_200,
@@ -191,14 +230,13 @@ export function buildSummaryRequest(
 /** What came back: a text; "blocked", every model refused to read it, which is the same tomorrow; or nothing. */
 type Answer = { text: string } | "blocked" | "none";
 
-/** Asks the model for one summary. No answer at all raises an alert; a refusal of the content is no outage. */
-async function summarizeMessages(
-  messages: { user_message: string; ai_response: string; created_at: string }[],
+/** Asks the model for one text of the night. No answer at all raises an alert; a refusal of the content is no outage. */
+async function ask(
+  request: Parameters<typeof geminiChat>[0],
   supabase: SupabaseClient,
   geminiChatFn: typeof geminiChat,
-  carry: { earlier: EarlierSummary | null; today: string },
 ): Promise<Answer> {
-  const reply = await geminiChatFn(buildSummaryRequest(messages, carry));
+  const reply = await geminiChatFn(request);
   const { content, lastError, attemptStatuses, refusedByAll } = reply;
 
   if (!content && refusedByAll) return "blocked";
@@ -272,7 +310,7 @@ export async function archiveUser(
   snapshotDate: string,
   deps: { embed: typeof getEmbedding; chat: typeof geminiChat } = { embed: getEmbedding, chat: geminiChat },
 ): Promise<ArchiveResult> {
-  const result = { embedFailed: 0, deleteFailed: 0 };
+  const result: Omit<ArchiveResult, "state"> = { embedFailed: 0, deleteFailed: 0 };
   const end = (state: ArchiveState): ArchiveResult => ({ state, ...result });
 
   // Fetch all messages ordered by created_at ascending.
@@ -335,7 +373,7 @@ export async function archiveUser(
   const forMemory = toSummarize.filter((m) => m.model_used !== MODEL_USED_FAILED);
   if (forMemory.length === 0) return end("skipped");
 
-  let earlier: EarlierSummary | null;
+  let earlier: NightsBefore | null;
   try {
     earlier = await readSummarySoFar(supabaseClient, userId, snapshotDate);
   } catch (e) {
@@ -404,54 +442,87 @@ export async function archiveUser(
     }
   };
 
-  const answer = await summarizeMessages(forMemory, supabaseClient, deps.chat, { earlier, today: snapshotDate });
+  // OI-764: the health facts first. An answer that cannot be read stores and deletes nothing: the next night asks again.
+  let facts: HealthFact[] | undefined, before: EarlierSummary | null = earlier;
+  if (!healthListOff()) {
+    facts = earlier?.facts ?? [];
+    before = earlier !== null && earlier.prose !== "" ? { text: earlier.prose, date: earlier.date } : null;
+    const said = await ask(buildHealthRequest(forMemory, facts, snapshotDate), supabaseClient, deps.chat);
+    if (said === "none") return end("no_answer");
+    if (said === "blocked") result.healthBlocked = true;
+    else {
+      const after = factsAfter(said.text, facts, {
+        today: snapshotDate,
+        last: istDateStr(new Date(forMemory[forMemory.length - 1].created_at)),
+      });
+      if (after === null) return end("health_unread");
+      facts = after;
+    }
+  }
+
+  /** Stores the night in the day's row; false when the database refused. */
+  const store = async (text: string): Promise<boolean> => {
+    // The day's row holds everything else of that day: a read that failed is not
+    // "no row", or the write below would replace the day by these keys.
+    const { data: existingSnapshot, error: readError } = await supabaseClient
+      .from("user_daily_snapshots")
+      .select("id, snapshot_json")
+      .eq("user_id", userId)
+      .eq("snapshot_date", snapshotDate)
+      .maybeSingle();
+    if (readError) {
+      console.error("[rolling-context] snapshot read failed:", brief(readError));
+      return false;
+    }
+
+    const { error: upsertError } = await supabaseClient
+      .from("user_daily_snapshots")
+      .upsert(
+        {
+          user_id: userId,
+          snapshot_date: snapshotDate,
+          snapshot_json: mergeSnapshotJson(existingSnapshot?.snapshot_json, {
+            fitness_summary: facts === undefined ? text : withHealthLine(facts, text),
+            ...(facts === undefined ? {} : { health_facts: facts, fitness_prose: text }),
+            fitness_summary_updated_at: new Date().toISOString(),
+            messages_summarized: toSummarize.length,
+            messages_kept: allMessages.length - idsToDelete.length,
+          }),
+          created_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,snapshot_date" },
+      );
+    if (upsertError) {
+      console.error("[rolling-context] summary store failed:", brief(upsertError));
+      return false;
+    }
+    return true;
+  };
+
+  const answer = await ask(
+    buildSummaryRequest(forMemory, { earlier: before, today: snapshotDate, ...(facts === undefined ? {} : { facts }) }),
+    supabaseClient,
+    deps.chat,
+  );
   if (answer === "none") return end("no_answer");
   const summary = answer === "blocked" ? null : cutAtSentence(answer.text);
   if (
     summary === null || summary.length < MIN_SUMMARY_CHARS || refusesToSummarise(summary) ||
-    lostTheEarlier(summary, earlier)
+    lostTheEarlier(summary, before)
   ) {
     // The stored summary stays. Tomorrow's batch has the new turns too, unless
     // this one was full: then it would be the same one every night, so its turns
-    // go. They are in memory_embeddings.
-    if (toSummarize.length < toArchive.length) await deleteKept();
+    // go. They are in memory_embeddings; what they say of health is stored first.
+    if (toSummarize.length < toArchive.length) {
+      if (facts !== undefined && JSON.stringify(facts) !== JSON.stringify(earlier?.facts ?? []) && !await store(before?.text ?? "")) {
+        return end("store_failed");
+      }
+      await deleteKept();
+    }
     return end(summary === null ? "answer_blocked" : "summary_refused");
   }
 
-  // The day's row holds everything else of that day: a read that failed is not
-  // "no row", or the write below would replace the day by these four keys.
-  const { data: existingSnapshot, error: readError } = await supabaseClient
-    .from("user_daily_snapshots")
-    .select("id, snapshot_json")
-    .eq("user_id", userId)
-    .eq("snapshot_date", snapshotDate)
-    .maybeSingle();
-  if (readError) {
-    console.error("[rolling-context] snapshot read failed:", brief(readError));
-    return end("store_failed");
-  }
-
-  const { error: upsertError } = await supabaseClient
-    .from("user_daily_snapshots")
-    .upsert(
-      {
-        user_id: userId,
-        snapshot_date: snapshotDate,
-        snapshot_json: mergeSnapshotJson(existingSnapshot?.snapshot_json, {
-          fitness_summary: summary,
-          fitness_summary_updated_at: new Date().toISOString(),
-          messages_summarized: toSummarize.length,
-          messages_kept: allMessages.length - idsToDelete.length,
-        }),
-        created_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id,snapshot_date" },
-    );
-  if (upsertError) {
-    console.error("[rolling-context] summary store failed:", brief(upsertError));
-    return end("store_failed");
-  }
-
+  if (!await store(summary)) return end("store_failed");
   await deleteKept();
   console.log(
     `User ${userId}: summarized ${toSummarize.length} messages, deleted ${idsToDelete.length}`,
@@ -498,6 +569,7 @@ export function troubleOf(results: ArchiveResult[]): string | undefined {
     if (r.state !== "archived" && r.state !== "skipped") add(r.state, 1);
     add("embed_failed", r.embedFailed);
     add("delete_failed", r.deleteFailed);
+    add("health_blocked", r.healthBlocked ? 1 : 0);
   }
   if (count.size === 0) return undefined;
   return [...count].map(([k, n]) => `${k} ${n}`).join(", ") +

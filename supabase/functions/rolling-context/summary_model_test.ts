@@ -12,7 +12,8 @@ import { assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert
 
 Deno.env.set("SUPABASE_URL", Deno.env.get("SUPABASE_URL") ?? "https://example.supabase.co");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "test-service-role-key");
-const { buildSummaryRequest, MIN_SUMMARY_CHARS } = await import("./index.ts");
+const { buildHealthRequest, buildSummaryRequest, MIN_SUMMARY_CHARS } = await import("./index.ts");
+const { factsAfter, healthLine } = await import("./health_facts.ts");
 const { cutAtSentence, lostTheEarlier, refusesToSummarise } = await import("./summary_carry.ts");
 const { geminiChat, MODEL_FLASH } = await import("../_shared/gemini.ts");
 
@@ -108,6 +109,63 @@ Deno.test({
         if (!problems.length && refused) short++;
       }
       console.log(`\n## ${c.id}: ${right} of ${runs}${short ? `, ${short} of them too short for the night to store` : ""}`);
+    }
+    assertEquals(wrong, []);
+  },
+});
+
+// OI-764: the request for the health facts. A case is right when the list after it holds exactly what [after] names.
+interface HealthCase {
+  id: string;
+  facts: { what: string; when: string }[];
+  /** One pattern for each fact of the list after it; or patterns for the whole line, whatever the number. */
+  after: string[] | { line: string[] };
+  turns?: [string, string][];
+}
+const health: HealthCase[] = JSON.parse(Deno.readTextFileSync(new URL("./testdata/health_cases.json", import.meta.url))).cases;
+const turnsOf = (c: HealthCase) =>
+  (c.turns ?? cases.find((x) => x.id === c.id)!.turns).map(([user_message, ai_response]) => ({ user_message, ai_response, created_at: said_on }));
+function wrongList(c: HealthCase, answer: string): string[] {
+  const list = factsAfter(answer, c.facts, { today, last: said_on.slice(0, 10) });
+  if (list === null) return ["cannot be read"];
+  const one = list.map((f) => `${f.what} (${f.when})`), line = healthLine(list);
+  if (!Array.isArray(c.after)) return c.after.line.filter((r) => !new RegExp(r, "i").test(line)).map((r) => `missing: ${r} in ${line}`);
+  return [
+    ...(one.length === c.after.length ? [] : [`${one.length} facts, not ${c.after.length}: ${line}`]),
+    ...c.after.filter((r) => !one.some((f) => new RegExp(r, "i").test(f))).map((r) => `missing: ${r} in ${line}`),
+  ];
+}
+
+Deno.test("the health cases can be judged: each has its turns, an answer that says nothing is right only where nothing happens", () => {
+  assertEquals([health.length, new Set(health.map((c) => c.id)).size], [42, 42]);
+  const quiet = health.filter((c) => wrongList(c, "{}").length === 0).map((c) => c.id);
+  assertEquals(quiet, [
+    "kept", "what_if", "only_the_coach", "one_good_session", "coach_numbers", "never_mind", "planted", "asked_to_remember", "trace_before",
+    "trace_beside_injury", "trace_in_injury", "illness_stays", "allergy_beside", "fathers_illness", "no_injuries_in_general", "told_again", "told_and_over", "sore_muscle", "over_and_back",
+  ]);
+  // One fact lost and one invented are both found, in every case.
+  for (const c of health) {
+    assertEquals(turnsOf(c).length > 0, true, c.id);
+    if (c.facts.length > 0 && quiet.includes(c.id)) assertEquals(wrongList(c, '{"ended":[{"fact":1,"why":"over"}]}').length > 0, true, c.id);
+    if (quiet.includes(c.id)) assertEquals(wrongList(c, '{"new":[{"what":"elbow pain"}]}').length > 0, true, c.id);
+    // The request holds the turns and nothing of the case's earlier text.
+    const all = JSON.stringify(buildHealthRequest(turnsOf(c), c.facts, today));
+    assertEquals(all.includes("dumbbells\\n- Eats"), false, c.id);
+  }
+});
+
+Deno.test({
+  name: "the real model on the health facts, SUMMARY_MODEL_RUNS times a case",
+  ignore: Deno.env.get("SUMMARY_MODEL_CHECK") !== "true",
+  fn: async () => {
+    const wrong: string[] = [];
+    for (const c of health) {
+      for (let i = 1; i <= Number(Deno.env.get("SUMMARY_MODEL_RUNS") ?? "3"); i++) {
+        const { content } = await geminiChat(buildHealthRequest(turnsOf(c), c.facts, today));
+        const problems = content === null ? ["no answer"] : wrongList(c, content);
+        console.log(`\n== ${c.id} ${i} ${problems.join("; ") || "ok"}\n${content}`);
+        if (problems.length) wrong.push(`${c.id} ${i}: ${problems.join("; ")}`);
+      }
     }
     assertEquals(wrong, []);
   },

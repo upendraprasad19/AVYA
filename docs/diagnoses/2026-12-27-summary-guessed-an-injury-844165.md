@@ -68,3 +68,7 @@ On a copy, over the four test files of `rolling-context` (52 tests, green withou
 | "Keep a fact the user corrected" gone | 2 |
 
 They hold the words, not the model: that is what the live check is for.
+
+## Afterwards
+
+The fault came again on v38, live on 2026-12-27: the words taken out here were not its cause. See `7b41d9`.

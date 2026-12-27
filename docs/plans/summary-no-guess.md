@@ -2,6 +2,8 @@
 
 Branch `summary-no-guess` · tier L, catastrophic by path (`rolling-context`) · execution mode: inline · diagnose `docs/diagnoses/2026-12-27-summary-guessed-an-injury-844165.md`
 
+> Went live on 2026-12-27 as v38 and failed its first round in the same way: section 2 names the wrong cause. Next: `docs/plans/summary-health-list.md`.
+
 ## 1. What is wrong, for a person
 
 `docs/plans/summary-taken-back.md` taught the nightly summary to leave no trace of a fact the user took back. It went live on 2026-12-27 as v36 and was read with three throwaway accounts, four rounds, 12 summaries. Eleven were right: each injury, illness, allergy and pregnancy was there, with the right side and food, and nothing that was to be forgotten. One was not. Its earlier summary held "Noted: clarification regarding their knee", a note the old version had written, and the advice "keep squats above parallel", and no injury. The new summary said "Health: knee pain (Nov 2026)". The coach would from then on treat a healthy knee as a bad one, and that line stays until the user says it is over.

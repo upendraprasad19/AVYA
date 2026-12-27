@@ -95,8 +95,8 @@ Deno.test("mergeSnapshotJson: a placeholder-target push replaces earlier real ta
 });
 
 Deno.test("OI-748: an old build's copy of the night's summary does not replace the night's; all else of the push does", () => {
-  const night = { fitness_summary: "Knee pain (Dec 2026)", fitness_summary_updated_at: "t", messages_summarized: 40, messages_kept: 10 };
-  const push = { fitness_summary: "old", fitness_summary_updated_at: "", messages_summarized: 0, messages_kept: 0, streak: 5, coach_memory: { a: 1 } };
+  const night = { fitness_summary: "Knee pain (Dec 2026)", fitness_summary_updated_at: "t", messages_summarized: 40, messages_kept: 10, health_facts: [{ what: "knee pain", when: "Dec 2026" }], fitness_prose: "" };
+  const push = { fitness_summary: "old", fitness_summary_updated_at: "", messages_summarized: 0, messages_kept: 0, health_facts: [], fitness_prose: "old", streak: 5, coach_memory: { a: 1 } };
   assertEquals(mergePush({ ...night, streak: 4 }, push), { ...night, streak: 5, coach_memory: { a: 1 } });
   // The first push of a day has no row before it: the old copy does not start one either.
   for (const none of [null, undefined, {}]) assertEquals(mergePush(none, push), { streak: 5, coach_memory: { a: 1 } });
