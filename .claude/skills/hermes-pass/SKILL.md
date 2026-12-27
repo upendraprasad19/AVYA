@@ -14,6 +14,7 @@ self-evolving: true
 
 - **Auto-suggested** by `/update-docs` walk when batch's max blast-radius ≥ `account`
 - **Manual** any time: `/hermes-pass [--lenses=L1,L21,L29]` (founder picks lens subset; default = "p0-blockers" set = L1, L21, L22, L23)
+- **Catastrophic tier:** after `result: ci-green` and before the merge, on the committed diff `origin/main...HEAD` (CLAUDE.md §4.12.8); before the commit only for a fix of an open security weakness (`reviewFirst true`)
 - **Required** before APK build for batches with any `catastrophic`-tier commit (per `docs/blast_radius.yaml` `requires:` list)
 - **Skip**: doc-only batches; cosmetic refactors; isolated bug-fix batches with blast-radius `feature` for all commits
 

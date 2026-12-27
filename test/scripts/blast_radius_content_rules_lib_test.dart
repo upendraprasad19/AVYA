@@ -30,6 +30,14 @@ void main() {
       expect(isMigrationSqlPath('supabase/functions/foo/index.sql'), isFalse);
     });
 
+    test('the draft of a migration counts as one; other scripts and texts beside it do not', () {
+      expect(isMigrationSqlPath('supabase/local/drafts/x.sql'), isTrue);
+      expect(isMigrationSqlPath('test/sql/x_draft.sql'), isTrue);
+      for (final p in ['supabase/local/drafts/README.md', 'supabase/local/live_structure.sql', 'test/sql/x.sql', 'test/other/x_draft.sql']) {
+        expect(isMigrationSqlPath(p), isFalse, reason: p);
+      }
+    });
+
     test('normalizes backslashes (Windows paths)', () {
       expect(
         isMigrationSqlPath(r'supabase\migrations\106_foo.sql'),

@@ -85,5 +85,10 @@ fi
 echo ""
 echo "[safe_commit] OK -- HEAD advanced $BEFORE_HEAD -> $AFTER_HEAD."
 git log -1 --oneline
+# A passing gate's output is hidden by the pre-commit loop, so the reminder is printed here. No control: the merge block is.
+if [ "$(git log -1 --format='%(trailers:key=Blast-radius,valueonly)' 2>/dev/null | tr -d '[:space:]')" = catastrophic ]; then
+  echo "[safe_commit] NOTE: catastrophic. This merges only when an accepted code review and Hermes report name the exact code"
+  echo "  (reviewed_commit, docs/architecture/hooks.md)."
+fi
 rm -f "$LOG"
 exit 0

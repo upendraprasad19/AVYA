@@ -284,6 +284,17 @@ void main() {
       f.r.commitAll('sql');
       _expect(f.judge(), BindingWord.refused, 'no review record');
     });
+    test('SECURITY DEFINER in the draft of a migration is strict; its deletion beside lower-tier code is not', () {
+      f.r.write('supabase/local/drafts/x.sql', 'create function f() returns int security definer as \$\$ \$\$;\n');
+      f.r.commitAll('draft');
+      _expect(f.judge(), BindingWord.refused, 'no review record');
+      f.r.must(['checkout', '-q', 'main']);
+      f.r.must(['merge', '-q', '--ff-only', 'feat']);
+      f.r.must(['checkout', '-q', 'feat']);
+      f.r.remove('supabase/local/drafts/x.sql');
+      f.r.commitAll('gone');
+      _expect(f.judge(), BindingWord.notStrict);
+    });
     test('a strict file moved out of its folder is still strict', () {
       f.r.must(['mv', kCatPath, 'docs/moved.md']);
       f.r.commitAll('move');
@@ -379,6 +390,15 @@ void main() {
     expect(blastTierFor('docs/blast_radius.yaml', real), 'platform');
     expect(blastTierFor('CLAUDE.md', real), 'platform');
     expect(blastTierFor(kCatPath, real), 'catastrophic');
+    // The draft of a migration by its name (docs/plans/strict-tier-part2.md U2b), and two old scripts that are no drafts.
+    for (final word in ['pseudonymize', 'rls', 'security_definer']) {
+      expect(blastTierFor('supabase/local/drafts/a_${word}_b.sql', real), 'catastrophic', reason: word);
+      expect(blastTierFor('test/sql/a_${word}_b_draft.sql', real), 'catastrophic', reason: word);
+    }
+    for (final p in ['supabase/local/drafts/plain.sql', 'supabase/local/drafts/README.md', 'test/sql/rls_initplan_ab_verify.sql',
+        'test/sql/security_definer_anon_revoke.sql']) {
+      expect(blastTierFor(p, real), isNot('catastrophic'), reason: p);
+    }
   });
 
   test('the command: last line and exit code for each answer', () {

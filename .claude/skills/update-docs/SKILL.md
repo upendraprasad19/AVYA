@@ -104,7 +104,7 @@ Beyond the 11-node knowledge-graph protocol above, every batch must also walk th
 
 25. **Did any new durable rule emerge this batch?** Per `docs/handbook/README.md` (added in 2026-05-28 six-industry-gap closure batch). If yes, promote from memory `feedback_*.md` to `docs/handbook/<category>/<topic>.md`. Memory dir's role going forward is scratch + retros only.
 
-26. **Is the batch's max blast-radius ≥ `account`?** Per `docs/blast_radius.yaml` (added in 2026-05-28 batch). If yes, **propose invoking `/hermes-pass`** before commit. The Hermes deep-pass dispatches parallel Opus subagents per `LENS_REGISTRY.md` lens and consolidates findings into `docs/audit/<date>-hermes-<batch>.md`. Skip the prompt for `feature`-tier batches; mandatory for any `catastrophic`-tier commit.
+26. **Is the batch's max blast-radius ≥ `account`?** Per `docs/blast_radius.yaml` (added in 2026-05-28 batch). If yes, **propose invoking `/hermes-pass`** before the merge (catastrophic tier: after `ci-green`, CLAUDE.md §4.12.8). The Hermes deep-pass dispatches parallel Opus subagents per `LENS_REGISTRY.md` lens and consolidates findings into `docs/audit/<date>-hermes-<batch>.md`. Skip the prompt for `feature`-tier batches; mandatory for any `catastrophic`-tier commit.
 
 27. **Retire this batch's worktree** — CLAUDE.md §4.13 point 6, and **this row is
     the ONLY trigger for it.**
