@@ -88,7 +88,8 @@ extension _HeroCards on _TrainScreenState {
     // Obs 5 follow-up (diagnose 6c2f91) — surface that a live session already
     // exists so the user isn't tempted to re-tap START and silently discard
     // it via beginWorkoutWithReadiness's guard.
-    final isResuming = ref.watch(activeWorkoutProvider).hasInProgressSession;
+    final isResuming =
+        ref.watch(activeWorkoutProvider).isSessionOf(workout.date);
 
     // ONE compact row (founder call 2026-11-01): title + mode on top, a single
     // meta line under it, a small START / RESUME button on the right. The old

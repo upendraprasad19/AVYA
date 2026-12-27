@@ -474,7 +474,7 @@ void main() {
         isNull);
   });
 
-  test('a finish across IST midnight is dated the finish day', () async {
+  test('a finish across IST midnight is dated the day it started', () async {
     final startAt = DateTime.parse('2026-12-20T18:20:00Z'); // 23:50 IST
     final endAt = DateTime.parse('2026-12-20T18:40:00Z'); // 00:10 IST, 21st
     setTestClockTo(startAt);
@@ -483,8 +483,8 @@ void main() {
     logWith(n, 0, [0]);
     setTestClockTo(endAt);
     await n.completeWorkout();
-    expect(stored(ist: '2026-12-20'), isNull);
-    final s = sessions(ist: '2026-12-21').single;
+    expect(stored(ist: '2026-12-21'), isNull);
+    final s = sessions(ist: '2026-12-20').single;
     expect(s['started_at'], utcInstantStamp(startAt));
     expect(s['completed_at'], utcInstantStamp(endAt));
   });

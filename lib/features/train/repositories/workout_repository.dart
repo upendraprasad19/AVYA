@@ -24,6 +24,7 @@ import 'package:icanbefitter/core/services/workout_schedule_read_service.dart'
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'package:icanbefitter/core/utils/cardio_format.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/equipment_vocab.dart';
@@ -424,7 +425,9 @@ class WorkoutRepository {
         }
         return streak;
       }
-      if (restoreSettled && _hasAnyScheduleRow()) {
+      if (restoreSettled &&
+          _hasAnyScheduleRow() &&
+          UnfinishedWorkoutStore.heldDay() == null) {
         final streak = consumeMissedDayIfFreezeAvailable(); // persist freezes + count
         _persistCurrentStreakDays(streak); // OBS-8b: keep cloud count fresh on decay
         return streak;
@@ -513,6 +516,7 @@ class WorkoutRepository {
   }) {
     int streak = 0;
     final today = nowWall(); // seam-aware (dev time-travel / year-sim)
+    final held = UnfinishedWorkoutStore.heldDay();
 
     // B2: stop walk-back before the user's earliest anchor (signup /
     // first workout). Schedule rows before that date are plan-generator
@@ -636,6 +640,9 @@ class WorkoutRepository {
           settledNotWorkout[dateStr] == StreakSettle.rowFingerprint(raw)) {
         continue;
       }
+
+      // Its workout can still be finished: not judged yet, like today.
+      if (dateStr == held && status != 'completed') continue;
 
       // Workout day. The fresh-miss test is read ONCE here (OI-674) so the
       // collector and the branches below see the same answer.

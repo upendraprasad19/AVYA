@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
+import 'package:icanbefitter/core/services/day_rollover_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -55,6 +56,7 @@ import 'package:icanbefitter/features/train/providers/phase_build_running_provid
 import '../services/home_today_slot.dart';
 import '../services/rest_day_line.dart';
 import '../widgets/home_phase_slot_card.dart';
+import '../widgets/unfinished_workout_slot.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
 import '../widgets/pr_snapshot.dart';
@@ -107,6 +109,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // the first-mount check.
     StreakProgressService.instance.freezeCacheTick
         .addListener(_checkStreakFreezeUsed);
+    // The restoring screen's CONTINUE reaches Home without a rollover.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) DayRolloverObserver.instance.checkUnfinishedWorkout(ref);
+    });
   }
 
   @override
@@ -582,6 +588,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
         ),
         const SizedBox(height: 10),
+        const UnfinishedWorkoutSlot(),
         _buildSectionLabel('TODAY'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
@@ -966,7 +973,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       exerciseCount: exercises.length,
       // Obs 5 follow-up (diagnose 6c2f91) — same resume-awareness as Train's
       // hero card; both route through beginWorkoutWithReadiness's guard.
-      isInProgress: ref.watch(activeWorkoutProvider).hasInProgressSession,
+      // Only for the workout on this card: after midnight yesterday's is on
+      // its own card above.
+      isInProgress:
+          ref.watch(activeWorkoutProvider).isSessionOf(DateTime.now()),
       // Home's START must actually START the workout, not just navigate.
       // Previously this was a bare `context.go(...)`, so ActiveWorkoutScreen
       // mounted with a null workoutDay and rendered "No workout in progress"
