@@ -14,22 +14,22 @@ Branch `coach-pain-gets-its-card` Â· tier L, platform (`_shared/`, both chats) Â
 
 ## 3. The change
 
-1. **One text for a pain, soreness or being out of breath** (`PAIN_RULE` in `_shared/emergency_line.ts`), in an order in which the first line that fits counts: a sign of something more (112, a doctor, no tool); wanting to hurt themselves (what stands above about that); over, somebody else's, a general question, "leave my plan" (no tool); a muscle sore from training or out of breath from it (normal, no tool); else the injury, with the tool called in this answer. 112 belongs to the first line only.
+1. **One text for a pain, soreness or being out of breath** (`PAIN_RULE` in `_shared/emergency_line.ts`), in an order in which the first line that fits counts: a sign of something more (112, a doctor, no tool); wanting to hurt themselves (what stands above about that); over, somebody else's, a general question, "leave my plan" (no tool); a muscle sore from training or out of breath from it (normal, no tool); else the injury, with the tool called in this answer. 112 belongs to the first line only. That line holds every sign of the standing rule and its "when you are not sure, treat it as one"; a joint or a muscle that hurts with none of them beside it is none. When no line fits, the answer is as always. The answer is written after the tool's call: what stands beside a call is not shown.
 2. The code decides one thing: whether the message speaks of such a thing at all (`speaksOfPain`: a part of the body and a word of pain, or breath). It does not judge which. Every other message keeps `EMERGENCY_RULE` as it is; a message on the list of emergencies and the one after it keep their own texts and the line that the code writes.
 3. A free user and the photo chat have no tool: `PAIN_RULE_NO_TOOL`, the same but for the last line.
-4. **A log beside a tool's call is kept** (`withLogsOf` in `_shared/plan_change_claim.ts`): the tags the model wrote in an earlier turn go under the answer. Of each kind the first turn that has it counts, with all its tags. Not when the answer has that kind itself or says that it did not log, nor when the card of a tool that logs the same is there (`logMealByText`, `logSet`).
+4. **A log beside a tool's call is kept** (`withLogsOf` in `_shared/plan_change_claim.ts`): the tags the model wrote in an earlier turn go under the answer. Of each kind the last turn that has it counts (it may correct the one before), with all its tags. Not when the answer has that kind itself, says that it did not log or only offers it, nor when the card of a tool that logs the same is there (`logMealByText`, `logSet`).
 
 The first draft sorted the messages by lists into "injury", "normal" and neither, and the texts for the first two had no word about an emergency. Both reviews showed what such a list lets through ("out of breath after my run and dizzy" became "what training does"). It is gone.
 
-Languages: `speaksOfPain` knows English, Hinglish and Hindi. In any other language the standing rule stays, as on v163.
+Languages: `speaksOfPain` knows English, Hinglish and Hindi. In any other language, and for a wording it does not know, the standing rule stays, as on v163: then a sore joint can still get 112 and no card. A word too many does little: the text then says to answer as always.
 
 Switches: `DISABLE_COACH_EMERGENCY_LINE=true` takes the texts away with the rest. The kept logs have none: without a tag beside a tool's call the answer is the same byte for byte.
 
-**What can go wrong.** The model reads the order wrongly: a sign of more is taken for training (no 112), or a sore knee for a sign (an alarm, no card). Both are what section 4 asks the model about, before anything is live.
+**What can go wrong.** The model reads the order wrongly: a sign of more is taken for training (no 112), or a sore knee for a sign (an alarm, no card). Both are what section 4 asks the model about, before anything is live. A model that calls the tool twice makes two cards, as before this change.
 
 ## 4. Proof
 
-**Tests:** `emergency_line_test.ts` (which text for which message; the order and every item of the text), `plan_change_claim_test.ts` (a log beside a card, through the real loop). 61 breaks of the code and of the text (each word of the lists that carries a sentence, each item of the text, the order, the two chats, each condition of `withLogsOf`), one at a time in a copy: each turned a test red.
+**Tests:** `emergency_line_test.ts` (which text for which message; the order and every item of the text), `plan_change_claim_test.ts` (a log beside a card, through the real loop). 102 breaks of the code and of the text (each word of the lists that carries a sentence, each item of the text, the order, the two chats, each condition of `withLogsOf`), one at a time in a copy: each turned a test red.
 
 **The model, before the deploy.** The live coach is not needed for it: the function's own code runs on our machine with a local database, and only its calls to the model go through a temporary test function (each time with the founder's go; deleted afterwards).
 

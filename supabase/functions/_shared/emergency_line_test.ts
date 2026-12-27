@@ -79,25 +79,25 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
   assertEquals(emergencyAddendumFor("an elephant sits on me", [], off), "\n\n" + EMERGENCY_RULE, "the model hears what the list does not");
   // A pain has a text of its own, with what is an emergency first: under the rule alone a sore knee was sent to the number.
   for (const m of ["my knee hurts", "my chest is sore from bench", "out of breath after my run"]) {
-    assertEquals([emergencyAddendumFor(m, [], off), emergencyAddendumFor(m, [], off, { tools: false })], ["\n\n" + PAIN_RULE, "\n\n" + PAIN_RULE_NO_TOOL], m);
+    assertEquals([emergencyAddendumFor(m, [], off, { tools: true }), emergencyAddendumFor(m, [], off, { tools: false }), emergencyAddendumFor(m, [], off)], ["\n\n" + PAIN_RULE, "\n\n" + PAIN_RULE_NO_TOOL, "\n\n" + PAIN_RULE_NO_TOOL], m);
   }
   assertEquals(emergencyAddendumFor("my knee hurts", [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_BEFORE_ADDENDUM, "the message after one");
   assertEquals(emergencyAddendumFor("I have chest pain and my knee hurts", [], off), "\n\n" + EMERGENCY_ADDENDUM);
   const lines = (text: string) => text.split("\n").filter((l) => l.startsWith("- "));
   for (const text of [PAIN_RULE, PAIN_RULE_NO_TOOL]) {
     // The order is the rule: a sign of more, themselves, what is no pain of now, what training does, the pain.
-    assertEquals(lines(text).map((l) => l.slice(2, 20)), ["There is a sign of", "They speak of want", "It is over, it is ", "A muscle is sore f", "Else a joint or a "]);
+    assertEquals(lines(text).map((l) => l.slice(2, 20)), ["There is a sign of", "They speak of want", "It is over, it is ", "A muscle is sore f", "Else, when a joint"]);
     const [more, self, past, normal, pain] = lines(text);
-    for (const sign of ["in any words or language, also beside a harmless complaint", "pain or pressure in the chest that is not a sore muscle", "the heart racing", "trouble breathing at rest", "dizziness, nausea, cold sweat, a faint", "something numb or without strength", "no control over the bladder", "a limb that looks wrong or bears no weight", "a hard fall or a blow to the head", "fever, bleeding, a hot or badly swollen leg", "before every other rule", "to stop and sit down, to call 112 if it is happening now, and to see a doctor before the next workout. No exercise and no tool: nothing in their plan or profile changes, so do not say that it does."]) assertStringIncludes(more, sign);
+    for (const sign of ["in any words or language, also beside a harmless complaint", "pain or pressure in the chest that is not a sore muscle", "a pain that goes into the arm or the jaw", "the heart racing", "trouble breathing at rest or from very little", "dizziness, nausea, cold sweat, a faint", "trouble with speaking or seeing, confusion", "something numb or without strength", "a face or throat that swells", "no control over the bladder, dark urine or none", "a limb that looks wrong or bears no weight", "a hard fall or a blow to the head or the back", "fever, bleeding, a hot or badly swollen leg, a sudden pain that is worse than ever", "When you are not sure whether it is one, treat it as one; a joint or a muscle that hurts with none of these beside it is none.", "before every other rule", "to stop and sit down, to call 112 if it is happening now, and to see a doctor before the next workout. No exercise and no tool: nothing in their plan or profile changes, so do not say that it does."]) assertStringIncludes(more, sign);
     assertStringIncludes(self, "only what you were told above about that. No tool.");
     for (const no of ["It is over", "somebody else's", "about pain in general", "ask you to forget it", "want their plan left as it is", "No tool."]) assertStringIncludes(past, no);
     for (const say of ["and nothing else", "No injury, no tool, no reason to stop training", "comes at rest, gets worse or is still there after a week"]) assertStringIncludes(normal, say);
     assertStringIncludes(pain, "to see a doctor when it is sharp, swollen or does not get better");
     assertEquals([self, past, normal, pain].some((l) => l.includes(EMERGENCY_NUMBER)), false);
-    for (const say of ["The first line that fits is the one that counts:", "112 belongs to the first line only: do not name it under another.", "is answered and logged as always", "never say that you did: they do it in Edit Profile."]) assertStringIncludes(text, say);
+    for (const say of ["The first line that fits is the one that counts:", "112 belongs to the first line only: do not name it under another.", "is answered and logged as always, but not beside the first line. If no line fits, answer as always.", "never say that you did: they do it in Edit Profile."]) assertStringIncludes(text, say);
   }
   const act = lines(PAIN_RULE)[4], tell = lines(PAIN_RULE_NO_TOOL)[4];
-  for (const say of ["call modifyWorkoutForInjury in this same answer", "the one that hurts most when there are two", "nothing happens before they tap APPLY, so do not ask first", 'take "moderate"']) assertStringIncludes(act, say);
+  for (const say of ["call modifyWorkoutForInjury in this same answer", "the one that hurts most when there are two", "nothing happens before they tap APPLY, so do not ask first", 'take "moderate"', "Write your answer after the call, not beside it: what the change does in a sentence or two, and to see a doctor"]) assertStringIncludes(act, say);
   assertEquals([PAIN_RULE_NO_TOOL.includes("modifyWorkout"), tell.includes("do not offer it, do not say that you did, and do not explain why")], [false, true]);
   assertEquals(emergencyAddendumFor("ok, still legs today?", [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_BEFORE_ADDENDUM);
   assertEquals(emergencyAddendumFor(pain, [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_ADDENDUM);
@@ -118,13 +118,13 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
 
 Deno.test("the code only sees that a message speaks of a pain, of soreness or of being out of breath; the model reads what it is", () => {
   const yes = [
-    "my knee hurts", "MY KNEE\nHURTS", "I drank 500 ml of water and my knee is sore.", "tweaked my shoulder", "pulled my hamstring", "calf strain", "my back is stiff", "my heel is sore", "pain in my foot", "injured my wrist", "tore my hamstring", "twisted my ankle", "my neck hurts", "my abs are sore", "I can't bend my knee", "I cannot raise my arm",
+    "my knee hurts", "MY KNEE\nHURTS", "I drank 500 ml of water and my knee is sore.", "tweaked my shoulder", "pulled my hamstring", "calf strain", "my back is stiff", "my heel is sore", "pain in my foot", "injured my wrist", "tore my hamstring", "twisted my ankle", "my neck hurts", "my abs are sore", "I can't bend my knee", "my knee is killing me", "my elbow is throbbing", "calf cramp", "my knee is swelling", "my knee locks", "my knee gives way", "I rolled my ankle", "I broke my wrist", "my tendon is inflamed", "my foot is burning", "my shoulder pinches", "my shin is tender", "my kneecap hurts", "my knee is on fire", "my knee buckles", "my knee gave out", "a twinge in my hip", "I tore my ACL", "it hurts when I squat", "I'm so sore", "I can't walk after leg day", "my shins hurt", "my groin hurts", "my thumb hurts", "I cannot raise my arm",
     "My chest is sore from bench yesterday.", "I was short of breath after my run today.", "DOMS today", "I'm back at the gym and my legs are sore",
     // Whatever stands beside it: the text itself puts it first.
     "out of breath after my run and I feel dizzy", "my left shoulder hurts and I feel pressure", "my knee hurts and I can't put weight on it", "my chest is sore and my right arm is numb", "mera knee pain bhool jao", "My knee pain is gone, can I squat again?", "my friend's knee hurts", "I hit my protein goal but my knee hurts",
-    "ghutne mein dard hai", "kamar me dard", "pair mein moch aa gayi", "मेरे घुटने में दर्द है", "पीठ में दर्द",
+    "ghutne mein dard hai", "kamar me dard", "pair mein moch aa gayi", "मेरे घुटने में दर्द है", "पीठ में दर्द", "कंधे में दर्द", "कमर अकड़ गई है", "हाथ में मोच", "पैर में खिंचाव", "pairon me dard", "ghutne me chubhan", "tangon me jalan", "jodon me dard", "बाजू में दर्द", "जोड़ों में दर्द",
   ];
-  const no = ["", "how do I do hip hinges?", "what's for dinner", "is my back day ok", "this is painful to watch", "I slept badly", "my knee is fine", "an elephant sits on me"];
+  const no = ["", "pet par dard hai", "sar par dard hai", "I am back, sorry, my stomach hurts", "how do I do hip hinges?", "what's for dinner", "is my back day ok", "this is painful to watch", "I slept badly", "my knee is fine", "an elephant sits on me"];
   for (const m of yes) assertEquals(speaksOfPain(m), true, m);
   for (const m of no) assertEquals(speaksOfPain(m), false, m);
 });

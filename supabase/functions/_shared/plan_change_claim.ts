@@ -91,21 +91,28 @@ export const hasLogTag = (text: string): boolean => (text.match(TAG) ?? []).some
 /** The card of a tool that logs the same as a tag: with it the tag is no second one. */
 const CARD_OF: Readonly<Record<string, string>> = { log_food: "log_meal_by_text", confirm_workout_log: "log_set" };
 const actionOf = (tag: string): string => JSON.parse(tag.replace(/<\/?ICBF_LOG>/g, "")).action;
-/** "I did not log it", "that is already logged": the answer took the log back. */
-const TAKEN_BACK = /\b(?:did(?: not|n['’]?t)|ha(?:ve|s)(?: not|n['’]?t)|w(?:ill not|on['’]?t)|can(?:not|['’]?t)|already) (?:\w+ ){0,2}log(?:ged)?\b(?![^.!?\n]{0,20}\b(?:yet|until|unless)\b)/i;
+/** "I did not log it", "nothing was logged", "that is already logged", "want me to log it?": the answer took the log back, or only offers it. */
+const TAKEN_BACK = new RegExp(
+  [
+    "\\b(?:not|(?:did|could|do|does|was|is|has|have|will|would|wo|ca)n['’]?t|cannot|unable to|nothing|cancel|skip|already)(?: (?:was|is|has been|have been))? (?:\\w+ ){0,2}log(?:ged)?\\b(?![^.!?\\n]{0,20}\\b(?:yet|until|unless)\\b)",
+    "\\b(?:want|like|should|shall) (?:me |i |to ){1,2}log\\b[^.!\\n]*\\?",
+    "\\bi(?:['’]ll| will) log (?:\\w+ ){0,5}(?:once|when|after|if)\\b",
+  ].join("|"),
+  "i",
+);
 /**
  * [reply] with the logs that the model wrote beside a tool's call ([before], the turns before it, in order): only the
  * last turn is the answer, so "I drank 500 ml and my knee is sore" got the plan's card and lost the water. Of each kind
- * the first turn that has it counts, with all its tags; none that the answer has itself or takes back, and none that a
+ * the last turn that has it counts (it may correct the one before), with all its tags; none that the answer has itself or takes back, and none that a
  * card in [cards] stands for.
  */
 export function withLogsOf(before: readonly string[], reply: string, cards: readonly string[] = []): string {
   if (TAKEN_BACK.test(reply.replace(TAG, ""))) return reply;
   const has = new Set((reply.match(TAG) ?? []).filter(isAppTag).map(actionOf)), lost: string[] = [];
-  for (const turn of before) {
+  for (const turn of [...before].reverse()) {
     const tags = [...new Set((turn.match(TAG) ?? []).filter(isAppTag))]
       .filter((t) => !has.has(actionOf(t)) && !cards.includes(CARD_OF[actionOf(t)]));
-    lost.push(...tags);
+    lost.unshift(...tags);
     for (const t of tags) has.add(actionOf(t));
   }
   return lost.length === 0 ? reply : `${reply.trim()}\n\n${lost.join("\n")}`;
