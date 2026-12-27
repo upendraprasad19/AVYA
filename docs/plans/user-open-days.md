@@ -48,8 +48,9 @@ apply and no merge without the founder's go.
 - Then drop pending days older than IST today - 7 and send the rest oldest first: rpc `record_open_day` with a bearer
   pinned to the account through a new public `SyncService.ownerBearerFor(uid)` (wraps `_ownerBearerFor`; added to the
   public API snapshot). Null or a throw = keep the day, end the pass. A day leaves pending only on the reply `true`.
-  22023 drops that day and it is remembered as refused for this run of the app (a wrong clock must not re-send at
-  every resume). Any other failure ends the pass and no send is tried for 60 s FOR THAT ACCOUNT (the day is noted).
+  22023 drops that day and it is remembered as refused for one hour (a wrong clock must not re-send at every
+  resume, and a date that was early becomes valid). Each request is given up after 20 s. Nothing is sent or written
+  while this phone deletes its account. Any other failure ends the pass and no send is tried for 60 s FOR THAT ACCOUNT (the day is noted).
   PGRST202 (function not there): stop sending for this run of the app.
 - A call that arrives while a run is in flight sets a rerun flag; the run goes round once more (an account change or a
   new day is not lost).

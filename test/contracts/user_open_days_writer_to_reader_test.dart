@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/deleted_account_watch.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -98,6 +99,17 @@ void main() {
   StubRpcReply refused(String code, [int status = 400]) =>
       StubRpcReply(status, {'code': code, 'message': 'stub'});
 
+  /// Two days waiting (10th and 11th), the clock past the retry gap.
+  Future<void> twoPending() async {
+    reply = (_) => refused('XX000', 500);
+    await recorder.seen();
+    at(DateTime.utc(2031, 3, 11, 10));
+    await recorder.seen();
+    expect((record()!['pending'] as Map).keys, ['2031-03-10', '2031-03-11']);
+    h.server.clear();
+    at(clock.add(const Duration(seconds: 61)));
+  }
+
   test('five opens in one day record it once, with platform and version', () async {
     for (var i = 0; i < 5; i++) {
       await recorder.seen();
@@ -148,6 +160,83 @@ void main() {
     at(clock.add(const Duration(seconds: 61)));
     await recorder.seen();
     expect(days(), hasLength(2));
+  });
+
+  test('a server error with two days waiting: one request, not one per day', () async {
+    await twoPending();
+    await recorder.seen();
+    expect(days(), ['2031-03-10']);
+  });
+
+  test('no answer: the run ends, both days wait, the next account is not held back', () async {
+    await twoPending();
+    recorder.debugSendTimeout = const Duration(milliseconds: 200);
+    final gate = Completer<void>();
+    addTearDown(gate.complete);
+    reply = (_) async {
+      await gate.future;
+      return StubRpcReply(200, true);
+    };
+    await recorder.seen().timeout(const Duration(seconds: 10));
+    await recorder.seen().timeout(const Duration(seconds: 10));
+    expect(days(), ['2031-03-10'], reason: 'one request, then the retry gap');
+    expect((record()!['pending'] as Map).keys, ['2031-03-10', '2031-03-11']);
+    reply = (_) => StubRpcReply(200, true);
+    h.server.clear();
+    await signIn(_otherUserId);
+    await recorder.seen();
+    expect(days(), ['2031-03-11'], reason: "one account's failure is its own");
+  });
+
+  test('a switch with two days waiting: the second is never sent under the new account', () async {
+    await twoPending();
+    final gate = Completer<void>();
+    var first = true;
+    reply = (_) async {
+      if (first) {
+        first = false;
+        await gate.future;
+      }
+      return StubRpcReply(200, true);
+    };
+    final run = recorder.seen();
+    while (calls().isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await signIn(_otherUserId);
+    final again = recorder.seen();
+    gate.complete();
+    await Future.wait([run, again]);
+    final sent = [
+      for (final r in h.server.requests)
+        if (r.rpcName == 'record_open_day')
+          '${(jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(r.headers['authorization']!.split('.')[1])))) as Map)['sub']} ${(r.body! as Map)['p_opened_on']}',
+    ];
+    expect(sent, ['$kTestUserId 2031-03-10', '$_otherUserId 2031-03-11']);
+  });
+
+  test('a refused date is tried again an hour later', () async {
+    reply = (_) => refused('22023');
+    await recorder.seen();
+    reply = (_) => StubRpcReply(200, true);
+    at(clock.add(const Duration(minutes: 59)));
+    await recorder.seen();
+    expect(days(), hasLength(1));
+    at(clock.add(const Duration(minutes: 2)));
+    await recorder.seen();
+    expect(days(), ['2031-03-10', '2031-03-10']);
+    expect(record()!['sent'], '2031-03-10');
+  });
+
+  test('while this phone deletes its account: nothing is sent or written', () async {
+    DeletedAccountWatch.ownDeletionStarted();
+    addTearDown(() => DeletedAccountWatch.ownDeletionEnded(accountGone: true));
+    await recorder.seen();
+    expect(calls(), isEmpty);
+    expect(record(), isNull);
+    DeletedAccountWatch.ownDeletionEnded(accountGone: false);
+    await recorder.seen();
+    expect(days(), ['2031-03-10']);
   });
 
   test('a refused date is dropped and not sent again', () async {

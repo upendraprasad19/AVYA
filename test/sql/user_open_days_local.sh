@@ -106,6 +106,9 @@ q "update public.users set last_active_at = now() + interval '1 day' where id='$
 AHEAD=$(active "$UB")
 check "C5 today's call" "t" "$(call "$UB" "$TODAY" "now()")"
 check "C5 never moves back" "$AHEAD" "$(active "$UB")"
+q "delete from public.user_open_days where user_id='$UB' and opened_on=$TODAY" >/dev/null
+check "C5 an open time in the future is accepted" "t" "$(call "$UB" "$TODAY" "now() + interval '1 hour'")"
+check "C5 and not stored as sent" "t" "$(q "select first_opened_at <= now() from public.user_open_days where user_id='$UB' and opened_on=$TODAY")"
 
 # C6 refused dates, by the function and by a direct insert.
 N=$(rows "$UA")

@@ -14,6 +14,7 @@ import '../constants/app_constants.dart';
 import '../utils/ist_date.dart';
 import '../../features/auth/providers/auth_provider.dart' show AuthNotifier;
 import 'app_on_screen.dart';
+import 'deleted_account_watch.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'supabase_service.dart';
@@ -34,10 +35,22 @@ class OpenDayRecorder {
   /// After a failed send, that account is not tried again for this long.
   static const Duration retryGap = Duration(seconds: 60);
 
+  /// A date the server refused (a phone clock running ahead) is tried again
+  /// after this long: it may have become true since.
+  static const Duration refusedFor = Duration(hours: 1);
+
+  /// A request nobody answers must not hold every later open behind it.
+  static const Duration _sendTimeout = Duration(seconds: 20);
+
+  @visibleForTesting
+  Duration? debugSendTimeout;
+
+  Duration get _timeout => debugSendTimeout ?? _sendTimeout;
+
   Future<void>? _running;
   bool _again = false;
   final Map<String, DateTime> _failedAt = {};
-  final Set<String> _refused = {};
+  final Map<String, DateTime> _refused = {};
   bool _serverHasNoFunction = false;
   bool _reported = false;
 
@@ -53,6 +66,7 @@ class OpenDayRecorder {
     _serverHasNoFunction = false;
     _reported = false;
     debugOnScreen = null;
+    debugSendTimeout = null;
   }
 
   /// Somebody may be looking. Never throws and nobody waits for it in the app
@@ -80,10 +94,14 @@ class OpenDayRecorder {
 
   bool get _enabled => SyncFlags.openDayRecordEnabled;
 
-  /// The account this may write for now, or null. Sign-out wipes the shared box
-  /// BEFORE it ends the session, so the session alone does not say.
+  /// The account this may write for now, or null. Sign-out and account deletion
+  /// wipe the shared box BEFORE they end the session, so the session alone does
+  /// not say.
   String? _liveUid() {
-    if (AuthNotifier.signOutInProgress) return null;
+    if (AuthNotifier.signOutInProgress ||
+        DeletedAccountWatch.ownDeletionRunning) {
+      return null;
+    }
     return SupabaseService.instance.currentUser?.id;
   }
 
@@ -99,7 +117,7 @@ class OpenDayRecorder {
     final record = _read(uid);
     if (record.sent != today &&
         !record.pending.containsKey(today) &&
-        !_refused.contains('$uid $today')) {
+        !_refusedLately(uid, today, now)) {
       record.pending[today] = {
         'at': now.toUtc().toIso8601String(),
         'platform': kIsWeb
@@ -132,7 +150,8 @@ class OpenDayRecorder {
       try {
         // Bound to this account: null once the session is somebody else's, and
         // the header keeps a later switch from moving the day to them.
-        final bearer = await SyncService.instance.ownerBearerFor(uid);
+        final bearer =
+            await SyncService.instance.ownerBearerFor(uid).timeout(_timeout);
         if (bearer == null) return;
         final reply = await SupabaseService.instance.client
             .rpc('record_open_day', params: {
@@ -140,7 +159,7 @@ class OpenDayRecorder {
           'p_opened_at': entry['at'],
           'p_platform': entry['platform'],
           'p_app_version': entry['app_version'],
-        }).setHeader('Authorization', bearer);
+        }).setHeader('Authorization', bearer).timeout(_timeout);
         if (reply != true) throw StateError('record_open_day said $reply');
         record.pending.remove(day);
         record.sent = day;
@@ -148,7 +167,7 @@ class OpenDayRecorder {
       } on PostgrestException catch (e, st) {
         if (e.code == '22023') {
           // A date the server will never take (a wrong phone clock).
-          _refused.add('$uid $day');
+          _refused['$uid $day'] = now;
           record.pending.remove(day);
           await _write(uid, record);
           continue;
@@ -173,6 +192,11 @@ class OpenDayRecorder {
         return;
       }
     }
+  }
+
+  bool _refusedLately(String uid, String day, DateTime now) {
+    final at = _refused['$uid $day'];
+    return at != null && now.difference(at).abs() < refusedFor;
   }
 
   /// One report per run of the app: a phone with no signal fails often.
