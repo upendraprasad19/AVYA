@@ -108,6 +108,9 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
   // OI-403: before the library's injury tags were read.
   "modifyWorkoutForInjury.description":
     "swaps exercises that load the affected body part for safe substitutes",
+  // OI-767: before the line on a forgotten or healed injury.
+  "modifyWorkoutForInjury.whenNot":
+    "'pulled my hamstring').",
   // OI-600: the severity text before the fix (it promised three behaviours).
   "modifyWorkoutForInjury.severity":
     "mild = work around it (avoid heavy direct loading); moderate = swap most affected exercises; severe = drop direct loading entirely + recommend rest.",

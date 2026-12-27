@@ -228,7 +228,8 @@ function textAt(d: GeminiFunctionDeclaration, path: string): string {
 Deno.test("every tool-text entry matches exactly once under ON and its old text exactly once under OFF", () => {
   // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays. Landing 4b-ii-b: + getPromotionStatus.description / .scenarioCadence. Landing 4e-ii-b: + getProgressSummary.adherence. OI-600: + modifyWorkoutForInjury.severity. OI-601: + logMealByText.suggestMeal. OI-604: + createCustomExercise.name.
   // OI-403: + modifyWorkoutForInjury.description.
-  assertEquals(PARITY_TOOL_TEXTS.length, 30);
+  // OI-767: + modifyWorkoutForInjury.whenNot.
+  assertEquals(PARITY_TOOL_TEXTS.length, 31);
   assertEquals(Object.keys(PARITY_TOOL_OLD).sort(), PARITY_TOOL_TEXTS.map((r) => r.id).sort());
   for (const [wc, mi] of STATES) {
     const on = declsFor(wc, mi);
@@ -314,6 +315,12 @@ Deno.test("OI-403: the injury tool says what the app swaps: the loaded body part
   assertStringIncludes(declsFor(true, true).find((d) => d.name === "modifyWorkoutForInjury")!.description, says);
   const base = await Deno.readTextFile(new URL("../../../" + INJURY_TOOL_FILE, import.meta.url));
   assertEquals(count(base, says), 1);
+});
+
+Deno.test("OI-767: the injury tool is for an injury they have, not for one to forget or one that is over", () => {
+  const d = declsFor(true, true).find((d) => d.name === "modifyWorkoutForInjury")!.description;
+  // Right after the sentence that says when to use it, so that the two are read together.
+  assertStringIncludes(d, "Use when the user mentions an injury, pain, or limitation (e.g. 'tweaked my shoulder', 'knee acting up', 'pulled my hamstring'). NOT when they only ask you to forget an injury or a pain, or say that it is over. The system swaps");
 });
 
 // The free lists gained getExerciseHistory in OI-538 Landing 4e-iii (founder decision 1: exercise history is free).
