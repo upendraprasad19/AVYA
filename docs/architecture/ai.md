@@ -19,6 +19,8 @@ Every chat turn now embeds the user's message via `getEmbedding(text, "RETRIEVAL
 
 **Helper:** `supabase/functions/_shared/memory_retrieval.ts` — `retrieveRelevantMemories(supabaseClient, userId, query, options?)`. Never throws; all failure modes return `{ memories: [], source: <code> }`. Options: `matchCount`, `threshold`, `embeddingTimeoutMs` (default 3000), `getEmbeddingFn` (test injection seam).
 
+**Only the user's words (OI-775, diagnose `89e186`):** of a kept turn (`User: ...\nCoach: ...`) `userWordsOnly` hands on `The user said: ...`; the same question asked again and a second equal turn go. Shown its own older answer the model gave it again, past a pregnancy named in between. The table keeps both parts. Switch `DISABLE_COACH_MEMORY_USER_ONLY`.
+
 **Fallback behavior:** when retrieval returns 0 matches, fails embedding, hits the 3s timeout, or errors on the RPC, the prompt falls back to the existing full-dump `coaching_notes` path. Zero regression risk. `[ai-proxy] memory_retrieval fallback: source=...` warnings are logged on any non-retrieval / non-empty outcome.
 
 **Gating:** all users (free + PRO). Per-turn cost ~$0.00001 via Gemini embedding API — PRO-gating added complexity without meaningful savings. Retrieval latency: ~150 ms p50, hard-bound at 3 s.

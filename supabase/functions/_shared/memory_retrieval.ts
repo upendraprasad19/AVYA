@@ -58,6 +58,36 @@ export type RetrievalOptions = {
   getEmbeddingFn?: GetEmbeddingFn;
 };
 
+/**
+ * OI-775: of a kept turn ("User: ...\nCoach: ...", written by ai-proxy and rolling-context) only what the USER said. Shown
+ * its own older answer, the model gave it again: a suggestion card to a user who had just said that she is pregnant, and
+ * "Queued. Tap APPLY" with no tool called. The first "\nCoach: " ends the user's part, so a line a user writes that way
+ * only makes their own part shorter. A turn that asks [query] again says nothing new and goes, and so does a second equal
+ * one. Every other kind of memory stays as it is.
+ * Kill switch DISABLE_COACH_MEMORY_USER_ONLY (exactly "true" gives the turns as they are kept).
+ */
+export function userWordsOnly(
+  memories: Memory[],
+  query: string,
+  get: (name: string) => string | undefined = (n) => Deno.env.get(n),
+): Memory[] {
+  if (get("DISABLE_COACH_MEMORY_USER_ONLY") === "true") return memories;
+  const same = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  const seen = new Set([same(query)]);
+  const out: Memory[] = [];
+  for (const m of memories) {
+    if (m.source_type !== "conversation") {
+      out.push(m);
+      continue;
+    }
+    const said = m.content.split("\nCoach: ", 1)[0].replace(/^User: /, "").trim();
+    if (same(said) === "" || seen.has(same(said))) continue;
+    seen.add(same(said));
+    out.push({ ...m, content: `The user said: ${said}` });
+  }
+  return out;
+}
+
 /** Hard-cap the embedding call. Resolves `null` on timeout so the never-throw
  * contract of [retrieveRelevantMemories] holds. */
 async function withTimeout<T>(
@@ -129,7 +159,7 @@ export async function retrieveRelevantMemories(
     return { memories: [], source: "rpc_error" };
   }
 
-  const memories = (data ?? []) as Memory[];
+  const memories = userWordsOnly((data ?? []) as Memory[], query);
   return {
     memories,
     source: memories.length > 0 ? "retrieval" : "empty",

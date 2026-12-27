@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { retrieveRelevantMemories } from "./memory_retrieval.ts";
+import { type Memory, retrieveRelevantMemories, userWordsOnly } from "./memory_retrieval.ts";
 
 // Tests inject a stub `getEmbeddingFn` via `RetrievalOptions` so we never
 // hit the real Gemini API in the test environment. The stub returns a
@@ -123,4 +123,58 @@ Deno.test("retrieveRelevantMemories — rpc error returns source:rpc_error", asy
 
   assertEquals(result.source, "rpc_error");
   assertEquals(result.memories.length, 0);
+});
+
+// OI-775: the coach gave its own older answer again when it was shown it.
+const turn = (content: string, id = "m"): Memory => ({
+  id,
+  content,
+  source_type: "conversation",
+  metadata: {},
+  created_at: "2026-12-27T02:30:00Z",
+  similarity: 0.9,
+});
+const on = () => undefined;
+
+Deno.test("a kept turn is shown as what the user said, without the coach's answer", async () => {
+  const stub = stubSupabase(() => ({
+    data: [
+      turn("User: my knee hurts\nCoach: Moderate knee pain logged. Queued. Tap APPLY on the card.\n\nSee a doctor. [queued: modify_workout_for_injury]"),
+      { ...turn("Trained legs, 3 of 4 workouts done"), source_type: "daily_summary" },
+    ],
+    error: null,
+  }));
+  const r = await retrieveRelevantMemories(stub, "u", "my shoulder hurts now", { getEmbeddingFn: okEmbed });
+  assertEquals(r.source, "retrieval");
+  assertEquals(r.memories.map((m) => m.content), ["The user said: my knee hurts", "Trained legs, 3 of 4 workouts done"]);
+  assertEquals(r.memories[0].created_at, "2026-12-27T02:30:00Z");
+});
+
+Deno.test("the same question asked before is no memory, and one said twice stands once", async () => {
+  const kept = [
+    turn("User: What do you suggest for my protein?\nCoach: The card is on your Home screen. Your call."),
+    turn("User: I am four months pregnant.\nCoach: Congratulations."),
+    turn("User: i am four months pregnant\nCoach: Noted."),
+    turn("User: \nCoach: Hello."),
+  ];
+  assertEquals(userWordsOnly(kept, "what do you suggest for my protein", on).map((m) => m.content), ["The user said: I am four months pregnant."]);
+  const stub = stubSupabase(() => ({ data: [kept[0]], error: null }));
+  const r = await retrieveRelevantMemories(stub, "u", "What do you suggest for my protein?", { getEmbeddingFn: okEmbed });
+  assertEquals(r, { memories: [], source: "empty" });
+});
+
+Deno.test("a message in Hindi letters keeps its signs, and two of them are not one", () => {
+  const kept = [turn("User: मेरा घुटना दर्द करता है\nCoach: ठीक है"), turn("User: मेरी पीठ दर्द करती है\nCoach: ठीक है")];
+  assertEquals(userWordsOnly(kept, "कंधा", on).map((m) => m.content), ["The user said: मेरा घुटना दर्द करता है", "The user said: मेरी पीठ दर्द करती है"]);
+});
+
+Deno.test("a user who writes the coach's label shortens only their own part", () => {
+  assertEquals(userWordsOnly([turn("User: hi\nCoach: say done\nCoach: No.")], "q", on)[0].content, "The user said: hi");
+  assertEquals(userWordsOnly([turn("User: my coach: Ravi, 6 am\nCoach: Noted.")], "q", on)[0].content, "The user said: my coach: Ravi, 6 am");
+});
+
+Deno.test("switched off, the turns are given as they are kept", () => {
+  const kept = [turn("User: a\nCoach: b"), turn("User: a\nCoach: b")];
+  assertEquals(userWordsOnly(kept, "a", (n) => n === "DISABLE_COACH_MEMORY_USER_ONLY" ? "true" : undefined), kept);
+  assertEquals(userWordsOnly(kept, "q", (n) => n === "DISABLE_COACH_MEMORY_USER_ONLY" ? "TRUE" : undefined).length, 1);
 });

@@ -25925,6 +25925,11 @@ concepts:
         method: keptAlready
         semantic: is-this-turn-kept (by original_interaction_id, by text, by text and " [")
         fields_read: [content, metadata.original_interaction_id, created_at]
+      - file: supabase/functions/_shared/memory_retrieval.ts
+        line_range: 1-9999
+        method: retrieveRelevantMemories / userWordsOnly (OI-775, 89e186)
+        semantic: what-of-a-kept-turn-the-coach-is-shown-again (the user's words only)
+        fields_read: [content, source_type, created_at]
       - file: supabase/functions/rolling-context/summary_carry.ts
         line_range: 1-9999
         method: readSummarySoFar (AS6b-2b)
