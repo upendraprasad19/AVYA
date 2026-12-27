@@ -478,6 +478,21 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for OI-771 (diagnose 6d2f94): the restore of a template and of
+  /// a day planned with it keeps what the cloud does not hold (rest times, a
+  /// swap, a superset, the days of the week). Opt-OUT polarity, same shape as
+  /// [restoreWriteIfChangedEnabled]:
+  /// `configBox['disable_template_keeps_held'] = true` overwrites both with the
+  /// cloud's four fields at every start, as before.
+  static bool get templateKeepsHeldEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_template_keeps_held') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for the OI-284 completed-row title heal
   /// (`CompletedTitleHealer`, run after a SUCCEEDED full restore). Opt-OUT
   /// polarity, same shape as [restoreWriteIfChangedEnabled]:

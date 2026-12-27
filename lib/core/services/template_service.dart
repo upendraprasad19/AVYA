@@ -20,6 +20,7 @@ import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'migrated_key.dart';
 import 'singleton_lifecycle_registry.dart';
+import 'sync/template_exercise_rows.dart';
 import 'sync_service.dart';
 import 'workout_schedule_read_service.dart';
 import 'workout_write_service.dart';
@@ -150,6 +151,9 @@ class TemplateService {
       'workout_name': workoutName,
       'workout_focus': 'Custom',
       'exercises': normalizedExercises,
+      // OI-771: which template the day was made from, so that a change of
+      // another phone reaches it at the next start.
+      'template_mark': templateMarkOfHeld(tmplMap['exercises']),
       'status': 'planned',
       'is_swapped': false,
       'completed_at': null,
@@ -280,14 +284,51 @@ class TemplateService {
         return false;
       }
       await _hive.workoutBox.delete(displacedKey);
-    } else {
-      await _hive.workoutBox.delete(scheduleKey);
+    } else if (current is Map) {
+      // A rest day in its place, never a deleted row: the cloud keeps a day it
+      // hears nothing of, and the next start would bring the template back
+      // (OI-771).
+      final cleared = await WorkoutWriteService.instance.upsertScheduled(
+        date: date,
+        entry: {
+          'date': dateKey,
+          'week': current['week'],
+          // A held week's copy of the day has these, and its rest days too.
+          for (final k in const ['phase', 'week_character', 'is_hold', 'hold_ordinal'])
+            if (current[k] != null) k: current[k],
+          'day_of_week': date.weekday - 1,
+          'type': 'rest',
+          'workout_name': 'Rest Day',
+          'workout_focus': 'Recovery & mobility',
+          'exercises': <Map<String, dynamic>>[],
+          'status': 'rest',
+          'completed_at': null,
+          'is_swapped': false,
+        },
+        source: WriteSource.schedSwap,
+      );
+      return cleared.success;
     }
     return true;
   }
 
-  /// Wipe all future non-completed schedule entries for a template.
-  Future<void> cleanSyncTemplateSchedule(String templateId) async {
+  /// Takes a template off every date it is still to be done on, but for
+  /// [except]: the dates a save plans again right after. Those are written over
+  /// in place (OI-771); taking them off first made each a rest day for a moment,
+  /// and that rest day was then kept as "what stood there before".
+  Future<void> cleanSyncTemplateSchedule(String templateId,
+      {Iterable<DateTime> except = const []}) async {
+    final keep = {for (final d in except) formatDateKey(d)};
+    for (final d in plannedDatesOf(templateId)) {
+      if (keep.contains(formatDateKey(d))) continue;
+      await unscheduleTemplateFromDate(d);
+    }
+  }
+
+  /// The dates from today to the plan's end that hold [templateId] and are
+  /// still to be done.
+  List<DateTime> plannedDatesOf(String templateId) {
+    final dates = <DateTime>[];
     final today = DateTime.now();
     final todayMidnight = DateTime(today.year, today.month, today.day);
 
@@ -305,16 +346,66 @@ class TemplateService {
       if (map['type'] != 'custom_template') continue;
       if (map['template_id'] != templateId) continue;
       // OI-252 (round-1 plan review): a terminal row must never be
-      // touched here, not only a `completed` one. `moved` is the OTHER
-      // terminal status (tool_dispatcher.dart's AI-coach day-move writes
-      // a terminal source row via `status: 'moved'` instead of a raw
-      // delete, specifically so cloud fan-out + the streak walk-back see
-      // it) — unscheduling a `moved` row would delete the streak-safe
-      // terminal record this rework's own delete path must not disturb.
-      if (map['status'] == 'completed' || map['status'] == 'moved') continue;
+      // touched here, not only a `completed` one. The coach moves or drops
+      // a day by writing `moved` / `dropped` into its row, which keeps the
+      // template (tool_dispatcher.dart): unscheduling it would lose the
+      // streak-safe record, planning it again (OI-771) would undo the coach.
+      final status = map['status'] as String?;
+      if (status == 'completed' ||
+          WorkoutScheduleReadService.isTerminalScheduleRow(status)) {
+        continue;
+      }
 
-      await unscheduleTemplateFromDate(d);
+      dates.add(d);
     }
+    return dates;
+  }
+
+  /// Where a template saved in the Builder goes: its [days] of the week (1 =
+  /// Monday) from today for four weeks, and every date it was planned on that
+  /// lies on no day of the week taken away: those it got one by one (SCHEDULE),
+  /// and those of its days beyond the four weeks (OI-771). Not a day that had it
+  /// and that the coach moved or dropped: its session stands elsewhere, or is
+  /// off by the user's own word.
+  List<DateTime> datesForSave(
+    String templateId, {
+    required Set<int> daysBefore,
+    required Set<int> days,
+  }) {
+    final dates = {
+      for (final d in plannedDatesOf(templateId))
+        if (!daysBefore.contains(d.weekday) || days.contains(d.weekday)) d,
+    };
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final weekStart = today.subtract(Duration(days: today.weekday - 1));
+    const maxWeeks = 4;
+
+    // Clamp against the real plan end. For any user past the halfway point of
+    // Phase 1 (or any future phase), some or all target dates will fall beyond
+    // plan_end_date and must be skipped.
+    final planEnd = WorkoutScheduleReadService.instance.getPlanEndDate() ??
+        weekStart.add(const Duration(days: maxWeeks * 7 - 1));
+
+    for (int weekOffset = 0; weekOffset < maxWeeks; weekOffset++) {
+      for (final dayNum in days) {
+        final date = weekStart.add(Duration(days: weekOffset * 7 + dayNum - 1));
+        if (date.isBefore(today) || date.isAfter(planEnd)) continue;
+        if (daysBefore.contains(dayNum) && _movedOrDropped(templateId, date)) {
+          continue;
+        }
+        dates.add(date);
+      }
+    }
+    return dates.toList()..sort();
+  }
+
+  bool _movedOrDropped(String templateId, DateTime date) {
+    final row = _hive.workoutBox.get('$_schedulePrefix${formatDateKey(date)}');
+    return row is Map &&
+        row['template_id'] == templateId &&
+        WorkoutScheduleReadService.isTerminalScheduleRow(
+            row['status'] as String?);
   }
 
   // ── Helpers ─────────────────────────────────────────────────────

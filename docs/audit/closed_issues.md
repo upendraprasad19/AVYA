@@ -9470,3 +9470,14 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Fix**: leave the moves out where the day is read, by the rule `WarmupCooldownSelector` has, so the days already planned follow the profile without a write.
 - **Tier**: M
 - **Closed**: 2026-12-27. `WarmupCooldownSelector.shownDay` leaves them out in every reader of a stored day; the finisher already had its rule (`FinisherSafety`).
+
+## OI-771 — A template's exercise rests 60 seconds after a restart, whatever the library says
+
+- **Status**: CLOSED (2026-12-26, branch `template-rest`, diagnose `docs/diagnoses/2026-12-26-template-forgets-its-rest-at-a-start-6d2f94.md`)
+- **Verified**: 2026-12-26, in a local web build with a new account, and by the two tests
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `template-rest`
+- **Found**: the walk through every screen as a new user (rest 60 seconds for a bench press whose library row says 90)
+- **What happens**: the cloud holds four things of a template's exercise. The restore of every app start wrote those four over the phone's own template and over every day planned with it: the rest time was lost, a swap or a superset made for that day was undone, the template forgot its days of the week. Editing it then also took it off dates it was planned on one by one.
+- **Fix**: the restore keeps what the cloud does not hold; a day follows its template only when that was changed on another phone; saving an edit keeps the single dates.
+- **Tier**: L (sync restore)
+- **Closed**: 2026-12-26.
