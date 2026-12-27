@@ -113,10 +113,15 @@ const NAMED: Readonly<Record<string, RegExp>> = {
   confirm_workout_log: /\b(?:workouts?|sessions?|sets?|reps|exercises?|lifts?)\b/i,
   "": /\b(?:plan|schedule|injury|pain)\b/i,
 };
-/** Whether [answer] takes the log of [action] back: a sentence that names something else is not about it, and "Logged your lunch. Want me to log dinner too?" logged it. */
+/**
+ * Whether [answer] takes the log of [action] back. A sentence that names something else is not about it; "Logged your
+ * lunch. Want me to log dinner too?" logged it; "Queued. I did not log your water." did not: by its name counts first.
+ */
 function takesBack(answer: string, action: string): boolean {
-  const about = answer.split(/(?<=[.!?\n])\s+/).filter((s) => NAMED[action].test(s) || !Object.values(NAMED).some((n) => n.test(s)));
-  return about.some((s) => TAKEN_BACK.test(s)) && !about.some((s) => SAYS_LOGGED.test(s) && !TAKEN_BACK.test(s));
+  const names = (s: string) => NAMED[action].test(s), taken = (s: string) => TAKEN_BACK.test(s);
+  const about = answer.split(/(?<=[.!?\n])\s+/).filter((s) => names(s) || !Object.values(NAMED).some((n) => n.test(s)));
+  const byName = about.some((s) => names(s) && taken(s) && !s.includes("?"));
+  return about.some(taken) && !about.some((s) => SAYS_LOGGED.test(s) && !taken(s) && (names(s) || !byName));
 }
 /**
  * [reply] with the logs that the model wrote beside a tool's call ([before], the turns before it, in order): only the

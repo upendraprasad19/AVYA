@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: false
 verdict: pending
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/b2da48a5b-review.md
 ---
 
 # Plan-review record: a sore knee gets its card, not 112 (OI-767, OI-777)
@@ -56,3 +57,13 @@ Both found the same thing: lists that sort a pain into "injury" and "normal" let
 | N2 (both) | P3: "Logged your water! Want me to log your dinner too?" lost the water while the answer said it was logged | Corrected, not left: a log is taken back only by a sentence about that kind (or about none), and not when another sentence says it was logged. |
 | N3 | P3: item 2 of the plan and row P7 of this record were stale | Corrected. |
 | C, N-1 | P3: "my knee burns" was not seen; also "pops", "sciatica", "tennis elbow", "shin splints", "hurts to squat", "so sore", "I hurt myself lifting" | Added. "I hurt myself" alone stays with the standing rule: it can mean something else. |
+
+## The second last look (both on b2da48a5b, all checks of GitHub green): both converged, P3 only
+
+| # | Finding | Answer |
+|---|---|---|
+| N-A | "Queued. Tap APPLY. I did not log your water." kept the water: "Queued." counted as said of it | A sentence that says no by the name of the kind counts first. |
+| N-B, LN-2 | Words of the two new lists that no test held | Each word has its case; 164 breaks in all, each red. |
+| N-C, LN-1 | "the summary's change" named no plan; the file of the answers does not exist yet; v55 or v56 | Named; "will be kept"; OI-777 says both. |
+
+These answers were not read again by a reviewer: they are the correction the reviewer wrote down, with a test for each of its conditions.

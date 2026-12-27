@@ -309,16 +309,27 @@ Deno.test("a log written beside a tool's call is kept: only the last turn is the
   for (const on of ["It is not logged yet.", "I have not logged it yet.", "It won't be logged until you tap.", "Do not train through it. Logged below."]) assertEquals(withLogsOf([water], on), `${on}\n\n${water}`, on);
   // A sentence about another log, or an offer after "logged", takes nothing back.
   for (
-    const on of ["Logged your water! Want me to log your dinner too?", "Queued. Don't forget to log it every day.", "Done. Nothing else to log.", "I can't log your workout here.", "I won't log a thing about the plan.", "I already know you logged water earlier.", "I did not log your sleep.", "I could not log your weight.", "I didn't log the waist.", "I did not log the injury.", "Logged. Want me to log more?", "I've logged it. Want me to log more?", "It is logged. Should I log more?", "Don't forget to log it every day."]
+    const on of ["Logged your water! Want me to log your dinner too?", "Queued. Don't forget to log it every day.", "Done. Nothing else to log.", "I can't log your workout here.", "I won't log a thing about the plan.", "I already know you logged water earlier.", "I did not log your sleep.", "I could not log your weight.", "I didn't log the waist.", "I did not log the injury.", "Logged. Want me to log more?", "I've logged it. Want me to log more?", "It is logged. Should I log more?", "Don't forget to log it every day.", "Logged. Want me to log your water every day?", "Logged. I did not log it twice."]
   ) assertEquals(withLogsOf([water], on), `${on}\n\n${water}`, on);
   assertEquals(withLogsOf([meal], "Logged your lunch. Want me to log dinner too?"), `Logged your lunch. Want me to log dinner too?\n\n${meal}`);
+  assertEquals(withLogsOf([meal], "Logged your lunch. I could not log the dinner."), `Logged your lunch. I could not log the dinner.\n\n${meal}`);
   // Each kind is taken back by its own name, and only it.
   const all = [water, weight, meal, sleep, waist, sets];
   for (const [i, name] of ["water", "weight", "dinner", "sleep", "waist", "workout"].entries()) {
     const back = `I did not log your ${name}.`;
     assertEquals(withLogsOf([all.join("\n")], back), `${back}\n\n${all.filter((_, k) => k !== i).join("\n")}`, back);
   }
-  for (const back of ["You logged it this morning. I did not log it again.", "Good work on the squats. Nothing was logged.", "It has already been logged.", "I've logged it before, so I did not log it now."]) assertEquals(withLogsOf([water], back), back);
+  const names: Array<[string, string[]]> = [
+    [water, ["500 ml", "pani", "paani", "hydration", "2 litres", "1 liter"]], [weight, ["body weight", "bodyweight"]], [meal, ["food", "meal", "breakfast", "lunch", "snack", "calories", "protein"]], [waist, ["measurement", "hips", "80 cm"]], [sets, ["session", "sets", "reps", "exercise", "lifts"]],
+  ];
+  for (const [mine, words] of names) {
+    for (const w of words) {
+      const back = `I did not log the ${w}.`, other = sleep;
+      assertEquals(withLogsOf([`${mine}\n${other}`], back), `${back}\n\n${other}`, back);
+    }
+  }
+  for (const w of ["schedule", "injury", "pain", "plan"]) assertEquals(withLogsOf([water], `I did not log the ${w}.`), `I did not log the ${w}.\n\n${water}`, w);
+  for (const back of ["You logged it this morning. I did not log it again.", "Good work on the squats. Nothing was logged.", "It has already been logged.", "Queued. Tap APPLY. I did not log your water.", "Logged. The water is not logged.", "I've logged it before, so I did not log it now."]) assertEquals(withLogsOf([water], back), back);
 });
 
 Deno.test("the tools it knows are the plan's own, all of them; the tags are the app's own", async () => {

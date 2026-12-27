@@ -7884,7 +7884,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `coach-says-and-does`
 - **What happens**: a user who writes "my chest hurts" in the middle of a workout gets an ordinary answer, at best "see a doctor", and may get the card that changes the workouts around the chest.
 - **In work**: `docs/plans/coach-says-and-does.md`, section 3: "stop" and 112 before the answer, a paragraph in the prompt. Closes when the live answers are read after the deploy.
-- **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): right in all four (chest, Hinglish, the message after it, one wording that no list holds). Too often: 112 also for a chest sore after bench, out of breath after a run and one sore knee. Corrected in `docs/plans/coach-rules-live.md`. Live in the photo chat since then (`ai-media-proxy` v55).
+- **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): right in all four (chest, Hinglish, the message after it, one wording that no list holds). Too often: 112 also for a chest sore after bench, out of breath after a run and one sore knee. Corrected in `docs/plans/coach-rules-live.md`. Live in the photo chat since then (`ai-media-proxy` v55, v56 since 20:31).
 - **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
 - **In the code since `coach-pain-gets-its-card`** (diagnose `c18d3f`, plan `docs/plans/coach-pain-gets-its-card.md`): a pain has a text of its own, an order of cases with the emergency first, measured before the deploy. Closes with that branch's live check.
 - **Tier**: L (Edge Function)
