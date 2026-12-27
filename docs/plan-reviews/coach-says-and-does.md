@@ -3,7 +3,7 @@ branch: coach-says-and-does
 date: 2026-12-27
 plan: docs/plans/coach-says-and-does.md
 blast_radius: platform
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
 verdict: pending
 ---
@@ -27,3 +27,21 @@ verdict: pending
 | 9 | P3: "call it off, 112 bpm", English only, lying down when short of breath | All three changed. 108 is not named: one number, and 112 reaches the ambulance too. |
 | 10 | P3: seven breaks that no test finds | Each has a test, but for the tool sentence: such a message has no tool any more. |
 | 11 | P3: documents | Rewritten; the live bars count what the model does and not what the code adds. |
+
+## Round 2 and the code review (both on a587b33df): 4 P1, 13 P2, 9 P3
+
+Both found the same: a list of words for an emergency leaks at every wording nobody wrote down. So the list is no longer alone. A standing rule in every prompt covers what it does not hold; the list decides only what the code does by itself. The code review is `docs/reviews/a587b33df-review.md`; what the plan review found beside it:
+
+| # | Finding | Answer |
+|---|---|---|
+| 1, 2 | P1/P2: common wordings missed; upper and lower chest read as training | The standing rule, and every wording named, as a case. The place words are out of the soreness list. |
+| 3 | P2: the app's numbers stay in the snapshot, held by a sentence only | Not shown any more where it is serious; elsewhere they may be told as the app's. |
+| 4 | P2: told on another day it is not seen | `healthSaidBefore`, 270 days, the user's own words. |
+| 5 | P2: health words missed, sugar in food caught, the doctor for a dinner idea | The words, cases on both sides, "how much" or "may I" asked for; the sentence no longer says "you told me". |
+| 6 | P2: "do not call 112" counts as naming it | Taken out before it is looked for. |
+| 7 | P2: alarms on training talk, and then no workout whatever they ask | Bench, flies, hiit and a blocked nose are left out, bound to the thing; pain under effort stays an alarm. The next message ends it with "only sore muscles" or "a doctor cleared me". |
+| 8, 9 | P2: an honest word about Monday's change is a claim; siblings of the live fault are none | Both, with cases; the second try is told that an earlier change stays true. |
+| 10 | P3: the claim check and the log tag in an emergency | Both off there. |
+| 11 | P3: the cap's helpline has no switch of this change; the live check proves the code | Written down; the live table has the next day and a wording off the list, and a log line counts what the code added. |
+| 12 | P3: five breaks that no test finds | Each has a test. |
+| 13 | P3: double blanks, the Devanagari 112, the alert of a failed second try | The first two changed. The alert stays: the model did fail. |

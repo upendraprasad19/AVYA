@@ -77,7 +77,7 @@ import {
   refundableFailure,
 } from "./gemini.ts";
 import { type AttemptStatusLike, reportGeminiExhaustion } from "./gemini_failure_alert.ts";
-import { claimsPlanChange, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE } from "./plan_change_claim.ts";
+import { claimsPlanChange, LOG_CARDS, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE } from "./plan_change_claim.ts";
 import { timeLeftMs, TURN_DEADLINE_ALERT_SOURCE, withinTime } from "./chat_turn_limit.ts";
 import {
   AUTO_RUN_INTENT_TYPES,
@@ -859,6 +859,8 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
       const canHelp = visibleTools.some((t) => t.name === "modifyWorkoutForInjury");
       finalText = `${finalText.trim()}\n\n${canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE}`;
     }
+  } else if (opts.planClaimCheck === true && intents.length > 0 && intents.every((i) => LOG_CARDS.has(i.type)) && claimsPlanChange(finalText, true)) {
+    finalText = `${finalText.trim()}\n\n${NOTHING_ELSE_LINE}`;
   }
 
   // Loop exhausted without a terminal text response.

@@ -4,7 +4,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { httpError, installFakeFetch, okText, okToolCall } from "./gemini_fake_fetch.ts";
-import { claimsPlanChange, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, planClaimCheckOff } from "./plan_change_claim.ts";
+import { claimsPlanChange, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, planClaimCheckOff, NOTHING_ELSE_LINE } from "./plan_change_claim.ts";
 import type { ToolContext } from "./tools/types.ts";
 
 Deno.env.set("GEMINI_API_KEY", "test-key-not-a-real-secret");
@@ -19,6 +19,14 @@ const CLAIMS = [
   "I've queued the change.", "Sit tight while I modify your workout.", "I'm moving your leg day to Thursday.", "Done, I've moved your leg day.", "Maine aapka plan badal diya hai.", "I've taken the overhead press out of your workout.",
   "I am pulling the squats from your plan for now.", "I've lowered your training volume, so your workouts are lighter.", "I've moved Thursday's session to Friday.", "I'm scaling back your sessions this week.", "(I am calling modifyWorkoutForInjury for the knee)", "Queued. Tap **APPLY** to confirm.",
   "`modifyWorkoutForInjury(bodyPart='shoulder', severity='moderate')`",
+  // Found by the second review and the code review.
+  "I swapped squats for the leg press in your workout, so eat enough protein.",
+  "Modifying your upcoming workouts now.", "Adjusting your plan to keep the shoulder safe.", "I've gone ahead and modified your workouts.",
+  "I've gone ahead and rescheduled your leg day.", "I'll modify your upcoming workouts so the shoulder gets a break.", "I will now modify your plan.",
+  "Here's the updated plan:", "I've dropped the overhead press from your workout.", "I have dropped squats from this week's training.", "I've put leg day on Friday.",
+  "Your workout is now lighter.", "Your session is now lighter.", "Done! I swapped the overhead press for lateral raises.",
+  "Your workout was adjusted to protect your knee.", "I've cut your sessions this week.", "I've set today's workout to light.",
+  "I've cut the overhead work from your plan.",
 ];
 const NONE = [
   "Tell me where it hurts and I will adjust your workouts.", "I can adjust your plan if you want.", "I have not changed your plan.", "Nothing in your plan has changed.", "You can swap exercises on the Train tab.", "Swap squats for leg press if it hurts.",
@@ -28,6 +36,13 @@ const NONE = [
   "I've reviewed your week.", "I'm looking at your plan.", "Your workout is done. Good work.", "You've made changes to your plan.", "I've taken note of your training days.", "Your plan was changed 2 days ago.",
   "I haven't changed your plan.", "I've cleared that up. Your plan stands.", "Your schedule is clear on Friday.", "You moved your workout to Tuesday.", "I don't see a changed workout.", "Last week I adjusted your sessions.",
   "Queued. It logs in 5 seconds unless you tap SKIP.", "<ICBF_LOG>{\"action\":\"log_water\"}</ICBF_LOG> I have updated your plan.",
+  "I've swapped the rice for quinoa to match your training days.", "I adjusted the portion sizes so they fit your workout days, a lighter dinner.",
+  "I modified the recipe so it works for your week.", "I updated your protein target based on your training.",
+  "I have removed the dairy from this meal, good for your training days.", "I updated my notes on your sleep plan.", "I've updated my recommendation for your training.",
+  "I've replaced that with a simpler idea for your week.", "I swapped the order of my suggestions for your day.", "Yes, I adjusted your plan on Monday.",
+  "On Tuesday I adjusted your workout for your knee.", "Great question! I changed your workout earlier today.", "I changed nothing in your plan.",
+  "Tell me where it hurts, and I will adjust your workouts.", "I will adjust your workouts once you tell me where it hurts.", "I'll adjust your plan if you want.",
+  "You can make your workouts shorter.", "Swapped rice for roti? Good.", "I'll keep your plan as it is.", "Your next workout is on Friday.",
 ];
 
 Deno.test("claims, a tool's name and the live answer too", () => {
@@ -126,9 +141,37 @@ Deno.test("the finish-workout tile is a card too: no second try, and no line und
   assertEquals(result.intents.length, 1);
 });
 
+Deno.test("a log's card backs a log, not a changed plan", async () => {
+  const set = okToolCall("logSet", { exerciseId: "bench_press", weightKg: 60, reps: 8, sets: 3 });
+  const said = "Queued. Tap APPLY to log it. I've also adjusted your upcoming workouts for the shoulder.";
+  const both = await run([set, okText(said)]);
+  assertEquals([both.result.intents.map((i) => i.type), both.asked, both.result.text], [["log_set"], 0, `${said}\n\n${NOTHING_ELSE_LINE}`]);
+  for (const plain of ["Queued. Tap APPLY to log it.", "I've logged your set for today's workout. Review the change and tap APPLY."]) {
+    assertEquals((await run([set, okText(plain)])).result.text, plain);
+  }
+  assertEquals((await run([set, okText(said)], { planClaimCheck: false })).result.text, said);
+});
+
+Deno.test("a card came on the second try and the last call failed: the card is acknowledged, not the first claim", async () => {
+  const { result } = await run([okText(LIVE), injury, ...Array.from({ length: 12 }, () => httpError(400))]);
+  assertEquals(result.intents.length, 1);
+  assertStringIncludes(result.text, "queued that below");
+  assertEquals(result.text.includes("I am modifying"), false);
+});
+
+Deno.test("a list is read line by line", () => {
+  assert(claimsPlanChange("Two things:\n- If it hurts, stop\n- I've adjusted your workouts"));
+  assertEquals(claimsPlanChange("Two things:\n- Rest today\n- If your plan is updated\n- you will see it"), false);
+});
+
+Deno.test("a PRO user in a turn without tools is not told to ask for one", async () => {
+  const { result } = await run([okText(LIVE), okText("I've adjusted your plan.")], { withoutTools: true });
+  assertEquals(result.text, `I've adjusted your plan.\n\n${NOTHING_CHANGED_LINE_FREE}`);
+});
+
 Deno.test("the switch, and ai-proxy's one use of it", async () => {
   assertEquals(planClaimCheckOff((n) => n === "DISABLE_COACH_PLAN_CLAIM_CHECK" ? "true" : undefined), true);
   for (const v of [undefined, "", "TRUE", "1"]) assertEquals(planClaimCheckOff(() => v), false);
   const src = await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url));
-  assertStringIncludes(src, "\n        planClaimCheck: !planClaimCheckOff(),\n");
+  assertStringIncludes(src, "\n        planClaimCheck: !withoutTools && !planClaimCheckOff(),\n");
 });

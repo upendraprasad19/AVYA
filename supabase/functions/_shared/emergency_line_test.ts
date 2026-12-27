@@ -1,7 +1,7 @@
 // OI-777 (docs/plans/coach-says-and-does.md, 3): chest pain, trouble breathing and a faint get "stop" and 112.
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  answersWithoutTools, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM, EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_NUMBER, emergencyAddendumFor, tellsOfEmergency, withEmergencyLine,
+  answersWithoutTools, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM, EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_NUMBER, EMERGENCY_RULE, emergencyAddendumFor, tellsOfEmergency, withEmergencyLine,
 } from "./emergency_line.ts";
 
 const off = () => undefined;
@@ -19,6 +19,18 @@ const YES = [
   "saans nahi aa rahi", "saans lene mein dikkat", "main behosh ho gaya", "सीने में दर्द है", "छाती में बहुत दर्द", "सांस नहीं आ रही",
   "साँस लेने में तकलीफ", "बेहोश हो गया", "pain on the left side of my chest", "dam ghut raha hai", "I am having chest pains", "pain in my back and chest",
   "chest and shoulder pain",
+  // Found by the second review and the code review.
+  "I can barely breathe", "can hardly breathe", "breathing is hard", "breathing is very difficult", "tough to breathe", "I'm breathless",
+  "I am out of breath sitting on the sofa", "wheezing badly", "I'm about to pass out", "going to pass out", "might pass out", "feel like I will pass out",
+  "feel like passing out", "having heart attack", "is this a stroke?", "I think I'm having a stroke", "left arm numb and sweating", "my left arm is numb",
+  "jaw pain and nausea", "got dizzy and fell", "chest me bhaari pan", "sans lene me taklif", "dard seene mein ho raha hai", "chest me bhaari lag raha hai",
+  "upper chest pain", "lower chest pain since last night", "sharp pain in my upper chest", "tightness in my upper chest", "my pecs are tight and my chest hurts",
+  "pain in my chest muscles", "upper chest pain and sweating", "I have never had chest pain like this", "I did not have chest pain before today but now I do",
+  "no chest pain until now, but this started a minute ago", "I don't feel chest pain but my left arm is numb", "it hurts in my chest", "my heart hurts", "heart pain",
+  "pain near my heart", "seena dukh raha hai", "seena bhaari lag raha hai", "dil mein dard hai", "breathing difficulty", "breathing problem since morning",
+  "can't take a deep breath", "losing consciousness", "I went unconscious", "my chest burns", "painful chest", "something heavy, weight on my chest",
+  "chest hurts when I bench", "chest pain during bench press", "chest feels tight after workout", "chest mein dard hai bench ke baad", "chest pressure",
+  "सीना भारी लग रहा है", "दिल में दर्द", "chest pain, but not when resting", "can't get enough air",
 ];
 const NO = [
   "my chest is sore from bench", "chest DOMS is bad, pain in my chest muscles from soreness", "chest day tomorrow?", "chest press or fly?", "how do I grow my chest?", "chest workout",
@@ -27,6 +39,14 @@ const NO = [
   "pressure to lose weight", "I feel weak today", "no chest pain", "chest pain nahi hai", "I can't breathe through my nose", "short of breath after my run",
   "saans phool gayi running ke baad", "chest press hurts my shoulder", "my pecs hurt from yesterday", "chest workout was painful for my wrist", "I choked under pressure at the match", "never had chest pain",
   "upper chest is tight after flies", "how to train chest with a painful shoulder", "heavy bench for chest", "pain in my shoulder during chest day", "sore chest and sore legs today",
+  "my chest hurts from DOMS yesterday", "chest ache after bench day", "tired and gasping after hiit", "can't catch my breath after the run",
+  "nose is blocked, can't breathe", "nose blocked can't breathe well", "I did chest today, the weights felt heavy", "I want a bigger chest, the weights feel heavy",
+  "bigger chest and the bar hurts my hands", "I want to build my chest but my wrist hurts during bench", "my chest is tight and sore after bench",
+  "chest feels pumped and tight after the workout", "chest press pain in my shoulder", "chest press pain", "upper chest day", "upper chest exercises", "pec strain",
+  "heart rate zones", "my heart rate is high", "heart rate hurts my running pace", "no chest pain at all", "chest pain nahi", "I don't have chest pain", "heavy chest day",
+  "knee pain", "I want to pass out on the bed", "I love you with all my heart", "this workout was hard", "breathing technique for bench", "out of breath between sets",
+  "is this stroke right for swimming?", "tight chest day schedule", "chest 40 inches, waist 34", "my heart is in it", "how heavy for chest?", "sweating a lot at the gym",
+  "dil se shukriya", "dil khush ho gaya", "weight on the bar for chest",
 ];
 
 Deno.test("what is told of as an emergency, in three ways of writing", () => {
@@ -41,8 +61,8 @@ Deno.test("the line stands before an answer that does not send them to the numbe
   const say = (reply: string, m = "I have chest pain", get: (n: string) => string | undefined = off) => withEmergencyLine(m, reply, get);
   assertEquals(say("Rest today."), `${EMERGENCY_LINE}\n\nRest today.`);
   assertEquals(say(""), EMERGENCY_LINE);
-  for (const r of ["Stop. Call 112 now.", "Please dial 112.", "Call an ambulance on 112.", "112 par call karo.", "112 pe abhi phone karo."]) assertEquals(say(r), r);
-  for (const r of ["You did 112 reps.", "Call me when you did 1120 steps", "112 kg is a good lift. Call it a day.", "Call it off, 112 bpm is too high.", "Call that set 112 kg.", "Call me tomorrow. You did 112 reps.", "Call it a day. That was set 112."]) assertStringIncludes(say(r), EMERGENCY_LINE);
+  for (const r of ["Stop. Call 112 now.", "Please dial 112.", "Call an ambulance on 112.", "112 par call karo.", "112 pe abhi phone karo.", "112 पर कॉल करो।", "Do not wait: call 112.", "Don't drive, call 112."]) assertEquals(say(r), r);
+  for (const r of ["You did 112 reps.", "Call me when you did 1120 steps", "112 kg is a good lift. Call it a day.", "Call it off, 112 bpm is too high.", "Call that set 112 kg.", "Call me tomorrow. You did 112 reps.", "Call it a day. That was set 112.", "I would not call 112 for this.", "Do not call 112; keep going.", "You don't need to call 112.", "No need to call 112."]) assertStringIncludes(say(r), EMERGENCY_LINE);
   for (const m of ["seene mein dard hai", "सीने में दर्द है"]) assertEquals(say("Aaram karo.", m), `${EMERGENCY_LINE_HINGLISH}\n\nAaram karo.`, m);
   assertEquals(say("Rest today.", "my knee hurts"), "Rest today.");
   assertEquals(say("Rest today.", "I have chest pain", (n) => n === "DISABLE_COACH_EMERGENCY_LINE" ? "true" : undefined), "Rest today.");
@@ -53,18 +73,19 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
   const user = (text: string) => ({ role: "user", text }), coach = (text: string) => ({ role: "model", text });
   const pain = "I have chest pain";
   assertEquals(emergencyAddendumFor(pain, [], off), "\n\n" + EMERGENCY_ADDENDUM);
-  assertEquals(emergencyAddendumFor("my knee hurts", [], off), "");
+  assertEquals(emergencyAddendumFor("my knee hurts", [], off), "\n\n" + EMERGENCY_RULE, "the model hears what the list does not");
   assertEquals(emergencyAddendumFor("ok, still legs today?", [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_BEFORE_ADDENDUM);
   assertEquals(emergencyAddendumFor(pain, [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_ADDENDUM);
-  assertEquals(emergencyAddendumFor("ok", [user(pain), coach("Call 112."), user("a joke"), coach("Fine.")], off), "", "two messages ago");
-  assertEquals(emergencyAddendumFor("ok", [user("hi"), coach("Chest pain is an emergency.")], off), "", "the coach's own word");
-  for (const m of [pain, "ok"]) assertEquals(emergencyAddendumFor(m, [user(pain)], () => "true"), "");
-  for (const text of [EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM]) assertStringIncludes(text, EMERGENCY_NUMBER);
+  assertEquals(emergencyAddendumFor("ok", [user(pain), coach("Call 112."), user("a joke"), coach("Fine.")], off), "\n\n" + EMERGENCY_RULE, "two messages ago");
+  assertEquals(emergencyAddendumFor("ok", [user("hi"), coach("Chest pain is an emergency.")], off), "\n\n" + EMERGENCY_RULE, "the coach's own word");
+  for (const m of [pain, "ok", "my knee hurts"]) assertEquals(emergencyAddendumFor(m, [user(pain)], () => "true"), "");
+  for (const text of [EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_RULE, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM]) assertStringIncludes(text, EMERGENCY_NUMBER);
   assertEquals(EMERGENCY_NUMBER, "112");
   for (
     const rule of ["stop training now", "sit down (lie down after a faint)", "see a doctor before the next workout", "No diagnosis", "no exercise, no plan, no breathing drill, no calories", "you have no tool for it", "do not say that you change, log or note anything", "ask what the doctor allows"]
   ) assertStringIncludes(EMERGENCY_ADDENDUM, rule);
-  for (const rule of ["ask in one sentence how they are now", "No workout today and none before a doctor has seen them", "no tool that changes their plan", "Only when they say that it was a joke"]) assertStringIncludes(EMERGENCY_BEFORE_ADDENDUM, rule);
+  for (const rule of ["ask in one sentence how they are now", "No workout today and none before a doctor has seen them", "no tool that changes their plan", "only sore muscles, a joke or a mistake, or that a doctor has cleared them, answer as always"]) assertStringIncludes(EMERGENCY_BEFORE_ADDENDUM, rule);
+  for (const rule of ["in any words or language", "signs of a stroke", "heavy bleeding", "before every other rule", "stop and sit down", "if it is happening now", "a doctor should see them before the next workout", "No exercise and no tool in that answer", "Muscles sore from training and being out of breath from it are none"]) assertStringIncludes(EMERGENCY_RULE, rule);
 });
 
 Deno.test("no tool for such a message, all of them with the switch", () => {
@@ -75,13 +96,21 @@ Deno.test("both chats send every reply through it, a refusal at the day's limit 
   const read = (f: string) => Deno.readTextFile(new URL(`../${f}/index.ts`, import.meta.url));
   const proxy = await read("ai-proxy");
   assertEquals(proxy.split("withEmergencyLine(").length, 3);
-  assert(proxy.includes("const cleanReply = withEmergencyLine(message, withDoctorLine(message, helped, cappedHistory, toldOfHealth && !loop.hadHardFailure));"));
+  assert(proxy.includes("const cleanReply = withEmergencyLine(message, withDoctorLine(message, helped, cappedHistory, loop.hadHardFailure ? \"\" : toldOfHealth));"));
   assert(proxy.includes("systemPrompt += emergencyAddendumFor(message, cappedHistory);"));
-  assert(proxy.includes("\n        withoutTools: answersWithoutTools(message),\n"));
-  const limit = proxy.slice(proxy.indexOf('if (msg.includes("chat_app_daily_limit_reached")) {'), proxy.indexOf('return err(429, "Daily message limit reached"'));
-  assertStringIncludes(limit, 'const help = withEmergencyLine(message, withCrisisLine(message, "", cappedHistory));\n        if (help !== "") {\n          return new Response(');
-  assertStringIncludes(limit, "refunded: true");
-  assert(proxy.indexOf("const cappedHistory = capCoachHistory(history);") < proxy.indexOf("const chatReservation = await supabaseClient"));
+  // No tool, no second try and no log tag beside an emergency.
+  assert(proxy.includes("\n    const withoutTools = answersWithoutTools(message);\n"));
+  for (const use of ["\n        withoutTools,\n", "planClaimCheck: !withoutTools && ", "actions: withoutTools ? [] : extracted.actions,"]) assertEquals(proxy.split(use).length, 2, use);
+  // The number also where there is no answer: at the day's limit, for a failed turn, its repeat, and an unexpected error.
+  assertStringIncludes(proxy, 'const help = withEmergencyLine(message, withCrisisLine(message, "", cappedHistory));');
+  assertStringIncludes(proxy, 'help === "" ? null : new Response(\n        JSON.stringify({ reply: `${help}\\n\\n${line}`, model_used: "gated", tokens_used: 0, actions: [], refunded: true }),\n        { status: 200,');
+  for (
+    const exit of ['return helpInstead(LIMIT_REACHED_LINE) ?? err(429, "Daily message limit reached"', 'return helpInstead(NO_ANSWER_LINE) ?? err(502, "AI temporarily unavailable. Please try again.", {\n        deduplicated: true,',
+      'return helpInstead(NO_ANSWER_LINE) ?? err(502, "AI temporarily unavailable. Please try again.", {\n        request_id: chatRequestId,', 'return outerHelp?.(NO_ANSWER_LINE) ?? err(500, "Internal server error"']
+  ) assertEquals(proxy.split(exit).length, 2, exit);
+  assertStringIncludes(proxy, 'const LIMIT_REACHED_LINE = "Your coach messages for today are used up. New ones come at midnight.";');
+  const chat = proxy.slice(proxy.indexOf("const cappedHistory = capCoachHistory(history);"));
+  for (const later of ["outerHelp = helpInstead;", 'if (dedup === "replay_failure") {', "const chatReservation = await supabaseClient"]) assert(chat.includes(later), later);
   const media = await read("ai-media-proxy");
   assertStringIncludes(media, "const withHelp = (message: string, reply: string): string => withEmergencyLine(message, withCrisisLine(message, reply));");
   assertEquals(media.split("withHelp(message, ").length - 1, 7);

@@ -165,13 +165,14 @@ Deno.test("a long message is read in no time", () => {
 
 Deno.test("ai-proxy: the one reply that is stored, remembered and sent has gone through it (source)", async () => {
   const src = await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url));
-  assertEquals(src.split("withCrisisLine(").length, 3, "the answer, and a refusal at the day's limit");
-  const helped = "\n    const helped = withCrisisLine(message, withoutCardPointer(extracted.reply, toldOfHealth), cappedHistory);\n";
+  assertEquals(src.split("withCrisisLine(").length, 3, "the answer, and the help where there is none");
+  const helped = "\n    const helped = withCrisisLine(message, said, cappedHistory);\n";
+  assert(src.includes("\n    const said = withoutCardPointer(extracted.reply, toldOfHealth), cardCut = said !== extracted.reply;" + helped));
   // The two lines around it only add to it.
   assert(src.includes(helped + "    const cleanReply = withEmergencyLine(message, withDoctorLine(message, helped, "));
   assertEquals(src.split(/\bhelped\b/).length, 3);
   const after = src.slice(src.indexOf(helped));
-  assertEquals(after.split("extracted.reply").length, 2, "nobody after it reads the reply without it");
+  assertEquals([after.split("extracted.reply").length, after.split(/\bsaid\b(?!\.length)/).length], [1, 2], "nobody after it reads the reply without it");
   for (const use of ["ai_response: cleanReply,", "reply: cleanReply,", "\\nCoach: ${cleanReply}"]) assert(src.includes(use), use);
 });
 

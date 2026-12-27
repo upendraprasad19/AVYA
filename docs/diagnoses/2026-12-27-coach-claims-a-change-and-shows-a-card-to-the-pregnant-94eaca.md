@@ -11,10 +11,10 @@ concept: What the coach may say of the app's suggestion, of a plan change and of
 sot_registry_entry: coach_open_suggestion
 writers:
   - { file: lib/features/profile/services/coach_block.dart, method: "openSuggestionOf", line: 42 }
-  - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop, the terminal answer", line: 512 }
+  - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop, the terminal answer", line: 513 }
 readers:
-  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "shownSnapshot", line: 1406 }
-  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "cleanReply", line: 1598 }
+  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "shownSnapshot", line: 1416 }
+  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "cleanReply", line: 1610 }
 hive_key_prefix: null
 hive_key_formula: null
 sync_methods: []
@@ -32,14 +32,14 @@ telemetry_op_types: "none; the log line plan_change_claimed_without_a_tool count
 forbidden_patterns_checked: >
   No tool is called by code: the model decides on the second try too. The number stands in one constant.
 proposed_fix: >
-  Once a health condition was told the card is held back from the model, the prompt puts health first with or without a card, and the reply names the doctor; an answer that claims a plan change without a card goes back to the model once and is taken back in words if it stands; an emergency gets "stop" and 112, no tool, and also past the day's cap.
+  Once a health condition was told the card is held back from the model, the prompt puts health first with or without a card, and the reply names the doctor; an answer that claims a plan change without a card goes back to the model once and is taken back in words if it stands; an emergency gets "stop" and 112, no tool, and the number also where no answer comes; every prompt has a standing rule for the wordings no list holds.
 regression_test_planned: >
-  supabase/functions/_shared/health_first_test.ts, plan_change_claim_test.ts, emergency_line_test.ts; 80 breaks on a copy, each red. The model itself live, 24 messages after the deploy.
+  supabase/functions/_shared/health_first_test.ts, plan_change_claim_test.ts, emergency_line_test.ts; 80 breaks on a copy, then 70 on the rewritten code, each red. The model itself live, 24 messages after the deploy.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: not_applicable, evidence: "no app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "none involved." }
-  - { tier: 4, name: postgres_data, status: not_applicable, evidence: "no row is changed." }
+  - { tier: 4, name: postgres_data, status: verified, evidence: "no row is changed; one more read of memory_embeddings by user_id, run on a local copy with 3,000 turns." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "in the code; live with the next deploy of ai-proxy and ai-media-proxy, which needs the founder's go." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none involved." }
@@ -47,7 +47,7 @@ touched_layers_checked:
   - { tier: 9, name: storage, status: not_applicable, evidence: "none involved." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "three new kill switches, absent by default; none is a credential." }
   - { tier: 11, name: external_services, status: verified, evidence: "33 answers of the live model read on 2026-12-27 (the fault). Whether the code holds is read after the deploy; the entries stay open until then. 112: Ministry of Home Affairs." }
-  - { tier: 12, name: client_to_server_contract, status: not_applicable, evidence: "request and reply keep their shape." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the reply keeps its shape. Where a message needs a number the app gets a 200 with refunded:true instead of a 429, 502 or 500; the app shows it as an answer and does not count it (ai_service.dart, refunded)." }
 impact_analysis: >
   Every user of the chat. A pregnant or ill user was sent to a card worked out without knowing it; an injured one believed that the plan had changed and could train on it.
 ---

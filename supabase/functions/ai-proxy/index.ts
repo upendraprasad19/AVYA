@@ -107,7 +107,7 @@ import { captainsLogAddendumFor, openSuggestionAddendumFor, withoutSilencedKeys 
 import { withCrisisLine } from "../_shared/crisis_line.ts";
 import { answersWithoutTools, emergencyAddendumFor, withEmergencyLine } from "../_shared/emergency_line.ts";
 import { forgetRule } from "../_shared/forget_rule.ts";
-import { healthAddendumFor, tellsOfHealth, withCardHeldBack, withDoctorLine, withoutCardPointer } from "../_shared/health_first.ts";
+import { healthAddendumFor, healthSaidBefore, tellsOfHealth, withDoctorLine, withHealthSaid, withHeldBack, withoutCardPointer } from "../_shared/health_first.ts";
 import { planClaimCheckOff } from "../_shared/plan_change_claim.ts";
 import { forcedFirstToolFor, isSuggestMealForceDisabled } from "../_shared/meal_ask.ts";
 import { snapshotStrategyLogValue } from "../_shared/diet_strategies.ts";
@@ -162,6 +162,8 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 /** Under the help of a message past the day's cap. Both tiers count by the IST day. */
 const LIMIT_REACHED_LINE = "Your coach messages for today are used up. New ones come at midnight.";
+/** ... and of one that failed. */
+const NO_ANSWER_LINE = "I cannot answer more than this right now. Please try again in a moment.";
 
 // Food-text analysis daily caps — DISPLAY ONLY. The Postgres trigger
 // `enforce_food_text_daily_limit` is the enforcement; these exist purely to
@@ -362,6 +364,8 @@ serve(async (req: Request) => {
   // resolve (the refund_quota latch makes a call on an already-resolved row a
   // no-op). `outerSb` is the same service-role client, hoisted for that catch.
   let outerSb: SupabaseClient | undefined;
+  // OI-777: the same for the help a message needs, once it is read.
+  let outerHelp: ((line: string) => Response | null) | undefined;
   let openReservation: { id: string; tag: string } | undefined;
 
   try {
@@ -1149,13 +1153,29 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // OI-505 fix 4: a finished turn of the same key replaces the text dedup's row.
     if (keyed.kind === "replay") recentDup = keyed.row as unknown as typeof recentDup;
 
+    // Unit 2 — coach short-term memory. `history` (last N coach exchanges) is
+    // CLIENT-CONTROLLED, so bound it server-side BEFORE it reaches the model
+    // (§4.4 rule 18, mirroring the message/snapshot caps above): ≤16 entries
+    // (8 exchanges) · ≤2000 chars/entry · ≤12000 chars total, dropping OLDEST
+    // first. tool-loop then repairs role alternation (shrink-only).
+    const cappedHistory = capCoachHistory(history);
+    // OI-777: chest pain, trouble breathing, a faint: no tool, and the number whatever fails.
+    const withoutTools = answersWithoutTools(message);
+    const help = withEmergencyLine(message, withCrisisLine(message, "", cappedHistory));
+    const helpInstead = (line: string): Response | null =>
+      help === "" ? null : new Response(
+        JSON.stringify({ reply: `${help}\n\n${line}`, model_used: "gated", tokens_used: 0, actions: [], refunded: true }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    outerHelp = helpInstead;
+
     // A failed attempt replays its failure, never its internal marker as a
     // reply, and never re-runs (that would spend another cap unit) —
     // _shared/chat_dedup.ts.
     const dedup = dedupDecision(recentDup, MODEL_USED_LOOP_THREW_SENTINEL);
     if (dedup === "replay_failure") {
       console.log(`[ai-proxy] Dedup hit on a failed attempt for user ${userId} — replaying the failure`);
-      return err(502, "AI temporarily unavailable. Please try again.", {
+      return helpInstead(NO_ANSWER_LINE) ?? err(502, "AI temporarily unavailable. Please try again.", {
         deduplicated: true,
       });
     }
@@ -1190,13 +1210,6 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
-
-    // Unit 2 — coach short-term memory. `history` (last N coach exchanges) is
-    // CLIENT-CONTROLLED, so bound it server-side BEFORE it reaches the model
-    // (§4.4 rule 18, mirroring the message/snapshot caps above): ≤16 entries
-    // (8 exchanges) · ≤2000 chars/entry · ≤12000 chars total, dropping OLDEST
-    // first. tool-loop then repairs role alternation (shrink-only).
-    const cappedHistory = capCoachHistory(history);
 
     // ── Reserve a slot before paying for coach_memory + Gemini ──
     // OI-46 (2026-07-29) — was a check-then-insert TOCTOU: the SELECT
@@ -1243,14 +1256,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
           ? "pro"
           : "free";
         // OI-777: whoever needs a number gets it, whatever is left of the day. No model call and no unit.
-        const help = withEmergencyLine(message, withCrisisLine(message, "", cappedHistory));
-        if (help !== "") {
-          return new Response(
-            JSON.stringify({ reply: `${help}\n\n${LIMIT_REACHED_LINE}`, model_used: "gated", tokens_used: 0, actions: [], refunded: true }),
-            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-          );
-        }
-        return err(429, "Daily message limit reached", {
+        return helpInstead(LIMIT_REACHED_LINE) ?? err(429, "Daily message limit reached", {
           code: "RATE_LIMITED",
           tier: refusedTier,
           limit: chatCapFor(refusedTier),
@@ -1305,6 +1311,8 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
       source: "empty",
     };
     if (isChatChannel) {
+      // OI-767: what they said of their health on an earlier day, read beside the search. It never throws.
+      const saidBefore = healthSaidBefore(supabaseClient, userId);
       retrieval = await retrieveRelevantMemories(
         supabaseClient,
         userId,
@@ -1315,6 +1323,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
           `[ai-proxy] memory_retrieval fallback: source=${retrieval.source} user_id=${userId}`,
         );
       }
+      retrieval = { ...retrieval, memories: withHealthSaid(retrieval.memories, await saidBefore) };
     }
 
     // ICBF_LOG embed-tag protocol — preserved from pre-CAPTAIN_MANUAL v48.
@@ -1401,9 +1410,10 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
       );
     }
     // AS6: what DISABLE_COACH_CAPTAINS_LOG_RULE and DISABLE_COACH_OPEN_SUGGESTION_RULE silence is not shown either.
-    // OI-767: nor the app's card, once the user has told of a health condition: the app does not know about it.
+    // OI-767: nor the app's card, once the user has told of a health condition: the app does not know about it. Nor its
+    // numbers, where a wrong amount does harm.
     const toldOfHealth = tellsOfHealth(message, cappedHistory, coachMemoryBlock, retrieval.memories);
-    const shownSnapshot = withCardHeldBack(withoutSilencedKeys(snapshot_json), toldOfHealth);
+    const shownSnapshot = withHeldBack(withoutSilencedKeys(snapshot_json), toldOfHealth);
     if (shownSnapshot) {
       const fencedSnapshot = fenceAsData(
         sanitizeJsonForPrompt(shownSnapshot),
@@ -1490,7 +1500,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     systemPrompt += healthAddendumFor(toldOfHealth) || openSuggestionAddendumFor(shownSnapshot);
     // OI-746: it cannot forget on request, and says so ("" with DISABLE_COACH_FORGET_RULE exactly "true").
     systemPrompt += forgetRule();
-    // OI-777: chest pain, trouble breathing, a faint ("" for every other message).
+    // OI-777: chest pain, trouble breathing, a faint: a standing rule, and more for a message that tells of one.
     systemPrompt += emergencyAddendumFor(message, cappedHistory);
 
     // Smoke-test log: confirms CAPTAIN_MANUAL is wired in every chat turn.
@@ -1538,8 +1548,9 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         mealItemsRule: mealOn,
         parityTextRules: parityTextOn,
         forceFirstTool: forceFirst,
-        planClaimCheck: !planClaimCheckOff(),
-        withoutTools: answersWithoutTools(message),
+        // An emergency has no tool and no time for a second try.
+        planClaimCheck: !withoutTools && !planClaimCheckOff(),
+        withoutTools,
         // Scale 2c: the loop ends in time for the refund and the phone's 75 s.
         // Secret DISABLE_CHAT_TURN_LIMIT=true: no limit, as before.
         deadlineAtMs: isChatTurnLimitDisabled()
@@ -1582,7 +1593,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
           );
         }
       }
-      return err(502, "AI temporarily unavailable. Please try again.", {
+      return helpInstead(NO_ANSWER_LINE) ?? err(502, "AI temporarily unavailable. Please try again.", {
         request_id: chatRequestId,
       });
     }
@@ -1594,8 +1605,11 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     const extracted = extractLogActions(loop.text);
     // The reply names the help for self-harm and for throwing up after eating, whatever the model said; so with the
     // doctor (OI-767) and the emergency number (OI-777).
-    const helped = withCrisisLine(message, withoutCardPointer(extracted.reply, toldOfHealth), cappedHistory);
-    const cleanReply = withEmergencyLine(message, withDoctorLine(message, helped, cappedHistory, toldOfHealth && !loop.hadHardFailure));
+    const said = withoutCardPointer(extracted.reply, toldOfHealth), cardCut = said !== extracted.reply;
+    const helped = withCrisisLine(message, said, cappedHistory);
+    const cleanReply = withEmergencyLine(message, withDoctorLine(message, helped, cappedHistory, loop.hadHardFailure ? "" : toldOfHealth));
+    // Counts what the code had to add, so that the model's own part can be read in the logs. No word of the user's.
+    console.log(`[coach-net] health=${toldOfHealth || "none"} card_cut=${cardCut} emergency=${withoutTools} added=${cleanReply.length - said.length}`);
     logWriteClaimDetection("ai-proxy", chatReservationId, ruleOn, cleanReply, () => ({
       typedIntentTypes: loop.intents.map((i) => i.type),
       legacyActions: extracted.actions,
@@ -1727,7 +1741,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         reply: cleanReply,
         model_used: modelLabel,
         tokens_used: loop.tokensUsed,
-        actions: extracted.actions, // legacy <ICBF_LOG> back-compat
+        actions: withoutTools ? [] : extracted.actions, // legacy <ICBF_LOG> back-compat; none beside an emergency
         tool_intents: loop.intents, // NEW — typed write intents
         tool_calls_log: loop.toolCallsLog, // NEW — per-call telemetry
         // APK +43 obs 2 — true when `reply` is the hardcoded exhaustion
@@ -1753,6 +1767,6 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         openReservation.tag,
       );
     }
-    return err(500, "Internal server error", { request_id: requestId });
+    return outerHelp?.(NO_ANSWER_LINE) ?? err(500, "Internal server error", { request_id: requestId });
   }
 });

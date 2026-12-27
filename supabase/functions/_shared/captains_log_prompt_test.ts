@@ -75,7 +75,7 @@ Deno.test("ai-proxy appends both once, last, before the size log; no other funct
   assert(src.indexOf(next) > at, "after the log's");
   assert(src.indexOf("[ai-proxy] system_prompt_size=") > src.indexOf(next));
   // What the model sees is what the texts were chosen by.
-  const shown = src.indexOf("const shownSnapshot = withCardHeldBack(withoutSilencedKeys(snapshot_json), toldOfHealth);");
+  const shown = src.indexOf("const shownSnapshot = withHeldBack(withoutSilencedKeys(snapshot_json), toldOfHealth);");
   const fenced = src.indexOf("sanitizeJsonForPrompt(shownSnapshot),");
   assert(shown > -1 && fenced > shown && at > fenced);
   assertEquals(src.includes("sanitizeJsonForPrompt(snapshot_json)"), false);
