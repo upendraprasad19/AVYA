@@ -2,6 +2,7 @@
 paths:
   - "_shared/coach_memory.ts"
   - "_shared/embeddings.ts"
+  - "_shared/health_first.ts"
   - "_shared/memory_retrieval.ts"
   - "_shared/snapshot_merge.ts"
   - "ai-proxy/index.ts"
