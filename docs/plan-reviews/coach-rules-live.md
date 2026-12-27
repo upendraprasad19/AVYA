@@ -3,7 +3,7 @@ branch: coach-rules-live
 date: 2026-12-27
 plan: docs/plans/coach-rules-live.md
 blast_radius: platform
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
 verdict: pending
 bpass: pending
@@ -31,3 +31,19 @@ Both found the same three things. The first draft's answer to two of them was a 
 | C7 | P2: a tool behind a capability is not seen by the test | The test reads the tool files. |
 | P8 | P2: two breaks no test finds | The code is gone. |
 | P9, C8 | P3: documents | Corrected; the tags have an entry in the register. |
+
+## Round 2 (on 255dfa51e): needs-changes, 1 P1, 6 P2, 4 P3
+
+| # | Finding | Answer |
+|---|---|---|
+| 1 | P1: when the first answer wrote the call, the forced one replaces it, and with it "call 112" in a wording no list holds | An answer that names 112, an emergency or an ambulance is never sent back and never replaced. Its test is the reviewer's own case. A doctor alone does not stop the second try: the model answers again, with the card before it. |
+| 2 | P2: what stands above a forced card shows the raw call, and a log's card could back a changed plan | The written call is taken out; nothing stands above a log's card. |
+| 3 | P2: a word inside the call's brackets made it an offer; a wrapped call was missed | Only what stands before the call is judged; every name in the line is read. |
+| 4 | P2: claims beside a log's tag slip through | "Updated your plan", "your plan has been adjusted" and "logged your water and updated your plan" count. "Updated your workout" stays the log's. |
+| 5 | P2: `{}`, a list or a text as data counted as a card; three breaks no test finds | Not any more; each has its test. A value out of range is the app's to refuse, and the plan says so. |
+| 6 | P2: the way back removes the 112 line too, and a smaller way is not named | Both said in section 4. |
+| 7 | P2: the live bars miss these faults | No written call and no lost help, in every answer. The photo chat is not asked live, and the plan says so. |
+| 8 | P3: nausea, the arm, the jaw | In the rule. "Never for the chest" in the second try stays wide on purpose. |
+| 9 | P3: ordinary answers read as claims | "Changing your plan mid-week is fine" is none now. A name with brackets in an explanation is still read as a call: nobody was seen to write one, and the card waits for APPLY. |
+| 10 | P3: an open tag swallowed what follows | It ends with its line. |
+| 11 | P3: documents | Corrected. |

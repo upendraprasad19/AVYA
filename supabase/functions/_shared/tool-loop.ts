@@ -77,7 +77,7 @@ import {
   refundableFailure,
 } from "./gemini.ts";
 import { type AttemptStatusLike, reportGeminiExhaustion } from "./gemini_failure_alert.ts";
-import { claimsPlanChange, hasLogTag, LOG_CARDS, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE, planCallWritten, withoutDeadTags } from "./plan_change_claim.ts";
+import { claimsPlanChange, hasLogTag, LOG_CARDS, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE, planCallWritten, sendsForHelp, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
 import { timeLeftMs, TURN_DEADLINE_ALERT_SOURCE, withinTime } from "./chat_turn_limit.ts";
 import {
   AUTO_RUN_INTENT_TYPES,
@@ -517,9 +517,9 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
 
     // No tool calls → terminal response. We're done.
     if (resp.functionCalls.length === 0) {
-      // A log's tag in the answer would be lost with it: that one is put right after the loop.
+      // A log's tag in the answer would be lost with it, and so would "call 112": those are put right after the loop.
       const claims: boolean = opts.planClaimCheck === true && round < maxRounds - 1 && intents.length === 0 && !tileRequested &&
-        !hasLogTag(resp.text) && claimsPlanChange(resp.text);
+        !hasLogTag(resp.text) && !sendsForHelp(resp.text) && claimsPlanChange(resp.text);
       const written: string | null = claims && opts.mayForceWrittenCall !== false ? planCallWritten(resp.text) : null;
       const named: string | undefined = !namedAsked && written !== null && visibleTools.some((t) => t.name === written) ? written : undefined;
       if (claims && (unbacked === null || named !== undefined)) {
@@ -871,7 +871,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
     if (claimsPlanChange(finalText)) {
       const canHelp = visibleTools.some((t) => t.name === "modifyWorkoutForInjury");
       const line = hasLogTag(finalText) ? NOTHING_CHANGED : canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE;
-      finalText = `${withoutDeadTags(finalText)}\n\n${line}`.trim();
+      finalText = `${withoutWrittenCalls(withoutDeadTags(finalText))}\n\n${line}`.trim();
     }
   } else if (opts.planClaimCheck === true && intents.length > 0 && intents.every((i) => LOG_CARDS.has(i.type)) && claimsPlanChange(finalText, true)) {
     finalText = `${finalText.trim()}\n\n${NOTHING_ELSE_LINE}`;
@@ -895,7 +895,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
         ? COMPLETION_TILE_FC2_AUTO_TEXT
         : "Copy that, Recruit — I've queued that below. Review the details and tap APPLY to confirm.";
       // The call was forced in the last round: what the model said beside it ("see a doctor") stands, now with its card.
-      const said = withoutDeadTags(unbacked ?? "");
+      const said = intents.every((i) => LOG_CARDS.has(i.type)) ? "" : withoutWrittenCalls(withoutDeadTags(unbacked ?? ""));
       if (said !== "") finalText = `${said}\n\n${finalText}`;
     } else {
       console.log(`[tool-loop] max rounds (${maxRounds}) exhausted without terminal response`);

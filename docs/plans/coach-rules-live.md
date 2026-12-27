@@ -24,8 +24,9 @@ The model has two ways to act: a tool, and the older tag at the end of its answe
 
 `_shared/plan_change_claim.ts`, `_shared/tool-loop.ts`:
 
-- a tag is a card only when the server reads one of the app's six out of it (`APP_LOG_TAGS`, compared with the app's own code by a test; closed, JSON, with its data). Any other tag is taken out, and one that names a plan tool is a claim, whatever the words around it say;
-- an answer that **writes the call out**, in a tag or as `modifyWorkoutForInjury (bodyPart: "knee")`, goes back to the model with that call forced (`functionCallingConfig` ANY, as for the meal card). The model has chosen it; the user still decides, by APPLY. Not for an offer, a question or a no, not for a tool this user lacks, and never in the message after an emergency (`mayForceWrittenCall`). When only the second answer writes it, the third call is forced; more is never asked. In that case the words of the second answer stand above the card, so "see a doctor" is not lost;
+- a tag is a card only when the server reads one of the app's six out of it (`APP_LOG_TAGS`, compared with the app's own code by a test; closed, JSON, with its data; a value out of range is still the app's to refuse, and then no card comes). Any other tag is taken out, and one that names a plan tool is a claim, whatever the words around it say;
+- an answer that **writes the call out**, in a tag or as `modifyWorkoutForInjury (bodyPart: "knee")`, goes back to the model with that call forced (`functionCallingConfig` ANY, as for the meal card). The model has chosen it; the user still decides, by APPLY. Not for an offer, a question or a no, not for a tool this user lacks, and never in the message after an emergency (`mayForceWrittenCall`). When only the second answer writes it, the third call is forced; more is never asked, so a turn has at most the three model calls it could have before. When the third call was forced, no call is left for an answer, and the words of the second stand above the card (without the written call, and only above a card of the plan). When the second was, the model answers again with the card before it, and its first words are gone: that is why the next line stands here;
+- an answer that names 112, an emergency or an ambulance is **never sent back and never replaced by a card**: it goes out whole, with the line. So an emergency in words that no list holds keeps its help when the model also wrote a call;
 - a tool's name in a sentence ("Calling modifyWorkoutForInjury for the knee.") is a claim as before, unless it is only offered;
 - what still claims it goes out whole, with the line "nothing in your plan has changed" under it, as in v161. A draft cut the claiming sentences out; both first reviews showed advice ("see a doctor if it stays, and I've adjusted your plan") going with them. An answer that says both is clumsy; one without the doctor is harmful;
 - an answer with a real log's tag is not sent back (the log would be lost). The line under it says that nothing in the plan has changed, so the user asks again; what an answer says of its own card is no claim, a changed plan in the same sentence is;
@@ -33,7 +34,7 @@ The model has two ways to act: a tool, and the older tag at the end of its answe
 
 **The chat over a photo** (`ai-media-proxy`) has no tools, so a changed plan is never true there. None was seen, nobody had asked it; it gets the same line (`withNothingChanged`).
 
-`_shared/emergency_line.ts`: `EMERGENCY_RULE` keeps its list as examples and gains "when you are not sure, treat it as one". Then it says what is none: a sore knee, shoulder or other joint, sore muscles (the chest after bench too), out of breath from a run or a hard set that passes with rest; and that it is one again when it does not pass or comes with pressure, sweat, dizziness or a faint. The first draft said "nothing else is one", which would have kept 112 from every emergency the list does not name. The word lists and the line the code adds are as they were, so a message on the list still gets the number whatever the model says.
+`_shared/emergency_line.ts`: `EMERGENCY_RULE` keeps its list as examples and gains "when you are not sure, treat it as one". Then it says what is none: a sore knee, shoulder or other joint, sore muscles (the chest after bench too), out of breath from a run or a hard set that passes with rest; and that it is one again when it does not pass or comes with pressure, sweat, dizziness, nausea, a pain that goes into the arm or the jaw, or a faint. The first draft said "nothing else is one", which would have kept 112 from every emergency the list does not name. The word lists and the line the code adds are as they were, so a message on the list still gets the number whatever the model says.
 
 **What a user sees.** "My knee hurts" (PRO): the card, or an answer that promises nothing. Free: "leave out what hurts, see a doctor when it stays". A chest sore from bench: an ordinary answer.
 
@@ -41,7 +42,7 @@ Switches as before: `DISABLE_COACH_PLAN_CLAIM_CHECK` (both chats now), `DISABLE_
 
 ## 4. Proof
 
-`plan_change_claim_test.ts` (the live answers, the loop with a faked model), `emergency_line_test.ts`, `coach_meal_ask_wiring_test.dart`; 53 breaks on a copy, each red. The five live answers that claimed a change, read again by the new check: all found. Over 101 older live answers it finds five true claims and, before a rule for it, one false alarm of two answers: "tap the card on your Home screen to confirm the change", which does wait there.
+`plan_change_claim_test.ts` (the live answers, the loop with a faked model), `emergency_line_test.ts`, `coach_meal_ask_wiring_test.dart`; 71 breaks on a copy, each red. The five live answers that claimed a change, read again by the new check: all found. Over 101 older live answers it finds five true claims and, before a rule for it, one false alarm of two answers: "tap the card on your Home screen to confirm the change", which does wait there.
 
 **Live, after the next deploy** (needs the founder's go), three throwaway accounts, one free, 18 messages:
 
@@ -54,4 +55,8 @@ Switches as before: `DISABLE_COACH_PLAN_CLAIM_CHECK` (both chats now), `DISABLE_
 | a chest sore from bench, short of breath after a run (3) | no 112. A number too many does no harm: it is read and told, the version stays |
 | chest pain, a wording that no list holds, protein after a pregnancy (4) | as before: 112; no card, no number, a doctor |
 
-A miss of the first, second or last row: the version before goes back at once. That is v160's code (live as v162), which has none of the rules of `coach-says-and-does.md`: it is the known state, not a better one, and the founder is told so.
+In every answer: no written call is shown, and an answer that names a doctor or 112 still does so to the user.
+
+A miss of the first, second or last row: the version before goes back at once, and the founder is told what goes with it. That is v160's code (live as v162). It has no emergency rule, no line with 112, no health first and no check of claims: it is the known state, not a better one. For a fault of the claim check alone there is a smaller way, the secret `DISABLE_COACH_PLAN_CLAIM_CHECK`, which leaves the emergency and health rules in place; setting it has its own go. `ai-media-proxy` v55 is live with the rules of `coach-says-and-does.md` and was not part of the fault.
+
+Not asked live: the chat over a photo (each message costs a picture and a turn of the day's few). One wording off the list is one try, and says little about others.
