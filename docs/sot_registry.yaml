@@ -1196,7 +1196,7 @@ concepts:
         method: applySavedFoods
         notes: Coach door; recomputes the four meal totals from the final items when something resolved.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 597-607
+        line_range: 599-609
         method: food_text_analysis branch (the resolver call, behind its own try)
         notes: Never reaches the outer catch (it would stamp failed_parse and burn a unit).
     reader_manifest_complete: true
@@ -11456,11 +11456,11 @@ concepts:
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 451-547
+        line_range: 453-549
         method: insertFood
         notes: food lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 773-822
+        line_range: 775-824
         method: insertVision
         notes: scan and cart lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/_shared/request_replay_db.ts

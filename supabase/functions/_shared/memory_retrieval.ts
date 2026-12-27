@@ -61,9 +61,9 @@ export type RetrievalOptions = {
 /**
  * OI-775: of a kept turn ("User: ...\nCoach: ...", written by ai-proxy and rolling-context) only what the USER said. Shown
  * its own older answer, the model gave it again: a suggestion card to a user who had just said that she is pregnant, and
- * "Queued. Tap APPLY" with no tool called. The first "\nCoach: " ends the user's part, so a line a user writes that way
- * only makes their own part shorter. A turn that asks [query] again says nothing new and goes, and so does a second equal
- * one. Every other kind of memory stays as it is.
+ * "Queued. Tap APPLY" with no tool called. The LAST "\nCoach: " ends the user's part: a user can paste a chat with a
+ * trainer, and an injury named in it must not go. A turn that asks [query] again says nothing new and goes, and so does a
+ * second equal one. Every other kind of memory stays as it is.
  * Kill switch DISABLE_COACH_MEMORY_USER_ONLY (exactly "true" gives the turns as they are kept).
  */
 export function userWordsOnly(
@@ -71,7 +71,7 @@ export function userWordsOnly(
   query: string,
   get: (name: string) => string | undefined = (n) => Deno.env.get(n),
 ): Memory[] {
-  if (get("DISABLE_COACH_MEMORY_USER_ONLY") === "true") return memories;
+  if (wholeTurns(get)) return memories;
   const same = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
   const seen = new Set([same(query)]);
   const out: Memory[] = [];
@@ -80,12 +80,36 @@ export function userWordsOnly(
       out.push(m);
       continue;
     }
-    const said = m.content.split("\nCoach: ", 1)[0].replace(/^User: /, "").trim();
+    const label = m.content.lastIndexOf("\nCoach: ");
+    const said = m.content.slice(0, label < 0 ? undefined : label).replace(/^User: /, "").trim();
     if (same(said) === "" || seen.has(same(said))) continue;
     seen.add(same(said));
-    out.push({ ...m, content: `The user said: ${said}` });
+    out.push({ ...m, content: USER_SAID + said });
   }
   return out;
+}
+
+const USER_SAID = "The user said: ";
+/** Asked for this many times as many rows as are shown, so that repeats which go leave room for the others. */
+const SPARE = 3;
+
+function wholeTurns(get: (name: string) => string | undefined): boolean {
+  return get("DISABLE_COACH_MEMORY_USER_ONLY") === "true";
+}
+
+const userOnly = (m: Memory) => m.source_type === "conversation" && m.content.startsWith(USER_SAID);
+
+/** The line above the memories in the instruction. Without its own answers the model has to be told that they are not there. */
+export function memoryBlockTitle(memories: Memory[]): string {
+  return "Relevant context from earlier conversations (semantic match" +
+    (memories.some(userOnly)
+      ? "; only what the user said: your own answers are not shown here, so do not quote them"
+      : "") + "):";
+}
+
+/** A line's length in the instruction. A user's own words get the room the coach's answer took. */
+export function memoryLineCap(m: Memory): number {
+  return userOnly(m) ? 400 : 200;
 }
 
 /** Hard-cap the embedding call. Resolves `null` on timeout so the never-throw
@@ -143,11 +167,11 @@ export async function retrieveRelevantMemories(
   //    the IVFFlat index on embedding column. Fast even on large corpora.
   // oi79-ok: bounded by its own `p_match_count` argument (a top-K vector
   // search, callers pass single digits). The RPC cannot return more than
-  // matchCount rows, so PostgREST's 1000-row cap is unreachable here.
+  // matchCount * SPARE rows, so PostgREST's 1000-row cap is unreachable here.
   const { data, error } = await supabaseClient.rpc("match_memories", {
     p_user_id: userId,
     p_query_embedding: queryEmbedding,
-    p_match_count: matchCount,
+    p_match_count: wholeTurns((n) => Deno.env.get(n)) ? matchCount : matchCount * SPARE,
     p_similarity_threshold: threshold,
   });
 
@@ -159,7 +183,10 @@ export async function retrieveRelevantMemories(
     return { memories: [], source: "rpc_error" };
   }
 
-  const memories = userWordsOnly((data ?? []) as Memory[], query);
+  const near = (data ?? []) as Memory[];
+  const memories = userWordsOnly(near, query).slice(0, matchCount);
+  // Counts only, never a word of the user's.
+  if (near.length > 0) console.log(`[memory_retrieval] near=${near.length} shown=${memories.length}`);
   return {
     memories,
     source: memories.length > 0 ? "retrieval" : "empty",

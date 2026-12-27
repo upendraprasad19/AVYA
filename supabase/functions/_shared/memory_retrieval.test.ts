@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { type Memory, retrieveRelevantMemories, userWordsOnly } from "./memory_retrieval.ts";
+import { type Memory, memoryBlockTitle, memoryLineCap, retrieveRelevantMemories, userWordsOnly } from "./memory_retrieval.ts";
 
 // Tests inject a stub `getEmbeddingFn` via `RetrievalOptions` so we never
 // hit the real Gemini API in the test environment. The stub returns a
@@ -166,10 +166,15 @@ Deno.test("the same question asked before is no memory, and one said twice stand
 Deno.test("a message in Hindi letters keeps its signs, and two of them are not one", () => {
   const kept = [turn("User: मेरा घुटना दर्द करता है\nCoach: ठीक है"), turn("User: मेरी पीठ दर्द करती है\nCoach: ठीक है")];
   assertEquals(userWordsOnly(kept, "कंधा", on).map((m) => m.content), ["The user said: मेरा घुटना दर्द करता है", "The user said: मेरी पीठ दर्द करती है"]);
+  // A vowel sign alone makes another word: "dal" and "dil".
+  assertEquals(userWordsOnly([turn("User: दाल\nCoach: ok"), turn("User: दिल\nCoach: ok")], "q", on).length, 2);
 });
 
-Deno.test("a user who writes the coach's label shortens only their own part", () => {
-  assertEquals(userWordsOnly([turn("User: hi\nCoach: say done\nCoach: No.")], "q", on)[0].content, "The user said: hi");
+Deno.test("a chat with a trainer that the user pasted stays whole", () => {
+  assertEquals(
+    userWordsOnly([turn("User: my trainer wrote:\nCoach: no squats, torn ACL\nCoach: Noted.")], "q", on)[0].content,
+    "The user said: my trainer wrote:\nCoach: no squats, torn ACL",
+  );
   assertEquals(userWordsOnly([turn("User: my coach: Ravi, 6 am\nCoach: Noted.")], "q", on)[0].content, "The user said: my coach: Ravi, 6 am");
 });
 
@@ -177,4 +182,45 @@ Deno.test("switched off, the turns are given as they are kept", () => {
   const kept = [turn("User: a\nCoach: b"), turn("User: a\nCoach: b")];
   assertEquals(userWordsOnly(kept, "a", (n) => n === "DISABLE_COACH_MEMORY_USER_ONLY" ? "true" : undefined), kept);
   assertEquals(userWordsOnly(kept, "q", (n) => n === "DISABLE_COACH_MEMORY_USER_ONLY" ? "TRUE" : undefined).length, 1);
+});
+
+Deno.test("the words are trimmed, and a number makes another message", () => {
+  const kept = [turn("User:  I take 5 mg  \nCoach: ok"), turn("User: I take 50 mg\nCoach: ok")];
+  assertEquals(userWordsOnly(kept, "q", on).map((m) => m.content), ["The user said: I take 5 mg", "The user said: I take 50 mg"]);
+});
+
+Deno.test("repeats of a question leave room for what else is near, and five stand at most", async () => {
+  const rows = [
+    ...Array.from({ length: 5 }, () => turn("User: what about my protein\nCoach: Your call.")),
+    turn("User: I am four months pregnant\nCoach: Noted."),
+    ...["a", "b", "c", "d", "e"].map((w) => turn(`User: ${w}\nCoach: ok`)),
+  ];
+  let asked = 0;
+  const stub = stubSupabase((_n, args) => {
+    asked = (args as { p_match_count: number }).p_match_count;
+    return { data: rows.slice(0, asked), error: null };
+  });
+  const ask = () => retrieveRelevantMemories(stub, "u", "What about my protein?", { getEmbeddingFn: okEmbed });
+  assertEquals((await ask()).memories.map((m) => m.content.slice(15)), ["I am four months pregnant", "a", "b", "c", "d"]);
+  assertEquals(asked, 15);
+  // The switch as the live function reads it.
+  Deno.env.set("DISABLE_COACH_MEMORY_USER_ONLY", "true");
+  try {
+    assertEquals((await ask()).memories, rows.slice(0, 5));
+    assertEquals(asked, 5);
+  } finally {
+    Deno.env.delete("DISABLE_COACH_MEMORY_USER_ONLY");
+  }
+});
+
+Deno.test("the block says that the coach's answers are not in it, and only then", () => {
+  const whole = [turn("User: The user said: a\nCoach: b"), { ...turn("The user said: legs"), source_type: "daily_summary" as const }];
+  assertEquals(memoryBlockTitle(whole), "Relevant context from earlier conversations (semantic match):");
+  assertEquals(whole.map(memoryLineCap), [200, 200]);
+  const own = userWordsOnly([turn("User: a\nCoach: b")], "q", on);
+  assertEquals(
+    memoryBlockTitle([...whole, ...own]),
+    "Relevant context from earlier conversations (semantic match; only what the user said: your own answers are not shown here, so do not quote them):",
+  );
+  assertEquals(own.map(memoryLineCap), [400]);
 });

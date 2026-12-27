@@ -10,11 +10,11 @@ symptom: >
 concept: What of a kept chat turn the coach is shown again, OI-775.
 sot_registry_entry: coach_chat_archive
 writers:
-  - { file: supabase/functions/ai-proxy/index.ts, method: "the embed store after a reply (User / Coach)", line: 1674 }
+  - { file: supabase/functions/ai-proxy/index.ts, method: "the embed store after a reply (User / Coach)", line: 1676 }
   - { file: supabase/functions/rolling-context/index.ts, method: "memoryText", line: 91 }
 readers:
   - { file: supabase/functions/_shared/memory_retrieval.ts, method_or_widget: "retrieveRelevantMemories, userWordsOnly", line: 69 }
-  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "formatRetrievalBlock", line: 313 }
+  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "formatRetrievalBlock", line: 315 }
 hive_key_prefix: null
 hive_key_formula: null
 sync_methods: []
@@ -30,16 +30,16 @@ cross_account_guard: "unchanged: match_memories filters by the user."
 provider_invalidations: none.
 telemetry_op_types: none.
 forbidden_patterns_checked: >
-  No new sentence in the prompt that asks the model not to repeat itself; the words are not there. No row of the table is changed or deleted.
+  No new sentence in the prompt that asks the model not to repeat itself; the words are not there, and the title of the block says so. No row of the table is changed or deleted.
 proposed_fix: >
-  Of a kept turn only the user's words are shown; the same question asked again is not.
+  Of a kept turn only the user's words are shown; the same question asked again is not. Fifteen near rows are asked for and five shown.
 regression_test_planned: >
   supabase/functions/_shared/memory_retrieval.test.ts; the model itself live after the deploy.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: not_applicable, evidence: "no app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "none involved." }
-  - { tier: 4, name: postgres_data, status: verified, evidence: "live 2026-12-27: 251 of 251 rows of kind conversation have both parts; the 110 of kind daily_summary have none." }
+  - { tier: 4, name: postgres_data, status: verified, evidence: "measured live 2026-12-27: 251 of 251 rows of kind conversation have the label of the coach exactly once, 1 is a bare answer (ok), none has more than 185 characters of a user; the 110 of kind daily_summary have no label." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: fixed_in_this_batch, evidence: "in the code; live with the next deploy of ai-proxy, which needs the founder's go." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "the nightly job reads and writes the table as before." }
@@ -58,19 +58,29 @@ See the front matter and `docs/plans/coach-own-old-answers.md`.
 
 ## Breaks
 
-On a copy, over `memory_retrieval.test.ts` (10 tests, green without a break).
+On a copy, over `memory_retrieval.test.ts` (13 tests, green without a break).
 
 | Broken | Tests red |
 |---|---|
-| the coach's answer stays | 4 |
-| cut at the last label, not the first | 1 |
-| cut at any "coach: " of the user's own words | 1 |
-| the same question stays | 1 |
+| the coach's answer stays | 6 |
+| cut at the first label, not the last | 1 |
+| cut at any coach label of the user's own words | 1 |
+| the same question stays | 2 |
 | the same words twice | 2 |
 | a turn without words stays | 1 |
-| letters of Hindi are dropped when two are compared | 1 |
-| capital letters make two of one | 1 |
+| Hindi signs dropped in the comparison | 1 |
+| letters of Hindi dropped | 1 |
+| numbers dropped in the comparison | 1 |
+| capitals make two of one | 2 |
+| not trimmed | 1 |
 | a day's summary is cut too | 1 |
-| the rule is not called | 2 |
-| the switch is not read | 1 |
+| the rule is not called | 3 |
+| no more than five asked for | 1 |
+| more than five shown | 1 |
+| the switch does not lower the number | 1 |
+| the switch is not read in the live function | 1 |
 | any value of the switch counts | 1 |
+| the title never says it | 1 |
+| the title says it of whole turns | 1 |
+| the title says it of a summary | 1 |
+| the longer line never | 1 |

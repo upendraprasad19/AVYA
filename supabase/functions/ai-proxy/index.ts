@@ -35,6 +35,8 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { getEmbedding } from "../_shared/embeddings.ts";
 import {
   type Memory,
+  memoryBlockTitle,
+  memoryLineCap,
   retrieveRelevantMemories,
 } from "../_shared/memory_retrieval.ts";
 import {
@@ -306,8 +308,8 @@ function stripJsonFences(raw: string): string {
 
 /**
  * Format retrieved memories as a bulleted block for system-prompt
- * injection. Content capped at 200 chars/line to bound prompt growth
- * (5 matches × 200 chars ≈ 1 KB max). Empty string when no memories —
+ * injection. Content capped per line (memoryLineCap: 400 chars of a user's
+ * words, else 200) to bound prompt growth (5 matches, 2 KB max). Empty string when no memories —
  * caller concatenates unconditionally.
  */
 function formatRetrievalBlock(memories: Memory[]): string {
@@ -321,14 +323,14 @@ function formatRetrievalBlock(memories: Memory[]): string {
   // to end; this is the write-then-read version of it.
   const lines = memories.map((m) => {
     const date = (m.created_at ?? "").slice(0, 10); // YYYY-MM-DD
-    const clean = sanitizeBlock(m.content, { maxLen: 200 });
+    const clean = sanitizeBlock(m.content, { maxLen: memoryLineCap(m) });
     return `- [${date}, ${sanitizeIdentifier(m.source_type, {
       fallback: "memory",
       maxLen: 32,
     })}] ${clean}`;
   });
   return (
-    "\n\nRelevant context from earlier conversations (semantic match):\n" +
+    `\n\n${memoryBlockTitle(memories)}\n` +
     lines.join("\n")
   );
 }
@@ -1274,8 +1276,8 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // ── Phase B — semantic retrieval ─────────────────────────────
     // Embed the user's message, look up top-5 past memories above
     // 0.65 cosine similarity. All failure modes return empty memories
-    // + a `source` code; no throws. We fall back to the existing
-    // full-dump coachingNotes path when memories is empty.
+    // + a `source` code; no throws. The turn then goes on without the
+    // block.
     // Spec: docs/superpowers/specs/2026-04-24-semantic-retrieval-design.md
     let retrieval: Awaited<ReturnType<typeof retrieveRelevantMemories>> = {
       memories: [],
