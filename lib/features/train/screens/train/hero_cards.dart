@@ -104,7 +104,8 @@ extension _HeroCards on _TrainScreenState {
               mainAxisSize: MainAxisSize.min,
               children: [
                 RichText(
-                  maxLines: 1,
+                  // Two: beside a longer name the week's word was cut to "Ba…".
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   text: TextSpan(
                     style: AppTypography.h2.copyWith(

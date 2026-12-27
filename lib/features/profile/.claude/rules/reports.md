@@ -3,6 +3,7 @@ paths:
   - "providers/weekly_report_data_provider.dart"
   - "screens/profile/export_data.dart"
   - "screens/reports_screen.dart"
+  - "services/share_user_data_export.dart"
   - "services/user_data_export.dart"
   - "services/weekly_report_refresh_policy.dart"
   - "widgets/nutrition_on_target_card.dart"

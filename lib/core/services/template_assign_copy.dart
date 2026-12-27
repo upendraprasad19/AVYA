@@ -110,14 +110,18 @@ abstract final class TemplateAssignCopy {
   /// Template Builder's line after a save, or null for nothing to say: the
   /// refusal summary when a tried day was refused; the phase-end line ONLY
   /// when days were picked and none was tried; never both (B-pass B4).
+  /// [scheduledOnPicked]: of [scheduled], those on a picked day of the week. A
+  /// date planned one by one, which keeps the template (OI-771), is no answer
+  /// to a picked day that got none.
   static String? builderLine({
     required bool daysPicked,
     required int scheduled,
+    int? scheduledOnPicked,
     required Map<AssignTemplateRejectionReason, int> rejected,
   }) {
     final refused = builderSummary(scheduled: scheduled, rejected: rejected);
     if (refused != null) return refused;
-    if (daysPicked && scheduled == 0) return builderPhaseEndLine;
+    if (daysPicked && (scheduledOnPicked ?? scheduled) == 0) return builderPhaseEndLine;
     return null;
   }
 }

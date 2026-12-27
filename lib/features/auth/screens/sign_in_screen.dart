@@ -19,6 +19,7 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/forgot_password_sheet.dart';
+import 'package:icanbefitter/features/auth/widgets/confirmation_sent_notice.dart';
 
 /// Pure mapping extracted for testability — which SnackBar styling an
 /// `AuthState2` toast should render with. `AuthStatus.info` is a non-error,
@@ -109,6 +110,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   /// docs/reviews/3aa28693fb6f-review.md.
   bool _showResendConfirmation = false;
 
+  /// The address a confirmation link was just sent to, while the sign-in step
+  /// says so. Cleared with [_backToMain].
+  String? _confirmationSentTo;
+
   // Overwritten by the main view's CONTINUE handler before _currentView
   // ever switches to .email — the initial value is never read.
   _EmailStep _emailStep = _EmailStep.signIn;
@@ -194,6 +199,20 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         // must not hide it, since that's exactly when the user needs it
         // most. The "resent" `info` message is untouched here for the same
         // reason. Only [_backToMain]'s explicit change-email path clears it.
+        // A new account that still has to be confirmed: the form is done, so
+        // the sign-in step takes its place, with a line that stays. A bar of
+        // four seconds was the only word of the link in the mail.
+        if (next.status == AuthStatus.info &&
+            _currentView == _SignInView.email &&
+            _emailStep == _EmailStep.signUp) {
+          setState(() {
+            _emailStep = _EmailStep.signIn;
+            _confirmationSentTo = _emailController.text.trim();
+            _showResendConfirmation = true;
+          });
+          authNotifier.resetState();
+          return;
+        }
         if (next.status == AuthStatus.error) {
           final isEmailNotConfirmed =
               AuthNotifier.isEmailNotConfirmedMessage(next.errorMessage);
@@ -712,6 +731,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       _currentView = _SignInView.main;
       _passwordController.clear();
       _showResendConfirmation = false;
+      _confirmationSentTo = null;
     });
     authNotifier.resetState();
   }
@@ -857,6 +877,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           key: _formKey,
           child: Column(
             children: [
+              if (_confirmationSentTo != null) ...[
+                ConfirmationSentNotice(email: _confirmationSentTo!),
+                const SizedBox(height: AppSpacing.sectionGap),
+              ],
               _buildEmailDisplay(),
               const SizedBox(height: AppSpacing.sectionGap),
               _buildTextField(
@@ -1077,6 +1101,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               Text(
                 ReferralCopy.friendDisclosure,
                 key: const ValueKey('referral-friend-disclosure'),
+                textAlign: TextAlign.center,
                 style: AppTypography.bodySm.copyWith(
                   fontSize: 12,
                   color: AppColors.textDim,

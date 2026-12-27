@@ -517,7 +517,8 @@ void main() {
     (rows[0]['template'] as Map)['deleted_at'] = '2026-09-24T00:00:00Z';
     await restore(rows);
 
-    expect(wb.get('schedule_$future'), isNull,
+    final cleaned = wb.get('schedule_$future') as Map?;
+    expect((cleaned?['type'], cleaned?['template_id']), ('rest', null),
         reason: 'the pending date still ran the deleted-template cleanup');
   });
 

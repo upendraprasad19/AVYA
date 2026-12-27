@@ -56,7 +56,7 @@ Widget _buildHeader(BuildContext context, ActiveWorkoutData data,
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  '${counts?.saved ?? data.completedSets} / ${counts?.total ?? data.totalSets} SETS${data.liveVolumeKg > 0 ? ' · ${data.liveVolumeKg.toStringAsFixed(0)}KG VOLUME' : ''}',
+                  '${counts?.saved ?? data.completedSets} / ${counts?.total ?? data.totalSets} SETS${data.liveVolumeKg > 0 ? ' · ${data.liveVolumeKg.toStringAsFixed(0)} KG VOLUME' : ''}',
                   style: AppTypography.monoXs.copyWith(
                     color: AppColors.textDim,
                     letterSpacing: 1.2,
