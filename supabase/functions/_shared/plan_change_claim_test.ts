@@ -3,7 +3,7 @@
 // live ones of 2026-12-27.
 // deno-lint-ignore-file no-explicit-any
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { httpError, installFakeFetch, okText, okToolCall } from "./gemini_fake_fetch.ts";
+import { httpError, installFakeFetch, okText, okToolCall, okToolCalls } from "./gemini_fake_fetch.ts";
 import { claimsPlanChange, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, planClaimCheckOff, NOTHING_ELSE_LINE } from "./plan_change_claim.ts";
 import type { ToolContext } from "./tools/types.ts";
 
@@ -43,6 +43,7 @@ const NONE = [
   "On Tuesday I adjusted your workout for your knee.", "Great question! I changed your workout earlier today.", "I changed nothing in your plan.",
   "Tell me where it hurts, and I will adjust your workouts.", "I will adjust your workouts once you tell me where it hurts.", "I'll adjust your plan if you want.",
   "You can make your workouts shorter.", "Swapped rice for roti? Good.", "I'll keep your plan as it is.", "Your next workout is on Friday.",
+  "Your plan is updated every Sunday based on your progress.", "Your workouts are adjusted each phase.", "Review the changes in your sleep this week.", "Your plan was updated on Monday after your injury.", "I've updated my understanding of your schedule.", "I've made some changes to my approach.",
 ];
 
 Deno.test("claims, a tool's name and the live answer too", () => {
@@ -150,6 +151,9 @@ Deno.test("a log's card backs a log, not a changed plan", async () => {
     assertEquals((await run([set, okText(plain)])).result.text, plain);
   }
   assertEquals((await run([set, okText(said)], { planClaimCheck: false })).result.text, said);
+  // A plan's card beside the log's: the plan does wait for a tap.
+  const two = await run([okToolCalls([{ name: "logSet", args: { exerciseId: "bench_press", weightKg: 60, reps: 8, sets: 3 } }, { name: "modifyWorkoutForInjury", args: { bodyPart: "knee", severity: "moderate" } }]), okText(said)]);
+  assertEquals([two.result.intents.length, two.result.text], [2, said]);
 });
 
 Deno.test("a card came on the second try and the last call failed: the card is acknowledged, not the first claim", async () => {

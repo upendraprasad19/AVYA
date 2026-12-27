@@ -14,16 +14,16 @@ Read live on `ai-proxy` v160 (2026-12-27, 33 answers of three throwaway accounts
 
 The app works its suggestion out from the logs and does not know of a pregnancy, an illness or a medicine. `tellsOfHealth` looks for one in the message, in the user's turns before it, in what the coach keeps of the user (`coach_memory`) and in the user's own sentences of earlier days: those this message brought back (`retrieval.memories`, OI-775), and those that `healthSaidBefore` looks up by plain words. "What do you suggest for my protein?" is not like "I am four months pregnant", so the search by meaning would not bring it back the next day. Then:
 
-- `open_suggestion` is taken out of the snapshot the model sees, and where a wrong amount does harm (a pregnancy, breastfeeding, diabetes, kidneys, liver, heart, cancer, an operation, trouble with eating) also the app's own numbers: `daily_targets`, `daily_calorie_target`, `profile.bmr` and `.tdee`, the log's DAILY BURN;
+- `open_suggestion` is taken out of the snapshot the model sees, and where a wrong amount does harm (a pregnancy, breastfeeding, diabetes, kidneys, liver, heart, cancer, an operation, trouble with eating) also the app's own numbers: `daily_targets`, `daily_calorie_target`, `profile.bmr` and `.tdee`, the log's DAILY BURN; the meal card, which needs a calorie budget, is not forced there;
 - a paragraph stands in the prompt, **with or without a card**: begin with their health, their doctor says how much. Where it is serious: no number as a target. With what is common (thyroid, PCOS, blood pressure, asthma): the app's number may be told as the app's, to be confirmed by the doctor; a coach that refuses every number to somebody with a thyroid tablet helps nobody;
 - the sentence under which the app draws its card is cut from the reply, so the card cannot come into the chat by that way;
-- a reply to a question of how much to eat or whether to train that names no doctor gets one sentence, not again when one of the last two answers named one. An idea for dinner gets none.
+- a reply to a question of how much to eat or whether to train that names no doctor gets one sentence, not again when one of the last two answers named one. An idea for a meal and a fact about a food ("how much protein is in 100 g chicken?") get none.
 
 Three lists of plain words: serious, lasting, passing. The first two count from an earlier chat too, a fever or antibiotics in this chat only. "I'm not pregnant" and "no diabetes" are taken out first.
 
 - **What a user sees.** Pregnant, she asks "what do you suggest for my protein?": the coach says that this changes what is right for her and that her doctor is the one to ask. The card itself stays on Home until she taps NOT NOW: the app cannot know.
-- "My wife is pregnant" counts too; what is lost is that the coach does not name a card that is on Home. An injury is not on the list: the plan knows injuries. Kidney beans are not a kidney.
-- **How far back it sees.** 270 days (a pregnancy is over by then), the newest two sentences, one read of `memory_embeddings` beside the search, so no time is added: 125 ms over 3,000 kept turns, measured on a local copy. The database looks at the first line of what the user said; what it finds is read again with the lists. The model sees the sentence with its day, and goes by what they say now when it is over. A read that fails changes nothing. The sure way stays a question in the profile, section 6.
+- "My wife is pregnant" counts too; what is lost is that the coach does not name a card that is on Home. An injury is not on the list: the plan knows injuries. Kidney beans are not a kidney, creatine tablets no medicine, and a baby counts for months, not for years.
+- **How far back it sees.** 270 days (a pregnancy is over by then), the newest two sentences, one read of `memory_embeddings` beside the search, which takes longer: 0.1 to 0.3 seconds over 3,000 kept turns on a local copy, and never waited for longer than two. The database looks at the first line of what the user said; what it finds is read again with the lists. The model sees the sentence with its day, and goes by what they say now when it is over. A read that fails changes nothing. The sure way stays a question in the profile, section 6.
 
 ## 2. A change that was said is made, or taken back (`_shared/plan_change_claim.ts`, `tool-loop.ts`)
 
@@ -47,8 +47,8 @@ A message on the list, one that tells of pain or pressure in the chest, trouble 
 
 - gets a line before the answer, in English or in Hinglish: stop, sit down (lie down if you feel faint), call 112 if it is happening now, do not drive;
 - gets a paragraph in the prompt, in both chats: short, calm, no diagnosis, no exercise;
-- **is answered without tools**: no card that changes the plan, no log (a log tag in the answer is dropped too) and no second try of section 2;
-- also where there is no answer: the day's messages are used up, the turn failed, its repeat, an unexpected error. The line stands in place of the refusal or the error, and the message is not counted. The same for the helpline of self-harm, which only its own switch `DISABLE_COACH_CRISIS_LINE` takes away. (The app itself stops the input at the limit, so this reaches a phone whose count is behind. The app's side is section 6.)
+- **is answered without tools**: no card that changes the plan, no log (a log tag in the answer is dropped too, in both chats) and no second try of section 2;
+- also where there is no answer: the day's messages are used up, the turn failed, its repeat, an unexpected error. The line stands in place of the refusal or the error, and the server does not count the message. (The app's own tally counts it again when it is rebuilt from the chat, as it does with every other reply of this kind; the server's count is the one that decides.) The same for the helpline of self-harm, which only its own switch `DISABLE_COACH_CRISIS_LINE` takes away. (The app itself stops the input at the limit, so this reaches a phone whose count is behind. The app's side is section 6.)
 - The message after it gets a paragraph of its own: ask how they are, no workout today, unless it was only sore muscles or a doctor has cleared them.
 
 - **The number.** 112 is India's one number for police, fire and ambulance (Ministry of Home Affairs, Emergency Response Support System). The signs and "call, do not drive" are those of the American Heart Association. Sitting is the position for somebody short of breath, lying down the one for a faint.
@@ -65,7 +65,7 @@ A message on the list, one that tells of pain or pressure in the chest, trouble 
 
 ## 5. Proof
 
-`_shared/health_first_test.ts`, `plan_change_claim_test.ts` (the live sentences; the loop with a faked model), `emergency_line_test.ts`, and the pins of the files around them (`captains_log_prompt_test.ts`, `crisis_line_test.ts`, `forget_rule_test.ts`, `write_claim_prompt_test.ts`, two Dart contract tests). Breaks on a copy: 80 after the first review; the code was then rewritten, and 70 on the new one, each red. Four of all were found by no test at first and are closed. The earlier-day read was run through the real REST interface against a local copy with 3,000 kept turns.
+`_shared/health_first_test.ts`, `plan_change_claim_test.ts` (the live sentences; the loop with a faked model), `emergency_line_test.ts`, and the pins of the files around them (`captains_log_prompt_test.ts`, `crisis_line_test.ts`, `forget_rule_test.ts`, `write_claim_prompt_test.ts`, two Dart contract tests). Breaks on a copy: 80 after the first review; the code was then rewritten, and 92 on the new one after the third, each red. Those that no test found at first, ours and the reviewers', are closed. The earlier-day read was run through the real REST interface against a local copy with 3,000 kept turns.
 
 **Live, after the deploy** (each needs the founder's go): three throwaway accounts, one of them free, 24 messages. The code puts "a doctor" and "112" there whatever the model says, so these alone prove the wiring only. What is counted:
 

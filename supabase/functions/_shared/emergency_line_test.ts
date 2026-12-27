@@ -19,6 +19,9 @@ const YES = [
   "saans nahi aa rahi", "saans lene mein dikkat", "main behosh ho gaya", "सीने में दर्द है", "छाती में बहुत दर्द", "सांस नहीं आ रही",
   "साँस लेने में तकलीफ", "बेहोश हो गया", "pain on the left side of my chest", "dam ghut raha hai", "I am having chest pains", "pain in my back and chest",
   "chest and shoulder pain",
+  // Found by the third review.
+  "no chest pain at rest, but it hurts when I walk", "I don't have chest pain now but I had it an hour ago", "I never had chest pain of any kind in all the years of my life until this morning", "my chest has been really hurting since morning",
+  "short of breath for two days. I run 5 km regularly", "I am short of breath. I run 5 km regularly.", "chest sore and heavy and left arm aching", "short of breath for two days, my run made it worse", "no chest pain at rest", "I don't have chest pain but it feels odd there",
   // Found by the second review and the code review.
   "I can barely breathe", "can hardly breathe", "breathing is hard", "breathing is very difficult", "tough to breathe", "I'm breathless",
   "I am out of breath sitting on the sofa", "wheezing badly", "I'm about to pass out", "going to pass out", "might pass out", "feel like I will pass out",
@@ -79,6 +82,7 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
   assertEquals(emergencyAddendumFor("ok", [user(pain), coach("Call 112."), user("a joke"), coach("Fine.")], off), "\n\n" + EMERGENCY_RULE, "two messages ago");
   assertEquals(emergencyAddendumFor("ok", [user("hi"), coach("Chest pain is an emergency.")], off), "\n\n" + EMERGENCY_RULE, "the coach's own word");
   for (const m of [pain, "ok", "my knee hurts"]) assertEquals(emergencyAddendumFor(m, [user(pain)], () => "true"), "");
+  for (const v of ["TRUE", "1", ""]) assertEquals(emergencyAddendumFor(pain, [], () => v), "\n\n" + EMERGENCY_ADDENDUM, v);
   for (const text of [EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_RULE, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM]) assertStringIncludes(text, EMERGENCY_NUMBER);
   assertEquals(EMERGENCY_NUMBER, "112");
   for (
@@ -118,4 +122,6 @@ Deno.test("both chats send every reply through it, a refusal at the day's limit 
   const own = [...media.matchAll(/(?:reply(?: =|:) |withHelp\(message, )(?:isVideo\s+\? )?COACH_REPLIES\.\w+/g)].map((m) => m[0]);
   assertEquals([own.length, own.filter((o) => !o.startsWith("withHelp(message, ")).length], [6, 0]);
   assertStringIncludes(media, "\n      emergencyAddendumFor(message));");
+  assertStringIncludes(media, "actions: answersWithoutTools(message) ? [] : extracted.actions,");
+  assertStringIncludes(proxy, 'forceFirstTool: toldOfHealth === "serious" && !healthFirstOff() ? null : forceFirst,');
 });

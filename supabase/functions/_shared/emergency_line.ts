@@ -19,7 +19,7 @@ export const EMERGENCY_NUMBER = "112";
 const any = (...parts: (RegExp | string)[]) => new RegExp(parts.map((p) => typeof p === "string" ? p : p.source).join("|"), "i");
 
 /** "never had chest pain LIKE THIS", "no chest pain UNTIL now": the no is about another time. */
-const GOES_ON = String.raw`(?![^.!?\n]{0,60}\b(?:like this|this (?:bad|strong|time)|(?:so|as) (?:bad|strong)|before|until|till|started|but (?:now|today|this|since))\b)`;
+const GOES_ON = String.raw`(?![^.!?\n]{0,60}\b(?:like this|this (?:bad|strong|time)|(?:so|as) (?:bad|strong)|before|until|till|started|at rest|(?:minutes?|hours?|days?) ago|but (?:now|today|this|since|it|i had|when|there))\b)`;
 /** Taken out before anything is looked for: what is not there, and a blocked nose. */
 const DENIED = any(
   String.raw`\b(?:no|without|never (?:had|have)|(?:do not|don['’]?t|did not|didn['’]?t) (?:have|feel|get)) (?:any |more )?(?:chest (?:pain|tightness|pressure)|pain in (?:my |the )?chest|trouble breathing|short(?:ness)? of breath)\b${GOES_ON}`,
@@ -62,7 +62,7 @@ const WINDED = any(
 const FROM_TRAINING = any(
   /\b(?:run(?:ning)?|ran|jog\w*|cardio|sprint\w*|burpees?|hiit|stairs|sets?|reps?|work ?outs?|training|exercis\w*|skipping|cycling|squats?|deadlifts?|treadmill|walk(?:ing)? fast|between|daud\w*|seedhiy\w*)\b/, /दौड़|सीढ़|कसरत|वर्कआउट/,
 );
-const AT_REST = any(/\b(?:rest(?:ing)?|lying|sitting|sudden\w*|at night|wak(?:e|es|ing)|chest|bina|baithe|lete|achanak)\b/, /अचानक|बैठे|लेटे/);
+const AT_REST = any(/\b(?:rest(?:ing)?|lying|sitting|sudden\w*|at night|wak(?:e|es|ing)|chest|for (?:\w+ ){0,2}(?:hours|days|weeks)|bina|baithe|lete|achanak)\b/, /अचानक|बैठे|लेटे/);
 
 const CANNOT = "(?:can(?:no|['’]?)t|can not|could(?:n['’]?t| not)|unable to|not able to|struggl(?:e|ing) to|barely|hardly)";
 const COUCH = String.raw`(?! (?:(?:on|in) (?:the |my )?(?:couch|sofa|bed)|asleep|early|drunk|from (?:the )?(?:drink\w*|alcohol|booze|beers?|tiredness))\b)`;
@@ -93,8 +93,9 @@ const OTHER = any(
 export function tellsOfEmergency(message: string): boolean {
   const text = message.replace(/\s+/g, " ").replace(new RegExp(DENIED.source, "gi"), " ");
   if (OTHER.test(text)) return true;
-  if (WINDED.test(text) && (!FROM_TRAINING.test(text) || AT_REST.test(text))) return true;
-  if (SORE.test(text)) return SORE_AND_ILL.test(text) || CHEST.test(text) && HEART_TOO.test(text);
+  // Sentence by sentence: "I am short of breath. I run 5 km regularly."
+  if (text.split(/[.!?।]+/).some((s) => WINDED.test(s) && (!FROM_TRAINING.test(s) || AT_REST.test(s)))) return true;
+  if (SORE.test(text)) return SORE_AND_ILL.test(text) || /\bleft arm\b/i.test(text) || CHEST.test(text) && HEART_TOO.test(text);
   return CHEST.test(text) || CHEST_WEAK.test(text) && (!CHEST_LIFTS.test(text) || HEART_TOO.test(text));
 }
 

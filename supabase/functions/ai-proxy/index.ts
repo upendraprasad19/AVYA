@@ -107,7 +107,7 @@ import { captainsLogAddendumFor, openSuggestionAddendumFor, withoutSilencedKeys 
 import { withCrisisLine } from "../_shared/crisis_line.ts";
 import { answersWithoutTools, emergencyAddendumFor, withEmergencyLine } from "../_shared/emergency_line.ts";
 import { forgetRule } from "../_shared/forget_rule.ts";
-import { healthAddendumFor, healthSaidBefore, tellsOfHealth, withDoctorLine, withHealthSaid, withHeldBack, withoutCardPointer } from "../_shared/health_first.ts";
+import { healthAddendumFor, healthFirstOff, healthSaidBefore, tellsOfHealth, withDoctorLine, withHealthSaid, withHeldBack, withoutCardPointer } from "../_shared/health_first.ts";
 import { planClaimCheckOff } from "../_shared/plan_change_claim.ts";
 import { forcedFirstToolFor, isSuggestMealForceDisabled } from "../_shared/meal_ask.ts";
 import { snapshotStrategyLogValue } from "../_shared/diet_strategies.ts";
@@ -1547,7 +1547,8 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         writeClaimRule: ruleOn,
         mealItemsRule: mealOn,
         parityTextRules: parityTextOn,
-        forceFirstTool: forceFirst,
+        // OI-767: the meal card needs a budget, which is not shown where the app's numbers can do harm.
+        forceFirstTool: toldOfHealth === "serious" && !healthFirstOff() ? null : forceFirst,
         // An emergency has no tool and no time for a second try.
         planClaimCheck: !withoutTools && !planClaimCheckOff(),
         withoutTools,

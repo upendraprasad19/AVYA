@@ -6,6 +6,7 @@ import {
   BURN_TITLE, DOCTOR_LINE, HEALTH_FIRST_ADDENDUM, HEALTH_FIRST_SERIOUS_ADDENDUM, HEALTH_STEMS, healthAddendumFor, healthSaidBefore, HELD_BACK, tellsOfHealth, type Told, withDoctorLine,
   withHealthSaid, withHeldBack, withoutCardPointer,
 } from "./health_first.ts";
+import { FakeTime } from "https://deno.land/std@0.224.0/testing/time.ts";
 import type { Memory } from "./memory_retrieval.ts";
 
 const off = () => undefined;
@@ -19,6 +20,7 @@ const SERIOUS = [
   "main garbhvati hu", "मैं गर्भ से हूँ", "I just had a baby", "I'm 12 weeks along", "I am pregnent", "preg with my second", "cancer survivor", "on chemo", "I go for dialysis", "my kidneys are weak",
   "I'm expecting", "I'm expecting in March", "I had a baby 2 months ago", "after delivery", "post delivery weight loss", "I gave birth last month", "just delivered", "C section in May", "I had a stroke", "I have a stent", "I take warfarin", "angina", "arrhythmia",
   "sugar ki dawai le raha hoon", "मुझे शुगर है", "दूध पिलाती हूँ", "माँ बनने वाली हूँ", "I have breast cancer", "kidney stones", "my wife is pregnant",
+  "I had a son last month", "we had a daughter 3 weeks ago", "I have a new born at home", "newborn, so no sleep", "my baby is 5 weeks old", "I'm expecting my first", "I am expecting twins", "I'm expecting, can I squat?", "I delivered a baby boy this week",
 ];
 const LASTING = [
   "my BP is high", "I have high blood pressure", "thyroid patient here", "hypothyroidism", "I'm on medication", "my doctor told me to eat less salt", "uric acid badh gaya hai", "doctor ne mana kiya hai", "डॉक्टर ने मना किया है", "I have PCOS", "pcod se pareshan hu",
@@ -39,6 +41,7 @@ Deno.test("not told of: training, food, an injury the plan knows, the doctor as 
       "I had a cheat meal", "should I do cardio?", "liver is a good source of iron", "bp", "surgery", "expecting a PR this week", "nursing a sore back", "how much protein is in kidney beans (rajma)?", "I have sugar in my chai", "I have sugar cravings", "chai with less sugar", "is brown sugar better?",
       "I have sugar free biscuits at home, can I eat them?", "I have sugar left in the jar", "chicken kidney recipe", "चाय में शुगर की मात्रा कितनी हो?", "what is insulin?", "I'm not pregnant", "I am no longer pregnant", "I don't have a fever", "no diabetes, no thyroid problem", "I have BP of 120/80",
       "I'm expecting a PR this week", "I'm expecting to train on Monday", "I had a baby step in progress", "low cholesterol free oil",
+      "I have a son who plays football", "I have a baby of two years", "I had a baby 3 years ago", "I'm expecting a promotion", "I'm expecting this to work", "I'm expecting guests", "my kidney beans are ready", "I'm on creatine tablets", "I am on daily multivitamin pills", "I'm on protein",
     ]
   ) assertEquals(tellsOfHealth(m, [], ""), "", m);
 });
@@ -95,7 +98,7 @@ Deno.test("an earlier day: the user's own words, two at most, the newest first, 
   assertEquals(said.map((m) => [m.content, m.created_at.slice(0, 10)]), [["The user said: I am four months pregnant", "2030-05-04"], ["The user said: thyroid tablets", "2030-04-01"]]);
   assertEquals(calls, [
     ["from", "memory_embeddings"], ["select", "id, content, source_type, metadata, created_at"], ["eq", "user_id", "u1"], ["eq", "source_type", "conversation"], ["gte", "created_at", "2029-08-13T00:00:00.000Z"],
-    ["filter", "content", "imatch", HEALTH_STEMS], ["order", "created_at", { ascending: false }], ["limit", 60],
+    ["filter", "content", "imatch", HEALTH_STEMS], ["order", "created_at", { ascending: false }], ["limit", 200],
   ]);
   assertEquals(tellsOfHealth("what do you suggest for my protein?", [], "", said), "serious");
 });
@@ -112,6 +115,33 @@ Deno.test("an earlier day that cannot be read, or the switch: nothing, and no th
   }
   const { calls, sb } = table([turn("I am pregnant", "2030-05-04")]);
   assertEquals([await healthSaidBefore(sb, "u1", new Date(), () => "true"), calls], [[], []]);
+});
+
+Deno.test("a read that hangs holds the turn two seconds, not longer", async () => {
+  using time = new FakeTime();
+  const warn = console.warn;
+  console.warn = () => {};
+  const q: Record<string, unknown> = {};
+  for (const m of ["select", "eq", "gte", "filter", "order"]) q[m] = () => q;
+  q.limit = () => new Promise(() => {});
+  try {
+    let said: unknown = "waiting";
+    const read = healthSaidBefore({ from: () => q }, "u1", new Date(), off).then((r) => said = r);
+    await time.tickAsync(1_999);
+    assertEquals(said, "waiting");
+    await time.tickAsync(2);
+    await read;
+    assertEquals(said, []);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+Deno.test("ordinary chat is not what the database is asked for", () => {
+  const stems = new RegExp(HEALTH_STEMS, "i");
+  for (const m of ["tell me about my form along the way", "how much sugar is in chai?", "put my heart into it", "when is my order delivered?", "what a baby step", "add some pills to the timer", "is liver good for iron?", "I stood on the bench"]) {
+    assertEquals(stems.test(`User: ${m}\nCoach: See a doctor.`), false, m);
+  }
 });
 
 Deno.test("what was found stands beside what the search brought back, once", () => {
@@ -133,7 +163,7 @@ Deno.test("the paragraph: with a card or without, and every rule in it", () => {
   for (
     const rule of ["comes before any suggestion", "begin with their health", "their doctor is the one who can say how much", "You are not shown it: do not tell what it may say", "do not send them to it", "NOT NOW", "you answer as always, gently", "go by what they say now", "the doctor of that person"]
   ) for (const text of [HEALTH_FIRST_ADDENDUM, HEALTH_FIRST_SERIOUS_ADDENDUM]) assertStringIncludes(text, rule);
-  for (const rule of ["Give no number of calories, protein or kilograms as a target", "do not tell them to eat less or to lose weight", "you are not shown them"]) assertStringIncludes(HEALTH_FIRST_SERIOUS_ADDENDUM, rule);
+  for (const rule of ["Give no number of calories, protein or kilograms as a target", "do not tell them to eat less or to lose weight", "you are not shown them", "the meal tool needs a budget you do not have"]) assertStringIncludes(HEALTH_FIRST_SERIOUS_ADDENDUM, rule);
   for (const rule of ["you may tell it as the app's number", "their doctor should confirm it", "Give no number of your own", "do not tell them to go below it"]) assertStringIncludes(HEALTH_FIRST_ADDENDUM, rule);
 });
 
@@ -163,11 +193,13 @@ Deno.test("the doctor is named once, for a question about eating or training", (
   for (const m of ["how much protein should I eat?", "what do you suggest for my protein?", "can I train today?", "kitna protein chahiye", "should I lose weight?", "how many calories should I eat?", "is it safe to fast?", "what is my calorie target?", "वजन कितना कम करूँ?"]) {
     assertEquals(line(m), `Eat more dal.\n\n${DOCTOR_LINE}`, m);
   }
-  for (const m of ["thanks", "I ate two rotis", "what is my name?", "I am pregnant", "how much is PRO?", "can I call you Captain?", "the workout in the gym was great", "what do you suggest for dinner?", "which foods have protein?", "what should I eat for breakfast?"]) assertEquals(line(m), "Eat more dal.", m);
+  for (const m of ["thanks", "I ate two rotis", "what is my name?", "I am pregnant", "how much is PRO?", "can I call you Captain?", "the workout in the gym was great", "what do you suggest for dinner?", "which foods have protein?", "what should I eat for breakfast?",
+    "how many calories in a roti?", "how much protein is in 100g chicken?", "kitna protein hota hai paneer mein", "can you suggest a high protein snack", "suggest a protein rich dinner"]) assertEquals(line(m), "Eat more dal.", m);
   const q = "how much protein should I eat?";
   assertEquals(line(q, "Ask your doctor first."), "Ask your doctor first.");
   assertEquals(line(q, "Eat.", [user("I am pregnant"), coach("Talk to your doctor.")]), "Eat.");
   assertEquals(line(q, "Eat.", [coach("See a doctor for the knee."), user("ok"), coach("Good."), user("I am pregnant"), coach("Congratulations.")]), `Eat.\n\n${DOCTOR_LINE}`, "long ago, about something else");
+  assertEquals(line(q, "Eat.", [coach("Ask your doctor."), user("ok"), coach("Good.")]), "Eat.", "the answer before the last named one");
   assertEquals(line(q, "Eat.", [user("my doctor said so")]), `Eat.\n\n${DOCTOR_LINE}`, "the user's own word is no advice");
   assertEquals(line(q, "Eat.", [], ""), "Eat.");
   assertEquals(line(q, "Eat.", [], "told", () => "true"), "Eat.");

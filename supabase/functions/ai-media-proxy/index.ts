@@ -17,7 +17,7 @@ import {
 import { logWriteClaimDetection } from "../_shared/write_claim_detector.ts";
 import { mediaReplyLead } from "../_shared/media_reply_lead.ts";
 import { withCrisisLine } from "../_shared/crisis_line.ts";
-import { emergencyAddendumFor, withEmergencyLine } from "../_shared/emergency_line.ts";
+import { answersWithoutTools, emergencyAddendumFor, withEmergencyLine } from "../_shared/emergency_line.ts";
 import { isChatSuffixDisabled, isParityTextRulesDisabled } from "../_shared/parity_text_legacy.ts";
 import {
   asAuthoredPrompt,
@@ -1122,7 +1122,8 @@ export async function handleRequest(req: Request): Promise<Response> {
         reply: finalReply,
         model_used: modelLabel,
         tokens_used: tokensUsed,
-        actions: extracted.actions,
+        // OI-777: no log card beside an emergency, as in ai-proxy.
+        actions: answersWithoutTools(message) ? [] : extracted.actions,
         free_image_used: freeImageUsed,
         free_image_remaining: freeImageRemaining,
         free_image_limit: isFreeImageAnalysis

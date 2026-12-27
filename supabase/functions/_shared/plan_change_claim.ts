@@ -14,7 +14,7 @@ export const planClaimCheckOff = (get: (name: string) => string | undefined = (n
 
 const PLAN = "(?:work ?outs?|plan|schedule|sessions?|training|exercises?|movements?|week|days?|split|routine)";
 /** What is changed is not a thought: "I've changed my mind about your plan". */
-const NOT_A_THOUGHT = "(?! (?:my|the) (?:mind|advice|answer|view|expectations?|tone|numbers?|recommendations?|suggestions?|idea|approach|order|notes?|target)\\b)(?! that with\\b)";
+const NOT_A_THOUGHT = "(?! (?:my|the) (?:mind|advice|answer|view|expectations?|tone|numbers?|recommendations?|suggestions?|idea|approach|order|notes?|target|understanding|record)\\b)(?! that with\\b)";
 /** An "I" that did or does it; not "you can", "I can", nor "I will". */
 const I_DO = "\\bi(?:['’]m| am|['’]ve| have)(?: (?:now|also|just|already|going to|gonna|gone ahead and))* ";
 /** Words that say a change and hardly anything else. */
@@ -35,11 +35,11 @@ const CLAIM = new RegExp(
     // "I've taken the overhead press out of your workout."
     "\\bi(?:['’]m| am|['’]ve| have)?(?: (?:now|also|just))* (?:tak(?:ing|en)|took|cut(?:ting)?|pull(?:ing|ed)) [^\\n]{0,60}\\b(?:out of|from) " + THE_PLAN,
     "\\b(?:while|as) i (?:adjust|modify|change|swap|update|rework|rearrange|move|reschedule) " + THE_PLAN,
-    "\\bi(?:['’]m| am|['’]ve| have)?(?: (?:now|also|just))* (?:made|making|applied|applying|queued|queuing|queueing) (?:(?:the|a|an|some|these|those|all|your|that) )?(?:\\w+ )?(?:changes?|adjustments?|modifications?|swaps?)\\b", "\\b(?:changes?|adjustments?|modifications?) (?:are |is |have been |has been )?(?:applied|made|queued)\\b(?! by\\b)",
+    "\\bi(?:['’]m| am|['’]ve| have)?(?: (?:now|also|just))* (?:made|making|applied|applying|queued|queuing|queueing) (?:(?:the|a|an|some|these|those|all|your|that) )?(?:\\w+ )?(?:changes?|adjustments?|modifications?|swaps?)\\b(?! to my\\b)", "\\b(?:changes?|adjustments?|modifications?) (?:are |is |have been |has been )?(?:applied|made|queued)\\b(?! by\\b)",
     "\\byour (?:\\w+ ){0,3}" + PLAN + " (?:has been|have been|was|were) (?:now |just |already )*" + CHANGED + "\\b", "\\b(?:plan|work ?outs?|schedule|sessions?|routine) (?:is |are )?(?:now |all )?" + CHANGED + "\\b", "\\b(?:plan|work ?outs?|sessions?) (?:is|are) now (?:\\w+ )?(?:lighter|shorter)\\b",
     "\\bi(?:['’]ve| have)? (?:put|set) (?:\\w+ ){1,3}(?:on|for) (?:mon|tues|wednes|thurs|fri|satur|sun)day\\b",
     "\\btap apply\\b",
-    "\\breview the (?:\\w+ ){0,3}(?:diff|changes?|modifications?|adjustments?)\\b", "\\bconfirm (?:this|the) (?:change|changes|adjustments?|modifications?)\\b", "\\bhere(?:['’]s| is) (?:the|your) (?:new|updated|modified|adjusted|revised) (?:lay|plan|schedule|work ?outs?|sessions?|week)\\b",
+    "\\breview the (?:\\w+ ){0,3}(?:diff|changes?|modifications?|adjustments?)\\b(?! in your (?:sleep|weight|mood|food|diet|steps|numbers|measurements)\\b)", "\\bconfirm (?:this|the) (?:change|changes|adjustments?|modifications?)\\b", "\\bhere(?:['’]s| is) (?:the|your) (?:new|updated|modified|adjusted|revised) (?:lay|plan|schedule|work ?outs?|sessions?|week)\\b",
     "\\bmain(?:e|ne) [^\\n]{0,40}\\b" + PLAN + "\\b[^\\n]{0,30}\\b(?:badal|change|update|adjust|swap|modify|hata) ?(?:kar )?(?:diy?a|di|diye|raha|rahi)\\b",
     // A tool's name written out in place of the call.
     "\\b(?:modifyWorkoutForInjury|swapExercise|rescheduleWeek|shortenWorkout|swapWorkoutDays|generateHotelWorkout|createCustomExercise)\\b",
@@ -47,7 +47,7 @@ const CLAIM = new RegExp(
   "i",
 );
 /** A sentence about another time, a condition, or a no. */
-const NOT_NOW = /\bi (?:\w+ed|swapped) (?!.*\bto\b)[^.!?]*\bon (?:mon|tues|wednes|thurs|fri|satur|sun)day\b|^on \w+day,? i \w+ed\b|\b(?:yesterday|last (?:week|time|month|night)|earlier (?:today|this week)|ago|previously)\b|^(?:if|once|when|after|until|unless|before|make sure|nothing|no changes?)\b|\b(?:nothing|not|never|n['’]t|no) (?:\w+ ){0,4}(?:changed?s?|been|modified|updated|adjusted)\b|\b(?:changed|adjusted|modified|updated|moved) (?:nothing|no)\b/i;
+const NOT_NOW = /\bi (?:\w+ed|swapped) (?!.*\bto\b)[^.!?]*\bon (?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(?:was|were) \w+ (?:on|last|in) (?:\w+day|week|month|\w+uary)\b|\b(?:every|each|weekly|monthly|usually|always)\b|^on \w+day,? i \w+ed\b|\b(?:yesterday|last (?:week|time|month|night)|earlier (?:today|this week)|ago|previously)\b|^(?:if|once|when|after|until|unless|before|make sure|nothing|no changes?)\b|\b(?:nothing|not|never|n['’]t|no) (?:\w+ ){0,4}(?:changed?s?|been|modified|updated|adjusted)\b|\b(?:changed|adjusted|modified|updated|moved) (?:nothing|no)\b/i;
 /** Talk of food: "I've swapped the rice for quinoa to match your training days". */
 const FOOD = /\b(?:rice|quinoa|roti\w*|dal|paneer|chicken|eggs?|oats|milk|dairy|recipes?|portions?|meals?|breakfast|lunch|dinner|snacks?|calories|carbs?|protein|diet|food)\b/i;
 const OF_TRAINING = /\b(?:work ?outs?(?! days?\b)|sessions?|exercises?|schedule|squats?|press|deadlifts?|rows?|curls?|raises?|bench)\b/i;
@@ -70,7 +70,7 @@ export function claimsPlanChange(text: string, besideALog = false): boolean {
 
 /** Given to the model in the user's place, once. */
 export const NO_TOOL_WAS_CALLED =
-  `[A check by the app, not the user's words.] You called no tool in that answer, so nothing is changed or queued by it, and the user sees no card. If you spoke of a change that was made on an earlier day, that stays true: say it again, with the day. If they told of a new pain or injury or asked for a change, and you have a tool for it, call it now; when they did not say how bad it is, take "moderate". If you have none for it, or none is needed, answer their message again: do not say or suggest that anything is changed now, will be changed or waits for them, and write no tool's name.`;
+  `[A check by the app, not the user's words.] You called no tool in that answer, so nothing is changed or queued by it, and the user sees no card. If you spoke of a change that was made on an earlier day, that stays true: say it again, with the day. If they told of a new pain or injury or asked for a change, and you have a tool for it, call it now (never for the chest, the breath or a faint: that is a doctor's, not a tool's); when they did not say how bad it is, take "moderate". If you have none for it, or none is needed, answer their message again: do not say or suggest that anything is changed now, will be changed or waits for them, and write no tool's name.`;
 
 const NOTHING_CHANGED = "To be clear: nothing in your plan has changed with this message.";
 export const NOTHING_CHANGED_LINE = `${NOTHING_CHANGED} To change it, tell me what hurts and how bad it is, or what you want changed.`;

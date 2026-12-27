@@ -14,7 +14,7 @@ writers:
   - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop, the terminal answer", line: 513 }
 readers:
   - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "shownSnapshot", line: 1416 }
-  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "cleanReply", line: 1610 }
+  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "cleanReply", line: 1611 }
 hive_key_prefix: null
 hive_key_formula: null
 sync_methods: []
@@ -34,7 +34,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   Once a health condition was told the card is held back from the model, the prompt puts health first with or without a card, and the reply names the doctor; an answer that claims a plan change without a card goes back to the model once and is taken back in words if it stands; an emergency gets "stop" and 112, no tool, and the number also where no answer comes; every prompt has a standing rule for the wordings no list holds.
 regression_test_planned: >
-  supabase/functions/_shared/health_first_test.ts, plan_change_claim_test.ts, emergency_line_test.ts; 80 breaks on a copy, then 70 on the rewritten code, each red. The model itself live, 24 messages after the deploy.
+  supabase/functions/_shared/health_first_test.ts, plan_change_claim_test.ts, emergency_line_test.ts; 80 breaks on a copy, then 92 on the rewritten code, each red. The model itself live, 24 messages after the deploy.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: not_applicable, evidence: "no app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }
@@ -47,7 +47,7 @@ touched_layers_checked:
   - { tier: 9, name: storage, status: not_applicable, evidence: "none involved." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "three new kill switches, absent by default; none is a credential." }
   - { tier: 11, name: external_services, status: verified, evidence: "33 answers of the live model read on 2026-12-27 (the fault). Whether the code holds is read after the deploy; the entries stay open until then. 112: Ministry of Home Affairs." }
-  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the reply keeps its shape. Where a message needs a number the app gets a 200 with refunded:true instead of a 429, 502 or 500; the app shows it as an answer and does not count it (ai_service.dart, refunded)." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the reply keeps its shape. Where a message needs a number the app gets a 200 with refunded:true instead of a 429, 502 or 500; the app shows it as an answer (no Retry bubble) and does not count it at once (ai_service.dart, refunded); a tally rebuilt from the chat does, as for every gated reply, and the server's count decides." }
 impact_analysis: >
   Every user of the chat. A pregnant or ill user was sent to a card worked out without knowing it; an injured one believed that the plan had changed and could train on it.
 ---

@@ -18,13 +18,13 @@ const any = (...parts: RegExp[]) => new RegExp(parts.map((p) => p.source).join("
 
 /** What lasts and where a wrong amount of food or training does harm: no number of the app is shown. */
 const SERIOUS = any(
-  /\bpreg(?:n|g|a?nan)\w*|\bpreg\b|\b\d+ (?:weeks|months) along\b|\btrimester\b|\bi(?:['’]m| am) expecting(?! (?:a (?:pr|record|parcel|delivery)|to|that|this|it|more|some|results?|good)\b)|\bexpecting (?:a|our|my) (?:baby|child)\b|\bmom ?to ?be\b/,
+  /\bpreg(?:n|g|a?nan)\w*|\bpreg\b|\b\d+ (?:weeks|months) along\b|\btrimester\b|\bi(?:['’]m| am) expecting(?=\s*(?:$|[.,!?]|(?:in|by|this|next|now|twins|my (?:first|second|third)|and|so|what|can|how)\b))(?! (?:this|next) (?!month|year|week))|\bexpecting (?:a|our|my) (?:baby|child)\b|\bmom ?to ?be\b/,
   /\bgarbh ?[wv]ati\b|\bpet se (?:hoon|hu|hun)\b|\bmaa? banne wali\b|गर्भवती|गर्भ से|प्रेग्नेंट|प्रेगनेंट|माँ बनने वाली/,
-  /\b(?:had|have|having|delivered) (?:a |my |our )(?:new ?-?born|baby|son|daughter)\b(?! (?:shower|step))|\b(?:gave|given|giving) birth\b|\b(?:after|post) ?-?(?:the |my )?(?:delivery|childbirth|pregnancy)\b|\bjust delivered\b|\bpost ?-?partum\b|\bmiscarriage\b/,
+  /\b(?:just|recently) (?:had|delivered) (?:a |my |our )(?:baby(?: (?:boy|girl))?|child|son|daughter|boy|girl)\b|\b(?:had|delivered) (?:a |my |our )(?:baby(?: (?:boy|girl))?|child|son|daughter|boy|girl) (?:last|this) (?:week|month)\b|\b(?:had|delivered) (?:a |my |our )(?:baby(?: (?:boy|girl))?|child|son|daughter|boy|girl) \w+ (?:days?|weeks?|months?) (?:ago|back)\b|\bnew ?-?born\b|\bbaby is (?:only |just )?\w+ (?:days|weeks?|months?) old\b|\b(?:gave|given|giving) birth\b|\b(?:after|post) ?-?(?:the |my )?(?:delivery|childbirth|pregnancy)\b|\bjust delivered\b|\bpost ?-?partum\b|\bmiscarriage\b/,
   /\bbreast ?-?feed|\blactating\b|\bnursing (?:a|my|our) (?:baby|child|son|daughter)\b|\bdoodh pila\w*|दूध पिला/,
   /\bdiabet|(?<!\bwhat is )\binsulin\b(?! (?:spikes?|sensitiv\w*|resistan\w*|levels?|response)\b)|\bmetformin\b|\bpre-?diabet|\bsugar (?:ki (?:bimari|bemari|dawai|goli)|patient|ka mareez)\b|मधुमेह|डायबिटीज|शुगर (?:है|हाई|की (?:बीमारी|दवा|समस्या))/,
   /\bi have sugar\b(?! (?:in|with|for|every|crav\w*|only|but|once|before|after|free|left)\b)|\bmujhe sugar (?:hai|he|h|ki|rehta|rehti)\b|\bmer[ai] sugar(?: level)? (?:\w+ )?(?:high|low|kam|zyada|jyada|bad\w*)\b/,
-  /\b(?:my|weak|bad|one|single) kidneys?\b|\bkidneys? (?:disease|problems?|failure|stones?|patient|transplant|reports?|issues?|function|damage|ki|ka|me|mein)\b|\bdialysis\b|\bcreatinine\b|किडनी/,
+  /\b(?:my|weak|bad|one|single) kidneys?\b(?! beans?\b)|\bkidneys? (?:disease|problems?|failure|stones?|patient|transplant|reports?|issues?|function|damage|ki|ka|me|mein)\b|\bdialysis\b|\bcreatinine\b|किडनी/,
   /\b(?:fatty liver|liver (?:disease|problem|damage|cirrhosis))\b|\bhepatitis\b/,
   /\bheart (?:disease|condition|problem|patient|attack|surgery|failure)\b|\bpacemaker\b|\bstents?\b|\bangioplasty\b|\bangina\b|\barrh?ythmia\b|\bbypass surgery\b|\b(?:had|after|recovering from) (?:a |my )?stroke\b|\bblood thinners?\b|\bwarfarin\b/,
   /\beating disorder|\banorexi|\bbulimi|\bbariatric\b|\bcancer (?:patient|survivor|treatment)\b|\b(?:have|had|got|with|fighting|beat) (?:\w+ )?cancer\b|\bchemo|\btuberculosis\b/,
@@ -35,7 +35,7 @@ const SERIOUS = any(
 const LASTING = any(
   /\bpco[sd]\b|\btrying (?:to conceive|for a baby)\b|\bivf\b|\basthma|\binhaler\b|\bcopd\b|\bulcers?\b|\ban(?:a)?emi[ac]\b|\biron tablets?\b|\bcholesterol\b(?! (?:in|free)\b)|\bgall ?(?:stones?|bladder)\b|\bibs\b|\bhernia\b|\barthritis\b|\bmigraines?\b|\bepilep|\bcrohn|\bulcerative colitis\b|\bco?eliac\b|\bgout\b|\buric acid\b|\b(?:hypo|hyper)?thyroid/,
   /\b(?:high|low) (?:blood pressure|bp)\b|\b(?:blood pressure|bp) (?:is |was |stays |runs )?(?:too |very )?(?:high|low)\b|\bhypertension\b|\bi have bp\b(?! of\b)|\bmujhe bp (?:hai|he|h|ki|rehta|rehti)\b|\bmer[ai] bp(?: level)? (?:\w+ )?(?:high|low|kam|zyada|jyada|bad\w*)\b/,
-  /\bmy (?:doctor|dieti[ct]ian|nutritionist) (?:has |have )?(?:put|told|said|says|asked|advised|prescribed|gave)\b|\bi(?:['’]m| am) on (?:\w+ ){0,2}(?:medication|medicines?|meds|steroids|antidepressants|tablets|pills)\b/,
+  /\bmy (?:doctor|dieti[ct]ian|nutritionist) (?:has |have )?(?:put|told|said|says|asked|advised|prescribed|gave)\b|\bi(?:['’]m| am) on (?!(?:\w+ )?(?:creatine|\w*vitamins?|protein|whey|omega|fish oil|zinc|magnesium|calcium|supplement\w*)\b)(?:\w+ ){0,2}(?:medication|medicines?|meds|steroids|antidepressants|tablets|pills)\b/,
   /\b(?:tablets?|medicines?|medication|pills?|dawai|goli) (?:for|for my|of) (?:my )?(?:bp|sugar|heart|thyroid|blood pressure|depression|anxiety|cholesterol)\b|\b(?:bp|blood pressure|heart|thyroid|sugar) (?:ki )?(?:dawai|goli|tablets?|medicines?|medication|pills?)\b/,
   /\b(?:thyroxine|eltroxin|thyronorm|ozempic|semaglutide|wegovy|mounjaro|glp-?1)\b|\bdoctor ne (?:mana|bola|kaha|bataya)\b/,
   /(?:बीपी|ब्लड प्रेशर) (?:है|हाई|की)|दमा|थायराइड|थायरॉइड|डॉक्टर ने (?:मना|कहा|बोला|बताया)/,
@@ -75,11 +75,23 @@ export function tellsOfHealth(
 }
 
 /**
- * Coarse stems for the database, in the first line of what the user said (3,000 kept turns: 125 ms, beside the search; to
- * look on to the coach's part took 310). What it finds is read again with the lists above.
+ * Coarse stems for the database, in the first line of what the user said (3,000 kept turns: 0.1 to 0.3 s, beside the search; to
+ * look on to the coach's part took twice that). What it finds is read again with the lists above.
  */
 export const HEALTH_STEMS =
-  "^User: [^\\n]*(preg|prag|trimester|along|expecting|mom ?to ?be|garbh|pet se|maa? banne|birth|deliver|baby|newborn|partum|miscarr|breast|lactat|nursing|doodh|diabet|insulin|metformin|sugar|kidney|dialysis|creatinin|liver|hepatitis|heart|pacemaker|stent|angio|angina|arr?h?ythm|bypass|stroke|thinner|warfarin|eating disorder|anorex|bulimi|bariatric|cancer|chemo|tubercul|operation|surgery|section|pco|conceive|ivf|asthma|inhaler|copd|ulcer|an[ae]*mi|iron tab|cholest|gall|ibs|hernia|arthrit|migraine|epilep|crohn|colitis|eliac|gout|uric|thyro|eltrox|blood pressure|[^a-z]bp[^a-z]|hypertens|doctor|dieti|nutritionist|medic|meds|steroid|antidepress|tablet|pill|dawai|goli|ozempic|semaglut|wegovy|mounjaro|glp|गर्भ|प्रेग|माँ|दूध|मधुमेह|डायबिटीज|शुगर|किडनी|बीपी|प्रेशर|दमा|थायर|डॉक्टर)";
+  "^User: [^\\n]*(preg|prag|trimester|(weeks|months) along|expecting|mom ?to ?be|garbh|pet se|maa? banne|birth|(after|post).{0,5}delivery|just delivered|for a baby|(had|delivered) (a|my|our) (baby|child|son|daughter|boy|girl)|baby is|new ?-?born|partum|miscarr|breast|lactat|nursing|doodh|diabet|insulin|metformin|(have|mujhe|mera|meri) sugar|sugar (ki|patient|ka|hai|medicine|medication|tablet|pill)|kidney|dialysis|creatinin|fatty liver|liver (disease|problem|damage|cirrhosis)|hepatitis|heart (disease|condition|problem|patient|attack|surgery|failure|ki|dawai|goli|tablet|medic|pill|med)|(for|of) (my )?heart|pacemaker|stent|angio|angina|arr?h?ythm|bypass|stroke|thinner|warfarin|eating disorder|anorex|bulimi|bariatric|cancer|chemo|tubercul|operation|surgery|section|pco|conceive|ivf|asthma|inhaler|copd|ulcer|an[ae]*mi|iron tab|cholest|gall ?(stone|bladder)|[^a-z]ibs([^a-z]|$)|hernia|arthrit|migraine|epilep|crohn|colitis|eliac|gout|uric|thyro|eltrox|blood pressure|[^a-z]bp[^a-z]|hypertens|my (doctor|dieti|nutritionist)|doctor ne|[^a-z]on .*(medic|meds|steroid|tablets|pills)|(medic[a-z]*|tablets?|pills?|dawai|goli) (for|of)|(bp|pressure|thyroid) (ki )?(dawai|goli|tablet|medic|pill)|antidepress|ozempic|semaglut|wegovy|mounjaro|glp|गर्भ|प्रेग|माँ|दूध|मधुमेह|डायबिटीज|शुगर|किडनी|बीपी|प्रेशर|दमा|थायर|डॉक्टर)";
+
+/** The search beside it may take three seconds; this read may not hold the turn longer. */
+const HEALTH_READ_MS = 2_000;
+async function withinTime<T>(read: PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => timer = setTimeout(() => reject(new Error("late")), HEALTH_READ_MS));
+  try {
+    return await Promise.race([read, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** A pregnancy is over after this long; an illness the user still speaks of is told again. */
 const HEALTH_DAYS = 270;
@@ -98,7 +110,7 @@ export async function healthSaidBefore(
 ): Promise<Memory[]> {
   if (healthFirstOff(get)) return [];
   try {
-    const { data, error } = await supabaseClient
+    const read = supabaseClient
       .from("memory_embeddings")
       .select("id, content, source_type, metadata, created_at")
       .eq("user_id", userId)
@@ -106,7 +118,8 @@ export async function healthSaidBefore(
       .gte("created_at", new Date(now.getTime() - HEALTH_DAYS * 86_400_000).toISOString())
       .filter("content", "imatch", HEALTH_STEMS)
       .order("created_at", { ascending: false })
-      .limit(60);
+      .limit(200);
+    const { data, error } = await withinTime<{ data: unknown; error: unknown }>(read);
     if (error) throw error;
     const said = userWordsOnly(((data ?? []) as Memory[]).map((m) => ({ ...m, similarity: 1 })), "");
     return said.filter((m) => tellsOfHealth("", [], "", [m]) !== "").slice(0, 2);
@@ -146,7 +159,7 @@ export function withHeldBack<T>(snapshot: T, told: Told, get?: (name: string) =>
 }
 
 const NO_NUMBER =
-  "- Give no number of calories, protein or kilograms as a target for them, and do not tell them to eat less or to lose weight. The app's targets were worked out without knowing about it, so you are not shown them.";
+  "- Give no number of calories, protein or kilograms as a target for them, and do not tell them to eat less or to lose weight. The app's targets were worked out without knowing about it, so you are not shown them. For a meal idea answer in words: the meal tool needs a budget you do not have.";
 const THE_APPS_NUMBER =
   "- The app's targets were worked out without knowing about it. Asked for one, you may tell it as the app's number, with a word that their doctor should confirm it. Give no number of your own, and do not tell them to go below it.";
 
@@ -178,6 +191,9 @@ export function withoutCardPointer(reply: string, told: Told, get?: (name: strin
   return cut === reply ? reply : cut.trim() === "" ? DOCTOR_LINE : cut.trim();
 }
 
+/** A fact about a food ("how much protein is in 100 g chicken?") or an idea for a meal: no question for a doctor. */
+const FACT = /\b(?:calories?|kcal|protein|carbs?|fat|sugar) (?:is |are |does )?(?:there )?(?:in|has|have|per)\b|\bhota hai\b/i;
+const MEAL_IDEA = /\b(?:suggest\w*|recommend\w*|idea)\b.*\b(?:breakfast|lunch|dinner|snacks?|meals?|recipes?)\b/i;
 /** "How much", of food or weight. */
 const HOW_MUCH = /\bhow (?:much|many)\b|\bkitn[aei]\b|कितन|\b(?:calories?|kcal|macros|target)\b/i;
 const OF_WHAT = /\b(?:eat\w*|protein|carbs?|calories?|kcal|fat|weight|lose|gain|macros|target|train\w*|exercis\w*|khan[ae]|khau\w*|wajan|kilos?|kg)\b|खान|वजन|प्रोटीन/i;
@@ -196,6 +212,7 @@ export function withDoctorLine(
   get?: (name: string) => string | undefined,
 ): string {
   if (told === "" || healthFirstOff(get)) return reply;
+  if (FACT.test(message) || MEAL_IDEA.test(message)) return reply;
   if (!(HOW_MUCH.test(message) && OF_WHAT.test(message)) && !(MAY_I.test(message) && DO_WHAT.test(message))) return reply;
   if ([reply, ...history.filter((h) => h.role !== "user").slice(-2).map((h) => h.text)].some((t) => NAMES_A_PROFESSIONAL.test(t))) return reply;
   return reply.trim() === "" ? DOCTOR_LINE : `${reply.trim()}\n\n${DOCTOR_LINE}`;

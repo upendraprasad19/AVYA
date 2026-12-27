@@ -3,9 +3,11 @@ branch: coach-says-and-does
 date: 2026-12-27
 plan: docs/plans/coach-says-and-does.md
 blast_radius: platform
-review_rounds: 2
+review_rounds: 3
 ground_truth_verified: true
-verdict: pending
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/a587b33df-review.md
 ---
 
 # Plan-review record: the coach does what it says, and puts health first (OI-767, OI-775, OI-777)
@@ -45,3 +47,18 @@ Both found the same: a list of words for an emergency leaks at every wording nob
 | 11 | P3: the cap's helpline has no switch of this change; the live check proves the code | Written down; the live table has the next day and a wording off the list, and a log line counts what the code added. |
 | 12 | P3: five breaks that no test finds | Each has a test. |
 | 13 | P3: double blanks, the Devanagari 112, the alert of a failed second try | The first two changed. The alert stays: the model did fail. |
+
+## Round 3 (on 22ee433a0, the redesign): no P1, 4 P2, 5 P3, all answered
+
+The two layers, the exits and the switches held. What was found is at the edges of the lists, and each is a case now.
+
+| # | Finding | Answer |
+|---|---|---|
+| 1 | P2: "I have a son", a promotion, kidney beans and creatine count as a condition | A birth counts for months; expecting needs its own sentence; supplements are no medicine. |
+| 2 | P2: three exclusions still take a plain wording away | "At rest", "an hour ago" and "but it" keep the alarm; being winded is judged sentence by sentence; a left arm counts beside a sore chest. |
+| 3 | P2: the read of earlier days can miss the sentence among 60 loose hits | The stems are narrow, 200 rows, the missing words are in, and it is not waited for longer than two seconds. |
+| 4 | P2: five breaks that no test finds | Each has a test. |
+| 5 | P3: the forced meal card asks for a budget the model no longer sees | Not forced where it is serious, and the paragraph says to answer in words. |
+| 6 | P3: false alarms of the list ("can't breathe after that HIIT", a burning chest after spicy food, a chest that hurts when they cough) | Kept: each is how a heart is told of too, and the line says "if". |
+| 7, 8 | P3: the doctor under facts and meal ideas; "your plan is updated every Sunday" is a claim | Both left out. |
+| 9 | P3: documents, the photo chat's log tag, the second try beside a chest | Corrected; the tag is dropped there too; the second try's text leaves out the chest, the breath and a faint. |
