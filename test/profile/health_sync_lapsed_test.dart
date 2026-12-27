@@ -6,10 +6,16 @@ Map<String, Object?> _row(String date,
         {String source = 'health_connect', String type = 'step_log'}) =>
     {'type': type, 'date': date, 'steps': 4000, 'source': source};
 
-bool _ask(Iterable<dynamic> rows, {Object? stored, String today = '2026-12-27'}) =>
-    healthSyncLapsed(stored: stored, healthRows: rows, todayKey: today);
+bool _ask(Iterable<dynamic> rows,
+        {Object? stored, bool turnedOff = false, String today = '2026-12-27'}) =>
+    healthSyncLapsed(
+        stored: stored, turnedOff: turnedOff, healthRows: rows, todayKey: today);
 
 void main() {
+  test('turned off on this phone by this account: left alone', () {
+    expect(_ask([_row('2026-12-27')], turnedOff: true), isFalse);
+  });
+
   test('a count from the phone in the last 30 days, and a switch nobody touched here', () {
     expect(_ask([_row('2026-12-16')]), isTrue);
     expect(_ask([_row('2026-12-27')]), isTrue);

@@ -734,12 +734,16 @@ class BiometricData {
   /// The newest weigh-in that came from the phone, of the last seven days.
   final double? phoneWeightKg;
 
+  /// Its day when that is not today.
+  final String? phoneWeightOn;
+
   const BiometricData({
     this.stepsToday,
     this.sleepHours,
     this.isSyncEnabled = false,
     this.readAt,
     this.phoneWeightKg,
+    this.phoneWeightOn,
   });
 }
 
@@ -834,16 +838,33 @@ class BiometricNotifier extends Notifier<BiometricData> {
       stepsToday: stepsToday,
       sleepHours: sleepHours,
       isSyncEnabled: syncEnabled,
-      readAt: _readAtOf(healthBox.get('step_$todayStr')),
+      readAt: _readToday(todayStr),
       phoneWeightKg: phoneWeightKg,
+      phoneWeightOn: weighedOn == todayStr ? null : weighedOn,
     );
   }
 
-  static DateTime? _readAtOf(Object? row) {
-    final at = row is Map && row['source'] == 'health_connect'
-        ? row['created_at']
-        : null;
-    return at is String ? DateTime.tryParse(at) : null;
+  /// The moment THIS phone last told today's count. Not the row's own stamp: a
+  /// row that came back from the cloud was read somewhere else.
+  static DateTime? _readToday(String todayStr) {
+    final at = HealthSyncService.instance.stepsReadAt;
+    return at != null && istDateStr(at) == todayStr ? at : null;
+  }
+
+  /// The account whose user turned the sync off on this phone. It outlives a
+  /// sign-out, which clears the switch itself: an off must stay an off.
+  static const String kTurnedOffByKey = 'health_sync_turned_off_by';
+
+  /// OI-776: after a sign-in on the same phone, or when the phone still allows
+  /// it, the sync goes on again without a word. False when the phone must be
+  /// asked. Never opens a window.
+  Future<bool> resumeSync({required bool Function() stillOwner}) async {
+    if (await HealthSyncService.instance.isAllowed() != true) return false;
+    if (!stillOwner()) return true;
+    await HiveService.instance.configBox.put('health_sync_enabled', true);
+    await HealthSyncService.instance.syncToHive();
+    ref.invalidateSelf();
+    return true;
   }
 
   Future<HealthToggle> toggleSync(bool enabled) async {
@@ -867,6 +888,13 @@ class BiometricNotifier extends Notifier<BiometricData> {
     }
     await HiveService.instance.configBox
         .put('health_sync_enabled', enabled);
+    final box = HiveService.instance.migrationBox;
+    final owner = ref.read(authUserIdTokenProvider);
+    if (!enabled) {
+      await box.put(kTurnedOffByKey, owner);
+    } else if (box.get(kTurnedOffByKey) == owner) {
+      await box.delete(kTurnedOffByKey);
+    }
     // Rebuild state
     ref.invalidateSelf();
     return enabled ? HealthToggle.on : HealthToggle.off;

@@ -25,6 +25,9 @@ class BiometricSyncCard extends StatefulWidget {
   final int? stepsToday;
   final double? sleepHours;
   final double? phoneWeightKg;
+
+  /// The day of [phoneWeightKg] when that is not today.
+  final String? phoneWeightOn;
   final DateTime? readAt;
   final bool isSyncEnabled;
 
@@ -39,6 +42,7 @@ class BiometricSyncCard extends StatefulWidget {
     this.stepsToday,
     this.sleepHours,
     this.phoneWeightKg,
+    this.phoneWeightOn,
     this.readAt,
     required this.isSyncEnabled,
     this.lapsed = false,
@@ -124,7 +128,7 @@ class _BiometricSyncCardState extends State<BiometricSyncCard> {
             ? 'Get your steps back'
             : 'Let your phone fill in the log'),
         if (widget.lapsed) ...[
-          _line('You had this on before. A new install needs your yes again.'),
+          _line('You had this on before. Your phone needs your yes again.'),
           const SizedBox(height: 8),
         ],
         _row('Steps', "your day's count on Home"),
@@ -152,7 +156,13 @@ class _BiometricSyncCardState extends State<BiometricSyncCard> {
             : '${widget.sleepHours!.toStringAsFixed(1)} h',
         onTap: () => _showSleepSheet(context),
       ),
-      _row('Weight', kg == null ? 'none from a scale' : 'from your scale',
+      _row(
+          'Weight',
+          kg == null
+              ? 'none from a scale'
+              : widget.phoneWeightOn == null
+                  ? 'from your scale'
+                  : 'from your scale, ${CaptainsLogCopy.dayMonth(widget.phoneWeightOn!)}',
           value: kg == null ? '--' : '${kg.toStringAsFixed(1)} kg'),
     ];
   }
@@ -170,15 +180,15 @@ class _BiometricSyncCardState extends State<BiometricSyncCard> {
         _title('Your phone did not allow it'),
         _line('Try again and tap Allow. If no window opens: go to the phone\'s '
             'settings, search for Health Connect, open App permissions, then '
-            'AVYA, and allow steps, sleep and weight.'),
+            'AVYA Fit, and allow steps, sleep and weight.'),
         const SizedBox(height: 14),
         _button('Try again', () => _toggle(true)),
       ];
 
   List<Widget> _missing() => [
-        _title('This phone has no Health Connect yet'),
+        _title('This phone needs Health Connect'),
         _line('It is a free app by Google that keeps steps, sleep and weight '
-            'on your phone. Install it, then come back.'),
+            'on your phone. Install or update it, then come back.'),
         const SizedBox(height: 14),
         _button('Get Health Connect',
             () => unawaited(HealthSyncService.instance.install())),

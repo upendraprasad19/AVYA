@@ -9520,4 +9520,4 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `steps-reconnect`
 - **What happens**: `health_sync_enabled` is a switch of the phone (configBox, off by default) and Android takes the permission back with the app. Home then shows "0/10k", as if nobody had walked. Android 14 counts steps only while some app holds the permission, so the days between are not there either.
 - **Fixed**: Home says CONNECT; the sheet comes up once by itself after a new install; the phone is read again on each return to the app; the sheet says what is read and what to do when the phone refuses (plan `docs/plans/steps-reconnect.md`).
-- **Tier**: S (Home), M (the sheet)
+- **Tier**: M

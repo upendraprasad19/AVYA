@@ -139,10 +139,11 @@ void main() {
       expect('logSleep('.allMatches(sync).length, 0);
       expect('syncSleepNights(fetchSleepSessions)'.allMatches(sync).length, 1);
       final locked =
-          sync.substring(sync.indexOf('Future<void> _syncToHiveLocked(bool mayAsk)'));
+          sync.substring(sync.indexOf('Future<void> _syncToHiveLocked()'));
       expect('await syncSleepOnly();'.allMatches(locked).length, 1);
+      expect(locked, contains('await isAllowed()'));
       expect(locked.indexOf('await syncSleepOnly();'),
-          lessThan(locked.indexOf('_checkPermissionsQuietly()')));
+          lessThan(locked.indexOf('await isAllowed()')));
       final fetch = sync.substring(sync.indexOf('fetchSleepSessions('),
           sync.indexOf('Future<bool> syncSleepOnly()'));
       expect(fetch.contains('if (kIsWeb) return null;'), isTrue);

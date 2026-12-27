@@ -4014,7 +4014,7 @@ concepts:
     description: |
       Daily step totals imported from the native health source and pushed to
       the cloud daily_steps table; restored on reinstall. Import-only — no
-      manual UI writer. Today's row is "IST midnight to now" at each sync. Once a
+      manual UI writer. Today's row is "IST midnight to now", stored when it is more. Once a
       day the last 14 days are read again and raised (OI-724, 5d2a7e): never
       lowered, 0 never stored. `steps_reread_on` (healthBox) is the IST day of
       the last pass in which every day was answered; local only.
@@ -5523,13 +5523,21 @@ concepts:
         notes: |
           awaits permissions + syncToHive, writes health_sync_enabled,
           ref.invalidateSelf(). todayStr via istDateStr. Returns a HealthToggle;
-          a refusal writes nothing (OI-776).
+          a refusal writes nothing (OI-776). An off is kept in migrationBox too
+          (health_sync_turned_off_by), as a sign-out clears configBox.
+          resumeSync: on again without a window, where the phone still allows it.
+      - file: lib/core/services/health_sync_service.dart
+        line_range: 1-9999
+        method: _syncToHiveLocked
+        notes: |
+          Removes health_sync_enabled when the phone says that neither steps nor
+          weight may be read (OI-776).
       - file: lib/features/home/widgets/health_reconnect_slot.dart
         line_range: 1-9999
         method: HealthReconnectSlot._check
         notes: |
-          configBox health_reconnect_asked = the account asked for once after a
-          new install (OI-776); it never writes health_sync_enabled.
+          migrationBox health_reconnect_asked = the account this phone was shown
+          the sheet for (OI-776); the switch itself goes on through resumeSync.
     readers:
       - file: lib/features/profile/widgets/health_sync_sheet.dart
         line_range: 1-9999
@@ -7173,7 +7181,7 @@ concepts:
           7-day mean, the recomputed targets and targets_basis_weight_kg (concept
           weigh_in_target_refresh).
       - file: lib/core/services/health_sync_service.dart
-        line_range: 311-376
+        line_range: 331-398
         method: _syncToHiveLocked
         notes: |
           Health Connect import (weight portion): hands the last reading of seven days to ImportedWeighIns.take. The
@@ -8269,7 +8277,7 @@ concepts:
           Consumed by the readiness sheet's SLEEP axis via sleepAxisFromHours.
           Test: sleep_nights_behavioral_test.dart.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 877-885
+        line_range: 905-913
         method: logSleep
         # Was `BiometricNotifier.logSleep`. check_sot_registry_parity's
         # _extractSymbol takes the FIRST identifier of a dotted value, so the
@@ -8284,7 +8292,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 758-840
+        line_range: 762-845
         method: BiometricNotifier.build (biometricProvider)
         semantic: latest
         fields_read: [type, sleep_hours, duration_hrs, date]
@@ -8397,7 +8405,7 @@ concepts:
     sync_methods: [_syncSleepLogs]
     restore_methods: [_restoreSleepLogs]
     ist_sites:
-      - { file: lib/features/profile/providers/profile_provider.dart, line: 890, fn: logSleep }
+      - { file: lib/features/profile/providers/profile_provider.dart, line: 918, fn: logSleep }
     telemetry:
       failure_op_types: [upsert_sleep_log]
     class_constraints: |
@@ -9682,7 +9690,7 @@ concepts:
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 758-840
+        line_range: 762-845
         method: BiometricNotifier.build (stepsToday)
         semantic: pass-through
         fields_read: [todayStepLogOf(healthBox.values, istDateStr(nowWall()))]
@@ -11353,7 +11361,7 @@ concepts:
           WeightLogNotifier.logWeight (line 779) calls HealthWriteService.logWeight
           + invalidates the canonical provider set.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 758-890
+        line_range: 762-918
         method: BiometricNotifier (sleep) + logSleep
         semantic: latest
         fields_read: [type, sleep_hours, date]

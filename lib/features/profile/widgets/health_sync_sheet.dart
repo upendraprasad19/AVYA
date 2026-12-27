@@ -55,6 +55,7 @@ void showHealthSyncSheet(BuildContext context, {bool lapsed = false}) {
                 stepsToday: b.stepsToday,
                 sleepHours: b.sleepHours,
                 phoneWeightKg: b.phoneWeightKg,
+                phoneWeightOn: b.phoneWeightOn,
                 readAt: b.readAt,
                 isSyncEnabled: b.isSyncEnabled,
                 lapsed: lapsed,

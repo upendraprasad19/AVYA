@@ -19,9 +19,22 @@ class HealthSyncService {
   static final HealthSyncService instance = HealthSyncService._();
 
   Health? _health;
-  bool _permissionsGranted = false;
 
-  /// Whether the last [syncToHive] call wrote new step/weight data.
+  /// Asked one by one: a user may allow the steps and leave the weight out, and
+  /// asked together the two would then read as refused.
+  bool _stepsAllowed = false;
+  bool _weightAllowed = false;
+
+  /// How long one answer of the phone may take. The next read waits for this one
+  /// ([_syncInFlight]), so an answer that never comes must end.
+  @visibleForTesting
+  static Duration answerWithin = const Duration(seconds: 10);
+
+  /// When the phone last told today's steps, in this run of the app.
+  DateTime? get stepsReadAt => _stepsReadAt;
+  DateTime? _stepsReadAt;
+
+  /// Whether the last [syncToHive] call had an answer for today's steps.
   /// Checked by callers that need to invalidate UI providers afterward.
   bool get lastSyncWroteData => _lastSyncWroteData;
   bool _lastSyncWroteData = false;
@@ -34,11 +47,12 @@ class HealthSyncService {
 
   static final _permissions = _types.map((_) => HealthDataAccess.READ).toList();
 
+  static const _readOne = [HealthDataAccess.READ];
+
   /// WARNING: Sleep is tracked SEPARATELY from [_types] on purpose. Health
   /// Connect treats sleep as its own permission; folding it into [_types] would
-  /// make `hasPermissions(_types)` false for anyone who denies sleep, and
-  /// `_syncToHiveLocked` aborts the WHOLE sync on that -- silently breaking
-  /// steps + weight for existing users. Sleep must fail soft, both ways.
+  /// ask for it in the window of the steps, and a "no" there would read as a
+  /// "no" to all three. Sleep must fail soft, both ways.
   ///
   /// WARNING: SLEEP_SESSION, never SLEEP_ASLEEP. The plugin returns the whole
   /// session only for SLEEP_SESSION; every other sleep type matches individual
@@ -73,12 +87,13 @@ class HealthSyncService {
     if (kIsWeb) return false;
     try {
       _ensureConfigured();
-      _permissionsGranted = await _health!.requestAuthorization(
+      // True when at least one of the two is allowed; which one, the phone says.
+      final some = await _health!.requestAuthorization(
         _types,
         permissions: _permissions,
       );
-      debugPrint('[HealthSync] permissions granted: $_permissionsGranted');
-      return _permissionsGranted;
+      debugPrint('[HealthSync] permissions granted: $some');
+      return some && await isAllowed() != false;
     } catch (e, st) {
       // audit-2026-05-11 H-42 — telemetry pair.
       debugPrint('[HealthSync] requestPermissions error: $e');
@@ -88,25 +103,30 @@ class HealthSyncService {
     }
   }
 
-  /// Check if permissions were already granted (without showing a dialog).
-  /// Useful on app relaunch to avoid re-prompting the user.
-  Future<bool> _checkPermissionsQuietly() async {
+  /// Whether steps or weight may be read, asked of the phone without a window;
+  /// null when it did not answer.
+  Future<bool?> isAllowed() async {
+    if (kIsWeb) return false;
     try {
       _ensureConfigured();
-      final hasPerms = await _health!.hasPermissions(
-        _types,
-        permissions: _permissions,
-      );
-      // hasPermissions returns null when the status is unknown (e.g., Health
-      // Connect not installed). Treat null as false.
-      _permissionsGranted = hasPerms == true;
-      debugPrint('[HealthSync] quiet permission check: $_permissionsGranted');
-      return _permissionsGranted;
+      Future<bool> has(HealthDataType type) async {
+        final answer = await _health!
+            .hasPermissions([type], permissions: _readOne)
+            .timeout(answerWithin);
+        // An iPhone never says whether a read was allowed (null).
+        return answer ?? defaultTargetPlatform == TargetPlatform.iOS;
+      }
+
+      _stepsAllowed = await has(HealthDataType.STEPS);
+      _weightAllowed = await has(HealthDataType.WEIGHT);
+      debugPrint('[HealthSync] allowed: steps=$_stepsAllowed '
+          'weight=$_weightAllowed');
+      return _stepsAllowed || _weightAllowed;
     } catch (e, st) {
-      debugPrint('[HealthSync] quiet permission check error: $e');
+      debugPrint('[HealthSync] isAllowed error: $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'health_sync_quiet_permission_check'));
-      return false;
+      return null;
     }
   }
 
@@ -114,13 +134,15 @@ class HealthSyncService {
   /// [wall] to [wall]. The caller names the row's day from the same instant.
   Future<int?> fetchStepsToday(DateTime wall) async {
     if (kIsWeb) return null; // Unit 3 obs 2b — native-only
-    if (_health == null || !_permissionsGranted) {
-      debugPrint('[HealthSync] fetchStepsToday skipped: health=${_health != null}, perms=$_permissionsGranted');
+    if (_health == null || !_stepsAllowed) {
+      debugPrint('[HealthSync] fetchStepsToday skipped: health=${_health != null}, steps=$_stepsAllowed');
       return null;
     }
     try {
       final midnight = istMidnightUtc(wall);
-      final steps = await _health!.getTotalStepsInInterval(midnight, wall);
+      final steps = await _health!
+          .getTotalStepsInInterval(midnight, wall)
+          .timeout(answerWithin);
       debugPrint('[HealthSync] fetchStepsToday: $steps (midnight=$midnight, now=$wall)');
       return steps;
     } catch (e, st) {
@@ -135,7 +157,7 @@ class HealthSyncService {
   /// answer. An error is left to the caller, which tells it once a pass.
   Future<int?> fetchStepsBetween(DateTime from, DateTime to) async {
     if (kIsWeb) return null; // native-only
-    if (_health == null || !_permissionsGranted) return null;
+    if (_health == null || !_stepsAllowed) return null;
     return _health!.getTotalStepsInInterval(from, to);
   }
 
@@ -158,7 +180,8 @@ class HealthSyncService {
       _ensureConfigured();
       if (!_sleepPermissionGranted) {
         final has = await _health!
-            .hasPermissions(_sleepTypes, permissions: _sleepPermissions);
+            .hasPermissions(_sleepTypes, permissions: _sleepPermissions)
+            .timeout(answerWithin);
         _sleepPermissionGranted = has == true;
         if (!_sleepPermissionGranted) {
           debugPrint(
@@ -170,7 +193,7 @@ class HealthSyncService {
         startTime: from,
         endTime: to,
         types: _sleepTypes,
-      );
+      ).timeout(answerWithin);
       return [for (final p in points) (from: p.dateFrom, to: p.dateTo)];
     } catch (e, st) {
       debugPrint('[HealthSync] fetchSleepSessions error: $e');
@@ -182,11 +205,8 @@ class HealthSyncService {
 
   /// Fetches sleep ONLY, without touching the steps/weight permission path.
   ///
-  /// WARNING: do NOT call syncToHive() for a sleep-only user action. That path
-  /// falls through to _checkPermissionsQuietly()/requestPermissions(), which
-  /// shows the full native STEPS+WEIGHT consent dialog -- a dialog with no
-  /// relationship to what the user tapped -- and can write step/weight rows
-  /// while health_sync_enabled is still false. The mirror of "a steps denial
+  /// WARNING: do NOT call syncToHive() for a sleep-only user action: it can
+  /// write step and weight rows while health_sync_enabled is still false. The mirror of "a steps denial
   /// must not kill sleep" is "a sleep-only action must not reach steps".
   Future<bool> syncSleepOnly() async {
     if (kIsWeb) return false;
@@ -223,7 +243,7 @@ class HealthSyncService {
   /// stand outside that mean and move the targets alone.
   Future<ImportedWeight?> fetchLatestWeight() async {
     if (kIsWeb) return null; // Unit 3 obs 2b — native-only
-    if (_health == null || !_permissionsGranted) return null;
+    if (_health == null || !_weightAllowed) return null;
     try {
       final now = DateTime.now();
       final from = weightReadFrom(now);
@@ -232,7 +252,7 @@ class HealthSyncService {
         types: [HealthDataType.WEIGHT],
         startTime: from,
         endTime: now,
-      );
+      ).timeout(answerWithin);
 
       return newestWeightOf(data);
     } catch (e, st) {
@@ -256,8 +276,9 @@ class HealthSyncService {
   /// independent, overlapping run.
   Future<void>? _syncInFlight;
 
-  /// [mayAsk] false: never the system's permission window, only what is granted.
-  Future<void> syncToHive({bool mayAsk = true}) async {
+  /// Never the system's permission window: that is [requestPermissions], and it
+  /// needs a tap.
+  Future<void> syncToHive() async {
     final inFlight = _syncInFlight;
     if (inFlight != null) return inFlight;
     final completer = Completer<void>();
@@ -279,7 +300,7 @@ class HealthSyncService {
     // _syncInFlight still independently observes the real outcome below.
     unawaited(completer.future.catchError((_) {}));
     try {
-      await _syncToHiveLocked(mayAsk);
+      await _syncToHiveLocked();
       completer.complete();
     } catch (e, st) {
       // Round-1 review P2: completer.complete() was previously called
@@ -301,14 +322,13 @@ class HealthSyncService {
   /// Fetches all supported health data and writes to Hive healthBox.
   /// Called on app launch (if enabled) and when the toggle is turned on.
   ///
-  /// On cold launch the singleton fields [_health] and [_permissionsGranted]
-  /// are reset. This method first tries a quiet permission check (no dialog)
-  /// to recover previously-granted access. If that fails it falls back to
-  /// [requestPermissions] which may show the system dialog.
+  /// The phone is asked each time what it allows: a permission can be taken back
+  /// in its settings while the app lives. When it says no, the switch goes off,
+  /// so that Home shows CONNECT and not an old count.
   ///
   /// Callers MUST go through the public [syncToHive] wrapper, not this
   /// method directly — the wrapper is what closes the double-invocation gap.
-  Future<void> _syncToHiveLocked(bool mayAsk) async {
+  Future<void> _syncToHiveLocked() async {
     if (kIsWeb) return; // Unit 3 obs 2b — native-only; no-op on web
     _lastSyncWroteData = false;
     _readAt = DateTime.now();
@@ -325,19 +345,14 @@ class HealthSyncService {
     // kill steps.
     await syncSleepOnly();
 
-    if (_health == null || !_permissionsGranted) {
-      // First try the quiet path (no dialog). On a relaunch where the user
-      // previously granted access, this will succeed silently.
-      final quietOk = await _checkPermissionsQuietly();
-      if (!quietOk) {
-        if (!mayAsk) return;
-        // Fall back to the full request (may show system dialog).
-        final granted = await requestPermissions();
-        if (!granted) {
-          debugPrint('[HealthSync] syncToHive aborted: permissions not granted');
-          return;
-        }
+    final allowed = await isAllowed();
+    if (allowed != true) {
+      debugPrint('[HealthSync] syncToHive stopped: allowed=$allowed');
+      if (allowed == false && isEnabled()) {
+        await hive.configBox.delete('health_sync_enabled');
+        _lastSyncWroteData = true; // the screens show another state now
       }
+      return;
     }
 
     // ── Steps ────────────────────────────────────────────────
@@ -347,20 +362,27 @@ class HealthSyncService {
     final todayStr = istDateStr(stepsWall);
     final steps = await fetchStepsToday(stepsWall);
     if (steps != null) {
-      // Write as a proper map entry so TodayStepsNotifier can find it
-      // (it scans healthBox.values for maps with type == 'step_log').
-      final stepKey = 'step_$todayStr';
-      await hive.healthBox.put(stepKey, {
-        'type': 'step_log',
-        'date': todayStr,
-        'steps': steps,
-        'source': 'health_connect',
-        'created_at': now.toUtc().toIso8601String(),
-      });
-      // Also keep legacy keys for backward compatibility
-      await hive.healthBox.put('steps_today', steps);
-      await hive.healthBox.put('steps_date', todayStr);
+      _stepsReadAt = stepsWall;
       _lastSyncWroteData = true;
+      final stepKey = 'step_$todayStr';
+      final row = hive.healthBox.get(stepKey);
+      final stored = row is Map ? row['steps'] : null;
+      // A day's count only grows. On the day of a new install the phone counts
+      // from the new permission on, and the account's own row knows more.
+      if (stored is! num || steps > stored) {
+        // Write as a proper map entry so TodayStepsNotifier can find it
+        // (it scans healthBox.values for maps with type == 'step_log').
+        await hive.healthBox.put(stepKey, {
+          'type': 'step_log',
+          'date': todayStr,
+          'steps': steps,
+          'source': 'health_connect',
+          'created_at': now.toUtc().toIso8601String(),
+        });
+        // Also keep legacy keys for backward compatibility
+        await hive.healthBox.put('steps_today', steps);
+        await hive.healthBox.put('steps_date', todayStr);
+      }
       debugPrint('[HealthSync] synced steps: $steps for $todayStr');
     } else {
       debugPrint('[HealthSync] no steps data returned from Health Connect');
@@ -378,7 +400,7 @@ class HealthSyncService {
   DateTime? _readAt;
 
   @visibleForTesting
-  void debugForgetLastReadForTests() => _readAt = null;
+  void debugLastReadForTests([DateTime? at]) => _readAt = at;
 
   /// Between two reads of [readAgain].
   static const Duration kReadAgainAfter = Duration(minutes: 1);
@@ -386,7 +408,7 @@ class HealthSyncService {
   /// OI-776: reads again when the user comes back to the app or opens the health
   /// sheet; a start of the app was the only read before. Never asks for a
   /// permission: the system's own window closes with a return to the app too.
-  /// True when something was written. Never throws.
+  /// True when the screens must read again. Never throws.
   Future<bool> readAgain() async {
     if (kIsWeb) return false;
     try {
@@ -395,7 +417,7 @@ class HealthSyncService {
       if (last != null && DateTime.now().difference(last).abs() < kReadAgainAfter) {
         return false;
       }
-      await syncToHive(mayAsk: false);
+      await syncToHive();
       return _lastSyncWroteData;
     } catch (e, st) {
       debugPrint('[HealthSync] readAgain error: $e');

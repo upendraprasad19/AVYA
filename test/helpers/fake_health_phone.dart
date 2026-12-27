@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,6 +12,15 @@ const _device = MethodChannel('dev.fluttercommunity.plus/device_info');
 class FakeHealthPhone {
   final List<String> calls = [];
   bool granted = false;
+
+  /// Left out while the rest is [granted]: 'STEPS' or 'WEIGHT'.
+  String? without;
+
+  /// It cannot say what is allowed.
+  bool confused = false;
+
+  /// The count never comes.
+  bool hangs = false;
   int? steps = 4321;
 
   TestDefaultBinaryMessenger get _messenger =>
@@ -42,8 +53,12 @@ class FakeHealthPhone {
     _messenger.setMockMethodCallHandler(_health, (call) async {
       calls.add(call.method);
       return switch (call.method) {
-        'hasPermissions' || 'requestAuthorization' => granted,
-        'getTotalStepsInInterval' => steps,
+        'hasPermissions' when confused => throw PlatformException(code: 'x'),
+        'hasPermissions' => granted &&
+            !((call.arguments as Map)['types'] as List).contains(without),
+        'requestAuthorization' => granted,
+        'getTotalStepsInInterval' =>
+          hangs ? await Completer<int?>().future : steps,
         _ => null,
       };
     });

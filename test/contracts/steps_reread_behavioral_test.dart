@@ -302,7 +302,7 @@ void main() {
     expect(src, matches(RegExp(
         r'final stepsWall = nowWall\(\);\s*final todayStr = istDateStr\(stepsWall\);\s*'
         r'final steps = await fetchStepsToday\(stepsWall\);')));
-    expect('final todayStr ='.allMatches(src.substring(src.indexOf('_syncToHiveLocked(bool mayAsk) async {'))).length, 1,
+    expect('final todayStr ='.allMatches(src.substring(src.indexOf('_syncToHiveLocked() async {'))).length, 1,
         reason: 'the steps of one sync go under one day; a weight under the day it was measured (OI-713)');
     expect(src, contains('final midnight = istMidnightUtc(wall);'));
     expect(src, contains('getTotalStepsInInterval(midnight, wall)'));

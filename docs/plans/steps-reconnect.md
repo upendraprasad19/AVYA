@@ -8,10 +8,13 @@ You install the app again, or on a new phone, and sign in. Your steps are gone f
 
 ## 2. The change
 
-1. **Home's STEPS row says what is so** (`stepsTileNote`): CONNECT while the sync is off, APP ONLY in a browser, the number otherwise. Steps typed by hand still show.
-2. **The sheet comes up by itself, once** (`HealthReconnectSlot`, `healthSyncLapsed`): for an account with a step count from a phone's health store in the last 30 days, on a phone whose switch nobody touched. It waits for the restore that brings those rows, and while anything lies over Home. One tap and Android's own window: the permission cannot be taken for granted, Android asks the user. A user who closes it finds CONNECT on Home.
-3. **The phone is read again** when the user comes back to the app and when the sheet opens (`readAgain`): at most once a minute, only with the sync on, and never with the system's window.
-4. **The sheet** (`BiometricSyncCard`): what is read and why, one button; when connected the three values with the time they were read, and SYNCED as the way out, which asks once. Refused: what to do in the phone's settings. No Health Connect: where to get it.
+1. **Home's STEPS row says what is so** (`stepsTileNote`): CONNECT while the sync is off, APP ONLY in a browser, the number otherwise.
+2. **The sync comes back by itself where the phone still allows it** (`resumeSync`): a sign-out clears the switch and not the permission. Without a word and without a window. Not for an account whose user turned it off on this phone.
+3. **Else the sheet comes up by itself, once** (`HealthReconnectSlot`, `healthSyncLapsed`): for an account with a step count from a phone's health store in the last 30 days. It waits for the restore that brings those rows, and until Home is in front with nothing over it. A tap on Connect opens Android's window for steps and weight, then the one for sleep: the permission cannot be taken for granted, Android asks the user. A user who closes the sheet finds CONNECT on Home.
+4. **The phone is read again** when the user comes back to the app and when the sheet opens (`readAgain`): at most once a minute, only with the sync on.
+5. **Only a tap opens the system's window.** `syncToHive` never asks, at a start of the app neither (it did when a permission was missing: whoever allowed the steps and not the weight met the window at every start). Steps and weight are asked for one by one. When the phone allows neither any more, the switch goes off and Home says CONNECT.
+6. **The day's count only grows.** On the day of a new install the phone counts from the new permission on; the row from the cloud knows more.
+7. **The sheet** (`BiometricSyncCard`): what is read and why, one button; when connected the three values, the time THIS phone was read, the day of an older weight, and SYNCED as the way out, which asks once. Refused: what to do in the phone's settings. No Health Connect: where to get it.
 
 ## 3. What a user sees
 
@@ -30,10 +33,12 @@ You install the app again, or on a new phone, and sign in. Your steps are gone f
 
 | Risk | Answer |
 |---|---|
-| The system's window opens without a tap | `syncToHive(mayAsk: false)`; a test counts the plugin's calls |
+| The system's window opens without a tap | `requestPermissions` has one caller, `toggleSync`; a test counts the plugin's calls |
 | A loop: the window closes, the app "comes back", asks again | the read never asks; the switch is stored only after a yes |
 | The sheet lies over something, or comes twice | it waits for Home to be on top; the mark is stored before it opens |
-| Another account on the phone | the mark holds the account |
+| Another account on the phone | both marks hold the account; the owner is asked again after the wait |
+| An answer of the phone that never comes | each ends after 10 seconds, and the next read works |
+| The user turned it off, signs out and in | the off is kept outside the box a sign-out clears |
 | The start of the app and a return to it read at once | the in-flight guard of `syncToHive` (OI-45) |
 
 No kill switch: the old path is the start of the app, which stays as it is; the rest is a sheet and a word.

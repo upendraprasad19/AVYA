@@ -12,6 +12,7 @@ void main() {
     int? steps,
     double? sleep,
     double? kg,
+    String? kgOn,
     DateTime? readAt,
     Future<HealthToggle> Function(bool on)? toggle,
   }) =>
@@ -24,6 +25,7 @@ void main() {
               stepsToday: steps,
               sleepHours: sleep,
               phoneWeightKg: kg,
+              phoneWeightOn: kgOn,
               readAt: readAt,
               onToggleSync: toggle ?? (_) async => HealthToggle.on,
             ),
@@ -43,7 +45,7 @@ void main() {
   testWidgets('after a new install it says so', (tester) async {
     await card(tester, lapsed: true);
     expect(find.text('Get your steps back'), findsOneWidget);
-    expect(find.text('You had this on before. A new install needs your yes again.'), findsOneWidget);
+    expect(find.text('You had this on before. Your phone needs your yes again.'), findsOneWidget);
     expect(find.text('CONNECT AGAIN'), findsOneWidget);
   });
 
@@ -56,6 +58,13 @@ void main() {
     expect(find.text('74.4 kg'), findsOneWidget);
     expect(find.text('SYNCED'), findsOneWidget);
     expect(find.text('CONNECT'), findsNothing);
+  });
+
+  testWidgets('a weight of an earlier day names the day', (tester) async {
+    await card(tester, on: true, kg: 74, kgOn: '2026-12-21');
+    expect(find.textContaining('from your scale, 21 Dec', findRichText: true), findsOneWidget);
+    await card(tester, on: true, kg: 74);
+    expect(find.textContaining('21 Dec', findRichText: true), findsNothing);
   });
 
   testWidgets('on, before the first read: no number is made up', (tester) async {
@@ -107,7 +116,7 @@ void main() {
     await card(tester, toggle: (_) async => HealthToggle.missing);
     await tester.tap(find.text('CONNECT'));
     await tester.pumpAndSettle();
-    expect(find.text('This phone has no Health Connect yet'), findsOneWidget);
+    expect(find.text('This phone needs Health Connect'), findsOneWidget);
     expect(find.text('GET HEALTH CONNECT'), findsOneWidget);
     expect(find.text('TRY AGAIN'), findsOneWidget);
   });

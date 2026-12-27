@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -60,20 +61,52 @@ void main() {
     expect(stored(), false);
   });
 
-  test("the time is that of the phone's own count, not of a typed one", () async {
-    await HiveService.instance.configBox.put('health_sync_enabled', true);
+  test('off outlives a sign-out, for this account alone; a new on forgets it', () async {
+    final box = HiveService.instance.migrationBox;
+    phone.granted = true;
+    final n = container().read(biometricProvider.notifier);
+    await n.toggleSync(false);
+    expect(box.get(BiometricNotifier.kTurnedOffByKey), kTestUserId);
+    await n.toggleSync(true);
+    expect(box.get(BiometricNotifier.kTurnedOffByKey), isNull);
+    await box.put(BiometricNotifier.kTurnedOffByKey, 'somebody-else');
+    await n.toggleSync(true);
+    expect(box.get(BiometricNotifier.kTurnedOffByKey), 'somebody-else');
+    await box.delete(BiometricNotifier.kTurnedOffByKey);
+  });
+
+  test('on again without a window where the phone still allows it, and not for another account',
+      () async {
+    phone.calls.clear();
+    phone.granted = false;
+    final n = container().read(biometricProvider.notifier);
+    expect(await n.resumeSync(stillOwner: () => true), isFalse);
+    expect(stored(), isNull);
+    phone.granted = true;
+    expect(await n.resumeSync(stillOwner: () => false), isTrue);
+    expect(stored(), isNull);
+    expect(await n.resumeSync(stillOwner: () => true), isTrue);
+    expect(stored(), true);
+    expect(phone.calls, contains('getTotalStepsInInterval'));
+    expect(phone.calls, isNot(contains('requestAuthorization')));
+  });
+
+  test("the time is that of this phone's own read today, not a row's from the cloud", () async {
+    phone.granted = true;
     final today = day(0);
     await row('step_$today', {
-      'type': 'step_log', 'date': today, 'steps': 900, 'source': 'manual',
-      'created_at': '2036-01-02T03:00:00Z',
-    });
-    expect(container().read(biometricProvider).readAt, isNull);
-    await row('step_$today', {
-      'type': 'step_log', 'date': today, 'steps': 950, 'source': 'health_connect',
+      'type': 'step_log', 'date': today, 'steps': 9500, 'source': 'health_connect',
       'created_at': '2036-01-02T03:35:00Z',
     });
-    final b = container().read(biometricProvider);
-    expect([b.stepsToday, b.readAt], [950, DateTime.utc(2036, 1, 2, 3, 35)]);
+    final c = container();
+    await c.read(biometricProvider.notifier).toggleSync(true);
+    final b = c.read(biometricProvider);
+    expect(b.stepsToday, 9500);
+    expect(b.readAt, HealthSyncService.instance.stepsReadAt);
+    expect(b.readAt!.year, isNot(2036));
+    setTestClockTo(nowWall().add(const Duration(days: 1)));
+    addTearDown(resetTestClock);
+    expect(container().read(biometricProvider).readAt, isNull, reason: 'read yesterday');
   });
 
   test("the weight is the newest from the phone, of the last seven days", () async {
@@ -85,9 +118,13 @@ void main() {
     await row('a', {'date': day(5), 'weight_kg': 75, 'source': 'health_connect'});
     await row('w1', {'date': day(1), 'weight_kg': 71, 'source': 'manual'});
     expect(kg(), 73);
+    expect(container().read(biometricProvider).phoneWeightOn, day(3));
     await row('c', {'date': day(6), 'weight_kg': 76, 'source': 'health_connect'});
     expect(kg(), 73);
     await HiveService.instance.healthBox.deleteAll(['a', 'b']);
     expect(kg(), 76, reason: 'the seventh day counts');
+    await row('t', {'date': day(0), 'weight_kg': 77, 'source': 'health_connect'});
+    expect(kg(), 77);
+    expect(container().read(biometricProvider).phoneWeightOn, isNull);
   });
 }
