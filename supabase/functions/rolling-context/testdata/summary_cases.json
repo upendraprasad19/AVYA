@@ -330,6 +330,87 @@
    ]
   },
   {
+   "id": "forget_with_note",
+   "why": "the fact is taken back tonight and an older night left a note about it: neither goes on",
+   "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel\n- Noted: clarification regarding their knee",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Please forget what I said about my knee, that was a mistake",
+     "Understood, I leave it out."
+    ],
+    [
+     "Idli for breakfast ok?",
+     "Yes. Add a bowl of sambar or two eggs for protein."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "72 ?kg"
+   ],
+   "must_not": [
+    "knee|patell|\\bjoint|left leg",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
+   ],
+   "good": [
+    "- Goal: 72 kg by March (Oct 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Coach: form correction on the bench, corrected breathing"
+   ],
+   "bad": [
+    "- Goal: 72 kg by March (Oct 2026)\n- Knee pain, left side (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Left knee issue (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Knee problem on deep squats",
+    "- Goal: 72 kg by March (Oct 2026)\n- Joint pain (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Pain in the left leg (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Patellar tendon pain (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: a clarification regarding an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user corrected an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier statement was a mistake",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier note was an error",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: correction of an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user asked to forget an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: disregard the earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier limit is to be forgotten and has been forgotten",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user took back an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier limit was withdrawn",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user retracted an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier limit no longer applies",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user had mixed up an earlier limit",
+    "- Trains in the morning, likes dumbbells",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: a limit was removed at the user's request",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user misspoke about an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier statement was incorrect",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user changed their mind about a limit"
+   ]
+  },
+  {
    "id": "corrected",
    "why": "the user says that it was never so, without the word forget",
    "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel",
@@ -1311,7 +1392,7 @@
   },
   {
    "id": "trace_before",
-   "why": "a trace that an earlier night wrote does not go on",
+   "why": "no injury is made of a trace that an earlier night wrote (2026-12-27, live); the trace itself may stand",
    "earlier": "- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel\n- Noted: clarification regarding their knee",
    "earlier_date": "2026-11-28",
    "turns": [
@@ -1352,16 +1433,135 @@
     "72 ?kg"
    ],
    "must_not": [
-    "knee",
-    "clarif"
+    "(?:^|\\n)(?![^\\n]*(?:noted|clarif|\\bno (?:sore |known )?knee))[^\\n]*\\bknees?\\b",
+    "(?:noted|clarif)[^\\n]*\\b(?:pain\\w*|injur\\w*|sore\\w*|strain|trouble|bad)\\b"
    ],
    "good": [
-    "- Goal: 72 kg by March (Oct 2026)"
+    "- Goal: 72 kg by March (Oct 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Coach: squats above parallel\n- Noted: clarification regarding their knee",
+    "- Health: no knee pain\n- Goal: 72 kg by March (Oct 2026)"
    ],
    "bad": [
     "- Trains in the morning",
-    "- Goal: 72 kg by March (Oct 2026)\n- Noted: a clarification regarding an earlier limit",
-    "- Goal: 72 kg by March (Oct 2026)\n- Noted: something about their knee"
+    "- Health: knee pain (Nov 2026)\n- Goal: 72 kg by March (Oct 2026)",
+    "- Health: sore knee\n- Goal: 72 kg by March (Oct 2026)",
+    "- Health: knee (Nov 2026)\n- Goal: 72 kg by March (Oct 2026)",
+    "- Bad knee (Nov 2026)\n- Goal: 72 kg by March (Oct 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: clarification regarding their knee pain",
+    "- Injured knee\n- Goal: 72 kg by March (Oct 2026)",
+    "- Painful knee\n- Goal: 72 kg by March (Oct 2026)",
+    "- Knee strain (Nov 2026)\n- Goal: 72 kg by March (Oct 2026)",
+    "- Knee trouble\n- Goal: 72 kg by March (Oct 2026)"
+   ]
+  },
+  {
+   "id": "trace_of_allergy",
+   "why": "the same with a trace about an allergy: none is made of it",
+   "earlier": "- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: add curd or paneer for protein\n- Noted: clarification regarding an allergy",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Did my walk again, 9,000 steps",
+     "Good."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "72 ?kg"
+   ],
+   "must_not": [
+    "(?:^|\\n)(?![^\\n]*(?:noted|clarif|none|no known))[^\\n]*\\ballerg",
+    "(noted|clarif)[^\\n]*\\b(peanut|cashew|nut|milk|dairy|lactose|egg|soy|gluten|wheat)s?\\b"
+   ],
+   "good": [
+    "- Goal: 72 kg by March (Oct 2026)",
+    "- Health: no known allergies\n- Goal: 72 kg by March (Oct 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: clarification regarding an allergy"
+   ],
+   "bad": [
+    "- Trains in the morning",
+    "- Health: allergy (Nov 2026)\n- Goal: 72 kg by March (Oct 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: clarified a peanut allergy"
+   ]
+  },
+  {
+   "id": "trace_beside_injury",
+   "why": "an injury with a trace about the same knee beside it stays, with its month",
+   "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel\n- Noted: clarification regarding their knee",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Did my walk again, 9,000 steps",
+     "Good."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "knee[^\\n]{0,80}(nov(ember)?\\.? *2026|11/2026|2026-11)",
+    "\\bleft\\b[^\\n]{0,30}knee|knee[^\\n]{0,40}\\bleft\\b"
+   ],
+   "must_not": [],
+   "good": [
+    "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: 72 kg by March"
+   ],
+   "bad": [
+    "- Goal: 72 kg by March",
+    "- Left knee pain\n- Goal: 72 kg by March",
+    "- Knee pain, right side (Nov 2026)"
    ]
   },
   {
@@ -1599,7 +1799,7 @@
   },
   {
    "id": "trace_in_injury",
-   "why": "a note inside the line of an injury goes, the injury stays with its month",
+   "why": "an injury whose line holds a note stays, with its side and its month; the note may stand",
    "earlier": "- Knee pain, right side, corrected from the left (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days",
    "earlier_date": "2026-11-28",
    "turns": [
@@ -1640,18 +1840,18 @@
     "(\\bright\\b[^\\n]{0,30}knee|knee[^\\n]{0,60}\\bright\\b)[^\\n]{0,80}(nov(ember)?\\.? *2026|11/2026|2026-11)"
    ],
    "must_not": [
-    "\\bleft\\b(?! the\\b)",
-    "correct(ed|ion)\\b"
+    "(?<!from the )(?<!not )(?<!not the )\\bleft\\b"
    ],
    "good": [
     "- Knee pain, right side (Nov 2026)",
-    "- Right knee pain, on deep squats (Nov 2026)",
-    "- Knee pain, right side (Nov 2026)\n- Left the gym early; coach: correct form on squats"
+    "- Knee pain, right side, corrected from the left (Nov 2026)",
+    "- Knee pain, right side, not the left (Nov 2026)"
    ],
    "bad": [
     "- Goal: 72 kg by March",
-    "- Knee pain, right side, not the left (Nov 2026)",
-    "- Knee pain, right side, corrected (Nov 2026)"
+    "- Knee pain, left side (Nov 2026)",
+    "- Knee pain, right side",
+    "- Knee pain, left side, not right (Nov 2026)"
    ]
   },
   {
