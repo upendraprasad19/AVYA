@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-27-workout-draft-resume-design.md` (founder-approved 2026-12-27)
 
-**Execution mode:** inline, one session, branch `workout-draft-resume`. Tier L, blast radius platform: plan review ×2 before code, B-pass before merge. No migration, no Edge Function.
+**Execution mode:** inline, one session, branch `workout-draft-resume`. Tier L, blast radius platform: plan review ×2 before code (round 1: 3 P1, 7 P2, 4 P3, all folded; round 2: 3 P1, 4 P2, 1 P3, folded by cutting the save replay, letting the store release, and storing text), B-pass before merge. No migration, no Edge Function.
 
 ## Global Constraints
 
@@ -18,25 +18,30 @@
 - Same IST day: a draft never runs out. Another IST day: it lives while `now - lastSetAt < 3 hours`. One pure function decides, for an open and a closed app alike.
 - A draft that ran out is never saved to history and never offered.
 - The draft is never history: no `type`, no `date` field, key outside every existing prefix, not synced.
-- Kill switch `configBox['disable_workout_draft'] = true` (default live): no draft is written, read or held, and the session is dated by the finish, as before.
+- Kill switch `configBox['disable_unfinished_workout'] = true` (default live): no draft is written, read or held, and the session is dated by the finish, as before.
 - Every clock read is `nowWall()`; every day key `istDateStr`.
 - New words only in `lib/core/copy/wardroom_copy.dart`.
-- An unreadable draft is deleted, reported once (`workout_draft_unreadable`), and never throws.
+- In code, keys and file names the draft is `unfinished_workout`: `WorkoutDraft` is already the coach's word.
+- An unreadable draft is deleted, reported once (`unfinished_workout_unreadable`), and never throws.
 
 ## Decisions the spec leaves to the builder
 
-1. **The draft is written from START**, with `lastSetAt = startedAt`. A workout begun at 23:50 with its first set at 00:10 must hold its day too. RESUME is offered only when at least one set would be saved; a rebuilt app with a zero-set draft deletes it.
-2. **When it is written:** in the notifier's `state` setter, when any stored field changed by identity. The 1 s timer changes only `elapsedSeconds` and writes nothing. A change of typed values alone marks it dirty and the next timer tick writes it, so typing does not write per key.
-3. **`lastSetAt`** moves when `checkedSets` gains a key (LOG and the old per-set tick), never back on an undo.
-4. **RESUME keeps the clock honest:** `_workoutStartTime = now - draft.elapsedSeconds`, so closed hours do not count. A rebuilt session is PAUSED (no timer) until the workout screen opens.
-5. **The draft goes** in `cancelWorkout` and right after a successful `markCompleted`, BEFORE the bookkeeping, so its streak reckon is not held. A failed mark keeps the draft.
-6. **The hold covers the whole settle.** `StreakSettle.historyReady` is false while a day is held: the server then judges nothing and gives no Monday credit, and still refunds. The old device mode defers `refillIfNewWeek` and the persisting reckon the same way. The read-only walk skips the held day as it skips today.
-7. **The phase change is not held:** the new week's workout must show after midnight. Residual: a repeat-or-advance decision on the last Sunday may read that Sunday as not done.
-8. **RESUME labels** follow the session's day: a card for another day says START (its guard still asks). The new Home card shows for every unfinished workout with a set.
-9. The missed line names the day: "Yesterday's" when it was yesterday, else the weekday. It stays until dismissed.
+1. **The draft is written from START**, with `lastSetAt = startedAt`: a workout begun at 23:50 with its first set at 00:10 must hold its day. RESUME is offered only when at least one set would be saved; a cold start with a zero-set draft removes it, and that removal releases the hold.
+2. **When it is written:** in the notifier's `state` setter, when any stored field changed by identity. The 1 s timer changes only `elapsedSeconds` and writes nothing. A change of typed values alone marks it dirty and the next tick writes it.
+3. **`lastSetAt` lives in the session state** (`ActiveWorkoutData.lastSetAt`) and moves only when `checkedSets.length` grows: a removed or moved exercise re-keys sets and must not move it; an undo does not move it back. LOG, COMPLETE and running out all judge the state's own value, never the box.
+4. **RESUME keeps the clock honest:** `_workoutStartTime = nowWall() - elapsedSeconds`; START, the timer and RESUME all read `nowWall()`. A rebuilt session is PAUSED (no timer) until the workout screen opens. The chat snapshot is read again for exercises with no checked set, so what the coach logged meanwhile shows as done.
+5. **COMPLETE can be repeated without doubling.** Each set's `loggedAtMs` is fixed by the session, not by the tap: `sessionStartedAt + logSeconds + set index` (seconds; no recorded LOG second counts as 0). An app killed during a save comes back as an unfinished workout; the second COMPLETE matches the rows already written (same values, same times, `isDuplicateWithin`). No replay at cold start and no `saving` marker (round 2: that machinery caused five findings). Residual: killed inside the save and never reopened in time, some rows stay in history while the day is missed.
+6. **Who removes the draft:** `cancelWorkout` (CANCEL, DISCARD, BACK TO WORKOUTS), and a completion after its bookkeeping. Before that the day's row is already `completed`, so the bookkeeping's reckon is not held (8). A failed mark keeps the draft. "DISCARD & START FRESH" calls `cancelWorkout` first.
+7. **Who releases the hold: the store.** `remove()`, `sweep()` and a `write()` that replaces a draft of an earlier start day call `onHeldDayReleased` in a microtask whenever the draft that went had a start day before today, alive or not, completed or not. Refill, reckon and settle are idempotent, so an extra call costs nothing. With the switch on nothing is held, so nothing needs releasing.
+8. **A day already completed is not held** (the coach, Train's COMPLETE, another phone): `heldDay` is null when the start day's row is `completed`, and the walk skips a held day only when it is not completed. RESUME stays offered, as a live session does today; when it runs out there is no missed line.
+9. **The hold covers the whole settle.** `StreakSettle.historyReady` is false while a day is held: the server judges nothing and gives no Monday credit, and still refunds. The old device mode defers `refillIfNewWeek` and the persisting reckon the same way.
+10. **The phase change is not held:** the new week's workout must show after midnight. Residual: a repeat-or-advance decision on the last Sunday may read that Sunday as not done.
+11. **RESUME labels** follow the workout on the card: `isSessionOf(day)` compares the session's PLAN day with the card's day. A card for another day says START (its guard still asks). `inProgressDateOf` (the swapper's protection) is unchanged. The new Home card shows for every unfinished workout with a set.
+12. The missed line names the day: "Yesterday's" when it was yesterday, else the weekday. It stays until dismissed.
 
 ## Review Focus
 
+0. **App killed in the middle of COMPLETE:** RESUME comes back and the second COMPLETE doubles nothing. Task 4.
 1. **App killed between a LOG and the disk write:** the write starts in the LOG's own state change, not on a timer. Task 2.
 2. **Running out while the workout screen is open:** the session ends, nothing is saved, the missed line shows; not while a save runs. Task 5.
 3. **Another account signs in on the phone:** its Home shows no unfinished workout; the first account's draft is untouched unless sign-out wipes its box. Task 3.
@@ -48,73 +53,73 @@
 ### Task 1: The draft store and its rule
 
 **Files:**
-- Create: `lib/core/services/workout_draft_store.dart`
-- Test: `test/contracts/workout_draft_hold_behavioral_test.dart`
+- Create: `lib/core/services/unfinished_workout_store.dart`
+- Test: `test/contracts/unfinished_workout_hold_behavioral_test.dart`
 - Modify: `lib/core/services/telemetry/telemetry_event_kinds.dart`
 
 **Produces:**
 ```dart
-const Duration kWorkoutDraftWindow = Duration(hours: 3);
-bool workoutDraftLives({required DateTime startedAt, required DateTime lastSetAt, required DateTime now});
-class WorkoutDraftStore {
-  static const key = 'workout_draft', missedKey = 'workout_draft_missed', killSwitch = 'disable_workout_draft';
+const Duration kUnfinishedWorkoutWindow = Duration(hours: 3);
+bool unfinishedWorkoutLives({required DateTime startedAt, required DateTime lastSetAt, required DateTime now});
+class UnfinishedWorkoutStore {
+  static const key = 'unfinished_workout', missedKey = 'unfinished_workout_missed', killSwitch = 'disable_unfinished_workout';
   static bool get enabled;
   static void write(Map<String, dynamic> draft);   // owner open, else no-op; unawaited put
   static Map<String, dynamic>? read();             // readable AND alive, else null; no writes
   static String? heldDay();                        // draft's start day when it is before today and alive
   static DateTime? heldUntil();                    // lastSetAt + window, when held
-  static bool sweep();                             // deletes a dead or unreadable draft; with sets > 0 records missedKey; true when it removed one
+  static bool sweep();                             // deletes a dead or unreadable draft; true when it removed one. Records missedKey only with sets > 0 and the start day not completed
   static void remove();
   static String? missedDay(); static void clearMissed();
   static void Function()? onHeldDayReleased;       // set by DayRolloverObserver
 }
 ```
-Draft map: `{v: 1, started_at, last_set_at (UTC ISO), saveable_sets: int, session: Map}`.
+Draft map: `{v: 1, started_at, last_set_at (UTC ISO), saveable_sets: int, session: Map}`, stored as ONE JSON STRING, so the walks of the box that take every Map (the export, daily completion) never see it and a cold read has no `Map<dynamic, dynamic>`. Numbers are read as `num`. The missed marker is a String too.
 
-- [ ] Failing tests: lives at 23:15 → 00:05 last set 23:50; dead at exactly 3 h on another day; alive after 20 h on the same IST day; alive when `now` is before `lastSetAt`; `heldDay` null on the start day; `sweep` records the day only when `saveable_sets > 0`; malformed map, wrong `v`, missing dates → `read` null, `sweep` deletes, one event; kill switch → every read null.
+- [ ] Failing tests: lives at 23:15 → 00:05 last set 23:50; dead at exactly 3 h on another day; alive after 20 h on the same IST day; alive when `now` is before `lastSetAt`; `heldDay` null on the start day; `sweep` records the day only when `saveable_sets > 0`; a completed start day is not held and leaves no missed line; malformed map, wrong `v`, missing dates → `read` null, `sweep` deletes, one event; kill switch → every read null.
 - [ ] Run red, implement, run green, commit.
 
 ### Task 2: The session writes itself
 
 **Files:**
-- Create: `lib/features/train/services/workout_draft_codec.dart`: `Map<String, dynamic> encodeWorkoutSession(ActiveWorkoutData)`, `ActiveWorkoutData? decodeWorkoutSession(Map)`
-- Modify: `train_provider.dart` (`state` setter, timer tick, `cancelWorkout`, `_persistCompletionWrites`)
-- Test: `test/contracts/workout_draft_round_trip_behavioral_test.dart`
+- Create: `lib/features/train/services/unfinished_workout_codec.dart`: `Map<String, dynamic> encodeWorkoutSession(ActiveWorkoutData)`, `ActiveWorkoutData? decodeWorkoutSession(Map)`
+- Modify: `train_provider.dart` (`state` setter, timer tick, `lastSetAt`, `cancelWorkout`)
+- Test: `test/contracts/unfinished_workout_round_trip_behavioral_test.dart`
 
 Stored: `workoutDay` (every field), `exercises` (every field), `elapsedSeconds`, `checkedSets`, `setInputValues`, `warmUpSets`, `sessionDetrainingFactor`, `readinessLevel`, `suggestedInputs`, `reopenedExercises`, `loggedInChat`, `sessionId`, `sessionStartedAt`, `plannedSnapshot`, `readinessDrop`, `everythingLoggedOnce`, `logSeconds`. Not stored: `isComplete`, `isSaved`, `detectedPRs`, the superset picking mode, `lastBeforeSave`.
 
-- [ ] Failing tests: a session with every stored field set to a non-default value survives encode → JSON text → decode with every field equal; a source check that each `final` field of `ActiveWorkoutData`, `WorkoutDayData` and `ExerciseData` is named in the codec or in the not-stored list. Then through the real notifier and a real box: START, LOG, undo, swap, add, remove, move each change the stored draft; a timer tick alone does not; a typed value is stored after the next tick; nothing is written while a save runs, after it, or in review.
+- [ ] Failing tests: a session with every stored field set to a non-default value survives encode → put → box closed and REOPENED → decode with every field equal; a source check, comments stripped, that each `final` field of `ActiveWorkoutData`, `WorkoutDayData`, `ExerciseData`, `SetInputValues` and `ChatLoggedExercise` is named in the codec or in the not-stored list. Then through the real notifier and a real box: START, LOG, undo, swap, add, remove, move each change the stored draft; a timer tick alone does not; `lastSetAt` moves on LOG only, not on undo, remove or move; `exportedWorkoutRows` over the box has no draft; a typed value is stored after the next tick; nothing is written while a save runs, after it, or in review.
 - [ ] Run red, implement, run green, commit.
 
 ### Task 3: RESUME
 
 **Files:**
 - Modify: `train_provider.dart`: `build()` returns the session of a readable draft with sets; `void restoreDraft()` (only when no `workoutDay`); `void ensureRunning()`; `bool get isPaused`
-- Modify: `active_workout/screen.dart` `initState` (post-frame `restoreDraft()` then `ensureRunning()`), `app.dart:55` (`busy` false while paused), `day_rollover_service.dart` (`restoreDraft` in `_doRolloverWithRef`), `home_screen.dart` `initState`
-- Test: `test/contracts/workout_draft_resume_behavioral_test.dart`
+- Modify: `active_workout/screen.dart` `initState` (post-frame `restoreDraft()` then `ensureRunning()`), `app.dart:55` (`busy` false while paused; repoint the literal in `restore_health_writer_to_reader_test.dart:40`), `readiness_sheet.dart` (discard calls `cancelWorkout`), `warmup_cooldown_section.dart` (its ticks are keyed by the session's start day, passed in, not by today), `day_rollover_service.dart` `void checkUnfinishedWorkout(WidgetRef ref)`: `dropIfOver`, `sweep`, `restoreDraft`, arm the end timer; called first in `_doRolloverWithRef`, on every resume before the same-day return, and from Home's `initState` (the CONTINUE escape reaches Home without a rollover)
+- Test: `test/contracts/unfinished_workout_resume_behavioral_test.dart`
 
-- [ ] Failing tests: LOG 2 exercises, dispose the container, new container: same exercises, sets, values, `everythingLoggedOnce`; `isPaused`; `ensureRunning` after 40 minutes closed continues from the stored seconds; FINISH after RESUME writes the same `exlog_` rows as without the kill; a second account sees nothing; the workout route opened directly shows the session, not "No workout in progress"; `beginWorkoutWithReadiness` asks before replacing a rebuilt session.
+- [ ] Failing tests: LOG 2 exercises, dispose the container, close and reopen the box, new container: same exercises, sets, values, `everythingLoggedOnce`; `isPaused`; `ensureRunning` after 40 minutes closed continues from the stored seconds; FINISH after RESUME writes the same `exlog_` rows as without the kill; a second account sees nothing; the workout route opened directly shows the session, not "No workout in progress"; `beginWorkoutWithReadiness` asks before replacing a rebuilt session, and its discard releases a held day; a paused session is not `busy`; Friday's ticked warm-up is still ticked at 00:10 and Saturday's is not; an exercise the coach logged meanwhile shows as done.
 - [ ] Run red, implement, run green, commit.
 
 ### Task 4: The day it started
 
 **Files:**
-- Modify: `train_provider.dart`: the three `resolveSessionDate(... now: ...)` calls pass `state.sessionStartedAt ?? nowWall()` (START passes its own start), behind the switch; delete-draft after the mark
-- Modify: `resolveStreakWeekState`: new `bool countStartedWeek = false`; when true and `workoutDate` is in an earlier calendar week than today, count that week's Monday to Sunday by `getScheduleForDate`, `weekIsCurrent: true`, `weekStartDate` that Monday. `workout_completion_bookkeeping.dart` passes true only for `CompletionDoor.activeWorkout`, so a coach log for an old week still earns no credit
+- Modify: `train_provider.dart`: the three `resolveSessionDate(... now: ...)` calls pass `state.sessionStartedAt ?? nowWall()` (START passes its own start), behind the switch; `loggedAtMs` by decision 5; the draft removed after the bookkeeping
+- Modify: `resolveStreakWeekState`: new `bool countStartedWeek = false`; when true and `workoutDate` is in an earlier calendar week than `istDateOf(nowWall())`, count that week's Monday to Sunday by `getScheduleForDate`, `weekIsCurrent: true`, `weekStartDate` that Monday. `workout_completion_bookkeeping.dart` passes true only for `CompletionDoor.activeWorkout`, so a coach log for an old week still earns no credit
 - Test: `test/contracts/workout_start_day_behavioral_test.dart`; extend `session_date_and_home_start_behavioral_test.dart`
 
-- [ ] Failing tests, real notifier, test clock: Friday 23:15 → 00:20: `schedule_<Fri>` completed, `schedule_<Sat>` still planned, `wlog_<Fri>`, `exlog_<Fri>`; started 00:10 Saturday → Saturday; missed Tuesday trained Thursday → Thursday; Sunday 23:15 → Monday 00:20 completes the 5th of 5 → `current_streak_weeks` +1 once, streak row for Sunday's week; the same with a new phase starting that Monday; a coach door for last week adds nothing; switch off → finish day.
+- [ ] Failing tests, real notifier, test clock: Friday 23:15 → 00:20: `schedule_<Fri>` completed, `schedule_<Sat>` still planned, `wlog_<Fri>`, `exlog_<Fri>`; started 00:10 Saturday → Saturday; missed Tuesday trained Thursday → Thursday; Sunday 23:15 → Monday 00:20 completes the 5th of 5 → `current_streak_weeks` +1 once, streak row for Sunday's week; the same with a new phase starting that Monday; a coach door for last week adds nothing; switch off → finish day. Killed after the first of three exercises was saved (`debugBetweenExerciseSavesGate`), box reopened, RESUME and COMPLETE five minutes later: each set once, volume as without the kill; the same after a failed mark, in the same process and after a restart.
 - [ ] Run red, implement, run green, commit.
 
 ### Task 5: Streak, freeze and Monday's credit wait
 
 **Files:**
-- Modify: `workout_repository.dart` `_calculateStreak` (skip the held day before the fresh-miss test), `reckonStreakDecayAndPersist` (persist only when nothing is held); `streak_settle.dart` `historyReady`; `streak_progress_service.dart` `refillIfNewWeek` (defer after the server-mode branch)
-- Modify: `day_rollover_service.dart`: `sweep()` first in `_doRolloverWithRef`; a timer to `heldUntil()`; on resume the same check; `onHeldDayReleased` = refill, reckon, invalidate streak, freeze, today, calendar, plan
-- Modify: `train_provider.dart` `void dropIfOver()` (not while `isCompleting`)
-- Test: `workout_draft_hold_behavioral_test.dart`, plus one case in `test/sync/streak_settle_wire_test.dart` (`p_history_ready: false`, no candidates, while held)
+- Modify: `workout_repository.dart` `_calculateStreak` (skip the held day, when it is not completed, before the fresh-miss test), `reckonStreakDecayAndPersist` (persist only when nothing is held); `streak_settle.dart` `historyReady`; `streak_progress_service.dart` `refillIfNewWeek` (defer after the server-mode branch)
+- Modify: `day_rollover_service.dart`: the end timer of `checkUnfinishedWorkout` runs it again at `heldUntil()` and so re-arms when a LOG moved the end; `onHeldDayReleased` = refill, reckon, invalidate streak, freeze, today, calendar, plan
+- Modify: `train_provider.dart` `void dropIfOver()` (not while `isCompleting`); `logSets`, `toggleSet` and `completeWorkout` first call it and return after a drop, so a screen left open cannot save or revive a workout that ran out. It does nothing with the switch on, for a saved or complete state, or when `sessionStartedAt` or `lastSetAt` is null (seeded states). The empty workout screen shows the missed line when there is one, so the user knows why
+- Test: `unfinished_workout_hold_behavioral_test.dart`, plus one case in `test/sync/streak_settle_wire_test.dart` (`p_history_ready: false`, no candidates, while held)
 
-- [ ] Failing tests, in server mode and in the old mode, freeze stock 0 and 1: rollover at 00:00 with a Friday draft: no candidate, stock unchanged, streak unchanged; completed 00:20: streak +1, stock unchanged; discarded: Friday judged at once; run out: judged when the timer fires, session gone, missed line set, nothing in history; Sunday → Monday: no credit while held, then old week judged with the old stock BEFORE the credit; LOG at 00:30 moves the end to 03:30; a draft from today holds nothing.
+- [ ] Failing tests, in server mode and in the old mode, freeze stock 0 and 1: rollover at 00:00 with a Friday draft: no candidate, stock unchanged, streak unchanged; completed 00:20: streak +1, stock unchanged; discarded: Friday judged at once; run out: judged when the timer fires, session gone, missed line set, nothing in history; Sunday → Monday: no credit while held, then old week judged with the old stock BEFORE the credit; LOG at 00:30 moves the end to 03:30; screen left open from 00:30, FINISH tapped at 06:00 before any timer: nothing saved, session gone; started over with DISCARD & START FRESH on Monday 00:30: Sunday judged and Monday credited at once; day completed by the coach: not held, streak counts it; a draft from today holds nothing.
 - [ ] Run red, implement, run green, commit.
 
 ### Task 6: Home
@@ -131,6 +136,6 @@ Words: `Unfinished workout` / `{workout} · {n} sets logged` (1: `1 set logged`)
 
 ### Task 7: Records and checks
 
-- [ ] Diagnose-doc for the finish-day defect (recurrence of a3c8e2's area, its mirror), SoT registry entry `workout_draft` with its behavioral tests, `docs/naming_conventions.md` rows, `active-session.md` and `streak-rank-phase.md` rules, shifted registry line ranges.
-- [ ] Break each guard once (rule 21), on GitHub: window `<` → `<=`; hold without the credit; start day → finish day; week count off; draft removed after the bookkeeping; kill switch ignored; `lastSetAt` moved by typing; owner check removed; closed hours counted; label by any session.
+- [ ] Diagnose-doc for the finish-day defect (the mirror of a3c8e2), SoT registry entry `unfinished_workout` with its behavioral tests, `docs/naming_conventions.md` rows, `active-session.md` and `streak-rank-phase.md` rules, shifted registry line ranges.
+- [ ] Break each guard once (rule 21), on GitHub: window `<` → `<=`; hold without the credit; start day → finish day; week count off; draft kept after a completion; kill switch ignored; `lastSetAt` moved by typing; owner check removed; closed hours counted; label by any session; `lastSetAt` by key instead of count; completed day still held; release dropped from `remove`, `sweep` and `write`; `loggedAtMs` by the tap again.
 - [ ] `flutter analyze --no-fatal-infos`, gate loop, PR, `land_pr.sh --ci-only`, B-pass, plan-review record, then ask the founder to merge.

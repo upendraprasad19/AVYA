@@ -29,7 +29,8 @@ ticks off Saturday's Pull and leaves Push missed.
 
 ## Behaviour
 
-**The draft.** Exists from the first logged set. Holds what RESUME needs to rebuild the screen as it was: exercises
+**The draft.** Kept from START, so a workout begun at 11:50 pm with its first set at 12:10 am still counts for the day it
+started. Holds what RESUME needs to rebuild the screen as it was: exercises
 with swaps and additions, logged sets, typed values, start time, last-set time, the finish panel's state. One per
 account, on this phone only, in the account's own storage. It is never read as history.
 
@@ -63,7 +64,9 @@ They run when the workout is completed, discarded or runs out of time. Until the
 
 - The next time the app opens after a workout ran out, it says once: "Yesterday's workout wasn't completed, so it
   wasn't saved."
-- No logged set, no draft: there is nothing to resume.
+- No logged set: there is nothing to resume, and after the app was closed that workout is gone.
+- The phone closes the app while COMPLETE is saving: the workout is offered again, and COMPLETE counts each set once.
+- A day completed another way meanwhile (the coach, another phone) is done: no freeze, no missed line.
 
 ## Not included
 
