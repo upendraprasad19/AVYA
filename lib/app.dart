@@ -12,6 +12,7 @@ import 'core/services/deleted_account_watch.dart';
 import 'core/services/error_telemetry.dart';
 import 'core/services/imported_weigh_in.dart';
 import 'core/services/nutrition_write_service.dart';
+import 'core/services/open_day_recorder.dart';
 import 'core/services/rank_service.dart';
 import 'core/services/razorpay_service.dart';
 import 'core/services/restore_health.dart';
@@ -54,8 +55,10 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
       restoreAndHeal: restoreAndHealForRetry,
       busy: () => ref.read(activeWorkoutProvider).hasInProgressSession,
     );
-    _resumeListener = AppLifecycleListener(
-        onResume: () => unawaited(RestoreHealth.instance.onResumed()));
+    _resumeListener = AppLifecycleListener(onResume: () {
+      unawaited(RestoreHealth.instance.onResumed());
+      unawaited(OpenDayRecorder.instance.seen());
+    });
     RazorpayService.navigatorKey = AppRouter.navigatorKey;
     // OI-763: the account was deleted on another phone.
     DeletedAccountWatch.onGone = (uid) async {

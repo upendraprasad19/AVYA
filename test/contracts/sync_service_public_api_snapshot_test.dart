@@ -123,6 +123,8 @@ void main() {
         'pushWeightLogsForSyncDomain',
         'pushWorkoutLogsForSyncDomain',
         'pushWorkoutPlanForSyncDomain',
+        // 7d1a04: the owner-pinned token, for the open-day record.
+        'ownerBearerFor',
         'pushWorkoutTemplatesForSyncDomain',
         // Restore wrappers — one per domain.
         'restoreCoachInteractionsForSyncDomain',

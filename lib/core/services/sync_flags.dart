@@ -790,6 +790,18 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for the record of the days AVYA was opened (diagnose 7d1a04).
+  /// `configBox['disable_open_day_record'] = true` records and sends nothing.
+  /// With the box not open the record stays ON.
+  static bool get openDayRecordEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_open_day_record') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for the cloud copy of the session changes store (OI-718).
   /// `configBox['disable_session_changes_sync'] = true` stops its push and its
   /// restore; the store on the device is unaffected, and the restore stays owed

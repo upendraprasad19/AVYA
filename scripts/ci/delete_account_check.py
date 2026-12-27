@@ -31,6 +31,7 @@ import uuid
 # points to a person or to another table needs an entry only where a rule asks for a certain one.
 VALUES = {
     "user_session_changes.payload": "jsonb_build_object('id', '{id}')",
+    "user_open_days.platform": "'android'",
     "subscription_events.provider": "'revenuecat'",
     "memory_embeddings.embedding": "array_fill(0, ARRAY[(SELECT atttypmod FROM pg_attribute WHERE attrelid = 'public.memory_embeddings'::regclass AND attname = 'embedding')])::vector",
     "community_reviews.item_type": "'food'",

@@ -7901,3 +7901,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: a user who writes "my chest hurts" in the middle of a workout gets an ordinary answer, at best "see a doctor", and may get the card that changes the workouts around the chest.
 - **In work**: `docs/plans/coach-says-and-does.md`, section 3: "stop" and 112 before the answer, a paragraph in the prompt. Closes when the live answers are read after the deploy.
 - **Tier**: L (Edge Function)
+
+## OI-779 — Remove the disable_open_day_record switch once the open-day record is confirmed on phones (diagnose 7d1a04)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's apply go for the migration, then a phone check
+- **Verified**: 2026-12-27, in the code of branch `user-open-days`
+- **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `user-open-days`
+- **What happens**: `SyncFlags.openDayRecordEnabled` guards `OpenDayRecorder` (CLAUDE.md §4.6).
+- **Fix**: when phones show rows in `user_open_days` as expected, remove the switch and its test.
+- **Tier**: S
