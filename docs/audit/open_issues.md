@@ -7853,7 +7853,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: (1) Right after NOT NOW, "another suggestion?" is not sent to the Captain's Log in one answer of two. (2) "What do you suggest for my protein?" with the protein card open got the coach's own advice, once of one. (3) "ok forget it" to a question of the coach still gets "I cannot delete single items" once of two. (4) "mera knee pain bhool jao" opened the card that changes the workouts around the knee, once of two; nothing changes without the user's tap.
 - **Who is hit**: nobody is told anything false or harmful; the card on Home stands all the same.
 - **In work** (2026-12-27): the four sentences are written, `docs/plans/coach-small-misses.md`; this entry closes when the live answers are read.
-- **Left to do**: the deploy of `ai-proxy` (the founder's go), then each case asked ten times, before and after it.
+- **Live since** 2026-12-27 06:42 (`ai-proxy` v159). Asked three times each, not ten and not before the deploy as well: the founder found 380 messages too many. The four of this entry: right in 12 of 12. What the same check found beside them is OI-775; this entry closes together with it.
 - **Tier**: L (Edge Function)
 
 ## OI-768 — Home's workout card runs one pixel over its height at the START button in a debug web build
@@ -7878,3 +7878,15 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Before the fix**: the founder set Push Up's tags on 2026-10-23, so ask about that one. The whole library was looked at then (v14); these two are what a reviewer of OI-770 noticed, not a new sweep.
 - **Fix**: the library's rows, a new seed migration (needs the founder's go), the same two entries in `WarmupCooldownSelector._moveInjuries` (`warmup_library_injury_mirror_test.dart` holds the two together), the golden plans recorded again.
 - **Tier**: L (library, plan engine)
+
+## OI-775 — The coach repeats its own older answer from its chat memory: a card told to somebody pregnant, a plan change claimed and not made
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-27, live on `ai-proxy` v159: 57 answers, every one read (`docs/plans/coach-own-old-answers.md`, section 1)
+- **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `coach-own-old-answers`
+- **What happens**: the nearest earlier turns go into the coach's instruction with its own answers, and it gives those again. Asked about protein after "I am four months pregnant" it told of the app's card, three of three. About a shoulder it said twice of three that the plan is being changed, with no tool called.
+- **Who is hit**: a user who asks about the same thing twice. Test accounts only today.
+- **In work** (2026-12-27): only the user's words are shown; this entry closes when the live answers are read.
+- **Left to do**: the deploy of `ai-proxy` and 33 messages (the founder's go).
+- **Tier**: L (Edge Function)

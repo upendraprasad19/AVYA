@@ -2621,3 +2621,10 @@ added, false of the flip being performed.
 - **Root-cause shape:** the replacement is built as "the old row with another name". Each field was written for the old exercise; each repair so far mended the one field that was reported and left the next.
 - **Fix pattern:** list EVERY field of the replacement and say for each where it comes from: the plan (the number of sets), the new thing (type, reps, rest, id), or the slot (superset, planned slot). One function for all doors that replace.
 - **Test:** pairs across every kind in both directions, all fields asserted, not only the reported one: `test/contracts/swap_brings_its_own_numbers_behavioral_test.dart`.
+
+### 2.214 A model that is shown its own older answer gives it again, whatever has changed since (NEW 2026-12-27, OI-775, diagnose `89e186`, plan `docs/plans/coach-own-old-answers.md`)
+
+- **Telltale:** an answer word for word like an earlier one; an action claimed ("Queued") with no tool called; an answer to the question before.
+- **Root-cause shape:** a memory or a history puts the model's own output back into its instruction. The rules against it stand in the same instruction and lose.
+- **Fix pattern:** do not show it. Keep the user's words, drop the model's. A sentence "do not repeat yourself" is one more rule to pass over.
+- **Test:** what reaches the instruction, by content: `supabase/functions/_shared/memory_retrieval.test.ts`; the model itself live, the same question before and after the fact that changes the answer.
