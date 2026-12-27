@@ -29,6 +29,7 @@ import 'singleton_lifecycle_registry.dart';
 import 'streak_progress_service.dart';
 import 'sync_service.dart';
 import 'template_service.dart' show LoggingTypeResolver;
+import 'unfinished_workout_store.dart';
 import 'workout_read_service.dart';
 import 'workout_write_service.dart';
 import 'write_result.dart';
@@ -391,6 +392,8 @@ class SwapService {
     if (anchor != null && date.compareTo(anchor) < 0) {
       return DaySwapRefusal.past;
     }
+    // Its workout can still be finished: not missed, and not free to move.
+    if (date == UnfinishedWorkoutStore.heldDay()) return DaySwapRefusal.started;
     return DaySwapRules.rescueLockOf(
       date: date,
       row: row,

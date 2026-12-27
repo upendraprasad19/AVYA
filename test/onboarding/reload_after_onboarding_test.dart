@@ -19,9 +19,9 @@ void main() {
     // after ten seconds.
     final landed = RegExp(
             r"await _syncOnboardingToSupabase\(profile\);\s+"
-            r"await MigratedKey\.delete\('pending_onboarding_sync'\);\s+"
+            r"await _clearPendingSync\(owner\);\s+"
             r"(debugPrint\('\[Onboarding\] Retry succeeded'\);\s+)?"
-            r'_firstReload\(owner\);')
+            r'unawaited\(_sendPlanThenReload\(owner\)\);')
         .allMatches(src);
     expect(landed, hasLength(2));
     expect('_syncOnboardingToSupabase(profile)'.allMatches(src), hasLength(2),
@@ -31,6 +31,22 @@ void main() {
         '      await _syncOnboardingToSupabase(profile);'));
     expect(src, contains('if (SupabaseService.instance.client.auth.currentUser?.id != owner) return;\n'
         '          await _syncOnboardingToSupabase(profile);'));
+    // The plan is sent first, and the reload runs whatever the send did.
+    expect(
+        src,
+        contains('  static Future<void> _sendPlanThenReload(String? owner) async {\n'
+            '    try {\n'
+            '      if (owner != null) {\n'
+            '        await SyncService.instance\n'
+            '            .sendPlanIfCloudHasNone(owner)\n'
+            '            .timeout(planSendTimeout);\n'
+            '      }\n'
+            '    } catch (e, st) {\n'
+            '      unawaited(ErrorTelemetry.recordNonFatal(e, st,\n'
+            "          reason: 'onboarding_plan_send'));\n"
+            '    }\n'
+            '    _firstReload(owner);\n'
+            '  }\n'));
     expect(
         src,
         contains('  static void _firstReload(String? owner) {\n'

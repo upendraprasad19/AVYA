@@ -890,6 +890,8 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
   /// reflects what the user is actively doing. Called after every set log.
   /// Uses the values from the set at [setIdx] as the most-recently-touched set.
   void _persistActiveState(int setIdx) {
+    // The tap ended a workout that had run out: nothing is active.
+    if (ref.read(activeWorkoutProvider).exercises.isEmpty) return;
     final numSets = _numSets;
     // Count completed sets (warm-up sets excluded by the provider's
     // completedSets getter, but here we capture the raw toggle state for

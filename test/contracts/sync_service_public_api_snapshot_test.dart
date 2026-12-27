@@ -123,6 +123,8 @@ void main() {
         'pushWeightLogsForSyncDomain',
         'pushWorkoutLogsForSyncDomain',
         'pushWorkoutPlanForSyncDomain',
+        // 9b4e27: a new account's plan, at the end of onboarding and at launch.
+        'sendPlanIfCloudHasNone',
         // 7d1a04: the owner-pinned token, for the open-day record.
         'ownerBearerFor',
         'pushWorkoutTemplatesForSyncDomain',

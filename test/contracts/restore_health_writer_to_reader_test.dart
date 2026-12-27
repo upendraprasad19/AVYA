@@ -37,7 +37,10 @@ void main() {
     expect(code, contains('RestoreHealth.instance.bind('));
     expect(code, contains('probe: SyncService.instance.probeBackendReachable'));
     expect(code, contains('restoreAndHeal: restoreAndHealForRetry'));
-    expect(code, contains('busy: () => ref.read(activeWorkoutProvider).hasInProgressSession,'));
+    expect(
+        code.replaceAll(RegExp(r'\s+'), ' '),
+        contains('busy: () => ref.read(activeWorkoutProvider).hasInProgressSession && '
+            '!ref.read(activeWorkoutProvider.notifier).isPaused,'));
     expect(
         code,
         matches(RegExp(r'AppLifecycleListener\(onResume: \(\) \{\s*'

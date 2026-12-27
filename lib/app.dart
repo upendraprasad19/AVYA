@@ -53,7 +53,10 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     RestoreHealth.instance.bind(
       probe: SyncService.instance.probeBackendReachable,
       restoreAndHeal: restoreAndHealForRetry,
-      busy: () => ref.read(activeWorkoutProvider).hasInProgressSession,
+      // A stored workout nobody has gone back to yet is not in the way.
+      busy: () =>
+          ref.read(activeWorkoutProvider).hasInProgressSession &&
+          !ref.read(activeWorkoutProvider.notifier).isPaused,
     );
     _resumeListener = AppLifecycleListener(onResume: () {
       unawaited(RestoreHealth.instance.onResumed());

@@ -171,7 +171,10 @@ extension _WeekRows on _TrainScreenState {
     // Determine if this day is in the past
     final now = DateTime.now();
     final todayDate = DateTime(now.year, now.month, now.day);
-    final isPast = day.date != null && day.date!.isBefore(todayDate);
+    // A day whose workout can still be finished is not missed yet.
+    final isPast = day.date != null &&
+        day.date!.isBefore(todayDate) &&
+        istDateStr(day.date!) != UnfinishedWorkoutStore.heldDay();
 
     // Coach workout parity 1b: DONE before REST everywhere in the row. A
     // counted rest-type row (a template finished on a rest day, a synthesised

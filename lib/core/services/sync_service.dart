@@ -1591,6 +1591,10 @@ class SyncService {
       // once per launch until it sticks.
       await _replayPendingOnboardingSync(userId);
 
+      // 9b4e27: a plan the cloud never got goes now, whatever the sweep below
+      // does. Unawaited: it must not hold back the launch.
+      unawaited(sendPlanIfCloudHasNone(userId));
+
       // Pull recent cross-channel logs (cloud → Hive, last 24h).
       await pullRecentCrossChannelLogs();
 

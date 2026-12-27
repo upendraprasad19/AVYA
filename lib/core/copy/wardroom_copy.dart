@@ -138,6 +138,19 @@ class WardroomCopy {
   /// Sticky bottom log-set CTA.
   static const activeLogSetCta = 'LOG SET ✓';
 
+  // The unfinished workout on Home (founder 2026-12-27;
+  // docs/superpowers/specs/2026-12-27-workout-draft-resume-design.md).
+  static const unfinishedTitle = 'UNFINISHED WORKOUT';
+  static const unfinishedLineTemplate = '{workout} · {sets} logged';
+  static const unfinishedResume = 'RESUME';
+  static const unfinishedDiscard = 'DISCARD';
+  static const unfinishedKeep = 'KEEP';
+  static const unfinishedDiscardTitle = 'Discard this workout?';
+  static const unfinishedDiscardBody = 'Your logged sets will be lost.';
+  static const missedWorkoutTitle = 'WORKOUT MISSED';
+  static const missedWorkoutTemplate =
+      "{day}'s workout wasn't completed, so it wasn't saved.";
+
   // One LOG per exercise (flag `enable_log_exercise_button`, founder-approved
   // copy 2026-10-18; docs/plans/active-workout-log-exercise.md §5).
   /// LOG button, plural — `{n}` = unchecked working sets.
