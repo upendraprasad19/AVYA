@@ -313,7 +313,11 @@ void main() {
               of: inPanel(_complete), matching: find.byType(InkWell)))
           .onTap!;
       h.notifier.unlogSets(1, {0, 1, 2}, exerciseName: 'Row');
-      onTap();
+      // In the real zone: if it did save, that writes to disk.
+      await tester.runAsync(() async {
+        onTap();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
       await tester.pump();
       expect(h.state.isComplete, isFalse);
       expect(h.notifier.isCompleting, isFalse);

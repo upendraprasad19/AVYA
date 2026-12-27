@@ -52,14 +52,12 @@ void main() {
   Future<void> manual(int days, double kg) => box.healthBox.put(key(days), row(days, kg));
   Future<void> import(int days, double kg) => ImportedWeighIns.instance.take((kg: kg, measuredAt: ago(days)));
 
-  /// Waits until [n] readings were stored: that is real disk work, and a fixed
-  /// number of event turns was too few on a busy CI machine (PR 703).
-  Future<void> storedReadings(int n) async {
-    final end = DateTime.now().add(const Duration(seconds: 20));
-    while (stored.length < n) {
-      if (DateTime.now().isAfter(end)) fail('stored ${stored.length} of $n readings');
-      await Future<void>.delayed(const Duration(milliseconds: 5));
+  /// The import's last write, which nothing here can await: a fixed number of turns is too few on a slow disk.
+  Future<void> profileHolds(double kg) async {
+    for (var i = 0; i < 500 && profileNow()['current_weight_kg'] != kg; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
     }
+    expect(profileNow()['current_weight_kg'], kg);
   }
 
   setUp(() async {
@@ -141,7 +139,7 @@ void main() {
     await import(1, 78.4);
     sync.debugSetRestoreSettledUserIdForTest(kTestUserId);
     sync.restoreCompletedTick.value++;
-    await storedReadings(1);
+    await profileHolds(78.4);
     expect(weighIns(), [key(1)]);
   });
 
@@ -196,8 +194,7 @@ void main() {
     expect(weighIns(), [key(2)]);
     sync.debugSetRestoreSettledUserIdForTest(kTestUserId);
     sync.restoreCompletedTick.value++;
-    await storedReadings(1);
-    expect(profileNow()['current_weight_kg'], 78.0);
+    await profileHolds(78.0);
   });
 
   test('a restore that lost the weigh-ins stores nothing; one without a network does when they came back lately', () async {
@@ -213,7 +210,7 @@ void main() {
     await pumpEventQueue();
     sync.debugSetRestoreEndedUserIdForTest(kTestUserId);
     sync.restoreGaveUpTick.value++;
-    await storedReadings(1);
+    await profileHolds(78.0);
     expect(weighIns(), [key(1)]);
   });
 
