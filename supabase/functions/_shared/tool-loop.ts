@@ -77,7 +77,7 @@ import {
   refundableFailure,
 } from "./gemini.ts";
 import { type AttemptStatusLike, reportGeminiExhaustion } from "./gemini_failure_alert.ts";
-import { claimsPlanChange, LOG_CARDS, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE } from "./plan_change_claim.ts";
+import { claimsPlanChange, hasLogTag, LOG_CARDS, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE, planToolNamed, withoutClaims } from "./plan_change_claim.ts";
 import { timeLeftMs, TURN_DEADLINE_ALERT_SOURCE, withinTime } from "./chat_turn_limit.ts";
 import {
   AUTO_RUN_INTENT_TYPES,
@@ -192,8 +192,9 @@ export interface ToolLoopOptions {
    */
   forceFirstTool?: string | null;
   /**
-   * OI-767: an answer that says the plan is changed, with no tool called, goes back to the model once; what
-   * still says so gets a line that nothing has changed (`plan_change_claim.ts`). Absent = off, as before.
+   * OI-767: an answer that says the plan is changed, with no tool called, goes back to the model once, and once more
+   * when it wrote the tool's name instead of calling it: then that call is forced. What still says so loses those
+   * sentences and gets a line that nothing has changed (`plan_change_claim.ts`). Absent = off, as before.
    */
   planClaimCheck?: boolean;
   /** OI-777: this turn offers the model no tool at all, so no card and no log can come of it. Absent = all, as before. */
@@ -407,10 +408,16 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
     ? opts.forceFirstTool
     : undefined;
 
+  /** OI-767: the plan tool the model named in its last answer instead of calling it. */
+  let forcedNext: string | undefined;
+  let namedAsked = false;
+
   for (let round = 0; round < maxRounds; round++) {
     roundsExecuted = round + 1;
 
     let resp: GeminiToolsResult;
+    const forcedNow = round === 0 ? forcedFirst : forcedNext;
+    forcedNext = undefined;
     try {
       resp = await geminiChatWithTools({
         model: opts.model,
@@ -423,7 +430,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
         // 1024 default → 2048 at the call site (coach is the only caller).
         maxTokens: 2048,
         requestId: opts.ctx.requestId,
-        forcedFunction: round === 0 ? forcedFirst : undefined,
+        forcedFunction: forcedNow,
         deadlineAtMs: opts.deadlineAtMs,
       });
       if (round === 0 && forcedFirst !== undefined) {
@@ -508,12 +515,16 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
 
     // No tool calls → terminal response. We're done.
     if (resp.functionCalls.length === 0) {
-      if (
-        opts.planClaimCheck === true && unbacked === null && round < maxRounds - 1 &&
-        intents.length === 0 && !tileRequested && claimsPlanChange(resp.text)
-      ) {
-        console.log(`[tool-loop] plan_change_claimed_without_a_tool request_id=${opts.ctx.requestId}`);
+      // A log's tag in the answer would be lost with it: that one is put right after the loop.
+      const claims: boolean = opts.planClaimCheck === true && round < maxRounds - 1 && intents.length === 0 && !tileRequested &&
+        !hasLogTag(resp.text) && claimsPlanChange(resp.text);
+      const written: string | null = claims ? planToolNamed(resp.text) : null;
+      const named: string | undefined = !namedAsked && written !== null && visibleTools.some((t) => t.name === written) ? written : undefined;
+      if (claims && (unbacked === null || named !== undefined)) {
+        console.log(`[tool-loop] plan_change_claimed_without_a_tool named=${named ?? "none"} request_id=${opts.ctx.requestId}`);
         unbacked = resp.text;
+        forcedNext = named;
+        namedAsked ||= named !== undefined;
         messages.push({ role: "model", parts: resp.parts });
         messages.push({ role: "user", parts: [{ text: NO_TOOL_WAS_CALLED }] });
         continue;
@@ -857,10 +868,11 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
     finalText = finalText || (unbacked ?? "");
     if (claimsPlanChange(finalText)) {
       const canHelp = visibleTools.some((t) => t.name === "modifyWorkoutForInjury");
-      finalText = `${finalText.trim()}\n\n${canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE}`;
+      const line = hasLogTag(finalText) ? NOTHING_ELSE_LINE : canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE;
+      finalText = `${withoutClaims(finalText)}\n\n${line}`.trim();
     }
   } else if (opts.planClaimCheck === true && intents.length > 0 && intents.every((i) => LOG_CARDS.has(i.type)) && claimsPlanChange(finalText, true)) {
-    finalText = `${finalText.trim()}\n\n${NOTHING_ELSE_LINE}`;
+    finalText = `${withoutClaims(finalText, true)}\n\n${NOTHING_ELSE_LINE}`.trim();
   }
 
   // Loop exhausted without a terminal text response.

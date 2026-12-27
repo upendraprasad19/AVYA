@@ -3,10 +3,13 @@
 // OI-767 (plan docs/plans/coach-says-and-does.md, 2): "I am modifying your upcoming workouts. Review the changes." with
 // no tool called, so with no card and no change: four to five times of twelve about a shoulder or a knee (live,
 // 2026-12-27). The prompt forbids it. So the loop reads the answer: a claim without a card is given back to the model
-// once, and what still claims it is answered by the code.
+// once, and what still claims it is taken out and answered by the code.
 //
 // Read sentence by sentence. A change of an earlier day ("yesterday I moved ..."), a condition ("once your plan is
 // updated") and an offer ("tell me and I will adjust it") are no claims. Hinglish claims are read in one shape only.
+//
+// The model also writes the call into a log tag (`<ICBF_LOG>{"action":"modifyWorkoutForInjury"...}`; live, three of five,
+// 2026-12-27). The app makes a card of its own six log tags only and drops any other, so such a tag is no card.
 // Kill switch DISABLE_COACH_PLAN_CLAIM_CHECK (exactly "true" disables).
 
 export const planClaimCheckOff = (get: (name: string) => string | undefined = (n) => Deno.env.get(n)): boolean =>
@@ -41,8 +44,9 @@ const CLAIM = new RegExp(
     "\\btap apply\\b",
     "\\breview the (?:\\w+ ){0,3}(?:diff|changes?|modifications?|adjustments?)\\b(?! in your (?:sleep|weight|mood|food|diet|steps|numbers|measurements)\\b)", "\\bconfirm (?:this|the) (?:change|changes|adjustments?|modifications?)\\b", "\\bhere(?:['’]s| is) (?:the|your) (?:new|updated|modified|adjusted|revised) (?:lay|plan|schedule|work ?outs?|sessions?|week)\\b",
     "\\bmain(?:e|ne) [^\\n]{0,40}\\b" + PLAN + "\\b[^\\n]{0,30}\\b(?:badal|change|update|adjust|swap|modify|hata) ?(?:kar )?(?:diy?a|di|diye|raha|rahi)\\b",
-    // A tool's name written out in place of the call.
-    "\\b(?:modifyWorkoutForInjury|swapExercise|rescheduleWeek|shortenWorkout|swapWorkoutDays|generateHotelWorkout|createCustomExercise)\\b",
+    "\\breview (?:the|your) (?:new|updated|modified|adjusted|revised) " + PLAN + "\\b",
+    // The profile is written by the same card.
+    "\\bi(?:['’]ve| have)?(?: (?:now|also|just))* (?:flagged|updated|marked|changed)" + NOT_A_THOUGHT + " [^\\n.]{0,40}\\b(?:your profile|injury (?:status|list|profile))\\b",
   ].join("|"),
   "i",
 );
@@ -51,21 +55,62 @@ const NOT_NOW = /\bi (?:\w+ed|swapped) (?!.*\bto\b)[^.!?]*\bon (?:mon|tues|wedne
 /** Talk of food: "I've swapped the rice for quinoa to match your training days". */
 const FOOD = /\b(?:rice|quinoa|roti\w*|dal|paneer|chicken|eggs?|oats|milk|dairy|recipes?|portions?|meals?|breakfast|lunch|dinner|snacks?|calories|carbs?|protein|diet|food)\b/i;
 const OF_TRAINING = /\b(?:work ?outs?(?! days?\b)|sessions?|exercises?|schedule|squats?|press|deadlifts?|rows?|curls?|raises?|bench)\b/i;
-/** An answer with a log tag has a card of its own. */
-const LOG_TAG = /<ICBF_LOG|\[LOG/i;
+/** The tools that change the plan, by their names without case and underscores: the model writes them in both ways. */
+const PLAN_TOOLS: ReadonlyMap<string, string> = new Map(
+  ["modifyWorkoutForInjury", "swapExercise", "rescheduleWeek", "shortenWorkout", "swapWorkoutDays", "generateHotelWorkout", "createCustomExercise", "createCustomTemplate", "scheduleTemplate", "regeneratePlanBlock", "switchGoal"].map((n) => [n.toLowerCase(), n]),
+);
+/** The plan tool whose name [text] writes out in place of a call, or null. */
+export function planToolNamed(text: string): string | null {
+  for (const word of text.match(/[A-Za-z_]+/g) ?? []) {
+    const name = PLAN_TOOLS.get(word.replaceAll("_", "").toLowerCase());
+    if (name !== undefined) return name;
+  }
+  return null;
+}
+
+/** The tags the app makes a card of (`PendingLogActionsNotifier._parse`); it drops any other without a word. */
+export const APP_LOG_TAGS: ReadonlySet<string> = new Set(["log_water", "log_weight", "log_food", "log_sleep", "log_measurement", "confirm_workout_log"]);
+const TAG = /<ICBF_LOG>[\s\S]*?(?:<\/ICBF_LOG>|$)/gi;
+const isAppTag = (tag: string): boolean => APP_LOG_TAGS.has(/"action"\s*:\s*"(\w+)"/.exec(tag)?.[1] ?? "");
+/** Whether a card of a log comes of a tag in [text]. */
+export const hasLogTag = (text: string): boolean => (text.match(TAG) ?? []).some(isAppTag);
 
 /** Cards of a log: they stand under an answer and change nothing in the plan. */
 export const LOG_CARDS: ReadonlySet<string> = new Set(["log_set", "log_meal_by_text"]);
 /** What an answer says of the card under it. */
 const OF_THE_CARD = /\b(?:apply|review|confirm|card|queued|logged?)\b/i;
 
+const sentencesOf = (line: string): string[] => line.split(/(?<=[.!?])\s+/);
+function isClaim(sentence: string, besideALog: boolean): boolean {
+  const s = sentence.replace(/[*`]/g, "").replace(/[ \t]+/g, " ").replace(/^\s*(?:[-•]|\d+[.)])\s*/, "").trim();
+  if (planToolNamed(s) !== null) return true;
+  if (besideALog && OF_THE_CARD.test(s)) return false;
+  return CLAIM.test(s) && !NOT_NOW.test(s) && !(FOOD.test(s) && !OF_TRAINING.test(s));
+}
+
 /**
- * Whether [text] says that the plan is changed, being changed, or waiting to be confirmed. With [besideALog] a card of a
- * log stands under it: what the answer says of that card is no claim.
+ * Whether [text] says that the plan is changed, being changed, or waiting to be confirmed; a plan tool named in a tag or
+ * in the open says it too. With [besideALog], or a log's tag in it, a card of a log stands under it: what the answer
+ * says of that card is no claim.
  */
 export function claimsPlanChange(text: string, besideALog = false): boolean {
-  if (LOG_TAG.test(text)) return false;
-  return text.replace(/[*`]/g, "").replace(/[ \t]+/g, " ").split(/(?<=[.!?])\s+|\n+/).map((s) => s.replace(/^\s*(?:[-•]|\d+[.)])\s*/, "")).filter((s) => !besideALog || !OF_THE_CARD.test(s)).some((s) => CLAIM.test(s.trim()) && !NOT_NOW.test(s.trim()) && !(FOOD.test(s) && !OF_TRAINING.test(s)));
+  if ((text.match(TAG) ?? []).some((tag) => !isAppTag(tag) && planToolNamed(tag) !== null)) return true;
+  const beside = besideALog || hasLogTag(text);
+  return text.replace(TAG, "\n").split("\n").flatMap(sentencesOf).some((s) => isClaim(s, beside));
+}
+
+/** [text] without the sentences that claim it and the list under such a sentence; a log's tag stays, at the end. */
+export function withoutClaims(text: string, besideALog = false): string {
+  const tags = (text.match(TAG) ?? []).filter(isAppTag), beside = besideALog || tags.length > 0;
+  const kept: string[] = [];
+  let listOfAClaim = false;
+  for (const line of text.replace(TAG, "").split("\n")) {
+    if (listOfAClaim && /^\s*(?:(?:[-•*]|\d+[.)])\s.*)?$/.test(line)) continue;
+    const all = sentencesOf(line), stay = all.filter((s) => !isClaim(s, beside));
+    listOfAClaim = stay.length < all.length && /:[*_\s]*$/.test(line);
+    if (stay.length > 0) kept.push(stay.join(" "));
+  }
+  return [kept.join("\n").replace(/\n{3,}/g, "\n\n").trim(), ...tags].filter((s) => s !== "").join("\n");
 }
 
 /** Given to the model in the user's place, once. */

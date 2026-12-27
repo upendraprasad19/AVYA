@@ -48,12 +48,21 @@ void main() {
     expect(count(proxy, r'suggest_meal_forced=${firstTool !== null}'), 1);
   });
 
-  test('the loop forces round 0 only, and only a tool it offers', () {
+  test('the asked tool is forced on round 0 only, and only a tool it offers; later only the one the model named itself', () {
     expect(
-      count(loop, 'forcedFunction: round === 0 ? forcedFirst : undefined,'),
+      count(loop, 'const forcedNow = round === 0 ? forcedFirst : forcedNext;'),
       1,
     );
+    expect(count(loop, 'forcedNext = undefined;'), 1);
+    expect(count(loop, 'forcedFunction: forcedNow,'), 1);
     expect(count(loop, 'forcedFunction:'), 1);
+    // OI-767 (diagnose 5e81c4): set in one place, from `planToolNamed` and the tools of this request.
+    expect(count(loop, 'forcedNext = '), 2);
+    expect(count(loop, 'forcedNext = named;'), 1);
+    expect(
+      loop,
+      contains('visibleTools.some((t) => t.name === written) ? written : undefined;'),
+    );
     expect(
       loop,
       contains('visibleTools.some((t) => t.name === opts.forceFirstTool)'),

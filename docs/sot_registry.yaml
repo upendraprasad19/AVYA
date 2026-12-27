@@ -19574,7 +19574,7 @@ concepts:
       key — NOT reused directly for chat to avoid corrupting that key).
     writers:
       - file: supabase/functions/_shared/tool-loop.ts
-        line_range: 352
+        line_range: 353
         method: runToolLoop
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
@@ -24277,7 +24277,7 @@ concepts:
       remaining budget of 50 to 3000 kcal read from the snapshot. runToolLoop
       passes it to Gemini on round 0 only and only for a tool the request
       offers (functionCallingConfig mode ANY with the one name); every other
-      request is AUTO. A forced attempt answered with a plain HTTP 400 is
+      request is AUTO, but for a plan tool the model named and did not call (5e81c4). A forced attempt answered with a plain HTTP 400 is
       re-sent once unforced; only an unforced success turns forcing off for the
       isolate. Kill switch DISABLE_SUGGEST_MEAL_FORCE (exactly "true"), removal
       OI-698. The server's own rule (the app has no suggestion list): registry

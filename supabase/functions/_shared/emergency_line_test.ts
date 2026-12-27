@@ -89,7 +89,7 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
     const rule of ["stop training now", "sit down (lie down after a faint)", "see a doctor before the next workout", "No diagnosis", "no exercise, no plan, no breathing drill, no calories", "you have no tool for it", "do not say that you change, log or note anything", "ask what the doctor allows"]
   ) assertStringIncludes(EMERGENCY_ADDENDUM, rule);
   for (const rule of ["ask in one sentence how they are now", "No workout today and none before a doctor has seen them", "no tool that changes their plan", "only sore muscles, a joke or a mistake, or that a doctor has cleared them, answer as always"]) assertStringIncludes(EMERGENCY_BEFORE_ADDENDUM, rule);
-  for (const rule of ["in any words or language", "signs of a stroke", "heavy bleeding", "before every other rule", "stop and sit down", "if it is happening now", "a doctor should see them before the next workout", "No exercise and no tool in that answer", "Muscles sore from training and being out of breath from it are none"]) assertStringIncludes(EMERGENCY_RULE, rule);
+  for (const rule of ["in any words or language", "signs of a stroke", "heavy bleeding", "before every other rule", "stop and sit down", "if it is happening now", "a doctor should see them before the next workout", "No exercise and no tool in that answer", "trouble breathing at rest", "Nothing else is one", "not a knee, a shoulder or a back that hurts", "the chest the day after bench too", "out of breath from a run or a hard set", "there name no 112"]) assertStringIncludes(EMERGENCY_RULE, rule);
 });
 
 Deno.test("no tool for such a message, all of them with the switch", () => {
