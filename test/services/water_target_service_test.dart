@@ -17,10 +17,14 @@ int _of(num? kg, Object? gender, [String? job]) =>
       'days_per_week': 6,
     });
 
+int _day(int rest, bool? training, {int? own, int moreMl = 0}) => waterOn(
+    (restMl: rest, ownMl: own, stepsFrom: 10000), training,
+    moreMl: moreMl);
+
 void main() {
   test("the founder's table: 75 kg, rest and training day", () {
     int day(String gender, String job, bool training) =>
-        waterOn((restMl: _of(75, gender, job), ownMl: null), training);
+        _day(_of(75, gender, job), training);
     final table = {
       for (final job in ['desk_job', 'lightly_active', 'very_active_job'])
         job: [
@@ -82,17 +86,49 @@ void main() {
         reason: '70 kg without a weight');
   });
 
-  test('the highest number of the rule is under the ceiling of 5 L', () {
-    final most = waterOn(
-        (restMl: _of(200, 'male', 'very_active_job'), ownMl: null), true);
-    expect(most, 4900);
-    expect(most, lessThan(WaterTargetService.ceilingMl));
+  test('the rule never goes above the ceiling of 5 L', () {
+    final rest = _of(200, 'male', 'very_active_job');
+    expect(_day(rest, true), 4900);
+    expect(_day(rest, true, moreMl: 300), 5000, reason: 'held at the ceiling');
+    expect(_day(rest, false, moreMl: 500), 4900);
+  });
+
+  test('every part is whole hundreds: the litres read are the litres needed', () {
+    for (var kg = 40; kg <= 120; kg++) {
+      for (final job in [null, 'lightly_active', 'very_active_job']) {
+        for (final training in [true, false]) {
+          for (final more in [0, 300, 500]) {
+            final ml = _day(_of(kg, 'male', job), training, moreMl: more);
+            expect(double.parse((ml / 1000).toStringAsFixed(1)) * 1000,
+                moreOrLessEquals(ml.toDouble(), epsilon: .001),
+                reason: '$kg $job $training $more');
+          }
+        }
+      }
+    }
   });
 
   test("the user's own target is the same on every day", () {
     for (final training in [true, false, null]) {
-      expect(waterOn((restMl: 3000, ownMl: 2200), training), 2200);
+      expect(_day(3000, training, own: 2200, moreMl: 500), 2200);
     }
-    expect(waterOn((restMl: 3000, ownMl: null), null), 3000);
+    expect(_day(3000, null), 3000);
+  });
+
+  test('many steps: nothing under the border, 300 at it, 500 from 5,000 above', () {
+    for (final (job, from) in const [
+      (null, 10000),
+      ('desk_job', 10000),
+      ('lightly_active', 15000),
+      ('very_active_job', 20000),
+    ]) {
+      expect(WaterTargetService.stepsFromFor(job), from, reason: '$job');
+      expect([
+        for (final s in [0, from - 1, from, from + 4999, from + 5000, 60000])
+          waterStepsMl(s, from),
+      ], [0, 0, 300, 300, 500, 500], reason: '$job');
+    }
+    expect([_day(3000, null, moreMl: 300), _day(3000, true, moreMl: 500)],
+        [3300, 4000]);
   });
 }

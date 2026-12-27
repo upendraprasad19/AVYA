@@ -133,7 +133,7 @@ void main() {
       await WaterTargetService.instance.setUserOverride(null);
 
       // ASSERT — back to formula.
-      expect(WaterTargetService.instance.numbers(), (restMl: formulaValue, ownMl: null),
+      expect(WaterTargetService.instance.numbers(), (restMl: formulaValue, ownMl: null, stepsFrom: 15000),
           reason:
               'After clearing the override, numbers() must return the '
               'formula-computed value, not the previous override');

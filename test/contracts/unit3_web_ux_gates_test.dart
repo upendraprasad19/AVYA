@@ -40,10 +40,16 @@ void main() {
       );
     });
 
-    test('the profile CONNECT toggle is disabled on web', () {
-      expect(card.contains('kIsWeb'), isTrue);
-      expect(RegExp(r'onTap:\s*kIsWeb\s*\?\s*null').hasMatch(card), isTrue,
-          reason: 'tapping CONNECT on web must be inert (no native call)');
+    test('the health card has nothing to tap on web', () {
+      // OI-776: the first face asked for, and it has words only.
+      expect(RegExp(r'\.\.\.switch \(_face\) \{\s*_ when kIsWeb => _web\(\),')
+          .hasMatch(card), isTrue);
+      final web = RegExp(r'List<Widget> _web\(\) => \[([\s\S]*?)\];')
+          .firstMatch(card)!.group(1)!;
+      expect(web, isNot(contains('_button')));
+      expect(web, isNot(contains('onTap')));
+      expect(card, contains('final on = widget.isSyncEnabled && !kIsWeb;'),
+          reason: 'SYNCED, the other button, stands only while it is on');
     });
   });
 

@@ -297,5 +297,5 @@ class CaptainsLogCopy {
   /// `8,200`.
   static String grouped(int n) => n < 1000
       ? '$n'
-      : '${n ~/ 1000},${(n % 1000).toString().padLeft(3, '0')}';
+      : '${grouped(n ~/ 1000)},${(n % 1000).toString().padLeft(3, '0')}';
 }

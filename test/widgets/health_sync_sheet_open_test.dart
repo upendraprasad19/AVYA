@@ -29,9 +29,10 @@ class _HeldToggle extends BiometricNotifier {
   BiometricData build() => BiometricData(isSyncEnabled: enabledAtStart);
 
   @override
-  Future<void> toggleSync(bool enabled) async {
+  Future<HealthToggle> toggleSync(bool enabled) async {
     calls.add(enabled);
     await gate.future;
+    return enabled ? HealthToggle.on : HealthToggle.off;
   }
 }
 
@@ -116,7 +117,16 @@ void main() {
       calls: calls,
       gate: gate,
     );
+    // A tap on SYNCED asks first (OI-776): a stray one stopped the steps.
     await tester.tap(find.text('SYNCED'));
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    await tester.tap(find.text('KEEP IT ON'));
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    await tester.tap(find.text('SYNCED'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('TURN OFF'));
     await tester.pumpAndSettle();
     container.read(todayStepsProvider);
     expect(calls, [false]);

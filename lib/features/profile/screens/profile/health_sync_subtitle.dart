@@ -8,7 +8,7 @@ extension _HealthSyncSubtitle on _ProfileScreenState {
   /// Collapses the live BiometricSyncCard metrics into one line so the
   /// list stays dense.
   String _buildHealthSyncSubtitle(BiometricData b) {
-    if (!b.isSyncEnabled) return 'Connect Google Fit / Health Connect';
+    if (!b.isSyncEnabled) return 'Steps, sleep and weight from your phone';
     final parts = <String>[];
     if (b.stepsToday != null) parts.add('${b.stepsToday} steps');
     if (b.sleepHours != null) parts.add('${b.sleepHours!.toStringAsFixed(1)}h sleep');

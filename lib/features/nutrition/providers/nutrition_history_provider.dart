@@ -204,11 +204,15 @@ final nutritionHistoryProvider = Provider<NutritionHistoryData>((ref) {
   final water = ref.watch(waterNumbersProvider);
   ref.watch(calendarWeekProvider);
   final trainsOn = planDaysReader(ref);
+  // Today's alone, as the card has it: the phone can tell more steps for a past
+  // day weeks later, and a day that was met must not turn into a missed one.
+  final todayMore = ref.watch(waterStepsProvider);
   return buildNutritionHistoryData(
     inputs: NutritionRepository.instance.loadHistoryInputs(),
     todayKey: todayKey,
     weights: weights,
     waterTargetOf: (day) =>
-        waterOn(water, water.ownMl == null ? trainsOn(day) : null),
+        waterOn(water, water.ownMl == null ? trainsOn(day) : null,
+            moreMl: day == todayKey ? todayMore : 0),
   );
 });
