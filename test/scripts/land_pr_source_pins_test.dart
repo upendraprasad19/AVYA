@@ -149,7 +149,7 @@ void main() {
     });
     test('evaluateCheckRuns still has no side effect on its callers: classifyCheckRuns reads the same pass', () {
       final lib2 = code('scripts/safe_pr_merge_lib.dart');
-      expect(lib2, contains('final j = _judgeCheckRuns(runs);'));
+      expect(lib2, contains('final j = _judgeCheckRuns(runs, extraRequired);'));
       expect(RegExp(r'_judgeCheckRuns\(').allMatches(lib2).length, 3, reason: 'the definition and its two readers');
     });
   });

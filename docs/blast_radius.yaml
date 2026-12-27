@@ -163,6 +163,11 @@ paths:
   # (merge-governance batch 2026-07-26, review round 1 finding F8.)
   - { glob: "scripts/check_plan_review_record_exists.dart", tier: platform }
   - { glob: "scripts/plan_review_record_lib.dart", tier: platform }
+  # strict-tier-ci-first (2026-12-27): whether the accepted reviews of a catastrophic change cover the exact code that
+  # lands, and the tier function both that check and the gate above use. A looser edit lets unreviewed strict code land.
+  - { glob: "scripts/review_binding_lib.dart", tier: platform }
+  - { glob: "scripts/review_binding.dart", tier: platform }
+  - { glob: "scripts/blast_radius_tier_lib.dart", tier: platform }
   # OI-275 batch B2 (2026-10-11): the version-bump exemption's git readers and the CLI that
   # safe_merge.sh shells out to. The gate EXEMPTS a merge whose net change is a bare version
   # bump only if rangeIsVersionBump says yes; an edit that widened it (any non-empty diff, a

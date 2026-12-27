@@ -91,14 +91,17 @@ void main() {
           'running assertions against the real repository.');
     }
 
-    // The gate + its three relative imports (the closure is pinned by
-    // test/contracts/plan_review_gate_harness_copies_imports_test.dart, so a fourth cannot be missed).
+    // The gate + its relative imports (the closure is pinned by
+    // test/contracts/plan_review_gate_harness_copies_imports_test.dart, so none can be missed).
     Directory('$repo/scripts').createSync(recursive: true);
     for (final f in const [
       'check_plan_review_record_exists.dart',
       'plan_review_record_lib.dart',
       'blast_radius_content_rules_lib.dart',
       'version_bump_git_lib.dart',
+      'blast_radius_tier_lib.dart',
+      'review_binding_lib.dart',
+      'merge_scope_lib.dart',
     ]) {
       File('$srcRoot/scripts/$f').copySync('$repo/scripts/$f');
     }
@@ -132,7 +135,9 @@ void main() {
       String touchPath = 'pubspec.yaml',
       bool withBpass = true,
       bool withHermes = false,
-      List<String> extraTouch = const []}) {
+      List<String> extraTouch = const [],
+      void Function()? afterReview,
+      List<String> gateArgs = const []}) {
     _run('git', ['checkout', '-q', '-B', branchName, 'main'], repo);
     if (touchPath == 'pubspec.yaml') {
       File('$repo/pubspec.yaml')
@@ -151,7 +156,9 @@ void main() {
     _run('git', ['add', '-A'], repo);
     _run('git', ['commit', '-qm', 'change on $branchName'], repo);
 
-    _run('git', ['checkout', '-q', 'main'], repo);
+    // A strict change carries its record and reviews on ITS branch, and both reviews name the commit they approved.
+    final reviewed = (_run('git', ['rev-parse', 'HEAD'], repo).stdout as String).trim();
+    if (!withHermes) _run('git', ['checkout', '-q', 'main'], repo);
 
     final slug = branchName.replaceAll('/', '-');
     final recFile = File('$repo/docs/plan-reviews/$slug.md');
@@ -167,11 +174,11 @@ ${withBpass ? 'bpass: accepted\nbpass_review: docs/reviews/probe.md\n' : ''}${wi
 ''');
       Directory('$repo/docs/reviews').createSync(recursive: true);
       File('$repo/docs/reviews/probe.md')
-          .writeAsStringSync('verdict: accepted\n');
+          .writeAsStringSync(withHermes ? '---\nverdict: accepted\nreviewed_commit: $reviewed\n---\n' : 'verdict: accepted\n');
       if (withHermes) {
         Directory('$repo/docs/audit').createSync(recursive: true);
         File('$repo/docs/audit/probe-hermes.md')
-            .writeAsStringSync('verdict: accepted\n');
+            .writeAsStringSync('---\nverdict: accepted\nreviewed_commit: $reviewed\n---\n');
       }
       _run('git', ['add', '-A'], repo);
       _run('git', ['commit', '-qm', 'record'], repo);
@@ -181,9 +188,15 @@ ${withBpass ? 'bpass: accepted\nbpass_review: docs/reviews/probe.md\n' : ''}${wi
       _run('git', ['commit', '-qm', 'drop record'], repo);
     }
 
+    if (afterReview != null) {
+      afterReview();
+      _run('git', ['add', '-A'], repo);
+      _run('git', ['commit', '-qm', 'after the review'], repo);
+    }
+    _run('git', ['checkout', '-q', 'main'], repo);
     _run('git', ['merge', '--no-ff', '-q', branchName, '-m', subject], repo);
 
-    final r = _run('dart', ['scripts/check_plan_review_record_exists.dart'], repo,
+    final r = _run('dart', ['scripts/check_plan_review_record_exists.dart', ...gateArgs], repo,
         extra: {
           'GITHUB_REF': 'refs/heads/main',
           'GITHUB_REPOSITORY_OWNER': 'upendraprasad19',
@@ -274,6 +287,74 @@ ${withBpass ? 'bpass: accepted\nbpass_review: docs/reviews/probe.md\n' : ''}${wi
     expect(code, 1, reason: lastGateOut);
     expect(lastGateOut, contains('catastrophic requires hermes: accepted'),
         reason: 'it must fail for the hermes rule, not for some other defect');
+  });
+
+  // ── strict-tier-ci-first (2026-12-27): the reviews must cover the exact code that landed ──
+  const strictPath = 'supabase/functions/rolling-context/zz_probe.ts';
+
+  test('STRICT: code committed after the accepted reviews FAILS, though the record is complete', () {
+    final code = mergeAndRunGate('strict-late', "Merge branch 'strict-late' - probe",
+        touchPath: strictPath,
+        withHermes: true,
+        afterReview: () => File('$repo/$strictPath').writeAsStringSync('// unreviewed\n'));
+    expect(code, 1, reason: lastGateOut);
+    expect(lastGateOut, contains('do not cover the exact code that landed'));
+    expect(lastGateOut, contains(strictPath));
+  });
+
+  test('STRICT: a record edited after the reviews PASSES', () {
+    final code = mergeAndRunGate('strict-notes', "Merge branch 'strict-notes' - probe",
+        touchPath: strictPath,
+        withHermes: true,
+        afterReview: () => File('$repo/docs/notes.md').writeAsStringSync('notes strict-notes\n'));
+    expect(code, 0, reason: lastGateOut);
+  });
+
+  test('STRICT: a branch merge whose SUBJECT reads like a sync of main FAILS (decided by content)', () {
+    for (final args in const [<String>[], ['--strict-only']]) {
+      final code = mergeAndRunGate('strict-spoof${args.length}',
+          "Merge branch 'main' of git@github.com:upendraprasad19/AVYA.git",
+          touchPath: strictPath, withRecord: false, gateArgs: args);
+      expect(code, 1, reason: '$args: $lastGateOut');
+      expect(lastGateOut, isNot(contains('remote-sync merge of main; not a landing')));
+    }
+  });
+
+  test('STRICT: a real sync of main that brings strict code PASSES', () {
+    // Local main has a commit of its own; the remote's main (the range base) holds landed strict code.
+    _run('git', ['checkout', '-q', '-B', 'remote-main', 'main'], repo);
+    File('$repo/$strictPath')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('// landed on the remote\n');
+    _run('git', ['add', '-A'], repo);
+    _run('git', ['commit', '-qm', 'landed strict'], repo);
+    final base = (_run('git', ['rev-parse', 'HEAD'], repo).stdout as String).trim();
+    _run('git', ['checkout', '-q', 'main'], repo);
+    File('$repo/local_note.txt').writeAsStringSync('local\n');
+    _run('git', ['add', '-A'], repo);
+    _run('git', ['commit', '-qm', 'local note'], repo);
+    _run('git', ['merge', '--no-ff', '-q', 'remote-main', '-m',
+        "Merge branch 'main' of git@github.com:upendraprasad19/AVYA.git"], repo);
+    for (final args in const [<String>[], ['--strict-only']]) {
+      final r = _run('dart', ['scripts/check_plan_review_record_exists.dart', ...args], repo, extra: {
+        'GITHUB_REF': 'refs/heads/main',
+        'GITHUB_REPOSITORY_OWNER': 'upendraprasad19',
+        'PUSH_BEFORE': base,
+      });
+      expect(r.exitCode, 0, reason: '$args: ${r.stdout}${r.stderr}');
+      expect(r.stdout, contains('remote-sync merge of main; not a landing'));
+    }
+  });
+
+  test('--strict-only: a platform merge without a record passes, a strict one does not', () {
+    expect(
+        mergeAndRunGate('only-platform', "Merge branch 'only-platform'", withRecord: false, gateArgs: const ['--strict-only']), 0,
+        reason: lastGateOut);
+    expect(
+        mergeAndRunGate('only-strict', "Merge branch 'only-strict'",
+            touchPath: strictPath, withRecord: false, gateArgs: const ['--strict-only']),
+        1,
+        reason: lastGateOut);
   });
 
   // The gate must judge a MIXED diff by its MAX tier, not by the first or the last path it happens to read. `git diff`

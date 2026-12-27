@@ -20,6 +20,10 @@
 // inputs (scripts/ci_sweep_scope_lib.dart) and still end `success`; this line is how a reader of `ci-green` tells. It is
 // information only: a failing read is `unknown` and never changes the result word or the exit status.
 //
+// STRICT changes (docs/plans/strict-tier-ci-first.md): outside `--ci-only` a strict change whose accepted reviews do not
+// cover the exact code stops with `record-failed` right after the sync, before the push and the CI wait; and when it touches
+// the live backend's paths the CI wait also needs the live job green (skipped is red). `--ci-only` asks neither.
+//
 // Flags are the PR number, `--allow-workflow-change` (forwarded to the merge wrapper) and `--ci-only`, each at most once. Test seams, never forwarded by the
 // wrapper: --gh "<cmd>", --scripts-dir <dir>, --poll-ms, --ci-timeout-ms, --fetch-timeout-ms, --gh-timeout-ms,
 // --record-gate "<cmd>". Reads no environment variable; children inherit the environment. Run directly (not through the
@@ -35,6 +39,7 @@ import 'dart:io';
 
 import 'dart_race_retry_lib.dart';
 import 'land_pr_lib.dart';
+import 'review_binding_lib.dart';
 import 'retire_worktree_lib.dart' show protectedBranchReason;
 import 'safe_pr_merge_lib.dart';
 
@@ -368,6 +373,7 @@ class _Land {
       }
       var head = await _headSha();
       _checkInterrupt();
+      final extra = o.ciOnly || o.recordGate != null ? const <String>{} : _requireBinding(head);
       if (head != tip) {
         final push = await _run('sh', ['$_scriptsDir/safe_push.sh', 'origin', branch], cwd: top, stream: 'push');
         _checkInterrupt();
@@ -376,7 +382,7 @@ class _Land {
       }
       // 3. CI
       phase = 'ci';
-      await _reportSweeps(await _waitCi(head));
+      await _reportSweeps(await _waitCi(head, extra));
       if (o.ciOnly) {
         _say('--ci-only: CI is green on ${head.substring(0, 8)}; stopping before the merge (a review gate, not merge-readiness)');
         return resCiGreen;
@@ -456,7 +462,15 @@ class _Land {
     _out('sweeps: $word');
   }
 
-  Future<List<Map<String, dynamic>>> _waitCi(String sha) async {
+  /// Stops a strict change whose reviews do not cover it; returns the jobs the CI wait needs beyond the usual ones.
+  Set<String> _requireBinding(String head) {
+    final b = checkReviewBinding(reviewBindingGit(workingDirectory: top),
+        base: 'refs/remotes/origin/main', head: head, branch: branch);
+    if (!b.allowsMerge) throw _Stop(resRecordFailed, 'review binding ${b.word.word}: ${b.reasons.join('; ')}');
+    return extraRequiredJobs(strict: b.tier == strictTier, changedPaths: b.paths);
+  }
+
+  Future<List<Map<String, dynamic>>> _waitCi(String sha, Set<String> extraRequired) async {
     final watch = CiWatch();
     final deadline = DateTime.now().add(Duration(milliseconds: o.ciTimeoutMs));
     List<Map<String, dynamic>>? last;
@@ -469,7 +483,7 @@ class _Land {
       if (r.out != null) {
         try {
           last = parseCheckRuns(r.out!);
-          j = classifyCheckRuns(last);
+          j = classifyCheckRuns(last, extraRequired: extraRequired);
         } on FormatException {
           j = null;
         }
@@ -480,7 +494,7 @@ class _Land {
           _say('CI is green on ${sha.substring(0, 8)} (poll $polls)');
           return last ?? const <Map<String, dynamic>>[];
         case CiTickState.red:
-          final why = evaluateCheckRuns(last).reasons.join('; ');
+          final why = evaluateCheckRuns(last, extraRequired: extraRequired).reasons.join('; ');
           throw _Stop(resCiFailed, '${t.note.isEmpty ? '' : '${t.note}: '}$why');
         case CiTickState.ghFailing:
           throw _Stop(resError, t.note);
@@ -488,7 +502,7 @@ class _Land {
           break;
       }
       if (!DateTime.now().isBefore(deadline)) {
-        final why = evaluateCheckRuns(last).reasons.join('; ');
+        final why = evaluateCheckRuns(last, extraRequired: extraRequired).reasons.join('; ');
         throw _Stop(resCiTimeout, 'CI did not finish within ${o.ciTimeoutMs ~/ 1000}s: $why');
       }
       await Future<void>.delayed(Duration(milliseconds: o.pollMs));

@@ -17085,9 +17085,9 @@ concepts:
         semantic: pass-through
         fields_read: [paths, default_tier]
         notes: informational classifier; printed by the hooks and used by pre-push to decide the local full suite.
-      - file: scripts/check_plan_review_record_exists.dart
-        line_range: 127-144
-        method: _parseRules
+      - file: scripts/blast_radius_tier_lib.dart
+        line_range: 24-41
+        method: parseBlastRegistry
         semantic: pass-through
         fields_read: [paths, default_tier]
         notes: >
@@ -17096,6 +17096,8 @@ concepts:
           per run, at the pushed range's base AND at HEAD, and takes the max tier: a
           commit can no longer lower its own tier by relaxing a rule in the same change,
           nor escape one by landing content no rule covers yet.
+          Moved here from check_plan_review_record_exists.dart on 2026-12-27; scripts/review_binding_lib.dart (do the
+          accepted reviews of a catastrophic change cover the exact code?) reads the tier through the same function.
       - file: scripts/check_code_review_pass_exists.dart
         line_range: 39-56
         method: parseRules
@@ -19524,7 +19526,7 @@ concepts:
           defensive for FUTURE callers and is deliberately NOT claimed as
           mutation-proven.
       - file: scripts/safe_push.sh
-        line_range: 230-230
+        line_range: 293-293
         method: STARTED write
         semantic: git-dir-write
         notes: |
