@@ -12,6 +12,28 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../scripts/git_safety_lib.dart';
 
 void main() {
+  // docs/plans/strict-tier-ci-first.md: a raw merge skips the CI and review checks.
+  group('commandInvokesGhPrMerge', () {
+    test('every real spelling is seen', () {
+      for (final c in [
+        'gh pr merge 12', 'gh pr merge --merge 12', 'gh pr merge', 'gh -R o/r pr merge 12', 'gh pr -R o/r merge 12',
+        'gh --repo=o/r pr merge 12', 'cd x && gh pr merge 12', 'echo a\ngh pr merge 12', 'GH_TOKEN=x gh pr merge 12',
+        '/usr/bin/gh pr merge 12', r'\gh pr merge 12', 'env A=1 gh pr merge 12', 'true; gh   pr   merge 12 | cat',
+      ]) {
+        expect(commandInvokesGhPrMerge(c), isTrue, reason: c);
+      }
+    });
+    test('mentions and other commands are not', () {
+      for (final c in [
+        'gh pr view 12', 'gh pr checks 12 --watch', 'gh pr view merge', 'sh scripts/safe_pr_merge.sh 12', 'echo "gh pr merge 12"',
+        'sh scripts/safe_commit.sh "fix: text\n\ngh pr merge is blocked"', "cat <<'EOF' > x\ngh pr merge 12\nEOF",
+        'grep -n "gh pr merge" docs/x.md', 'gh pr create --title "merge it"', 'gh pr list --search merge',
+      ]) {
+        expect(commandInvokesGhPrMerge(c), isFalse, reason: c);
+      }
+    });
+  });
+
   group('commandInvokesGitSubcommand — single-line', () {
     test('plain raw commit is detected', () {
       expect(commandInvokesGitSubcommand('git commit -m "x"', 'commit'), isTrue);

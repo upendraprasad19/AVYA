@@ -19,6 +19,8 @@
 
 import 'dart:convert';
 
+import 'review_binding_lib.dart' show BindingResult, BindingWord;
+
 /// Jobs that MUST have concluded `success` on the PR head SHA.
 const List<String> requiredSuccessJobs = <String>[
   'Analyze',
@@ -54,6 +56,23 @@ const List<String> matrixJobNameTemplates = <String>[
   r'Unit Tests shard ${{ matrix.shard }}/${{ strategy.job-total }}',
   r'Unit Tests sweep shard ${{ matrix.shard }}/${{ strategy.job-total }}',
 ];
+
+/// The live-backend job (.github/workflows/live-integration.yml) and the paths that start it on a pull request (its
+/// `&contract` list, pinned by test/scripts/safe_pr_merge_lib_test.dart). For a STRICT pull request that touches one of
+/// them the job is required (docs/plans/strict-tier-ci-first.md). It is NOT in [_namedJobs]: for every other pull request
+/// the "other checks" rule keeps refusing a red run and tolerating an absent one.
+const String liveTestsJob = 'Live integration tests';
+
+bool isLiveContractPath(String path) =>
+    path.startsWith('supabase/migrations/') ||
+    path.startsWith('supabase/functions/') ||
+    path == 'backups/applied_migrations.json' ||
+    path == 'backups/live_schema_columns.json' ||
+    path == '.github/workflows/live-integration.yml';
+
+/// The jobs a pull request must show green beyond [requiredSuccessJobs].
+Set<String> extraRequiredJobs({required bool strict, required Iterable<String> changedPaths}) =>
+    strict && changedPaths.any(isLiveContractPath) ? const {liveTestsJob} : const {};
 
 /// Only check-runs created by GitHub Actions are judged. A real PR also carries
 /// third-party checks (e.g. "Vercel Preview Comments", app slug `vercel`)
@@ -165,8 +184,8 @@ int _id(Map<String, dynamic> r) => r['id'] is int ? r['id'] as int : 0;
 
 /// Judges the GitHub-Actions check-runs of a PR head SHA. [runs] null means the
 /// lookup itself failed -- NOT evidence the checks passed.
-MergeDecision evaluateCheckRuns(List<Map<String, dynamic>>? runs) {
-  final j = _judgeCheckRuns(runs);
+MergeDecision evaluateCheckRuns(List<Map<String, dynamic>>? runs, {Set<String> extraRequired = const {}}) {
+  final j = _judgeCheckRuns(runs, extraRequired);
   return MergeDecision(j.reasons.isEmpty, j.reasons);
 }
 
@@ -180,8 +199,8 @@ typedef CiJudgement = ({CiState state, Set<String> cancelledOnly});
 /// Reads the SAME judgement as [evaluateCheckRuns]: `green` exactly when it is ok, `red`
 /// when any refusal is a COMPLETED run with a refused conclusion (fail early), else
 /// `pending` (not finished, missing, only cancelled, or the lookup failed).
-CiJudgement classifyCheckRuns(List<Map<String, dynamic>>? runs) {
-  final j = _judgeCheckRuns(runs);
+CiJudgement classifyCheckRuns(List<Map<String, dynamic>>? runs, {Set<String> extraRequired = const {}}) {
+  final j = _judgeCheckRuns(runs, extraRequired);
   final state = j.reasons.isEmpty
       ? CiState.green
       : (j.red.contains(true) ? CiState.red : CiState.pending);
@@ -189,7 +208,7 @@ CiJudgement classifyCheckRuns(List<Map<String, dynamic>>? runs) {
 }
 
 ({List<String> reasons, List<bool> red, Set<String> cancelledOnly}) _judgeCheckRuns(
-    List<Map<String, dynamic>>? runs) {
+    List<Map<String, dynamic>>? runs, Set<String> extraRequired) {
   final reasons = <String>[];
   final red = <bool>[]; // parallel to reasons: true = a COMPLETED run with a refused conclusion
   final cancelledOnlyNames = <String>{};
@@ -236,7 +255,7 @@ CiJudgement classifyCheckRuns(List<Map<String, dynamic>>? runs) {
   String describe(Map<String, dynamic> r) =>
       _completed(r) ? 'concluded ${_conclusion(r)}' : 'is ${r['status']} (not finished)';
 
-  for (final n in requiredSuccessJobs) {
+  for (final n in [...requiredSuccessJobs, ...extraRequired]) {
     final r = latest[n];
     if (r == null) {
       add(onlyCancelled.contains(n) ? '"$n" has only cancelled runs' : '"$n" has no check-run (required)',
@@ -259,7 +278,7 @@ CiJudgement classifyCheckRuns(List<Map<String, dynamic>>? runs) {
   // ceiling.
   for (final entry in latest.entries) {
     final n = entry.key;
-    if (_namedJobs.contains(n)) continue;
+    if (_namedJobs.contains(n) || extraRequired.contains(n)) continue;
     final r = entry.value;
     final c = _conclusion(r);
     final fine = _completed(r) && (c == 'success' || c == 'skipped' || c == 'neutral');
@@ -270,7 +289,7 @@ CiJudgement classifyCheckRuns(List<Map<String, dynamic>>? runs) {
   // as cancelled -- is not a result either. `latest` excludes cancelled runs, so
   // the loop above never sees such a job; without this it would be ignored.
   for (final n in onlyCancelled) {
-    if (_namedJobs.contains(n)) continue;
+    if (_namedJobs.contains(n) || extraRequired.contains(n)) continue;
     add('"$n" has only cancelled runs', isRed: false);
   }
 
@@ -284,13 +303,32 @@ CiJudgement classifyCheckRuns(List<Map<String, dynamic>>? runs) {
 /// `scripts/ci/` and `supabase/local/` build the integration job's database: the same reason.
 /// `scripts/ci_already_tested*` and the two libraries it takes its judgement from decide on `main` that tests need not run
 /// again, already for the very merge that changes them (docs/plans/main-tested-once.md).
+/// [judgeScripts] decide whether a merge is allowed at all; a pull request that edits one is judged by its own copy.
 bool isCiConfigPath(String path) =>
+    judgeScripts.contains(path) ||
     path.startsWith('.github/') ||
     path.startsWith('scripts/ci/') ||
     path.startsWith('supabase/local/') ||
-    path.startsWith('scripts/ci_already_tested') ||
-    path == 'scripts/safe_pr_merge_lib.dart' ||
-    path == 'scripts/land_pr_lib.dart';
+    path.startsWith('scripts/ci_already_tested');
+
+const Set<String> judgeScripts = <String>{
+  'scripts/safe_pr_merge_lib.dart',
+  'scripts/safe_pr_merge.dart',
+  'scripts/safe_pr_merge.sh',
+  'scripts/land_pr_lib.dart',
+  'scripts/land_pr.dart',
+  'scripts/land_pr.sh',
+  'scripts/review_binding_lib.dart',
+  'scripts/review_binding.dart',
+  'scripts/blast_radius_tier_lib.dart',
+  'scripts/blast_radius_content_rules_lib.dart',
+  'scripts/check_plan_review_record_exists.dart',
+  'scripts/plan_review_record_lib.dart',
+  'scripts/version_bump_git_lib.dart',
+  'scripts/merge_scope_lib.dart',
+  'scripts/safe_merge.sh',
+  'scripts/safe_push.sh',
+};
 
 /// Judges the changed-file list. [files] null (unreadable) refuses.
 MergeDecision evaluateChangedFiles(List<String>? files, {required bool allowWorkflowChange}) {
@@ -336,6 +374,17 @@ MergeDecision evaluatePr(Map<String, dynamic>? pr, {required String checkedSha})
   }
   return MergeDecision(reasons.isEmpty, reasons, warnings);
 }
+
+/// Judges the review binding (scripts/review_binding_lib.dart): a strict pull request merges only when its accepted
+/// reviews cover the exact code; what could not be read refuses.
+MergeDecision evaluateBinding(BindingResult r) => r.allowsMerge
+    ? const MergeDecision(true, [])
+    : MergeDecision(false, [
+        for (final why in r.reasons)
+          r.word == BindingWord.refused
+              ? 'strict (catastrophic) change: $why'
+              : 'could not judge whether this change is strict and reviewed (refusing): $why',
+      ]);
 
 /// Combines the PR and check-run decisions.
 MergeDecision combine(MergeDecision a, MergeDecision b) => MergeDecision(

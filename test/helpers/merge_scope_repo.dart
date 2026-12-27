@@ -44,6 +44,10 @@ class ScopeRepo {
   /// The temp directory that owns everything (deleted by [dispose] on the main repo only).
   final Directory root;
 
+  /// Wraps a repository the caller builds itself under [root] (which the caller also deletes).
+  static ScopeRepo at(Directory dir, {required Directory root}) =>
+      ScopeRepo._(dir.path, (File('${root.path}/empty.gitconfig')..writeAsStringSync('')).path, root);
+
   /// A fresh repository on branch `main`, `refs/remotes/origin/main` not yet set.
   static ScopeRepo create({String prefix = 'merge_scope_'}) {
     final root = Directory.systemTemp.createTempSync(prefix);

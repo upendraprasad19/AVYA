@@ -27,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 // The REAL reader, so the writer->reader test below cannot pass by agreeing
 // with a local helper that shares none of its code.
 import '../../scripts/push_result_lib.dart';
+import '../helpers/script_closure_fixture.dart';
 import '../helpers/spawn.dart';
 
 ProcessResult _run(String exe, List<String> args, String cwd) {
@@ -84,6 +85,10 @@ String _fileUri(String path) => 'file:///${path.replaceAll('\\', '/')}';
   ]) {
     File('$srcRoot/scripts/$f').copySync('$primary/scripts/$f');
   }
+  // A push to main is judged by the gate CI runs there, so the fixture has it and a tier list.
+  copyScriptClosure(srcRoot, primary, const ['scripts/check_plan_review_record_exists.dart']);
+  Directory('$primary/docs').createSync(recursive: true);
+  File('$srcRoot/docs/blast_radius.yaml').copySync('$primary/docs/blast_radius.yaml');
   File('$primary/seed.txt').writeAsStringSync('seed\n');
   _run('git', ['add', '-A'], primary);
   _run('git', ['commit', '-qm', 'seed'], primary);
@@ -158,7 +163,8 @@ void main() {
     _run('git', ['remote', 'set-url', 'origin', _fileUri('${tmp.path}/no-such.git')],
         repo.primary);
 
-    final r = _run('sh', ['scripts/safe_push.sh', 'origin', 'main'], repo.primary);
+    _run('git', ['checkout', '-q', '-b', 'work'], repo.primary);
+    final r = _run('sh', ['scripts/safe_push.sh', 'origin', 'work'], repo.primary);
 
     expect(r.exitCode, 2,
         reason: 'the push succeeded but could not be confirmed; that is its '
@@ -170,11 +176,89 @@ void main() {
 
     // Ground truth: the push DID land (via the pushurl), which is precisely
     // why exit 1 "FAILED" would be wrong here and exit 2 is the honest answer.
-    final ls = _run('git', ['ls-remote', _fileUri(repo.remote), 'refs/heads/main'],
+    final ls = _run('git', ['ls-remote', _fileUri(repo.remote), 'refs/heads/work'],
         repo.primary);
     expect((ls.stdout as String).trim(), isNotEmpty,
         reason: 'the push really did land on the push URL, so reporting a '
             'flat FAILURE would be the F6 false positive');
+  });
+
+  // docs/plans/strict-tier-ci-first.md: a fast-forward or cherry-pick on main runs no commit hook.
+  group('a push to main or develop', () {
+    const strictPath = 'supabase/functions/verify-payment/index.ts';
+    late ({String remote, String primary}) repo;
+    String sha(String rev) => (_run('git', ['rev-parse', rev], repo.primary).stdout as String).trim();
+    String remoteTip(String branch) =>
+        (_run('git', ['ls-remote', 'origin', 'refs/heads/$branch'], repo.primary).stdout as String).split('\t').first.trim();
+    ProcessResult push(List<String> args) => _run('sh', ['scripts/safe_push.sh', ...args], repo.primary);
+    void commit(String path, String text) {
+      File('${repo.primary}/$path')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(text);
+      _run('git', ['add', '-A'], repo.primary);
+      _run('git', ['commit', '-qm', 'change $path'], repo.primary);
+    }
+
+    setUp(() {
+      repo = _setupRepo(_tmp(), Directory.current.path);
+      expect(push(['origin', 'main']).exitCode, 0, reason: 'setup: the first push of a repository');
+    });
+
+    test('unreviewed strict code, fast-forwarded onto main: refused, the remote does not move, how to undo is printed', () {
+      final before = remoteTip('main');
+      _run('git', ['checkout', '-q', '-b', 'feat'], repo.primary);
+      commit(strictPath, 'unreviewed\n');
+      _run('git', ['checkout', '-q', 'main'], repo.primary);
+      _run('git', ['merge', '-q', '--ff-only', 'feat'], repo.primary);
+      for (final args in [['origin', 'main'], ['origin', 'refs/heads/main'], ['origin', 'HEAD'], ['origin']]) {
+        final r = push(args);
+        expect(r.exitCode, 1, reason: '$args: ${r.stdout}${r.stderr}');
+        expect('${r.stderr}', allOf(contains('REFUSED'), contains('git reset --keep $before')), reason: '$args');
+      }
+      expect(remoteTip('main'), before);
+    });
+
+    test('the same code on a feature branch pushes; every other way to main from there is refused', () {
+      final before = remoteTip('main');
+      _run('git', ['checkout', '-q', '-b', 'feat'], repo.primary);
+      commit(strictPath, 'unreviewed\n');
+      expect(push(['origin', 'feat']).exitCode, 0);
+      for (final args in [
+        ['origin', 'feat', 'HEAD:main'], ['origin', 'feat', '+feat:main'], ['origin', 'feat', 'feat:refs/heads/main'],
+        ['origin', 'feat', 'main'], ['origin', 'feat', '--all'], ['origin', 'feat', '--mirror'], ['origin', 'feat:main'],
+        ['origin', 'main'],
+      ]) {
+        final r = push(args);
+        expect(r.exitCode, 1, reason: '$args: ${r.stdout}${r.stderr}');
+        expect(remoteTip('main'), before, reason: '$args');
+      }
+    });
+
+    test('an account change on main still pushes', () {
+      commit('lib/core/services/x.dart', 'x\n');
+      final r = push(['origin', 'main']);
+      expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+      expect(remoteTip('main'), sha('main'));
+    });
+
+    test('develop is guarded too, also when the remote does not have it yet', () {
+      _run('git', ['checkout', '-q', '-b', 'develop'], repo.primary);
+      commit(strictPath, 'unreviewed\n');
+      final r = push(['origin', 'develop']);
+      expect(r.exitCode, 1, reason: '${r.stdout}${r.stderr}');
+      expect(remoteTip('develop'), isEmpty);
+    });
+
+    test('a remote that cannot be read: refused before the push, and no record of a failed push is written', () {
+      commit('notes.txt', 'n\n');
+      final rec = File('${repo.primary}/.git/.safe_push_result').readAsStringSync();
+      _run('git', ['remote', 'set-url', '--push', 'origin', _fileUri(repo.remote)], repo.primary);
+      _run('git', ['remote', 'set-url', 'origin', _fileUri('${repo.remote}.gone')], repo.primary);
+      final r = push(['origin', 'main']);
+      expect(r.exitCode, 1);
+      expect('${r.stderr}', contains("could not read 'main'"));
+      expect(File('${repo.primary}/.git/.safe_push_result').readAsStringSync(), rec);
+    });
   });
 
   test('a genuinely landed push still exits 0 and reports the observed sha',
@@ -530,7 +614,8 @@ exit 0
     expect(posixStub, startsWith('/'),
         reason: 'the PATH entry must be POSIX-form or the stub is never found');
 
-    final r = runSpawn('sh', ['scripts/safe_push.sh', 'origin', 'main'],
+    _run('git', ['checkout', '-q', '-b', 'work'], repo.primary);
+    final r = runSpawn('sh', ['scripts/safe_push.sh', 'origin', 'work'],
         why: 'safe_push.sh with a git stub that fails ls-remote first on PATH (UNVERIFIED path)',
         workingDirectory: repo.primary,
         extraEnv: {'PATH': '$posixStub:${Platform.environment['PATH']}'},

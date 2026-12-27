@@ -189,6 +189,13 @@ void main() async {
       );
     }
 
+    // 4. raw `gh pr merge`: no escape hatch, the wrapper covers every case.
+    if (commandInvokesGhPrMerge(command)) {
+      _deny('[git-safety] BLOCKED: raw `gh pr merge` skips the CI and review checks (CLAUDE.md §4.3). Use:\n'
+          '    sh scripts/land_pr.sh <pr>         (your own branch)\n'
+          '    sh scripts/safe_pr_merge.sh <pr>');
+    }
+
     // Local re-run of the plan-review-record gate, for ANY push-shaped
     // command (raw or via the safe wrapper) -- ADVISORY ONLY (review round 2,
     // N1): this precheck is a pure local optimization -- CI re-runs the exact

@@ -227,6 +227,51 @@ _write_push_result() {
 # wanted. Note this deliberately OVERWRITES any prior record the instant a new
 # attempt begins, so a reader can never mistake a previous push's verdict for
 # this one's.
+# A PUSH TO main OR develop (docs/plans/strict-tier-ci-first.md). A fast-forward, a cherry-pick or a local merge runs no
+# commit hook, so this is where unreviewed STRICT code is stopped. Either branch may be a destination only as the plain
+# branch argument, checked out; every other spelling is refused. The range is judged by the gate CI runs on main, in its
+# strict-only mode: lower tiers push as before. Whatever cannot be judged is refused.
+_refuse_push() {
+  echo "[safe_push] REFUSED: $1" >&2
+  exit 1
+}
+_is_protected() {
+  case "${1#+}" in main|develop|heads/main|heads/develop|refs/heads/main|refs/heads/develop) return 0 ;; esac
+  return 1
+}
+case "$BRANCH" in *:*|+*) _refuse_push "'$BRANCH' is a refspec; name the branch" ;; esac
+for _arg in "$@"; do
+  case "$_arg" in *:*|--all|--mirror|--branches) _refuse_push "'$_arg' can reach other branches; push one named branch" ;; esac
+  if _is_protected "$_arg"; then _refuse_push "'$_arg' must be the branch argument, not an extra one"; fi
+done
+if _is_protected "$BRANCH" || _is_protected "$REF"; then
+  _DEST="${REF##*/}"
+  if [ "$(git symbolic-ref --quiet HEAD)" != "refs/heads/$_DEST" ] || [ "$(git rev-parse HEAD)" != "$LOCAL_SHA" ]; then
+    _refuse_push "check out '$_DEST' first: only its own tip is pushed to it"
+  fi
+  _TIP_LINE="$(git ls-remote "$REMOTE" "refs/heads/$_DEST")" || _refuse_push "could not read '$_DEST' on $REMOTE"
+  _TIP="$(printf '%s' "$_TIP_LINE" | cut -f1)"
+  # Not on the remote yet (a new develop): judged against main. No main there either = the first push of a repository.
+  if [ -z "$_TIP" ]; then
+    _DEST=main
+    _TIP_LINE="$(git ls-remote "$REMOTE" refs/heads/main)" || _refuse_push "could not read 'main' on $REMOTE"
+    _TIP="$(printf '%s' "$_TIP_LINE" | cut -f1)"
+  fi
+  if [ -n "$_TIP" ] && [ "$_TIP" != "$LOCAL_SHA" ]; then
+    git fetch --quiet "$REMOTE" "refs/heads/$_DEST" || _refuse_push "could not fetch '$_DEST' from $REMOTE"
+    _PUSH_DART="dart"
+    if [ -r "$REPO_ROOT/scripts/_dart_bin.sh" ] && sh -n "$REPO_ROOT/scripts/_dart_bin.sh" 2>/dev/null; then
+      . "$REPO_ROOT/scripts/_dart_bin.sh" || true
+      _PUSH_DART="$(resolve_dart_bin 2>/dev/null || echo dart)"
+    fi
+    if ! PUSH_BEFORE="$_TIP" GITHUB_REF=refs/heads/main GITHUB_EVENT_PATH= \
+        "$_PUSH_DART" "$REPO_ROOT/scripts/check_plan_review_record_exists.dart" --strict-only >&2; then
+      echo "  To take an unpushed local merge back (nothing uncommitted may be in this folder): git reset --keep $_TIP" >&2
+      _refuse_push "a strict change without accepted reviews of its exact code, or that could not be judged"
+    fi
+  fi
+fi
+
 _write_push_result STARTED "-" "" ""
 
 LOG="$(mktemp 2>/dev/null || echo "/tmp/safe_push_$$.log")"

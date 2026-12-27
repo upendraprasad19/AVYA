@@ -18,6 +18,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../scripts/review_binding_lib.dart';
 import '../../scripts/safe_pr_merge_lib.dart';
 
 List<Map<String, dynamic>> _fixture() {
@@ -134,7 +135,60 @@ void main() {
       expect(evaluateChangedFiles([f], allowWorkflowChange: false).ok, isFalse, reason: f);
       expect(evaluateChangedFiles([f], allowWorkflowChange: true).ok, isTrue, reason: f);
     }
-    expect(evaluateChangedFiles(['supabase/migrations/219_x.sql', 'scripts/land_pr.dart', 'test/scripts/ci_already_tested_test.dart'], allowWorkflowChange: false).ok, isTrue);
+    expect(evaluateChangedFiles(['supabase/migrations/219_x.sql', 'scripts/mint_oi.sh', 'test/scripts/ci_already_tested_test.dart'], allowWorkflowChange: false).ok, isTrue);
+  });
+
+  // docs/plans/strict-tier-ci-first.md
+  group('strict changes', () {
+    test('every script that decides a merge counts as CI configuration, and exists', () {
+      for (final f in judgeScripts) {
+        expect(File(f).existsSync(), isTrue, reason: f);
+        expect(evaluateChangedFiles([f], allowWorkflowChange: false).ok, isFalse, reason: f);
+      }
+      for (final f in ['scripts/review_binding_lib.dart', 'scripts/check_plan_review_record_exists.dart', 'scripts/safe_push.sh',
+          'scripts/land_pr.dart']) {
+        expect(judgeScripts, contains(f));
+      }
+    });
+
+    test('the live-backend paths are exactly the ones the workflow starts on', () {
+      final wf = File('.github/workflows/live-integration.yml').readAsStringSync();
+      expect(wf, contains('    name: $liveTestsJob\n'));
+      final block = RegExp(r"paths: &contract\n((?:      - '[^']+'\n)+)").firstMatch(wf)!.group(1)!;
+      final paths = RegExp(r"'([^']+)'").allMatches(block).map((m) => m.group(1)!).toList();
+      expect(paths, hasLength(5));
+      for (final p in paths) {
+        expect(isLiveContractPath(p.replaceFirst('/**', '/x/y.ts')), isTrue, reason: p);
+      }
+      for (final p in ['lib/a.dart', 'supabase/config.toml', 'backups/x.json', '.github/workflows/test.yml']) {
+        expect(isLiveContractPath(p), isFalse, reason: p);
+      }
+      expect(extraRequiredJobs(strict: true, changedPaths: ['supabase/functions/a.ts']), {liveTestsJob});
+      expect(extraRequiredJobs(strict: true, changedPaths: ['.env.example']), isEmpty);
+      expect(extraRequiredJobs(strict: false, changedPaths: ['supabase/functions/a.ts']), isEmpty);
+    });
+
+    test('a required live run: only success is green; missing or running waits, skipped and failed are red', () {
+      CiState state(List<Map<String, dynamic>> extra) =>
+          classifyCheckRuns([..._fixture(), ...extra], extraRequired: const {liveTestsJob}).state;
+      expect(state([_run(98, liveTestsJob, conclusion: 'success')]), CiState.green);
+      expect(state([]), CiState.pending);
+      expect(state([_run(98, liveTestsJob, status: 'queued', conclusion: null)]), CiState.pending);
+      expect(state([_run(98, liveTestsJob, conclusion: 'cancelled')]), CiState.pending);
+      expect(state([_run(98, liveTestsJob, conclusion: 'skipped')]), CiState.red);
+      expect(state([_run(98, liveTestsJob, conclusion: 'failure')]), CiState.red);
+      expect(classifyCheckRuns([..._fixture(), _run(98, liveTestsJob, conclusion: 'skipped')]).state, CiState.green,
+          reason: 'not required: as before');
+    });
+
+    test('the binding decides: refused and unreadable both stop the merge, with the reason', () {
+      expect(evaluateBinding(const BindingResult(BindingWord.notStrict)).ok, isTrue);
+      expect(evaluateBinding(const BindingResult(BindingWord.ok)).ok, isTrue);
+      final refused = evaluateBinding(const BindingResult(BindingWord.refused, reasons: ['why']));
+      expect(refused.ok, isFalse);
+      expect(refused.reasons.single, contains('why'));
+      expect(evaluateBinding(const BindingResult(BindingWord.unreadable, reasons: ['x'])).ok, isFalse);
+    });
   });
 
   group('fail closed on anything unreadable', () {

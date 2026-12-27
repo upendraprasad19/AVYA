@@ -186,6 +186,15 @@ bool commandInvokesGitSubcommand(String command, String subcommand) {
 bool commandHasNoVerifyFlag(String command) =>
     RegExp(r'--no-verify\b').hasMatch(command);
 
+/// True if a statement a shell would really run invokes `gh ... pr ... merge` (docs/plans/strict-tier-ci-first.md): the raw
+/// merge skips every check of scripts/safe_pr_merge.sh. Reads EXECUTABLE statements, so the words inside a quoted commit
+/// message or a heredoc do not count. `gh api` is not seen (stated limit).
+bool commandInvokesGhPrMerge(String command) {
+  const flags = r'(?:\s+-\S+(?:\s+[^\s-]\S*)??)*';
+  final p = RegExp('^(?:\\S*/)?gh$flags\\s+pr$flags\\s+merge(?:\\s|\$)');
+  return splitExecutableStatements(command).any((s) => p.hasMatch(stripCommandPrefixes(s)));
+}
+
 /// Value of an inline `NAME=value` assignment prefixed to any statement in
 /// [command], or null when absent.
 ///
