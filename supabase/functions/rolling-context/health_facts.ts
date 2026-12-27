@@ -83,8 +83,9 @@ export function healthInstruction(today: string, list: FencedBlock, conversation
     "- changed: the user corrects or adds to a fact in the list (the side, the kind, a medicine begun or stopped). \"what\" is the whole fact " +
     "as it is right now, with everything in it that still holds.\n" +
     "- ended: a fact of the list that the user speaks of as gone. \"why\" is one of these words:\n" +
-    "  over: they say that this very fact is over or healed, or the baby is born; never: they never had it (not: never eat or do something); " +
-    "forget: they ask the coach to forget this very fact (not a food, an exercise or a plan);\n" +
+    "  over: they say that this very fact is over or healed, or the baby is born; never: they never had it; forget: they ask the coach to " +
+    "forget this very fact;\n" +
+    "  other: they speak of a food, an exercise or a plan that they never want or that is to be forgotten, not of the fact itself;\n" +
     "  general: they only say that all is well or that they have no injuries, and do not name it; session: it did not hurt this time, " +
     "today or in one session, without a word that it is over for good.\n" +
     "- What is told and then said to be over or wrong within the conversation is in none of the three. \"Never mind\" or \"forget it\" after a " +

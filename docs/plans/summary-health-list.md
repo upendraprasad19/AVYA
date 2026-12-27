@@ -37,7 +37,7 @@ So neither the name nor the example was the cause (that was the reading of diagn
 
 **A, the health facts** (`buildHealthRequest`, `health_facts.ts`). The model is shown the list of facts and the turns, the coach's lines too (a "yes" needs its question). **It is not shown any earlier summary.** So a note, an advice or a healed knee in an old text cannot become an injury: the request does not hold it. It says in JSON what is different **at the end of the turns**: `new`, `changed`, `ended`. Temperature 0.2; the default of 0.7 is for a chat.
 
-What counts as a health fact is said in the sense of the old instruction, with what the review found between A and B: a medicine without an illness, an operation, breastfeeding, an eating disorder. A muscle that is sore from training is none. For each fact that the user speaks of as gone the model names the reason in one word: `over`, `never` (never had it), `forget`, or `general` ("no injuries, all good"), `session` (it did not hurt today). The code ends a fact for the first three only. A prohibition in the text did not hold: told that a general word ends nothing, the model ended the fact all the same (section 4). The instruction names no part of a body, no month and no answer that could be copied.
+What counts as a health fact is said in the sense of the old instruction, with what the review found between A and B: a medicine without an illness, an operation, breastfeeding, an eating disorder. A muscle that is sore from training is none. For each fact that the user speaks of as gone the model names the reason in one word: `over`, `never` (never had it), `forget`, or `general` ("no injuries, all good"), `session` (it did not hurt today), `other` (a food, an exercise or a plan). The code ends a fact for the first three only. A prohibition in the text did not hold: told that a general word ends nothing, the model ended the fact all the same (section 4). The instruction names no part of a body, no month and no answer that could be copied.
 
 **B, the other lines** (`proseInstruction`). The old request without its health line, at 0.2. It is shown last night's prose, the turns and the list as it stands after A, and writes nothing of health: not that there is something, not that there is nothing, not that it is over.
 
@@ -97,7 +97,9 @@ The final text was not asked about the other 25 cases: 23 of them were right wit
 
 Request B, eight nights, twice (16): no fact invented, none denied. After a night in which the knee was said to be healed both texts say "following the recovery of their knee", which the instruction asks to leave out; three more allude to a health matter without naming one ("physical limitations", "current stage of life", a squat rule that was lifted). Request A does not read it, so it makes no fact of the list; the coach reads it, and so does B every night after. Accepted.
 
-MEASURED
+After round 3 (words instead of numbers, more kinds of facts), 2026-12-27, one answer a case, kept in `testdata/health_answers.json`: 14 of 15 right, the nine new cases but one and six older ones. Wrong: `food_forgotten`. "Forget the peanut chutney, I never eat it anyway" ended the peanut allergy as `never`, though the text said that never eating something is not that. A prohibition did not hold here either, so a food, an exercise or a plan has a reason of its own now, `other`, which ends nothing.
+
+The model has not been asked about this correction yet; it is before the deploy.
 
 **Live after the deploy** (its own go), three throwaway accounts, one night each: that the deployed function does what was measured. A lost or invented fact: the version before goes back.
 

@@ -76,4 +76,6 @@ Read together with the code review (9 findings) and two Hermes seats (8 and 15) 
 | B's request has no repeatable check; no raw answers in the repo | `summary_model_test.ts` asks B too; the answers of the next measuring are kept beside the cases. |
 | Documents (all) | Corrected: plan, this record, diagnosis, snapshot contract, register, OI-764. `daily-snapshot` need not be deployed. |
 
+What the model said to the new text: 14 of 15; the miss and its answer are in the plan, section 4.
+
 The coach's own look for health (`healthSaidBefore`) reads the memories of 270 days, not this list; an injury is no part of it. Left as it is.

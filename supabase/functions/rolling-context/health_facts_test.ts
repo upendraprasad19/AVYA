@@ -32,7 +32,7 @@ Deno.test("one ends by its own words only: a number, half of it or another fact 
 
 Deno.test("three reasons end one; a general word, a session without pain, no reason and a bare number keep it", () => {
   for (const why of ["over", "never", "forget", "Over", " forget "]) assertEquals(after({ ended: [{ fact: KNEE.what, why }] }), [NUTS], why);
-  for (const why of ["general", "session", "", undefined, null, 1, ["over"].concat("x"), "not over"]) assertEquals(after({ ended: [{ fact: KNEE.what, why }] }), [KNEE, NUTS], String(why));
+  for (const why of ["general", "session", "other", "", undefined, null, 1, ["over"].concat("x"), "not over"]) assertEquals(after({ ended: [{ fact: KNEE.what, why }] }), [KNEE, NUTS], String(why));
   for (const bare of [1, KNEE.what, null, {}]) assertEquals(after({ ended: [bare] }), [KNEE, NUTS], String(bare));
   // Beside one that keeps it, one that ends it counts.
   assertEquals(after({ ended: [{ fact: KNEE.what, why: "session" }, { fact: KNEE.what, why: "over" }, { fact: NUTS.what, why: "general" }] }), [NUTS]);
@@ -97,7 +97,8 @@ Deno.test("the instruction names no part of a body and no month: a model fills i
       '"fact" is always a fact of the list, copied word for word without its date.',
       "a lasting illness with its medicines, a medicine without one, an operation, a pregnancy, breastfeeding, an eating disorder, a limit or an allergy that the user says",
       "(the side, the kind, a medicine begun or stopped). \"what\" is the whole fact as it is right now, with everything in it that still holds.",
-      "over: they say that this very fact is over or healed, or the baby is born; never: they never had it (not: never eat or do something); forget: they ask the coach to forget this very fact (not a food, an exercise or a plan);",
+      "over: they say that this very fact is over or healed, or the baby is born; never: they never had it; forget: they ask the coach to forget this very fact;",
+      "other: they speak of a food, an exercise or a plan that they never want or that is to be forgotten, not of the fact itself;",
       "general: they only say that all is well or that they have no injuries, and do not name it; session: it did not hurt this time, today or in one session, without a word that it is over for good.",
       "What is told and then said to be over or wrong within the conversation is in none of the three.",
       '"Never mind" or "forget it" after a question takes back the question only: a pain that was named with it is still a fact.',
