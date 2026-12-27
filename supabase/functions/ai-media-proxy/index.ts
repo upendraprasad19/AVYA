@@ -18,6 +18,7 @@ import { logWriteClaimDetection } from "../_shared/write_claim_detector.ts";
 import { mediaReplyLead } from "../_shared/media_reply_lead.ts";
 import { withCrisisLine } from "../_shared/crisis_line.ts";
 import { answersWithoutTools, emergencyAddendumFor, withEmergencyLine } from "../_shared/emergency_line.ts";
+import { withNothingChanged } from "../_shared/plan_change_claim.ts";
 import { isChatSuffixDisabled, isParityTextRulesDisabled } from "../_shared/parity_text_legacy.ts";
 import {
   asAuthoredPrompt,
@@ -1001,7 +1002,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     // Extract structured log actions from AI reply
     const extracted = extractLogActions(rawReply);
     // As in ai-proxy; a chat over a photo sends no history.
-    const cleanReply = withHelp(message, extracted.reply);
+    const cleanReply = withHelp(message, withNothingChanged(rawReply, extracted.reply));
     // The media row is inserted below without returning its id, so the line
     // carries interaction_id null and is joined to the row by time.
     logWriteClaimDetection("ai-media-proxy", null, ruleOn, cleanReply, () => ({

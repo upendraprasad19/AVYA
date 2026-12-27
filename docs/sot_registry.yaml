@@ -19576,7 +19576,7 @@ concepts:
       key — NOT reused directly for chat to avoid corrupting that key).
     writers:
       - file: supabase/functions/_shared/tool-loop.ts
-        line_range: 352
+        line_range: 355
         method: runToolLoop
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
@@ -24261,6 +24261,11 @@ concepts:
         method: detectWriteClaim / logWriteClaimDetection / replayCtxOf
         semantic: log-only
         notes: Labels a reply; never changes it; never logs reply text or the user id.
+      - file: supabase/functions/_shared/plan_change_claim.ts
+        line_range: 1-9999
+        method: APP_LOG_TAGS / isAppTag / hasLogTag
+        semantic: which-tag-is-a-card (5e81c4)
+        notes: The six actions of PendingLogActionsNotifier (ai_coach_provider.dart); its test reads both. Any other tag brings no card.
     regression_test: test/contracts/coach_write_claim_wiring_test.dart
 
   - concept: coach_meal_ask_forced_tool
@@ -24279,7 +24284,7 @@ concepts:
       remaining budget of 50 to 3000 kcal read from the snapshot. runToolLoop
       passes it to Gemini on round 0 only and only for a tool the request
       offers (functionCallingConfig mode ANY with the one name); every other
-      request is AUTO. A forced attempt answered with a plain HTTP 400 is
+      request is AUTO, but for a plan tool the model named and did not call (5e81c4). A forced attempt answered with a plain HTTP 400 is
       re-sent once unforced; only an unforced success turns forcing off for the
       isolate. Kill switch DISABLE_SUGGEST_MEAL_FORCE (exactly "true"), removal
       OI-698. The server's own rule (the app has no suggestion list): registry
@@ -24297,7 +24302,7 @@ concepts:
         notes: Decided once per request, before the loop; suggest_meal_forced says what was asked.
       - file: supabase/functions/_shared/tool-loop.ts
         line_range: 1-9999
-        method: runToolLoop (forceFirstTool; round 0 only; the visible-list check)
+        method: runToolLoop (forceFirstTool on round 0, a plan call the model wrote out on the next, 5e81c4; the visible-list check)
         semantic: pass-through
         notes: Logs forced_first_tool=applied|not_applied (what was sent).
       - file: supabase/functions/_shared/gemini.ts
