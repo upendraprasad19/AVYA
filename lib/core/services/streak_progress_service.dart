@@ -634,7 +634,8 @@ class StreakProgressService {
 
   /// OI-674 — makes the server's row the device's freeze cache, and keeps the
   /// "a freeze was just used" notice honest: [spentNow] dates raise it,
-  /// [refundedNow] dates lower it (the rule of [settleRescueRefunds]). Writes
+  /// [refundedNow] dates lower it (the rule of [settleRescueRefunds]); a refund
+  /// of a spend the user was already told of says that it is back (OI-681). Writes
   /// nothing when nothing changes. Synchronous up to the Hive write. Returns
   /// true when the cache changed.
   bool adoptServerRow(
@@ -667,6 +668,11 @@ class StreakProgressService {
             'streak_freeze_remaining_after_use':
                 next['streak_freezes_available'],
         });
+      }
+      if (left < 0) {
+        final told = progress['streak_freeze_just_back_count'];
+        fields['streak_freeze_just_back_count'] =
+            (told is num && told.isFinite && told > 0 ? told.toInt() : 0) - left;
       }
     }
     if (fields.isEmpty) return false;

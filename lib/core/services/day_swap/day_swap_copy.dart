@@ -5,6 +5,8 @@
 // card. `// NEW` marks a string the approved mockup does not contain
 // (plan deviation D15). Pure Dart: no Flutter imports.
 
+import 'package:icanbefitter/core/copy/streak_freeze_copy.dart' show kStreakFreezeBack;
+
 import 'day_swap_result.dart';
 import 'day_swap_rules.dart';
 
@@ -188,7 +190,7 @@ class DaySwapCopy {
 
   /// NEW (OI-348 P3): appended to the swap toast when a rescue gave the
   /// streak freeze back.
-  static const freezeRefundedLine = 'Your Streak Freeze is back.';
+  static const freezeRefundedLine = kStreakFreezeBack;
 
   /// OI-348 P3 (B-pass F5): the chip on a day a MISSED source cannot swap
   /// with, because a past day moves only with today. The day itself is not

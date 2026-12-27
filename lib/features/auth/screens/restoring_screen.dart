@@ -510,15 +510,15 @@ class _RestoringScreenState extends ConsumerState<RestoringScreen> {
     // Relocated from splash_screen._runDeferredInit (diagnose dc52a4) --
     // touches userBox, so MUST run AFTER HiveUserSession.openForUser above.
 
-    // (1) Cold-start clear of the session-scoped `streak_freeze_just_used`
-    // UI flag. Set by commitConsume(), taken+cleared by
-    // StreakProgressService.takeFreezeNotice. If a prior session set the flag
-    // but never reached the home read (auth race, crash, signOut before
-    // snackbar fired), the flag lingers in durable Hive and surfaces as a
+    // (1) Cold-start clear of the session-scoped notice "a freeze was used / is
+    // back", taken+cleared by StreakProgressService.takeFreezeNotice. One that a
+    // prior session never showed (auth race, crash, signOut) would surface as a
     // spurious banner. Real consumes this session re-set it.
     try {
       final progress = UserRepository.instance.getProgress();
-      if (progress != null && progress['streak_freeze_just_used'] == true) {
+      if (progress != null &&
+          (progress['streak_freeze_just_used'] == true ||
+              (progress['streak_freeze_just_back_count'] ?? 0) != 0)) {
         await UserRepository.instance.clearStreakFreezeNotice();
       }
     } catch (e, st) {

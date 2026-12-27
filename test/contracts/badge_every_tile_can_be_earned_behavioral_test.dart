@@ -93,6 +93,38 @@ void main() {
       expect(tile.isUnlocked, isTrue);
     });
 
+    // OI-696: the push and Profile said 50 workouts while the badge waited for days this phone does not hold.
+    test('the workout badges read the lifetime total, and the days on this phone when they are more', () async {
+      Future<void> total(Object? n) => HiveService.instance.userBox.put('progress', {'total_workouts_done': n});
+      bool has(BadgeId id) => BadgeService.instance.getAllWithStatus().firstWhere((b) => b.id == id).isUnlocked;
+      Future<void> days(int n) async {
+        for (var i = 1; i <= n; i++) {
+          final d = '2026-11-${i.toString().padLeft(2, '0')}';
+          await HiveService.instance.workoutBox.put('wlog_$d', {'type': 'workout_log', 'date': d});
+        }
+      }
+
+      await days(3);
+      await total(9);
+      BadgeService.instance.checkAll();
+      expect([has(BadgeId.firstWorkout), has(BadgeId.workouts10)], [true, false]);
+      await total(10);
+      BadgeService.instance.checkAll();
+      expect([has(BadgeId.workouts10), has(BadgeId.workouts50)], [true, false], reason: '10 in all, 3 on this phone');
+      await total(50.0);
+      BadgeService.instance.checkAll();
+      expect(has(BadgeId.workouts50), isTrue);
+    });
+
+    test('more days on this phone than the total: the days count', () async {
+      for (var i = 1; i <= 10; i++) {
+        final d = '2026-11-${i.toString().padLeft(2, '0')}';
+        await HiveService.instance.workoutBox.put('wlog_$d', {'type': 'workout_log', 'date': d});
+      }
+      await HiveService.instance.userBox.put('progress', {'total_workouts_done': 9});
+      expect(BadgeService.instance.checkAll(), contains(BadgeId.workouts10));
+    });
+
     test("Coach's Pet is for a message to the coach, not for signing up", () async {
       bool pet() => BadgeService.instance.checkAll().contains(BadgeId.aiCoachChat);
       final coach = HiveService.instance.coachBox;

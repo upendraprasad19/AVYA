@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -146,10 +147,6 @@ class BadgeService {
   List<BadgeId> _checkAll() {
     final hive = HiveService.instance;
 
-    // Coach workout parity 1a: completed workout DAYS through the one shared
-    // count (distinct dates; a legacy duplicate wlog never doubles a day).
-    final int totalWorkouts =
-        WorkoutReadService.instance.completedWorkoutDayCount();
     // Rows come from the shared `exlog_` key predicate (the `type` field is
     // stamped only by the restore writer), and a PR is computed from the rows
     // themselves by the app's one rule, never from the stored `is_pr`.
@@ -167,7 +164,12 @@ class BadgeService {
     final progress = hive.userBox.get('progress') as Map? ?? {};
     final streakWeeks = (progress['current_streak_weeks'] as int?) ?? 0;
     final currentPhase = (progress['current_phase'] as int?) ?? 1;
-    final totalDone = (progress['total_workouts_done'] as int?) ?? 0;
+    // OI-696: the lifetime total that the rank rule, the Profile count and the morning push state; it never falls, so a
+    // deleted workout or a phone that holds fewer days keeps no badge back. The completed days on this phone count when
+    // they are more (the total is healed up to them at the next completion).
+    final total = progress['total_workouts_done'];
+    final int totalWorkouts = math.max(total is num ? total.toInt() : 0,
+        WorkoutReadService.instance.completedWorkoutDayCount());
     // Phase 1 complete if user graduated to phase 2+
     final phase1Complete = currentPhase >= 2;
 
@@ -192,7 +194,7 @@ class BadgeService {
             .logged);
 
     return checkAndUnlock(
-      totalWorkouts: totalWorkouts > 0 ? totalWorkouts : totalDone,
+      totalWorkouts: totalWorkouts,
       totalPrs: totalPrs,
       currentStreakWeeks: streakWeeks,
       weightLogCount: weightLogCount,

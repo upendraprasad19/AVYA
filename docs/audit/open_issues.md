@@ -7522,17 +7522,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 **To do.** Re-anchor every `line_range` / `line` cite of `sync_workout.dart` to its method's doc comment or signature (code-review skill, lens 1 inserted-lines sub-check), count how many were off, and state the count here. The title's count is the number seen at the time, not a measured total.
 
-## OI-681 — Day swap: the 'Your Streak Freeze is back' toast never shows now that the server pays the refund
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-12 · filed via mint_oi.sh from branch `freeze-refund-replay`
-
-**What.** After a missed workout is swapped into today (the missed-day rescue), the confirm sheet and the picker show "Your Streak Freeze is back." when a freeze spent on the missed day was returned (`day_swap_copy.dart:191`, shown from `swap_confirm_sheet.dart:191` and `swap_picker_sheet.dart:249` when `freezeRefunded` is true). Since OI-674 the server pays that refund: `StreakProgressService.settleRescueRefunds` only asks for a settle and returns 0 in server mode (`streak_progress_service.dart:163-166`), so `swap_service.dart:693` always passes `freezeRefunded: false`. The freeze does come back (the count on Profile rises after the answer); only the sentence is never shown. Found by the deep review of PR 508 (seat G); it predates that PR.
-
-**To do.** Decide where the sentence comes from in server mode: the settle answer's `refunded_now` arrives after the sheet has closed, so either the swap waits for that answer before it reports, or the sentence moves to a place that can react to the answer (the notice path `adoptServerRow` already has). Then a behavioural test with a server answer that refunds the rescued date. Related: a refund is silent everywhere in server mode (no text says a freeze came back).
-
 ## OI-684 — Dictation ends by itself at about 18 to 20 seconds on Android while the user is still speaking (build +51, device check A19)
 
 - **Status**: OPEN
@@ -7607,16 +7596,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-16 · filed via mint_oi.sh from branch `train-moved-mark`
 - **What's wrong**: PR 538 replaced the Train row's "⇄ MOVED" chip with a small ⇄ mark beside the name, so `DaySwapCopy.movedTag` has no reader. It was kept only because `lib/core/services/` is account tier: deleting it would have put the whole branch under the plan-review record (two reviews plus the founder's B-pass verdict).
 - **Fix shape**: delete the constant and the line `expect(DaySwapCopy.movedTag, '⇄ MOVED');` in `day_swap_copy_test.dart`, in the next change that touches `lib/core/services/day_swap/` for a real reason (it then carries its own review), and drop the comment about it in `test/contracts/train_moved_mark_beside_name_test.dart`.
-
-## OI-696 — Workout badges count completed days held on the device while the lifetime total (rank, morning push milestones) is a stored monotonic counter
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: never
-- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b4`
-- **Surfaces**: `lib/core/services/badge_service.dart` (`checkAll`), `lib/features/train/services/workout_completion_bookkeeping.dart` (the count step), `supabase/functions/morning-alert/message.ts` (workout count moments)
-- **What's wrong**: found while closing OI-607, read in the code. The workout badges (10 and 50 workouts) are checked against `WorkoutReadService.completedWorkoutDayCount()`, the completed days this DEVICE holds (the stored total is used only when that count is 0, `badge_service.dart` `checkAll`). The stored `total_workouts_done` is a monotonic lifetime counter (`max(stored + 1, days)` at completion, never lowered by a delete or a restore; floored by `weekly-recalc`), and it is what the rank rule, the Profile count and the morning push's 10 / 50 / 100 moments read. After a deleted workout, or on a device whose restore holds fewer days than the account's history, the two numbers differ: a push can celebrate workout 50 while the badge is not unlocked (or the badge can wait for days the device no longer holds). Two app numbers for one moment; a push cannot close it (its registry rows are `own:`).
-- **Fix shape**: one decision: the badge reads the stored lifetime total (as the rank does), or keeps the device count and the push moments are documented as the lifetime count. If the badge moves, a behavioural test with a stored total above the device's day count.
 
 ## OI-698 — Remove the two OI-650 kill switches (DISABLE_SUGGESTMEAL_OWN_FOOD_REACH, DISABLE_SUGGEST_MEAL_FORCE), the old Indian-only branch and note of suggestMeal, and decide whether the forced-function refusal flag in gemini.ts stays
 
