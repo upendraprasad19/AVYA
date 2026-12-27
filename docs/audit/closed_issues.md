@@ -9459,3 +9459,14 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Fix, to be planned**: put the files (all three are free under the OFL) into `assets/`, with their licence texts, so nothing is fetched.
 - **Tier**: M
 - **Closed**: 2026-12-27. The 21 files and their three licences are in `assets/fonts/`; nothing under `lib/` names `google_fonts`.
+
+## OI-770 — After an injury report the days already planned keep warm-up moves that load it
+
+- **Status**: CLOSED (2026-12-27, branch `warmup-after-injury`, diagnose `docs/diagnoses/2026-12-27-warmup-shown-after-injury-5e8c31.md`)
+- **Verified**: 2026-12-26, read in the code at `0d75e2cf5`
+- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `coach-injury-tags`
+- **What happens**: the coach's card "work around an injury" swaps the exercises of the coming days. The warm-up, cool-down and finisher of those days stay: Jumping Jacks for a knee. `WarmupCooldownSelector` leaves such moves out of every plan made afterwards, because the injury is saved to the profile.
+- **Writer**: `lib/features/ai_coach/services/injury_swap_planner.dart` (`raw['exercises']` only). **Reader**: `lib/features/train/providers/train_provider.dart` (`warmup`, `cooldown`, `finisher` of the row).
+- **Fix**: leave the moves out where the day is read, by the rule `WarmupCooldownSelector` has, so the days already planned follow the profile without a write.
+- **Tier**: M
+- **Closed**: 2026-12-27. `WarmupCooldownSelector.shownDay` leaves them out in every reader of a stored day; the finisher already had its rule (`FinisherSafety`).
