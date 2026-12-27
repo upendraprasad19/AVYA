@@ -33,6 +33,7 @@ import 'package:icanbefitter/features/profile/services/profile_write_service.dar
 import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart'
     show kWeighInWindowDays;
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/profile/services/health_sync_lapsed.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import '../utils/profile_image_url.dart';
 
@@ -851,14 +852,49 @@ class BiometricNotifier extends Notifier<BiometricData> {
     return at != null && istDateStr(at) == todayStr ? at : null;
   }
 
-  /// The account whose user turned the sync off on this phone. It outlives a
-  /// sign-out, which clears the switch itself: an off must stay an off.
-  static const String kTurnedOffByKey = 'health_sync_turned_off_by';
+  /// `migrationBox`, one for each account: what its user chose on this phone,
+  /// true or false. It outlives a sign-out, which clears the switch itself. The
+  /// permission is the app's and not the account's, so without a yes of its own
+  /// an account is asked, and an off stays an off.
+  static String choiceKey(String owner) => 'health_sync_choice:$owner';
 
-  /// OI-776: after a sign-in on the same phone, or when the phone still allows
-  /// it, the sync goes on again without a word. False when the phone must be
-  /// asked. Never opens a window.
-  Future<bool> resumeSync({required bool Function() stillOwner}) async {
+  /// `migrationBox`, one mark for each account: it was shown the sheet that
+  /// brings the sync back. A new on clears it, so a permission lost later is
+  /// told once more.
+  static String reconnectAskedKey(String owner) =>
+      'health_reconnect_asked:$owner';
+
+  /// OI-776: whether [owner] had the step sync on and has it off on this phone
+  /// without having said so.
+  bool isLapsed(String owner) {
+    final hive = HiveService.instance;
+    return healthSyncLapsed(
+      stored: hive.configBox.get('health_sync_enabled'),
+      turnedOff: hive.migrationBox.get(choiceKey(owner)) == false,
+      healthRows: hive.healthBox.values,
+      todayKey: istTodayStr(),
+    );
+  }
+
+  /// True the first time for [owner], and never again until a new on: the sheet
+  /// comes once, whatever becomes of it.
+  bool takeReconnectAsk(String owner) {
+    final box = HiveService.instance.migrationBox;
+    if (box.containsKey(reconnectAskedKey(owner))) return false;
+    unawaited(box.put(reconnectAskedKey(owner), true));
+    return true;
+  }
+
+  /// OI-776: the sync of [owner], who turned it on on this phone, goes on again
+  /// after a sign-in without a word, where the phone still allows it. False when
+  /// the user must be asked. Never opens a window. An iPhone never says whether a
+  /// read is allowed, so there it is always the sheet.
+  Future<bool> resumeSync(String owner,
+      {required bool Function() stillOwner}) async {
+    if (defaultTargetPlatform == TargetPlatform.iOS) return false;
+    if (HiveService.instance.migrationBox.get(choiceKey(owner)) != true) {
+      return false;
+    }
     if (await HealthSyncService.instance.isAllowed() != true) return false;
     if (!stillOwner()) return true;
     await HiveService.instance.configBox.put('health_sync_enabled', true);
@@ -890,11 +926,8 @@ class BiometricNotifier extends Notifier<BiometricData> {
         .put('health_sync_enabled', enabled);
     final box = HiveService.instance.migrationBox;
     final owner = ref.read(authUserIdTokenProvider);
-    if (!enabled) {
-      await box.put(kTurnedOffByKey, owner);
-    } else if (box.get(kTurnedOffByKey) == owner) {
-      await box.delete(kTurnedOffByKey);
-    }
+    await box.put(choiceKey(owner), enabled);
+    if (enabled) await box.delete(reconnectAskedKey(owner));
     // Rebuild state
     ref.invalidateSelf();
     return enabled ? HealthToggle.on : HealthToggle.off;

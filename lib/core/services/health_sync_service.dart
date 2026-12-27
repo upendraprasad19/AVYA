@@ -34,7 +34,8 @@ class HealthSyncService {
   DateTime? get stepsReadAt => _stepsReadAt;
   DateTime? _stepsReadAt;
 
-  /// Whether the last [syncToHive] call had an answer for today's steps.
+  /// Whether the last [syncToHive] call had an answer for today's steps or
+  /// stored last night's sleep.
   /// Checked by callers that need to invalidate UI providers afterward.
   bool get lastSyncWroteData => _lastSyncWroteData;
   bool _lastSyncWroteData = false;
@@ -60,12 +61,15 @@ class HealthSyncService {
   /// granular tracker (light/deep/REM) yields ZERO points. Verified against
   /// health-13.3.1 HealthDataReader.handleSleepData + mapSleepStageToType.
   /// (iOS has no SLEEP_SESSION in dataTypeKeysIOS -- revisit at an iOS port.)
-  static const _sleepTypes = [HealthDataType.SLEEP_SESSION];
+  ///
+  /// Not const for the tests: off a phone the plugin has no SLEEP_SESSION.
+  @visibleForTesting
+  static List<HealthDataType> sleepTypes = const [HealthDataType.SLEEP_SESSION];
 
   /// Derived, never hardcoded: the plugin throws ArgumentError when the
   /// permissions list length differs from the types list length.
-  static final _sleepPermissions =
-      _sleepTypes.map((_) => HealthDataAccess.READ).toList();
+  static List<HealthDataAccess> get _sleepPermissions =>
+      sleepTypes.map((_) => HealthDataAccess.READ).toList();
 
   bool _sleepPermissionGranted = false;
 
@@ -93,7 +97,7 @@ class HealthSyncService {
         permissions: _permissions,
       );
       debugPrint('[HealthSync] permissions granted: $some');
-      return some && await isAllowed() != false;
+      return some;
     } catch (e, st) {
       // audit-2026-05-11 H-42 — telemetry pair.
       debugPrint('[HealthSync] requestPermissions error: $e');
@@ -180,7 +184,7 @@ class HealthSyncService {
       _ensureConfigured();
       if (!_sleepPermissionGranted) {
         final has = await _health!
-            .hasPermissions(_sleepTypes, permissions: _sleepPermissions)
+            .hasPermissions(sleepTypes, permissions: _sleepPermissions)
             .timeout(answerWithin);
         _sleepPermissionGranted = has == true;
         if (!_sleepPermissionGranted) {
@@ -192,7 +196,7 @@ class HealthSyncService {
       final points = await _health!.getHealthDataFromTypes(
         startTime: from,
         endTime: to,
-        types: _sleepTypes,
+        types: sleepTypes,
       ).timeout(answerWithin);
       return [for (final p in points) (from: p.dateFrom, to: p.dateTo)];
     } catch (e, st) {
@@ -227,7 +231,7 @@ class HealthSyncService {
     try {
       _ensureConfigured();
       _sleepPermissionGranted = await _health!
-          .requestAuthorization(_sleepTypes, permissions: _sleepPermissions);
+          .requestAuthorization(sleepTypes, permissions: _sleepPermissions);
       debugPrint(
           '[HealthSync] sleep permission granted=$_sleepPermissionGranted');
       return _sleepPermissionGranted;
@@ -343,7 +347,7 @@ class HealthSyncService {
     // Feeds the readiness check-in's SLEEP axis. Runs BEFORE the steps/weight
     // gate: a steps denial must not kill sleep, just as a sleep denial must not
     // kill steps.
-    await syncSleepOnly();
+    if (await syncSleepOnly()) _lastSyncWroteData = true;
 
     final allowed = await isAllowed();
     if (allowed != true) {
@@ -432,7 +436,7 @@ class HealthSyncService {
     if (kIsWeb) return false;
     try {
       _ensureConfigured();
-      return await _health!.isHealthConnectAvailable();
+      return await _health!.isHealthConnectAvailable().timeout(answerWithin);
     } catch (e, st) {
       debugPrint('[HealthSync] isAvailable error: $e');
       unawaited(ErrorTelemetry.recordNonFatal(e, st,

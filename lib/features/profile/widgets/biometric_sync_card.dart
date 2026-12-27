@@ -58,6 +58,9 @@ class _BiometricSyncCardState extends State<BiometricSyncCard> {
   _Face _face = _Face.usual;
   bool _busy = false;
 
+  /// Over once it is on: a new off is the user's own.
+  late bool _lapsed = widget.lapsed;
+
   Future<void> _toggle(bool on) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -68,6 +71,7 @@ class _BiometricSyncCardState extends State<BiometricSyncCard> {
       if (mounted) {
         setState(() {
           _busy = false;
+          if (result == HealthToggle.on) _lapsed = false;
           _face = switch (result) {
             HealthToggle.refused => _Face.refused,
             HealthToggle.missing => _Face.missing,
@@ -124,18 +128,18 @@ class _BiometricSyncCardState extends State<BiometricSyncCard> {
       ];
 
   List<Widget> _notConnected() => [
-        _title(widget.lapsed
+        _title(_lapsed
             ? 'Get your steps back'
             : 'Let your phone fill in the log'),
-        if (widget.lapsed) ...[
+        if (_lapsed) ...[
           _line('You had this on before. Your phone needs your yes again.'),
           const SizedBox(height: 8),
         ],
         _row('Steps', "your day's count on Home"),
         _row('Sleep', 'answers the sleep question before a workout'),
-        _row('Weight', "weigh-ins from your scale's app"),
+        _row('Weight', 'weigh-ins from your other apps'),
         const SizedBox(height: 14),
-        _button(widget.lapsed ? 'Connect again' : 'Connect', () => _toggle(true)),
+        _button(_lapsed ? 'Connect again' : 'Connect', () => _toggle(true)),
         const SizedBox(height: 10),
         _small('AVYA only reads. You can stop it at any time.'),
       ];
@@ -159,10 +163,10 @@ class _BiometricSyncCardState extends State<BiometricSyncCard> {
       _row(
           'Weight',
           kg == null
-              ? 'none from a scale'
+              ? 'none from another app'
               : widget.phoneWeightOn == null
-                  ? 'from your scale'
-                  : 'from your scale, ${CaptainsLogCopy.dayMonth(widget.phoneWeightOn!)}',
+                  ? 'from another app'
+                  : 'from another app, ${CaptainsLogCopy.dayMonth(widget.phoneWeightOn!)}',
           value: kg == null ? '--' : '${kg.toStringAsFixed(1)} kg'),
     ];
   }

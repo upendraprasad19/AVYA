@@ -47,6 +47,13 @@ void main() {
     expect(find.text('Get your steps back'), findsOneWidget);
     expect(find.text('You had this on before. Your phone needs your yes again.'), findsOneWidget);
     expect(find.text('CONNECT AGAIN'), findsOneWidget);
+    // Connected here and turned off here: that is no lapse any more.
+    await tester.tap(find.text('CONNECT AGAIN'));
+    await tester.pumpAndSettle();
+    await card(tester, on: true, lapsed: true);
+    await card(tester, lapsed: true);
+    expect(find.text('Get your steps back'), findsNothing);
+    expect(find.text('CONNECT'), findsOneWidget);
   });
 
   testWidgets('on: the numbers, and when they were read', (tester) async {
@@ -62,7 +69,7 @@ void main() {
 
   testWidgets('a weight of an earlier day names the day', (tester) async {
     await card(tester, on: true, kg: 74, kgOn: '2026-12-21');
-    expect(find.textContaining('from your scale, 21 Dec', findRichText: true), findsOneWidget);
+    expect(find.textContaining('from another app, 21 Dec', findRichText: true), findsOneWidget);
     await card(tester, on: true, kg: 74);
     expect(find.textContaining('21 Dec', findRichText: true), findsNothing);
   });

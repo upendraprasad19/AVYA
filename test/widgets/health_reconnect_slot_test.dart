@@ -55,6 +55,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// This account turned the sync on on this phone.
+  Future<void> choseOn(WidgetTester tester) => tester.runAsync(() => HiveService
+      .instance.migrationBox.put(BiometricNotifier.choiceKey(kTestUserId), true));
+
   /// Rows of an earlier install, as the restore brings them.
   Future<void> rowsCome(WidgetTester tester, {int daysAgo = 11}) =>
       tester.runAsync(() async {
@@ -79,14 +83,15 @@ void main() {
     return ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
   }
 
-  Object? asked() => HiveService.instance.migrationBox.get(kHealthReconnectAskedKey);
+  bool asked() => HiveService.instance.migrationBox
+      .containsKey(BiometricNotifier.reconnectAskedKey(kTestUserId));
 
   testWidgets('it comes on Home, once for this account', (tester) async {
     await rowsCome(tester);
     await home(tester);
     expect(find.text(_asks), findsOneWidget);
     expect(find.text('CONNECT AGAIN'), findsOneWidget);
-    expect(asked(), kTestUserId);
+    expect(asked(), isTrue);
 
     Navigator.of(tester.element(find.text(_asks))).pop();
     await settle(tester);
@@ -106,7 +111,7 @@ void main() {
 
   testWidgets('another account on this phone is asked on its own', (tester) async {
     await tester.runAsync(() => HiveService.instance.migrationBox
-        .put(kHealthReconnectAskedKey, 'somebody-else'));
+        .put(BiometricNotifier.reconnectAskedKey('somebody-else'), true));
     await rowsCome(tester);
     await home(tester);
     expect(find.text(_asks), findsOneWidget);
@@ -133,7 +138,7 @@ void main() {
     await rowsCome(tester, daysAgo: 40);
     await home(tester);
     expect(find.text(_asks), findsNothing);
-    expect(asked(), isNull);
+    expect(asked(), isFalse);
   });
 
   Future<void> comeBack(WidgetTester tester) => tester.runAsync(() async {
@@ -167,16 +172,31 @@ void main() {
     expect(find.text(_asks), findsNothing);
   });
 
-  testWidgets('where the phone still allows it, the sync is on again without a word', (tester) async {
+  testWidgets("the phone's yes was given to another account: this one is asked", (tester) async {
     phone.granted = true;
     await rowsCome(tester);
     await home(tester);
     await settle(tester);
+    expect(find.text(_asks), findsOneWidget);
+    expect(HiveService.instance.configBox.get('health_sync_enabled'), isNull);
+    expect(HiveService.instance.healthBox.get('step_${istTodayStr()}'), isNull);
+  });
+
+  testWidgets('where the phone still allows it, the sync is on again without a word', (tester) async {
+    phone.granted = true;
+    await choseOn(tester);
+    final c = await home(tester);
+    expect(c.read(todayStepsProvider), 0);
+    await rowsCome(tester);
+    c.read(_tick.notifier).up();
+    await settle(tester);
+    await settle(tester);
+    expect(c.read(todayStepsProvider), 4321, reason: 'Home shows it');
     expect(find.text(_asks), findsNothing);
     expect(HiveService.instance.configBox.get('health_sync_enabled'), true);
     expect((HiveService.instance.healthBox.get('step_${istTodayStr()}') as Map)['steps'], 4321);
     expect(phone.calls, isNot(contains('requestAuthorization')));
-    expect(asked(), isNull);
+    expect(asked(), isFalse);
   });
 
   testWidgets('turned off by the user: it stays off after a sign-in too', (tester) async {
@@ -201,7 +221,7 @@ void main() {
     container.read(_tick.notifier).up();
     await settle(tester);
     expect(find.text(_asks), findsNothing);
-    expect(asked(), isNull);
+    expect(asked(), isFalse);
 
     Navigator.of(tester.element(find.text('another window'))).pop();
     await settle(tester);
@@ -242,12 +262,47 @@ void main() {
     front.value = true;
     await settle(tester);
     expect(find.text(_asks, skipOffstage: false), findsNothing, reason: 'a window over the app');
-    expect(asked(), isNull);
+    expect(asked(), isFalse);
     app.currentState!.pop();
     await settle(tester);
     await comeBack(tester);
     await settle(tester);
     expect(find.text(_asks), findsOneWidget);
+  });
+
+  testWidgets('a page that comes while the phone is being asked keeps the sheet away', (tester) async {
+    await rowsCome(tester);
+    await choseOn(tester);
+    final wait = Completer<void>();
+    phone.waitFor = wait.future;
+    addTearDown(() => phone.waitFor = null);
+    await home(tester);
+    expect(phone.calls, contains('hasPermissions'));
+    unawaited(showDialog<void>(
+      context: tester.element(find.byType(HealthReconnectSlot)),
+      builder: (_) => const Text('another window'),
+    ));
+    await settle(tester);
+    wait.complete();
+    await settle(tester);
+    await settle(tester);
+    expect(find.text(_asks), findsNothing);
+    expect(asked(), isFalse, reason: 'it was not shown');
+  });
+
+  testWidgets('an error on the way ends here, with no sheet', (tester) async {
+    phone.granted = true;
+    await rowsCome(tester);
+    await choseOn(tester);
+    final wait = Completer<void>();
+    phone.waitFor = wait.future;
+    addTearDown(() => phone.waitFor = null);
+    await home(tester);
+    await tester.runAsync(() => HiveService.instance.configBox.close());
+    wait.complete();
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text(_asks), findsNothing);
   });
 
   testWidgets('a return to the app, and opening the sheet, read the phone; Home shows the count',

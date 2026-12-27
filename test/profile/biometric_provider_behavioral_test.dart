@@ -2,6 +2,7 @@
 // comes to.
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/health_sync_service.dart';
@@ -28,6 +29,7 @@ void main() {
   setUp(() async {
     await HiveService.instance.healthBox.clear();
     await HiveService.instance.configBox.delete('health_sync_enabled');
+    await HiveService.instance.migrationBox.clear();
   });
 
   Object? stored() => HiveService.instance.configBox.get('health_sync_enabled');
@@ -66,26 +68,57 @@ void main() {
     phone.granted = true;
     final n = container().read(biometricProvider.notifier);
     await n.toggleSync(false);
-    expect(box.get(BiometricNotifier.kTurnedOffByKey), kTestUserId);
+    final mine = BiometricNotifier.choiceKey(kTestUserId);
+    final theirs = BiometricNotifier.choiceKey('somebody-else');
+    expect(box.get(mine), isFalse);
+    expect(box.get(theirs), isNull);
+    await box.put(theirs, false);
     await n.toggleSync(true);
-    expect(box.get(BiometricNotifier.kTurnedOffByKey), isNull);
-    await box.put(BiometricNotifier.kTurnedOffByKey, 'somebody-else');
+    expect(box.get(mine), isTrue);
+    expect(box.get(theirs), isFalse);
+  });
+
+  test('the sheet is offered once for each account, and once more after a new on', () async {
+    phone.granted = true;
+    final n = container().read(biometricProvider.notifier);
+    expect(n.takeReconnectAsk(kTestUserId), isTrue);
+    expect(n.takeReconnectAsk('somebody-else'), isTrue);
+    expect(n.takeReconnectAsk(kTestUserId), isFalse, reason: 'the other account forgets nothing');
     await n.toggleSync(true);
-    expect(box.get(BiometricNotifier.kTurnedOffByKey), 'somebody-else');
-    await box.delete(BiometricNotifier.kTurnedOffByKey);
+    expect(n.takeReconnectAsk(kTestUserId), isTrue);
+    expect(n.takeReconnectAsk('somebody-else'), isFalse);
+  });
+
+  test('an iPhone never says what is allowed: not on by itself there', () async {
+    phone.granted = true;
+    final n = container().read(biometricProvider.notifier);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await HiveService.instance.migrationBox
+        .put(BiometricNotifier.choiceKey(kTestUserId), true);
+    final on = await n.resumeSync(kTestUserId, stillOwner: () => true);
+    debugDefaultTargetPlatformOverride = null;
+    expect(on, isFalse);
+    expect(stored(), isNull);
   });
 
   test('on again without a window where the phone still allows it, and not for another account',
       () async {
     phone.calls.clear();
-    phone.granted = false;
+    phone.granted = true;
     final n = container().read(biometricProvider.notifier);
-    expect(await n.resumeSync(stillOwner: () => true), isFalse);
+    final box = HiveService.instance.migrationBox;
+    await box.put(BiometricNotifier.choiceKey('somebody-else'), true);
+    expect(await n.resumeSync(kTestUserId, stillOwner: () => true), isFalse,
+        reason: "the phone's yes was given to another account");
+    expect(phone.calls, isNot(contains('hasPermissions')));
+    await box.put(BiometricNotifier.choiceKey(kTestUserId), true);
+    phone.granted = false;
+    expect(await n.resumeSync(kTestUserId, stillOwner: () => true), isFalse);
     expect(stored(), isNull);
     phone.granted = true;
-    expect(await n.resumeSync(stillOwner: () => false), isTrue);
+    expect(await n.resumeSync(kTestUserId, stillOwner: () => false), isTrue);
     expect(stored(), isNull);
-    expect(await n.resumeSync(stillOwner: () => true), isTrue);
+    expect(await n.resumeSync(kTestUserId, stillOwner: () => true), isTrue);
     expect(stored(), true);
     expect(phone.calls, contains('getTotalStepsInInterval'));
     expect(phone.calls, isNot(contains('requestAuthorization')));

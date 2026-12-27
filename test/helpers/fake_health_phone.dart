@@ -16,12 +16,21 @@ class FakeHealthPhone {
   /// Left out while the rest is [granted]: 'STEPS' or 'WEIGHT'.
   String? without;
 
+  /// It gives no answer to what is allowed, as an iPhone always does.
+  bool silent = false;
+
   /// It cannot say what is allowed.
   bool confused = false;
 
-  /// The count never comes.
-  bool hangs = false;
+  /// The call whose answer never comes, by the channel's name for it.
+  String? hangsOn;
+
+  /// What the question for the permission waits for.
+  Future<void>? waitFor;
   int? steps = 4321;
+
+  /// Last night's sleep.
+  ({DateTime from, DateTime to})? slept;
 
   TestDefaultBinaryMessenger get _messenger =>
       TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
@@ -52,13 +61,28 @@ class FakeHealthPhone {
     );
     _messenger.setMockMethodCallHandler(_health, (call) async {
       calls.add(call.method);
+      if (call.method == 'getData') {
+        calls.add('getData ${(call.arguments as Map)['dataTypeKey']}');
+      }
+      if (call.method == hangsOn) await Completer<void>().future;
+      if (call.method == 'hasPermissions') await waitFor;
       return switch (call.method) {
         'hasPermissions' when confused => throw PlatformException(code: 'x'),
+        'hasPermissions' when silent => null,
         'hasPermissions' => granted &&
             !((call.arguments as Map)['types'] as List).contains(without),
         'requestAuthorization' => granted,
-        'getTotalStepsInInterval' =>
-          hangs ? await Completer<int?>().future : steps,
+        'getTotalStepsInInterval' => steps,
+        'getData' when slept != null &&
+            ('${(call.arguments as Map)['dataTypeKey']}').startsWith('SLEEP') => [
+            {
+              'value': slept!.to.difference(slept!.from).inMinutes,
+              'date_from': slept!.from.millisecondsSinceEpoch,
+              'date_to': slept!.to.millisecondsSinceEpoch,
+              'source_id': 'x',
+              'source_name': 'x',
+            },
+          ],
         _ => null,
       };
     });

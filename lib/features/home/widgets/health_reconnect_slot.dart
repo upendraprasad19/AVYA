@@ -6,18 +6,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:icanbefitter/core/services/hive_service.dart';
-import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show restoreCompletedTickProvider, todayStepsProvider;
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
-import 'package:icanbefitter/features/profile/services/health_sync_lapsed.dart';
 import 'package:icanbefitter/features/profile/widgets/health_sync_sheet.dart';
-
-/// `migrationBox`, which a sign-out leaves alone: the account this phone was
-/// already asked for.
-const String kHealthReconnectAskedKey = 'health_reconnect_asked';
 
 /// Its triggers: Home comes to the front, the restore that brings the account's
 /// step rows, and a return to the app. After a dialog of the whole app it waits
@@ -81,36 +75,34 @@ class _HealthReconnectSlotState extends ConsumerState<HealthReconnectSlot> {
   Future<void> _check() async {
     if (_checking || !mounted || !widget.native) return;
     final owner = ref.read(authUserIdTokenProvider);
-    final hive = HiveService.instance;
     bool wanted() =>
         mounted &&
         _onTop &&
         owner != '<anon>' &&
         ref.read(authUserIdTokenProvider) == owner &&
-        healthSyncLapsed(
-          stored: hive.configBox.get('health_sync_enabled'),
-          turnedOff:
-              hive.migrationBox.get(BiometricNotifier.kTurnedOffByKey) == owner,
-          healthRows: hive.healthBox.values,
-          todayKey: istTodayStr(),
-        );
+        ref.read(biometricProvider.notifier).isLapsed(owner);
     if (!wanted()) return;
     final container = ProviderScope.containerOf(context, listen: false);
     _checking = true;
     try {
-      if (await ref.read(biometricProvider.notifier).resumeSync(
+      if (await ref.read(biometricProvider.notifier).resumeSync(owner,
           stillOwner: () => container.read(authUserIdTokenProvider) == owner)) {
         container.invalidate(todayStepsProvider);
         return;
       }
+    } catch (e, st) {
+      // Nobody waits for this one: an error that got out would be a crash report.
+      debugPrint('[HealthReconnectSlot] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'health_resume'));
+      return;
     } finally {
       _checking = false;
     }
-    if (!wanted() || hive.migrationBox.get(kHealthReconnectAskedKey) == owner) {
+    // Another page, tab or account can have come while the phone was asked.
+    if (!wanted() ||
+        !ref.read(biometricProvider.notifier).takeReconnectAsk(owner)) {
       return;
     }
-    // Before the sheet: it comes once, whatever becomes of it.
-    unawaited(hive.migrationBox.put(kHealthReconnectAskedKey, owner));
     if (mounted) showHealthSyncSheet(context, lapsed: true);
   }
 

@@ -5,6 +5,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
+import 'package:icanbefitter/core/utils/today_steps.dart';
 import 'package:icanbefitter/shared/widgets/tap_scale.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_whole_words.dart';
 
@@ -884,7 +885,9 @@ class _MacroRow extends StatelessWidget {
 /// came another way (a restore) are shown.
 String? stepsTileNote(
         {required int steps, required bool syncOn, bool web = kIsWeb}) =>
-    steps > 0 || syncOn ? null : (web ? 'APP ONLY' : 'CONNECT');
+    stepsAreKnown(steps: steps, syncOn: syncOn)
+        ? null
+        : (web ? 'APP ONLY' : 'CONNECT');
 
 /// Test seam for [_DoneLabel.viewCardFits] (the 0.8 floor), so a test pins the
 /// boundary without building a widget.

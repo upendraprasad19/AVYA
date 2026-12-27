@@ -3,7 +3,9 @@
 // The plugin's channel is faked; every call it gets is written down.
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:health/health.dart' show HealthDataType;
 import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -19,9 +21,11 @@ void main() {
   setUpAll(() async {
     dir = await setUpHiveForTests();
     phone.install();
+    HealthSyncService.sleepTypes = const [HealthDataType.SLEEP_ASLEEP];
   });
   tearDownAll(() async {
     phone.remove();
+    HealthSyncService.sleepTypes = const [HealthDataType.SLEEP_SESSION];
     await tearDownHiveForTests(dir);
   });
   setUp(phone.calls.clear);
@@ -31,9 +35,36 @@ void main() {
   Object? stepsToday() =>
       (HiveService.instance.healthBox.get('step_${istTodayStr()}') as Map?)?['steps'];
 
+  /// The read ends although [call] gets no answer.
+  Future<void> endsWithout(String call) async {
+    HealthSyncService.answerWithin = const Duration(milliseconds: 50);
+    phone
+      ..hangsOn = call
+      ..calls.clear();
+    service.debugLastReadForTests();
+    await service.readAgain().timeout(const Duration(seconds: 3),
+        onTimeout: () => fail('$call holds the read up'));
+    expect(phone.calls, contains(call));
+    phone.hangsOn = null;
+    HealthSyncService.answerWithin = const Duration(seconds: 10);
+    service.debugLastReadForTests();
+  }
+
+  test('the sleep asked for is the whole session', () {
+    final source =
+        File('lib/core/services/health_sync_service.dart').readAsStringSync();
+    expect(source, contains('sleepTypes = const [HealthDataType.SLEEP_SESSION];'));
+  });
+
   test('while the sync is off it does not touch the phone', () async {
     expect(await service.readAgain(), isFalse);
     expect(phone.calls, isEmpty);
+  });
+
+  test('no answer to what is allowed, on the very first read: it ends too', () async {
+    await box.put('health_sync_enabled', true);
+    await endsWithout('hasPermissions');
+    expect(box.get('health_sync_enabled'), true, reason: 'no answer is no "no"');
   });
 
   test('the phone allows nothing: asked quietly, never with a window; the switch goes off and '
@@ -87,6 +118,19 @@ void main() {
     expect(stepsToday(), 5000);
   });
 
+  test('no count, but a night of sleep: the screens read again', () async {
+    final midnight = istMidnightUtc(nowWall());
+    phone.slept = (
+      from: midnight.subtract(const Duration(hours: 1)),
+      to: midnight.add(const Duration(hours: 6)),
+    );
+    service.debugLastReadForTests();
+    expect(await service.readAgain(), isTrue);
+    expect(stepsToday(), 5000);
+    expect(HiveService.instance.healthBox.get('sleep_log_${istTodayStr()}'), isNotNull);
+    phone.slept = null;
+  });
+
   test('steps allowed and weight not: the steps come, and nothing is asked for', () async {
     phone
       ..steps = 6000
@@ -94,13 +138,13 @@ void main() {
     service.debugLastReadForTests();
     expect(await service.readAgain(), isTrue);
     expect(stepsToday(), 6000);
-    expect(phone.calls, isNot(contains('getData')));
+    expect(phone.calls, isNot(contains('getData WEIGHT')));
     phone.without = 'STEPS';
     phone.calls.clear();
     service.debugLastReadForTests();
     await service.readAgain();
     expect(phone.calls, isNot(contains('getTotalStepsInInterval')));
-    expect(phone.calls, contains('getData'));
+    expect(phone.calls, contains('getData WEIGHT'));
     expect(box.get('health_sync_enabled'), true);
     phone.without = null;
   });
@@ -116,16 +160,24 @@ void main() {
     phone.confused = false;
   });
 
-  test('an answer that never comes ends, and the next read works', () async {
-    HealthSyncService.answerWithin = const Duration(milliseconds: 50);
-    phone.hangs = true;
-    service.debugLastReadForTests();
-    expect(await service.readAgain(), isFalse);
-    phone
-      ..hangs = false
-      ..steps = 7000;
-    service.debugLastReadForTests();
-    expect(await service.readAgain(), isTrue);
-    expect(stepsToday(), 7000);
+  test('no word on what is allowed: an iPhone never says, elsewhere it is a no', () async {
+    phone.silent = true;
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final iPhone = await service.isAllowed();
+    debugDefaultTargetPlatformOverride = null;
+    expect(iPhone, isTrue);
+    expect(await service.isAllowed(), isFalse);
+    phone.silent = false;
+  });
+
+  test('an answer that never comes ends, whichever it is, and the next read works', () async {
+    var steps = 7000;
+    for (final call in ['hasPermissions', 'getTotalStepsInInterval', 'getData']) {
+      await endsWithout(call);
+      phone.steps = ++steps;
+      service.debugLastReadForTests();
+      expect(await service.readAgain(), isTrue, reason: call);
+      expect(stepsToday(), steps, reason: call);
+    }
   });
 }
