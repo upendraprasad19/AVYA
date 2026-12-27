@@ -58,7 +58,7 @@ export type RetrievalOptions = {
   getEmbeddingFn?: GetEmbeddingFn;
 };
 
-const USER_SAID = "The user said: ";
+export const USER_SAID = "The user said: ";
 /** Asked for this many times as many rows as are shown, so that repeats which go leave room for the others. */
 const SPARE = 3;
 

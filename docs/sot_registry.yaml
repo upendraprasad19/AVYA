@@ -1196,7 +1196,7 @@ concepts:
         method: applySavedFoods
         notes: Coach door; recomputes the four meal totals from the final items when something resolved.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 599-609
+        line_range: 609-619
         method: food_text_analysis branch (the resolver call, behind its own try)
         notes: Never reaches the outer catch (it would stamp failed_parse and burn a unit).
     reader_manifest_complete: true
@@ -11488,11 +11488,11 @@ concepts:
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 453-549
+        line_range: 463-559
         method: insertFood
         notes: food lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 775-824
+        line_range: 785-834
         method: insertVision
         notes: scan and cart lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/_shared/request_replay_db.ts
@@ -19535,7 +19535,7 @@ concepts:
       key — NOT reused directly for chat to avoid corrupting that key).
     writers:
       - file: supabase/functions/_shared/tool-loop.ts
-        line_range: 313
+        line_range: 352
         method: runToolLoop
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
@@ -25970,6 +25970,11 @@ concepts:
         method: retrieveRelevantMemories / userWordsOnly (OI-775, 89e186)
         semantic: what-of-a-kept-turn-the-coach-is-shown-again (the user's words only)
         fields_read: [content, source_type, created_at]
+      - file: supabase/functions/_shared/health_first.ts
+        line_range: 1-9999
+        method: healthSaidBefore (OI-767, 94eaca)
+        semantic: what-the-user-said-of-their-health-in-270-days (HEALTH_STEMS over the line that begins with "User: ")
+        fields_read: [content, source_type, created_at]
       - file: supabase/functions/rolling-context/summary_carry.ts
         line_range: 1-9999
         method: readSummarySoFar (AS6b-2b)
@@ -26062,7 +26067,7 @@ concepts:
         fields_read: [snapshot_json.open_suggestion]
       - file: supabase/functions/ai-proxy/index.ts
         line_range: 1-9999
-        method: "systemPrompt += openSuggestionAddendumFor(shownSnapshot), after withoutSilencedKeys(snapshot_json)"
+        method: "systemPrompt += healthAddendumFor(toldOfHealth) || openSuggestionAddendumFor(shownSnapshot), after withoutSilencedKeys(snapshot_json) and withCardHeldBack (a health condition was told, OI-767)"
         semantic: prompt-assembly
         fields_read: [snapshot_json.open_suggestion]
       - file: lib/features/ai_coach/providers/coach_shown_suggestion_provider.dart

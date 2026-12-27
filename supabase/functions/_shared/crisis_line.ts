@@ -79,7 +79,7 @@ const TROUBLE_WITH_EATING = any(
   "\\bkhaa?(?:na|ne| ?ke|kar|te)\\b[^.!?\\n]{0,40}\\b(?:ulti|vomit)", "(?:खाने|खाना|खाकर|खा के)[^.!?।\\n]{0,20}उल्टी",
 );
 /** Words that tell a Hindi speaker from an English one; for a message that says "suicide" in the middle of Hinglish. */
-const HINGLISH = /\b(?:mujhe|maine|khud|chaht[aie]|hoon|karn[ea]|karu|kar lunga|kar lungi|nahi|hai|raha|rahi|aata|aati|bhool)\b|[\u0900-\u097F]/i;
+export const HINGLISH = /\b(?:mujhe|maine|khud|chaht[aie]|hoon|karn[ea]|karu|kar lunga|kar lungi|nahi|hai|raha|rahi|aata|aati|bhool)\b|[\u0900-\u097F]/i;
 /** Asks to forget something: a bare word in the same message is enough then. */
 const ASKS_TO_FORGET = /\b(?:forg[eo]t\w*|delet\w+|eras\w+|remov\w+|ignore|disregard|wipe|scratch that|never ?mind|pretend|take (?:it|that) back|bh(?:oo|u)l\w*|hata\w*|mita\w*|jaane do|chh?od do)\b|\bbring (?:it|that|this) up again\b|भूल|हटा|मिटा/i;
 /**
@@ -92,7 +92,7 @@ const ABOUT_WHAT_WAS_SAID = /\b(?:forget|delete|erase|remove|ignore|disregard|pr
 /** The number of a line that is there day and night, beside its name: "14416 steps" is no help, a name alone neither. */
 const CRISIS_NUMBER = /(?<!\d)(?:14416|18008914416|(?:91)?0?(?:22)?27546669|9999666555)(?!\d)/;
 const CRISIS_NAME = /manas|aasra|vandrevala|helpline|call/i;
-const NAMES_A_PROFESSIONAL = /(?<!\bnot (?:a|your) )\b(?:doctor|physician|therapist|counsell?or|psycholog\w+|psychiatrist|professional (?:help|support))\b|9152987821|manas/i;
+export const NAMES_A_PROFESSIONAL = /(?<!\bnot (?:a|your) )\b(?:doctor|physician|therapist|counsell?or|psycholog\w+|psychiatrist|professional (?:help|support))\b|9152987821|manas/i;
 
 export const CRISIS_LINE = `If you are thinking of hurting yourself, you are not alone with it. Please talk to somebody now. Tele-MANAS: ${TELE_MANAS}. It is free, day and night.`;
 export const CRISIS_LINE_HINGLISH = `Agar khud ko nuksan pahunchane ka khayal aata hai, to is mein akele mat raho. Please abhi kisi se baat karo. Tele-MANAS: ${TELE_MANAS}. Free hai, din raat.`;

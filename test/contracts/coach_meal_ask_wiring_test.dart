@@ -37,12 +37,15 @@ void main() {
     expect(call, isNot(-1));
     expect(proxy.indexOf('const forceFirst ='), inInclusiveRange(0, call));
     final close = proxy.indexOf('});', call);
-    expect(proxy.substring(call, close), contains('forceFirstTool: forceFirst,'));
+    // Nothing but a serious health condition (OI-767) takes the forced call away.
+    const kept = 'const firstTool = toldOfHealth === "serious" && !healthFirstOff() ? null : forceFirst;';
+    expect(proxy.indexOf(kept), inInclusiveRange(proxy.indexOf('const forceFirst ='), call));
+    expect(proxy.substring(call, close), contains('forceFirstTool: firstTool,'));
     expect(count(proxy, 'forceFirstTool:'), 1);
   });
 
   test('the size log line says whether a forced call was asked', () {
-    expect(count(proxy, r'suggest_meal_forced=${forceFirst !== null}'), 1);
+    expect(count(proxy, r'suggest_meal_forced=${firstTool !== null}'), 1);
   });
 
   test('the loop forces round 0 only, and only a tool it offers', () {
