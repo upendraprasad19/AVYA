@@ -294,8 +294,16 @@ void main() {
 
     test('the server text: the card\'s button, the key, tools that exist', () {
       final text = File(_prompt).readAsStringSync();
-      final from = text.indexOf('OPEN SUGGESTION:');
-      final rule = text.substring(from, text.indexOf('`;', from));
+      String addendum(String name) {
+        final from = text.indexOf('export const $name = `');
+        expect(from, isNonNegative, reason: name);
+        return text.substring(from, text.indexOf('`;', from));
+      }
+
+      // The one for a user who told of their health names the button too.
+      expect(addendum('HELD_BACK_SUGGESTION_ADDENDUM'),
+          contains('can tap ${ProposalCopy.notNow} '));
+      final rule = addendum('OPEN_SUGGESTION_ADDENDUM');
       expect(rule, contains('can tap ${ProposalCopy.notNow} '));
       expect(rule, contains('snapshot.$kOpenSuggestionSnapshotKey is'));
       final registry =

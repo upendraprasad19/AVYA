@@ -77,6 +77,7 @@ import {
   refundableFailure,
 } from "./gemini.ts";
 import { type AttemptStatusLike, reportGeminiExhaustion } from "./gemini_failure_alert.ts";
+import { claimsPlanChange, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE } from "./plan_change_claim.ts";
 import { timeLeftMs, TURN_DEADLINE_ALERT_SOURCE, withinTime } from "./chat_turn_limit.ts";
 import {
   AUTO_RUN_INTENT_TYPES,
@@ -190,6 +191,11 @@ export interface ToolLoopOptions {
    * are AUTO. Absent / null = every round AUTO, as before.
    */
   forceFirstTool?: string | null;
+  /**
+   * OI-767: an answer that says the plan is changed, with no tool called, goes back to the model once; what
+   * still says so gets a line that nothing has changed (`plan_change_claim.ts`). Absent = off, as before.
+   */
+  planClaimCheck?: boolean;
   /**
    * Scale 2c (`chatDeadlineAt`, _shared/chat_turn_limit.ts): epoch ms after
    * which no model call and no tool may run. Out of time is a failed model call
@@ -364,6 +370,8 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   let roundsExecuted = 0;
   let hadHardFailure = false;
   let failureKind: ToolLoopResult["failureKind"] = "none";
+  // OI-767: the answer that claimed a change without a card. It is what the user gets if the second try fails.
+  let unbacked: string | null = null;
 
   // Coach workout parity S3 (requestCompletionTile): the tile is never queued
   // inside the loop. A call only records the request; after the loop ONE
@@ -468,6 +476,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
         { hadQueuedIntent },
         (e as { attemptStatuses?: AttemptStatusLike[] } | null)?.attemptStatuses,
       );
+      if (unbacked !== null && !hadQueuedIntent) finalText = unbacked;
       // FC2 (diagnose 7fbe21): only apologize when NOTHING was queued. If an
       // earlier round already produced a write intent (queued for the APPLY
       // card), a failure of the SUMMARIZATION round must NOT surface as "I had
@@ -497,6 +506,16 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
 
     // No tool calls → terminal response. We're done.
     if (resp.functionCalls.length === 0) {
+      if (
+        opts.planClaimCheck === true && unbacked === null && round < maxRounds - 1 &&
+        intents.length === 0 && !tileRequested && claimsPlanChange(resp.text)
+      ) {
+        console.log(`[tool-loop] plan_change_claimed_without_a_tool request_id=${opts.ctx.requestId}`);
+        unbacked = resp.text;
+        messages.push({ role: "model", parts: resp.parts });
+        messages.push({ role: "user", parts: [{ text: NO_TOOL_WAS_CALLED }] });
+        continue;
+      }
       finalText = resp.text;
       break;
     }
@@ -829,6 +848,12 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
     }
   } else if (tileRequested) {
     for (const r of tileLogRecords) r.status = "not_needed";
+  }
+
+  if (opts.planClaimCheck === true && !hadHardFailure && intents.length === 0) {
+    // Out of rounds after the second try: the first answer, not the apology.
+    finalText = finalText || (unbacked ?? "");
+    if (claimsPlanChange(finalText)) finalText = `${finalText.trim()}\n\n${NOTHING_CHANGED_LINE}`;
   }
 
   // Loop exhausted without a terminal text response.

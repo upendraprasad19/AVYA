@@ -17,6 +17,7 @@ import {
 import { logWriteClaimDetection } from "../_shared/write_claim_detector.ts";
 import { mediaReplyLead } from "../_shared/media_reply_lead.ts";
 import { withCrisisLine } from "../_shared/crisis_line.ts";
+import { withEmergencyLine } from "../_shared/emergency_line.ts";
 import { isChatSuffixDisabled, isParityTextRulesDisabled } from "../_shared/parity_text_legacy.ts";
 import {
   asAuthoredPrompt,
@@ -385,7 +386,7 @@ async function videoPaywallReply(
   // OI-503: the phone's key of this turn, already sanitized (null = unkeyed).
   clientKey: string | null = null,
 ): Promise<Response> {
-  const reply = withCrisisLine(message, COACH_REPLIES.videoPaywall);
+  const reply = withEmergencyLine(message, withCrisisLine(message, COACH_REPLIES.videoPaywall));
   await supabaseClient.from("ai_coach_interactions").insert({
     user_id: userId,
     snapshot_id: null,
@@ -996,7 +997,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     // Extract structured log actions from AI reply
     const extracted = extractLogActions(rawReply);
     // As in ai-proxy; a chat over a photo sends no history.
-    const cleanReply = withCrisisLine(message, extracted.reply);
+    const cleanReply = withEmergencyLine(message, withCrisisLine(message, extracted.reply));
     // The media row is inserted below without returning its id, so the line
     // carries interaction_id null and is joined to the row by time.
     logWriteClaimDetection("ai-media-proxy", null, ruleOn, cleanReply, () => ({
