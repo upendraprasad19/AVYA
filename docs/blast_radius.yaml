@@ -163,6 +163,11 @@ paths:
   # (merge-governance batch 2026-07-26, review round 1 finding F8.)
   - { glob: "scripts/check_plan_review_record_exists.dart", tier: platform }
   - { glob: "scripts/plan_review_record_lib.dart", tier: platform }
+  # strict-tier-ci-first (2026-12-27): whether the accepted reviews of a catastrophic change cover the exact code that
+  # lands, and the tier function both that check and the gate above use. A looser edit lets unreviewed strict code land.
+  - { glob: "scripts/review_binding_lib.dart", tier: platform }
+  - { glob: "scripts/review_binding.dart", tier: platform }
+  - { glob: "scripts/blast_radius_tier_lib.dart", tier: platform }
   # OI-275 batch B2 (2026-10-11): the version-bump exemption's git readers and the CLI that
   # safe_merge.sh shells out to. The gate EXEMPTS a merge whose net change is a bare version
   # bump only if rangeIsVersionBump says yes; an edit that widened it (any non-empty diff, a
@@ -760,6 +765,7 @@ paths:
   # schedule merge, which delegates its hybrid-rest predicate and its week bounds there so the two cannot disagree.
   - { glob: "lib/core/services/streak_progress_service.dart", tier: platform }   # restore freeze merge (mergeFreezeProgress); also the streak-freeze writer
   - { glob: "lib/core/services/streak_settle.dart", tier: platform }   # OI-674: asks settle_streak_freezes and replaces the device's freeze cache with the answer; selects server mode for the freeze writer and the restore merges
+  - { glob: "lib/core/services/unfinished_workout_store.dart", tier: platform }   # 6f2d9a: heldDay() decides when the two files above may judge a missed day and give Monday's freeze
   - { glob: "lib/core/services/day_swap/day_swap_rules.dart", tier: platform }   # rules the schedule merge delegates to; writes the arranged_at_ms stamp it compares
   - { glob: "lib/core/utils/streak_freezes.dart", tier: platform }   # OI-538 L3b: streakFreezeCap, the cap the freeze writer and the restore freeze merge (above) clamp to
   - { glob: "lib/core/utils/exercise_volume.dart", tier: platform }   # OI-538 4e-ii-a1: volumeOfSetMaps, the volume_kg the exercise-log restore and the key migrator store

@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/services/exercise_media/exercise_media.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
+import 'package:icanbefitter/core/copy/unfinished_workout_copy.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/copy/set_log_copy.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
@@ -144,6 +146,12 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     FocusManager.instance.addListener(_updateKeyboardOwner);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(activeWorkoutProvider.notifier)
+        ..restoreDraft()
+        ..ensureRunning();
+    });
   }
 
   @override
@@ -585,6 +593,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
 
     // No workout started
     if (data.workoutDay == null) {
+      final missed = UnfinishedWorkoutStore.missedDay();
       return Scaffold(
         backgroundColor: AppColors.bg,
         body: SafeArea(
@@ -598,7 +607,11 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                       color: AppColors.textGhost, size: 48),
                   const SizedBox(height: 12),
                   Text(
-                    'No workout in progress',
+                    // Open past its last three hours: say why it ended.
+                    missed == null
+                        ? 'No workout in progress'
+                        : missedWorkoutLine(missed, today: istTodayStr()),
+                    textAlign: TextAlign.center,
                     style:
                         AppTypography.body.copyWith(color: AppColors.textDim),
                   ),
@@ -779,6 +792,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                         icon: Icons.local_fire_department_rounded,
                         color: AppColors.warn,
                         exercises: data.workoutDay!.warmup,
+                        startedAt: data.sessionStartedAt,
                         initiallyExpanded: !data.isComplete,
                       ),
 
@@ -989,6 +1003,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                         icon: Icons.bolt_rounded,
                         color: AppColors.accentHi,
                         exercises: data.workoutDay!.finisher,
+                        startedAt: data.sessionStartedAt,
                         initiallyExpanded: !data.isComplete,
                         trailingLabel: FinisherSafety.minutesLabel(data.workoutDay!.finisherSeconds),
                       ),
@@ -1001,6 +1016,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                         icon: Icons.air_rounded,
                         color: AppColors.info,
                         exercises: data.workoutDay!.cooldown,
+                        startedAt: data.sessionStartedAt,
                         initiallyExpanded: false,
                       ),
 

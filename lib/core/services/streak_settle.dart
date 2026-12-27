@@ -19,6 +19,7 @@ import '../../features/train/repositories/workout_repository.dart';
 import '../utils/ist_date.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
+import 'unfinished_workout_store.dart';
 import 'hive_user_session.dart';
 import 'streak_progress_service.dart';
 import 'supabase_service.dart';
@@ -301,10 +302,16 @@ class StreakSettle {
   /// a7d2e6), and still does what needs no device history: the first-PRO
   /// grant, the lapse clamp, the refunds, the gap reset. The flag is part of
   /// the digest, so the first request after the marker is set runs in full.
+  ///
+  /// Not ready either while a workout of an earlier day can still be finished
+  /// ([UnfinishedWorkoutStore.heldDay]): that day is not judged, and Monday's
+  /// credit waits with it (a Sunday judged after the credit is unfundable).
   @visibleForTesting
-  static bool get historyReady => SyncFlags.streakReckonUserGateEnabled
-      ? SyncService.instance.restoreSettledForCurrentUser
-      : SyncService.instance.restoreCompletedTick.value > 0;
+  static bool get historyReady =>
+      (SyncFlags.streakReckonUserGateEnabled
+          ? SyncService.instance.restoreSettledForCurrentUser
+          : SyncService.instance.restoreCompletedTick.value > 0) &&
+      UnfinishedWorkoutStore.heldDay() == null;
 
   /// Asks the server when something is owed or the last answer is stale.
   /// Fire-and-forget; never throws. One run at a time: a request during a run

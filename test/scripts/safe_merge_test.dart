@@ -24,6 +24,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/script_closure_fixture.dart';
 import '../helpers/spawn.dart';
 
 ProcessResult _run(String exe, List<String> args, String cwd,
@@ -48,6 +49,10 @@ void main() {
     for (final f in const ['safe_merge.sh', '_git_lock.sh']) {
       File('$srcRoot/scripts/$f').copySync('$repoPath/scripts/$f');
     }
+    // The strict check blocks what it cannot judge, so every fixture has it and a tier list.
+    copyScriptClosure(srcRoot, repoPath, const ['scripts/review_binding.dart']);
+    Directory('$repoPath/docs').createSync(recursive: true);
+    File('$srcRoot/docs/blast_radius.yaml').copySync('$repoPath/docs/blast_radius.yaml');
   }
 
   void build() {
@@ -456,7 +461,7 @@ void main() {
   /// no-op. Commits the four files onto the fixture's `main` AND pushes, so
   /// safe_merge.sh's freshness check (`main` == `origin/main`) still passes.
   void installClassifier(String primary) {
-    if (File('$primary/docs/blast_radius.yaml').existsSync()) return;
+    if (File('$primary/scripts/blast_radius_from_diff.dart').existsSync()) return;
     for (final rel in [
       'scripts/blast_radius_from_diff.dart',
       'scripts/blast_radius_content_rules_lib.dart',
@@ -486,6 +491,48 @@ void main() {
     _run('git', ['checkout', '-q', 'main'], primary);
     return name;
   }
+
+  // docs/plans/strict-tier-ci-first.md: BLOCKING, unlike the prechecks around it.
+  test('STRICT: a catastrophic branch without accepted reviews is REFUSED and main does not move; with them it merges', () {
+    const path = 'supabase/functions/verify-payment/index.ts';
+    String sha(String rev) => (_run('git', ['rev-parse', rev], primary).stdout as String).trim();
+    final branch = makeBranchAdding(primary, 'strict-local', path);
+    final before = sha('main');
+    final r = _run('sh', ['scripts/safe_merge.sh', branch], primary);
+    expect(r.exitCode, 1, reason: '${r.stdout}${r.stderr}');
+    expect('${r.stdout}${r.stderr}', allOf(contains('no review record'), contains('REFUSED')));
+    expect(sha('main'), before);
+
+    final review = '---\nverdict: accepted\nreviewed_commit: ${sha(branch)}\n---\n';
+    _run('git', ['checkout', '-q', branch], primary);
+    for (final (f, text) in [
+      ('docs/plan-reviews/strict-local.md',
+          '---\nbranch: strict-local\nbpass: accepted\nbpass_review: docs/reviews/sl.md\nhermes: accepted\nhermes_report: docs/audit/sl.md\n---\n'),
+      ('docs/reviews/sl.md', review),
+      ('docs/audit/sl.md', review),
+    ]) {
+      File('$primary/$f')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(text);
+    }
+    _run('git', ['add', '-A'], primary);
+    _run('git', ['commit', '-qm', 'reviews'], primary);
+    _run('git', ['checkout', '-q', 'main'], primary);
+    final ok = _run('sh', ['scripts/safe_merge.sh', branch], primary);
+    expect(ok.exitCode, 0, reason: '${ok.stdout}${ok.stderr}');
+    _run('git', ['reset', '-q', '--hard', before], primary);
+  });
+
+  test('STRICT: when the check itself is missing the merge is REFUSED', () {
+    final branch = makeFeatureBranch(primary, 'no-judge');
+    final f = File('$primary/scripts/review_binding.dart');
+    final text = f.readAsStringSync();
+    f.deleteSync();
+    final r = _run('sh', ['scripts/safe_merge.sh', branch], primary);
+    f.writeAsStringSync(text);
+    expect(r.exitCode, 1, reason: '${r.stdout}${r.stderr}');
+    expect('${r.stdout}${r.stderr}', contains('REFUSED'));
+  });
 
   test('RED PATH: warns when a >= account branch has NO plan-review record',
       () {

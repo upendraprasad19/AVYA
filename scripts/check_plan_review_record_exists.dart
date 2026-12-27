@@ -87,6 +87,11 @@
 // parsing `GITHUB_EVENT_PATH`, then to `HEAD^1`. It is on the pre-commit + CI
 // loop SKIP list so the shallow/local contexts never run it.
 //
+// STRICT LANDINGS (2026-12-27, docs/plans/strict-tier-ci-first.md). A catastrophic merge also needs its two accepted
+// reviews to cover the exact code that landed (scripts/review_binding_lib.dart), and its "sync of main" skip is decided by
+// content, not by the subject. `--strict-only` reports only strict landings (and whatever cannot be read): safe_push.sh
+// runs it before a push to main or develop.
+//
 // Exit 0 = pass (not landing on main / blast-radius < account / every landing
 //          carries a valid record). Exit 1 = fail. `--warn-only` for the soft-
 //          rollout window.
@@ -95,7 +100,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'blast_radius_content_rules_lib.dart';
+import 'blast_radius_tier_lib.dart';
 import 'plan_review_record_lib.dart';
+import 'review_binding_lib.dart';
 import 'version_bump_git_lib.dart';
 
 /// Repo owner for the PR-merge subject guard, when `GITHUB_REPOSITORY_OWNER`
@@ -112,75 +119,6 @@ String? _ownerFromRemote() {
 
 const _registryPath = 'docs/blast_radius.yaml';
 const _recordsDir = 'docs/plan-reviews';
-const _tierOrder = ['feature', 'account', 'platform', 'catastrophic'];
-int _tierRank(String t) => _tierOrder.indexOf(t);
-String _maxTier(String a, String b) => _tierRank(a) >= _tierRank(b) ? a : b;
-
-class _TierRule {
-  final String glob;
-  final String tier;
-  _TierRule(this.glob, this.tier);
-}
-
-typedef _Registry = ({String defaultTier, List<_TierRule> rules});
-
-_Registry _parseRules(String content) {
-  final rules = <_TierRule>[];
-  var defaultTier = 'feature';
-  for (final raw in content.split('\n')) {
-    final line = raw.trim();
-    if (line.isEmpty || line.startsWith('#')) continue;
-    if (line.startsWith('default_tier:')) {
-      final m = RegExp(r'default_tier:\s*([a-z]+)').firstMatch(line);
-      if (m != null) defaultTier = m.group(1)!;
-      continue;
-    }
-    if (!line.startsWith('-')) continue;
-    final g = RegExp(r'glob:\s*"([^"]+)"').firstMatch(line);
-    final t = RegExp(r'tier:\s*([a-z]+)').firstMatch(line);
-    if (g != null && t != null) rules.add(_TierRule(g.group(1)!, t.group(1)!));
-  }
-  return (defaultTier: defaultTier, rules: rules);
-}
-
-RegExp _globToRegExp(String glob) {
-  final buf = StringBuffer('^');
-  var i = 0;
-  while (i < glob.length) {
-    final ch = glob[i];
-    if (ch == '*' && i + 1 < glob.length && glob[i + 1] == '*') {
-      buf.write('.*');
-      i += 2;
-      if (i < glob.length && glob[i] == '/') i += 1;
-    } else if (ch == '*') {
-      buf.write('[^/]*');
-      i += 1;
-    } else if (ch == '?') {
-      buf.write('.');
-      i += 1;
-    } else if ('.()[]{}+^\$|\\'.contains(ch)) {
-      buf.write('\\$ch');
-      i += 1;
-    } else {
-      buf.write(ch);
-      i += 1;
-    }
-  }
-  buf.write(r'$');
-  // dotAll: `**` and `?` compile to `.`, which does not match a line terminator, so a file named
-  // `lib/features/auth/re<LF>set.dart` matched no rule and fell to default_tier. The path list is
-  // NUL-separated (`diffPathsBetween`), so the name arrives verbatim and the matcher must take it
-  // verbatim too. A path with no line terminator in it classifies exactly as before.
-  return RegExp(buf.toString(), dotAll: true);
-}
-
-String _tierFor(String path, _Registry reg) {
-  for (final rule in reg.rules) {
-    if (_globToRegExp(rule.glob).hasMatch(path)) return rule.tier;
-  }
-  return reg.defaultTier;
-}
-
 /// Runs git and returns its stdout, or NULL when git itself failed.
 ///
 /// Round-1 review P1-2: the first draft returned `''` on any non-zero exit, so
@@ -207,10 +145,10 @@ bool _isCommit(String rev) =>
 
 /// The tier registry as of [rev]. Null when the file did not exist there —
 /// which is normal for old revisions and must not be treated as "no rules".
-_Registry? _registryAt(String rev) {
+BlastRegistry? _registryAt(String rev) {
   final r = Process.runSync('git', ['show', '$rev:$_registryPath']);
   if (r.exitCode != 0) return null;
-  return _parseRules(r.stdout as String);
+  return parseBlastRegistry(r.stdout as String);
 }
 
 /// Max tier of [paths] evaluated under EVERY supplied registry (OI-70).
@@ -229,14 +167,14 @@ _Registry? _registryAt(String rev) {
 /// carry `hermes: accepted`. Reading `git show <rev>:<path>` judges each
 /// landing by the tree it actually introduced.
 String _maxTierAcross(
-    Iterable<String> paths, List<_Registry> registries, String atRev) {
+    Iterable<String> paths, List<BlastRegistry> registries, String atRev) {
   // No floor from `default_tier` on its own: an empty change set is `feature`.
-  // Each registry's default is already applied per-path by `_tierFor`.
+  // Each registry's default is already applied per-path by `blastTierFor`.
   var maxTier = 'feature';
   for (final p in paths) {
     var t = 'feature';
     for (final reg in registries) {
-      t = _maxTier(t, _tierFor(p, reg));
+      t = maxBlastTier(t, blastTierFor(p, reg));
     }
     // Round-2 review P2-A: an earlier draft passed a `readFile` that THREW on
     // failure, believing that would surface loudly. It does not —
@@ -247,7 +185,7 @@ String _maxTierAcross(
     // `isMigrationSqlPath` FIRST: contentForcesCatastrophic ignores every other
     // path anyway, and reading blobs we will not inspect is exactly what made
     // the binary-file crash reachable (round-2 P1-3).
-    if (_tierRank('catastrophic') > _tierRank(t) &&
+    if (blastTierRank('catastrophic') > blastTierRank(t) &&
         isMigrationSqlPath(p) &&
         _gitOk(['cat-file', '-e', '$atRev:$p'])) {
       final blob = gitBlobAt(atRev, p);
@@ -262,7 +200,7 @@ String _maxTierAcross(
         t = 'catastrophic';
       }
     }
-    maxTier = _maxTier(maxTier, t);
+    maxTier = maxBlastTier(maxTier, t);
   }
   return maxTier;
 }
@@ -330,8 +268,14 @@ _RangeBase _rangeBase() {
 void main(List<String> args) {
   final warnOnly = args.contains('--warn-only');
   final tag = warnOnly ? '[plan-review-record WARN]' : '[plan-review-record]';
+  final strictOnly = args.contains('--strict-only');
   final failures = <String>[];
-  void fail(String msg) => failures.add(msg);
+  // [tier] null = the tier could not be established: reported in every mode.
+  void fail(String msg, [String? tier]) {
+    if (strictOnly && tier != null && tier != strictTier && blastTierRank(tier) >= 0) return;
+    failures.add(msg);
+  }
+
 
   // 1. Landing on main? Local: symbolic-ref. CI (detached): GITHUB_REF.
   //    Checked FIRST now — the old code tested "is HEAD a merge?" before this,
@@ -373,10 +317,14 @@ void main(List<String> args) {
   final base = baseInfo.rev!;
 
   // 3. Registries as of BOTH ends of the range (OI-70).
-  final registries = <_Registry>[];
+  final registries = <BlastRegistry>[];
   for (final rev in {base, 'HEAD'}) {
     final r = _registryAt(rev);
     if (r != null) registries.add(r);
+  }
+  if (registries.isEmpty && strictOnly) {
+    stderr.writeln('$tag FAIL: $_registryPath not found at $base or HEAD: cannot tell whether this push is strict.');
+    exit(1);
   }
   if (registries.isEmpty) {
     stdout.writeln('$tag SKIP: $_registryPath not found at $base or HEAD '
@@ -480,17 +428,17 @@ void main(List<String> args) {
       continue;
     }
     final tier = _maxTierAcross(paths, registries, sha);
-    // Round-1 review P2-5: `_tierRank` is `indexOf`, so an unknown tier returns
+    // Round-1 review P2-5: `blastTierRank` is `indexOf`, so an unknown tier returns
     // -1 and `-1 < 1` skipped the commit SILENTLY — a registry typo
     // (`tier: platfrom`) or any future tier name would wave every direct commit
     // through with no output at all. Fail loud instead of ranking it.
-    if (_tierRank(tier) < 0) {
+    if (blastTierRank(tier) < 0) {
       fail('$short: unknown blast-radius tier "$tier" — not one of '
-          '${_tierOrder.join('/')}. Refusing to rank it; check '
+          '${blastTierOrder.join('/')}. Refusing to rank it; check '
           '$_registryPath for a typo.');
       continue;
     }
-    if (_tierRank(tier) < _tierRank('account')) {
+    if (blastTierRank(tier) < blastTierRank('account')) {
       stdout.writeln('$tag NOTE: $short blast-radius=$tier '
           '(< account; no record required).');
       continue;
@@ -518,7 +466,7 @@ void main(List<String> args) {
         'the version token is normalised, not merely that the paths look '
         'right. Before '
         '2026-07-27 this gate exited before looking — `be3b4baf` and `8c38c855` '
-        'both shipped account-tier auth code that way.');
+        'both shipped account-tier auth code that way.', tier);
   }
 
   // Every merge in the range needs a valid record for its own tier.
@@ -540,7 +488,9 @@ void main(List<String> args) {
     final subject = _git(['log', '-1', '--format=%s', sha]);
     final ms = classifyMergeSubject(subject, repoOwner: repoOwner);
 
-    if (ms.kind == MergeSubjectKind.remoteSyncMerge && ms.branch == 'main') {
+    if (ms.kind == MergeSubjectKind.remoteSyncMerge &&
+        ms.branch == 'main' &&
+        (tier != strictTier || isPlainSyncMerge(reviewBindingGit(), sha: sha, base: base))) {
       // `git pull` on main with divergent local history. The incoming commits
       // were already gated when originally pushed; demanding
       // docs/plan-reviews/main.md would redden main for doing nothing but
@@ -551,7 +501,7 @@ void main(List<String> args) {
       continue;
     }
 
-    if (_tierRank(tier) < _tierRank('account')) {
+    if (blastTierRank(tier) < blastTierRank('account')) {
       stdout.writeln('$tag NOTE: $short blast-radius=$tier (< account; no record required).');
       continue;
     }
@@ -585,12 +535,12 @@ void main(List<String> args) {
         fail("$short: PR merge from owner '${ms.owner}' does not match this "
             "repo's owner '${repoOwner ?? '<unknown>'}' (branch '${ms.branch}'). "
             'This repo is public: a fork branch whose short name collides with '
-            'an existing approved record must never be treated as reviewed.');
+            'an existing approved record must never be treated as reviewed.', tier);
         continue;
       case MergeSubjectKind.unrecognized:
         fail("$short: could not recover merged branch from subject: '$subject' "
             '(expected "Merge branch \'X\'" or '
-            '"Merge pull request #N from owner/X").');
+            '"Merge pull request #N from owner/X").', tier);
         continue;
       case MergeSubjectKind.remoteSyncMerge:
       case MergeSubjectKind.branchMerge:
@@ -614,7 +564,7 @@ void main(List<String> args) {
         fail("$short: branch '$rawBranch' is named like a Dependabot branch but "
             'its commits are not authored by Dependabot (authors: '
             "${authors.where((a) => a.trim().isNotEmpty).toSet().join(', ')}). "
-            'The exemption is content-verified; a branch name alone earns nothing.');
+            'The exemption is content-verified; a branch name alone earns nothing.', tier);
         continue;
       }
       if (!dependabotDiffIsManifestOnly(paths)) {
@@ -623,7 +573,7 @@ void main(List<String> args) {
             'dependency manifests: ${offending.join(', ')}. Allowed: '
             '${dependabotAllowedPaths.join(', ')}. An Actions-version bump edits '
             'CI workflow files and therefore still requires a plan-review record '
-            '— a bot must not rewrite the CI that enforces every other gate.');
+            '— a bot must not rewrite the CI that enforces every other gate.', tier);
         continue;
       }
       stdout.writeln('$tag NOTE (Dependabot exemption): $short `$rawBranch` '
@@ -642,7 +592,16 @@ void main(List<String> args) {
 
     final err = _validateRecord(
         '$_recordsDir/$branch.md', rawBranch, branch, tier, short, sha);
-    if (err != null) fail(err);
+    if (err != null) {
+      fail(err, tier);
+      continue;
+    }
+    if (tier == strictTier) {
+      final b = checkReviewBinding(reviewBindingGit(), base: '$sha^1', head: '$sha^2', branch: rawBranch, landed: sha);
+      if (b.word != BindingWord.ok) {
+        fail('$short: the accepted reviews do not cover the exact code that landed (${b.word.word}): ${b.reasons.join('; ')}.', tier);
+      }
+    }
   }
 
   if (failures.isEmpty) {
@@ -792,7 +751,7 @@ String? _validateRecord(String recordPath, String rawBranch, String branch,
   if (field('verdict') != 'converged') {
     return '$short: $recordPath: verdict must be "converged" (got "${field('verdict')}").';
   }
-  if (_tierRank(tier) >= _tierRank('platform') && field('bpass') != 'accepted') {
+  if (blastTierRank(tier) >= blastTierRank('platform') && field('bpass') != 'accepted') {
     return '$short: $recordPath: blast-radius=$tier requires bpass: accepted.';
   }
   if (tier == 'catastrophic' && field('hermes') != 'accepted') {

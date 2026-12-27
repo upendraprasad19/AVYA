@@ -15,6 +15,10 @@ class _WarmupCooldownSection extends StatefulWidget {
   /// check key's slug is the title's letters ([_hiveKey]), so the finisher's key stays `..._finisher`.
   final String? trailingLabel;
 
+  /// The day the workout started: its ticks are that day's, also after
+  /// midnight.
+  final DateTime? startedAt;
+
   const _WarmupCooldownSection({
     super.key,
     required this.title,
@@ -23,6 +27,7 @@ class _WarmupCooldownSection extends StatefulWidget {
     required this.exercises,
     this.initiallyExpanded = true,
     this.trailingLabel,
+    this.startedAt,
   });
 
   @override
@@ -38,7 +43,7 @@ class _WarmupCooldownSectionState extends State<_WarmupCooldownSection> {
   /// screen clears every warmup check.
   String get _hiveKey {
     // APK Test #12.6 IST sweep — see feedback_use_ist_throughout.md
-    final today = istDateStr(DateTime.now());
+    final today = istDateStr(widget.startedAt ?? DateTime.now());
     final slug = widget.title.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
     return 'warmup_checks_${today}_$slug';
   }

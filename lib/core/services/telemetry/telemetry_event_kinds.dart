@@ -264,6 +264,7 @@ const Set<String> kErrorEvents = {
   'train_screen_build_failed',
   'train_template_delete_failed',
   'train_template_save_failed',
+  'unfinished_workout_unreadable',
   'units_pref_read_failed',
   'upsert_scheduled_skipped_completed_day',
   'widget_error_fallback',

@@ -219,6 +219,69 @@ _write_push_result() {
   return 0
 }
 
+# A PUSH TO main OR develop (docs/plans/strict-tier-ci-first.md). A fast-forward, a cherry-pick or a local merge runs no
+# commit hook, so this is where unreviewed STRICT code is stopped. Either branch may be a destination only as the plain
+# branch argument, checked out; every other spelling is refused. The range is judged by the gate CI runs on main, in its
+# strict-only mode: lower tiers push as before. Whatever cannot be judged is refused. A refusal writes no record: nothing
+# was pushed, so the record of the push before it stays. A merge of main into develop that carries strict code is refused
+# too (the gate knows only main's own syncs); develop does not exist on origin today.
+_refuse_push() {
+  echo "[safe_push] REFUSED: $1" >&2
+  exit 1
+}
+_is_protected() {
+  case "${1#+}" in main|develop|heads/main|heads/develop|refs/heads/main|refs/heads/develop) return 0 ;; esac
+  return 1
+}
+# Everything after the branch must be one of these options: any bare word is one more refspec (`HEAD`, `@` and
+# `refs/heads/m*` all reached main from a checkout of main), and so are --all, --mirror and --branches. No --delete: it
+# removed main itself, after which the next push counted as a repository's first one.
+case "$REMOTE" in -*) _refuse_push "'$REMOTE' is an option, not a remote" ;; esac
+case "$BRANCH" in *:*|+*) _refuse_push "'$BRANCH' is a refspec; name the branch" ;; esac
+_VALUE_NEXT=0
+for _arg in "$@"; do
+  if [ "$_VALUE_NEXT" = 1 ]; then _VALUE_NEXT=0; continue; fi
+  case "$_arg" in
+    -o|--push-option) _VALUE_NEXT=1 ;;
+    --push-option=*|--force-with-lease|--force-with-lease=*|--force-if-includes|-f|--force) ;;
+    -u|--set-upstream|--tags|--follow-tags|--atomic|-n|--dry-run) ;;
+    -q|--quiet|-v|--verbose|--progress|--porcelain|--no-verify) ;;
+    *) _refuse_push "'$_arg' is not an option this wrapper passes on; push one named branch" ;;
+  esac
+done
+if _is_protected "$BRANCH" || _is_protected "$REF"; then
+  _DEST="${REF##*/}"
+  if [ "$(git symbolic-ref --quiet HEAD)" != "refs/heads/$_DEST" ] || [ "$(git rev-parse HEAD)" != "$LOCAL_SHA" ]; then
+    _refuse_push "check out '$_DEST' first: only its own tip is pushed to it"
+  fi
+  # The tip is read from the fetch address, so the push must go to that same single address (pushurl, pushInsteadOf).
+  _PUSH_URL="$(git remote get-url --push --all "$REMOTE" 2>/dev/null)" || _refuse_push "'$REMOTE' is not a named remote"
+  if [ "$_PUSH_URL" != "$(git remote get-url "$REMOTE")" ]; then
+    _refuse_push "$REMOTE pushes to another address than it fetches from"
+  fi
+  _TIP_LINE="$(git ls-remote "$REMOTE" "refs/heads/$_DEST")" || _refuse_push "could not read '$_DEST' on $REMOTE"
+  _TIP="$(printf '%s' "$_TIP_LINE" | cut -f1)"
+  # Not on the remote yet (a new develop): judged against main. No main there either = the first push of a repository.
+  if [ -z "$_TIP" ]; then
+    _DEST=main
+    _TIP_LINE="$(git ls-remote "$REMOTE" refs/heads/main)" || _refuse_push "could not read 'main' on $REMOTE"
+    _TIP="$(printf '%s' "$_TIP_LINE" | cut -f1)"
+  fi
+  if [ -n "$_TIP" ] && [ "$_TIP" != "$LOCAL_SHA" ]; then
+    git fetch --quiet "$REMOTE" "refs/heads/$_DEST" || _refuse_push "could not fetch '$_DEST' from $REMOTE"
+    _PUSH_DART="dart"
+    if [ -r "$REPO_ROOT/scripts/_dart_bin.sh" ] && sh -n "$REPO_ROOT/scripts/_dart_bin.sh" 2>/dev/null; then
+      . "$REPO_ROOT/scripts/_dart_bin.sh" || true
+      _PUSH_DART="$(resolve_dart_bin 2>/dev/null || echo dart)"
+    fi
+    if ! PUSH_BEFORE="$_TIP" GITHUB_REF=refs/heads/main GITHUB_EVENT_PATH= \
+        "$_PUSH_DART" "$REPO_ROOT/scripts/check_plan_review_record_exists.dart" --strict-only >&2; then
+      echo "  To take an unpushed local merge back (nothing uncommitted may be in this folder): git reset --keep $_TIP" >&2
+      _refuse_push "a strict change without accepted reviews of its exact code, or that could not be judged"
+    fi
+  fi
+fi
+
 # STARTED, written BEFORE the push and carrying this process's pid.
 #
 # Without this the record cannot answer the incident that motivated OI-172: the

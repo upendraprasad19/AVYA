@@ -15,10 +15,12 @@
 @Timeout(Duration(minutes: 3))
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/merge_scope_repo.dart';
 import '../helpers/spawn.dart';
 
 String _posix(String p) {
@@ -28,7 +30,7 @@ String _posix(String p) {
   return s;
 }
 
-final String _sha = 'c' * 40;
+late String _sha; // the head of PR 96: an account-tier change in the fixture repository
 final String _sha2 = 'd' * 40;
 
 void main() {
@@ -36,6 +38,9 @@ void main() {
   late File fakeGh;
   late File green;
   late File red;
+  late ScopeRepo repo;
+  const strictPath = 'supabase/functions/verify-payment/index.ts';
+  final heads = <String, String>{};
   var seq = 0;
 
   setUpAll(() {
@@ -48,6 +53,58 @@ void main() {
           (m) => '${m.group(1)}"failure"'));
     expect(red.readAsStringSync(), isNot(green.readAsStringSync()), reason: 'red fixture must differ');
 
+    // The judged repository: `origin` is a bare repository that has the PR heads under refs/pull/<n>/head, like GitHub.
+    Directory('${tmp.path}/repo/docs').createSync(recursive: true);
+    runSpawn('git', ['init', '-q', '--bare', '-b', 'main', '${tmp.path}/origin.git'], why: 'safe_pr_merge e2e: bare origin');
+    repo = ScopeRepo.at(Directory('${tmp.path}/repo'), root: tmp);
+    repo.must(['init', '-q', '-b', 'main']);
+    repo.must(['config', 'user.email', 'test@example.com']);
+    repo.must(['config', 'user.name', 'Test']);
+    repo.must(['remote', 'add', 'origin', '${tmp.path}/origin.git']);
+    File('docs/blast_radius.yaml').copySync('${repo.dir}/docs/blast_radius.yaml');
+    repo.write(strictPath, 'base\n');
+    repo.commitAll('base');
+    repo.must(['push', '-q', 'origin', 'main']);
+    void pr(String number, String branch, void Function() build) {
+      repo.must(['checkout', '-q', '-B', branch, 'main']);
+      build();
+      heads[number] = repo.head();
+      repo.must(['push', '-q', 'origin', 'HEAD:refs/pull/$number/head']);
+      repo.checkout('main');
+    }
+
+    pr('96', 'feat', () {
+      repo.write('lib/core/a.dart', 'a\n');
+      repo.commitAll('account change');
+    });
+    void strict(String branch, {String? late, bool hermes = true}) {
+      repo.write(strictPath, 'reviewed on $branch\n');
+      final sha = repo.commitAll('strict change');
+      final review = '---\nverdict: accepted\nreviewed_commit: $sha\n---\n';
+      repo.write('docs/plan-reviews/$branch.md', '---\nbranch: $branch\nbpass: accepted\nbpass_review: docs/reviews/b.md\n'
+          '${hermes ? 'hermes: accepted\nhermes_report: docs/audit/h.md\n' : ''}---\n');
+      repo.write('docs/reviews/b.md', review);
+      if (hermes) repo.write('docs/audit/h.md', review);
+      repo.commitAll('reviews');
+      if (late != null) {
+        repo.write(strictPath, late);
+        repo.commitAll('late');
+      }
+    }
+
+    pr('201', 'bound', () => strict('bound'));
+    pr('202', 'late', () => strict('late', late: 'one more line\n'));
+    pr('203', 'nohermes', () => strict('nohermes', hermes: false));
+    pr('204', 'bare', () {
+      repo.write(strictPath, 'no review at all\n');
+      repo.commitAll('strict');
+    });
+    pr('205', 'definer', () {
+      repo.write('supabase/migrations/900_plain_name.sql', 'create function f() returns int security definer as \$\$ \$\$;\n');
+      repo.commitAll('sql');
+    });
+    _sha = heads['96']!;
+
     fakeGh = File('${tmp.path}/fake_gh.sh')
       ..writeAsStringSync(r'''#!/bin/sh
 echo "$@" >> "$GH_LOG"
@@ -59,7 +116,7 @@ case "$1" in
         n=$(cat "$GH_COUNT" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$GH_COUNT"
         sha="$PR_SHA"; if [ "$n" -ge 2 ] && [ -n "$PR_SHA_SECOND" ]; then sha="$PR_SHA_SECOND"; fi
         state="${PR_STATE:-OPEN}"; if [ "$n" -ge 3 ]; then state="${PR_STATE_AFTER:-MERGED}"; fi
-        printf '{"state":"%s","isDraft":%s,"headRefOid":"%s","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","baseRefName":"%s"}\n' "$state" "${PR_DRAFT:-false}" "$sha" "${PR_BASE:-main}"
+        printf '{"state":"%s","isDraft":%s,"headRefOid":"%s","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","baseRefName":"%s","headRefName":"%s"}\n' "$state" "${PR_DRAFT:-false}" "$sha" "${PR_BASE:-main}" "${PR_BRANCH:-feat}"
         ;;
       merge)
         if [ -n "$MERGE_FAIL" ]; then echo "$MERGE_FAIL" >&2; exit 1; fi
@@ -97,7 +154,7 @@ esac
     final count = File('${tmp.path}/count_$id.txt');
     final r = runSpawn(
       dartBin(),
-      ['scripts/safe_pr_merge.dart', ...args, '--gh', 'sh ${_posix(fakeGh.path)}'],
+      ['scripts/safe_pr_merge.dart', ...args, '--gh', 'sh ${_posix(fakeGh.path)}', '--repo-dir', repo.dir],
       why: 'safe_pr_merge.dart with a fake gh, args=$args env=$env',
       extraEnv: {
         'GH_LOG': _posix(log.path),
@@ -111,6 +168,20 @@ esac
     return (code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString(), calls: calls);
   }
 
+  /// PR [number] of the fixture repository, with the live run [live] (null = none).
+  ({int code, String out, String err, List<String> calls}) runPr(String number, String branch, {String? live = 'success'}) {
+    final checks = File('${tmp.path}/checks_$number$live.json');
+    final data = jsonDecode(green.readAsStringSync()) as Map<String, dynamic>;
+    if (live != null) {
+      (data['check_runs'] as List).add({
+        'id': 99999999999, 'name': 'Live integration tests', 'status': 'completed', 'conclusion': live, 'app': {'slug': 'github-actions'},
+      });
+      data['total_count'] = (data['total_count'] as int) + 1;
+    }
+    checks.writeAsStringSync(jsonEncode(data));
+    return run([number], checks: checks, env: {'PR_SHA': heads[number]!, 'PR_BRANCH': branch});
+  }
+
   bool merged(List<String> calls) => calls.any((c) => c.startsWith('pr merge'));
 
   test('all green: merges with --merge --match-head-commit <sha>', () {
@@ -120,6 +191,48 @@ esac
     expect(r.out, contains('merged PR #96'));
     // the check-runs were read for the head SHA, paginated
     expect(r.calls, contains('api repos/o/r/commits/$_sha/check-runs --paginate'));
+  });
+
+  // docs/plans/strict-tier-ci-first.md: a direct call of this wrapper asks for the reviews too, not only land_pr.
+  group('a strict (catastrophic) PR', () {
+    test('an account PR is judged and says so; no review is asked', () {
+      final r = run(['96']);
+      expect(r.out, contains('review binding: not-strict (account)'));
+      expect(merged(r.calls), isTrue);
+    });
+    test('reviews that cover the exact code, live run green: merged', () {
+      final r = runPr('201', 'bound');
+      expect(r.code, 0, reason: 'out:\n${r.out}\nerr:\n${r.err}');
+      expect(r.out, contains('review binding: ok (catastrophic)'));
+      expect(merged(r.calls), isTrue);
+    });
+    test('refused: no review, code after the review, no Hermes report, strict only by content', () {
+      for (final (n, branch, why) in const [
+        ('204', 'bare', 'no review record'),
+        ('202', 'late', 'code changed after it'),
+        ('203', 'nohermes', 'the Hermes report is not accepted'),
+        ('205', 'definer', 'no review record'),
+      ]) {
+        final r = runPr(n, branch);
+        expect(r.code, 1, reason: '$branch: ${r.out}${r.err}');
+        expect(r.err, contains(why), reason: branch);
+        expect(merged(r.calls), isFalse, reason: branch);
+      }
+    });
+    test('the live run skipped or absent: refused', () {
+      for (final live in ['skipped', null]) {
+        final r = runPr('201', 'bound', live: live);
+        expect(r.code, 1, reason: '$live: ${r.out}');
+        expect(r.err, contains('Live integration tests'));
+        expect(merged(r.calls), isFalse);
+      }
+    });
+    test('a head that cannot be fetched is refused, for any tier', () {
+      final r = run(['999']);
+      expect(r.code, 1);
+      expect(r.err, contains('could not judge whether this change is strict'));
+      expect(merged(r.calls), isFalse);
+    });
   });
 
   test('--dry-run evaluates but never merges', () {

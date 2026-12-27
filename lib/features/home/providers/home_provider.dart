@@ -1,4 +1,5 @@
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
+import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
@@ -91,7 +92,8 @@ class CalendarWeekNotifier extends Notifier<List<CalendarDayData>> {
 
     // OI-538 Landings 3a / 3b: the ONE week (days, rows and the strip rule),
     // shared with the coach snapshot's `this_week_workouts`.
-    final week = stripWeek(service.getScheduleForDate, nowWall());
+    final week = stripWeek(service.getScheduleForDate, nowWall(),
+        heldDay: UnfinishedWorkoutStore.heldDay());
     return [
       for (int i = 0; i < week.length; i++)
         CalendarDayData(

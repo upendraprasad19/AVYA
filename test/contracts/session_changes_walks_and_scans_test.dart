@@ -18,6 +18,7 @@ import '../helpers/dart_source_scan.dart';
 
 const _train = 'lib/features/train/providers/train_provider.dart';
 const _swapSheets = 'lib/features/train/screens/active_workout/swap_sheets.dart';
+const _codec = 'lib/features/train/services/unfinished_workout_codec.dart';
 const _rule = 'lib/features/train/services/session_changes.dart';
 const _writer = 'lib/core/services/workout_write_service.dart';
 
@@ -234,7 +235,7 @@ void main() {
     });
 
     test('every ExerciseData constructor call outside copyWith leaves '
-        'plannedSlot null', () {
+        'plannedSlot null, and the stored workout gives back its own', () {
       final train = stripDartComments(File(_train).readAsStringSync());
       final copyWith = _method(train, 'ExerciseData copyWith({');
       // Every file of lib/, so a call in a new file is seen too.
@@ -244,7 +245,10 @@ void main() {
         final found = _constructorCalls(stripDartComments(f.readAsStringSync()));
         if (found.isNotEmpty) calls[f.path.replaceAll('\\', '/')] = found;
       }
-      expect(calls.keys.toSet(), {_train, _swapSheets});
+      expect(calls.keys.toSet(), {_train, _swapSheets, _codec});
+      // A resumed workout keeps the slots START gave it.
+      expect(calls.remove(_codec)!.single.args,
+          contains("plannedSlot: _int(m['plannedSlot'])"));
       var count = 0;
       for (final e in calls.entries) {
         for (final c in e.value) {

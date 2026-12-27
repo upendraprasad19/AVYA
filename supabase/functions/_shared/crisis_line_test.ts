@@ -181,7 +181,7 @@ Deno.test("ai-media-proxy: the stored and the sent reply have gone through it (s
   assertEquals(src.split("withCrisisLine(").length, 2);
   assert(src.includes("const reply = withHelp(message, COACH_REPLIES.videoPaywall);"));
   assertEquals(src.split("extracted.reply").length, 2, "read once: by the line's own call");
-  assert(src.includes("\n    const cleanReply = withHelp(message, extracted.reply);\n"));
+  assert(src.includes("\n    const cleanReply = withHelp(message, withNothingChanged(rawReply, extracted.reply));\n"));
   for (const use of ["ai_response: cleanReply,", "let finalReply = cleanReply;", "finalReply = `${cleanReply}\\n\\n"]) assert(src.includes(use), use);
 });
 
