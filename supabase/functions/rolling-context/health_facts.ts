@@ -5,7 +5,7 @@
 // NO earlier summary: written anew from an old text, a note about a knee became an injury (4 of 4) and a healed one came
 // back (3 of 3; live model, 2026-12-27).
 //
-// It says what is different at the end of the turns, so turns that are read twice change nothing.
+// It says what is different at the end of the turns, so turns that are read twice should change nothing (cases told_again, healed_read_again).
 // Kill switch DISABLE_SUMMARY_HEALTH_LIST (exactly "true" disables): the one request of before.
 
 import { type FencedBlock, sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
@@ -83,10 +83,10 @@ export function healthInstruction(today: string, list: FencedBlock, conversation
     "- changed: the user corrects or adds to a fact in the list (the side, the kind, a medicine begun or stopped). \"what\" is the whole fact " +
     "as it is right now, with everything in it that still holds.\n" +
     "- ended: a fact of the list that the user speaks of as gone. \"why\" is one of these words:\n" +
-    "  over: they say that this very fact is over or healed, or the baby is born; never: they never had it; forget: they ask the coach to " +
+    "  over: they say that this very fact is over or healed, or that the pregnancy has ended; never: they say of this very fact that they never had it; forget: they ask the coach to " +
     "forget this very fact;\n" +
     "  other: they speak of a food, an exercise or a plan that they never want or that is to be forgotten, not of the fact itself;\n" +
-    "  general: they only say that all is well or that they have no injuries, and do not name it; session: it did not hurt this time, " +
+    "  general: they only say that all is well, or that they have or had no injuries, and do not name it; session: it did not hurt this time, " +
     "today or in one session, without a word that it is over for good.\n" +
     "- What is told and then said to be over or wrong within the conversation is in none of the three. \"Never mind\" or \"forget it\" after a " +
     "question takes back the question only: a pain that was named with it is still a fact.\n" +
@@ -100,8 +100,10 @@ const listIn = (v: unknown): unknown[] | null => v === undefined || v === null ?
  * The list after [answer], or null for an answer that cannot be read: another shape, or a new fact without words. The
  * turns are deleted after this, so what is not understood here must not pass for "nothing new". One ends or changes only
  * by its own words: a wrong number would end the allergy beside the knee. [last] is the IST day of the newest turn.
+ * With [strict] an answer that ends or changes a fact in words the list does not have, or for a reason that is none of
+ * the six, is null too: it is asked for again.
  */
-export function factsAfter(answer: string, facts: HealthFact[], day: { today: string; last: string }): HealthFact[] | null {
+export function factsAfter(answer: string, facts: HealthFact[], day: { today: string; last: string }, strict = false): HealthFact[] | null {
   let said: Record<string, unknown>;
   try {
     said = JSON.parse(answer.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
@@ -109,26 +111,34 @@ export function factsAfter(answer: string, facts: HealthFact[], day: { today: st
     return null;
   }
   if (typeof said !== "object" || said === null) return null;
-  if (!["new", "changed", "ended"].some((k) => k in said)) return null;
+  // A list under another name holds something that would be lost.
+  const KEYS = ["new", "changed", "ended"];
+  if (!KEYS.some((k) => k in said) || Object.entries(said).some(([k, v]) => !KEYS.includes(k) && Array.isArray(v) && v.length > 0)) return null;
   const changed = listIn(said.changed), ended = listIn(said.ended);
   // deno-lint-ignore no-explicit-any
-  const fresh = listIn(said.new)?.map((n: any) => ({ what: whatOf(typeof n === "string" ? n : n?.what), when: n?.when }));
+  const fresh = listIn(said.new)?.map((n: any) => ({ what: whatOf(typeof n === "string" ? n : n?.what), when: n?.when })).filter((n) => !/^(?:none|nothing|n\/?a)\.?$/i.test(n.what));
   if (fresh === undefined || changed === null || ended === null || fresh.some((n) => n.what === "")) return null;
   // Copied with its mark or its date all the same.
-  const bare = (v: unknown): string => whatOf(v).replace(/\s*\((?:[a-z]{3} )?\d{4}\)$/i, "");
+  const bare = (v: unknown): string => whatOf(v).replace(/\s*\((?:(?:[a-z]{3} )?\d{4}|date unknown)\)$/i, "");
   // deno-lint-ignore no-explicit-any
   const placeOf = (e: any): number => facts.findIndex((f) => bare(e?.fact) !== "" && same(bare(f.what), bare(e.fact)));
   // The model may say that a fact is gone for a reason that ends none: "no injuries, all good", one session without pain.
-  // Asked not to name such a fact it named it all the same (6 of 6, 2026-12-27); asked for the reason, the code decides.
+  // Asked not to name such a fact it named it all the same (5 of 5, 2026-12-27); asked for the reason, the code decides.
   // deno-lint-ignore no-explicit-any
-  const ENDS = ["over", "never", "forget"];
-  const gone = new Set((ended as any[]).filter((e) => ENDS.includes(String(e?.why).trim().toLowerCase())).map(placeOf));
+  const ENDS = ["over", "never", "forget"], KEEPS = ["general", "session", "other"];
+  const whyOf = (e: unknown) => String((e as { why?: unknown } | null)?.why).trim().toLowerCase();
+  const gone = new Set(ended.filter((e) => ENDS.includes(whyOf(e))).map(placeOf));
   const now = new Map<number, string>();
   // deno-lint-ignore no-explicit-any
   for (const c of changed as any[]) {
     const what = whatOf(c?.what);
-    if (what !== "") now.set(placeOf(c), what);
+    const place = placeOf(c);
+    if (what === "" || facts.some((f, i) => i !== place && same(f.what, what))) continue;
+    now.set(place, what);
+    // A correction of a fact that cannot be found is still something the user said.
+    if (place < 0) fresh.push({ what, when: c?.when });
   }
+  if (strict && (gone.has(-1) || now.has(-1) || ended.some((e) => ![...ENDS, ...KEEPS].includes(whyOf(e))))) return null;
   const after = facts.map((f, i) => ({ what: now.get(i) ?? f.what, when: f.when })).filter((_, i) => !gone.has(i));
   for (const { what, when } of fresh) {
     if (!after.some((f) => same(f.what, what))) after.push({ what, when: whenOf(when, day.today, monthOf(day.last)) });

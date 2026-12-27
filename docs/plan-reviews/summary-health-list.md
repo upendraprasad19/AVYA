@@ -3,7 +3,7 @@ branch: summary-health-list
 date: 2026-12-27
 plan: docs/plans/summary-health-list.md
 blast_radius: catastrophic
-review_rounds: 3
+review_rounds: 4
 ground_truth_verified: false
 verdict: pending
 bpass: pending
@@ -12,7 +12,7 @@ hermes: pending
 
 # Plan-review record: health facts are a list that code carries over (OI-764)
 
-**Ground truth.** `rolling-context` at ea79f4ed9; 173 answers of the live model of 2026-12-27 before the design, 115 after (plan, section 4).
+**Ground truth.** `rolling-context` at ea79f4ed9; 173 answers of the live model of 2026-12-27 before the design, 130 after (plan, section 4).
 
 ## Round 1 (2026-12-27, a context-blind seat on the prose plan at ea79f4ed9): needs-changes, 6 P1, 6 P2, 1 P3
 
@@ -63,12 +63,12 @@ Read together with the code review (9 findings) and two Hermes seats (8 and 15) 
 
 | Finding | Answer |
 |---|---|
-| Another shape of answer passes for "nothing new", and the turns are deleted (all four) | It cannot be read now; asked twice, then nothing is stored or deleted. |
+| Another shape of answer passes for "nothing new", and the turns are deleted (all four) | It cannot be read now; asked twice, then nothing is stored or deleted. (What round 4 found of it: below.) |
 | A refused by every model, B answers, the turns go unread (all four) | The turns stay, B is not asked. A full batch goes on, as it would be refused every night. |
 | The last fact ends in a full batch without a summary: the day has no text, and the fact comes back (three) | The day has a text. |
 | A day whose list is none stops the user's night for ever (three) | It is passed over. |
 | A number can end another fact, and no code sees it; no case with three facts (three) | The words are copied instead; cases `first_of_three_over`, `two_of_three_left`. |
-| An answer that can never be read: a full batch for ever (three) | Asked twice, with more room for the answer; a night in which it happens to everybody is failed. It stays: losing the facts is worse. |
+| An answer that can never be read: a full batch for ever (three) | Asked twice (every answer has more room now); a night in which it happens to everybody is failed. It stays: losing the facts is worse. |
 | Medicine alone, operation, breastfeeding in neither request; a medicine stopped; the baby born; a food that is "forgotten" (one Hermes seat) | In both instructions; seven cases. |
 | A batch read twice makes a new fact of "it is healed" (round 3) | Case `healed_read_again`; the delete stops at the first failure. |
 | Five breaks stayed green (code review) | A test for each. |
@@ -79,3 +79,23 @@ Read together with the code review (9 findings) and two Hermes seats (8 and 15) 
 What the model said to the new text: 14 of 15; the miss and its answer are in the plan, section 4.
 
 The coach's own look for health (`healthSaidBefore`) reads the memories of 270 days, not this list; an injury is no part of it. Left as it is.
+
+## Round 4 (2026-12-28, on 039c509d4, all checks of GitHub green): needs-changes, 3 P2, 6 P3
+
+A fresh seat, and the three seats of round 3 again at the new head (code review: 1 P2, 4 P3; Hermes: 1 P2, 4 P3 and 2 P2, 4 P3).
+
+| Finding | Answer |
+|---|---|
+| A fact copied wrong, a reason that is none, a bare text: read as nothing, no trace (all four) | Asked once more; then the rest counts, a changed one comes in as new, and the log counts it. |
+| A list under another name beside one of the three (Hermes) | Cannot be read. |
+| `changed` to the words of another fact makes a double | Passed over. |
+| "None" as a new fact | Passed over. |
+| `never` on a general word; a pregnancy that ended otherwise | In the text; case `never_injured_in_general`. |
+| A chat of little but health waits every night (two) | Its facts are stored, its turns stay. |
+| A full batch that no model will read loses its facts; the reason given was false for injuries and allergies | The reason is corrected. The loss stays: the same turns would be refused every night. |
+| Three breaks stayed green: the stored date after 2026, the month of the run, the last of two equal facts | Two have a test; the third cannot happen (no two facts have the same words). |
+| One user whose answers can never be read: no alarm of their own | The count stands in the log of every night. Accepted. |
+| Asked twice with the same request, up to 12 calls | Accepted: at 0.2 an answer can still differ, and only an unreadable one is asked again. |
+| The delete that stops could pin a user whose first batch always fails | A delete by id that fails for one user every night is not known; it is counted (`delete_failed`). |
+| Words of the user inside a fact, near doubles, the switch off and on, no limit | As in round 3. |
+| Documents | Corrected. |

@@ -893,6 +893,13 @@ Deno.test("the list: turns that no model will read for it stay; a full batch goe
 Deno.test("the list: an answer that cannot be read is asked for once more, and the second one counts", async () => {
   const n = await night(turns(60), { snapshots: [listed("2026-12-23")], health: ['{"facts":[]}', '{"new":[{"what":"wrist pain","when":"Dec 2026"}]}'], summary: PROSE });
   assertEquals([n.result.state, n.asked.length, stored(n).health_facts], ["archived", 2, [FACT, { what: "wrist pain", when: "Dec 2026" }]]);
+  // The fact copied wrong: once more; wrong again, the rest of the answer counts.
+  const slip = '{"new":[{"what":"wrist pain","when":"Dec 2026"}],"ended":[{"fact":"left knee pain","why":"over"}]}';
+  const s = await night(turns(60), { snapshots: [listed("2026-12-23")], health: [slip, '{"ended":[{"fact":"knee pain, left side","why":"over"}]}'], summary: PROSE });
+  assertEquals([s.asked.length, stored(s).health_facts], [2, []]);
+  const twice = await night(turns(60), { snapshots: [listed("2026-12-23")], health: slip, summary: PROSE });
+  assertEquals([twice.asked.length, stored(twice).health_facts], [2, [FACT, { what: "wrist pain", when: "Dec 2026" }]]);
+  assertEquals([troubleOf([twice.result]), troubleOf([s.result])], ["health_guessed 1 (1 users)", undefined]);
   assertEquals((await night(turns(60), { health: "no idea" })).asked.length, 2);
   assertEquals((await night(turns(60), { health: null })).asked.length, 1);
 });
@@ -922,8 +929,12 @@ Deno.test("the list: a full batch whose summary is refused goes, and what it say
   assertEquals([refused.result.state, refused.left.length], ["store_failed", 90]);
   // Nothing new of health: nothing is written, as before the list.
   assertEquals((await night(full(), { snapshots: [listed("2026-12-23")], summary: "Small talk." })).day, undefined);
-  // A batch that is everything there is waits, its facts too: the next night asks again.
-  nothingHappened(await night(turns(60), { snapshots: [listed("2026-12-23")], health, summary: "Small talk." }), 60);
+  // A batch that is everything there is waits, but its facts are stored: a chat of little but health has no long text.
+  const waits = await night(turns(60), { snapshots: [listed("2026-12-23")], health, summary: "Small talk." });
+  assertEquals([waits.result.state, waits.left.length, stored(waits).health_facts, stored(waits).fitness_prose], ["summary_refused", 60, both, PROSE]);
+  assertEquals([waits.day!.snapshot_json.messages_kept, n.day!.snapshot_json.messages_kept], [60, n.left.length]);
+  nothingHappened(await night(turns(60), { snapshots: [listed("2026-12-23")], summary: "Small talk." }), 60);
+  assertEquals((await night(turns(60), { snapshots: [listed("2026-12-23")], health, summary: "Small talk.", fault: (op) => op === "upsert" ? "disk full" : null })).result.state, "store_failed");
 });
 
 Deno.test("the list: a night with the switch off loses nothing of it, and its text is prose for the next one", async () => {
@@ -941,10 +952,10 @@ Deno.test("the list: a night with the switch off loses nothing of it, and its te
 });
 
 Deno.test("the list: a fact without a date gets the IST month of the newest turn; a first night without one stores no empty day; a long list is shown whole", async () => {
-  // 1 December in India, 30 November in UTC.
-  const rows = turns(60, (i) => ({ created_at: i < 49 ? "2026-10-05T10:00:00Z" : "2026-11-30T20:00:00Z" }));
+  // 1 November in India, 31 October in UTC; the run is in December.
+  const rows = turns(60, (i) => ({ created_at: i < 49 ? "2026-10-05T10:00:00Z" : "2026-10-31T20:00:00Z" }));
   const n = await night(rows, { health: '{"new":[{"what":"wrist pain"}]}', summary: PROSE });
-  assertEquals(stored(n).health_facts, [{ what: "wrist pain", when: "Dec 2026" }]);
+  assertEquals(stored(n).health_facts, [{ what: "wrist pain", when: "Nov 2026" }]);
   const quiet = await night(full(), { summary: "Small talk." });
   assertEquals([quiet.result.state, quiet.day], ["summary_refused", undefined]);
   const many = Array.from({ length: 60 }, (_, i) => ({ what: `fact ${i} ` + "y".repeat(100), when: "Nov 2026" }));

@@ -78,6 +78,8 @@ export interface ArchiveResult {
   deleteFailed: number;
   /** No model would read the turns for health facts: the list stayed as it was. */
   healthBlocked?: true;
+  /** The answer on the health facts named one in words the list does not have, twice; the rest of it counted. */
+  healthGuessed?: true;
 }
 
 /** An error for the log. Never the whole object: Postgres puts the refused row,
@@ -462,14 +464,16 @@ export async function archiveUser(
         if (toSummarize.length === toArchive.length) return end("answer_blocked");
         break;
       }
-      const after = factsAfter(said.text, facts, { today: snapshotDate, last });
+      // Words of a fact that were copied wrong: once more, then what can be understood counts.
+      const day = { today: snapshotDate, last }, after = factsAfter(said.text, facts, day, i === 0);
+      if (i === 1 && after !== null && factsAfter(said.text, facts, day, true) === null) result.healthGuessed = true;
       if (after !== null) facts = after;
       read = after !== null;
     }
   }
 
   /** Stores the night in the day's row; false when the database refused. */
-  const store = async (text: string): Promise<boolean> => {
+  const store = async (text: string, goes = true): Promise<boolean> => {
     // The day's row holds everything else of that day: a read that failed is not
     // "no row", or the write below would replace the day by these keys.
     const { data: existingSnapshot, error: readError } = await supabaseClient
@@ -494,7 +498,7 @@ export async function archiveUser(
             ...(facts === undefined ? {} : { health_facts: facts, fitness_prose: text }),
             fitness_summary_updated_at: new Date().toISOString(),
             messages_summarized: toSummarize.length,
-            messages_kept: allMessages.length - idsToDelete.length,
+            messages_kept: allMessages.length - (goes ? idsToDelete.length : 0),
           }),
           created_at: new Date().toISOString(),
         },
@@ -518,15 +522,13 @@ export async function archiveUser(
     summary === null || summary.length < MIN_SUMMARY_CHARS || refusesToSummarise(summary) ||
     lostTheEarlier(summary, before)
   ) {
-    // The stored summary stays. Tomorrow's batch has the new turns too, unless
-    // this one was full: then it would be the same one every night, so its turns
-    // go. They are in memory_embeddings; what they say of health is stored first.
-    if (toSummarize.length < toArchive.length) {
-      if (facts !== undefined && JSON.stringify(facts) !== JSON.stringify(earlier?.facts ?? []) && !await store(before?.text ?? "")) {
-        return end("store_failed");
-      }
-      await deleteKept();
+    // The stored text stays; what the turns say of health is stored beside it. Tomorrow's batch has the new turns too,
+    // unless this one was full: then it would be the same one every night, so its turns go (they are in memory_embeddings).
+    const full = toSummarize.length < toArchive.length;
+    if (facts !== undefined && JSON.stringify(facts) !== JSON.stringify(earlier?.facts ?? []) && !await store(before?.text ?? "", full)) {
+      return end("store_failed");
     }
+    if (full) await deleteKept();
     return end(summary === null ? "answer_blocked" : "summary_refused");
   }
 
@@ -581,6 +583,7 @@ export function troubleOf(results: ArchiveResult[]): string | undefined {
     add("embed_failed", r.embedFailed);
     add("delete_failed", r.deleteFailed);
     add("health_blocked", r.healthBlocked ? 1 : 0);
+    add("health_guessed", r.healthGuessed ? 1 : 0);
   }
   if (count.size === 0) return undefined;
   return [...count].map(([k, n]) => `${k} ${n}`).join(", ") +

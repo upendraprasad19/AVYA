@@ -819,7 +819,8 @@ extra_server_written_keys:
       Since OI-764 its first line is made by code from `health_facts` ([{what, when}]), a key of its own in
       the same row, and the rest is `fitness_prose`; only rolling-context reads those two.
       What an app sends under this key (or fitness_summary_updated_at, messages_summarized,
-      messages_kept, health_facts, fitness_prose) is dropped by daily-snapshot (`mergePush`, OI-748)
+      messages_kept, health_facts, fitness_prose) is dropped by daily-snapshot (`mergePush`, OI-748; the last two
+      from its next deploy on: no app sends them)
     readers: []
     notes: |
       Also emitted by buildAiContext (line 83) — bidirectional, see

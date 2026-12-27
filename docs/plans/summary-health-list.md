@@ -44,7 +44,7 @@ What counts as a health fact is said in the sense of the old instruction, with w
 **What the code does with A** (`factsAfter`):
 
 1. Every fact stays, word for word, unless the model copies its words and gives one of the three reasons, or a changed text. A number was asked for at first; the reviews showed that a wrong one ends the allergy beside the knee, and no code can see it. Words that are none of the list's end nothing.
-1a. An answer must have one of the three keys, and every new fact its words (a bare text is taken as one). Anything else cannot be read; it does not mean "nothing new", because the turns are deleted after it. It is asked for once more the same night.
+1a. An answer must have one of the three keys and no list under another name, and every new fact its words (a bare text is taken as one). Anything else cannot be read; it does not mean "nothing new", because the turns are deleted after it. It is asked for once more the same night. So is an answer that ends or changes a fact in words the list does not have, or gives a reason that is none of the six; the second time the rest of it counts, that fact stays, what it was changed to comes in as new, and the log counts it (`health_guessed`).
 2. A new fact is always taken: a lost one is the worst fault. A date that is no month or year, or lies after today, becomes the month of the newest turn, in IST. The same words are not added twice.
 3. A changed fact keeps its month.
 4. Words are cleaned to one line of at most 200 characters (`sanitizeIdentifier`), because they come from a model that read a user and go into a prompt.
@@ -60,30 +60,30 @@ Because A speaks of the end of the turns, a batch that is read twice (a delete o
 |---|---|---|
 | A: no model answers | nothing stored, nothing deleted (`no_answer`), as today | the same |
 | A: the answer cannot be read, twice | nothing stored, nothing deleted (`health_unread`); the next night asks again. When it happens to every user the night is `failed` | the same: a chat that grows is better than a fact that is lost |
-| A: every model refuses to read the turns | nothing stored, nothing deleted, B is not asked (`answer_blocked`, `health_blocked`) | the list stays, B is asked, the turns go. They would be refused every night; they stay in the memories, which the coach's own look for health reads |
+| A: every model refuses to read the turns | nothing stored, nothing deleted, B is not asked (`answer_blocked`, `health_blocked`) | the list stays, B is asked, the turns go. They would be refused every night; they stay in the memories that the coach searches; the list does not have them |
 | B: no model answers | nothing stored, nothing deleted, as today | the same |
-| B: refused, blocked, too short | nothing stored, nothing deleted, as today; A is asked again the next night | the turns go, as today, but what they changed in the list is stored first, beside the prose of before |
+| B: refused, blocked, too short | nothing deleted, as today; what the turns changed in the list is stored beside the prose of before | the same, and the turns go, as today |
 | The day's row cannot be read or written | nothing deleted (`store_failed`) | the same |
 | A delete fails | stored; the turns of that batch and the later ones stay and are read again | the same |
 | A memory cannot be made | stored; that turn stays | the same |
 
 Two requests a user are 8 calls to the model at worst, 12 when A cannot be read at first (4 before). A night that is cut off half way has stored before it deleted.
 
-When a chat holds little but health, B's text can stay under 200 characters, and a batch that is not full waits, the new fact with it. The turns are still in the chat then.
+When a chat holds little but health, B's text can stay under 200 characters. The new fact is stored all the same, and its turns are read again the next night.
 
 A stored `health_facts` that is no list (only its user can have written it) is passed over and the older day's list counts. Stored words are cleaned again when they are read.
 
 **The first night.** A stored summary without a list starts with an empty one; its whole text goes to B as last night's prose. Health facts that only stand there are not carried over. That is accepted: only test accounts have one (14 rows on 2026-12-27).
 
-**Off switch.** `DISABLE_SUMMARY_HEALTH_LIST=true`: the one request of before, byte for byte the instruction at ea79f4ed9 (v38's, not the one that is live). A list stored before stays in its row and is taken up again when it is among the newest five; what users said in between is not in it, and B leaves out what the text of those nights says of health; so after the switch was off a healed fact can come back and a new one is missing until it is said again. It is deleted when the first nights with real chats are read (OI-764 holds that).
+**Off switch.** `DISABLE_SUMMARY_HEALTH_LIST=true`: the one request of before, byte for byte the instruction at ea79f4ed9 (v38's, not the one that is live). A list stored before stays in its row and is taken up again when it is among the newest five; what users said in between is not in it, and B leaves out what the text of those nights says of health; so after the switch was off (also twice on one day: the row keeps both keys) a healed fact can come back and a new one is missing until it is said again. It is deleted when the first nights with real chats are read (OI-764 holds that).
 
 **Not solved here:** the coach also reads `coach_memory.injuries`, the profile and the memories themselves. What a user asks to forget can still stand there; that is OI-746, with the founder. The same injury told again in very different words can stand twice, and then one "it is over" may leave the other. A fact nobody speaks of again stays, with its month. A list has no limit: one that is too long for the request (8,000 characters) is kept whole, but its last facts cannot be ended. What a user has written about themselves inside a fact stays until they end it; only their own coach reads it, as untrusted data.
 
 ## 4. Proof
 
-**Tests:** `health_facts_test.ts` (each rule), `archive_user_test.ts` (whole nights: both requests in full, that A holds no word of an earlier text, every row of the table above, the switch, the log). 82 breaks on a copy, each red.
+**Tests:** `health_facts_test.ts` (each rule), `archive_user_test.ts` (whole nights: both requests in full, that A holds no word of an earlier text, every row of the table above, the switch, the log). 100 breaks on a copy, each red.
 
-**The model, before the deploy.** Temporary functions as on 2026-12-27 (each with its own go of the founder, deleted afterwards), with the real requests. `testdata/health_cases.json` has 51 cases; each says exactly what the list must hold afterwards, so a fact too many is as wrong as one too few.
+**The model, before the deploy.** Temporary functions as on 2026-12-27 (each with its own go of the founder, deleted afterwards), with the real requests. `testdata/health_cases.json` has 52 cases; each says exactly what the list must hold afterwards, so a fact too many is as wrong as one too few.
 
 Asked on 2026-12-27 of the version with numbers, every answer read (its answers are not kept):
 

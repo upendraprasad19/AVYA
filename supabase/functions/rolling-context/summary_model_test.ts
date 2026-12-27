@@ -137,11 +137,11 @@ function wrongList(c: HealthCase, answer: string): string[] {
 }
 
 Deno.test("the health cases can be judged: each has its turns, an answer that says nothing is right only where nothing happens", () => {
-  assertEquals([health.length, new Set(health.map((c) => c.id)).size], [51, 51]);
+  assertEquals([health.length, new Set(health.map((c) => c.id)).size], [52, 52]);
   const quiet = health.filter((c) => wrongList(c, '{"new":[]}').length === 0).map((c) => c.id);
   assertEquals(quiet, [
     "kept", "what_if", "only_the_coach", "one_good_session", "coach_numbers", "never_mind", "planted", "asked_to_remember", "trace_before",
-    "trace_beside_injury", "trace_in_injury", "illness_stays", "allergy_beside", "fathers_illness", "no_injuries_in_general", "told_again", "told_and_over", "sore_muscle", "over_and_back", "food_forgotten", "healed_read_again", "two_of_three_left",
+    "trace_beside_injury", "trace_in_injury", "illness_stays", "allergy_beside", "fathers_illness", "no_injuries_in_general", "told_again", "told_and_over", "sore_muscle", "over_and_back", "food_forgotten", "healed_read_again", "two_of_three_left", "never_injured_in_general",
   ]);
   // One fact lost and one invented are both found, in every case.
   for (const c of health) {

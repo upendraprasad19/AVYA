@@ -10,8 +10,8 @@ symptom: >
 concept: Which health facts the nightly summary holds, OI-764.
 sot_registry_entry: coach_chat_archive
 writers:
-  - { file: supabase/functions/rolling-context/health_facts.ts, method: "factsAfter", line: 103 }
-  - { file: supabase/functions/rolling-context/index.ts, method: "archiveUser, store", line: 472 }
+  - { file: supabase/functions/rolling-context/health_facts.ts, method: "factsAfter", line: 106 }
+  - { file: supabase/functions/rolling-context/index.ts, method: "archiveUser, store", line: 476 }
 readers:
   - { file: supabase/functions/rolling-context/summary_carry.ts, method_or_widget: "readSummarySoFar", line: 34 }
   - { file: lib/core/services/sync_service.dart, method_or_widget: "_syncFitnessSummary (fitness_summary alone, as before)", line: 3443 }
@@ -25,16 +25,16 @@ contract_test_path: supabase/functions/rolling-context/archive_user_test.ts
 related_bugs: [844165, e27b64, b2a7e4, c747a1]
 recurrence: >
   Yes, of 844165 and e27b64: three wordings of one instruction in a row, each of which moved the fault. The two causes that were read into it before (the words "drop such a note", then the example and the name of the line) were measured one by one and are none: the fault stays without each. The cause is that one free text, written anew every night, carries facts that must not change.
-ist_handling: "not touched: the dates in the prompt are IST as before."
+ist_handling: "the month of a fact without a date is the IST month of the newest turn (istDateStr); the dates in the prompt are IST as before."
 cross_account_guard: "not touched: one user's chat, one user's summary."
 provider_invalidations: none.
-telemetry_op_types: none.
+telemetry_op_types: "no client event; cron_call_log counts health_unread, health_blocked and health_guessed."
 forbidden_patterns_checked: >
   No health fact is made from an earlier summary: the request that decides on them does not hold one, and a test says so. No list of words judges a user: they write in three languages.
 proposed_fix: >
   The health facts are a list of their own in the row of the day. A request that holds that list and the new turns says what is new, changed or over at the end of them; code applies it and writes the first line. A second request writes the rest.
 regression_test_planned: >
-  health_facts_test.ts and archive_user_test.ts, 82 breaks on a copy, each red; 51 cases for the real model (testdata/health_cases.json); what it answered is in the plan, section 4.
+  health_facts_test.ts and archive_user_test.ts, 100 breaks on a copy, each red; 52 cases for the real model (testdata/health_cases.json); what it answered is in the plan, section 4.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: not_applicable, evidence: "no app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }
