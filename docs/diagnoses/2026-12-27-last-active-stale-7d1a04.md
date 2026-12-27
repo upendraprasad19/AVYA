@@ -46,9 +46,9 @@ regression_test_planned: >
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "open_day_recorder.dart and its three callers; flutter analyze without warnings." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "syncBox open_days_<uid>, tested on real Hive." }
-  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "draft supabase/local/drafts/user_open_days.sql, rehearsed locally. Live: the table does not exist (read 2026-12-27)." }
+  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "supabase/migrations/227_user_open_days.sql, rehearsed locally. Live read after the apply: RLS on, two own-row policies, SELECT-only table grant, anon no execute, SECURITY INVOKER." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "read-only, 2026-12-27: 8 accounts with events in 7 days, 4 with a last_active_at older than 7 days." }
-  - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "not applied; needs the founder's go." }
+  - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "227 applied 2026-12-27 20:43 IST on the founder's go; ledger backups/applied_migrations.json." }
   - { tier: 6, name: edge_function_code_vs_deploy, status: not_applicable, evidence: "no function changed." }
   - { tier: 7, name: cron_jobs, status: not_applicable, evidence: "none changed; three of them read the column." }
   - { tier: 8, name: rls_policies, status: fixed_in_this_batch, evidence: "select own and insert own within the date window; users_update_own read live." }

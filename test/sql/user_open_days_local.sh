@@ -9,9 +9,8 @@ set -u -o pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-# The migration once it exists (after the founder's apply go), else the draft.
+# The applied migration.
 DEFAULT_SQL="$(ls "$ROOT"/supabase/migrations/[0-9][0-9][0-9]_user_open_days.sql 2>/dev/null | head -1)"
-[ -n "$DEFAULT_SQL" ] || DEFAULT_SQL="$ROOT/supabase/local/drafts/user_open_days.sql"
 FSQL="${FSQL:-$DEFAULT_SQL}"
 C="opendays-pgtest-$$"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"

@@ -27736,7 +27736,7 @@ concepts:
       - file: lib/core/services/open_day_recorder.dart
         line_range: 1-9999
         method: "OpenDayRecorder.seen (rpc record_open_day); attachOpenDayRecorder"
-      - file: supabase/local/drafts/user_open_days.sql
+      - file: supabase/migrations/227_user_open_days.sql
         line_range: 1-9999
         method: "public.record_open_day (insert the day, move users.last_active_at forward)"
     reader_manifest_complete: true
