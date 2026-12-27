@@ -60,6 +60,7 @@ part 'completion_sheet.dart';
 part 'exercise_card.dart';
 part 'exercise_picker_sheet.dart';
 part 'finish_dialog.dart';
+part 'finish_dock.dart';
 part 'header.dart';
 part 'overload_indicator.dart';
 part 'swap_sheets.dart';
@@ -81,7 +82,8 @@ class ActiveWorkoutScreen extends ConsumerStatefulWidget {
       _ActiveWorkoutScreenState();
 }
 
-class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
+class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
+    with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
   /// Keyed by exercise NAME so the GlobalKey follows the exercise across
   /// index changes (e.g. after another exercise is removed).
@@ -127,6 +129,173 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       MoveModeController(hintSeen: swapMoveHintSeen());
   Timer? _justMovedTimer;
   String? _justMovedName;
+
+  /// Finish panel (finish_dock.dart): open under the list, waiting to open, or
+  /// off the screen while a save runs or a set's keyboard is up.
+  bool _finishPanelOpen = false;
+  Timer? _finishPanelTimer;
+  bool _finishSaving = false;
+  bool _keyboardForSetBox = false;
+  final FocusNode _finishDockFocus =
+      FocusNode(debugLabel: 'finish dock', skipTraversal: true);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_updateKeyboardOwner);
+  }
+
+  @override
+  void didChangeMetrics() => _updateKeyboardOwner();
+
+  static bool _isTextFocus(FocusNode? node) =>
+      node?.context?.findAncestorWidgetOfExactType<EditableText>() != null;
+
+  /// Whose keyboard is up: a set's box hides the dock, the panel's own boxes do
+  /// not. The inset comes from the View: the tab shell's Scaffold takes it out
+  /// of the MediaQuery this screen sees. No text focus with the keyboard still
+  /// up means it is closing: the answer stays.
+  void _updateKeyboardOwner() {
+    if (!mounted) return;
+    final bool next;
+    if (View.of(context).viewInsets.bottom <= 0 || _finishDockFocus.hasFocus) {
+      next = false;
+    } else if (_isTextFocus(FocusManager.instance.primaryFocus)) {
+      next = true;
+    } else {
+      return;
+    }
+    if (next != _keyboardForSetBox) setState(() => _keyboardForSetBox = next);
+  }
+
+  /// Everything logged: the panel opens after [kFinishPanelDelay], and the
+  /// keyboard of "type the weight, tap LOG" closes so it can be seen. Something
+  /// no longer logged: it closes. Runs in the provider listener: the change
+  /// itself rebuilds the screen, so no setState here.
+  void _onFinishReadyChanged(ActiveWorkoutData? previous, ActiveWorkoutData next) {
+    if (!LogExerciseFlags.logExerciseButtonEnabled) return;
+    final was = previous != null && finishReady(previous);
+    final ready = finishReady(next);
+    if (ready == was) return;
+    _finishPanelTimer?.cancel();
+    if (!ready) {
+      _finishPanelOpen = false;
+      return;
+    }
+    final focus = FocusManager.instance.primaryFocus;
+    if (_isTextFocus(focus)) focus!.unfocus();
+    _finishPanelTimer = Timer(kFinishPanelDelay, () {
+      if (mounted) setState(() => _finishPanelOpen = true);
+    });
+  }
+
+  void _setFinishPanel(bool open) {
+    _finishPanelTimer?.cancel();
+    if (mounted) setState(() => _finishPanelOpen = open);
+  }
+
+  /// The fixed FINISH: the panel when everything is logged, else the dialog,
+  /// which names what is not.
+  void _onFixedFinish() {
+    final data = ref.read(activeWorkoutProvider);
+    if (finishReady(data)) {
+      _setFinishPanel(true);
+    } else {
+      _openFinishDialog(data, logMode: true);
+    }
+  }
+
+  void _openFinishDialog(ActiveWorkoutData data, {required bool logMode}) =>
+      _showFinishDialog(context, ref, data,
+          logMode: logMode,
+          onComplete: _clearLogUndo,
+          onSaving: _trackFinishSave);
+
+  void _onPanelComplete(int duration) => _submitFinish(
+        ref,
+        duration: duration,
+        requireReady: true,
+        close: () => _setFinishPanel(false),
+        onComplete: _clearLogUndo,
+        onSaving: _trackFinishSave,
+      );
+
+  /// No FINISH while a save runs; after a failed one it comes back.
+  void _trackFinishSave(Future<void> save) {
+    if (!mounted) {
+      unawaited(save);
+      return;
+    }
+    setState(() => _finishSaving = true);
+    unawaited(save.whenComplete(() {
+      if (mounted) setState(() => _finishSaving = false);
+    }));
+  }
+
+  /// + ADD EXERCISE on the panel: the list may stand anywhere, so the new card
+  /// is brought into view.
+  Future<void> _addExerciseFromPanel() async {
+    final before = ref.read(activeWorkoutProvider).exercises.length;
+    await _showExercisePickerSheet(context, ref);
+    if (!mounted) return;
+    final after = ref.read(activeWorkoutProvider).exercises.length;
+    if (after <= before) return;
+    setState(() => _focusedExerciseIndex = null);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !_scrollController.hasClients) return;
+    await _scrollController.animateTo(
+      _scrollController.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+    if (mounted) _scrollToExercise(after - 1);
+  }
+
+  /// The list with the finish dock under it. LOG mode: the SAME shape whether
+  /// or not the dock shows, so the list keeps its State. OFF: the bare list.
+  Widget _withFinishDock(bool logMode, ActiveWorkoutData data,
+      {required Widget child}) {
+    if (!logMode) return child;
+    final show = data.everythingLoggedOnce &&
+        !data.isSaved &&
+        !_finishSaving &&
+        !_move.active &&
+        !data.isSupersetGroupMode;
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        children: [
+          Expanded(child: child),
+          if (show)
+            Offstage(
+              offstage: _keyboardForSetBox,
+              child: Focus(
+                focusNode: _finishDockFocus,
+                canRequestFocus: false,
+                child: ExcludeFocus(
+                  excluding: _keyboardForSetBox,
+                  child: _finishPanelOpen
+                      ? _FinishPanel(
+                          // Another list, another last LOG: a removed or
+                          // swapped exercise starts the boxes again.
+                          key: ValueKey(
+                              data.exercises.map((e) => e.name).join('|')),
+                          data: data,
+                          maxHeight: math.min(
+                              MediaQuery.sizeOf(context).height * 0.5,
+                              box.maxHeight * 0.7),
+                          onComplete: _onPanelComplete,
+                          onAddExercise: _addExerciseFromPanel,
+                          onNotYet: () => _setFinishPanel(false),
+                        )
+                      : _FixedFinishButton(onPressed: _onFixedFinish),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   /// The hint is retired on the first icon tap, "Got it", or the first
   /// checked set after it showed; persisted once per account.
@@ -317,6 +486,10 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     _dismissSwapUndoSnackBar();
     _logUndoTimer?.cancel();
     _justMovedTimer?.cancel();
+    _finishPanelTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeListener(_updateKeyboardOwner);
+    _finishDockFocus.dispose();
     // A7: clear mid-workout snapshot on any screen exit (back-button, system
     // nav, or auto-dismiss). Completion/cancellation paths also call this
     // explicitly so the AI coach sees null state immediately rather than
@@ -407,6 +580,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
         _logUndoTimer?.cancel();
         _logUndo = null;
       }
+      _onFinishReadyChanged(previous, next);
     });
 
     // No workout started
@@ -457,6 +631,8 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     // card's didUpdateWidget and its build within one frame.
     final logMode = LogExerciseFlags.logExerciseButtonEnabled;
     final allLogged = logMode && allExercisesLogged(data);
+    final finishFixed =
+        logMode && !data.isSaved && data.everythingLoggedOnce;
     // LOG mode counts what the save writes, warm-ups out of the total too
     // (flip §3); the per-set path keeps its own getters.
     final counts = logMode ? workingSetCounts(data) : null;
@@ -588,7 +764,8 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
 
               // Exercise cards list
               Expanded(
-                child: _withLogUndoToast(
+                child: _withFinishDock(logMode, data,
+                    child: _withLogUndoToast(
                   logMode,
                   data,
                   ListView(
@@ -833,7 +1010,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                       child: Opacity(
                         opacity: data.isSaved ? 0.3 : 1.0,
                         child: WardButton(
-                          label: '+ ADD EXERCISE',
+                          label: WardroomCopy.activeAddExercise,
                           variant: WardButtonVariant.outline,
                           size: WardButtonSize.small,
                           onPressed: data.isSaved
@@ -847,7 +1024,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                     // Batch 2 last-exercise emphasis (LOG mode): FINISH is an
                     // outline until every exercise is logged, then gold with
                     // this line above it. OFF and review mode: as before.
-                    if (allLogged)
+                    if (allLogged && !finishFixed)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                         child: Text(
@@ -858,22 +1035,23 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                         ),
                       ),
 
-                    // Finish Workout button — disabled if already saved (review mode)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                      child: WardButton(
-                        label: data.isSaved
-                            ? '✓ ALREADY SAVED'
-                            : '✓ FINISH WORKOUT',
-                        variant: logMode && !data.isSaved && !allLogged
-                            ? WardButtonVariant.outline
-                            : WardButtonVariant.primary,
-                        onPressed: data.isSaved
-                            ? null
-                            : () => _showFinishDialog(context, ref, data,
-                                logMode: logMode, onComplete: _clearLogUndo),
+                    // Finish Workout button — disabled if already saved (review mode).
+                    // Once everything was logged it stands fixed under the list.
+                    if (!finishFixed)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        child: WardButton(
+                          label: data.isSaved
+                              ? '✓ ALREADY SAVED'
+                              : WardroomCopy.activeFinishButton,
+                          variant: logMode && !data.isSaved && !allLogged
+                              ? WardButtonVariant.outline
+                              : WardButtonVariant.primary,
+                          onPressed: data.isSaved
+                              ? null
+                              : () => _openFinishDialog(data, logMode: logMode),
+                        ),
                       ),
-                    ),
 
                     // Cancel button
                     Padding(
@@ -887,7 +1065,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                     ),
                   ],
                 ),
-                ),
+                )),
               ),
             ],
           ),

@@ -979,6 +979,35 @@ bool allExercisesLogged(ActiveWorkoutData data) {
   return true;
 }
 
+/// Everything is logged AND the save would write something: the finish panel
+/// may open. A day logged only in chat (or only as warm-ups) is never ready;
+/// the FINISH dialog explains it.
+bool finishReady(ActiveWorkoutData data) =>
+    allExercisesLogged(data) && data.hasSaveableSet;
+
+/// The key of [ActiveWorkoutData.logSeconds]: by exercise NAME, so a move
+/// needs no remap.
+String logSecondsKey(String exerciseName, int setIndex) =>
+    '$exerciseName#$setIndex';
+
+/// The duration the finish panel starts from: while everything is logged, the
+/// time of the latest LOG among the sets that are here and still logged (an
+/// undone or removed set, or a removed exercise, does not count). Otherwise,
+/// or with no such time recorded, the timer.
+int finishSeconds(ActiveWorkoutData data) {
+  if (!finishReady(data)) return data.elapsedSeconds;
+  int? last;
+  for (var i = 0; i < data.exercises.length; i++) {
+    final numSets = int.tryParse(data.exercises[i].sets) ?? 3;
+    for (var s = 0; s < numSets; s++) {
+      if (!data.isSetChecked(i, s)) continue;
+      final at = data.logSeconds[logSecondsKey(data.exercises[i].name, s)];
+      if (at != null && (last == null || at > last)) last = at;
+    }
+  }
+  return last ?? data.elapsedSeconds;
+}
+
 // ── FINISH guard + working counts (flip batch §3, OI-361 §3b) ─────────────
 
 /// `(saved, total)` working sets for the day: `saved` is what is logged for

@@ -510,7 +510,7 @@ void main() {
               'lib/features/train/screens/active_workout/finish_dialog.dart')
           .readAsStringSync();
       final call = dialog.indexOf('onComplete?.call();');
-      final pop = dialog.indexOf('Navigator.of(ctx).pop();', call);
+      final pop = dialog.indexOf('close();', call);
       final save = dialog.indexOf('.completeWorkout();', call);
       expect(call, greaterThan(0));
       expect(pop, greaterThan(call));
