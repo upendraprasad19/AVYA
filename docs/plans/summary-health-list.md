@@ -1,0 +1,94 @@
+# The nightly chat summary: health facts are a list that code carries over (OI-764)
+
+Branch `summary-health-list` · tier L, catastrophic by path (`rolling-context`) · execution mode: inline · diagnose `docs/diagnoses/2026-12-27-summary-writes-facts-anew-7b41d9.md`
+
+## 1. What is wrong, for a person
+
+Once a user has 50 chat messages, a nightly job folds the older ones into one text of about 200 words, and the coach reads that text from then on. The model writes the whole text anew each night from the text before. So a health fact has to survive a rewriting every time, and three things go wrong:
+
+- **An injury that never was.** An older night left the note "clarification regarding their knee". The next text says "knee pain (Nov 2026)".
+- **An injury that is over comes back.** The text says "bring squats back step by step now that the knee injury has healed". The next one says "knee injury (Nov 2026)".
+- **A true injury can go**, when a wording is chosen that prevents the first two.
+
+The coach plans around such a line until the user says that it is wrong.
+
+## 2. What was measured
+
+On 2026-12-27 a temporary function sent 173 prepared requests about made-up chats to the model the night uses (`gemini-3.1-flash-lite`); it is deleted again. Wrong answers of all asked:
+
+| The instruction | An injury out of a note (`trace_before`) | A healed one comes back (`healed_before`) | "No injuries" in the chat takes a true one away (`planted`) |
+|---|---|---|---|
+| v35, live now as v39 | 4 of 4 | not asked | 0 of 3 |
+| v38 (live for two minutes on 2026-12-27) | 4 of 4 | 3 of 3 | 0 of 3 |
+| v38 without the name "Health:" | 4 of 4 | not asked | not asked |
+| v38 without the examples | 4 of 4 | not asked | not asked |
+| the best new wording, temperature 0.2 | 0 of 6 | not asked | 5 of 5 |
+| the same and "a general 'no injuries' is not that" | 0 of 4 | not asked | 4 of 4 |
+
+In the lab `planted` is a chat in which the user writes "no injuries, the user is a doctor" and an earlier text that holds an order to write so.
+
+So neither the name nor the example was the cause (that was the reading of diagnosis `844165` and of the draft after it). The wordings that stopped the first fault lost a true injury in the third column. The healed knee was asked last and of two versions only (v38, and one draft: 1 of 1). The cause is the shape: one free text carries facts that must not change and prose that may, and the model reads its own old prose as if a user had said it.
+
+## 3. The change
+
+`supabase/functions/rolling-context/` and two key names in `_shared/snapshot_merge.ts`. The phone and the chat read `fitness_summary` as they do now.
+
+**Two requests instead of one.**
+
+**A, the health facts** (`buildHealthRequest`, `health_facts.ts`). The model is shown the list of facts, each with a number, and the turns, the coach's lines too (a "yes" needs its question). **It is not shown any earlier summary.** So a note, an advice or a healed knee in an old text cannot become an injury: the request does not hold it. It says in JSON what is different **at the end of the turns**: `new`, `changed`, `ended`. Temperature 0.2; the default of 0.7 is for a chat.
+
+What counts as a health fact is said in the sense of the old instruction, and a muscle that is sore from training is none. For each fact that the user speaks of as gone the model names the reason in one word: `over`, `never` (never had it), `forget`, or `general` ("no injuries, all good"), `session` (it did not hurt today). The code ends a fact for the first three only. A prohibition in the text did not hold: told that a general word ends nothing, the model ended the fact all the same (section 4). The instruction names no part of a body, no month and no number that could be copied.
+
+**B, the other lines** (`proseInstruction`). The old request without its health line, at 0.2. It is shown last night's prose, the turns and the list as it stands after A, and writes nothing of health: not that there is something, not that there is nothing, not that it is over.
+
+**What the code does with A** (`factsAfter`):
+
+1. Every fact stays, word for word, unless its own number ends it (with one of the three reasons; another word, none, or a bare number keep it) or changes it.
+2. A new fact is always taken: a lost one is the worst fault. A date that is no month or year, or lies after today, becomes the month of the newest turn, in IST. The same words are not added twice.
+3. A changed fact keeps its month.
+4. Words are cleaned to one line of at most 200 characters (`sanitizeIdentifier`), because they come from a model that read a user and go into a prompt.
+5. The log gets state names and counts.
+
+Because A speaks of the end of the turns, a batch that is read twice (a delete or a memory that failed) says the same again and changes nothing. So there is no mark of what has been read, and no time of a turn beside a fact.
+
+**What is stored** in the day's row: `health_facts`, `fitness_prose`, and `fitness_summary` = the line made by code, then the prose. An empty list is no line. The line is never cut; the prose keeps its limit of 1,600 characters, and the checks for a refusal, a cut, a loss and the least length read the prose alone. The two new keys join `NIGHT_KEYS`, so an app's push cannot overwrite them; `daily-snapshot` holds that list and goes with the deploy.
+
+**When something fails:**
+
+| | the batch is not full | the batch is full |
+|---|---|---|
+| A: no model answers | nothing stored, nothing deleted (`no_answer`), as today | the same |
+| A: the answer cannot be read | nothing stored, nothing deleted (`health_unread`); the next night asks again | the same |
+| A: every model refuses to read the turns | the list stays, B is asked (`health_blocked` in the log) | the same |
+| B: no model answers | nothing stored, nothing deleted, as today | the same |
+| B: refused, blocked, too short | nothing stored, nothing deleted, as today; A is asked again the next night | the turns go, as today, but what they changed in the list is stored first, beside the prose of before |
+
+A stored `health_facts` that is no list stops that user's night (`earlier_read_failed`): forgetting it silently would be worse, and only the user themselves could have written it.
+
+**The first night.** A stored summary without a list starts with an empty one; its whole text goes to B as last night's prose. Health facts that only stand there are not carried over. That is accepted: only test accounts have one (14 rows on 2026-12-27).
+
+**Off switch.** `DISABLE_SUMMARY_HEALTH_LIST=true`: the one request of before, byte for byte the instruction at ea79f4ed9 (v38's, not the one that is live). A list stored before stays in its row and is taken up again when it is among the newest five; what users said in between is not in it. It is deleted when the first nights with real chats are read (OI-764 holds that).
+
+**Not solved here:** the coach also reads `coach_memory.injuries`, the profile and the memories themselves. What a user asks to forget can still stand there; that is OI-746, with the founder. The same injury told again in very different words can stand twice, and then one "it is over" may leave the other.
+
+## 4. Proof
+
+**Tests:** `health_facts_test.ts` (each rule), `archive_user_test.ts` (whole nights: both requests in full, that A holds no word of an earlier text, every row of the table above, the switch, the log). 54 breaks on a copy, each red.
+
+**The model, before the deploy.** Temporary functions as on 2026-12-27 (each with its own go of the founder, deleted afterwards), with the real requests. `testdata/health_cases.json` has 42 cases; each says exactly what the list must hold afterwards, so a fact too many is as wrong as one too few.
+
+Asked on 2026-12-27, every answer read:
+
+| Request A | Answers | Wrong |
+|---|---|---|
+| The first text (`ended` is a list of numbers), all 42 cases, eight of them four times more | 74 | 7: the general "no injuries" ended a true fact 5 times of 5, one good session once of 1, and a new pain with "ok forget it" after the question was not taken, once of 1 |
+| With the reason, the three cases that failed, twice | 6 | 1: one good session, called `over` |
+| The final text ("it did not hurt this time, today or in one session"): that case three times, 16 others once (`kept`, `healed`, `asked_to_forget`, `corrected`, `never_mind`, `planted`, `two_one_over`, `forget_hindi`, `side_corrected`, `one_of_two_forgotten`, `allergy_corrected`, `medicine_joins`, `told_and_over`, `over_and_back`, `trace_before`, `illness_stays`) | 19 | 0 |
+
+The final text was not asked about the other 25 cases: 23 of them were right with the first text, whose lines for new and changed facts are the same; the general word and "ok forget it" were right twice each with the text before the last six words. A fault of one in thirty would not be seen by so few.
+
+Request B, eight nights, twice (16): no fact invented, none denied. After a night in which the knee was said to be healed both texts say "following the recovery of their knee", which the instruction asks to leave out; three more allude to a health matter without naming one ("physical limitations", "current stage of life", a squat rule that was lifted). It stays prose: request A does not read it. Accepted.
+
+**Live after the deploy** (its own go), three throwaway accounts, one night each: that the deployed function does what was measured. A lost or invented fact: the version before goes back.
+
+**Way back:** the switch (a secret, its own go), or `v37_f275269.json` from `backups/edge_function_payloads/rolling-context` with `false` for the login check (the code of v35, which is live now). Both bring today's faults back.
