@@ -119,16 +119,18 @@ const _switchArguments = <String, int>{
   'lib/features/ai_coach/services/tool_dispatcher.dart': 1,
   'lib/features/ai_coach/widgets/diff_preview/switch_goal_diff.dart': 1,
   'lib/features/profile/providers/profile_provider.dart': 2,
-  'lib/features/profile/providers/proposals_provider.dart': 1,
+  'lib/features/profile/providers/proposals_provider.dart': 2,
   'lib/features/profile/screens/edit_profile_screen.dart': 1,
   'lib/features/profile/services/burn_correction.dart': 2,
   'lib/features/profile/services/burn_proposal.dart': 2,
   'lib/features/profile/services/goal_change_patch.dart': 1,
+  'lib/features/profile/services/pace_proposal.dart': 2,
   'lib/features/profile/services/profile_cloud_merge.dart': 1,
   _recomputeHome: 1,
   'lib/features/profile/services/weigh_in_profile_write.dart': 1,
   'lib/features/profile/services/weigh_in_target_refresh.dart': 1,
   'lib/features/profile/widgets/burn_correction_line.dart': 2,
+  'lib/features/profile/widgets/proposal_cards.dart': 1,
 };
 
 void main() {
@@ -215,6 +217,10 @@ void main() {
       ],
       'lib/features/profile/services/burn_proposal.dart': ['required bool bodyFatCalcDisabled'],
       'lib/features/profile/services/goal_change_patch.dart': ['required bool bodyFatCalcDisabled'],
+      'lib/features/profile/services/pace_proposal.dart': [
+        'required bool bodyFatCalcDisabled', // paceProposalOf
+        'required bool bodyFatCalcDisabled', // slowerPace
+      ],
       'lib/features/profile/services/profile_cloud_merge.dart': ['required bool bodyFatCalcDisabled'],
       _recomputeHome: ['bool bodyFatCalcDisabled = false'],
       'lib/features/profile/services/weigh_in_target_refresh.dart': ['required bool bodyFatCalcDisabled'],

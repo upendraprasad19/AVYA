@@ -57,11 +57,11 @@ void main() {
     }
   });
 
-  test('the weekly check is PRO but for n5, r1 and the fixture', () {
+  test('the weekly check is PRO but for n5, n7, r1 and the fixture', () {
     expect([
       for (final c in ProposalCode.values)
         if (!needsWeeklyCheck(c)) c,
-    ], [ProposalCode.n5, r1, fx]);
+    ], [ProposalCode.n5, ProposalCode.n7, r1, fx]);
     for (final c in ProposalCode.values) {
       for (final pro in [true, false]) {
         for (final first in [true, false]) {

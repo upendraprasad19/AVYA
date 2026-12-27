@@ -13425,6 +13425,14 @@ concepts:
       merge changes nothing, and no recompute fires. The lock is honoured
       structurally rather than by a special case for body fat.
     writers:
+      - file: lib/features/profile/services/pace_proposal.dart
+        method: slowerPace
+        notes: >
+          AS8b, plan docs/plans/slower-pace-card.md: one pace slower with the
+          targets it gives, from inputsOfStoredTargets and targetsFor, as the
+          burn correction works them out. Written by _slowDown
+          (lib/features/profile/widgets/proposal_cards.dart) in one patch.
+          Test: test/contracts/slower_pace_card_behavioral_test.dart.
       - file: lib/features/profile/services/profile_target_recompute.dart
         method: recomputeDerivedTargets
         notes: >

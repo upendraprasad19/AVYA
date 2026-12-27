@@ -17,12 +17,15 @@ const String kWasBasisKey = 'was_basis';
 /// Marks a "not now" that USE THE FORMULA recorded: the correction changed.
 const String kWayBackKey = 'back';
 
-/// The codes that move the calorie target.
+/// The codes that move the correction of the burn.
 const Set<ProposalCode> kCalorieCodes = {
   ProposalCode.n1,
   ProposalCode.n2,
   ProposalCode.n5,
 };
+
+/// Every accept that moves the calorie target: a slower pace too (AS8b).
+const Set<ProposalCode> _targetCodes = {...kCalorieCodes, ProposalCode.n7};
 
 /// IST days after a change of the target from which the way back toward the
 /// formula (N5) may be offered: a step that was too much must not wait as long
@@ -37,7 +40,7 @@ bool calorieCardRests(
   final today = parseDayKey(todayKey);
   if (today == null) return true;
   return decisions.any((d) {
-    if (!kCalorieCodes.contains(d.code)) return false;
+    if (!_targetCodes.contains(d.code)) return false;
     if (d.kind != ProposalDecisionKind.accepted &&
         !d.payload.containsKey(kWayBackKey)) {
       return false;
