@@ -25,12 +25,13 @@ class WaterDayLine extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final today = ref.watch(waterTodayProvider.select((w) => w.training));
-    final forSteps = ref.watch(waterStepsProvider);
-    if (today == null && forSteps == 0) return const SizedBox.shrink();
+    final today = ref.watch(waterTodayProvider);
+    final day = today.training;
+    if (day == null && today.stepsMl == 0) return const SizedBox.shrink();
     final words = [
-      if (today != null) today ? training : rest,
-      if (forSteps > 0) steps(ref.watch(todayStepsProvider), forSteps),
+      if (day != null) day ? training : rest,
+      if (today.stepsMl > 0)
+        steps(ref.watch(todayStepsProvider), today.stepsMl),
     ].join('\n');
     return Padding(
       padding: const EdgeInsets.only(top: 8),

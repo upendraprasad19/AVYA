@@ -189,15 +189,15 @@ void main() {
       await store(profile());
       final c = container();
       final shown = c.listen(waterTodayProvider, (_, _) {}).read;
-      expect(shown(), (ml: 3200, training: null), reason: 'no plan');
+      expect(shown(), (ml: 3200, training: null, stepsMl: 0), reason: 'no plan');
       for (final (type, status, want) in const [
-        ('workout', 'planned', (ml: 3700, training: true)),
-        ('workout', 'completed', (ml: 3700, training: true)),
-        ('rest', 'rest', (ml: 3200, training: false)),
-        ('workout', 'rest', (ml: 3200, training: false)),
-        ('rest', 'completed', (ml: 3700, training: true)),
-        ('workout', 'moved', (ml: 3200, training: null)),
-        ('workout', 'dropped', (ml: 3200, training: null)),
+        ('workout', 'planned', (ml: 3700, training: true, stepsMl: 0)),
+        ('workout', 'completed', (ml: 3700, training: true, stepsMl: 0)),
+        ('rest', 'rest', (ml: 3200, training: false, stepsMl: 0)),
+        ('workout', 'rest', (ml: 3200, training: false, stepsMl: 0)),
+        ('rest', 'completed', (ml: 3700, training: true, stepsMl: 0)),
+        ('workout', 'moved', (ml: 3200, training: null, stepsMl: 0)),
+        ('workout', 'dropped', (ml: 3200, training: null, stepsMl: 0)),
       ]) {
         await row(0, type, status);
         c.invalidate(calendarWeekProvider); // what every workout write does
@@ -210,7 +210,7 @@ void main() {
       final c = container();
       var builds = 0;
       final shown = c.listen(waterTodayProvider, (_, _) => builds++).read;
-      expect(shown(), (ml: 3200, training: null));
+      expect(shown(), (ml: 3200, training: null, stepsMl: 0));
       Future<void> walk(int steps) async {
         await HiveService.instance.healthBox.put('step_${key(0)}',
             {'type': 'step_log', 'date': key(0), 'steps': steps});
@@ -222,19 +222,33 @@ void main() {
       await walk(9999);
       expect((shown().ml, builds), (3200, 0));
       await walk(10000);
-      expect((shown().ml, builds), (3450, 1));
+      expect((shown().ml, builds), (3500, 1));
       await walk(14000);
-      expect((shown().ml, builds), (3450, 1));
+      expect((shown().ml, builds), (3500, 1));
       await walk(15000);
       expect((shown().ml, builds), (3700, 2));
       // On your feet all day: those steps are in the number already.
       await c
           .read(userProfileProvider.notifier)
           .updateProfile({'lifestyle_activity': 'lightly_active'});
-      expect(shown().ml, 3750);
+      expect(shown().ml, 3800);
       await WaterTargetService.instance.setUserOverride(3000);
       c.invalidate(waterNumbersProvider);
       expect((shown().ml, c.read(waterStepsProvider)), (3000, 0));
+    });
+
+    test('at the ceiling the steps add what is left, and that is said', () async {
+      await store({
+        ...profile(),
+        'current_weight_kg': 95.0,
+        'gender': 'male',
+        'lifestyle_activity': 'very_active_job',
+      });
+      await row(0, 'workout', 'planned');
+      await HiveService.instance.healthBox.put('step_${key(0)}',
+          {'type': 'step_log', 'date': key(0), 'steps': 26000});
+      expect(container().read(waterTodayProvider),
+          (ml: 5000, training: true, stepsMl: 100));
     });
 
     test('midnight: the next day by its own row', () async {
@@ -259,15 +273,15 @@ void main() {
       await row(0, 'workout', 'planned');
       final c = container();
       final shown = c.listen(waterTodayProvider, (_, _) {}).read;
-      expect(shown(), (ml: 2000, training: null));
+      expect(shown(), (ml: 2000, training: null, stepsMl: 0));
       await c
           .read(userProfileProvider.notifier)
           .updateProfile({'gender': 'male'});
-      expect(shown(), (ml: 2000, training: null),
+      expect(shown(), (ml: 2000, training: null, stepsMl: 0),
           reason: 'under what a man can set, and still their own');
       await WaterTargetService.instance.setUserOverride(null);
       c.invalidate(waterNumbersProvider);
-      expect(shown(), (ml: 3700, training: true));
+      expect(shown(), (ml: 3700, training: true, stepsMl: 0));
     });
 
     test('Nutrition History judges each day by its own target', () async {
@@ -315,8 +329,22 @@ void main() {
           {'type': 'step_log', 'date': key(2), 'steps': 16000});
       await HiveService.instance.healthBox.put('step_${key(0)}',
           {'type': 'step_log', 'date': key(0), 'steps': 20000});
+      // Read again for the past day: today's stays what the card has.
+      c.invalidate(calendarWeekProvider);
+      expect(targets(), [3500, 4000, 4300, 4000, 3500]);
+      expect(c.read(waterTargetProvider), 3500);
       c.invalidate(todayStepsProvider);
-      expect(targets(), [3500, 4000, 4250, 4000, 4000]);
+      expect(targets(), [3500, 4000, 4300, 4000, 4000]);
+      expect(c.read(waterTargetProvider), 4000);
+      // A count that crosses no border reads nothing again.
+      var builds = 0;
+      c.listen(nutritionHistoryProvider, (_, _) => builds++);
+      await HiveService.instance.healthBox.put('step_${key(0)}',
+          {'type': 'step_log', 'date': key(0), 'steps': 20500});
+      c.invalidate(todayStepsProvider);
+      expect(targets(), [3500, 4000, 4300, 4000, 4000]);
+      await c.pump();
+      expect(builds, 0);
     });
 
     test('a row that cannot be read is no training day, reported once a build',

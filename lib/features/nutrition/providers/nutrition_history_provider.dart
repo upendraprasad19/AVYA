@@ -206,7 +206,8 @@ final nutritionHistoryProvider = Provider<NutritionHistoryData>((ref) {
   final water = ref.watch(waterNumbersProvider);
   ref.watch(calendarWeekProvider);
   final trainsOn = planDaysReader(ref);
-  ref.watch(waterStepsProvider);
+  // Today's as the card has it, a past day's as stored.
+  final todayMore = ref.watch(waterStepsProvider);
   final steps = HealthReadService.instance.stepsByDay();
   return buildNutritionHistoryData(
     inputs: NutritionRepository.instance.loadHistoryInputs(),
@@ -214,6 +215,8 @@ final nutritionHistoryProvider = Provider<NutritionHistoryData>((ref) {
     weights: weights,
     waterTargetOf: (day) =>
         waterOn(water, water.ownMl == null ? trainsOn(day) : null,
-            moreMl: waterStepsMl(steps[day]?.toInt() ?? 0, water.stepsFrom)),
+            moreMl: day == todayKey
+                ? todayMore
+                : waterStepsMl(steps[day]?.toInt() ?? 0, water.stepsFrom)),
   );
 });

@@ -1819,7 +1819,7 @@ concepts:
       x 40 ml for men, 35 ml for women, to the nearest 100 ml, at least
       2500 / 2000 ml, plus 300 ml for lightly_active or 800 ml for
       very_active_job, plus 500 ml on a day Home's week strip draws as a
-      training day (concept strip_training_day), plus 250 ml from 10,000
+      training day (concept strip_training_day), plus 300 ml from 10,000
       steps of the day and 500 ml from 15,000 (from 15,000 / 20,000 for
       lightly_active, 20,000 / 25,000 for very_active_job; AS8a, plan
       docs/plans/training-and-nutrition-rules.md). Never over 5000 ml. Nobody
@@ -1828,7 +1828,7 @@ concepts:
       once.
     writers:
       - file: lib/core/services/water_target_service.dart
-        line_range: 75-117
+        line_range: 78-120
         method: numbers + computeFromProfile + setUserOverride
         notes: computeFromProfile is the number of a REST day; the day's part is waterOn (lib/features/nutrition/services/water_day.dart).
     reader_manifest_complete: true
@@ -1846,7 +1846,7 @@ concepts:
           edit sheet invalidates this one. Test (real writers, the day's part,
           History): water_target_refresh_behavioral_test.dart.
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1906-1955
+        line_range: 1906-1959
         method: planDaysReader + waterTodayProvider + waterTargetProvider (Provider<int>)
         semantic: derived
         fields_read: [waterNumbersProvider, waterStepsProvider (todayStepsProvider through waterStepsMl), calendarWeekProvider (rebuild), getScheduleForDate via planTrainsOn]
@@ -1856,7 +1856,7 @@ concepts:
           nothing about). A row that cannot be read is no training day and is
           reported once a build (water_target_plan_day).
       - file: lib/features/nutrition/providers/nutrition_provider.dart
-        line_range: 1957-1960
+        line_range: 1961-1964
         method: waterGoalMetProvider (Provider<bool>)
         semantic: derived
         fields_read: [waterIntakeProvider, waterTargetProvider]
@@ -1898,7 +1898,7 @@ concepts:
         notes: |
           Drives the Done/Idle state of the home Water QuickActionButton.
       - file: lib/features/home/widgets/water_quick_sheet.dart
-        line_range: 58-94
+        line_range: 58-96
         method: WaterQuickSheet (_openEditTarget + build)
         semantic: display-only
         fields_read: [waterTargetProvider, waterNumbersProvider (is there an own target)]
@@ -6965,7 +6965,7 @@ concepts:
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
       - file: lib/features/home/widgets/water_quick_sheet.dart
-        line_range: 92-97
+        line_range: 94-99
         method: WaterQuickSheet.build (progress bar)
         semantic: pass-through
         fields_read: [via waterIntakeProvider]

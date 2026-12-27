@@ -66,7 +66,9 @@ class _WaterQuickSheetState extends ConsumerState<WaterQuickSheet> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (_) => _EditWaterTargetSheet(
-        currentMl: ref.read(waterTargetProvider),
+        // Without what today's steps add: it will count on every day.
+        currentMl: ref.read(waterTargetProvider) -
+            ref.read(waterTodayProvider).stepsMl,
         minMl: WaterTargetService.minimumFor(
             ref.read(userProfileProvider)['gender']?.toString()),
         hasOverride: ref.read(waterNumbersProvider).ownMl != null,

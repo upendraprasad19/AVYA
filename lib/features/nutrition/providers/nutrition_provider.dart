@@ -1936,18 +1936,22 @@ final waterStepsProvider = Provider<int>((ref) {
 
 /// Today's target, and whether today is a training day of the plan: null when
 /// it is neither that nor a rest day of it, or when the target is the user's
-/// own, the same on every day.
-final waterTodayProvider = Provider<({int ml, bool? training})>((ref) {
+/// own, the same on every day. `stepsMl` is what the steps put on top of it,
+/// less than [waterStepsProvider] says where the ceiling holds.
+final waterTodayProvider =
+    Provider<({int ml, bool? training, int stepsMl})>((ref) {
   final numbers = ref.watch(waterNumbersProvider);
   if (ref.watch(authUserIdTokenProvider) == '<anon>' || numbers.ownMl != null) {
-    return (ml: waterOn(numbers, null, moreMl: 0), training: null);
+    return (ml: waterOn(numbers, null, moreMl: 0), training: null, stepsMl: 0);
   }
   // Every workout write, plan change and midnight makes a new week.
   ref.watch(calendarWeekProvider);
   final training = planDaysReader(ref)(istTodayStr());
+  final ml = waterOn(numbers, training, moreMl: ref.watch(waterStepsProvider));
   return (
-    ml: waterOn(numbers, training, moreMl: ref.watch(waterStepsProvider)),
+    ml: ml,
     training: training,
+    stepsMl: ml - waterOn(numbers, training, moreMl: 0),
   );
 });
 

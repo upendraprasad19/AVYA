@@ -8,13 +8,14 @@ import 'hive_service.dart';
 typedef WaterNumbers = ({int restMl, int? ownMl, int stepsFrom});
 
 /// What a day of [steps] steps needs more, for a user whose first border is
-/// [stepsFrom] (AS8a, plan docs/plans/training-and-nutrition-rules.md): 250 ml
-/// at the border and 500 from 5,000 steps above it.
+/// [stepsFrom] (AS8a, plan docs/plans/training-and-nutrition-rules.md): 300 ml
+/// at the border and 500 from 5,000 steps above it. Whole hundreds, as every part
+/// of the target: the screens show litres with one decimal.
 int waterStepsMl(int steps, int stepsFrom) => steps < stepsFrom
     ? 0
     : steps < stepsFrom + WaterTargetService.stepsBand
         ? WaterTargetService.stepsMl
-        : 2 * WaterTargetService.stepsMl;
+        : WaterTargetService.manyStepsMl;
 
 /// Single source of truth for the user's daily water target (founder,
 /// 2026-12-23, plan docs/plans/athlete-state-as4b1-water-target.md):
@@ -43,9 +44,11 @@ class WaterTargetService {
   /// What a training day of the plan needs more than a rest day.
   static const int trainingDayMl = 500;
 
-  /// What [stepsBand] steps more than an ordinary day need: about 50 minutes of
-  /// walking, half of what a training day gets.
-  static const int stepsMl = 250;
+  /// What [stepsBand] steps more than an ordinary day need, about 50 minutes of
+  /// walking: half of what a training day gets, and as much as that for twice
+  /// the steps.
+  static const int stepsMl = 300;
+  static const int manyStepsMl = 500;
   static const int stepsBand = 5000;
 
   /// Up to here an ordinary day, which the ml per kg cover. A job on your feet

@@ -89,8 +89,23 @@ void main() {
   test('the rule never goes above the ceiling of 5 L', () {
     final rest = _of(200, 'male', 'very_active_job');
     expect(_day(rest, true), 4900);
-    expect(_day(rest, true, moreMl: 250), 5000, reason: 'held at the ceiling');
+    expect(_day(rest, true, moreMl: 300), 5000, reason: 'held at the ceiling');
     expect(_day(rest, false, moreMl: 500), 4900);
+  });
+
+  test('every part is whole hundreds: the litres read are the litres needed', () {
+    for (var kg = 40; kg <= 120; kg++) {
+      for (final job in [null, 'lightly_active', 'very_active_job']) {
+        for (final training in [true, false]) {
+          for (final more in [0, 300, 500]) {
+            final ml = _day(_of(kg, 'male', job), training, moreMl: more);
+            expect(double.parse((ml / 1000).toStringAsFixed(1)) * 1000,
+                moreOrLessEquals(ml.toDouble(), epsilon: .001),
+                reason: '$kg $job $training $more');
+          }
+        }
+      }
+    }
   });
 
   test("the user's own target is the same on every day", () {
@@ -100,7 +115,7 @@ void main() {
     expect(_day(3000, null), 3000);
   });
 
-  test('many steps: nothing under the border, 250 at it, 500 from 5,000 above', () {
+  test('many steps: nothing under the border, 300 at it, 500 from 5,000 above', () {
     for (final (job, from) in const [
       (null, 10000),
       ('desk_job', 10000),
@@ -111,9 +126,9 @@ void main() {
       expect([
         for (final s in [0, from - 1, from, from + 4999, from + 5000, 60000])
           waterStepsMl(s, from),
-      ], [0, 0, 250, 250, 500, 500], reason: '$job');
+      ], [0, 0, 300, 300, 500, 500], reason: '$job');
     }
-    expect([_day(3000, null, moreMl: 250), _day(3000, true, moreMl: 500)],
-        [3250, 4000]);
+    expect([_day(3000, null, moreMl: 300), _day(3000, true, moreMl: 500)],
+        [3300, 4000]);
   });
 }

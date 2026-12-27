@@ -53,8 +53,8 @@ void main() {
       ProviderScope(
         key: UniqueKey(),
         overrides: [
-          waterTodayProvider.overrideWithValue((ml: target, training: training)),
-          waterStepsProvider.overrideWithValue(stepsMl),
+          waterTodayProvider.overrideWithValue(
+              (ml: target, training: training, stepsMl: stepsMl)),
           todayStepsProvider.overrideWith(() => _Steps(steps)),
           waterIntakeProvider.overrideWith(() => _Drunk(drunk)),
           urineColorProvider.overrideWith(_NoColour.new),
@@ -185,7 +185,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          waterTodayProvider.overrideWithValue((ml: 3500, training: true)),
+          waterTodayProvider.overrideWithValue((ml: 3500, training: true, stepsMl: 0)),
           waterIntakeProvider.overrideWith(() => _Drunk(0)),
         ],
         child: MaterialApp(
@@ -223,11 +223,11 @@ void main() {
       expect(find.text(training), findsNothing);
       await show(tester, child, target: 3000);
       expect(find.byKey(const Key('water_day_line')), findsNothing);
-      const many = '12,400 steps today: 250 ml more.';
-      await show(tester, child, target: 3250, steps: 12400, stepsMl: 250);
+      const many = '12,400 steps today: 300 ml more.';
+      await show(tester, child, target: 3300, steps: 12400, stepsMl: 300);
       expect(find.text(many), findsOneWidget);
       await show(tester, child,
-          target: 3750, training: true, steps: 12400, stepsMl: 250);
+          target: 3800, training: true, steps: 12400, stepsMl: 300);
       expect(find.text('$training\n$many'), findsOneWidget);
       await show(tester, child, target: 3000, steps: 9000);
       expect(find.byKey(const Key('water_day_line')), findsNothing);

@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -122,6 +123,16 @@ void main() {
       expect(find.text('Target updated ✓'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
     }
+
+    testWidgets("the sheet starts without what today's steps add", (tester) async {
+      await tester.runAsync(() => HiveService.instance.healthBox.put(
+          'step_${istTodayStr()}',
+          {'type': 'step_log', 'date': istTodayStr(), 'steps': 12000}));
+      await openTargetSheet(tester,
+          profile: {'current_weight_kg': 75.0, 'gender': 'male'});
+      expect(find.text('12,000 steps today: 300 ml more.'), findsOneWidget);
+      expect(text(tester), '3000');
+    });
 
     testWidgets('on a low phone with the keyboard up the sheet scrolls: SAVE '
         'and RESET are reached', (tester) async {
