@@ -66,7 +66,10 @@ class _WaterQuickSheetState extends ConsumerState<WaterQuickSheet> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (_) => _EditWaterTargetSheet(
-        currentMl: ref.read(waterTargetProvider),
+        // Without what today's steps add: an own target counts on every day.
+        currentMl: ref.read(waterTargetProvider) -
+            ref.read(waterTodayProvider).stepsMl,
+        stepsMl: ref.read(waterTodayProvider).stepsMl,
         minMl: WaterTargetService.minimumFor(
             ref.read(userProfileProvider)['gender']?.toString()),
         hasOverride: ref.read(waterNumbersProvider).ownMl != null,
@@ -182,7 +185,7 @@ class _WaterQuickSheetState extends ConsumerState<WaterQuickSheet> {
               height: 6,
               color: AppColors.info,
             ),
-            const WaterDayLine(),
+            const WaterDayLine(textAlign: TextAlign.center),
             const SizedBox(height: 4),
             Text(
               'Hot days, pregnancy and breastfeeding need more.',
@@ -307,11 +310,15 @@ class _WaterButton extends StatelessWidget {
 class _EditWaterTargetSheet extends StatefulWidget {
   const _EditWaterTargetSheet({
     required this.currentMl,
+    required this.stepsMl,
     required this.minMl,
     required this.hasOverride,
   });
 
   final int currentMl;
+
+  /// What today's steps put on top of [currentMl].
+  final int stepsMl;
 
   /// The least the user can set: `WaterTargetService.minimumFor`.
   final int minMl;
@@ -447,7 +454,8 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Your own target counts every day, training or rest.',
+              'Your own target counts every day, training or rest.'
+              '${widget.stepsMl > 0 ? " The ${widget.stepsMl} ml for today's steps are not in it." : ""}',
               textAlign: TextAlign.center,
               style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
             ),
