@@ -505,7 +505,7 @@ Deno.test("3c assembly: ai-proxy makes the one call after the tile addendum, bef
 Deno.test("3c assembly: ai-media-proxy makes the one call after the suffix, before the snapshot", async () => {
   const src = await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url));
   const count = (s: string) => src.split(s).length - 1;
-  const call = "recentActionsAddendumFor(ruleOn, snapshot_json).text);";
+  const call = "recentActionsAddendumFor(ruleOn, snapshot_json).text +";
   assertEquals(count(call), 1, "the exact call, once");
   assertEquals(count("recentActionsAddendumFor("), 1);
   for (const raw of ["isCoachRecentActionsRuleDisabled(", "hasRecentActions(", "recentActionsAddendum("]) {

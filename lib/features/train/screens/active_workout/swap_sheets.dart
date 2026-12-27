@@ -25,9 +25,10 @@ void _showExerciseNameTaken(ScaffoldMessengerState messenger, String name) {
 Set<String> _sessionNameKeys(WidgetRef ref) => exerciseNameKeysOf(
     ref.read(activeWorkoutProvider).exercises.map((e) => e.name));
 
-void _showExercisePickerSheet(BuildContext context, WidgetRef ref) {
+/// Completes when the sheet closes, with or without an added exercise.
+Future<void> _showExercisePickerSheet(BuildContext context, WidgetRef ref) {
   final messenger = ScaffoldMessenger.of(context);
-  showModalBottomSheet(
+  return showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,

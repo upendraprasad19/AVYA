@@ -1659,6 +1659,16 @@ class ActiveWorkoutData {
   /// [sessionLastPerformanceProvider]. Session-only; carried by copyWith.
   final Map<String, LastPerformanceData> lastBeforeSave;
 
+  /// Finish panel: [finishReady] became true at least once in this session, so
+  /// FINISH stays fixed at the bottom from then on. Set only by the notifier's
+  /// `state` setter. Session-only; carried by copyWith.
+  final bool everythingLoggedOnce;
+
+  /// Finish panel: [logSecondsKey] of a set -> [elapsedSeconds] at its last LOG
+  /// (written by `logSets`, read by [finishSeconds]). Session-only; carried by
+  /// copyWith.
+  final Map<String, int> logSeconds;
+
   const ActiveWorkoutData({
     this.workoutDay,
     this.exercises = const [],
@@ -1681,6 +1691,8 @@ class ActiveWorkoutData {
     this.plannedSnapshot = const [],
     this.readinessDrop,
     this.lastBeforeSave = const {},
+    this.everythingLoggedOnce = false,
+    this.logSeconds = const {},
   });
 
   ActiveWorkoutData copyWith({
@@ -1701,6 +1713,8 @@ class ActiveWorkoutData {
     Set<String>? reopenedExercises,
     Map<String, ChatLoggedExercise>? loggedInChat,
     Map<String, LastPerformanceData>? lastBeforeSave,
+    bool? everythingLoggedOnce,
+    Map<String, int>? logSeconds,
   }) {
     return ActiveWorkoutData(
       workoutDay: workoutDay ?? this.workoutDay,
@@ -1728,6 +1742,8 @@ class ActiveWorkoutData {
       plannedSnapshot: plannedSnapshot,
       readinessDrop: readinessDrop,
       lastBeforeSave: lastBeforeSave ?? this.lastBeforeSave,
+      everythingLoggedOnce: everythingLoggedOnce ?? this.everythingLoggedOnce,
+      logSeconds: logSeconds ?? this.logSeconds,
     );
   }
 
@@ -1982,6 +1998,17 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     return const ActiveWorkoutData();
   }
 
+  /// The one writer of [ActiveWorkoutData.everythingLoggedOnce]: whatever
+  /// change makes everything logged (a LOG, a removed exercise or set, KEEP AS
+  /// LOGGED) sets it. A session that starts all done in chat never does.
+  @override
+  set state(ActiveWorkoutData next) {
+    final latch = !next.everythingLoggedOnce &&
+        finishReady(next) &&
+        !finishReady(state);
+    super.state = latch ? next.copyWith(everythingLoggedOnce: true) : next;
+  }
+
   void startWorkout(WorkoutDayData day, {ReadinessLevel? readiness}) {
     _completing = false;
     _timer?.cancel();
@@ -2200,16 +2227,19 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     if (state.isChatLoggedDone(exerciseIndex)) return;
     final numSets = int.tryParse(state.exercises[exerciseIndex].sets) ?? 3;
     final newChecked = Map<String, bool>.from(state.checkedSets);
+    final newSeconds = Map<String, int>.from(state.logSeconds);
+    final name = state.exercises[exerciseIndex].name;
     var added = false;
     for (final setIndex in setIndexes) {
       if (setIndex < 0 || setIndex >= numSets) continue;
       final key = '$exerciseIndex-$setIndex';
       if (newChecked.containsKey(key)) continue;
       newChecked[key] = true;
+      newSeconds[logSecondsKey(name, setIndex)] = state.elapsedSeconds;
       added = true;
     }
     if (!added) return;
-    state = state.copyWith(checkedSets: newChecked);
+    state = state.copyWith(checkedSets: newChecked, logSeconds: newSeconds);
   }
 
   /// UNDO of one LOG: unchecks the sets in [setIndexes] of [exerciseIndex] in

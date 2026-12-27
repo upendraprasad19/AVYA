@@ -79,7 +79,7 @@ Deno.test("ai-proxy wiring: the chat reservation-resolve UPDATE itself writes ro
 Deno.test("ai-proxy wiring: the runToolLoop-threw catch stamps the SENTINEL constant (not a re-typed literal) with the marker text", async () => {
   const code = await proxyCode();
   const catchBody = sliceFrom(code, "} catch (loopErr) {", 1600);
-  const end = catchBody.indexOf("return err(502");
+  const end = catchBody.indexOf("return helpInstead(NO_ANSWER_LINE) ?? err(502");
   assert(end > 0, "catch must return a 502");
   const body = catchBody.slice(0, end);
   assert(/ai_response: "\[failed\] runToolLoop threw",\s*model_used: MODEL_USED_LOOP_THREW_SENTINEL,/.test(body));

@@ -108,7 +108,7 @@ void main() {
           count(proxy,
               'logWriteClaimDetection("ai-proxy", chatReservationId, ruleOn, cleanReply, () => ({'),
           1);
-      expect(count(proxy, 'const cleanReply = withCrisisLine(message, extracted.reply, cappedHistory);'), 1);
+      expect(count(proxy, 'const said = withoutCardPointer(extracted.reply, toldOfHealth), cardCut = said !== extracted.reply;\n    const helped = withCrisisLine(message, said, cappedHistory);\n    const cleanReply = withEmergencyLine(message, withDoctorLine(message, helped, '), 1);
     });
 
     test('the dedup read selects id as its own column', () {

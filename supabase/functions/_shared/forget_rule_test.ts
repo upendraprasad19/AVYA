@@ -34,16 +34,18 @@ Deno.test("the switch: exactly \"true\" takes the whole text away", () => {
   for (const v of [undefined, "", "false", "TRUE", "1"]) assertEquals(with_(v), "\n\n" + FORGET_RULE);
 });
 
-Deno.test("ai-proxy appends it once, last of all texts, so that the prompt before it is the one of before", async () => {
+Deno.test("ai-proxy appends it once, last of the texts of every message, so that the prompt before it is the one of before", async () => {
   const src = await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url));
   assertEquals(src.split("forgetRule()").length, 2);
   // A statement of its own at the depth of the ones before it, right after the one before: under no condition.
   const line = "\n    systemPrompt += forgetRule();\n";
   const at = src.indexOf(line);
-  const before = "\n    systemPrompt += openSuggestionAddendumFor(shownSnapshot);\n";
+  const before = "\n    systemPrompt += healthAddendumFor(toldOfHealth) || openSuggestionAddendumFor(shownSnapshot);\n";
   const between = src.slice(src.indexOf(before) + before.length, at + 1);
   assert(src.includes(before) && at > 0);
   assertEquals(between.split("\n").filter((l) => l !== "" && !/^ {4}\/\/ /.test(l)), []);
   assert(at < src.indexOf("[ai-proxy] system_prompt_size="));
-  assertEquals(src.lastIndexOf("systemPrompt +="), at + 5);
+  // Only the paragraph for an emergency, "" for every other message, stands after it (OI-777).
+  assertEquals(src.lastIndexOf("systemPrompt +="), src.indexOf("systemPrompt += emergencyAddendumFor(message, cappedHistory);"));
+  assertEquals(src.slice(at + line.length).split("systemPrompt +=").length, 2);
 });

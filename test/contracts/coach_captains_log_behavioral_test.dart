@@ -293,9 +293,23 @@ void main() {
     });
 
     test('the server text: the card\'s button, the key, tools that exist', () {
-      final text = File(_prompt).readAsStringSync();
-      final from = text.indexOf('OPEN SUGGESTION:');
-      final rule = text.substring(from, text.indexOf('`;', from));
+      String addendum(String name) {
+        final text = File(_prompt).readAsStringSync();
+        final from = text.indexOf('export const $name = `');
+        expect(from, isNonNegative, reason: name);
+        return text.substring(from, text.indexOf('`;', from));
+      }
+
+      // The one for a user who told of their health names the button too, cuts
+      // the sentence under which the app draws the card, and leaves out the
+      // burn by its title.
+      final health = File('supabase/functions/_shared/health_first.ts')
+          .readAsStringSync();
+      expect(health, contains('can tap ${ProposalCopy.notNow} '));
+      expect(health, contains('"$kSuggestionPointer".replaceAll('));
+      expect(health,
+          contains('BURN_TITLE = "${CaptainsLogCopy.burnTitle}";'));
+      final rule = addendum('OPEN_SUGGESTION_ADDENDUM');
       expect(rule, contains('can tap ${ProposalCopy.notNow} '));
       expect(rule, contains('snapshot.$kOpenSuggestionSnapshotKey is'));
       final registry =
@@ -309,7 +323,7 @@ void main() {
       }
       // Presence only; the text itself is tested on the server's side.
       expect(File('supabase/functions/ai-proxy/index.ts').readAsStringSync(),
-          contains('systemPrompt += openSuggestionAddendumFor(shownSnapshot);'));
+          contains('systemPrompt += healthAddendumFor(toldOfHealth) || openSuggestionAddendumFor(shownSnapshot);'));
     });
   });
 

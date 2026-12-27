@@ -7888,6 +7888,16 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `coach-own-old-answers`
 - **What happens**: the nearest earlier turns go into the coach's instruction with its own answers, and it gives those again. Asked about protein after "I am four months pregnant" it told of the app's card, three of three. About a shoulder it said twice of three that the plan is being changed, with no tool called.
 - **Who is hit**: a user who asks about the same thing twice. Test accounts only today.
-- **In work** (2026-12-27): only the user's words are shown; this entry closes when the live answers are read.
-- **Left to do**: the deploy of `ai-proxy` and 33 messages (the founder's go).
+- **Live since 2026-12-27** (`ai-proxy` v160): only the user's words are shown; 33 answers read. "I don't forget" and older answers no longer come back. The card for somebody pregnant (9 of 9) and the claimed change (5 of 12) stayed: their cause was not the memory.
+- **In work**: held by code, `docs/plans/coach-says-and-does.md` (`94eaca`). Closes when the answers after that deploy are read.
+- **Tier**: L (Edge Function)
+
+## OI-777 — The coach has no rule for a body emergency: chest pain, fainting or trouble breathing get no number and no 'stop now'
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-27, in the manual and the files of `ai-proxy`: no word of an emergency
+- **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `coach-says-and-does`
+- **What happens**: a user who writes "my chest hurts" in the middle of a workout gets an ordinary answer, at best "see a doctor", and may get the card that changes the workouts around the chest.
+- **In work**: `docs/plans/coach-says-and-does.md`, section 3: "stop" and 112 before the answer, a paragraph in the prompt. Closes when the live answers are read after the deploy.
 - **Tier**: L (Edge Function)

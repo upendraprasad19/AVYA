@@ -1196,7 +1196,7 @@ concepts:
         method: applySavedFoods
         notes: Coach door; recomputes the four meal totals from the final items when something resolved.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 599-609
+        line_range: 609-619
         method: food_text_analysis branch (the resolver call, behind its own try)
         notes: Never reaches the outer catch (it would stamp failed_parse and burn a unit).
     reader_manifest_complete: true
@@ -6252,7 +6252,7 @@ concepts:
       so partial-failure recovery is row-level instead of template-level.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3243-3256
+        line_range: 3273-3286
         method: TemplatesNotifier.saveTemplate (one template; a coach split's
           days land via WorkoutRepository.createTemplate, entry below)
       - file: lib/features/train/screens/template_builder_screen.dart
@@ -6309,7 +6309,7 @@ concepts:
         semantic: pass-through
         fields_read: [exercise_name, prescribed_sets, prescribed_reps, logging_type, held rows]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3219-3241
+        line_range: 3249-3271
         method: TemplatesNotifier.build
         semantic: pass-through
         fields_read: [type, name, exercises, assigned_days, exercise_count, last_used_at, created_at, updated_at]
@@ -6601,7 +6601,7 @@ concepts:
         line_range: 100-204
         method: _save (invalidates the PR list through a container captured before the first await)
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2809-2861
+        line_range: 2839-2891
         method: _persistCompletion (the PR-list invalidation in a finally, after the writes and the other invalidations)
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
         line_range: 230-237
@@ -11488,11 +11488,11 @@ concepts:
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 453-549
+        line_range: 463-559
         method: insertFood
         notes: food lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 775-824
+        line_range: 785-834
         method: insertVision
         notes: scan and cart lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/_shared/request_replay_db.ts
@@ -18443,19 +18443,19 @@ concepts:
         method: validateSetInputs / cardioMinutesToSeconds / exerciseSetFromInput
         notes: OI-389 / OI-382 — cardio MIN takes decimal minutes (founder D2, 2026-10-22), converted to seconds once at capture (exercise_card._valuesOf); bounds 360 MIN / 21600 SEC / 300 KM block LOG; exerciseSetFromInput applies fieldsClearedFor and is what completeWorkout, liveVolumeKg and the receipt save through. Behavioral test/contracts/cardio_duration_distance_writer_to_reader_test.dart (T18, T29, T32), test/features/train/log_exercise/log_exercise_card_test.dart (T32b), test/contracts/cardio_complete_workout_behavioral_test.dart (T5, T28).
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2171-2182
+        line_range: 2198-2209
         method: toggleSet
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2189-2208
+        line_range: 2216-2237
         method: logSets
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2219-2241
+        line_range: 2249-2271
         method: unlogSets
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2307-2312
+        line_range: 2337-2342
         method: recordSetValues
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2319-2324
+        line_range: 2349-2354
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
         line_range: 754-848
@@ -18471,13 +18471,13 @@ concepts:
         method: _onLogPressed
     readers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1779-1781
+        line_range: 1795-1797
         method: completedSets
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1864-1872
+        line_range: 1880-1888
         method: isExerciseDone
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1890-1905
+        line_range: 1906-1921
         method: liveVolumeKg
       - file: lib/features/train/services/log_exercise_logic.dart
         line_range: 754-848
@@ -18495,14 +18495,53 @@ concepts:
         line_range: 974-980
         method: allExercisesLogged
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1792-1823
+        line_range: 1808-1839
         method: wouldSaveSet + saveableSetIndexes + hasSaveableSet
       - file: lib/features/train/services/log_exercise_logic.dart
         line_range: 598-609
         method: isFaded
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 984-1083
+        line_range: 1013-1112
         method: workingSetCounts + workingProgress + finishGuard
+
+  # Finish panel (founder-approved 2026-12-27).
+  - concept: active_workout_finish_panel
+    domain: workout
+    behavioral_test_path: test/contracts/active_workout_finish_panel_behavioral_test.dart
+    contract_test_path: test/features/train/log_exercise/finish_panel_screen_test.dart
+    description: |
+      Session-only, LOG mode. `ActiveWorkoutData.everythingLoggedOnce` latches when
+      `finishReady` (every exercise done AND something to save) goes false -> true,
+      whatever caused it; its ONE writer is the notifier's `state` setter.
+      `logSeconds` (`logSecondsKey` name#set -> elapsedSeconds at its last LOG) is written by
+      `logSets` only. No Hive key, no cloud column; both MUST be carried by copyWith
+      (the 1x/sec timer).
+
+      READERS: `finishSeconds` (the duration the panel starts from: the latest LOG of
+      a set still here and still logged, else the timer) and the screen: the
+      finish dock (`finish_dock.dart`) shows the panel or the fixed FINISH, and the
+      end-of-list FINISH hides while the latch is set. The dialog starts from the timer. The panel and the FINISH dialog
+      complete through ONE function, `_submitFinish`.
+      WARNING: the dock reads the keyboard from the View, not the MediaQuery: the tab
+      shell's Scaffold removes viewInsets from it.
+      Spec docs/superpowers/specs/2026-12-27-workout-finish-panel-design.md.
+    writers:
+      - file: lib/features/train/providers/train_provider.dart
+        line_range: 2005-2010
+        method: ActiveWorkoutNotifier.state (setter)
+      - file: lib/features/train/providers/train_provider.dart
+        line_range: 2221-2245
+        method: logSets
+    readers:
+      - file: lib/features/train/services/log_exercise_logic.dart
+        line_range: 985-1010
+        method: finishReady + finishSeconds
+      - file: lib/features/train/screens/active_workout/screen.dart
+        line_range: 1-9999
+        method: _onFinishReadyChanged + _withFinishDock + _onFixedFinish
+      - file: lib/features/train/screens/active_workout/finish_dock.dart
+        line_range: 1-9999
+        method: _FinishPanel
 
   - concept: active_workout_exercise_order
     domain: workout
@@ -18544,16 +18583,16 @@ concepts:
       on the wrong exercise.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2611-2625
+        line_range: 2641-2655
         method: applyExerciseMove
       - file: lib/features/train/services/exercise_move_logic.dart
         line_range: 51-98
         method: moveExerciseInSession
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2744-2775
+        line_range: 2774-2805
         method: _persistSupersetGroups
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2379-2488
+        line_range: 2409-2518
         method: swapExercise
     readers:
       - file: lib/features/train/services/exercise_move_logic.dart
@@ -19535,7 +19574,7 @@ concepts:
       key — NOT reused directly for chat to avoid corrupting that key).
     writers:
       - file: supabase/functions/_shared/tool-loop.ts
-        line_range: 313
+        line_range: 352
         method: runToolLoop
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
@@ -25422,7 +25461,7 @@ concepts:
         semantic: per-row
         fields_read: [key prefix exlog_]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2875-3080
+        line_range: 2905-3110
         method: ActiveWorkoutNotifier FINISH banner (row snapshots before the saves and after the owner check, prFlagDetailsOfYielding, finishPrLines)
         semantic: max
         fields_read: [via prFlagDetailsOf - exercise_name, logging_type, sets, weight_kg, reps_completed, distance_km, date]
@@ -25471,15 +25510,15 @@ concepts:
       docs/plans/coach-workout-parity-1c.md (Part 1c).
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2088-2147
+        line_range: 2115-2174
         method: _chatLoggedSnapshot (startWorkout)
         semantic: per-row
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2255-2310
+        line_range: 2285-2340
         method: reopenChatLogged / keepChatLogged
         semantic: per-row
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2384-2546
+        line_range: 2414-2576
         method: swapExercise / addExercise / _introducedChatEntry
         semantic: per-row
       - file: lib/features/train/services/chat_logged_exercises.dart
@@ -25505,12 +25544,12 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 1849-1871
+        line_range: 1865-1887
         method: chatEntry / isChatLogged / isChatLoggedDone / isExerciseDone
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 991-1079
+        line_range: 1020-1108
         method: workingSetCounts / finishGuard
         semantic: count
         fields_read: [coachCount]
@@ -25970,6 +26009,11 @@ concepts:
         method: retrieveRelevantMemories / userWordsOnly (OI-775, 89e186)
         semantic: what-of-a-kept-turn-the-coach-is-shown-again (the user's words only)
         fields_read: [content, source_type, created_at]
+      - file: supabase/functions/_shared/health_first.ts
+        line_range: 1-9999
+        method: healthSaidBefore (OI-767, 94eaca)
+        semantic: what-the-user-said-of-their-health-in-270-days (HEALTH_STEMS over the line that begins with "User: ")
+        fields_read: [content, source_type, created_at]
       - file: supabase/functions/rolling-context/summary_carry.ts
         line_range: 1-9999
         method: readSummarySoFar (AS6b-2b)
@@ -26062,7 +26106,7 @@ concepts:
         fields_read: [snapshot_json.open_suggestion]
       - file: supabase/functions/ai-proxy/index.ts
         line_range: 1-9999
-        method: "systemPrompt += openSuggestionAddendumFor(shownSnapshot), after withoutSilencedKeys(snapshot_json)"
+        method: "systemPrompt += healthAddendumFor(toldOfHealth) || openSuggestionAddendumFor(shownSnapshot), after withoutSilencedKeys(snapshot_json) and withCardHeldBack (a health condition was told, OI-767)"
         semantic: prompt-assembly
         fields_read: [snapshot_json.open_suggestion]
       - file: lib/features/ai_coach/providers/coach_shown_suggestion_provider.dart
